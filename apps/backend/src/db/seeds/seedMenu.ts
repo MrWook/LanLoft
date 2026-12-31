@@ -41,6 +41,7 @@ export default async function seedMenu(db: MySql2Database) {
       { id: 41, titleKey: 'system', isActive: true },
       { id: 42, titleKey: 'restaurants', isActive: true },
       { id: 43, titleKey: 'sponsorsAdmin', isActive: true },
+      { id: 44, titleKey: 'launcher', isActive: true },
     ])
     .execute()
 }

@@ -10,6 +10,7 @@ import seedGameInformation from './seeds/seedGameInformation'
 import seedRules from './seeds/seedRules'
 import seedGames from './seeds/seedGames'
 import seedItemTags from './seeds/seedItemTags'
+import seedLauncherSettings from './seeds/seedLauncherSettings'
 
 // Returns the generated password of the seeded admin, unless initialAdminPassword set one, see seeds/seedUsers.ts.
 // Runs in one transaction, as the server seeds only while the settings are empty: a first start that died after the
@@ -30,6 +31,7 @@ export default async function seedDb(
     await seedRules(tx)
     await seedGames(tx)
     await seedItemTags(tx)
+    await seedLauncherSettings(tx)
     return { generatedAdminPassword }
   })
 }

@@ -49,6 +49,7 @@ import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDesk
 import helpDeskTicketsTable from '~/src/db/schema/helpDeskTickets'
 import restaurantsTable from '~/src/db/schema/restaurants/restaurants'
 import restaurantMenuItemsTable from '~/src/db/schema/restaurants/restaurantMenuItems'
+import launcherSettingsTable from '~/src/db/schema/independent/launcherSettings'
 import serverSecretsTable from '~/src/db/schema/independent/serverSecrets'
 import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
 import foodRunMenuItemsTable from '~/src/db/schema/foodRuns/foodRunMenuItems'
@@ -141,6 +142,7 @@ const KEPT: Record<string, MySqlTable> = {
   restaurantMenuItems: restaurantMenuItemsTable,
   sponsors: sponsorsTable,
   serverSecrets: serverSecretsTable,
+  launcherSettings: launcherSettingsTable,
 }
 
 // A database of its own: the wipe empties whole tables, which the specs on the shared one would lose
