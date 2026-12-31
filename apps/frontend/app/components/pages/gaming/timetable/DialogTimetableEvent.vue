@@ -70,7 +70,12 @@ interface Props extends LayoutWidgetFormProps {
 }
 
 const props = defineProps<Props>()
-const $emit = defineEmits(['update:modelValue', 'save', 'edit', 'changed'])
+const $emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  'save': [entry: TimetableActivity]
+  'edit': [entry: TimetableActivity]
+  'changed': []
+}>()
 const isDialogOpen = useModelWrapper<boolean>(props)
 const start = computed(() => {
   return settings.value.config.lanPartyStart
@@ -196,6 +201,7 @@ const onEdit = async () => {
   if (success) {
     $emit('edit', {
       ...model.value,
+      kind: 'entry',
       id,
     })
     resetForm()

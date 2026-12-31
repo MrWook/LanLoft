@@ -324,7 +324,9 @@ describe('DialogTimetableEvent', () => {
       expect.any(Function),
     )
     expect($timetable.apiCreate).not.toHaveBeenCalled()
-    expect(view.emitted('edit')).toEqual([[{ ...updated, id: 5 }]])
+    expect(view.emitted('edit')).toEqual([
+      [{ ...updated, kind: 'entry', id: 5 }],
+    ])
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
