@@ -39,17 +39,11 @@ class PlayingRepository {
   }
 
   async add(data: PlayingTableNew) {
-    const result = await this.db
-      .insert(playingTable)
-      .values(data)
-      .onDuplicateKeyUpdate({
-        set: data,
-      })
-      .$returningId()
-    return {
-      ...result[0],
-      ...data,
-    }
+    // The key is the hash in data, so there is no generated id to read back.
+    await this.db.insert(playingTable).values(data).onDuplicateKeyUpdate({
+      set: data,
+    })
+    return data
   }
 
   async findAllWithGameInfo(): Promise<PlayingWithGameInfo[]> {

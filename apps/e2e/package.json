@@ -17,12 +17,12 @@
   },
   "devDependencies": {
     "@lan-loft/frontend": "*",
-    "@playwright/test": "1.64.0",
+    "@playwright/test": "1.65.1",
     "@repo/eslint-config": "*",
     "@repo/shared": "*",
     "@repo/typescript-config": "*",
     "@types/node": "24.19.2",
     "std-env": "4.3.0",
-    "vuetify": "4.2.5"
+    "vuetify": "4.3.4"
   }
 }

@@ -60,6 +60,8 @@ export default defineConfig([
       '@typescript-eslint/require-await': 'off',
       // I want to compare strings with enum too to see if it is the enum
       '@typescript-eslint/no-unsafe-enum-comparison': 'off',
+      // the repositories take drizzle transactions in place of the database, and the route specs stub fastify.db with {}
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       // we dont want to set the extension to ts
       'import/extensions': 'off',
       'prettier/prettier': ['error', prettierConfig],

@@ -4,6 +4,8 @@ import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import PermissionsTestRepository from '~/tests/db/repositories/PermissionsTest'
 import { AUDIT_ATTENDEE_GROUP_NAME } from '~/src/db/repository/AuditLog'
+import permissionGroupsTable from '../schema/permissionGroups'
+import { eq } from 'drizzle-orm'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
 describe('AuditLogRepository', () => {
@@ -22,10 +24,17 @@ describe('AuditLogRepository', () => {
       drizzleSetup.db,
     )
     permissionsRepository = new PermissionsTestRepository(drizzleSetup.db)
-    // the test database is not seeded, so the attendee group and its permission are made here
-    const group = await permissionGroupsRepository.seedEntry({
-      name: AUDIT_ATTENDEE_GROUP_NAME,
-    })
+    // the test database is not seeded, so the attendee group and its permission are made here,
+    // unless Permissions.spec.ts, which shares the database, left the group behind
+    const [existing] = await drizzleSetup.db
+      .select()
+      .from(permissionGroupsTable)
+      .where(eq(permissionGroupsTable.name, AUDIT_ATTENDEE_GROUP_NAME))
+    const group =
+      existing ??
+      (await permissionGroupsRepository.seedEntry({
+        name: AUDIT_ATTENDEE_GROUP_NAME,
+      }))
     attendeeGroupId = group.id
     await permissionsRepository.seedEntry({
       permissionGroupId: attendeeGroupId,
@@ -34,7 +43,8 @@ describe('AuditLogRepository', () => {
   })
 
   afterAll(async () => {
-    await permissionGroupsRepository.deleteEntry(attendeeGroupId)
+    // the group stays, as a spec running in parallel may hold it
+    await permissionsRepository.deleteEntry(attendeeGroupId, 'pollVote')
     await drizzleSetup.stop()
   })
 
