@@ -18,6 +18,7 @@ const balance: OwnBalancePayload = {
       kind: BalanceTransactionKind.PAYMENT,
       amount: -250,
       orderId: 4,
+      foodRunId: null,
       createdAt: '2019-11-22T13:00:00.000Z',
     },
     {
@@ -25,6 +26,7 @@ const balance: OwnBalancePayload = {
       kind: BalanceTransactionKind.TOP_UP,
       amount: 1500,
       orderId: null,
+      foodRunId: null,
       createdAt: '2019-11-22T12:00:00.000Z',
     },
   ],

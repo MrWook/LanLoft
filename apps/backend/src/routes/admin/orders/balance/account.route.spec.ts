@@ -19,6 +19,7 @@ const account: BalanceAccountDetails = {
       kind: BalanceTransactionKind.TOP_UP,
       amount: 1500,
       orderId: null,
+      foodRunId: null,
       createdAt: '2019-11-22T12:00:00.000Z',
     },
   ],

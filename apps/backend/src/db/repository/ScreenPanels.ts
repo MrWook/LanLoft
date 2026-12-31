@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { asc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { asc, eq, inArray, isNotNull, type SQL } from 'drizzle-orm'
 import type { EditScreenPanelBody } from '@repo/shared/src/api/admin/screen/editScreenPanel.schema'
 import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 import {
@@ -36,24 +36,7 @@ class ScreenPanelsRepository {
 
   // in the order they were created, which the setting's order overrides on the screen
   async list(): Promise<ScreenPanelItem[]> {
-    const rows = await this.db
-      .select({
-        id: screenPanelsTable.id,
-        title: screenPanelsTable.title,
-        markup: screenPanelsTable.markup,
-        imageUrl: filesTable.filePath,
-        showFrom: screenPanelsTable.showFrom,
-        showUntil: screenPanelsTable.showUntil,
-      })
-      .from(screenPanelsTable)
-      .leftJoin(filesTable, eq(filesTable.id, screenPanelsTable.imageFileId))
-      .orderBy(asc(screenPanelsTable.id))
-      .execute()
-    return rows.map((row) => ({
-      ...row,
-      showFrom: toIso(row.showFrom),
-      showUntil: toIso(row.showUntil),
-    }))
+    return await this.selectPanels(this.db)
   }
 
   async existingIds(ids: readonly number[]): Promise<number[]> {
@@ -68,23 +51,31 @@ class ScreenPanelsRepository {
     return rows.map(({ id }) => id)
   }
 
+  // Answers with the row as stored, read back in the same transaction: the column keeps whole seconds in UTC, so a
+  // time sent with milliseconds or an offset comes back as the list shows it.
   async create({
     title,
     markup,
     showFrom,
     showUntil,
-  }: EditScreenPanelBody): Promise<number> {
-    const [{ id }] = await this.db
-      .insert(screenPanelsTable)
-      .values({
-        title,
-        markup,
-        showFrom: toDate(showFrom),
-        showUntil: toDate(showUntil),
-        createdAt: new Date(),
-      })
-      .$returningId()
-    return id
+  }: EditScreenPanelBody): Promise<ScreenPanelItem> {
+    return await this.db.transaction(async (transaction) => {
+      const [{ id }] = await transaction
+        .insert(screenPanelsTable)
+        .values({
+          title,
+          markup,
+          showFrom: toDate(showFrom),
+          showUntil: toDate(showUntil),
+          createdAt: new Date(),
+        })
+        .$returningId()
+      const [panel] = await this.selectPanels(
+        transaction,
+        eq(screenPanelsTable.id, id),
+      )
+      return panel
+    })
   }
 
   // false when the panel doesn't exist
@@ -210,6 +201,31 @@ class ScreenPanelsRepository {
     if (kept !== value) {
       await settings.update(SETTING, kept)
     }
+  }
+
+  private async selectPanels(
+    db: Pick<MySql2Database, 'select'>,
+    where?: SQL,
+  ): Promise<ScreenPanelItem[]> {
+    const rows = await db
+      .select({
+        id: screenPanelsTable.id,
+        title: screenPanelsTable.title,
+        markup: screenPanelsTable.markup,
+        imageUrl: filesTable.filePath,
+        showFrom: screenPanelsTable.showFrom,
+        showUntil: screenPanelsTable.showUntil,
+      })
+      .from(screenPanelsTable)
+      .leftJoin(filesTable, eq(filesTable.id, screenPanelsTable.imageFileId))
+      .where(where)
+      .orderBy(asc(screenPanelsTable.id))
+      .execute()
+    return rows.map((row) => ({
+      ...row,
+      showFrom: toIso(row.showFrom),
+      showUntil: toIso(row.showUntil),
+    }))
   }
 
   private async readImage(

@@ -39,7 +39,14 @@
           data-testid="order-balance-transaction"
         >
           <span class="order-balance__kind" data-testid="order-balance-kind">
-            {{ kindOf(transaction) }}
+            <NuxtLink
+              v-if="foodRunPathOf(transaction)"
+              :to="foodRunPathOf(transaction)"
+              data-testid="order-balance-food-run"
+            >
+              {{ kindOf(transaction) }}
+            </NuxtLink>
+            <template v-else>{{ kindOf(transaction) }}</template>
           </span>
           <time
             :datetime="transaction.createdAt"
@@ -71,6 +78,7 @@ import type {
   BalanceTransaction,
   OwnBalancePayload,
 } from '@repo/shared/src/api/general/orders/balance.schema'
+import usePermissions from '~/composables/usePermissions'
 
 interface Props {
   balance: OwnBalancePayload
@@ -87,11 +95,22 @@ defineSlots<{
 }>()
 
 const $i18n = useI18n()
+const $permissions = usePermissions()
 
 // A payment and a refund name the order they belong to
 const kindOf = (transaction: BalanceTransaction) => {
   const kind = $i18n.t(`pages.orders.balance.kinds.${transaction.kind}`)
   return transaction.orderId === null ? kind : `${kind} #${transaction.orderId}`
+}
+
+// A booking of a food run links to the run, as a run has a title and no number to name it by. Only while the viewer
+// may open that page, since the counter shows the account to staff who may not; a booking whose run is gone has none.
+const foodRunPathOf = (transaction: BalanceTransaction): string | undefined => {
+  if (transaction.foodRunId === null) {
+    return undefined
+  }
+  const path = `/general/food-runs/${String(transaction.foodRunId)}`
+  return $permissions.checkIfRouteIsAllowed(path) ? path : undefined
 }
 </script>
 

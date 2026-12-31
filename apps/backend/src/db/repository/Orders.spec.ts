@@ -3366,6 +3366,7 @@ describe('BalanceRepository', () => {
             kind: BalanceTransactionKind.PAYMENT,
             amount: -600,
             orderId: null,
+            foodRunId: null,
             createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/) as string,
           },
           {
@@ -3373,6 +3374,7 @@ describe('BalanceRepository', () => {
             kind: BalanceTransactionKind.TOP_UP,
             amount: 2000,
             orderId: null,
+            foodRunId: null,
             createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/) as string,
           },
         ],
@@ -3445,6 +3447,7 @@ describe('BalanceRepository', () => {
             kind: BalanceTransactionKind.TOP_UP,
             amount: 900,
             orderId: null,
+            foodRunId: null,
             createdAt: expect.any(String) as string,
           },
         ],

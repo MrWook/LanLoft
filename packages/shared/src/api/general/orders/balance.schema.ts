@@ -7,6 +7,8 @@ export const balanceTransactionTypebox = Type.Object({
   kind: Type.Enum(BalanceTransactionKind),
   amount: Type.Integer(),
   orderId: Type.Union([Type.Integer(), Type.Null()]),
+  // the food run a payment, credit or refund of a run belongs to, null once the run is gone
+  foodRunId: Type.Union([Type.Integer(), Type.Null()]),
   createdAt: Type.String({ format: 'date-time' }),
 })
 

@@ -33,7 +33,8 @@ import type {
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
-// How many of the latest transactions an account shows
+// How many of the latest transactions an account shows. The archive of a party deletes every transaction, so the
+// history covers one weekend, where an attendee rarely books more; the card lists them in a scrolling box.
 const TRANSACTIONS_SHOWN = 50
 
 // The sum of cents, 0 for no rows; the database sums into a decimal, which the driver hands over as a string
@@ -319,6 +320,7 @@ class BalanceRepository {
         kind: balanceTransactionsTable.kind,
         amount: balanceTransactionsTable.amount,
         orderId: balanceTransactionsTable.orderId,
+        foodRunId: balanceTransactionsTable.foodRunId,
         createdAt: balanceTransactionsTable.createdAt,
       })
       .from(balanceTransactionsTable)

@@ -32,10 +32,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'settingsEdit',
         })
       }
-      const id = await new ScreenPanelsRepository(fastify.db).create(
-        request.body,
-      )
-      return { ...request.body, id, imageUrl: null }
+      // the stored row, not the body: the times come back in the form the list sends them
+      return await new ScreenPanelsRepository(fastify.db).create(request.body)
     },
   )
 }

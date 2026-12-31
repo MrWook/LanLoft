@@ -41,7 +41,7 @@ describe('POST /admin/screen/panels', () => {
   it('creates a panel with a text', async () => {
     const createMock = vi
       .spyOn(ScreenPanelsRepository.prototype, 'create')
-      .mockResolvedValue(4)
+      .mockResolvedValue({ id: 4, imageUrl: null, ...body })
 
     const response = await post(body)
 
@@ -50,8 +50,32 @@ describe('POST /admin/screen/panels', () => {
     expect(createMock).toHaveBeenCalledExactlyOnceWith(body)
   })
 
+  it('answers with the panel as stored, not as sent', async () => {
+    vi.spyOn(ScreenPanelsRepository.prototype, 'create').mockResolvedValue({
+      id: 4,
+      imageUrl: null,
+      ...body,
+      showFrom: '2026-12-23T17:00:00.000Z',
+    })
+
+    const response = await post({
+      ...body,
+      showFrom: '2026-12-23T18:00:00.250+01:00',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual(
+      expect.objectContaining({ showFrom: '2026-12-23T17:00:00.000Z' }),
+    )
+  })
+
   it('accepts a window with an open side', async () => {
-    vi.spyOn(ScreenPanelsRepository.prototype, 'create').mockResolvedValue(4)
+    vi.spyOn(ScreenPanelsRepository.prototype, 'create').mockResolvedValue({
+      id: 4,
+      imageUrl: null,
+      ...body,
+      showFrom: '2026-12-23T18:00:00.000Z',
+    })
 
     const response = await post({
       ...body,

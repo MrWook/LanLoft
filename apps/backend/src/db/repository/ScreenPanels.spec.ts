@@ -37,7 +37,7 @@ describe('ScreenPanelsRepository', () => {
   })
 
   it('creates a panel with a text', async () => {
-    const id = await repository.create({
+    const panel = await repository.create({
       title: 'Wi-Fi',
       markup: '**SSID** LanLoft',
       showFrom: '2026-12-23T18:00:00.000Z',
@@ -46,7 +46,7 @@ describe('ScreenPanelsRepository', () => {
 
     expect(await repository.list()).toEqual([
       {
-        id,
+        id: panel.id,
         title: 'Wi-Fi',
         markup: '**SSID** LanLoft',
         imageUrl: null,
@@ -54,6 +54,27 @@ describe('ScreenPanelsRepository', () => {
         showUntil: null,
       },
     ])
+    expect(panel).toEqual((await repository.list()).at(0))
+  })
+
+  it('answers the create with the times as stored', async () => {
+    // the column keeps whole seconds, and the offset turns into UTC
+    const panel = await repository.create({
+      title: 'Wi-Fi',
+      markup: null,
+      showFrom: '2026-12-23T19:00:00.250+01:00',
+      showUntil: '2026-12-24T08:00:00.000Z',
+    })
+
+    expect(panel).toEqual({
+      id: panel.id,
+      title: 'Wi-Fi',
+      markup: null,
+      imageUrl: null,
+      showFrom: '2026-12-23T18:00:00.000Z',
+      showUntil: '2026-12-24T08:00:00.000Z',
+    })
+    expect(await repository.list()).toEqual([panel])
   })
 
   it('lists the panels in the order they were created with the path of the image', async () => {

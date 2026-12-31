@@ -683,6 +683,14 @@ describe('FoodRunRepository', () => {
         createdAt: SENT_AT,
       },
     ])
+    // the balance history names the run, so the attendee finds it from there
+    expect((await balances.findOwn(a.id)).transactions).toContainEqual(
+      expect.objectContaining({
+        kind: BalanceTransactionKind.FOOD_RUN_PAYMENT,
+        amount: -2200,
+        foodRunId: id,
+      }),
+    )
     expect(
       (await repository.findParticipants(id)).map(
         ({ userId, chargedAmount }) => ({ userId, chargedAmount }),
