@@ -124,6 +124,7 @@ describe('TimetableNowNext', () => {
         title: 'Rocket League Cup',
         start: '2026-10-16T15:00:00.000Z',
         checkInOpen: true,
+        progress: 'notStarted',
         gameName: 'Rocket League',
       },
     ])

@@ -44,6 +44,7 @@ describe('mergeTournamentEntries', () => {
       title: 'Cup 1',
       start: '2026-11-21T18:00:00.000Z',
       checkInOpen: false,
+      progress: 'notStarted',
       gameName: 'Quake',
     })
     expect(merged[0]).toEqual({
@@ -68,5 +69,21 @@ describe('mergeTournamentEntries', () => {
     expect(
       merged.map((item) => item.kind === 'tournament' && item.checkInOpen),
     ).toEqual([true, false])
+  })
+
+  it('tells how far each tournament got, as an early start or finish leaves its start behind', () => {
+    const merged = mergeTournamentEntries(
+      [],
+      [
+        tournament(1, '2026-11-21T18:00:00Z', TournamentStatus.REGISTRATION),
+        tournament(2, '2026-11-21T19:00:00Z', TournamentStatus.CHECK_IN),
+        tournament(3, '2026-11-21T20:00:00Z', TournamentStatus.RUNNING),
+        tournament(4, '2026-11-21T21:00:00Z', TournamentStatus.DONE),
+      ],
+    )
+
+    expect(
+      merged.map((item) => item.kind === 'tournament' && item.progress),
+    ).toEqual(['notStarted', 'notStarted', 'running', 'done'])
   })
 })

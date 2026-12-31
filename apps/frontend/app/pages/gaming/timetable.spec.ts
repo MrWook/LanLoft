@@ -61,6 +61,7 @@ const tournament: TimetableTournament = {
   title: 'Rocket League Cup',
   start: '2026-10-16T17:00:00.000Z',
   checkInOpen: false,
+  progress: 'notStarted',
   gameName: 'Rocket League',
 }
 
@@ -494,6 +495,7 @@ describe('timetable page', () => {
         title: 'Rocket League Cup',
         gameName: 'Rocket League',
         checkInOpen: false,
+        progress: 'notStarted',
         start: '2026-10-16T17:00:00.000Z',
         end: '2026-10-16T17:30:00.000Z',
         deletable: false,
@@ -516,6 +518,7 @@ describe('timetable page', () => {
     expect(shownEvents()).toEqual([
       expect.objectContaining({
         checkInOpen: true,
+        progress: 'notStarted',
         status: 'running',
         color: 'event-running',
       }),
@@ -847,6 +850,7 @@ describe('timetable page', () => {
           title: 'Started Cup',
           start: '2026-10-16T13:30:00.000Z',
           checkInOpen: true,
+          progress: 'notStarted',
         },
       ])
 
@@ -865,6 +869,29 @@ describe('timetable page', () => {
       expect(
         screen.queryByRole('button', { name: 'bell Started Cup' }),
       ).not.toBeInTheDocument()
+    })
+
+    it('should ring no bell on a tournament the organizers started or finished before its start', async () => {
+      mockTimetable({ isAllowedToRemindTournament: true }, [
+        { ...tournament, progress: 'running' },
+        {
+          ...tournament,
+          tournamentId: 8,
+          title: 'Finished Cup',
+          progress: 'done',
+        },
+      ])
+
+      await renderPage()
+
+      // its reminder would never be sent, and the server refuses to set it
+      expect(
+        shownEvents().map((event) => [event.status, event.remindable]),
+      ).toEqual([
+        ['running', false],
+        ['past', false],
+      ])
+      expect(screen.queryByRole('button', { name: /bell/ })).toBeNull()
     })
 
     it('should ring no bell on a tournament with the permission of the entries alone', async () => {

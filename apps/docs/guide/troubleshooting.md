@@ -19,7 +19,8 @@ An [update](./update) replaces `docker-compose.yml`. Repeat these steps afterwar
 
 ## A login is locked for everyone
 
-After 10 wrong passwords within 15 minutes LanLoft locks the tries of that name from that address. Out of the box the
+After 10 wrong passwords within 15 minutes LanLoft locks the tries of that name from that address, until the 15 minutes
+are over or the password is changed (for example by the [help desk](./help-desk#forgotten-passwords)). Out of the box the
 address is the attendee's own: the backend trusts the proxy of `docker-compose.yml` (`APP_TRUST_PROXY`) to name it.
 
 If you put another proxy in front of LanLoft, for example one for HTTPS, every request comes from that proxy, and wrong

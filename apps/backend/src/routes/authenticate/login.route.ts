@@ -72,6 +72,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const user = await usersRepository.findByUsername(username)
 
       const attemptsKeys = attemptsKeysOf(request.ip, username, user)
+      // A password changed since the first failure lifts the lock, so the one the help desk reset for a guest who
+      // locked themselves out works at once
+      const passwordChangedAt = user?.passwordChangedAt
+      if (passwordChangedAt) {
+        attemptsKeys.forEach((key) => {
+          failedLogins.resetIfStartedBefore(key, passwordChangedAt.getTime())
+        })
+      }
       if (attemptsKeys.some((key) => failedLogins.isLocked(key))) {
         throw fastify.customErrors.tooManyRequests({ origin: 'login' })
       }

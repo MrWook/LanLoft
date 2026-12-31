@@ -113,6 +113,28 @@ describe('DialogRegister', () => {
     })
   })
 
+  it('should sign up once for a double click', async () => {
+    const answer = Promise.withResolvers<object | null>()
+    vi.mocked(useApiCall).mockImplementation((url: string) =>
+      url === '/general/downloads' ? Promise.resolve([]) : answer.promise,
+    )
+    const view = await renderDialog()
+    await fillForm('newbie', 'secret')
+
+    await submit()
+    await submit()
+    answer.resolve({ status: UserStatus.REGISTERED })
+
+    await waitFor(() => {
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+    expect(
+      vi
+        .mocked(useApiCall)
+        .mock.calls.filter(([url]) => url === '/authenticate/register'),
+    ).toHaveLength(1)
+  })
+
   it('should sign up without the confirmation and close', async () => {
     registerAnswer({ status: UserStatus.REGISTERED }, [])
     const view = await renderDialog()

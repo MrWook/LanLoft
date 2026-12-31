@@ -123,7 +123,7 @@ the seat: blocks don't hide it and it can't be switched off.
 
 Hovering the dot, or a screen reader, says the status in words. A **do not disturb** attendee carries a small minus on
 the dot. They set it from the minus button in the top bar or under **Profile → Notifications**: **for 1 hour**, **until
-tomorrow 10:00** (in the time of their browser), **until I switch it off**, or **off**. While it holds, their
+10:00** (the next 10:00 in the time of their browser, so the same morning when picked after midnight), **until I switch it off**, or **off**. While it holds, their
 notifications are treated like the quiet hours: stored and shown, but without a push or a sound. Only the groups that
 hold the `doNotDisturb` right see the menu, which the `user` group does out of the box.
 

@@ -2966,7 +2966,7 @@
       "label": "Bitte nicht stören",
       "active": "Bitte nicht stören ist an",
       "oneHour": "Für 1 Stunde",
-      "untilTomorrow": "Bis morgen 10:00",
+      "untilMorning": "Bis 10:00",
       "untilOff": "Bis ich es ausschalte",
       "off": "Aus",
       "hint": "Hält die Push-Nachrichten und Töne deiner Benachrichtigungen zurück, wie die Ruhezeiten. Dein Punkt zeigt solange ein Minus.",

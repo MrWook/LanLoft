@@ -219,6 +219,23 @@ describe('effectivePrice', () => {
     expect(runsAt(happyHour, '2026-12-05T01:00:00Z')).toBe(false)
   })
 
+  it('runs all day with the same time twice in its daily window, from its start on', () => {
+    // From Friday 4 December 10:00 in Berlin, every day from 18:00 to 18:00
+    const allDay = discount({
+      startsAt: new Date('2026-12-04T09:00:00Z'),
+      endsAt: new Date('2026-12-06T23:00:00Z'),
+      dailyFrom: '18:00',
+      dailyUntil: '18:00',
+    })
+
+    expect(runsAt(allDay, '2026-12-04T08:30:00Z')).toBe(false)
+    // 10:00 and 17:59 of the start day, before the window's time
+    expect(runsAt(allDay, '2026-12-04T09:00:00Z')).toBe(true)
+    expect(runsAt(allDay, '2026-12-04T16:59:00Z')).toBe(true)
+    expect(runsAt(allDay, '2026-12-04T17:00:00Z')).toBe(true)
+    expect(runsAt(allDay, '2026-12-05T12:00:00Z')).toBe(true)
+  })
+
   it('opens a wrapping daily window at a start inside it', () => {
     // From Friday 4 December 23:30 in Berlin, inside the window of 22:00 to 02:00
     const happyHour = discount({

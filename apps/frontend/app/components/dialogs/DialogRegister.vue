@@ -5,6 +5,7 @@
     :btn-primary-text="$t('register.signUp')"
     :btn-primary-show="!isConfirmed"
     :btn-secondary-text="isConfirmed ? $t('register.close') : undefined"
+    :is-loading="isSaving"
     @save="save"
   >
     <template #default>
@@ -128,7 +129,7 @@ watch(
   },
 )
 
-const save = async () => {
+const signUp = async () => {
   const status = await register(
     { username: model.value.username, password: model.value.password },
     settings.value.config.selfRegistrationApproval,
@@ -145,6 +146,21 @@ const save = async () => {
   // an active account is logged in already, its profile shows it worked
   if (status === UserStatus.ACTIVE) {
     await navigateTo('/profile')
+  }
+}
+
+// A second click while the sign-up runs would be refused as a taken name, whose toast reads as if the sign-up failed
+const isSaving = ref(false)
+
+const save = async () => {
+  if (isSaving.value) {
+    return
+  }
+  isSaving.value = true
+  try {
+    await signUp()
+  } finally {
+    isSaving.value = false
   }
 }
 </script>

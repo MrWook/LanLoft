@@ -9,7 +9,8 @@ export const TOURNAMENT_DRAWN_MINUTES = 30
 export const getTournamentDrawnEnd = (start: Date): Date =>
   addMinutes(start, TOURNAMENT_DRAWN_MINUTES)
 
-// An entry runs from its start to its end. A tournament runs while its check-in is open, even before its start, as
+// An entry runs from its start to its end. A tournament runs while the organizers have it started, whatever its
+// start, and is over once they finished it. Before that it runs while its check-in is open, even before its start, as
 // the players have to check in then, and otherwise for the half hour it is drawn with.
 const isRunning = (entry: TimetableEntry, now: Date): boolean => {
   const start = new Date(entry.start)
@@ -17,16 +18,31 @@ const isRunning = (entry: TimetableEntry, now: Date): boolean => {
     case 'entry':
       return start <= now && now <= new Date(entry.end)
     case 'tournament':
-      return (
-        entry.checkInOpen ||
-        (start <= now && now <= getTournamentDrawnEnd(start))
-      )
+      switch (entry.progress) {
+        case 'running':
+          return true
+        case 'done':
+          return false
+        case 'notStarted':
+          return (
+            entry.checkInOpen ||
+            (start <= now && now <= getTournamentDrawnEnd(start))
+          )
+        default: {
+          const exhaustive: never = entry.progress
+          return exhaustive
+        }
+      }
     default: {
       const exhaustive: never = entry
       return exhaustive
     }
   }
 }
+
+// A tournament the organizers started or finished is never next, even when its start is still ahead
+const isStarted = (entry: TimetableEntry): boolean =>
+  entry.kind === 'tournament' && entry.progress !== 'notStarted'
 
 interface NowNext {
   running: TimetableEntry[]
@@ -45,7 +61,10 @@ export const getTimetableNowNext = (
   const running = sorted.filter((entry) => isRunning(entry, now))
   const next =
     sorted.find(
-      (entry) => new Date(entry.start) > now && !isRunning(entry, now),
+      (entry) =>
+        new Date(entry.start) > now &&
+        !isRunning(entry, now) &&
+        !isStarted(entry),
     ) ?? null
   return { running, next }
 }

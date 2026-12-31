@@ -7,6 +7,8 @@ import gamesTable, {
 import tournamentsTable from '../schema/tournament/tournaments'
 import gameSearchTable from '../schema/gameSearch'
 import gameFollowsTable from '../schema/gameFollows'
+import downloadsTable from '../schema/independent/downloads'
+import tournamentTemplatesTable from '../schema/tournament/tournamentTemplates'
 import { scheduledAnnouncementTargetsTable } from '../schema/scheduledAnnouncements'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 
@@ -100,11 +102,12 @@ class GamesRepository {
     await this.db.insert(gamesTable).values(data).execute()
   }
 
-  // Moves the merged ids, the tournaments, the game searches, the follows and
-  // the announcement targets onto the target (every table that references
-  // games.name or games.id needs a line here, or the delete drops its rows or
-  // leaves them pointing at nothing) and removes the source in one
-  // transaction, so a failure cannot leave both games with the same ids, the removal cannot take the game off its
+  // Moves the merged ids, the tournaments, the tournament templates, the
+  // downloads, the game searches, the follows and the announcement targets onto
+  // the target (every table that references games.name or games.id needs a
+  // line here, or the delete drops its rows or leaves them pointing at nothing)
+  // and removes the source in one transaction, so a failure cannot leave both
+  // games with the same ids, the removal cannot take the game off its
   // tournaments and cannot delete its searches. Both games are locked in the
   // order of their names and checked under the lock, so two merges of one
   // source at once can't give its ETI id to two games, and a game deleted in
@@ -147,6 +150,16 @@ class GamesRepository {
         .update(tournamentsTable)
         .set({ gameName: targetName })
         .where(eq(tournamentsTable.gameName, sourceName))
+        .execute()
+      await transaction
+        .update(tournamentTemplatesTable)
+        .set({ gameName: targetName })
+        .where(eq(tournamentTemplatesTable.gameName, sourceName))
+        .execute()
+      await transaction
+        .update(downloadsTable)
+        .set({ gameName: targetName })
+        .where(eq(downloadsTable.gameName, sourceName))
         .execute()
       await transaction
         .update(gameSearchTable)

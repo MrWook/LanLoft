@@ -1,4 +1,5 @@
 /* istanbul ignore file */
+import type { TimetableTournamentProgress } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TimetableEventStatus } from '~/components/pages/gaming/timetable/timetableEventColors'
 
 interface TimetableEventBase {
@@ -30,6 +31,7 @@ export interface TimetableTournamentEvent extends TimetableEventBase {
   kind: 'tournament'
   tournamentId: number
   checkInOpen: boolean
+  progress: TimetableTournamentProgress
   gameName: string | null
 }
 

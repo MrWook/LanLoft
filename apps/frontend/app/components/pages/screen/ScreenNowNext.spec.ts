@@ -97,6 +97,7 @@ describe('screen now and next', () => {
       title: 'Rocket League Cup',
       start: '2019-11-22T13:30:00.000Z',
       checkInOpen: true,
+      progress: 'notStarted',
       gameName: 'Rocket League',
     }
     const nextTournament: TimetableTournament = {
@@ -105,6 +106,7 @@ describe('screen now and next', () => {
       title: 'Trackmania Cup',
       start: '2019-11-22T17:00:00.000Z',
       checkInOpen: false,
+      progress: 'notStarted',
       gameName: null,
     }
 

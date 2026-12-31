@@ -24,6 +24,7 @@ describe('useTimetable', () => {
         title: 'CS2 Cup',
         start: '2026-10-16T19:00:00.000Z',
         checkInOpen: false,
+        progress: 'notStarted',
         gameName: null,
       },
     ]

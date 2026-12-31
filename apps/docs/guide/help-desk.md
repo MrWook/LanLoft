@@ -47,7 +47,7 @@ one active account, the request shows it ("Account found") together with that ac
 account was found, and you ask the person who they are. Take the request, go to the person and make sure it is really
 them. Then click **Generate new password**: LanLoft shows a new 12-character password once, large, with a **Copy**
 button. Tell it to them in person. The request closes, the person's open sessions end, and they choose their own
-password at the next login.
+password at the next login. The new password works at once, even when ten wrong ones had locked their login.
 
 As anyone can type any name, the account found may belong to someone who didn't ask. Its holder is therefore told only
 that someone asked for a new password for their account and who of the orga takes care of it, and, when you close the

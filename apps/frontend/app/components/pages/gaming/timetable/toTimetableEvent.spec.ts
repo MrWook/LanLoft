@@ -73,6 +73,7 @@ describe('toTimetableEvent', () => {
         title: 'Rocket League Cup',
         start: start.toISOString(),
         checkInOpen: false,
+        progress: 'notStarted',
         gameName: 'Rocket League',
       },
       { editable: true, deletable: true },
@@ -85,6 +86,7 @@ describe('toTimetableEvent', () => {
       title: 'Rocket League Cup',
       gameName: 'Rocket League',
       checkInOpen: false,
+      progress: 'notStarted',
       start,
       end: new Date('2026-10-16T13:30:00.000Z'),
       editable: false,
@@ -103,6 +105,7 @@ describe('getTimetableEntryStatus of a tournament', () => {
     title: 'Rocket League Cup',
     start: start.toISOString(),
     checkInOpen: false,
+    progress: 'notStarted',
     gameName: null,
   }
 
@@ -120,6 +123,32 @@ describe('getTimetableEntryStatus of a tournament', () => {
       ).toBe(status)
     },
   )
+
+  it.each([
+    ['2026-10-16T12:00:00.000Z', 'running', 'running'],
+    ['2026-10-16T14:00:00.000Z', 'running', 'running'],
+    ['2026-10-16T12:00:00.000Z', 'done', 'past'],
+    ['2026-10-16T13:15:00.000Z', 'done', 'past'],
+  ] as const)(
+    'should call a tournament at %s that is %s %s, as the organizers may start or finish it early',
+    (now, progress, status) => {
+      expect(
+        getTimetableEntryStatus({ ...tournament, progress }, new Date(now)),
+      ).toBe(status)
+    },
+  )
+
+  it('should keep a finished tournament past as the clock moves on', () => {
+    const event = toTimetableEvent(
+      { ...tournament, progress: 'done' },
+      { editable: false, deletable: false },
+      new Date('2026-10-16T12:00:00.000Z'),
+    )
+
+    expect(
+      withTimetableEventStatus(event, new Date('2026-10-16T13:10:00.000Z')),
+    ).toMatchObject({ status: 'past', color: 'event-past' })
+  })
 
   it('should keep a tournament running while its check-in is open', () => {
     const event = toTimetableEvent(

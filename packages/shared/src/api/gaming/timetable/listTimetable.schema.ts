@@ -11,6 +11,17 @@ const timetableActivity = Type.Object({
 })
 export type TimetableActivity = Static<typeof timetableActivity>
 
+// How far a tournament got: the organizers may start it before its start or finish it before the half hour it is
+// drawn with is over, so the timetable can't tell from the start alone whether it runs.
+const timetableTournamentProgress = Type.Union([
+  Type.Literal('notStarted'),
+  Type.Literal('running'),
+  Type.Literal('done'),
+])
+export type TimetableTournamentProgress = Static<
+  typeof timetableTournamentProgress
+>
+
 // The start of a tournament, which the timetable takes from the tournament itself. It has no end, since a
 // tournament lasts as long as its matches do, and it carries the tournament's id instead of an entry's.
 const timetableTournament = Type.Object({
@@ -19,6 +30,7 @@ const timetableTournament = Type.Object({
   title: Type.String(),
   start: Type.String({ format: 'date-time' }),
   checkInOpen: Type.Boolean(),
+  progress: timetableTournamentProgress,
   gameName: Type.Union([Type.String(), Type.Null()]),
 })
 export type TimetableTournament = Static<typeof timetableTournament>

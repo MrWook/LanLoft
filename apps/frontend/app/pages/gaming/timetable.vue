@@ -134,7 +134,7 @@ const now = useNow({
 })
 // The bell of each kind with its own permission and its own reminders. A reminder is sent before the start, so only
 // an event that has not started gets a bell; a tournament whose check-in is open already counts as running, so it
-// goes by its start.
+// goes by its start, and one the organizers started early gets none, as its reminder is never sent.
 const toShownEvent = (event: TimetableEvent): TimetableEvent => {
   const withStatus = withTimetableEventStatus(event, now.value)
   switch (withStatus.kind) {
@@ -152,6 +152,7 @@ const toShownEvent = (event: TimetableEvent): TimetableEvent => {
         ...withStatus,
         remindable:
           $timetable.isAllowedToRemindTournament.value &&
+          withStatus.progress === 'notStarted' &&
           isAfter(withStatus.start, now.value),
         reminded: $timetable.tournamentReminders.value.has(
           withStatus.tournamentId,

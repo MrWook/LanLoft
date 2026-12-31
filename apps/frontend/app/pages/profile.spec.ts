@@ -398,10 +398,26 @@ describe('profile page', () => {
       vi.useRealTimers()
     })
 
-    it('should set do not disturb until tomorrow 10:00', async () => {
+    it('should set do not disturb until tomorrow 10:00 when chosen after 10:00', async () => {
       renderComponent(Profile)
 
-      await choose('do-not-disturb-tomorrow')
+      await choose('do-not-disturb-morning')
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/profile/do-not-disturb',
+        {
+          method: 'put',
+          body: { until: new Date(2026, 11, 27, 10, 0).toISOString() },
+        },
+        'pages.doNotDisturb',
+      )
+    })
+
+    it('should set do not disturb until 10:00 of the same day when chosen after midnight', async () => {
+      vi.setSystemTime(new Date(2026, 11, 27, 1, 0))
+      renderComponent(Profile)
+
+      await choose('do-not-disturb-morning')
 
       expect(useApiCall).toHaveBeenCalledWith(
         '/profile/do-not-disturb',

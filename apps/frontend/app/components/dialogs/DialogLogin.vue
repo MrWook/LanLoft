@@ -3,6 +3,7 @@
     v-model="isDialogOpen"
     :title="$t('login.title')"
     :btn-primary-text="$t('form.submit')"
+    :is-loading="isSaving"
     @save="save"
   >
     <template #activator="props">
@@ -148,7 +149,7 @@ const openSignUpOfQuery = () => {
 onMounted(openSignUpOfQuery)
 watch(() => route.query.signUp, openSignUpOfQuery)
 
-const save = async () => {
+const logIn = async () => {
   const success = await login(model.value)
   if (success) {
     resetForm()
@@ -157,6 +158,21 @@ const save = async () => {
     if (user.value.mustChangePassword) {
       await navigateTo('/profile')
     }
+  }
+}
+
+// A second click while the login runs would log in twice, so it waits for the first
+const isSaving = ref(false)
+
+const save = async () => {
+  if (isSaving.value) {
+    return
+  }
+  isSaving.value = true
+  try {
+    await logIn()
+  } finally {
+    isSaving.value = false
   }
 }
 </script>

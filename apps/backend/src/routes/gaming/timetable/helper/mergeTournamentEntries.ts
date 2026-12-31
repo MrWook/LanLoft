@@ -2,6 +2,7 @@ import type {
   ListTimetablePayloadSchema,
   TimetableActivity,
   TimetableTournament,
+  TimetableTournamentProgress,
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import type { TimetableTable } from '../../../../db/schema/independent/timetable'
@@ -27,12 +28,31 @@ const toActivity = (row: TimetableRow): TimetableActivity => ({
   end: row.end.toISOString(),
 })
 
+// The timetable lists no draft, which counts as not started like the sign-up and the check-in
+const toProgress = (status: TournamentStatus): TimetableTournamentProgress => {
+  switch (status) {
+    case TournamentStatus.DRAFT:
+    case TournamentStatus.REGISTRATION:
+    case TournamentStatus.CHECK_IN:
+      return 'notStarted'
+    case TournamentStatus.RUNNING:
+      return 'running'
+    case TournamentStatus.DONE:
+      return 'done'
+    default: {
+      const exhaustive: never = status
+      return exhaustive
+    }
+  }
+}
+
 const toTournament = (row: TournamentRow): TimetableTournament => ({
   kind: 'tournament',
   tournamentId: row.id,
   title: row.name,
   start: row.startsAt.toISOString(),
   checkInOpen: row.status === TournamentStatus.CHECK_IN,
+  progress: toProgress(row.status),
   gameName: row.gameName,
 })
 

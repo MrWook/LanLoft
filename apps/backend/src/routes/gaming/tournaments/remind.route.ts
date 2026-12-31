@@ -20,6 +20,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: tournamentParamsSchema,
         response: {
           200: emptyResponseTypebox,
+          400: { $ref: 'HttpError' },
           404: { $ref: 'HttpError' },
         },
       },
@@ -33,6 +34,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // a draft is hidden from the attendees, so it answers like a missing tournament
       if (!tournament || tournament.status === TournamentStatus.DRAFT) {
         throw fastify.customErrors.notFound({ origin: ROUTE_NAME })
+      }
+      // the reminder goes out only before a tournament started (TournamentRemindersRepository.findDue), so one the
+      // organizers started or finished early would be set and never sent
+      if (
+        tournament.status === TournamentStatus.RUNNING ||
+        tournament.status === TournamentStatus.DONE
+      ) {
+        throw fastify.customErrors.tournamentNotOpen({ origin: ROUTE_NAME })
       }
 
       const isSet = await new TournamentRemindersRepository(fastify.db).set(

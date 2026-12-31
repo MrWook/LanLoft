@@ -206,6 +206,33 @@ describe('DialogLogin', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('should log in once for a double click', async () => {
+    const answer = Promise.withResolvers<object>()
+    vi.mocked(useApiCall).mockReturnValue(answer.promise)
+    renderComponent(DialogLogin)
+    await openDialog()
+    await fillForm('admin', 'secret')
+    const submit = screen.getByRole('button', { name: 'form.submit' })
+
+    await userEvent.click(submit)
+    await userEvent.click(submit)
+    answer.resolve({
+      exp: '2099-01-01T00:00:00.000Z',
+      username: 'admin',
+      userId: 1,
+      permissions: [],
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText('login.title')).not.toBeVisible()
+    })
+    expect(
+      vi
+        .mocked(useApiCall)
+        .mock.calls.filter(([url]) => url === '/authenticate/login'),
+    ).toHaveLength(1)
+  })
+
   it.each([
     [true, true],
     [false, false],

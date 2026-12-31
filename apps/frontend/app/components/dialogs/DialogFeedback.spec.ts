@@ -147,6 +147,24 @@ describe('DialogFeedback', () => {
     expect(screen.getByLabelText('feedback.feedback')).toHaveValue('')
   })
 
+  it('should send one feedback for a double click', async () => {
+    const answer = Promise.withResolvers<true>()
+    vi.mocked(useApiCall).mockReturnValue(answer.promise)
+    renderComponent(DialogFeedback)
+    await openDialog()
+    await userEvent.type(screen.getByLabelText('feedback.feedback'), 'Nice')
+    const submit = screen.getByRole('button', { name: 'form.submit' })
+
+    await userEvent.click(submit)
+    await userEvent.click(submit)
+    answer.resolve(true)
+
+    await waitFor(() => {
+      expect(screen.getByText('feedback.title')).not.toBeVisible()
+    })
+    expect(useApiCall).toHaveBeenCalledOnce()
+  })
+
   it('should keep the dialog and the input when sending fails', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
     renderComponent(DialogFeedback)

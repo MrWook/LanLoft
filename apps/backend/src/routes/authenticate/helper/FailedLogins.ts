@@ -1,5 +1,6 @@
 interface Attempts {
   count: number
+  startedAt: number
   resetAt: number
 }
 
@@ -31,12 +32,25 @@ class FailedLogins {
     if (attempts) {
       attempts.count += 1
     } else {
-      this.attempts.set(key, { count: 1, resetAt: now + this.windowMs })
+      this.attempts.set(key, {
+        count: 1,
+        startedAt: now,
+        resetAt: now + this.windowMs,
+      })
     }
   }
 
   reset(key: string): void {
     this.attempts.delete(key)
+  }
+
+  // Forgets the failures of a key whose window began before the given time, such as the last change of the password:
+  // the guesses made before it are of no use any more, and a password the help desk just reset must not be refused.
+  resetIfStartedBefore(key: string, time: number): void {
+    const attempts = this.attempts.get(key)
+    if (attempts && attempts.startedAt < time) {
+      this.attempts.delete(key)
+    }
   }
 
   private removeExpired(now: number) {

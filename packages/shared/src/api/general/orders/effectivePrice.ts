@@ -51,6 +51,11 @@ const isInDailyWindow = (
   const minutes = zonedNow.getHours() * 60 + zonedNow.getMinutes()
   const from = minutesOfDay(dailyFrom)
   const until = minutesOfDay(dailyUntil)
+  // The same time twice is all day, whatever the time: read as a wrapping window it would leave out the hours before
+  // it on the start's day, whose evening before lies outside the discount
+  if (from === until) {
+    return true
+  }
   if (until > from) {
     return from <= minutes && minutes < until
   }

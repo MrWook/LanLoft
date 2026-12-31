@@ -227,6 +227,7 @@ const tournament: TimetableTournamentEvent = {
   title: 'Rocket League Cup',
   gameName: 'Rocket League',
   checkInOpen: false,
+  progress: 'notStarted',
   start: new Date('2026-10-16T16:00:00Z'),
   end: new Date('2026-10-16T16:30:00Z'),
   editable: false,

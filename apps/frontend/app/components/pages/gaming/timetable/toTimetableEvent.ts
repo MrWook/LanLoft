@@ -1,6 +1,9 @@
 import { isAfter, isBefore } from 'date-fns'
 import { getTournamentDrawnEnd } from '~/utils/timetableNowNext'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type {
+  TimetableEntry,
+  TimetableTournamentProgress,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import timetableEventColors, {
   type TimetableEventStatus,
@@ -20,16 +23,25 @@ export const getTimetableEventStatus = (
   return 'upcoming'
 }
 
-// A tournament is now while its check-in is open, even before its start, as the players
-// have to check in then. Otherwise it goes by the half hour it is drawn with.
+interface TournamentState {
+  checkInOpen: boolean
+  progress: TimetableTournamentProgress
+}
+
+// A tournament the organizers started is now and one they finished is past, whatever its start, as they may do
+// either early. Before that it is now while its check-in is open, even before its start, as the players have to
+// check in then, and otherwise it goes by the half hour it is drawn with.
 const getEventStatus = (
   start: Date,
   end: Date,
-  isCheckInOpen: boolean,
+  tournament: TournamentState | null,
   now: Date,
 ): TimetableEventStatus => {
-  if (isCheckInOpen) {
+  if (tournament?.progress === 'running' || tournament?.checkInOpen) {
     return 'running'
+  }
+  if (tournament?.progress === 'done') {
+    return 'past'
   }
   return getTimetableEventStatus(start, end, now)
 }
@@ -45,12 +57,7 @@ export const getTimetableEntryStatus = (
     case 'entry':
       return getTimetableEventStatus(start, new Date(entry.end), now)
     case 'tournament':
-      return getEventStatus(
-        start,
-        getTournamentDrawnEnd(start),
-        entry.checkInOpen,
-        now,
-      )
+      return getEventStatus(start, getTournamentDrawnEnd(start), entry, now)
     default: {
       const exhaustive: never = entry
       return exhaustive
@@ -71,7 +78,7 @@ export const withTimetableEventStatus = (
   const status = getEventStatus(
     event.start,
     event.end,
-    event.kind === 'tournament' && event.checkInOpen,
+    event.kind === 'tournament' ? event : null,
     now,
   )
   return {
@@ -117,6 +124,7 @@ const toTimetableEvent = (
         tournamentId: entry.tournamentId,
         end: getTournamentDrawnEnd(start),
         checkInOpen: entry.checkInOpen,
+        progress: entry.progress,
         gameName: entry.gameName,
         deletable: false,
         editable: false,

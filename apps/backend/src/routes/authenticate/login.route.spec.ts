@@ -326,6 +326,34 @@ describe('POST /authenticate/login', () => {
       expect(locked.cookies).toHaveLength(0)
     })
 
+    it('should lift the lock once the password was changed after the first failure', async () => {
+      const findByUsernameMock = vi
+        .spyOn(UsersRepository.prototype, 'findByUsername')
+        .mockResolvedValue(createUser())
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findHeldRouteNames',
+      ).mockResolvedValue([])
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await login(app)
+      }
+      // a change before the failures lifts nothing
+      findByUsernameMock.mockResolvedValue({
+        ...createUser(),
+        passwordChangedAt: new Date(Date.now() - 60 * 60 * 1000),
+      })
+      expect((await login(app, { password: 'secret' })).statusCode).toBe(429)
+
+      // the help desk resets the password
+      findByUsernameMock.mockResolvedValue({
+        ...createUser(),
+        passwordChangedAt: new Date(Date.now() + 1),
+      })
+
+      expect((await login(app, { password: 'secret' })).statusCode).toBe(200)
+    })
+
     it('should keep the lock to the IP and the user', async () => {
       vi.spyOn(UsersRepository.prototype, 'findByUsername').mockImplementation(
         async (username) =>

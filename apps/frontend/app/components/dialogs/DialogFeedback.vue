@@ -4,6 +4,7 @@
     :title="$t('feedback.title')"
     :btn-primary-text="$t('form.submit')"
     :is-primary-disabled="!canSend"
+    :is-loading="isSaving"
     @save="save"
   >
     <template #activator="props">
@@ -117,7 +118,13 @@ watch(dialog, (isOpen) => {
   }
 })
 
+// A second click while the request runs would store the feedback twice, as the server doesn't dedupe it
+const isSaving = ref(false)
+
 const save = async () => {
+  if (isSaving.value) {
+    return
+  }
   // only what was filled in goes out: the text when it is not blank and the scales that got stars
   const ratings: Partial<Record<FeedbackScale, number>> = {}
   for (const scale of FEEDBACK_SCALES) {
@@ -131,19 +138,24 @@ const save = async () => {
     ...(Object.keys(ratings).length ? { ratings } : {}),
   }
 
-  // thanks for the feedback instead of the generic "adding was successful"
-  const result = await useApiCall(
-    '/admin/feedback',
-    {
-      method: 'post',
-      body,
-    },
-    'feedback',
-  )
+  isSaving.value = true
+  try {
+    // thanks for the feedback instead of the generic "adding was successful"
+    const result = await useApiCall(
+      '/admin/feedback',
+      {
+        method: 'post',
+        body,
+      },
+      'feedback',
+    )
 
-  if (result) {
-    resetForm()
-    dialogClose()
+    if (result) {
+      resetForm()
+      dialogClose()
+    }
+  } finally {
+    isSaving.value = false
   }
 }
 </script>

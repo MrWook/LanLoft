@@ -72,6 +72,7 @@ describe('GET /gaming/timetable/list', () => {
         title: 'LAN Cup',
         start: '2026-11-21T18:00:00.000Z',
         checkInOpen: false,
+        progress: 'notStarted',
         gameName: 'Quake',
       },
     ])

@@ -47,7 +47,7 @@ import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
 
 const HOUR_MS = 60 * 60 * 1000
-const TOMORROW_HOUR = 10
+const MORNING_HOUR = 10
 
 const { user } = useUser()
 const { checkPermissionByRouteName } = usePermissions()
@@ -61,9 +61,15 @@ const isActive = computed(() =>
     : (presenceOf(user.value.userId)?.doNotDisturb ?? false),
 )
 
-// 10:00 of the next day in the time of the browser, as the attendee reads the clock they sit in front of
-const tomorrowMorning = (now: Date) =>
-  new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, TOMORROW_HOUR)
+// The next 10:00 in the time of the browser, as the attendee reads the clock they sit in front of: today's before
+// 10:00, so a choice after midnight ends the same morning and not a day later, and tomorrow's from then on
+const nextMorning = (now: Date) =>
+  new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getHours() < MORNING_HOUR ? now.getDate() : now.getDate() + 1,
+    MORNING_HOUR,
+  )
 
 // The times are worked out when the attendee picks, not when the menu renders, so an open page doesn't offer a stale hour.
 const choices = [
@@ -73,9 +79,9 @@ const choices = [
     until: () => new Date(Date.now() + HOUR_MS).toISOString(),
   },
   {
-    key: 'untilTomorrow',
-    testId: 'tomorrow',
-    until: () => tomorrowMorning(new Date()).toISOString(),
+    key: 'untilMorning',
+    testId: 'morning',
+    until: () => nextMorning(new Date()).toISOString(),
   },
   {
     key: 'untilOff',

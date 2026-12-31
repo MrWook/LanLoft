@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type {
+  TimetableEntry,
+  TimetableTournamentProgress,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { getTimetableNowNext } from './timetableNowNext'
 
 const now = new Date('2026-10-16T14:00:00.000Z')
@@ -17,12 +20,14 @@ const tournament = (
   tournamentId: number,
   start: string,
   checkInOpen: boolean,
+  progress: TimetableTournamentProgress = 'notStarted',
 ): TimetableEntry => ({
   kind: 'tournament',
   tournamentId,
   title: `Tournament ${String(tournamentId)}`,
   start,
   checkInOpen,
+  progress,
   gameName: null,
 })
 
@@ -85,6 +90,37 @@ describe('getTimetableNowNext', () => {
       running: [checkIn],
       next: upcoming,
     })
+  })
+
+  it('should run a tournament the organizers started before its start and not offer it as next', () => {
+    const early = tournament(7, '2026-10-16T15:00:00.000Z', false, 'running')
+    const upcoming = tournament(8, '2026-10-16T16:00:00.000Z', false)
+
+    expect(getTimetableNowNext([early, upcoming], now)).toEqual({
+      running: [early],
+      next: upcoming,
+    })
+  })
+
+  it('should neither run nor offer a tournament the organizers finished, whatever its start', () => {
+    const doneEarly = tournament(7, '2026-10-16T15:00:00.000Z', false, 'done')
+    const doneWithinHalfHour = tournament(
+      8,
+      '2026-10-16T13:50:00.000Z',
+      false,
+      'done',
+    )
+
+    expect(getTimetableNowNext([doneEarly, doneWithinHalfHour], now)).toEqual({
+      running: [],
+      next: null,
+    })
+  })
+
+  it('should keep a running tournament running after its half hour', () => {
+    const long = tournament(7, '2026-10-16T10:00:00.000Z', false, 'running')
+
+    expect(getTimetableNowNext([long], now).running).toEqual([long])
   })
 
   it('should offer nothing without entries', () => {

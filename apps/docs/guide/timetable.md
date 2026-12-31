@@ -23,8 +23,9 @@ in front of its name. You don't add them here: the timetable takes the name and 
 editing the tournament moves its entry, and its name links to the tournament's page. A tournament has no end, so the
 calendar draws it half an hour long. While its check-in is open, it shows **Check-in open**.
 
-**Now & next** counts a tournament as running while its check-in is open, even before its start, and otherwise for the
-half hour from its start. To keep the tournaments out of the timetable, the calendar subscription and the reminders,
+**Now & next** and the calendar count a tournament as running while its check-in is open, even before its start, and
+otherwise for the half hour from its start. A tournament you start early runs from then on until you finish it, and a
+finished one is over, whatever its start; neither shows as next. To keep the tournaments out of the timetable, the calendar subscription and the reminders,
 switch off **Tournaments in the timetable** in the [settings](./settings#timetable).
 
 ![The timetable](../../e2e/visual/__screenshots__/darwin/pages/timetable.png)
@@ -44,7 +45,7 @@ The archive dialog lists those entries with their start, so you can add them by 
 
 - Attendees click **Remind me before it starts** on an entry or a tournament and get a notification shortly before.
   A reminder for a tournament follows its start when you move it, and goes in the **Timetable** area of the
-  notifications, like that of an entry. A tournament you start early sends no reminder any more.
+  notifications, like that of an entry. A tournament you start early sends no reminder any more and loses its bell.
 - **Subscribe to calendar** gives attendees a link for their phone's calendar app.
 - **Now & next** on the home page and on the [big screen](./announcements-screen#the-big-screen) shows what runs right
   now and what comes next.

@@ -75,6 +75,20 @@ describe('PUT/DELETE /gaming/tournaments/:id/remind', () => {
     expect(setMock).not.toHaveBeenCalled()
   })
 
+  it.each([TournamentStatus.RUNNING, TournamentStatus.DONE])(
+    'refuses a reminder on a tournament that is %s, as it would never be sent',
+    async (status) => {
+      tournamentFound(status)
+      const setMock = vi.spyOn(TournamentRemindersRepository.prototype, 'set')
+
+      const response = await remind('PUT')
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<{ code: string }>().code).toBe('tournamentNotOpen')
+      expect(setMock).not.toHaveBeenCalled()
+    },
+  )
+
   it('answers 404 for a tournament deleted after it was read', async () => {
     tournamentFound()
     vi.spyOn(TournamentRemindersRepository.prototype, 'set').mockResolvedValue(
