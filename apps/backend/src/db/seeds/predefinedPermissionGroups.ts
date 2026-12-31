@@ -82,6 +82,8 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'ordersAdminReport',
     'ordersCatalogList',
     'ordersCatalogEdit',
+    'ordersShoppingList',
+    'ordersRestock',
     'ordersBalanceView',
     'ordersBalanceEdit',
     'foodRunsManage',

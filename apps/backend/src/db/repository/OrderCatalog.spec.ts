@@ -464,6 +464,97 @@ describe('OrderCatalogRepository', () => {
     })
   })
 
+  describe('findShortItems', () => {
+    it('should list only the items below their minimum, sorted by name', async () => {
+      const alertedAt = new Date('2026-11-21T12:00:00.000Z')
+      const prefix = uniqueName('Short')
+      const secondId = await seedItem({
+        name: `${prefix} B`,
+        stock: 1,
+        minStock: 5,
+        restockAlertedAt: alertedAt,
+      })
+      const firstId = await seedItem({
+        name: `${prefix} A`,
+        stock: 0,
+        minStock: 2,
+      })
+      const atMinimumId = await seedItem({ stock: 5, minStock: 5 })
+      const withoutMinimumId = await seedItem({ stock: 0, minStock: null })
+      const unlimitedId = await seedItem({ stock: null, minStock: 5 })
+
+      const short = await repository.findShortItems()
+
+      expect(
+        ownOf(short, [
+          secondId,
+          firstId,
+          atMinimumId,
+          withoutMinimumId,
+          unlimitedId,
+        ]),
+      ).toEqual([
+        {
+          id: firstId,
+          name: `${prefix} A`,
+          stock: 0,
+          minStock: 2,
+          restockAlertedAt: null,
+        },
+        {
+          id: secondId,
+          name: `${prefix} B`,
+          stock: 1,
+          minStock: 5,
+          restockAlertedAt: alertedAt,
+        },
+      ])
+    })
+  })
+
+  describe('restock', () => {
+    const alertedAt = new Date('2026-11-21T12:00:00.000Z')
+
+    it('should add to the stock and resolve the new stock', async () => {
+      const id = await seedItem({ stock: 2, minStock: 20 })
+
+      expect(await repository.restock(id, 5)).toBe(7)
+      expect(await repository.findItemStock(id)).toBe(7)
+    })
+
+    it('should clear the flag at or above the minimum', async () => {
+      const id = await seedItem({
+        stock: 2,
+        minStock: 10,
+        restockAlertedAt: alertedAt,
+      })
+
+      expect(await repository.restock(id, 8)).toBe(10)
+
+      expect(await repository.findRestockAlertedAt(id)).toBeNull()
+    })
+
+    it('should keep the flag below the minimum', async () => {
+      const id = await seedItem({
+        stock: 2,
+        minStock: 10,
+        restockAlertedAt: alertedAt,
+      })
+
+      expect(await repository.restock(id, 3)).toBe(5)
+
+      expect(await repository.findRestockAlertedAt(id)).toEqual(alertedAt)
+    })
+
+    it('should resolve null for an unlimited item and one that does not exist', async () => {
+      const unlimitedId = await seedItem({ stock: null })
+
+      expect(await repository.restock(unlimitedId, 5)).toBeNull()
+      expect(await repository.findItemStock(unlimitedId)).toBeNull()
+      expect(await repository.restock(2147483647, 5)).toBeNull()
+    })
+  })
+
   describe('removeItem and removeBundle', () => {
     it('should refuse to remove an item a bundle holds, and remove it with its image once the bundle is gone', async () => {
       const file = await seedFile()
@@ -826,7 +917,7 @@ describe('OrderCatalogRepository', () => {
       })
     })
 
-    // The swaps need connections of their own to run at once; the client of the specs has a single one
+    // The swaps and restocks need connections of their own to run at once; the client of the specs has a single one
     describe('at the same time', () => {
       let pool: Pool
       let poolRepository: OrderCatalogTestRepository
@@ -854,6 +945,19 @@ describe('OrderCatalogRepository', () => {
 
       afterAll(async () => {
         await pool.end()
+      })
+
+      // Reading the stock first and writing the sum back would let the second restock overwrite the first
+      it('should add two restocks at once without losing one', async () => {
+        const id = await seedItem({ stock: 2, minStock: 20 })
+
+        const results = await Promise.all([
+          poolRepository.restock(id, 5),
+          poolRepository.restock(id, 5),
+        ])
+
+        expect(results.toSorted((a, b) => (a ?? 0) - (b ?? 0))).toEqual([7, 12])
+        expect(await repository.findItemStock(id)).toBe(12)
       })
 
       // Without the lock both would read the empty image before either set its own, and the first one's would be

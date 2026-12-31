@@ -448,6 +448,39 @@ class OrdersRepository {
     )
   }
 
+  // How many of the given items the ordered, ready and done orders since the date hold, a bundle counted as the items
+  // it held when it was ordered; an item nobody ordered has no entry
+  async findSoldSince(
+    itemIds: number[],
+    since: Date,
+  ): Promise<Map<number, number>> {
+    if (!itemIds.length) {
+      return new Map()
+    }
+
+    const lines = await this.db
+      .select({
+        itemId: orderItemsTable.itemId,
+        name: orderItemsTable.name,
+        quantity: orderItemsTable.quantity,
+        contents: orderItemsTable.contents,
+      })
+      .from(orderItemsTable)
+      .innerJoin(ordersTable, eq(ordersTable.id, orderItemsTable.orderId))
+      .where(
+        and(
+          inArray(ordersTable.status, REPORTED_STATUSES),
+          gte(ordersTable.createdAt, since),
+        ),
+      )
+      .execute()
+
+    const wanted = new Set(itemIds)
+    return new Map(
+      [...stockToReturn(lines)].filter(([itemId]) => wanted.has(itemId)),
+    )
+  }
+
   // What to buy in and prepare, and what came in: per item how many the ordered, ready and done orders hold, a bundle
   // counted as the items it held when it was ordered; per payment method the done orders, their total and how much of
   // it is unpaid, sorted by the method's name

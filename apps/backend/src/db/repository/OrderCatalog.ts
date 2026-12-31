@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import itemsTable from '../schema/orders/items'
 import itemGroupsTable from '../schema/orders/itemGroups'
 import itemGroupAssociationsTable from '../schema/orders/itemGroupAssociations'
@@ -217,6 +217,71 @@ class OrderCatalogRepository {
           .where(eq(itemsTable.id, id))
           .execute()
         return true
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // The items below their minimum stock, sorted by name; an unlimited item and one without a minimum are never short
+  async findShortItems(): Promise<
+    {
+      id: number
+      name: string
+      stock: number
+      minStock: number
+      restockAlertedAt: Date | null
+    }[]
+  > {
+    const rows = await this.db
+      .select({
+        id: itemsTable.id,
+        name: itemsTable.name,
+        stock: itemsTable.stock,
+        minStock: itemsTable.minStock,
+        restockAlertedAt: itemsTable.restockAlertedAt,
+      })
+      .from(itemsTable)
+      .where(
+        and(
+          isNotNull(itemsTable.stock),
+          isNotNull(itemsTable.minStock),
+          lt(itemsTable.stock, itemsTable.minStock),
+        ),
+      )
+      .orderBy(asc(itemsTable.name), asc(itemsTable.id))
+      .execute()
+    // The where clause keeps both columns from being null, which the row types don't know
+    return rows.map((row) => ({
+      ...row,
+      stock: row.stock!,
+      minStock: row.minStock!,
+    }))
+  }
+
+  // Adds bought items to the stock and resolves the new stock, null for an item that doesn't exist or is unlimited.
+  // One UPDATE adds and clears the flag, so two restocks at once can't lose one of them; the flag's condition adds
+  // the quantity itself, since which stock a SET clause sees depends on the order the clauses run in.
+  async restock(id: number, quantity: number): Promise<number | null> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const result = await transaction
+          .update(itemsTable)
+          .set({
+            stock: sql`${itemsTable.stock} + ${quantity}`,
+            restockAlertedAt: sql`if(${itemsTable.minStock} is not null and ${itemsTable.stock} + ${quantity} >= ${itemsTable.minStock}, null, ${itemsTable.restockAlertedAt})`,
+          })
+          .where(and(eq(itemsTable.id, id), isNotNull(itemsTable.stock)))
+          .execute()
+        if (!result[0].affectedRows) {
+          return null
+        }
+
+        const [{ stock }] = await transaction
+          .select({ stock: itemsTable.stock })
+          .from(itemsTable)
+          .where(eq(itemsTable.id, id))
+          .execute()
+        return stock
       },
       { isolationLevel: 'read committed' },
     )
