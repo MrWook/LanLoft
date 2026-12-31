@@ -25,6 +25,10 @@ const run = async () => {
   await seedPermissionGroups(db)
   await seedPermissions(db)
   await seedUsers(db)
+
+  await poolConnection.end()
 }
 
+// this is a script so its not needed to await the main run function
+// eslint-disable-next-line @typescript-eslint/no-floating-promises
 run()
