@@ -20,6 +20,7 @@ import { defineAsyncComponent, type Component } from 'vue'
 import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import useHomeLayout from '~/composables/pages/general/useHomeLayout'
 import useSettings from '~/composables/useSettings'
+import { homeSectionPages } from '~/utils/homeSectionPages'
 import AnnouncementsSection from '~/components/pages/general/AnnouncementsSection.vue'
 import FirstStepsSection from '~/components/pages/general/FirstStepsSection.vue'
 import MyWeekendSection from '~/components/pages/general/weekend/MyWeekendSection.vue'
@@ -61,8 +62,6 @@ const checkIsPageActive = (path: string) => {
 
 interface HomeElement {
   component: Component
-  // the page behind the section, which switches it off; a section without one is always active
-  path?: string
   props: Record<string, unknown>
 }
 
@@ -71,7 +70,6 @@ const movableElements: Record<HomeSection, HomeElement> = {
   // what is happening right now, the question the home page answers
   nowNext: {
     component: TimetableNowNext,
-    path: '/gaming/timetable',
     props: {
       showMoreLink: '/gaming/timetable',
       maxEntries: 3,
@@ -89,7 +87,6 @@ const movableElements: Record<HomeSection, HomeElement> = {
   },
   gameSearch: {
     component: GameSearchSection,
-    path: '/gaming/gameSearch',
     props: {
       showMoreLink: '/gaming/gameSearch',
       maxEntries: 4,
@@ -97,14 +94,12 @@ const movableElements: Record<HomeSection, HomeElement> = {
   },
   tournaments: {
     component: TournamentsSection,
-    path: '/gaming/tournaments',
     props: {
       showMoreLink: '/gaming/tournaments',
     },
   },
   playing: {
     component: PlayingStats,
-    path: '/gaming/playing',
     props: {
       showMoreLink: '/gaming/playing',
       maxEntries: 4,
@@ -112,7 +107,6 @@ const movableElements: Record<HomeSection, HomeElement> = {
   },
   faq: {
     component: PageFaq,
-    path: '/general/faq',
     props: {
       showMoreLink: '/general/faq',
       isPreview: true,
@@ -121,7 +115,6 @@ const movableElements: Record<HomeSection, HomeElement> = {
   },
   server: {
     component: PageServer,
-    path: '/gaming/server',
     props: {
       showMoreLink: '/gaming/server',
       isPreview: true,
@@ -130,7 +123,6 @@ const movableElements: Record<HomeSection, HomeElement> = {
   },
   gameInformation: {
     component: PageGameInformation,
-    path: '/gaming/gameInformation',
     props: {
       showMoreLink: '/gaming/gameInformation',
       isPreview: true,
@@ -139,7 +131,6 @@ const movableElements: Record<HomeSection, HomeElement> = {
   },
   rules: {
     component: PageRules,
-    path: '/general/rules',
     props: {
       showMoreLink: '/general/rules',
       isPreview: true,
@@ -161,7 +152,10 @@ const activeElements = computed(() => [
   ...sections.value
     .map((name) => ({ name, ...movableElements[name] }))
     // a section whose page is switched off stays away whatever the layout says
-    .filter((element) => !element.path || checkIsPageActive(element.path)),
+    .filter((element) => {
+      const path = homeSectionPages[element.name]
+      return !path || checkIsPageActive(path)
+    }),
   { name: 'sponsors', component: SponsorsSection, props: {} },
 ])
 </script>

@@ -20,7 +20,27 @@
   "pages": {
     "home": {
       "layout": {
+        "title": "Startseite",
+        "hint": "Lege fest, in welcher Reihenfolge du die Bereiche der Startseite siehst, und blende aus, was du nicht brauchst.",
+        "reset": "Zurücksetzen",
+        "fixed": "immer angezeigt",
+        "up": "{section} nach oben",
+        "down": "{section} nach unten",
         "error": "Die Startseite konnte nicht gespeichert werden."
+      },
+      "sections": {
+        "announcements": "Ankündigungen",
+        "nowNext": "Jetzt und gleich",
+        "weekend": "Mein Wochenende",
+        "firstSteps": "Erste Schritte",
+        "gameSearch": "Spielersuche",
+        "tournaments": "Turniere",
+        "playing": "Wer spielt was",
+        "faq": "FAQ",
+        "server": "Server",
+        "gameInformation": "Spielinformationen",
+        "rules": "Regeln",
+        "sponsors": "Sponsoren"
       }
     },
     "firstSteps": {

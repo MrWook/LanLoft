@@ -20,7 +20,27 @@
   "pages": {
     "home": {
       "layout": {
+        "title": "Home page",
+        "hint": "Choose the order of the sections on the home page and hide what you don't need.",
+        "reset": "Reset",
+        "fixed": "always shown",
+        "up": "Move {section} up",
+        "down": "Move {section} down",
         "error": "The home page could not be saved."
+      },
+      "sections": {
+        "announcements": "Announcements",
+        "nowNext": "Now and next",
+        "weekend": "My weekend",
+        "firstSteps": "First steps",
+        "gameSearch": "Game search",
+        "tournaments": "Tournaments",
+        "playing": "Who is playing what",
+        "faq": "FAQ",
+        "server": "Servers",
+        "gameInformation": "Game information",
+        "rules": "Rules",
+        "sponsors": "Sponsors"
       }
     },
     "firstSteps": {

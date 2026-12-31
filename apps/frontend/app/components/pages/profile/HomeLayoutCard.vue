@@ -1,0 +1,88 @@
+<template>
+  <LayoutWidget
+    :title="$t('pages.home.layout.title')"
+    :enable-header="true"
+    :enable-content="true"
+    data-testid="profile-home-layout"
+  >
+    <template #widget-content>
+      <p class="text-body-2 mb-2">{{ $t('pages.home.layout.hint') }}</p>
+      <HomeSectionOrderList
+        :sections="listed"
+        :hidden="layout.hiddenSections"
+        is-togglable
+        @move="move"
+        @toggle="toggle"
+      />
+      <VBtn
+        variant="text"
+        class="mt-2"
+        data-testid="home-layout-reset"
+        @click="reset"
+      >
+        {{ $t('pages.home.layout.reset') }}
+      </VBtn>
+    </template>
+  </LayoutWidget>
+</template>
+
+<script lang="ts" setup>
+import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import { completeOrder } from '@repo/shared/src/homeSections/resolveHomeSections'
+import HomeSectionOrderList from '~/components/pages/profile/HomeSectionOrderList.vue'
+import useHomeLayout from '~/composables/pages/general/useHomeLayout'
+import usePermissions from '~/composables/usePermissions'
+import useSettings, { type MenuRoutes } from '~/composables/useSettings'
+import { homeSectionPages } from '~/utils/homeSectionPages'
+
+const { settings } = useSettings()
+const { userMenu } = usePermissions()
+
+const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>
+  menu.flatMap((entry) => (entry.children ? flatten(entry.children) : [entry]))
+
+// The whole order, the sections that are hidden or whose page is not open included, so that a change of one row never
+// moves the others.
+const fullOrder = (order: readonly HomeSection[] | null) =>
+  completeOrder(
+    order ?? settings.value.config.homeSections,
+    settings.value.config.homeSections,
+  )
+
+// Only the sections the viewer can bring back, i.e. the page behind it is on and the viewer may open it.
+const isOffered = (section: HomeSection) => {
+  const path = homeSectionPages[section]
+  return (
+    path === undefined ||
+    flatten(userMenu.value).some((entry) => entry.props?.to === path)
+  )
+}
+
+// Last, as the context of the composables above is gone after the await.
+const { layout, save, reset } = await useHomeLayout()
+
+const listed = computed(() => fullOrder(layout.value.order).filter(isOffered))
+
+const move = async (section: HomeSection, direction: -1 | 1) => {
+  const order = fullOrder(layout.value.order)
+  const neighbour = listed.value.at(listed.value.indexOf(section) + direction)
+  if (neighbour === undefined) {
+    return
+  }
+  const from = order.indexOf(section)
+  const to = order.indexOf(neighbour)
+  order[from] = neighbour
+  order[to] = section
+  await save({ order, hiddenSections: layout.value.hiddenSections })
+}
+
+const toggle = async (section: HomeSection, isShown: boolean) => {
+  const others = layout.value.hiddenSections.filter(
+    (hidden) => hidden !== section,
+  )
+  await save({
+    order: layout.value.order,
+    hiddenSections: isShown ? others : [...others, section],
+  })
+}
+</script>
