@@ -111,14 +111,14 @@ describe('profile page', () => {
     expect(useApiCall).not.toHaveBeenCalled()
   })
 
-  it('should refuse a new password shorter than 8 characters', async () => {
+  it('should refuse a new password shorter than 2 characters', async () => {
     renderComponent(Profile)
 
-    await fillForm({ newPassword: 'short' })
+    await fillForm({ newPassword: 'a' })
     await save()
 
     expect(
-      await screen.findByText('needs at least 8 characters.'),
+      await screen.findByText('needs at least 2 characters.'),
     ).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
   })

@@ -91,18 +91,18 @@ describe('DialogUser', () => {
     expect(apiCreate).not.toHaveBeenCalled()
   })
 
-  it('should refuse a password shorter than 8 characters', async () => {
+  it('should refuse a password shorter than 2 characters', async () => {
     renderComponent(DialogUser, { props: { modelValue: true } })
     await screen.findByText('pages.users.dialog.header')
 
     await userEvent.type(
       screen.getByLabelText('pages.users.dialog.password'),
-      'short',
+      'a',
     )
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
     expect(
-      await screen.findByText('needs at least 8 characters.'),
+      await screen.findByText('needs at least 2 characters.'),
     ).toBeVisible()
     expect(apiCreate).not.toHaveBeenCalled()
   })
