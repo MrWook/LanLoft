@@ -100,7 +100,10 @@ import {
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
-import { type TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import {
+  type CurrentTournamentsPayloadSchema,
+  type TournamentMatchSummary,
+} from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 interface Props {
@@ -116,11 +119,33 @@ const { data, refresh } = await useAsyncData('tournaments-current', () => {
   return $tournaments.apiCurrent()
 })
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, refresh)
+
+// useApiCall resolves null when a request fails, e.g. while the backend restarts. Only the first load shows nothing
+// then: keep the matches shown when a reload fails, so that one failed request neither hides the section nor claims
+// that the matches are over. Watching the data covers the ones the server delivered as well, which the browser does
+// not load itself while hydrating.
+const payload = ref<CurrentTournamentsPayloadSchema>({
+  ownMatches: [],
+  liveMatches: [],
+})
+watch(
+  data,
+  (newData) => {
+    if (!newData) {
+      return
+    }
+    payload.value = newData
+  },
+  { immediate: true },
+)
+
 // the own matches come with the login
 const { user } = useUser()
 watch(
   () => user.value.userId,
   () => {
+    // the next match is the one of the user who was logged in, a failed reload must not keep showing it
+    payload.value = { ...payload.value, ownMatches: [] }
     void refresh()
   },
 )
@@ -146,22 +171,18 @@ const toEntry = (match: TournamentMatchSummary, isOwn: boolean) => {
   }
 }
 
-// A failed request shows nothing, like a payload without matches. The groups without a match are left out.
+// The groups without a match are left out
 const groups = computed(() =>
   [
     {
       name: 'ownMatches',
       isOwn: true,
-      matches: (data.value?.ownMatches ?? []).map((match) =>
-        toEntry(match, true),
-      ),
+      matches: payload.value.ownMatches.map((match) => toEntry(match, true)),
     },
     {
       name: 'liveMatches',
       isOwn: false,
-      matches: (data.value?.liveMatches ?? []).map((match) =>
-        toEntry(match, false),
-      ),
+      matches: payload.value.liveMatches.map((match) => toEntry(match, false)),
     },
   ].filter((group) => group.matches.length > 0),
 )

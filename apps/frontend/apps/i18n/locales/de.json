@@ -531,8 +531,7 @@
         "ownMatches": "Dein nächstes Match",
         "liveMatches": "Läuft gerade",
         "against": "gegen {names}",
-        "server": "Server: {address}",
-        "toTournament": "Zum Turnier"
+        "server": "Server: {address}"
       }
     },
     "playing": {

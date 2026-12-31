@@ -398,6 +398,40 @@ describe('TournamentsSection', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('should keep the shown matches when a reload fails', async () => {
+      const $tournaments = mockCurrent({
+        ownMatches: [createSummary()],
+        liveMatches: [createSummary({ matchId: 2 })],
+      })
+      await renderSection()
+      $tournaments.apiCurrent.mockResolvedValue(null)
+
+      publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+      await flushPromises()
+
+      expect($tournaments.apiCurrent).toHaveBeenCalledTimes(2)
+      expect(
+        within(ownCard()).getAllByTestId('tournaments-match'),
+      ).toHaveLength(1)
+      expect(
+        within(liveCard()).getAllByTestId('tournaments-match'),
+      ).toHaveLength(1)
+    })
+
+    it('should show the matches of a reload after a failed first load', async () => {
+      const $tournaments = mockCurrent(null)
+      await renderSection()
+      $tournaments.apiCurrent.mockResolvedValue({
+        ...empty,
+        liveMatches: [createSummary()],
+      })
+
+      publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+      await flushPromises()
+
+      expect(liveCard()).toBeInTheDocument()
+    })
+
     it('should ignore the live updates of other topics', async () => {
       const $tournaments = mockCurrent()
       await renderSection()
@@ -425,5 +459,46 @@ describe('TournamentsSection', () => {
         expect($tournaments.apiCurrent).toHaveBeenCalledTimes(2)
       },
     )
+
+    // the next match belongs to the user who was logged in, whatever the reload of the new login answers
+    it('should not keep the next match of the user who logged out when the reload fails', async () => {
+      const { user } = useUser()
+      user.value.userId = 5
+      const $tournaments = mockCurrent({
+        ownMatches: [createSummary()],
+        liveMatches: [createSummary({ matchId: 2 })],
+      })
+      await renderSection()
+      $tournaments.apiCurrent.mockResolvedValue(null)
+
+      user.value.userId = null
+      await flushPromises()
+
+      expect(
+        screen.queryByTestId('tournaments-ownMatches'),
+      ).not.toBeInTheDocument()
+      expect(
+        within(liveCard()).getAllByTestId('tournaments-match'),
+      ).toHaveLength(1)
+    })
+
+    it('should show the next match of the user who logged in', async () => {
+      const $tournaments = mockCurrent({
+        ...empty,
+        liveMatches: [createSummary({ matchId: 2 })],
+      })
+      await renderSection()
+      $tournaments.apiCurrent.mockResolvedValue({
+        ownMatches: [createSummary({ tournamentName: 'Quake Duel' })],
+        liveMatches: [createSummary({ matchId: 2 })],
+      })
+
+      useUser().user.value.userId = 5
+      await flushPromises()
+
+      expect(
+        within(ownCard()).getByTestId('tournaments-match'),
+      ).toHaveTextContent('Quake Duel')
+    })
   })
 })
