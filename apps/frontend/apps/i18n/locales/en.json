@@ -744,6 +744,7 @@
         "gamingTournaments": "Tournaments",
         "generalAnnouncements": "Announcements",
         "generalAttendees": "Attendee list",
+        "generalBoard": "Board",
         "generalDownloads": "Downloads",
         "generalOrders": "Orders",
         "generalPoll": "Polls",
@@ -855,7 +856,13 @@
         "profilePushUnsubscribe": "Turn push notifications off for a browser",
         "profileDetail": "View the own profile",
         "profileEdit": "Edit the own profile",
-        "attendeesList": "View the attendee list"
+        "attendeesList": "View the attendee list",
+        "boardList": "View the board",
+        "boardCreate": "Post on the board",
+        "boardEdit": "Edit own board posts",
+        "boardDelete": "Delete own board posts",
+        "boardLend": "Set who borrowed a post",
+        "boardBorrowRequest": "Ask to borrow something"
       }
     },
     "ordersAdmin": {
@@ -1347,6 +1354,7 @@
       "downloads": "Downloads",
       "seating": "Seating plan",
       "attendees": "Attendees",
+      "board": "Board",
       "orders": "Order"
     },
     "gaming": {
@@ -1452,6 +1460,7 @@
       "nicknameTaken": "This nickname is taken already.",
       "downloadNameTaken": "A download with this name already exists.",
       "downloadSourceInvalid": "A download needs either a file or a link, with a valid link, size and checksum.",
+      "boardLendInvalid": "Only a lend post has a borrower, the borrower cannot be the owner, and a lent post cannot be resolved.",
       "permissionNotHeld": "You can only hand out the permissions your own group holds.",
       "passwordChangeRequired": "Choose a new password first.",
       "currentPasswordInvalid": "The current password is wrong.",

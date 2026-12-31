@@ -47,7 +47,14 @@ describe('notificationText', () => {
   it.each(['de', 'en'])(
     'fills every placeholder of the %s texts',
     (language) => {
-      const params = { order: 7, tournament: 'CS2', game: 'Quake', seat: 'A1' }
+      const params = {
+        order: 7,
+        tournament: 'CS2',
+        game: 'Quake',
+        seat: 'A1',
+        title: 'Cable',
+        displayName: 'Alice',
+      }
 
       for (const key of Object.values(NotificationKey)) {
         const text = notificationText(language, key, params)

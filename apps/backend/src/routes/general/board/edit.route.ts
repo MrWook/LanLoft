@@ -1,0 +1,61 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import {
+  BoardPostKind,
+  boardPostParamsSchema,
+} from '@repo/shared/src/api/general/board/boardFields.schema'
+import { editBoardPostBodySchema } from '@repo/shared/src/api/general/board/editBoardPost.schema'
+import BoardPostsRepository from '../../../db/repository/BoardPosts'
+import emptyToNull from './helper/emptyToNull'
+import loadPostOf from './helper/loadPostOf'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description:
+      'Change a post of the board, resolve it or open it again. Only the owner or a moderator may',
+    tags: ['board'],
+    params: boardPostParamsSchema,
+    body: editBoardPostBodySchema,
+    response: {
+      200: emptyResponseTypebox,
+      403: { $ref: 'HttpError' },
+      404: { $ref: 'HttpError' },
+    },
+  }
+  fastify.put(
+    '/:id',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'boardEdit',
+        liveUpdateTopics: [LiveUpdateTopic.BOARD],
+      },
+    },
+    async (request) => {
+      const { id } = request.params
+      const { kind, title, body, resolved } = request.body
+      const post = await loadPostOf(fastify, request.user, id, 'boardEdit')
+
+      if (resolved && post.borrowerUserId !== null) {
+        throw fastify.customErrors.boardLendInvalid({ origin: 'boardEdit' })
+      }
+
+      // only a lend post has a borrower, so a post of another kind ends the loan
+      const keepsLoan = kind === BoardPostKind.LEND
+
+      await new BoardPostsRepository(fastify.db).update(id, {
+        kind,
+        title: title.trim(),
+        body: emptyToNull(body),
+        // resolving again keeps the date, so the 24 hours do not restart
+        resolvedAt: resolved ? (post.resolvedAt ?? new Date()) : null,
+        borrowerUserId: keepsLoan ? post.borrowerUserId : null,
+        lentAt: keepsLoan ? post.lentAt : null,
+      })
+    },
+  )
+}
+
+export default routes

@@ -18,6 +18,7 @@ export enum LiveUpdateTopic {
   ATTENDEES = 'attendees',
   USERS = 'users',
   SETTINGS = 'settings',
+  BOARD = 'board',
 }
 
 export interface LiveUpdatesMessage {

@@ -81,6 +81,7 @@ export enum ErrorCodes {
   downloadNameTaken = 'downloadNameTaken',
   downloadSourceInvalid = 'downloadSourceInvalid',
   permissionNotHeld = 'permissionNotHeld',
+  boardLendInvalid = 'boardLendInvalid',
 }
 
 interface ErrorDefinition {
@@ -337,6 +338,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.downloadSourceInvalid]: {
     message:
       'A download needs either a file or a valid link, a size and a checksum must be valid too',
+  },
+  [ErrorCodes.boardLendInvalid]: {
+    message:
+      'Only a lend post has a borrower, the borrower is not the owner, and a lent post cannot be resolved',
   },
   [ErrorCodes.permissionNotHeld]: {
     message:

@@ -1,0 +1,179 @@
+import { describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import BoardPostsRepository from '../../../db/repository/BoardPosts'
+import PermissionsRepository from '../../../db/repository/Permissions'
+import UsersRepository from '../../../db/repository/Users'
+import {
+  ATTENDEE,
+  injectAs,
+  routeConfigsOf,
+  storedUser,
+} from '../../../../tests/tournament/routeHarness'
+import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
+import lendBoardPostRoute from './lend.route'
+
+const lend = (
+  borrowerUserId: number | null,
+  user: typeof ATTENDEE | null = ATTENDEE,
+) =>
+  injectAs(
+    lendBoardPostRoute,
+    {
+      method: 'PUT',
+      url: '/tournaments/3/lend',
+      payload: { borrowerUserId },
+    },
+    user,
+  )
+
+describe('PUT /general/board/:id/lend', () => {
+  it('should need the boardLend permission and publish the board topic', async () => {
+    expect(await routeConfigsOf(lendBoardPostRoute)).toEqual([
+      {
+        method: 'PUT',
+        config: {
+          name: 'boardLend',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.BOARD],
+        },
+      },
+    ])
+  })
+
+  it('should let the owner set the borrower', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 9 }),
+    )
+    const setMock = vi
+      .spyOn(BoardPostsRepository.prototype, 'setBorrower')
+      .mockResolvedValue()
+
+    const response = await lend(9)
+
+    expect(response.statusCode).toBe(200)
+    expect(setMock).toHaveBeenCalledWith(3, 9, expect.any(Date))
+  })
+
+  it('should only let the owner set the borrower', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    const permissionMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findRoutePermission')
+      .mockResolvedValue(null)
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+
+    // the borrower is the caller, who tries to take someone else's cable
+    const response = await lend(OTHER_ATTENDEE.userId, OTHER_ATTENDEE)
+
+    expect(response.statusCode).toBe(403)
+    expect(response.json().code).toBe(ErrorCodes.accessDenied)
+    expect(permissionMock).toHaveBeenCalledWith(2, 'boardModerate')
+    expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should let boardModerate set the borrower', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 1,
+      routeName: 'boardModerate',
+      permissionGroupId: 2,
+    })
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 9 }),
+    )
+    const setMock = vi
+      .spyOn(BoardPostsRepository.prototype, 'setBorrower')
+      .mockResolvedValue()
+
+    const response = await lend(9, OTHER_ATTENDEE)
+
+    expect(response.statusCode).toBe(200)
+    expect(setMock).toHaveBeenCalledWith(3, 9, expect.any(Date))
+  })
+
+  it('should clear the borrower on return', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost({ borrowerUserId: 9, lentAt: new Date() }),
+    )
+    const setMock = vi
+      .spyOn(BoardPostsRepository.prototype, 'setBorrower')
+      .mockResolvedValue()
+
+    const response = await lend(null)
+
+    expect(response.statusCode).toBe(200)
+    expect(setMock).toHaveBeenCalledWith(3, null, expect.any(Date))
+  })
+
+  it('should reject a borrower on a non-lend post', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost({ kind: BoardPostKind.OFFER }),
+    )
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+
+    const response = await lend(9)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject the owner as borrower', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+
+    const response = await lend(ATTENDEE.userId)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a resolved post', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost({ resolvedAt: new Date('2026-11-21T09:00:00.000Z') }),
+    )
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+
+    const response = await lend(9)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a borrower that does not exist', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(null)
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+
+    const response = await lend(99)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for an unknown post', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(null)
+
+    const response = await lend(9)
+
+    expect(response.statusCode).toBe(404)
+  })
+})

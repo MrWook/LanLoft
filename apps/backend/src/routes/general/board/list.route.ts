@@ -1,0 +1,59 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { listBoardPayloadSchema } from '@repo/shared/src/api/general/board/listBoard.schema'
+import BoardPostsRepository from '../../../db/repository/BoardPosts'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description:
+      'The lost and found and lending board: open posts, posts resolved within the last day and every lent post',
+    tags: ['board'],
+    response: {
+      200: listBoardPayloadSchema,
+    },
+  }
+  fastify.get(
+    '/',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'boardList',
+      },
+    },
+    async () => {
+      const rows = await new BoardPostsRepository(fastify.db).findVisible(
+        new Date(),
+      )
+
+      return {
+        posts: rows.map((row) => {
+          const borrower =
+            row.borrowerId === null
+              ? null
+              : {
+                  id: row.borrowerId,
+                  displayName: row.borrowerNickname ?? row.borrowerUsername!,
+                }
+
+          return {
+            id: row.id,
+            kind: row.kind,
+            title: row.title,
+            body: row.body,
+            resolvedAt: row.resolvedAt?.toISOString() ?? null,
+            createdAt: row.createdAt.toISOString(),
+            author: {
+              id: row.authorId,
+              displayName: row.authorNickname ?? row.authorUsername,
+            },
+            borrower,
+            // a deleted borrower leaves the date behind, but the post is available again
+            lentAt: borrower ? (row.lentAt?.toISOString() ?? null) : null,
+          }
+        }),
+      }
+    },
+  )
+}
+
+export default routes

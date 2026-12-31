@@ -693,6 +693,7 @@
         "gamingTournaments": "Turniere",
         "generalAnnouncements": "Ansagen",
         "generalAttendees": "Teilnehmerliste",
+        "generalBoard": "Schwarzes Brett",
         "generalDownloads": "Downloads",
         "generalOrders": "Bestellungen",
         "generalPoll": "Abstimmungen",
@@ -804,7 +805,13 @@
         "profilePushUnsubscribe": "Push-Benachrichtigungen für einen Browser ausschalten",
         "profileDetail": "Das eigene Profil ansehen",
         "profileEdit": "Das eigene Profil bearbeiten",
-        "attendeesList": "Die Teilnehmerliste ansehen"
+        "attendeesList": "Die Teilnehmerliste ansehen",
+        "boardList": "Das Brett ansehen",
+        "boardCreate": "Auf dem Brett posten",
+        "boardEdit": "Eigene Posts bearbeiten",
+        "boardDelete": "Eigene Posts löschen",
+        "boardLend": "Setzen, wer etwas geliehen hat",
+        "boardBorrowRequest": "Anfragen, etwas auszuleihen"
       }
     },
     "ordersAdmin": {
@@ -1347,6 +1354,7 @@
       "downloads": "Downloads",
       "seating": "Sitzplan",
       "attendees": "Teilnehmer",
+      "board": "Schwarzes Brett",
       "orders": "Bestellen"
     },
     "gaming": {
@@ -1452,6 +1460,7 @@
       "nicknameTaken": "Diesen Spitznamen gibt es schon.",
       "downloadNameTaken": "Einen Download mit diesem Namen gibt es schon.",
       "downloadSourceInvalid": "Ein Download braucht entweder eine Datei oder einen Link, mit gültigem Link, gültiger Größe und Prüfsumme.",
+      "boardLendInvalid": "Nur ein Leih-Post hat einen Ausleiher, der Ausleiher darf nicht der Besitzer sein, und ein verliehener Post kann nicht erledigt werden.",
       "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
       "currentPasswordInvalid": "Das aktuelle Passwort ist falsch.",
