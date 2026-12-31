@@ -12,6 +12,7 @@ import registerJwt from '../../../tests/setup/registerJwt'
 import LiveUpdatesService from '../../services/LiveUpdates'
 import ChatConversationsRepository from '../../db/repository/chat/ChatConversations'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import type { Executor } from '../../db/repository/chat/ChatConversations'
 import chatConversation from '../../../tests/chat/chatConversation'
 import deleteRoute from './delete.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
@@ -71,6 +72,14 @@ const deleteProfile = (
   headers: Record<string, string> = {},
 ) => app.inject({ method: 'DELETE', url: '/', payload: { password }, headers })
 
+// The mocked remove hands this to the chat removal, which is mocked too and never uses it
+const transactionStandIn: Executor = {
+  select: vi.fn(),
+  insert: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
+}
+
 describe('DELETE /profile', () => {
   beforeAll(async () => {
     passwordHash = await bcrypt.hash('old-secret', 4)
@@ -125,7 +134,12 @@ describe('DELETE /profile', () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser(),
     )
-    vi.spyOn(UsersRepository.prototype, 'remove').mockResolvedValue('removed')
+    vi.spyOn(UsersRepository.prototype, 'remove').mockImplementation(
+      async (_id, _check, beforeDelete) => {
+        await beforeDelete?.(transactionStandIn)
+        return 'removed'
+      },
+    )
     // 7 is a direct message, 8 a group the user owns, 9 a group they only belong to, 10 a room
     vi.spyOn(
       ChatConversationsRepository.prototype,
@@ -147,7 +161,7 @@ describe('DELETE /profile', () => {
     const response = await deleteProfile(app)
 
     expect(response.statusCode).toBe(200)
-    expect(removeOfUser).toHaveBeenCalledWith(5)
+    expect(removeOfUser).toHaveBeenCalledWith(5, transactionStandIn)
     expect(sendToUsers).toHaveBeenCalledTimes(3)
     expect(sendToUsers).toHaveBeenCalledWith([6], {
       kind: 'conversation.changed',
@@ -163,7 +177,7 @@ describe('DELETE /profile', () => {
     })
   })
 
-  it('announces only the conversations that went when the delete is refused', async () => {
+  it('keeps the chat and announces nothing when the delete is refused', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser(),
     )
@@ -175,24 +189,19 @@ describe('DELETE /profile', () => {
       'findForUser',
     ).mockResolvedValue([
       chatConversation(7, ChatConversationKind.DIRECT, [5, 6]),
-      chatConversation(9, ChatConversationKind.GROUP, [4, 5, 6]),
     ])
-    vi.spyOn(
+    const removeOfUser = vi.spyOn(
       ChatConversationsRepository.prototype,
       'removeOfUser',
-    ).mockResolvedValue([7])
-    const sendToUsers = vi
-      .spyOn(LiveUpdatesService.prototype, 'sendToUsers')
-      .mockReturnValue(undefined)
+    )
+    const sendToUsers = vi.spyOn(LiveUpdatesService.prototype, 'sendToUsers')
     const app = await setupApp()
 
-    await deleteProfile(app)
+    const response = await deleteProfile(app)
 
-    expect(sendToUsers).toHaveBeenCalledTimes(1)
-    expect(sendToUsers).toHaveBeenCalledWith([6], {
-      kind: 'conversation.changed',
-      conversationId: 7,
-    })
+    expect(response.statusCode).toBe(400)
+    expect(removeOfUser).not.toHaveBeenCalled()
+    expect(sendToUsers).not.toHaveBeenCalled()
   })
 
   it('should remove the user and clear the session cookie', async () => {
@@ -207,7 +216,7 @@ describe('DELETE /profile', () => {
     const response = await deleteProfile(app)
 
     expect(response.statusCode).toBe(200)
-    expect(removeMock).toHaveBeenCalledWith(5)
+    expect(removeMock).toHaveBeenCalledWith(5, undefined, expect.any(Function))
     const cookie = response.cookies.find(
       (entry) => entry.name === 'authorization',
     )

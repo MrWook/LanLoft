@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import pluginRoutes from '@fastify/routes'
 import { type RouteOptions } from 'fastify'
-import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
@@ -10,6 +8,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import LiveUpdatesService from '../../../services/LiveUpdates'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import type { Executor } from '../../../db/repository/chat/ChatConversations'
 import chatConversation from '../../../../tests/chat/chatConversation'
 import removeUserRoute from './remove.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
@@ -22,38 +21,27 @@ const groupPermissions: Record<number, string[]> = {
   3: ['usersDelete', 'settingsEdit'],
 }
 
+// The mocked remove hands this to the chat removal, which is mocked too and never uses it
+const transactionStandIn: Executor = {
+  select: vi.fn(),
+  insert: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
+}
+
 // Stands in for the remove of the repository, which runs the check on the locked row of the user
 const mockRemove = (
   permissionGroupId = 2,
   result: Awaited<ReturnType<UsersRepository['remove']>> = 'removed',
 ) => {
-  // The route reads the user before the chat is removed, so a refused request leaves the chat alone
-  vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
-    id: 3,
-    username: 'user1',
-    password: 'hash',
-    status: UserStatus.ACTIVE,
-    isSuper: false,
-    mustChangePassword: false,
-    passwordChangedAt: null,
-    isSimulated: false,
-    quietHoursMode: QuietHoursMode.DEFAULT,
-    quietHoursStart: null,
-    quietHoursEnd: null,
-    nickname: null,
-    clanTag: null,
-    steam: null,
-    discord: null,
-    battleNet: null,
-    epic: null,
-    paidAt: null,
-    checkedInAt: null,
-    permissionGroupId,
-  })
   return vi
     .spyOn(UsersRepository.prototype, 'remove')
-    .mockImplementation(async (_id, check) => {
+    .mockImplementation(async (_id, check, beforeDelete) => {
       await check?.({ permissionGroupId })
+      // Only a delete that goes through reaches the point where the chat is removed
+      if (result === 'removed') {
+        await beforeDelete?.(transactionStandIn)
+      }
       return result
     })
 }
@@ -141,7 +129,7 @@ describe('DELETE /admin/users/remove/:id', () => {
     const response = await remove('3')
 
     expect(response.statusCode).toBe(200)
-    expect(removeOfUser).toHaveBeenCalledWith(3)
+    expect(removeOfUser).toHaveBeenCalledWith(3, transactionStandIn)
     expect(sendToUsers).toHaveBeenCalledWith([6], {
       kind: 'conversation.changed',
       conversationId: 7,
@@ -163,6 +151,27 @@ describe('DELETE /admin/users/remove/:id', () => {
 
     expect(response.statusCode).toBe(403)
     expect(removeOfUser).not.toHaveBeenCalled()
+  })
+
+  it('keeps the chat and announces nothing when the delete is refused', async () => {
+    mockRemove(2, 'hasBalance')
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue([
+      chatConversation(7, ChatConversationKind.DIRECT, [3, 6]),
+    ])
+    const removeOfUser = vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'removeOfUser',
+    )
+    const sendToUsers = vi.spyOn(LiveUpdatesService.prototype, 'sendToUsers')
+
+    const response = await remove('3')
+
+    expect(response.statusCode).toBe(400)
+    expect(removeOfUser).not.toHaveBeenCalled()
+    expect(sendToUsers).not.toHaveBeenCalled()
   })
 
   it('should need a permission and publish the topics of the data deleted with the user and of the orders that lose it', async () => {
@@ -205,7 +214,11 @@ describe('DELETE /admin/users/remove/:id', () => {
     const response = await remove('3')
 
     expect(response.statusCode).toBe(200)
-    expect(removeMock).toHaveBeenCalledWith(3, expect.any(Function))
+    expect(removeMock).toHaveBeenCalledWith(
+      3,
+      expect.any(Function),
+      expect.any(Function),
+    )
   })
 
   it('should not let the requester remove a user whose group holds more', async () => {
@@ -223,7 +236,11 @@ describe('DELETE /admin/users/remove/:id', () => {
     const response = await remove('3', { isSuper: true })
 
     expect(response.statusCode).toBe(200)
-    expect(removeMock).toHaveBeenCalledWith(3, expect.any(Function))
+    expect(removeMock).toHaveBeenCalledWith(
+      3,
+      expect.any(Function),
+      expect.any(Function),
+    )
   })
 
   it.each([

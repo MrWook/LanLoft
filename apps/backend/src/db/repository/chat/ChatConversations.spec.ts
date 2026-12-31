@@ -557,5 +557,20 @@ describe('ChatConversationsRepository', () => {
         partner,
       )
     })
+
+    it('should leave the chat when the transaction it joins is rolled back', async () => {
+      const [user, partner] = [await seedUser(), await seedUser()]
+      const direct = await seedDirect(user, partner)
+      const rolledBack = new Error('rolled back')
+
+      await expect(
+        drizzleSetup.db.transaction(async (transaction) => {
+          await repository.removeOfUser(user, transaction)
+          throw rolledBack
+        }),
+      ).rejects.toBe(rolledBack)
+
+      expect(await repository.findEntry(direct.id)).not.toBeNull()
+    })
   })
 })

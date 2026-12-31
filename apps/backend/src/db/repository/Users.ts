@@ -22,6 +22,7 @@ import helpDeskTicketsTable from '../schema/helpDeskTickets'
 import foodRunsTable from '../schema/foodRuns/foodRuns'
 import foodRunParticipantsTable from '../schema/foodRuns/foodRunParticipants'
 import boardPostsTable from '../schema/boardPosts'
+import type { Executor } from './chat/ChatConversations'
 import BalanceRepository from './Balance'
 import TournamentTeamsRepository, {
   UnlockedTournaments,
@@ -361,6 +362,7 @@ class UsersRepository {
   async remove(
     id: number,
     check?: (current: { permissionGroupId: number }) => Promise<void>,
+    beforeDelete?: (transaction: Executor) => Promise<void>,
   ): Promise<UserRemoveResult> {
     const teams = new TournamentTeamsRepository(this.db)
     // A sign-up that commits between locking the tournaments and locking the user's row brings a tournament the
@@ -368,7 +370,7 @@ class UsersRepository {
     // row, against the order of every team change.
     for (let attempt = 1; attempt <= MAX_REMOVE_ATTEMPTS; attempt++) {
       try {
-        return await this.removeOnce(teams, id, check)
+        return await this.removeOnce(teams, id, check, beforeDelete)
       } catch (error) {
         if (!(error instanceof UnlockedTournaments)) {
           throw error
@@ -384,6 +386,7 @@ class UsersRepository {
     teams: TournamentTeamsRepository,
     id: number,
     check?: (current: { permissionGroupId: number }) => Promise<void>,
+    beforeDelete?: (transaction: Executor) => Promise<void>,
   ): Promise<UserRemoveResult> {
     return await this.db.transaction(
       async (transaction) => {
@@ -482,6 +485,8 @@ class UsersRepository {
           .execute()
 
         await teams.removeUserFromTeams(transaction, id, lockedTournamentIds)
+        // After every refusal, in the same transaction, so a refused delete leaves what this removes
+        await beforeDelete?.(transaction)
         await transaction
           .delete(usersTable)
           .where(eq(usersTable.id, id))

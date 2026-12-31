@@ -325,6 +325,33 @@ describe('UsersRepository', () => {
     expect(await usersRepository.findById(seeded.id)).not.toBeNull()
   })
 
+  it('should run the step before the delete in its transaction, and leave the user when it fails', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const failed = new Error('failed')
+    const beforeDelete = vi.fn().mockRejectedValue(failed)
+
+    await expect(
+      usersRepository.remove(seeded.id, undefined, beforeDelete),
+    ).rejects.toBe(failed)
+    expect(beforeDelete).toHaveBeenCalledTimes(1)
+    expect(await usersRepository.findById(seeded.id)).not.toBeNull()
+  })
+
+  it('should not run the step before the delete when the user is not removed', async () => {
+    const beforeDelete = vi.fn()
+
+    const result = await usersRepository.remove(
+      2_000_000_000,
+      undefined,
+      beforeDelete,
+    )
+
+    expect(result).toBe('notFound')
+    expect(beforeDelete).not.toHaveBeenCalled()
+  })
+
   it('should remove a user', async () => {
     const seeded = await usersRepository.seedEntry({
       permissionGroupId: permissionGroup.id,

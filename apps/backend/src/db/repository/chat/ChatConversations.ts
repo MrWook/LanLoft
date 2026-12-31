@@ -32,7 +32,10 @@ export interface ChatGroupChange {
   memberIds?: readonly number[]
 }
 
-type Executor = Pick<MySql2Database, 'select' | 'insert' | 'update' | 'delete'>
+export type Executor = Pick<
+  MySql2Database,
+  'select' | 'insert' | 'update' | 'delete'
+>
 
 class ChatConversationsRepository {
   constructor(protected db: MySql2Database) {}
@@ -541,67 +544,78 @@ class ChatConversationsRepository {
 
   // The hand-over of a group needs the order of the members, which the foreign keys alone can't give. The user's
   // other memberships and their messages go with the user row.
-  async removeOfUser(userId: number): Promise<number[]> {
-    return await this.db.transaction(async (transaction) => {
-      const directs = await transaction
-        .select({ id: chatConversationsTable.id })
-        .from(chatConversationsTable)
-        .innerJoin(
-          chatMembersTable,
-          eq(chatMembersTable.conversationId, chatConversationsTable.id),
-        )
-        .where(
-          and(
-            eq(chatMembersTable.userId, userId),
-            eq(chatConversationsTable.kind, ChatConversationKind.DIRECT),
-          ),
-        )
-        .execute()
-      const directIds = directs.map((row) => row.id)
-      if (directIds.length) {
-        await transaction
-          .delete(chatConversationsTable)
-          .where(inArray(chatConversationsTable.id, directIds))
-          .execute()
-      }
+  // Given the transaction of the user's delete, the chat goes with it or not at all, so a refused delete leaves it.
+  async removeOfUser(userId: number, executor?: Executor): Promise<number[]> {
+    if (executor) {
+      return await this.removeOfUserIn(executor, userId)
+    }
+    return await this.db.transaction(
+      async (transaction) => await this.removeOfUserIn(transaction, userId),
+    )
+  }
 
-      const owned = await transaction
-        .select({ id: chatConversationsTable.id })
-        .from(chatConversationsTable)
+  private async removeOfUserIn(
+    executor: Executor,
+    userId: number,
+  ): Promise<number[]> {
+    const directs = await executor
+      .select({ id: chatConversationsTable.id })
+      .from(chatConversationsTable)
+      .innerJoin(
+        chatMembersTable,
+        eq(chatMembersTable.conversationId, chatConversationsTable.id),
+      )
+      .where(
+        and(
+          eq(chatMembersTable.userId, userId),
+          eq(chatConversationsTable.kind, ChatConversationKind.DIRECT),
+        ),
+      )
+      .execute()
+    const directIds = directs.map((row) => row.id)
+    if (directIds.length) {
+      await executor
+        .delete(chatConversationsTable)
+        .where(inArray(chatConversationsTable.id, directIds))
+        .execute()
+    }
+
+    const owned = await executor
+      .select({ id: chatConversationsTable.id })
+      .from(chatConversationsTable)
+      .where(
+        and(
+          eq(chatConversationsTable.ownerId, userId),
+          eq(chatConversationsTable.kind, ChatConversationKind.GROUP),
+        ),
+      )
+      .for('update')
+      .execute()
+    for (const { id } of owned) {
+      await executor
+        .delete(chatMembersTable)
         .where(
           and(
-            eq(chatConversationsTable.ownerId, userId),
-            eq(chatConversationsTable.kind, ChatConversationKind.GROUP),
+            eq(chatMembersTable.conversationId, id),
+            eq(chatMembersTable.userId, userId),
           ),
         )
-        .for('update')
         .execute()
-      for (const { id } of owned) {
-        await transaction
-          .delete(chatMembersTable)
-          .where(
-            and(
-              eq(chatMembersTable.conversationId, id),
-              eq(chatMembersTable.userId, userId),
-            ),
-          )
+      const successor = await this.findLongestMember(executor, id)
+      if (successor === null) {
+        await executor
+          .delete(chatConversationsTable)
+          .where(eq(chatConversationsTable.id, id))
           .execute()
-        const successor = await this.findLongestMember(transaction, id)
-        if (successor === null) {
-          await transaction
-            .delete(chatConversationsTable)
-            .where(eq(chatConversationsTable.id, id))
-            .execute()
-        } else {
-          await transaction
-            .update(chatConversationsTable)
-            .set({ ownerId: successor })
-            .where(eq(chatConversationsTable.id, id))
-            .execute()
-        }
+      } else {
+        await executor
+          .update(chatConversationsTable)
+          .set({ ownerId: successor })
+          .where(eq(chatConversationsTable.id, id))
+          .execute()
       }
-      return [...directIds, ...owned.map((row) => row.id)]
-    })
+    }
+    return [...directIds, ...owned.map((row) => row.id)]
   }
 }
 

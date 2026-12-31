@@ -8,7 +8,7 @@ import {
 import UsersRepository from '../../db/repository/Users'
 import requireRequestUser from '../gaming/tournaments/helper/requireRequestUser'
 import clearSessionCookie from '../authenticate/helper/clearSessionCookie'
-import removeChatOfUser from '../../services/chat/removeChatOfUser'
+import prepareChatRemoval from '../../services/chat/prepareChatRemoval'
 
 const ROUTE_NAME = 'profileDelete'
 
@@ -80,15 +80,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      // Before the user, whose delete would only clear the owner of their groups. A super user is never removed, so
-      // their chat stays.
-      const announceChat = user.isSuper
-        ? null
-        : await removeChatOfUser(fastify, userId)
-      const result = await usersRepository.remove(userId)
-      // A refused delete leaves the user, but their direct messages and owned groups are gone all the same
-      announceChat?.(result === 'removed')
+      // The chat goes in the transaction of the delete, so a refused delete leaves it
+      const chat = await prepareChatRemoval(fastify, userId)
+      const result = await usersRepository.remove(
+        userId,
+        undefined,
+        chat.remove,
+      )
       if (result === 'removed') {
+        chat.announce()
         fastify.liveUpdates.closeUser(userId)
       }
       // the account went in a second tab between the check above and the remove
