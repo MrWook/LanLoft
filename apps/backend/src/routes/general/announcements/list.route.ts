@@ -1,5 +1,8 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { listAnnouncementsPayloadSchema } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import {
+  listAnnouncementsPayloadSchema,
+  listAnnouncementsQuerystringSchema,
+} from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
 import SettingsRepository from '../../../db/repository/Settings'
 import getRequestUser from '../../gaming/tournaments/helper/getRequestUser'
@@ -11,6 +14,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'List the newest announcements of the current LAN party',
     tags: ['announcements'],
+    querystring: listAnnouncementsQuerystringSchema,
     response: {
       200: listAnnouncementsPayloadSchema,
       404: { $ref: 'HttpError' },
@@ -31,8 +35,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         (setting) => setting.name === 'lanPartyStart',
       )?.value
 
-      // the public ones, and for a logged in user the ones targeted at them as well
-      const user = await getRequestUser(request)
+      // the public ones, and for a logged in user the ones targeted at them as well, unless only the public ones are
+      // asked for, so that the limit counts no personal one
+      const user = request.query.publicOnly
+        ? null
+        : await getRequestUser(request)
       const now = new Date()
       const announcements = await announcementsRepository.findNewest(
         getAnnouncementsSince(lanPartyStart, now),

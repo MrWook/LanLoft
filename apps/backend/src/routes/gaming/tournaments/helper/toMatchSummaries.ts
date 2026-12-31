@@ -138,7 +138,8 @@ const liveMatchesOf = (matches: StoredMatch[]): StoredMatch[] => {
   )
 }
 
-// The matches that are being played in the running tournaments, a few of them
+// The matches that are being played in the running tournaments, a few of them. The ready ones come first: the big
+// screen shows only those, and the cap must not cut them off for matches that merely wait for their result.
 export const findLiveMatches = (
   entries: CurrentTournamentData[],
   userId: number | null,
@@ -151,4 +152,5 @@ export const findLiveMatches = (
         toSummary(entry, match, ownTeamId),
       )
     })
+    .sort((a, b) => Number(b.status === READY) - Number(a.status === READY))
     .slice(0, MAX_LIVE_MATCHES)

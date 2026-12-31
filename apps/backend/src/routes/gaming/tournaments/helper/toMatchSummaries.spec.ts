@@ -182,6 +182,27 @@ describe('findLiveMatches', () => {
     expect(findLiveMatches([data], null)).toHaveLength(6)
   })
 
+  it('should put the ready matches ahead of the reported ones before it caps them', () => {
+    const data = withMatches(
+      dataOf(tournamentOf(TournamentMode.SINGLE_ELIMINATION, 16)),
+      (match) => (match.id <= 4 ? { status: REPORTED } : {}),
+    )
+
+    const live = findLiveMatches([data], null)
+
+    expect(live).toHaveLength(6)
+    expect(live.slice(0, 4).map((match) => match.status)).toEqual([
+      READY,
+      READY,
+      READY,
+      READY,
+    ])
+    expect(live.slice(4).map((match) => match.status)).toEqual([
+      REPORTED,
+      REPORTED,
+    ])
+  })
+
   it('should leave byes out', () => {
     const data = withMatches(
       dataOf(tournamentOf(TournamentMode.SINGLE_ELIMINATION, 4)),

@@ -114,6 +114,33 @@ describe('GET /general/announcements', () => {
     expect(findNewestMock).toHaveBeenCalledWith(null, 10, 5)
   })
 
+  it('should list only the public announcements of a logged in user when asked to', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+    const findNewestMock = vi
+      .spyOn(AnnouncementsRepository.prototype, 'findNewest')
+      .mockResolvedValue([])
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/announcements?publicOnly=true',
+      cookies: {
+        authorization: app.jwt.sign(
+          {
+            userId: 5,
+            username: 'user1',
+            permissionGroupId: 2,
+            isSuper: false,
+          },
+          { expiresIn: '3d' },
+        ),
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(findNewestMock).toHaveBeenCalledWith(null, 10, null)
+  })
+
   it('should treat a forged token like a visitor', async () => {
     vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
     const findNewestMock = vi

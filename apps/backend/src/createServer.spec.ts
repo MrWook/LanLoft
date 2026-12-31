@@ -12,6 +12,7 @@ import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import Notifier from './services/notifications/Notifier'
 import { NotificationKey } from './services/notifications/messages'
+import { SCREEN_ROUTES } from '@repo/shared/src/api/screenRoutes'
 
 describe('server health', () => {
   // boots the whole server with every migration, which takes its time while the other specs run
@@ -81,6 +82,20 @@ describe('routes', () => {
   ] as const)('should serve %s %s', (method, url) => {
     expect(app.hasRoute({ method, url })).toBe(true)
   })
+
+  // the big screen runs logged out, so a permission on one of its routes would leave a panel empty for good
+  it.each(SCREEN_ROUTES)(
+    'should serve GET %s of the big screen without a permission',
+    (url) => {
+      const route = app.routes
+        .get(`/api${url}`)
+        ?.find((options) => [options.method].flat().includes('GET'))
+
+      expect(route?.config).toEqual(
+        expect.objectContaining({ isPermissionNeeded: false }),
+      )
+    },
+  )
 
   describe('permission groups', () => {
     const adminCookie = () => ({
