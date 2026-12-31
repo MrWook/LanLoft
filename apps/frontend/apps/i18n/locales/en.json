@@ -877,7 +877,11 @@
       "permissionGroupAlreadyExists": "A permission group with this name already exists.",
       "permissionGroupInUse": "The permission group still has users. Move them to another group first.",
       "permissionGroupProtected": "The permission group of the attendees cannot be renamed or deleted.",
-      "announcementRecipientNotFound": "One of the recipients no longer exists."
+      "announcementRecipientNotFound": "One of the recipients no longer exists.",
+      "seatingSeatTaken": "The seat is already taken.",
+      "seatingSeatNotActive": "The seat is not on the current seating plan.",
+      "seatingLayoutInvalid": "The seating plan is invalid.",
+      "seatingOccupiedSeatRemoved": "Someone now sits on a removed seat."
     }
   },
   "server": {

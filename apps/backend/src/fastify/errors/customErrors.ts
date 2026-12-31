@@ -46,6 +46,10 @@ export enum ErrorCodes {
   permissionGroupInUse = 'permissionGroupInUse',
   permissionGroupProtected = 'permissionGroupProtected',
   announcementRecipientNotFound = 'announcementRecipientNotFound',
+  seatingSeatTaken = 'seatingSeatTaken',
+  seatingSeatNotActive = 'seatingSeatNotActive',
+  seatingLayoutInvalid = 'seatingLayoutInvalid',
+  seatingOccupiedSeatRemoved = 'seatingOccupiedSeatRemoved',
 }
 
 interface ErrorDefinition {
@@ -196,6 +200,18 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.announcementRecipientNotFound]: {
     message: 'One of the recipients of the announcement does not exist',
+  },
+  [ErrorCodes.seatingSeatTaken]: {
+    message: 'The seat is already taken',
+  },
+  [ErrorCodes.seatingSeatNotActive]: {
+    message: 'The seat is not on the active seating plan',
+  },
+  [ErrorCodes.seatingLayoutInvalid]: {
+    message: "The seating plan's layout is invalid",
+  },
+  [ErrorCodes.seatingOccupiedSeatRemoved]: {
+    message: 'Someone sits on a seat the layout removes',
   },
 }
 
