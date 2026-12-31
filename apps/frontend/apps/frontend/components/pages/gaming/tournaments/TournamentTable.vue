@@ -12,11 +12,17 @@
           scope="col"
           class="tournament-table__number"
         >
+          <!-- the title is for the mouse, the full word for touch and screen readers -->
           <abbr
             v-if="column.title"
             :title="$t(column.title.key, column.title.params ?? {})"
           >
-            {{ $t(column.label.key, column.label.params ?? {}) }}
+            <span aria-hidden="true">
+              {{ $t(column.label.key, column.label.params ?? {}) }}
+            </span>
+            <span class="d-sr-only">
+              {{ $t(column.title.key, column.title.params ?? {}) }}
+            </span>
           </abbr>
           <template v-else>
             {{ $t(column.label.key, column.label.params ?? {}) }}

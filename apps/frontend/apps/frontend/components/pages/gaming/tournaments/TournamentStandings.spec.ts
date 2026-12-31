@@ -9,7 +9,11 @@ import {
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
-import { cellTexts, tableRows } from '~~/tests/utils/tournamentTable'
+import {
+  cellTexts,
+  headerTexts,
+  tableRows,
+} from '~~/tests/utils/tournamentTable'
 import {
   createDetails,
   createStandingRow,
@@ -87,11 +91,7 @@ describe('TournamentStandings', () => {
     it('should list the teams with their places, equal places staying equal', () => {
       renderStandings(mode, { standings: finalStandings() })
 
-      expect(
-        screen
-          .getAllByRole('columnheader')
-          .map((header) => header.textContent.trim()),
-      ).toEqual([
+      expect(headerTexts()).toEqual([
         'pages.tournaments.table.place',
         'pages.tournaments.table.team',
       ])

@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
-import { cellTexts, tableRows } from '~~/tests/utils/tournamentTable'
+import {
+  cellTexts,
+  headerTexts,
+  tableRows,
+} from '~~/tests/utils/tournamentTable'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import { createStandingRow, createTeam } from '~~/tests/utils/tournamentDetails'
 import TournamentLeaderboard from './TournamentLeaderboard.vue'
@@ -46,11 +50,7 @@ describe('TournamentLeaderboard', () => {
   it('should head a column per round between the team and the total', () => {
     renderLeaderboard(standings())
 
-    expect(
-      screen
-        .getAllByRole('columnheader')
-        .map((header) => header.textContent.trim()),
-    ).toEqual([
+    expect(headerTexts()).toEqual([
       'pages.tournaments.table.place',
       'pages.tournaments.table.team',
       'pages.tournaments.table.round {"n":1}',

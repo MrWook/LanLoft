@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
-import { cellTexts, tableRows } from '~~/tests/utils/tournamentTable'
+import {
+  cellTexts,
+  headerTexts,
+  tableRows,
+} from '~~/tests/utils/tournamentTable'
 import { createStandingRow, createTeam } from '~~/tests/utils/tournamentDetails'
 import TournamentLeagueTable from './TournamentLeagueTable.vue'
 
@@ -61,11 +65,7 @@ describe('TournamentLeagueTable', () => {
   it('should head the columns with the place, team, matches, results, score, difference and points', () => {
     renderTable(standings())
 
-    expect(
-      screen
-        .getAllByRole('columnheader')
-        .map((header) => header.textContent.trim()),
-    ).toEqual([
+    expect(headerTexts()).toEqual([
       'pages.tournaments.table.place',
       'pages.tournaments.table.team',
       'pages.tournaments.table.played',

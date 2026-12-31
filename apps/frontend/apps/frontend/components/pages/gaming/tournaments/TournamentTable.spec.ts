@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
-import { cellTexts, tableRows } from '~~/tests/utils/tournamentTable'
+import {
+  cellTexts,
+  headerTexts,
+  tableRows,
+} from '~~/tests/utils/tournamentTable'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import { createStandingRow, createTeam } from '~~/tests/utils/tournamentDetails'
 import TournamentTable from './TournamentTable.vue'
@@ -43,11 +47,10 @@ describe('TournamentTable', () => {
       createStandingRow(1, { place: 2 }),
     ])
 
-    expect(
-      screen
-        .getAllByRole('columnheader')
-        .map((header) => header.textContent.trim()),
-    ).toEqual(['pages.tournaments.table.place', 'pages.tournaments.table.team'])
+    expect(headerTexts()).toEqual([
+      'pages.tournaments.table.place',
+      'pages.tournaments.table.team',
+    ])
     expect(tableRows().map(cellTexts)).toEqual([
       ['1', 'Team 2'],
       ['2', 'Team 1'],
@@ -63,11 +66,7 @@ describe('TournamentTable', () => {
       [wins, points],
     )
 
-    expect(
-      screen
-        .getAllByRole('columnheader')
-        .map((header) => header.textContent.trim()),
-    ).toEqual([
+    expect(headerTexts()).toEqual([
       'pages.tournaments.table.place',
       'pages.tournaments.table.team',
       'label.wins',
@@ -90,6 +89,20 @@ describe('TournamentTable', () => {
 
     expect(screen.getByTitle('title.wins')).toHaveTextContent('label.wins')
     expect(screen.getAllByTitle(/.+/)).toHaveLength(1)
+  })
+
+  it('should name an abbreviated heading by its full word, which touch and screen reader users get as well', () => {
+    renderTable([createStandingRow(1)], [wins, points])
+
+    const header = screen.getByRole('columnheader', { name: 'title.wins' })
+    expect(within(header).getByText('label.wins')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    expect(within(header).getByText('title.wins')).toHaveClass('d-sr-only')
+    expect(
+      screen.getByRole('columnheader', { name: 'label.points {"n":3}' }),
+    ).toBeInTheDocument()
   })
 
   it('should put the column of the total in bold', () => {
