@@ -320,6 +320,8 @@ const settingsOfMode: Record<TournamentMode, Setting[]> = {
     'pointsLoss',
     'bestOf',
   ],
+  // The form of a Swiss tournament's settings comes with its own task
+  [TournamentMode.SWISS]: [],
 }
 const isFfa = (mode: TournamentMode) =>
   mode === TournamentMode.FFA_RANK_POINTS || mode === TournamentMode.FFA_SCORE

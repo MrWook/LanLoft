@@ -74,6 +74,7 @@ const tournament: Tournament = {
     pointsLoss: 0,
     rounds: 3,
     pointsPerRank: [10, 8, 6, 5, 4, 3, 2, 1],
+    topCut: 0,
   },
   createdAt: isoDate('2019-11-20T12:00:00'),
 }

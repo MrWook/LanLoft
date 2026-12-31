@@ -455,7 +455,8 @@
         "groupsPlayoffs": "Groups and playoffs",
         "ffaRankPoints": "Free-for-all with points per rank",
         "ffaScore": "Free-for-all by score",
-        "roundRobin": "Round robin"
+        "roundRobin": "Round robin",
+        "swiss": "Swiss system"
       },
       "modeDescriptions": {
         "singleElimination": "Whoever loses is out. The final decides the tournament.",
@@ -464,7 +465,8 @@
         "groupsPlayoffs": "Every group plays round robin, then the best of each group play on in a knockout bracket.",
         "ffaRankPoints": "Everyone plays against everyone, every rank in a match earns points and whoever collects the most over several rounds wins.",
         "ffaScore": "Everyone plays against everyone, and the score from the game counts over several rounds.",
-        "roundRobin": "Every team plays every other team once, the table decides in the end."
+        "roundRobin": "Every team plays every other team once, the table decides in the end.",
+        "swiss": "Over a few rounds, every team meets a team with the same points it has not played yet, the table decides in the end."
       },
       "statuses": {
         "draft": "Draft",
@@ -477,7 +479,8 @@
         "registered": "Signed up",
         "checkedIn": "Checked in",
         "playing": "Playing",
-        "notStarted": "Did not start"
+        "notStarted": "Did not start",
+        "withdrawn": "Withdrawn"
       },
       "matchStatuses": {
         "pending": "Waiting",

@@ -40,6 +40,7 @@ export const teamStatusColors: Record<
   [TournamentTeamStatus.CHECKED_IN]: 'success',
   [TournamentTeamStatus.PLAYING]: 'primary',
   [TournamentTeamStatus.NOT_STARTED]: 'warning',
+  [TournamentTeamStatus.WITHDRAWN]: undefined,
 }
 
 // The color of the chip of a match status, the ones without are plain
@@ -323,6 +324,9 @@ export const settingsSummary = (
       break
     case TournamentMode.ROUND_ROBIN:
       labels.push(pointsLabel(settings), ...bestOf)
+      break
+    case TournamentMode.SWISS:
+      labels.push(...bestOf)
       break
     case TournamentMode.FFA_RANK_POINTS:
       labels.push(

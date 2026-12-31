@@ -304,6 +304,7 @@ const sections = computed<MatchSection[]>(() => {
         ...stageSection(THIRD_PLACE, { key: `${stageKey}.thirdPlace` }),
       ]
     case TournamentMode.ROUND_ROBIN:
+    case TournamentMode.SWISS:
       return roundRobinSections()
     case TournamentMode.FFA_RANK_POINTS:
     case TournamentMode.FFA_SCORE:
