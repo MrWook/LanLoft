@@ -27,7 +27,7 @@ yarn build        # turbo run build
 yarn lint         # turbo run lint --continue — eslint --fix in every workspace
 yarn lint:check   # turbo run lint:check --continue — eslint without --fix, as the CI runs it
 yarn typecheck    # turbo run typecheck --continue
-yarn test         # turbo run test
+yarn test         # turbo run test --concurrency=1 — one workspace after another, each Vitest on half the cores
 yarn test:e2e     # turbo run test:e2e — Playwright, needs a running environment (see `.claude/rules/e2e.md`)
 yarn test:visual  # turbo run test:visual — screenshot comparison, starts its own app (see `.claude/rules/visual.md`)
 yarn format       # prettier --write on **/*.{ts,tsx,md}

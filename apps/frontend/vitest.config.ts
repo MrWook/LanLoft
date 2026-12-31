@@ -1,7 +1,7 @@
 import path from 'node:path'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
-import { isAgent } from 'std-env'
+import { isAgent, isCI } from 'std-env'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
@@ -35,5 +35,7 @@ export default defineConfig({
     clearMocks: true,
     // The default, stated so Vitest stops suggesting `isolate: false` at the end of every run
     isolate: true,
+    // On a laptop half the cores leave room for the editor and the dev servers, a CI runner has nothing else to do
+    maxWorkers: isCI ? undefined : '50%',
   },
 })

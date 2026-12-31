@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import path from 'node:path'
-import { isAgent } from 'std-env'
+import { isAgent, isCI } from 'std-env'
 
 export default defineConfig({
   resolve: {
@@ -26,5 +26,7 @@ export default defineConfig({
     outputFile: './tests/reports/junit.xml',
     globalSetup: 'tests/setup/setupVitest.ts',
     mockReset: true,
+    // on a laptop half the cores leave room for the editor and the dev servers, a CI runner has nothing else to do
+    maxWorkers: isCI ? undefined : '50%',
   },
 })
