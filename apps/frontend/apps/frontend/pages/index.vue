@@ -19,6 +19,7 @@
 import { defineAsyncComponent } from 'vue'
 import useSettings from '~/composables/useSettings'
 import AnnouncementsSection from '~/components/pages/general/AnnouncementsSection.vue'
+import MyWeekendSection from '~/components/pages/general/weekend/MyWeekendSection.vue'
 
 // Async so that only the sections of active pages are loaded
 const PageServer = defineAsyncComponent(
@@ -62,6 +63,12 @@ const elements = [
     props: {
       maxEntries: 5,
     },
+  },
+  // the viewer's own part of the weekend, which hides itself without any
+  {
+    name: 'weekend',
+    component: MyWeekendSection,
+    props: {},
   },
   {
     name: 'nowNext',
@@ -136,7 +143,7 @@ const elements = [
   },
 ]
 
-// a section without a page behind it, the announcements, is always active
+// a section without a page behind it, the announcements and the weekend, is always active
 const activeElements = computed(() => {
   return elements.filter(
     (element) =>

@@ -16,7 +16,17 @@
   },
   "pages": {
     "weekend": {
-      "balance": "Balance"
+      "title": "My weekend",
+      "match": "Your next match",
+      "server": "Server: {address}",
+      "reminders": "Your reminders",
+      "orders": "{count} open order | {count} open orders",
+      "balance": "Balance",
+      "shift": "Your next shift",
+      "shiftNow": "Your shift is on now",
+      "borrowed": "You borrowed {title} from {name}",
+      "lent": "You lent {title} to {name}",
+      "seat": "Your seat: {seat} at {element}"
     },
     "markdown": {
       "update": "Update entry"
@@ -578,7 +588,6 @@
       },
       "home": {
         "header": "Tournaments",
-        "ownMatches": "Your next match",
         "liveMatches": "Playing now",
         "against": "against {names}",
         "server": "Server: {address}"

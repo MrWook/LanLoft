@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
 import {
@@ -15,7 +15,6 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
-import useUser from '~/composables/useUser'
 import TournamentsSection from './TournamentsSection.vue'
 
 vi.mock('~/composables/pages/gaming/useTournaments', () => ({
@@ -78,14 +77,9 @@ const renderSection = (
   })
 }
 
-const ownCard = () => screen.getByTestId('tournaments-ownMatches')
 const liveCard = () => screen.getByTestId('tournaments-liveMatches')
 
 describe('TournamentsSection', () => {
-  beforeEach(() => {
-    useUser().user.value.userId = null
-  })
-
   describe('without matches', () => {
     it.each([
       ['an empty payload', empty],
@@ -107,27 +101,25 @@ describe('TournamentsSection', () => {
   describe('with matches', () => {
     it('should head the section with the tournaments and the cards with what they show', async () => {
       mockCurrent({
-        ownMatches: [createSummary()],
+        ...empty,
         liveMatches: [createSummary({ matchId: 2 })],
       })
 
       await renderSection()
 
       const headings = screen.getAllByRole('heading')
-      expect(headings.map((heading) => heading.tagName)).toEqual([
-        'H2',
-        'H3',
-        'H3',
-      ])
+      expect(headings.map((heading) => heading.tagName)).toEqual(['H2', 'H3'])
       expect(headings.map((heading) => heading.textContent.trim())).toEqual([
         `${home}.header`,
-        `${home}.ownMatches`,
         `${home}.liveMatches`,
       ])
     })
 
-    it('should show only the card of the matches there are', async () => {
-      mockCurrent({ ...empty, liveMatches: [createSummary()] })
+    it('should show no own-match group, even when the payload has own matches', async () => {
+      mockCurrent({
+        ownMatches: [createSummary()],
+        liveMatches: [createSummary({ matchId: 2 })],
+      })
 
       await renderSection()
 
@@ -135,125 +127,7 @@ describe('TournamentsSection', () => {
       expect(
         screen.queryByTestId('tournaments-ownMatches'),
       ).not.toBeInTheDocument()
-    })
-
-    it('should show only the next matches of a user whose tournaments have no live match', async () => {
-      mockCurrent({ ...empty, ownMatches: [createSummary()] })
-
-      await renderSection()
-
-      expect(ownCard()).toBeInTheDocument()
-      expect(
-        screen.queryByTestId('tournaments-liveMatches'),
-      ).not.toBeInTheDocument()
-    })
-  })
-
-  describe('own matches', () => {
-    it('should show the tournament, the round, the opponents and the server', async () => {
-      mockCurrent({
-        ...empty,
-        ownMatches: [
-          createSummary({
-            server: '10.0.0.5:27015',
-            teams: [
-              team(1, 'Alpha', true),
-              team(2, 'Bravo'),
-              team(3, 'Charlie'),
-            ],
-          }),
-        ],
-      })
-
-      await renderSection()
-
-      const match = within(ownCard()).getByTestId('tournaments-match')
-      expect(match).toHaveTextContent('CS2 Cup')
-      expect(match).toHaveTextContent(`${stages}.round {"n":2}`)
-      expect(
-        within(match).getByTestId('tournaments-match-teams'),
-      ).toHaveTextContent(`${home}.against {"names":"Bravo, Charlie"}`)
-      expect(
-        within(match).getByTestId('tournaments-match-teams'),
-      ).not.toHaveTextContent('Alpha')
-      expect(
-        within(match).getByTestId('tournaments-match-server'),
-      ).toHaveTextContent(`${home}.server {"address":"10.0.0.5:27015"}`)
-    })
-
-    it('should name the final of a bracket and the winners final of a bracket a grand final follows', async () => {
-      mockCurrent({
-        ...empty,
-        ownMatches: [
-          createSummary({ round: 5 }),
-          createSummary({
-            tournamentId: 8,
-            matchId: 5,
-            round: 3,
-            roundCount: 3,
-            hasGrandFinal: true,
-          }),
-        ],
-      })
-
-      await renderSection()
-
-      const [final, winnersFinal] =
-        within(ownCard()).getAllByTestId('tournaments-match')
-      expect(final).toHaveTextContent(`${stages}.final`)
-      expect(winnersFinal).toHaveTextContent(`${stages}.winnersFinal`)
-    })
-
-    it('should name no opponent while the match has none yet', async () => {
-      mockCurrent({
-        ...empty,
-        ownMatches: [
-          createSummary({
-            status: TournamentMatchStatus.PENDING,
-            teams: [team(1, 'Alpha', true)],
-          }),
-        ],
-      })
-
-      await renderSection()
-
-      expect(
-        screen.queryByTestId('tournaments-match-teams'),
-      ).not.toBeInTheDocument()
-      expect(screen.getByTestId('tournaments-match-status')).toHaveTextContent(
-        `${matchStatuses}.pending`,
-      )
-    })
-
-    it('should show no server for a match without one', async () => {
-      mockCurrent({ ...empty, ownMatches: [createSummary({ server: null })] })
-
-      await renderSection()
-
-      expect(
-        screen.queryByTestId('tournaments-match-server'),
-      ).not.toBeInTheDocument()
-    })
-
-    it('should show one match for every tournament the user plays in', async () => {
-      mockCurrent({
-        ...empty,
-        ownMatches: [
-          createSummary(),
-          createSummary({
-            tournamentId: 8,
-            tournamentName: 'Quake Duel',
-            matchId: 5,
-          }),
-        ],
-      })
-
-      await renderSection()
-
-      const matches = within(ownCard()).getAllByTestId('tournaments-match')
-      expect(matches).toHaveLength(2)
-      expect(matches[0]).toHaveTextContent('CS2 Cup')
-      expect(matches[1]).toHaveTextContent('Quake Duel')
+      expect(screen.queryByText(`${home}.ownMatches`)).not.toBeInTheDocument()
     })
   })
 
@@ -325,20 +199,6 @@ describe('TournamentsSection', () => {
       ])
       expect(links[0]).toContainElement(
         within(liveCard()).getAllByTestId('tournaments-match')[0],
-      )
-    })
-
-    it('should also link the own matches to their tournament', async () => {
-      mockCurrent({
-        ...empty,
-        ownMatches: [createSummary({ tournamentId: 9 })],
-      })
-
-      await renderSection()
-
-      expect(within(ownCard()).getByRole('link')).toHaveAttribute(
-        'href',
-        '/gaming/tournaments/9?tab=matches',
       )
     })
   })
@@ -425,7 +285,7 @@ describe('TournamentsSection', () => {
 
     it('should keep the shown matches when a reload fails', async () => {
       const $tournaments = mockCurrent({
-        ownMatches: [createSummary()],
+        ...empty,
         liveMatches: [createSummary({ matchId: 2 })],
       })
       await renderSection()
@@ -435,9 +295,6 @@ describe('TournamentsSection', () => {
       await flushPromises()
 
       expect($tournaments.apiCurrent).toHaveBeenCalledTimes(2)
-      expect(
-        within(ownCard()).getAllByTestId('tournaments-match'),
-      ).toHaveLength(1)
       expect(
         within(liveCard()).getAllByTestId('tournaments-match'),
       ).toHaveLength(1)
@@ -465,65 +322,6 @@ describe('TournamentsSection', () => {
       await flushPromises()
 
       expect($tournaments.apiCurrent).toHaveBeenCalledOnce()
-    })
-
-    it.each([
-      ['logs in', null, 5],
-      ['logs out', 5, null],
-    ])(
-      'should reload the matches when the user %s',
-      async (_name, userIdBefore, userIdAfter) => {
-        const { user } = useUser()
-        user.value.userId = userIdBefore
-        const $tournaments = mockCurrent()
-        await renderSection()
-
-        user.value.userId = userIdAfter
-        await flushPromises()
-
-        expect($tournaments.apiCurrent).toHaveBeenCalledTimes(2)
-      },
-    )
-
-    // the next match belongs to the user who was logged in, whatever the reload of the new login answers
-    it('should not keep the next match of the user who logged out when the reload fails', async () => {
-      const { user } = useUser()
-      user.value.userId = 5
-      const $tournaments = mockCurrent({
-        ownMatches: [createSummary()],
-        liveMatches: [createSummary({ matchId: 2 })],
-      })
-      await renderSection()
-      $tournaments.apiCurrent.mockResolvedValue(null)
-
-      user.value.userId = null
-      await flushPromises()
-
-      expect(
-        screen.queryByTestId('tournaments-ownMatches'),
-      ).not.toBeInTheDocument()
-      expect(
-        within(liveCard()).getAllByTestId('tournaments-match'),
-      ).toHaveLength(1)
-    })
-
-    it('should show the next match of the user who logged in', async () => {
-      const $tournaments = mockCurrent({
-        ...empty,
-        liveMatches: [createSummary({ matchId: 2 })],
-      })
-      await renderSection()
-      $tournaments.apiCurrent.mockResolvedValue({
-        ownMatches: [createSummary({ tournamentName: 'Quake Duel' })],
-        liveMatches: [createSummary({ matchId: 2 })],
-      })
-
-      useUser().user.value.userId = 5
-      await flushPromises()
-
-      expect(
-        within(ownCard()).getByTestId('tournaments-match'),
-      ).toHaveTextContent('Quake Duel')
     })
   })
 })

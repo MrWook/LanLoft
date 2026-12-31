@@ -7,6 +7,7 @@ import Index from './index.vue'
 
 const sections = [
   'announcements',
+  'weekend',
   'nowNext',
   'gameSearch',
   'tournaments',
@@ -54,6 +55,7 @@ const renderPage = (menuRoutes: MenuRoutes[]) => {
     global: {
       stubs: {
         AnnouncementsSection: true,
+        MyWeekendSection: true,
         TimetableNowNext: true,
         GameSearchSection: true,
         TournamentsSection: true,
@@ -86,6 +88,7 @@ describe('home page', () => {
 
     expect(shownSections()).toEqual([
       'announcements',
+      'weekend',
       'playing',
       'faq',
       'server',
@@ -113,7 +116,12 @@ describe('home page', () => {
       menuEntry(2, '/gaming/timetable'),
     ])
 
-    expect(shownSections()).toEqual(['announcements', 'nowNext', 'playing'])
+    expect(shownSections()).toEqual([
+      'announcements',
+      'weekend',
+      'nowNext',
+      'playing',
+    ])
     const nowNext = screen
       .getByTestId('home-nowNext')
       .querySelector('timetable-now-next-stub')
@@ -131,6 +139,7 @@ describe('home page', () => {
 
     expect(shownSections()).toEqual([
       'announcements',
+      'weekend',
       'nowNext',
       'gameSearch',
       'tournaments',
@@ -149,7 +158,7 @@ describe('home page', () => {
       menuEntry(2, '/gaming/gameSearch', false),
     ])
 
-    expect(shownSections()).toEqual(['announcements', 'nowNext'])
+    expect(shownSections()).toEqual(['announcements', 'weekend', 'nowNext'])
   })
 
   it('should show the tournaments after what runs now and next, as a link to the tournaments', async () => {
@@ -161,6 +170,7 @@ describe('home page', () => {
 
     expect(shownSections()).toEqual([
       'announcements',
+      'weekend',
       'nowNext',
       'tournaments',
       'playing',
@@ -178,20 +188,25 @@ describe('home page', () => {
       menuEntry(2, '/gaming/tournaments', false),
     ])
 
-    expect(shownSections()).toEqual(['announcements', 'nowNext'])
+    expect(shownSections()).toEqual(['announcements', 'weekend', 'nowNext'])
   })
 
   it('should hide the sections of the pages in an inactive group', async () => {
     await renderPage([{ ...menu[0], isActive: false }, menu[1]])
 
-    expect(shownSections()).toEqual(['announcements', 'playing', 'server'])
+    expect(shownSections()).toEqual([
+      'announcements',
+      'weekend',
+      'playing',
+      'server',
+    ])
   })
 
   // the other tests show that it comes first whatever pages are active
-  it('should show the five newest announcements and no other section without an active page', async () => {
+  it('should show the five newest announcements and the weekend and no other section without an active page', async () => {
     await renderPage([])
 
-    expect(shownSections()).toEqual(['announcements'])
+    expect(shownSections()).toEqual(['announcements', 'weekend'])
     expect(
       screen
         .getByTestId('home-announcements')

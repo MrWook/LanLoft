@@ -16,7 +16,17 @@
   },
   "pages": {
     "weekend": {
-      "balance": "Guthaben"
+      "title": "Mein Wochenende",
+      "match": "Dein nächstes Match",
+      "server": "Server: {address}",
+      "reminders": "Deine Erinnerungen",
+      "orders": "{count} offene Bestellung | {count} offene Bestellungen",
+      "balance": "Guthaben",
+      "shift": "Deine nächste Schicht",
+      "shiftNow": "Deine Schicht läuft gerade",
+      "borrowed": "Du hast {title} von {name} geliehen",
+      "lent": "Du hast {title} an {name} verliehen",
+      "seat": "Dein Platz: {seat} an {element}"
     },
     "markdown": {
       "update": "Eintrag aktualisieren"
@@ -578,7 +588,6 @@
       },
       "home": {
         "header": "Turniere",
-        "ownMatches": "Dein nächstes Match",
         "liveMatches": "Läuft gerade",
         "against": "gegen {names}",
         "server": "Server: {address}"

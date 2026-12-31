@@ -51,13 +51,7 @@
                     class="tournament-match__teams"
                     data-testid="tournaments-match-teams"
                   >
-                    {{
-                      group.isOwn
-                        ? $t('pages.tournaments.home.against', {
-                            names: match.teams,
-                          })
-                        : match.teams
-                    }}
+                    {{ match.teams }}
                   </span>
                   <span class="tournament-match__footer">
                     <VChip
@@ -101,7 +95,6 @@ import {
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import useUser from '~/composables/useUser'
 import {
   type CurrentTournamentsPayloadSchema,
   type TournamentMatchSummary,
@@ -128,50 +121,28 @@ const payload = useLastLoaded<CurrentTournamentsPayloadSchema>(data, {
   liveMatches: [],
 })
 
-// the own matches come with the login
-const { user } = useUser()
-watch(
-  () => user.value.userId,
-  () => {
-    // the next match is the one of the user who was logged in, a failed reload must not keep showing it
-    payload.value = { ...payload.value, ownMatches: [] }
-    void refresh()
-  },
-)
-
-// Who plays: the opponents of the user in their own matches, everyone in a live match
-const OPPONENT_SEPARATOR = ', '
+// Who plays: everyone in a live match
 const TEAM_SEPARATOR = ' – '
 
-const toEntry = (match: TournamentMatchSummary, isOwn: boolean) => {
-  const names = match.teams
-    .filter((team) => !isOwn || !team.isOwn)
-    .map((team) => team.name)
+const toEntry = (match: TournamentMatchSummary) => {
   return {
     key: `${match.tournamentId}-${match.matchId}`,
     link: `/gaming/tournaments/${match.tournamentId}?tab=matches`,
     tournamentName: match.tournamentName,
     round: summaryRoundLabel(match),
-    // empty while the opponent of a match that waits for an earlier one is not known yet
-    teams: names.join(isOwn ? OPPONENT_SEPARATOR : TEAM_SEPARATOR),
+    teams: match.teams.map((team) => team.name).join(TEAM_SEPARATOR),
     status: match.status,
     statusColor: matchStatusColors[match.status],
     server: match.server,
   }
 }
 
-// The groups without a match are left out
+// The own next matches are shown in the block of the viewer's weekend, so only the live matches are left
 const groups = computed(() =>
   [
     {
-      name: 'ownMatches',
-      isOwn: true,
-      matches: payload.value.ownMatches.map((match) => toEntry(match, true)),
-    },
-    {
       name: 'liveMatches',
-      isOwn: false,
-      matches: payload.value.liveMatches.map((match) => toEntry(match, false)),
+      matches: payload.value.liveMatches.map(toEntry),
     },
   ].filter((group) => group.matches.length > 0),
 )
