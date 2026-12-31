@@ -134,6 +134,26 @@ describe('SeatingPlanDrawing', () => {
     expect(screen.getByTestId('seat-1')).not.toHaveClass('seat--highlighted')
   })
 
+  it('should draw a ring per state', () => {
+    renderDrawing({
+      marks: {
+        s10: { state: 'untaken', count: 2, ticketIds: [1, 2] },
+        s11: { state: 'claimed', count: 1, ticketIds: [3] },
+      },
+    })
+
+    expect(screen.getByTestId('seat-mark-1')).toHaveClass('seat__mark--untaken')
+    expect(screen.getByTestId('seat-mark-2')).toHaveClass('seat__mark--claimed')
+    expect(screen.getByTestId('seat-mark-count-1')).toHaveTextContent('2')
+    expect(screen.queryByTestId('seat-mark-count-2')).not.toBeInTheDocument()
+  })
+
+  it('should draw no ring without marks', () => {
+    renderDrawing()
+
+    expect(screen.queryByTestId('seat-mark-1')).not.toBeInTheDocument()
+  })
+
   it('should tell which seat was clicked', async () => {
     const view = renderDrawing()
 

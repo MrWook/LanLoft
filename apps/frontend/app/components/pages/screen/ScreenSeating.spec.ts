@@ -123,4 +123,17 @@ describe('screen seating', () => {
       '-55 -55 1310 2070',
     )
   })
+
+  it('should draw no help request marks', () => {
+    renderComponent(ScreenSeating, {
+      props: {
+        plan: plan([
+          { id: 4, username: 'anna', nickname: null, clanTag: null },
+        ]),
+      },
+    })
+
+    expect(document.querySelector('[class*="seat__mark"]')).toBeNull()
+    expect(screen.queryByTestId(/^seat-mark/)).not.toBeInTheDocument()
+  })
 })

@@ -55,6 +55,46 @@ describe('HelpDeskTicketCard', () => {
     expect(screen.queryByTestId('help-desk-claimer')).not.toBeInTheDocument()
   })
 
+  it('links to the seat on the plan', () => {
+    render({ ...openTicket, currentSeat: { id: 42, label: 'B4' } })
+
+    expect(screen.getByTestId('help-desk-seat-link')).toHaveAttribute(
+      'href',
+      '/general/seating?seat=42',
+    )
+  })
+
+  it('falls back to the stored seat for the link', () => {
+    render(openTicket)
+
+    expect(screen.getByTestId('help-desk-seat-link')).toHaveAttribute(
+      'href',
+      '/general/seating?seat=B4',
+    )
+  })
+
+  it('shows the stored and the current seat when they differ', () => {
+    render({ ...openTicket, currentSeat: { id: 42, label: 'D3' } })
+
+    expect(screen.getByTestId('help-desk-seat')).toHaveTextContent(
+      'pages.helpDesk.seatMoved {"asked":"B4","now":"D3"}',
+    )
+  })
+
+  it('shows the current seat alone when it is the stored one', () => {
+    render({ ...openTicket, currentSeat: { id: 42, label: 'B4' } })
+
+    expect(screen.getByTestId('help-desk-seat')).toHaveTextContent(
+      'pages.helpDesk.seat {"seat":"B4"}',
+    )
+  })
+
+  it('shows no link without any seat', () => {
+    render({ ...openTicket, seat: null })
+
+    expect(screen.queryByTestId('help-desk-seat-link')).not.toBeInTheDocument()
+  })
+
   it('shows the thumbnail and opens it', async () => {
     render({
       ...openTicket,

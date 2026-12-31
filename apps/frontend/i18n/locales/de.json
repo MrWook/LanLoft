@@ -1663,7 +1663,10 @@
         "free": "Frei",
         "taken": "Besetzt",
         "own": "Dein Platz",
-        "found": "Gefunden"
+        "found": "Gefunden",
+        "untaken": "Hilfeanfrage, niemand dran",
+        "claimed": "Hilfeanfrage, in Bearbeitung",
+        "showRequests": "Hilfeanfragen anzeigen"
       },
       "messages": {
         "checkIn": {
@@ -2186,6 +2189,8 @@
       "noneQueue": "Gerade braucht niemand Hilfe.",
       "seat": "Platz {seat}",
       "noSeat": "Kein Platz",
+      "seatMoved": "Gefragt an {asked}, jetzt an {now}",
+      "showOnPlan": "Auf dem Plan zeigen",
       "openImage": "Bild öffnen",
       "imageAlt": "Bild zur Anfrage",
       "claimedBy": "{name} kümmert sich darum",

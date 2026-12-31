@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, nextTick, type PropType } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h, nextTick, ref, type PropType } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
@@ -8,6 +8,11 @@ import {
   SeatingElementKind,
   SeatingSide,
 } from '@repo/shared/src/api/general/seating/seatingTypes'
+import {
+  HelpDeskCategory,
+  HelpDeskStatus,
+  type HelpDeskTicketEntry,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import type {
   ListSeatingPayloadSchema,
   SeatingPlanEntry,
@@ -15,12 +20,16 @@ import type {
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import useHelpDesk from '~/composables/pages/general/useHelpDesk'
 import useSeating from '~/composables/pages/general/useSeating'
 import useUser from '~/composables/useUser'
 import type { DraftSeat } from '~/utils/seating/draft'
 import Seating from './seating.vue'
 
 vi.mock('~/composables/pages/general/useSeating', () => ({
+  default: vi.fn(),
+}))
+vi.mock('~/composables/pages/general/useHelpDesk', () => ({
   default: vi.fn(),
 }))
 vi.mock('~/composables/pages/admin/useUsers', () => ({
@@ -153,12 +162,56 @@ const mockSeating = (payload: ListSeatingPayloadSchema | null) => {
   return $seating
 }
 
+const ticket = (
+  id: number,
+  status: HelpDeskStatus,
+  seatId: number | null,
+): HelpDeskTicketEntry => ({
+  id,
+  category: HelpDeskCategory.HARDWARE,
+  text: `Problem ${id}`,
+  seat: '1',
+  status,
+  createdAt: '2019-11-22T10:00:00.000Z',
+  claimedAt: null,
+  closedAt: null,
+  asker: { id: 4, displayName: 'anna' },
+  claimer: null,
+  imageUrl: null,
+  currentSeat: seatId === null ? null : { id: seatId, label: `${seatId}` },
+})
+
+// The queue is what the next load puts in, as the real one does after a live update
+const mockHelpDesk = (
+  isAllowedToClaim: boolean,
+  tickets: HelpDeskTicketEntry[],
+) => {
+  const queue = ref(tickets)
+  const next = { tickets }
+  const $helpDesk = {
+    queue,
+    isAllowedToClaim: computed(() => isAllowedToClaim),
+    loadQueue: vi.fn(() => {
+      queue.value = next.tickets
+      return Promise.resolve()
+    }),
+    claim: vi.fn().mockResolvedValue(true),
+  }
+  vi.mocked(useHelpDesk).mockReturnValue($helpDesk as never)
+  return { $helpDesk, next }
+}
+
 const renderPage = () =>
   renderAsyncComponent(Seating, {
     global: { stubs: { VMenu, SeatingSeatPopover, SeatingSearch } },
   })
 
 describe('seating page', () => {
+  // an attendee, unless a test says otherwise
+  beforeEach(() => {
+    mockHelpDesk(false, [])
+  })
+
   it('should set the page title', async () => {
     mockSeating({ plan })
 
@@ -333,5 +386,87 @@ describe('seating page', () => {
     expect($seating.apiClear).toHaveBeenCalledExactlyOnceWith(10, 4)
     expect($seating.apiAssign).not.toHaveBeenCalled()
     expect(screen.getByText('popover 1')).toBeInTheDocument()
+  })
+
+  describe('help requests', () => {
+    const marked = (label: string) => screen.queryByTestId(`seat-mark-${label}`)
+
+    beforeEach(() => {
+      localStorage.clear()
+    })
+
+    it('should mark the seats for a helpDeskClaim holder', async () => {
+      mockSeating({ plan })
+      mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+
+      await renderPage()
+
+      expect(marked('2')).toHaveClass('seat__mark--untaken')
+      expect(marked('1')).not.toBeInTheDocument()
+    })
+
+    it('should load no queue for an attendee', async () => {
+      mockSeating({ plan })
+      const { $helpDesk } = mockHelpDesk(false, [
+        ticket(1, HelpDeskStatus.OPEN, 11),
+      ])
+
+      await renderPage()
+      publishLiveUpdate(LiveUpdateTopic.HELP_DESK)
+      await flushPromises()
+
+      expect($helpDesk.loadQueue).not.toHaveBeenCalled()
+      expect(marked('2')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('seating-legend-requests'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should drop the mark of a closed ticket', async () => {
+      mockSeating({ plan })
+      const { next } = mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+      await renderPage()
+
+      next.tickets = [ticket(1, HelpDeskStatus.CLOSED, 11)]
+      publishLiveUpdate(LiveUpdateTopic.HELP_DESK)
+      await flushPromises()
+
+      expect(marked('2')).not.toBeInTheDocument()
+    })
+
+    it("should move the mark with the asker's seat", async () => {
+      mockSeating({ plan })
+      const { next } = mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+      await renderPage()
+
+      next.tickets = [ticket(1, HelpDeskStatus.OPEN, 10)]
+      publishLiveUpdate(LiveUpdateTopic.SEATING)
+      await flushPromises()
+
+      expect(marked('1')).toBeInTheDocument()
+      expect(marked('2')).not.toBeInTheDocument()
+    })
+
+    it('should hide the marks with the switch off and remember it', async () => {
+      mockSeating({ plan })
+      mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+      await renderPage()
+
+      await userEvent.click(screen.getByRole('checkbox'))
+
+      expect(marked('2')).not.toBeInTheDocument()
+      expect(localStorage.getItem('seating.showHelpRequests')).toBe('false')
+    })
+
+    it('should start with the marks hidden when the switch was left off', async () => {
+      localStorage.setItem('seating.showHelpRequests', 'false')
+      mockSeating({ plan })
+      mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+
+      await renderPage()
+      await flushPromises()
+
+      expect(marked('2')).not.toBeInTheDocument()
+    })
   })
 })

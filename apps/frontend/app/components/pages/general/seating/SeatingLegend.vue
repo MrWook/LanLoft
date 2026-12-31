@@ -13,6 +13,19 @@
       />
       {{ $t(`pages.seating.legend.${entry}`) }}
     </li>
+    <li
+      v-if="canShowRequests"
+      class="seating-legend__entry"
+      data-testid="seating-legend-requests"
+    >
+      <VSwitch
+        v-model="showRequests"
+        :label="$t('pages.seating.legend.showRequests')"
+        density="compact"
+        hide-details
+        data-testid="seating-legend-requests-switch"
+      />
+    </li>
   </ul>
 </template>
 
@@ -20,9 +33,12 @@
 interface Props {
   // a guest has no seat of their own to look for
   hasOwnSeat: boolean
+  // only the staff who handle help requests see them on the plan, and so only they get the switch
+  canShowRequests?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { canShowRequests: false })
+const showRequests = defineModel<boolean>('showRequests', { default: true })
 
 // the same colours as the chairs of SeatingPlanDrawing
 const entries = computed(() => [
@@ -30,6 +46,9 @@ const entries = computed(() => [
   'taken' as const,
   ...(props.hasOwnSeat ? ['own' as const] : []),
   'found' as const,
+  ...(props.canShowRequests && showRequests.value
+    ? ['untaken' as const, 'claimed' as const]
+    : []),
 ])
 </script>
 
@@ -66,6 +85,14 @@ const entries = computed(() => [
 
 .seating-legend__swatch--own {
   background: rgb(var(--v-theme-secondary));
+}
+
+.seating-legend__swatch--untaken {
+  border: 3px solid rgb(var(--v-theme-error));
+}
+
+.seating-legend__swatch--claimed {
+  border: 3px solid rgb(var(--v-theme-warning));
 }
 
 .seating-legend__swatch--found {

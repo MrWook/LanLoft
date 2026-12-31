@@ -71,6 +71,31 @@
         $emit('seatClick', seat.key, $event.currentTarget as SVGElement)
       "
     >
+      <template v-if="seat.mark">
+        <rect
+          class="seat__mark"
+          :class="`seat__mark--${seat.mark.state}`"
+          :x="seat.center.x - CHAIR_SIZE_CM / 2 - MARK_GAP_CM"
+          :y="seat.center.y - CHAIR_SIZE_CM / 2 - MARK_GAP_CM"
+          :width="CHAIR_SIZE_CM + 2 * MARK_GAP_CM"
+          :height="CHAIR_SIZE_CM + 2 * MARK_GAP_CM"
+          rx="12"
+          :data-testid="`seat-mark-${seat.label}`"
+          :data-state="seat.mark.state"
+        />
+        <text
+          v-if="seat.mark.count > 1"
+          class="seat__mark-count"
+          :class="`seat__mark-count--${seat.mark.state}`"
+          :x="seat.center.x + CHAIR_SIZE_CM / 2 + MARK_GAP_CM"
+          :y="seat.center.y - CHAIR_SIZE_CM / 2 - MARK_GAP_CM"
+          text-anchor="middle"
+          dominant-baseline="central"
+          :data-testid="`seat-mark-count-${seat.label}`"
+        >
+          {{ seat.mark.count }}
+        </text>
+      </template>
       <rect
         class="seat__chair"
         :x="seat.center.x - CHAIR_SIZE_CM / 2"
@@ -109,6 +134,7 @@ import {
   type DraftPlan,
   type DraftSeat,
 } from '~/utils/seating/draft'
+import type { SeatMark } from '~/utils/helpDeskSeatMarks'
 import {
   CHAIR_SIZE_CM,
   planBounds,
@@ -123,6 +149,8 @@ interface Props {
   // keys of elements (in the editor) or seats
   selectedKeys?: string[]
   showNames?: boolean
+  // the help requests of the seats by seat key, none on the pages that don't show them
+  marks?: Partial<Record<string, SeatMark>>
   // the part of the plan to show, e.g. while zoomed in; the whole plan without
   viewBox?: string | null
 }
@@ -132,6 +160,7 @@ const props = withDefaults(defineProps<Props>(), {
   ownUserId: null,
   selectedKeys: () => [],
   showNames: true,
+  marks: undefined,
   viewBox: null,
 })
 defineEmits<{
@@ -140,6 +169,7 @@ defineEmits<{
 }>()
 
 const NAME_GAP_CM = 6
+const MARK_GAP_CM = 8
 const NAME_MAX_LENGTH = 14
 
 const shownViewBox = computed(() => {
@@ -201,6 +231,7 @@ const seats = computed(() =>
       return {
         ...seat,
         center,
+        mark: props.marks?.[seat.key],
         namePlacement: namePlacementOf(seat.side, center),
       }
     })
@@ -266,6 +297,35 @@ const shorten = (name: string) =>
 
 .seat__chair {
   stroke-width: 3;
+}
+
+// The ring is a stroke around the chair, so it leaves the fill of an own or taken seat alone.
+.seat__mark {
+  fill: none;
+  stroke-width: 6;
+  pointer-events: none;
+}
+
+.seat__mark--untaken {
+  stroke: rgb(var(--v-theme-error));
+}
+
+.seat__mark--claimed {
+  stroke: rgb(var(--v-theme-warning));
+}
+
+.seat__mark-count {
+  font-size: 22px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.seat__mark-count--untaken {
+  fill: rgb(var(--v-theme-error));
+}
+
+.seat__mark-count--claimed {
+  fill: rgb(var(--v-theme-warning));
 }
 
 .seat__label {

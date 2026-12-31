@@ -58,6 +58,35 @@
           })
         }}
       </p>
+
+      <ul
+        v-if="requests.length"
+        class="seat-popover__requests mt-3"
+        data-testid="seat-requests"
+      >
+        <li
+          v-for="request in requests"
+          :key="request.id"
+          class="seat-popover__request"
+          data-testid="seat-request"
+        >
+          <p class="text-caption mb-0">
+            {{ $t(`pages.helpDesk.categories.${request.category}`) }},
+            {{ request.asker.displayName }},
+            {{ $t(`pages.helpDesk.statuses.${request.status}`) }}
+          </p>
+          <p class="seat-popover__request-text mb-0">{{ request.text }}</p>
+          <VBtn
+            v-if="canClaim && request.status === HelpDeskStatus.OPEN"
+            size="small"
+            variant="text"
+            data-testid="seat-request-claim"
+            @click="$emit('claimRequest', request.id)"
+          >
+            {{ $t('pages.helpDesk.claim') }}
+          </VBtn>
+        </li>
+      </ul>
     </VCardText>
     <VCardActions v-if="isConfirmingClear">
       <VSpacer />
@@ -110,6 +139,10 @@
 
 <script lang="ts" setup>
 import { nextTick, type ComponentPublicInstance } from 'vue'
+import {
+  HelpDeskStatus,
+  type HelpDeskTicketEntry,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import { occupantName, type DraftSeat } from '~/utils/seating/draft'
 import type { SeatingAttendee } from '~/utils/seating/attendees'
 
@@ -122,14 +155,22 @@ interface Props {
   ownSeatLabel?: string | null
   // the attendees the desk can seat, in the order to offer them, each with the seat they hold
   users: readonly SeatingAttendee[]
+  // the unclosed help requests of the asker's seat, for the staff who handle them
+  requests?: readonly HelpDeskTicketEntry[]
+  canClaim?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), { ownSeatLabel: null })
+const props = withDefaults(defineProps<Props>(), {
+  ownSeatLabel: null,
+  requests: () => [],
+  canClaim: false,
+})
 const $emit = defineEmits<{
   checkIn: [seatId: number]
   leave: []
   assign: [seatId: number, userId: number]
   clear: [seatId: number, occupantUserId: number]
+  claimRequest: [ticketId: number]
 }>()
 
 // the public page shows stored seats only, which all have an id
@@ -229,5 +270,18 @@ const onAssign = () => {
 .seat-popover {
   min-width: 240px;
   max-width: 320px;
+}
+
+.seat-popover__requests {
+  padding: 0;
+  list-style: none;
+}
+
+.seat-popover__request + .seat-popover__request {
+  margin-top: 8px;
+}
+
+.seat-popover__request-text {
+  overflow-wrap: anywhere;
 }
 </style>

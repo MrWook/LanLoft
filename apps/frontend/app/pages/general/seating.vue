@@ -58,12 +58,18 @@
                 :highlighted-seat-key="highlightedSeatKey"
                 :own-user-id="user.userId"
                 :show-names="scale >= NAME_MIN_SCALE"
+                :marks="shownMarks"
                 @seat-click="openPopover"
               />
             </template>
           </SeatingViewport>
         </VCard>
-        <SeatingLegend class="mt-2" :has-own-seat="!!ownSeat" />
+        <SeatingLegend
+          v-model:show-requests="areRequestsShown"
+          class="mt-2"
+          :has-own-seat="!!ownSeat"
+          :can-show-requests="canSeeRequests"
+        />
       </VCol>
     </template>
 
@@ -81,6 +87,9 @@
         :is-allowed-to-check-in="$seating.isAllowedToCheckIn.value"
         :is-allowed-to-assign="$seating.isAllowedToAssign.value"
         :users="attendees"
+        :requests="popoverRequests"
+        :can-claim="canSeeRequests"
+        @claim-request="onClaimRequest"
         @check-in="onCheckIn"
         @leave="onLeave"
         @assign="onAssign"
@@ -98,12 +107,15 @@ import SeatingPlanDrawing from '~/components/pages/general/seating/SeatingPlanDr
 import SeatingSearch from '~/components/pages/general/seating/SeatingSearch.vue'
 import SeatingSeatPopover from '~/components/pages/general/seating/SeatingSeatPopover.vue'
 import SeatingViewport from '~/components/pages/general/seating/SeatingViewport.vue'
+import useHelpDesk from '~/composables/pages/general/useHelpDesk'
 import useSeating from '~/composables/pages/general/useSeating'
 import useUsers from '~/composables/pages/admin/useUsers'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
+import { findStorage } from '~/utils/soundClaim'
+import { helpDeskSeatMarks } from '~/utils/helpDeskSeatMarks'
 import { seatingAttendees } from '~/utils/seating/attendees'
 import { toDraft } from '~/utils/seating/draft'
 import {
@@ -129,6 +141,50 @@ const { data, refresh } = await useAsyncData('seating', async () => {
   return await $seating.apiList()
 })
 useLiveUpdates(LiveUpdateTopic.SEATING, refresh)
+
+// Those who handle help requests see them on the plan. Everyone else doesn't load the queue at all, as its route
+// would refuse them.
+const $helpDesk = useHelpDesk()
+const canSeeRequests = $helpDesk.isAllowedToClaim
+const loadRequests = async () => {
+  if (canSeeRequests.value) {
+    await $helpDesk.loadQueue()
+  }
+}
+// the queue sits behind the login, so the browser loads it and the server renders none
+onMounted(loadRequests)
+// a seat the asker took or left moves the mark, a ticket that was claimed or closed changes or drops it
+useLiveUpdates(
+  [LiveUpdateTopic.HELP_DESK, LiveUpdateTopic.SEATING],
+  loadRequests,
+)
+
+// The switch is remembered per browser. Without the storage (blocked, or on the server) it stays on.
+const SWITCH_STORAGE_KEY = 'seating.showHelpRequests'
+const areRequestsShown = ref(true)
+onMounted(() => {
+  try {
+    areRequestsShown.value =
+      findStorage()?.getItem(SWITCH_STORAGE_KEY) !== 'false'
+  } catch {
+    // the switch stays on
+  }
+  watch(areRequestsShown, (isShown) => {
+    try {
+      findStorage()?.setItem(SWITCH_STORAGE_KEY, String(isShown))
+    } catch {
+      // the choice then holds for this visit only
+    }
+  })
+})
+const isShowingRequests = computed(
+  () => canSeeRequests.value && areRequestsShown.value,
+)
+const shownMarks = computed(() =>
+  isShowingRequests.value
+    ? helpDeskSeatMarks($helpDesk.queue.value)
+    : undefined,
+)
 
 // a failed reload keeps the plan shown
 const list = useLastLoaded(data, null)
@@ -176,8 +232,12 @@ const onSearch = (seatKey: string) => {
 const $route = useRoute()
 const highlightQuerySeat = () => {
   const queryValue = $route.query.seat
-  const seatId = Number(Array.isArray(queryValue) ? queryValue[0] : queryValue)
-  const seat = seats.value.find((entry) => entry.id === seatId)
+  const queryText = Array.isArray(queryValue) ? queryValue[0] : queryValue
+  const seatId = Number(queryText)
+  // the queue links an asker without a current seat by the label of the seat they filed from
+  const seat =
+    seats.value.find((entry) => entry.id === seatId) ??
+    seats.value.find((entry) => entry.label === queryText)
   if (seat) {
     onSearch(seat.key)
   }
@@ -201,6 +261,17 @@ watch(popoverSeat, (seat) => {
     isPopoverOpen.value = false
   }
 })
+
+// the unclosed requests of the popover's seat, by the seat their asker has now
+const popoverRequests = computed(() => {
+  const marked = shownMarks.value?.[popoverSeatKey.value ?? '']
+  return $helpDesk.queue.value.filter((ticket) =>
+    marked?.ticketIds.includes(ticket.id),
+  )
+})
+const onClaimRequest = async (ticketId: number) => {
+  await $helpDesk.claim(ticketId)
+}
 
 const closePopover = () => {
   isPopoverOpen.value = false

@@ -2,6 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import {
+  HelpDeskCategory,
+  HelpDeskStatus,
+  type HelpDeskTicketEntry,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
 import translateWithParams from '~~/tests/utils/translateWithParams'
@@ -47,7 +52,54 @@ const renderPopover = (props: Partial<Props> = {}) =>
     },
   })
 
+const request = (id: number, status: HelpDeskStatus): HelpDeskTicketEntry => ({
+  id,
+  category: HelpDeskCategory.HARDWARE,
+  text: `Problem ${id}`,
+  seat: 'B4',
+  status,
+  createdAt: '2019-11-22T10:00:00.000Z',
+  claimedAt: null,
+  closedAt: null,
+  asker: { id: 4, displayName: 'anna' },
+  claimer: null,
+  imageUrl: null,
+  currentSeat: { id: 11, label: 'B4' },
+})
+
 describe('SeatingSeatPopover', () => {
+  it('should list the requests and claim one', async () => {
+    const view = renderPopover({
+      seat: takenSeat,
+      canClaim: true,
+      requests: [
+        request(1, HelpDeskStatus.OPEN),
+        request(2, HelpDeskStatus.CLAIMED),
+      ],
+    })
+
+    expect(screen.getAllByTestId('seat-request')).toHaveLength(2)
+    expect(screen.getByText('Problem 2')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('seat-request-claim'))
+
+    expect(view.emitted('claimRequest')).toEqual([[1]])
+  })
+
+  it('should offer no claim to someone who may not claim', () => {
+    renderPopover({
+      seat: takenSeat,
+      requests: [request(1, HelpDeskStatus.OPEN)],
+    })
+
+    expect(screen.queryByTestId('seat-request-claim')).not.toBeInTheDocument()
+  })
+
+  it('should list no requests by default', () => {
+    renderPopover({ seat: takenSeat })
+
+    expect(screen.queryByTestId('seat-requests')).not.toBeInTheDocument()
+  })
+
   it('should offer a free seat to sit on', async () => {
     const view = renderPopover({ isAllowedToCheckIn: true })
 

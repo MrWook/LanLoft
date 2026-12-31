@@ -58,10 +58,15 @@
       </template>
       <p class="text-body-2 mt-3 mb-0" data-testid="help-desk-seat">
         {{
-          ticket.seat === null
+          seatText.key === 'noSeat'
             ? $t('pages.helpDesk.noSeat')
-            : $t('pages.helpDesk.seat', { seat: ticket.seat })
+            : $t(`pages.helpDesk.${seatText.key}`, seatText.params)
         }}
+      </p>
+      <p v-if="seatLink" class="text-body-2 mb-0">
+        <NuxtLink :to="seatLink" data-testid="help-desk-seat-link">
+          {{ $t('pages.helpDesk.showOnPlan') }}
+        </NuxtLink>
       </p>
       <p
         v-if="ticket.claimer"
@@ -168,6 +173,30 @@ const imageSrc = computed(() =>
     ? null
     : `${$config.public.apiUrl}${props.ticket.imageUrl}`,
 )
+
+// The seat the asker has now leads, as the helper walks there. The one of the filing only shows when it differs.
+const seatText = computed(() => {
+  const { seat, currentSeat } = props.ticket
+  if (currentSeat && seat !== null && seat !== currentSeat.label) {
+    return {
+      key: 'seatMoved' as const,
+      params: { asked: seat, now: currentSeat.label },
+    }
+  }
+  const label = currentSeat?.label ?? seat
+  return label === null
+    ? { key: 'noSeat' as const, params: {} }
+    : { key: 'seat' as const, params: { seat: label } }
+})
+
+// The plan finds a seat by its id, and by its label for an asker who has no current seat.
+const seatLink = computed(() => {
+  const { seat, currentSeat } = props.ticket
+  const query = currentSeat?.id ?? seat
+  return query === null
+    ? null
+    : `/general/seating?seat=${encodeURIComponent(query)}`
+})
 
 const STATUS_COLORS: Record<HelpDeskStatus, string> = {
   [HelpDeskStatus.OPEN]: 'warning',

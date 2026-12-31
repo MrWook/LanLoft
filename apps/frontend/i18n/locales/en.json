@@ -1663,7 +1663,10 @@
         "free": "Free",
         "taken": "Taken",
         "own": "Your seat",
-        "found": "Found"
+        "found": "Found",
+        "untaken": "Help request, nobody on it",
+        "claimed": "Help request, being handled",
+        "showRequests": "Show help requests"
       },
       "messages": {
         "checkIn": {
@@ -2186,6 +2189,8 @@
       "noneQueue": "Nobody needs help right now.",
       "seat": "Seat {seat}",
       "noSeat": "No seat",
+      "seatMoved": "Asked at {asked}, now at {now}",
+      "showOnPlan": "Show on the plan",
       "openImage": "Open the picture",
       "imageAlt": "Picture of the request",
       "claimedBy": "{name} takes care of it",

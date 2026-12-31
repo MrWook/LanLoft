@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import SeatingLegend from './SeatingLegend.vue'
 
@@ -23,5 +24,33 @@ describe('SeatingLegend', () => {
     renderComponent(SeatingLegend, { props: { hasOwnSeat: false } })
 
     expect(entries()).not.toContain('pages.seating.legend.own')
+  })
+
+  it('should offer the staff a switch and name the rings while it is on', async () => {
+    const view = renderComponent(SeatingLegend, {
+      props: { hasOwnSeat: false, canShowRequests: true, showRequests: true },
+    })
+
+    expect(entries()).toContain('pages.seating.legend.untaken')
+    expect(entries()).toContain('pages.seating.legend.claimed')
+
+    await userEvent.click(screen.getByRole('checkbox'))
+
+    expect(view.emitted('update:showRequests')).toEqual([[false]])
+  })
+
+  it('should name no rings while the switch is off', () => {
+    renderComponent(SeatingLegend, {
+      props: { hasOwnSeat: false, canShowRequests: true, showRequests: false },
+    })
+
+    expect(entries()).not.toContain('pages.seating.legend.untaken')
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+  })
+
+  it('should show no switch to anyone else', () => {
+    renderComponent(SeatingLegend, { props: { hasOwnSeat: false } })
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 })

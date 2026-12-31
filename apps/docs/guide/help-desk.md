@@ -23,12 +23,20 @@ archived, or when the attendee's account is deleted.
    the picture as a small thumbnail. Click it to see it in full size.
 2. Click **Take it**, so the others know you're on it. **Hand back** if you can't solve it. Handing back or closing a
    request someone else took asks first and names them, and so does **Close and add to FAQ**.
+   A request shows the seat its attendee has now. If they moved since they asked, it says "Asked at C12, now at D3".
+   **Show on the plan** opens the seating plan on that seat.
 3. Click **Close** when it's solved.
 
 If the answer helps others too, click **Close and add to FAQ** instead. Write the question and the answer: they go to
 the end of the FAQ.
 
 ![The help desk](../../e2e/visual/__screenshots__/darwin/pages/help-desk.png)
+
+## Requests on the seating plan
+
+Those who take requests also see them on the [seating plan](./seating#help-requests-on-the-plan): a red ring marks the
+seat of a request nobody has taken, a yellow ring one that is being handled. The ring follows the attendee if they move
+to another seat. A request of someone without a seat shows in the queue only.
 
 ## Feedback
 
