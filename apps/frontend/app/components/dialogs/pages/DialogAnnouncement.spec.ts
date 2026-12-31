@@ -96,6 +96,9 @@ describe('DialogAnnouncement', () => {
       tournaments: [{ id: 2, name: 'Cup' }],
       permissionGroups: [{ id: 4, name: 'Orga' }],
       seatingPlans: [{ id: 8, name: 'Main hall' }],
+      seatingTables: [{ id: 21, name: 'C1–C8' }],
+      seatingAreas: [{ id: 31, name: 'Corner' }],
+      games: [{ id: 41, name: 'Quake' }],
     })
     apiListUsers.mockReset()
     apiListUsers.mockResolvedValue([
@@ -344,6 +347,31 @@ describe('DialogAnnouncement', () => {
         userIds: [3],
         targets: [{ kind: 'seatingPlan', id: 8 }],
         sendAt: '2026-12-01T19:30:00.000Z',
+      })
+    })
+
+    it('sends the picked table, area and game as targets', async () => {
+      apiCreate.mockResolvedValue({ id: 1, scheduledId: null })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.type(getMessageField(), 'Los geht es')
+      await pickTarget('seatingTables', 'C1–C8')
+      await pickTarget('seatingAreas', 'Corner')
+      await pickTarget('games', 'Quake')
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendNow',
+        }),
+      )
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Los geht es',
+        targets: [
+          { kind: 'seatingTable', id: 21 },
+          { kind: 'seatingArea', id: 31 },
+          { kind: 'game', id: 41 },
+        ],
       })
     })
 
@@ -757,6 +785,43 @@ describe('DialogAnnouncement', () => {
       expect(view.emitted('edit')).toHaveLength(1)
       await waitFor(() => {
         expect(getMessageField()).not.toBeVisible()
+      })
+    })
+
+    it('fills the three pickers when editing a pending entry', async () => {
+      apiScheduledEdit.mockResolvedValue({})
+      renderComponent(EditHost, {
+        props: {
+          entry: {
+            ...entry,
+            targets: [
+              {
+                kind: AnnouncementTargetKind.SEATING_TABLE,
+                id: 21,
+                name: 'C1–C8',
+              },
+              {
+                kind: AnnouncementTargetKind.SEATING_AREA,
+                id: 31,
+                name: 'Corner',
+              },
+              { kind: AnnouncementTargetKind.GAME, id: 41, name: 'Quake' },
+            ],
+          },
+        },
+      })
+      await screen.findByText('pages.announcements.dialog.editHeader')
+
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(4, {
+        message: 'Essen im Saal',
+        targets: [
+          { kind: 'seatingTable', id: 21 },
+          { kind: 'seatingArea', id: 31 },
+          { kind: 'game', id: 41 },
+        ],
+        sendAt: '2026-12-01T19:30:00.000Z',
       })
     })
 

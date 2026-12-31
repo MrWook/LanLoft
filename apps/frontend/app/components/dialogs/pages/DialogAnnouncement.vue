@@ -79,6 +79,39 @@
             closable-chips
           />
         </VCol>
+        <VCol cols="12" md="4">
+          <VAutocomplete
+            v-model="seatingTableIds"
+            name="seatingTableIds"
+            :items="toOptions(targetOptions.seatingTables)"
+            :label="$t('pages.announcements.dialog.seatingTables')"
+            multiple
+            chips
+            closable-chips
+          />
+        </VCol>
+        <VCol cols="12" md="4">
+          <VAutocomplete
+            v-model="seatingAreaIds"
+            name="seatingAreaIds"
+            :items="toOptions(targetOptions.seatingAreas)"
+            :label="$t('pages.announcements.dialog.seatingAreas')"
+            multiple
+            chips
+            closable-chips
+          />
+        </VCol>
+        <VCol cols="12" md="4">
+          <VAutocomplete
+            v-model="gameIds"
+            name="gameIds"
+            :items="toOptions(targetOptions.games)"
+            :label="$t('pages.announcements.dialog.games')"
+            multiple
+            chips
+            closable-chips
+          />
+        </VCol>
         <!-- below every picker, not only the users', since the users' picker is missing without the permission to list them -->
         <VCol cols="12" class="pt-0">
           <div
@@ -243,6 +276,9 @@ const userIds = ref<number[]>([])
 const tournamentIds = ref<number[]>([])
 const permissionGroupIds = ref<number[]>([])
 const seatingPlanIds = ref<number[]>([])
+const seatingTableIds = ref<number[]>([])
+const seatingAreaIds = ref<number[]>([])
+const gameIds = ref<number[]>([])
 // the local time of the field, e.g. "2026-12-01T20:30", empty means now
 const sendAt = ref('')
 // off by default, as a takeover pushes everything else off the big screen
@@ -312,6 +348,9 @@ const reset = () => {
   tournamentIds.value = []
   permissionGroupIds.value = []
   seatingPlanIds.value = []
+  seatingTableIds.value = []
+  seatingAreaIds.value = []
+  gameIds.value = []
   sendAt.value = ''
   repeatMode.value = RepeatMode.NEVER
   repeatHours.value = String(DEFAULT_REPEAT_HOURS)
@@ -337,6 +376,9 @@ watch(
       tournamentIds.value = idsOf(AnnouncementTargetKind.TOURNAMENT)
       permissionGroupIds.value = idsOf(AnnouncementTargetKind.PERMISSION_GROUP)
       seatingPlanIds.value = idsOf(AnnouncementTargetKind.SEATING_PLAN)
+      seatingTableIds.value = idsOf(AnnouncementTargetKind.SEATING_TABLE)
+      seatingAreaIds.value = idsOf(AnnouncementTargetKind.SEATING_AREA)
+      gameIds.value = idsOf(AnnouncementTargetKind.GAME)
       isTakeover.value = props.data.takeoverSeconds !== null
       takeoverSeconds.value = props.data.takeoverSeconds ?? 60
       sendAt.value = toLocalDateTime(new Date(props.data.sendAt))
@@ -392,6 +434,9 @@ const targetOptions = ref<AnnouncementTargetOptionsPayloadSchema>({
   tournaments: [],
   permissionGroups: [],
   seatingPlans: [],
+  seatingTables: [],
+  seatingAreas: [],
+  games: [],
 })
 const toOptions = (entries: { id: number; name: string }[]) => {
   return entries.map(({ id, name }) => ({ title: name, value: id }))
@@ -460,6 +505,9 @@ const toTargets = () => {
       permissionGroupIds.value,
     ),
     ...ofKind(AnnouncementTargetKind.SEATING_PLAN, seatingPlanIds.value),
+    ...ofKind(AnnouncementTargetKind.SEATING_TABLE, seatingTableIds.value),
+    ...ofKind(AnnouncementTargetKind.SEATING_AREA, seatingAreaIds.value),
+    ...ofKind(AnnouncementTargetKind.GAME, gameIds.value),
   ]
 }
 
