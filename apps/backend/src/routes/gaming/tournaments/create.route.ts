@@ -1,0 +1,49 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  createTournamentBodySchema,
+  createTournamentPayloadSchema,
+} from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
+import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import TournamentRepository from '../../../db/repository/Tournament'
+import prepareTournamentFields from './helper/prepareTournamentFields'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Create a tournament, which starts as a draft',
+    tags: ['tournaments'],
+    body: createTournamentBodySchema,
+    response: {
+      200: createTournamentPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
+  fastify.post(
+    '',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'tournamentCreate',
+        liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+      },
+    },
+    async (request) => {
+      const tournamentRepository = new TournamentRepository(fastify.db)
+
+      const fields = await prepareTournamentFields(
+        fastify,
+        request.body,
+        'tournamentCreate',
+      )
+
+      return await tournamentRepository.create({
+        ...fields,
+        status: TournamentStatus.DRAFT,
+        createdAt: new Date(),
+      })
+    },
+  )
+}
+
+export default routes

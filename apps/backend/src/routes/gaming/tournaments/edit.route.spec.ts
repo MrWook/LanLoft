@@ -1,0 +1,303 @@
+import { describe, expect, it, vi } from 'vitest'
+import { type RouteOptions } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  TournamentMode,
+  TournamentStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import GamesRepository from '../../../db/repository/Games'
+import TournamentRepository from '../../../db/repository/Tournament'
+import type {
+  TournamentsTable,
+  TournamentsTableNew,
+} from '../../../db/schema/tournament/tournaments'
+import setupFastify from '../../../../tests/setup/setupFastify'
+import { storedTournament } from '../../../../tests/tournament/stored'
+import editRoute from './edit.route'
+
+const body = {
+  name: ' LAN Cup 2 ',
+  gameName: 'Quake',
+  mode: TournamentMode.SINGLE_ELIMINATION,
+  startsAt: '2019-11-23T14:00:00.000Z',
+  teamSize: 2,
+  minTeamSize: 1,
+  maxTeams: 8,
+  description: ' Bring your own mouse ',
+  rules: 'Be nice\n',
+  settings: { bestOf: 3 },
+}
+
+// The stored tournament that the body above changes nothing of the settings of
+const stored = (overrides: Partial<TournamentsTable> = {}) =>
+  storedTournament({
+    id: 3,
+    status: TournamentStatus.REGISTRATION,
+    teamSize: 2,
+    minTeamSize: 1,
+    settings: { bestOf: 3 },
+    ...overrides,
+  })
+
+// The update runs the computation on the stored tournament, as the repository does inside its transaction
+const mockUpdate = (current: TournamentsTable | null) => {
+  const changes: Partial<TournamentsTableNew>[] = []
+  const updateMock = vi
+    .spyOn(TournamentRepository.prototype, 'update')
+    .mockImplementation(async (_id, compute) => {
+      if (!current) {
+        return false
+      }
+
+      changes.push(compute(current))
+      return true
+    })
+
+  return { updateMock, changes }
+}
+
+const mockGame = () =>
+  vi.spyOn(GamesRepository.prototype, 'findByName').mockResolvedValue({
+    name: 'Quake',
+    etiId: 'q3',
+    gamedigId: null,
+  })
+
+const inject = async (payload: object, url = '/tournaments/3') => {
+  const app = await setupFastify()
+  app.register(editRoute, { prefix: '/tournaments' })
+  return await app.inject({ method: 'PUT', url, payload })
+}
+
+describe('PUT /gaming/tournaments/:id', () => {
+  it('should need a permission and publish the tournaments topic', async () => {
+    const app = await setupFastify()
+    const routes: Pick<RouteOptions, 'method' | 'config'>[] = []
+    app.addHook('onRoute', ({ method, config }) => {
+      routes.push({ method, config })
+    })
+    await app.register(editRoute, { prefix: '/tournaments' })
+
+    expect(routes).toEqual([
+      {
+        method: 'PUT',
+        config: {
+          name: 'tournamentEdit',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+        },
+      },
+    ])
+  })
+
+  it('should update the trimmed fields and keep the status', async () => {
+    const findGameMock = mockGame()
+    const { updateMock, changes } = mockUpdate(
+      stored({ name: 'LAN Cup', settings: {} }),
+    )
+
+    const response = await inject(body)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 3 })
+    expect(findGameMock).toHaveBeenCalledWith('Quake')
+    expect(updateMock).toHaveBeenCalledWith(3, expect.any(Function))
+    expect(changes).toEqual([
+      {
+        name: 'LAN Cup 2',
+        gameName: 'Quake',
+        mode: TournamentMode.SINGLE_ELIMINATION,
+        startsAt: new Date('2019-11-23T14:00:00.000Z'),
+        teamSize: 2,
+        minTeamSize: 1,
+        maxTeams: 8,
+        description: 'Bring your own mouse',
+        rules: 'Be nice',
+        settings: { bestOf: 3 },
+      },
+    ])
+  })
+
+  it('should answer 404 for an unknown tournament', async () => {
+    mockGame()
+    mockUpdate(null)
+
+    const response = await inject(body)
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it.each([
+    TournamentStatus.DRAFT,
+    TournamentStatus.REGISTRATION,
+    TournamentStatus.CHECK_IN,
+  ])(
+    'should let a tournament in the status %s change its mode, settings and team sizes',
+    async (status) => {
+      mockGame()
+      const { changes } = mockUpdate(
+        stored({
+          status,
+          mode: TournamentMode.ROUND_ROBIN,
+          teamSize: 1,
+          minTeamSize: 1,
+          settings: {},
+        }),
+      )
+
+      const response = await inject({ ...body, minTeamSize: 2 })
+
+      expect(response.statusCode).toBe(200)
+      expect(changes).toHaveLength(1)
+    },
+  )
+
+  describe('of a tournament that has started', () => {
+    const started = [TournamentStatus.RUNNING, TournamentStatus.DONE]
+
+    it.each(started)(
+      'should refuse another mode in the status %s',
+      async (status) => {
+        mockGame()
+        const { changes } = mockUpdate(
+          stored({ status, mode: TournamentMode.ROUND_ROBIN, settings: {} }),
+        )
+
+        const response = await inject({ ...body, settings: {} })
+
+        expect(response.statusCode).toBe(400)
+        expect(response.json().code).toBe('tournamentSettingsLocked')
+        expect(changes).toEqual([])
+      },
+    )
+
+    it.each([
+      ['a setting', { settings: { bestOf: 5 } }],
+      ['the team size', { teamSize: 3 }],
+      ['the smallest team', { minTeamSize: 2 }],
+    ])('should refuse a change of %s', async (_name, change) => {
+      mockGame()
+      const { changes } = mockUpdate(
+        stored({ status: TournamentStatus.RUNNING }),
+      )
+
+      const response = await inject({ ...body, ...change })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe('tournamentSettingsLocked')
+      expect(changes).toEqual([])
+    })
+
+    it.each(started)(
+      'should let the form send the same settings again with another name in the status %s',
+      async (status) => {
+        mockGame()
+        const { changes } = mockUpdate(stored({ status, name: 'LAN Cup' }))
+
+        const response = await inject(body)
+
+        expect(response.statusCode).toBe(200)
+        expect(changes).toEqual([
+          expect.objectContaining({ name: 'LAN Cup 2' }),
+        ])
+      },
+    )
+
+    it('should compare the settings as they resolve, not as they are written', async () => {
+      mockGame()
+      const { changes } = mockUpdate(
+        stored({ status: TournamentStatus.RUNNING, settings: {} }),
+      )
+
+      const response = await inject({
+        ...body,
+        settings: {
+          matchSize: 2,
+          bestOf: 1,
+          pointsPerRank: [10, 8, 6, 5, 4, 3, 2, 1],
+        },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(changes).toHaveLength(1)
+    })
+
+    it('should let the other fields change', async () => {
+      mockGame()
+      const { changes } = mockUpdate(
+        stored({ status: TournamentStatus.RUNNING, maxTeams: null }),
+      )
+
+      const response = await inject({
+        ...body,
+        maxTeams: 4,
+        description: 'Moved to the big room',
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(changes).toEqual([
+        expect.objectContaining({
+          maxTeams: 4,
+          description: 'Moved to the big room',
+        }),
+      ])
+    })
+  })
+
+  it.each([
+    ['a smallest team above the team size', { teamSize: 2, minTeamSize: 3 }],
+    [
+      'teams of more than two in a mode that needs a result per match',
+      { settings: { matchSize: 4, advancePerMatch: 3 } },
+    ],
+  ])('should reject %s', async (_name, change) => {
+    mockGame()
+    const { updateMock } = mockUpdate(stored())
+
+    const response = await inject({ ...body, ...change })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('tournamentSettingsInvalid')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a game that does not exist', async () => {
+    vi.spyOn(GamesRepository.prototype, 'findByName').mockResolvedValue(null)
+    const { updateMock } = mockUpdate(stored())
+
+    const response = await inject(body)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('gameDoesNotExists')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should let a tournament lose its game', async () => {
+    const findGameMock = vi.spyOn(GamesRepository.prototype, 'findByName')
+    const { changes } = mockUpdate(stored())
+
+    const response = await inject({ ...body, gameName: null })
+
+    expect(response.statusCode).toBe(200)
+    expect(findGameMock).not.toHaveBeenCalled()
+    expect(changes).toEqual([expect.objectContaining({ gameName: null })])
+  })
+
+  it('should reject a name of only whitespace', async () => {
+    const { updateMock } = mockUpdate(stored())
+
+    const response = await inject({ ...body, name: '   ' })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a non-numeric id', async () => {
+    const { updateMock } = mockUpdate(stored())
+
+    const response = await inject(body, '/tournaments/abc')
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+})

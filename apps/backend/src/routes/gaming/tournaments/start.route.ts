@@ -1,0 +1,46 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import { tournamentParamsSchema } from '@repo/shared/src/api/gaming/tournaments/tournamentParams.schema'
+import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
+import { startTournament } from '../../../services/tournament/stateChanges'
+import rethrowTournamentError from './helper/rethrowTournamentError'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description:
+      'Start a tournament: the teams that are complete play, the matches are drawn',
+    tags: ['tournaments'],
+    params: tournamentParamsSchema,
+    response: {
+      200: emptyResponseTypebox,
+      404: { $ref: 'HttpError' },
+    },
+  }
+  fastify.post(
+    '/:id/start',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'tournamentStart',
+        liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+      },
+    },
+    async (request) => {
+      const matchesRepository = new TournamentMatchesRepository(fastify.db)
+
+      try {
+        await matchesRepository.applyChange(
+          request.params.id,
+          (state) => startTournament(state, Math.random),
+          new Date(),
+        )
+      } catch (error) {
+        rethrowTournamentError(fastify, error, 'tournamentStart')
+      }
+    },
+  )
+}
+
+export default routes
