@@ -65,6 +65,67 @@ export default async function seedMenu(db: MySql2Database) {
         type: ListTypes.RULE,
         language: 'de',
       },
+      // the same rules in English, so both languages start ready
+      {
+        id: 12,
+        text: 'Street shoes are not allowed in the hall. Please take them off and wear slippers or socks.',
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 13,
+        text: "You may be asked for an email address during the LAN. You don't have to use your private one, use yourUsername@lan.de.",
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 14,
+        text: 'Take your own deposit bottles back home with you.',
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 15,
+        text: 'Food and open drinks [e.g. cups, glasses, tankards, drinking skulls etc.] are not allowed at your seat. Snacks and bottles are fine.',
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 16,
+        text: 'Deposit bottles bought here can be put on the cart in the hall.',
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 17,
+        text: 'Quiet hours start at 22:00.',
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 18,
+        text: 'Only use the power strips provided.',
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 19,
+        text: 'Parking on the school grounds is not allowed.',
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 20,
+        text: "Don't throw leftover food into the bins outside.",
+        type: ListTypes.RULE,
+        language: 'en',
+      },
+      {
+        id: 21,
+        text: 'Only take photos/videos if no faces can be seen or the people agree.',
+        type: ListTypes.RULE,
+        language: 'en',
+      },
     ])
     .execute()
 }

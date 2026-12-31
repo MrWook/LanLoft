@@ -120,6 +120,122 @@ export default async function seedGameInformation(db: MySql2Database) {
         language: 'de',
         etiId: 'mordhau',
       },
+      // the same guides in English, so both languages start ready; a game's entries share its slug
+      {
+        id: 14,
+        name: 'Call of Duty 2',
+        slug: 'call-of-duty-2',
+        content:
+          '# Call of Duty 2\nTo play it, generate a key in the LAN launcher. \nYou do that on the games page, in the bottom left corner. \nThen enter the key in the game, in the multiplayer options.\n',
+        language: 'en',
+        etiId: 'cod2',
+      },
+      {
+        id: 15,
+        name: 'Battlefield Bad Company 2',
+        slug: 'battlefield-bad-company-2',
+        content:
+          '# Battlefield Bad Company 2\n\n\nTo connect to the LAN master server, edit the file `D:\\LAN\\bfbc2\\local\\bfbc2.ini`.\n\nSet the host there to `192.168.3.15`.\n\nThen start the game. In the game menu, click Log in and then Create.\nCreate an account like in the normal game; you can use fake data. You only have to remember it for later.\n',
+        language: 'en',
+        etiId: 'bfbc2',
+      },
+      {
+        id: 16,
+        name: 'Battlefield 1942',
+        slug: 'battlefield-1942',
+        content:
+          '# Battlefield 1942\nEnter this server IP: \n`192.168.3.201`\nFor some, the installation fails. Here is how to get it running anyway:\n\nThe installation is shown as incomplete.\nGo to the folder you chose as the installation path.\nGo into the bf1942 folder and copy its location. \nSearch your PC for "powershell", right-click it and choose "Run as administrator".\nType "cd " and right-click into the console window [this pastes the location of the installation].\n\nNext, start the game with:\n.\\game_start.cmd .\\local 0 de test',
+        language: 'en',
+        etiId: 'bf1942',
+      },
+      {
+        id: 17,
+        name: 'Battlefield 3 & 4',
+        slug: 'battlefield-3',
+        content:
+          '# Battlefield 3 & 4\n\n## Custom master server guide\n\n1. **Start the game:** a CMD window opens.\n2. **Choose the server:** enter `2` for the option `Enter Battlelog IP-Address`.\n3. **Enter the IP address:** type the master server IP `192.168.3.201`.\n4. **Battlelog access:** press `Enter`. Your default browser opens and shows the Battlelog.\n5. **Registration:** \n   - Click `Log in` and then `Register`.\n   - Enter any email address and a simple password you can remember.\n   - **Note:** the email address is not verified and no emails are sent to it.\n',
+        language: 'en',
+        etiId: 'bf3',
+      },
+      {
+        id: 18,
+        name: 'Warcraft 3',
+        slug: 'warcraft-3',
+        content:
+          '# Warcraft 3\n\nYou may have to start it several times.\nWhen it has started and a window about a `Migration` opens, let it run first. The migration will most likely fail. Then just click `Ignore` and then `OK`.\n\nIf you need new or specific maps, you can download them here: [https://wc3maps.com/maps](https://wc3maps.com/maps)',
+        language: 'en',
+        etiId: 'wc3',
+      },
+      {
+        id: 19,
+        name: 'DC++',
+        slug: 'DC++',
+        content:
+          '# How to use the chat server: DC++\n\nTo chat with the other attendees of the LAN and share your own videos/photos, here is how to connect to the chat server.\n\n## Installation:\n\nTo reach the chat server, download the client software. \nThe "original" DC++ works best for most people:\n\n[Download DC++](/public/files/DCPlusPlus-0.883.exe)\n\n\nAs DC++ causes the fewest problems, we recommend trying this client first and configuring it PROPERLY.\n\n\n## Configuration:\nIf your firewall asks whether to let the client through, allow it, of course. Don\'t worry, a firewall protects the LAN from the outside.\n\n\n\nWhichever client you use, first give yourself a nickname!\n ![nick.png](/public/files/enterNickname.png)\nPick your network card [this matters especially with several network devices] and then look for the "Connection Settings". Click through them until you can set an "Active connection".\n![mode.png](/public/files/activeMode.png)\n\n\n## Connection\n\nBest add the IP of the server, 192.168.3.150, to your favourites [the symbol with the star].\n\n![adress.png](/public/files/address.png)\n\nUsually the server shows a message if it didn\'t work. If you get a timeout, the most likely reason is that the DC server isn\'t running right now. If it works for the person next to you, check your settings carefully.',
+        language: 'en',
+      },
+      {
+        id: 20,
+        name: 'Call of Duty 4 Modern Warfare',
+        slug: 'Call-of-Duty-4-Modern-Warfare',
+        content:
+          "# Call of Duty 4 Modern Warfare\nFirst, install the game and start it once, creating a profile of your own.\nTo be level 55 for the LAN, you can download a profile and key code [here](/static/markdown/2b74ba84-e789-432d-8698-d2ee1e4eb983.zip).\nPut the content of `userName` into the path `YOUR_PATH\\cod4\\local\\players\\profiles\\YOUR_PROFILE_NAME`.\nYou can enter the key code in the game under `Options/Multiplayer Options`. \n\n If it doesn't start: a microphone has to be plugged in.",
+        language: 'en',
+        etiId: 'cod4',
+      },
+      {
+        id: 21,
+        name: 'Call of Duty 6 Modern Warfare 2',
+        slug: 'Call-of-Duty-6-Modern-Warfare-2',
+        content:
+          '# Call Of Duty 6 Modern Warfare 2  \n\n\nTo unlock everything, go to Barracks in the menu once and click "unlock all" there.\nIf you can\'t change the resolution because the game crashes when you do, edit the entry `seta r_mode "2560x1440"` in `YOUR_PATH\\cod6\\local\\players\\iw4x_config.cfg` to the resolution you need.\n',
+        language: 'en',
+        etiId: 'cod6',
+      },
+      {
+        id: 22,
+        name: 'C&C Generals Zero:Hour',
+        slug: 'CandC-Generals-Zero:Hour',
+        content:
+          '# C&C Generals Zero:Hour\n\nIf you get a DirectX error on start and have an AMD graphics card, there is a problem with the drivers. Delete these two files from the game folder: `YOUR_PATH/cncgen/local/dbghelp.dll` and `YOUR_PATH/cncgen/local/ZeroHour/dbghelp.dll`',
+        language: 'en',
+        etiId: 'cncgen',
+      },
+      {
+        id: 23,
+        name: 'RenegadeX',
+        slug: 'RenegadeX',
+        content:
+          "# RenegadeX \n\n## Player name\nYou can change the multiplayer player name in the launcher at the top left, above Servers.\n\n## Multiplayer servers\nDue to certain restrictions, the servers don't show up in the general server list. To reach them, enter them by hand:\n\n1. Choose the Single Player option in the launcher.\n2. Go to the multiplayer browser.\n3. Enter the IP address and the port of the server.\n\nYou find a list of the available servers [here](/gaming/server).\n",
+        language: 'en',
+      },
+      {
+        id: 24,
+        name: 'Counter Strike 1.6',
+        slug: 'Counter-Strike-1.6',
+        content:
+          "# Counter Strike 1.6\n\nWith the ETI version, the server doesn't show up in the browser list, so connect to it in the console: `connect 192.168.3.225:27015`.\n\nTo download the fun maps faster, you find the files [here](/downloads). Put them into this folder: `YOUR_PATH\\goldsrc\\local\\ls-cs16\\cstrike_downloads`",
+        language: 'en',
+        etiId: 'goldsrc',
+      },
+      {
+        id: 25,
+        name: 'Worms World Party',
+        slug: 'worm-world-party',
+        content:
+          '# Worms World Party\n\n If the rendering is broken, turn off the fullscreen optimizations for the exe.',
+        language: 'en',
+        etiId: 'worms',
+      },
+      {
+        id: 26,
+        name: 'Mordhau',
+        slug: 'mordhau',
+        content:
+          "# Mordhau\n\n1. Start the master server\n2. Adjust the dedicated server's Config.ini\nSet the respective IP here (not 127.0.0.1 or 0.0.0.0)\nPath `LAN\\mordhau\\server\\gameserver\\Mordhau\\Binaries\\Win64\\config.ini`\n```\nName=MordhauDedicated\nMaster=http://ip-adresse-master-server:3333/\nServer=IP-Adresse-GameServer\n```\n\n3. Start the server\n`MordhauServer-Win64-Shipping.exe FFA_ThePit -log -Port=7769 -QueryPort=27020 -Beaconport=15001`\nThis is what it should look like once the server has started.\n![mordhauserver.png](/public/files/mordhauserver.png)\n( See the screenshot: Gamesession successfully created + log entries in the master server)\n\n4. Mordhau client\nThe nickname has to be visible at the top left of the main menu.\nSet the maximum ping in the server browser to 999, and the server should show up.\nYou find the Mordhau server config for MapRotate, ServerName, password etc. here:\n`LAN\\mordhau\\server\\gameserver\\Mordhau\\Saved\\Config\\WindowsServer\\Game.ini `\n",
+        language: 'en',
+        etiId: 'mordhau',
+      },
     ])
     .execute()
 }
