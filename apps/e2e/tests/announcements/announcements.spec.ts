@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { apiUrl, uniqueName } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
+import { chimesOf, countTones } from '../../support/sound'
 
 interface AnnouncementEntry {
   id: number
@@ -92,4 +93,48 @@ test('the strip closes with its close button', async ({ page, request }) => {
   await page.getByTestId('announcement-strip-close').click()
 
   await expect(strip).toBeHidden()
+})
+
+test('only one of the open tabs chimes for a new announcement', async ({
+  context,
+  request,
+}) => {
+  await countTones(context)
+  const tabs = [await context.newPage(), await context.newPage()]
+  for (const tab of tabs) {
+    await tab.goto('/general/faq')
+    await waitForHydration(tab)
+    await waitForLiveUpdates(tab)
+  }
+  const [first, second] = tabs
+  // switched on in one tab, the other one follows
+  await first
+    .getByRole('button', { name: de.pages.announcements.sound })
+    .click()
+  await expect(
+    second.getByRole('button', { name: de.pages.announcements.sound }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  // a browser lets a tab play only once the user clicked in it, so both could chime; the middle of the top bar
+  // is empty
+  await second
+    .getByTestId('layout-header')
+    .click({ position: { x: 600, y: 30 } })
+  const chimesBefore = (await chimesOf(first)) + (await chimesOf(second))
+
+  const response = await request.post(apiUrl('/general/announcements'), {
+    data: { message },
+  })
+  expect(response.status()).toBe(200)
+
+  for (const tab of tabs) {
+    await expect(tab.getByTestId('announcement-strip')).toContainText(message)
+  }
+  await expect
+    .poll(async () => (await chimesOf(first)) + (await chimesOf(second)))
+    .toBe(chimesBefore + 1)
+  // well past the wait of the tab that lost the claim, a second chime would have played by now
+  await first.waitForTimeout(2_000)
+  expect((await chimesOf(first)) + (await chimesOf(second))).toBe(
+    chimesBefore + 1,
+  )
 })

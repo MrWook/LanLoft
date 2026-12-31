@@ -18,8 +18,12 @@ const renderHeader = (props: Partial<HeaderProps> = {}) => {
         h(Header, { title: 'LanLoft', showLogoutButton: false, ...props }),
     },
     global: {
-      // The dialogs bring their own api calls and are covered by their own specs
-      stubs: { DialogLogin: true, DialogFeedback: true },
+      // The dialogs bring their own api calls and are covered by their own specs, like the sound switch
+      stubs: {
+        DialogLogin: true,
+        DialogFeedback: true,
+        AnnouncementSoundButton: true,
+      },
     },
   })
 }
@@ -82,13 +86,19 @@ describe('Header', () => {
     expect(header.querySelector('dialog-feedback-stub')).not.toBeNull()
   })
 
-  it('should show the login after the feedback, where the logout is once logged in', () => {
+  it('should show the sound switch, then the feedback, then the login, where the logout is once logged in', () => {
     renderHeader()
 
     const header = screen.getByTestId('layout-header')
     const stubs = [
-      ...header.querySelectorAll('dialog-feedback-stub, dialog-login-stub'),
+      ...header.querySelectorAll(
+        'announcement-sound-button-stub, dialog-feedback-stub, dialog-login-stub',
+      ),
     ].map((stub) => stub.tagName.toLowerCase())
-    expect(stubs).toEqual(['dialog-feedback-stub', 'dialog-login-stub'])
+    expect(stubs).toEqual([
+      'announcement-sound-button-stub',
+      'dialog-feedback-stub',
+      'dialog-login-stub',
+    ])
   })
 })

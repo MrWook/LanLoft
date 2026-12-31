@@ -2,6 +2,7 @@ import { readonly } from 'vue'
 import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
+import useAnnouncementSound from '~/composables/utils/useAnnouncementSound'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 export const ANNOUNCEMENT_DISPLAY_MS = 10_000
@@ -16,6 +17,7 @@ export const ANNOUNCEMENT_TICK_MS = 100
 // of the last 10 minutes again. Hover and focus belong to the element and start anew with it.
 export default function useAnnouncementStrip() {
   const { apiList } = useAnnouncements()
+  const { announce } = useAnnouncementSound()
   const { $liveUpdates } = useNuxtApp()
   const visibility = useDocumentVisibility()
 
@@ -121,6 +123,11 @@ export default function useAnnouncementStrip() {
       .sort((first, second) => first.id - second.id)
     queue.value.push(...newOnes)
     lastSeenId.value = Math.max(lastSeenId.value ?? 0, ...ids)
+    // one chime for all that arrived together, also while the tab is hidden: it calls the user back to the strip
+    const freshOnes = newOnes.filter(isFresh)
+    if (freshOnes.length > 0) {
+      void announce(freshOnes.at(-1)!.id)
+    }
     if (current.value === null) {
       showNext()
     }

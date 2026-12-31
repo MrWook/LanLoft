@@ -11,6 +11,7 @@
       </VToolbarTitle>
     </NuxtLink>
     <VSpacer />
+    <AnnouncementSoundButton />
     <DialogFeedback />
     <!-- login and logout in the same place, at the end -->
     <DialogLogin />
@@ -31,6 +32,7 @@
 
 <script lang="ts" setup>
 import { mdiLogout } from '@mdi/js'
+import AnnouncementSoundButton from '~/components/layout/AnnouncementSoundButton.vue'
 import DialogFeedback from '~/components/dialogs/DialogFeedback.vue'
 import DialogLogin from '~/components/dialogs/DialogLogin.vue'
 

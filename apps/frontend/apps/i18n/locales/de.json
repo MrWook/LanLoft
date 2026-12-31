@@ -73,7 +73,8 @@
         "label": "Ansage",
         "close": "Ansage schließen",
         "waiting": "{count} weitere Ansage wartet | {count} weitere Ansagen warten"
-      }
+      },
+      "sound": "Ton bei neuen Ansagen"
     },
     "games": {
       "header": "Spielinformationen",

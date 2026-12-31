@@ -4,6 +4,7 @@ import { effectScope, nextTick, type EffectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useAnnouncementSound from '~/composables/utils/useAnnouncementSound'
 import useApiCall from '~/composables/utils/useApiCall'
 import {
   publishLiveUpdate,
@@ -14,6 +15,10 @@ import useAnnouncementStrip, {
 } from './useAnnouncementStrip'
 
 vi.mock('~/composables/utils/useApiCall')
+vi.mock('~/composables/utils/useAnnouncementSound')
+
+// plays the chime for new announcements, newest first
+const announce = vi.fn<(newestId: number) => Promise<void>>()
 
 let scope: EffectScope
 // How far the server's clock is ahead of the browser's
@@ -140,6 +145,11 @@ describe('useAnnouncementStrip', () => {
     loadPageAt(Date.now() - 1_000)
     serverClockAhead = 0
     await setVisible(true)
+    vi.mocked(useAnnouncementSound).mockReturnValue({
+      isEnabled: ref(true),
+      toggle: vi.fn(),
+      announce,
+    })
     scope = effectScope()
   })
 
@@ -520,5 +530,77 @@ describe('useAnnouncementStrip', () => {
     setLiveUpdatesConnected(true)
     await flushPromises()
     expect(useApiCall).toHaveBeenCalledTimes(2)
+  })
+
+  describe('sound', () => {
+    it('should play it for a new announcement', async () => {
+      await setupShowing()
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith(2)
+    })
+
+    it('should play it once for several arriving together, for the newest', async () => {
+      await setupShowingWithWaiting()
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith(3)
+    })
+
+    it('should not play it for the announcements that existed when the page loaded', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      await publish()
+
+      expect(announce).not.toHaveBeenCalled()
+    })
+
+    it('should play it for an announcement posted while the page was loading', async () => {
+      respond(entry(2, 0), entry(1, 1))
+      await setup()
+
+      await publish()
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith(2)
+    })
+
+    it('should play it while the tab is hidden, the strip waits for the user to come back', async () => {
+      respond(entry(1, 1))
+      await setup()
+      await setVisible(false)
+
+      respond(entry(2, 0), entry(1, 1))
+      await publish()
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith(2)
+    })
+
+    it('should not play it for new ones that are too old to show', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      // e.g. the first response after waking from a sleep
+      respond(entry(3, 11), entry(2, 12), entry(1, 13))
+      await publish()
+
+      expect(announce).not.toHaveBeenCalled()
+    })
+
+    it('should play it only for the fresh ones when stale ones arrive with them', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      respond(entry(3, 11), entry(2, 0), entry(1, 13))
+      await publish()
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith(2)
+    })
+
+    it('should not play it again when the layout mounts the strip again', async () => {
+      await setupShowingWithWaiting()
+
+      await mountAgain()
+
+      expect(announce).toHaveBeenCalledOnce()
+    })
   })
 })

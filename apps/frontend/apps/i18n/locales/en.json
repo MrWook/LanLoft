@@ -73,7 +73,8 @@
         "label": "Announcement",
         "close": "Close announcement",
         "waiting": "{count} more announcement waiting | {count} more announcements waiting"
-      }
+      },
+      "sound": "Sound for new announcements"
     },
     "games": {
       "header": "Game information",
