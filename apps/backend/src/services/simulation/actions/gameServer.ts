@@ -38,6 +38,16 @@ const SIM_MAPS_FALLBACK: readonly string[] = [
   'outpost',
 ]
 
+// The stored players are JSON, and a column that an admin or a past version left malformed counts as empty
+const countPlayers = (stored: string | null) => {
+  try {
+    const parsed: unknown = JSON.parse(stored ?? '[]')
+    return Array.isArray(parsed) ? parsed.length : 0
+  } catch {
+    return 0
+  }
+}
+
 // Moves the simulated servers up and down and fills them with the attendees who are present. It does not go through
 // the routes: the only one that writes the status of a server is the agent's report, which needs the agent token and
 // would switch every real server into agent mode.
@@ -87,7 +97,7 @@ const gameServer: SimulationAction = {
         ? (pick(context.random, [...maps]) ?? '')
         : previous.map
       const previousCount = previous?.online
-        ? (JSON.parse(previous.players ?? '[]') as unknown[]).length
+        ? countPlayers(previous.players)
         : 0
       const wanted = previousCount + randomInt(context.random, -2, 2)
       const count = Math.max(0, Math.min(wanted, maxPlayers, names.length))
