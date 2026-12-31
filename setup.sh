@@ -121,7 +121,14 @@ confirm() {
 
 # writes the backup into the current folder and sets backup_file; the name is UTC, as in the admin area
 backup_data() {
-  backup_file="lanloft-backup-$(date -u +%Y-%m-%d-%H%M).tar.gz"
+  backup_name="lanloft-backup-$(date -u +%Y-%m-%d-%H%M)"
+  backup_file="$backup_name.tar.gz"
+  # a second backup within the same minute gets a number instead of replacing the first
+  backup_number=2
+  while [ -e "$backup_file" ]; do
+    backup_file="$backup_name-$backup_number.tar.gz"
+    backup_number=$((backup_number + 1))
+  done
   docker compose exec -T backend node -r esbuild-register src/cli/createBackup.ts /tmp/lanloft-backup.tar.gz
   docker compose cp backend:/tmp/lanloft-backup.tar.gz "./$backup_file"
   docker compose exec -T backend rm -f /tmp/lanloft-backup.tar.gz
@@ -205,6 +212,7 @@ update() {
     echo "Warning: the backend is not running, so there is no backup of the data before the update."
     confirm "Update without a backup?"
   fi
+  cp -p .env .env.before-update
   if grep -q '^LANLOFT_VERSION=' .env; then
     sed "s/^LANLOFT_VERSION=.*\$/LANLOFT_VERSION=$version/" .env > .env.tmp
     mv .env.tmp .env
@@ -212,7 +220,13 @@ update() {
     echo "LANLOFT_VERSION=$version" >> .env
   fi
   chmod 600 .env
-  docker compose pull
+  # a failed pull leaves the running images as they were, so the .env goes back to their version
+  if ! docker compose pull; then
+    mv .env.before-update .env
+    echo "The images of $version could not be downloaded. LanLoft stays on the version it runs."
+    exit 1
+  fi
+  rm -f .env.before-update
   docker compose up -d --wait
   echo "LanLoft now runs version $(docker compose exec -T backend printenv APP_VERSION)"
 }

@@ -28,6 +28,9 @@ The script takes a [backup](./backup) first and tells you its file name. Then it
 downloads the new images and restarts LanLoft. The database and the files stay. LanLoft updates the database itself when
 it starts.
 
+If the download fails, e.g. because the internet is gone, the script sets the old version back in the `.env` and
+LanLoft keeps running as before.
+
 When the backend isn't running, there is nothing to back up. The script then asks before it goes on.
 
 ## By hand

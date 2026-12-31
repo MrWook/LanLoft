@@ -126,7 +126,14 @@ function Confirm-Yes([string] $question) {
 
 # writes the backup into the current folder and returns its name; the name is UTC, as in the admin area
 function New-Backup {
-  $name = 'lanloft-backup-' + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd-HHmm') + '.tar.gz'
+  $baseName = 'lanloft-backup-' + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd-HHmm')
+  $name = "$baseName.tar.gz"
+  # a second backup within the same minute gets a number instead of replacing the first
+  $number = 2
+  while (Test-Path -LiteralPath $name) {
+    $name = "$baseName-$number.tar.gz"
+    $number++
+  }
   # the output of docker goes to the console, or it would become part of the returned value
   Invoke-Docker compose exec -T backend node -r esbuild-register src/cli/createBackup.ts /tmp/lanloft-backup.tar.gz | Out-Host
   Invoke-Docker compose cp backend:/tmp/lanloft-backup.tar.gz (Join-Path (Get-Location) $name) | Out-Host
@@ -205,11 +212,22 @@ function Invoke-Update([string] $version) {
     Write-Host 'Warning: the backend is not running, so there is no backup of the data before the update.'
     Confirm-Yes 'Update without a backup?'
   }
-  $lines = @(Get-Content .env | Where-Object { $_ -notmatch '^LANLOFT_VERSION=' })
-  $lines += "LANLOFT_VERSION=$version"
+  $envPath = Join-Path (Get-Location) '.env'
+  $before = @(Get-Content .env)
+  # the line keeps its place, so the .env still reads like the template
+  $lines = @($before | ForEach-Object { if ($_ -match '^LANLOFT_VERSION=') { "LANLOFT_VERSION=$version" } else { $_ } })
+  if (-not ($before -match '^LANLOFT_VERSION=')) {
+    $lines += "LANLOFT_VERSION=$version"
+  }
   # without a byte order mark, which docker compose would read as part of the first name
-  [System.IO.File]::WriteAllLines((Join-Path (Get-Location) '.env'), [string[]] $lines)
-  Invoke-Docker compose pull
+  [System.IO.File]::WriteAllLines($envPath, [string[]] $lines)
+  # a failed pull leaves the running images as they were, so the .env goes back to their version
+  docker compose pull
+  if ($LASTEXITCODE -ne 0) {
+    [System.IO.File]::WriteAllLines($envPath, [string[]] $before)
+    Write-Host "The images of $version could not be downloaded. LanLoft stays on the version it runs."
+    exit 1
+  }
   Invoke-Docker compose up -d --wait
   $running = docker compose exec -T backend printenv APP_VERSION
   Write-Host "LanLoft now runs version $running"

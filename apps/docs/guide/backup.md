@@ -44,7 +44,8 @@ sh setup.sh backup
 powershell -ExecutionPolicy Bypass -File setup.ps1 backup
 ```
 
-The file lands in the folder you run it in.
+The file lands in the folder you run it in. A second backup within the same minute gets a number at the end, e.g.
+`lanloft-backup-2026-12-08-1430-2.tar.gz`, instead of replacing the first.
 
 ## Restore
 
