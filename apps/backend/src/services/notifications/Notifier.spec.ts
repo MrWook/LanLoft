@@ -418,4 +418,143 @@ describe('Notifier', () => {
       expect(log.error).toHaveBeenCalledTimes(1)
     })
   })
+
+  describe('pushChat', () => {
+    const NIGHT = new Date('2026-11-20T02:00:00.000Z')
+    const params = {
+      author: 'Anna',
+      conversation: 'Lobby',
+      text: 'Hello',
+      conversationId: 7,
+    }
+
+    it('pushes a chat message without storing an announcement', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, publish } = setup({ send })
+
+      await notifier.pushChat([1, 2], NotificationKey.CHAT_MESSAGE, params)
+
+      expect(send).toHaveBeenCalledWith(
+        [1, 2],
+        'Anna in Lobby: Hello',
+        '/general/chat?c=7',
+      )
+      expect(create).not.toHaveBeenCalled()
+      expect(publish).not.toHaveBeenCalled()
+    })
+
+    it('writes a mention in the language of the party', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier } = setup({ send })
+
+      await notifier.pushChat([1], NotificationKey.CHAT_MENTION, params)
+
+      expect(send).toHaveBeenCalledWith(
+        [1],
+        'Anna mentioned you in Lobby: Hello',
+        '/general/chat?c=7',
+      )
+    })
+
+    it('leaves out users who muted chat and users in their quiet hours', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, findByUserIds } = setup({ send }, NIGHT)
+      const preferences = (
+        mutedAreas: NotificationArea[],
+        quietHoursMode: QuietHoursMode,
+      ) => ({
+        mutedAreas,
+        quietHoursMode,
+        quietHoursStart: null,
+        quietHoursEnd: null,
+      })
+      findByUserIds.mockResolvedValue(
+        new Map([
+          [1, preferences([NotificationArea.CHAT], QuietHoursMode.OFF)],
+          [2, preferences([], QuietHoursMode.DEFAULT)],
+          [3, preferences([], QuietHoursMode.OFF)],
+        ]),
+      )
+
+      await notifier.pushChat([1, 2, 3], NotificationKey.CHAT_MESSAGE, params)
+
+      expect(findByUserIds).toHaveBeenCalledWith([1, 2, 3])
+      expect(send).toHaveBeenCalledWith(
+        [3],
+        expect.any(String),
+        expect.any(String),
+      )
+    })
+
+    it('sends nothing when everybody is silent or nobody is left', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier } = setup({ send }, NIGHT)
+
+      await notifier.pushChat([1], NotificationKey.CHAT_MESSAGE, params)
+      await notifier.pushChat([], NotificationKey.CHAT_MESSAGE, params)
+
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('cuts the text to 100 characters', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier } = setup({ send })
+
+      await notifier.pushChat([1], NotificationKey.CHAT_MESSAGE, {
+        ...params,
+        text: 'a'.repeat(101),
+      })
+      await notifier.pushChat([1], NotificationKey.CHAT_MESSAGE, {
+        ...params,
+        text: 'b'.repeat(100),
+      })
+      await notifier.pushChat([1], NotificationKey.CHAT_MESSAGE, {
+        ...params,
+        text: '😀'.repeat(150),
+      })
+
+      expect(send).toHaveBeenNthCalledWith(
+        1,
+        [1],
+        `Anna in Lobby: ${'a'.repeat(99)}…`,
+        expect.any(String),
+      )
+      expect(send).toHaveBeenNthCalledWith(
+        2,
+        [1],
+        `Anna in Lobby: ${'b'.repeat(100)}`,
+        expect.any(String),
+      )
+      expect(send).toHaveBeenNthCalledWith(
+        3,
+        [1],
+        `Anna in Lobby: ${'😀'.repeat(99)}…`,
+        expect.any(String),
+      )
+    })
+
+    it('logs a failed push and resolves', async () => {
+      const send = vi.fn().mockRejectedValue(new Error('push down'))
+      const { notifier, log } = setup({ send })
+
+      await expect(
+        notifier.pushChat([1], NotificationKey.CHAT_MESSAGE, params),
+      ).resolves.toBeUndefined()
+
+      expect(log.warn).toHaveBeenCalledTimes(1)
+    })
+
+    it('logs a failed lookup of the silent users and resolves', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, findByUserIds, log } = setup({ send })
+      findByUserIds.mockRejectedValue(new Error('db down'))
+
+      await expect(
+        notifier.pushChat([1], NotificationKey.CHAT_MESSAGE, params),
+      ).resolves.toBeUndefined()
+
+      expect(send).not.toHaveBeenCalled()
+      expect(log.error).toHaveBeenCalledTimes(1)
+    })
+  })
 })

@@ -38,6 +38,17 @@ interface NotifierDependencies {
   now?: () => Date
 }
 
+const PUSH_TEXT_LIMIT = 100
+
+// At most 100 characters including the ellipsis, counted by code points so an emoji is never split.
+function cutPushText(text: string): string {
+  const characters = Array.from(text)
+  if (characters.length <= PUSH_TEXT_LIMIT) {
+    return text
+  }
+  return `${characters.slice(0, PUSH_TEXT_LIMIT - 1).join('')}…`
+}
+
 export default class Notifier {
   private readonly now: () => Date
 
@@ -81,6 +92,50 @@ export default class Notifier {
     }
   }
 
+  // Pushes a chat message or a mention to the users, except those who muted chat or are in their quiet hours. The
+  // message itself is the record, so nothing is stored as an announcement and no topic is published. Resolves when the
+  // push is done and never rejects; a failure is only logged, as it must not fail the sending of the message.
+  async pushChat(
+    userIds: readonly number[],
+    key: NotificationKey.CHAT_MESSAGE | NotificationKey.CHAT_MENTION,
+    params: {
+      author: string
+      conversation: string
+      text: string
+      conversationId: number
+    },
+  ): Promise<void> {
+    try {
+      const audience = [...new Set(userIds)]
+      if (audience.length === 0) {
+        return
+      }
+
+      const silentUserIds = await this.findSilentUserIds(
+        audience,
+        NOTIFICATION_AREAS[key],
+      )
+      const loudUserIds = audience.filter((id) => !silentUserIds.includes(id))
+      if (loudUserIds.length === 0) {
+        return
+      }
+
+      const { settings } = this.dependencies
+      const language = (await settings.findValue('language')) ?? 'en'
+      const textParams = { ...params, text: cutPushText(params.text) }
+      await this.sendPush(
+        loudUserIds,
+        notificationText(language, key, textParams),
+        notificationPath(key, textParams),
+      )
+    } catch (error) {
+      this.dependencies.log.error(
+        { err: error },
+        'Pushing the chat message failed',
+      )
+    }
+  }
+
   // An announcement of the orga: for the given users only, or for everybody when `userIds` is null, which pushes the
   // active users. An empty list is nobody and never becomes public. Tells what became of it and the id of the
   // announcement it created, null when it created none: `nobody` when there was nobody to send to, `recipientGone`
@@ -120,6 +175,23 @@ export default class Notifier {
 
   // Stores the announcement for the `stored` users, or for everybody when that is empty, and pushes the `audience`
   // except those it is silent for. The outcome is `recipientGone` when nothing was stored because a recipient is gone.
+  // Pushes the users and only logs a failure. Wrapped in a promise, so a sender that throws right away fails as a push,
+  // not as whatever called it.
+  private async sendPush(
+    userIds: number[],
+    text: string,
+    path: string,
+  ): Promise<void> {
+    const { push, log } = this.dependencies
+    try {
+      await new Promise<void>((resolve) => {
+        resolve(push?.send(userIds, text, path))
+      })
+    } catch (error) {
+      log.warn({ err: error }, 'Sending the push notification failed')
+    }
+  }
+
   private async deliver(
     text: string,
     area: NotificationArea,
@@ -128,7 +200,7 @@ export default class Notifier {
     stored: number[],
     scheduled?: ScheduledAnnouncementClaim,
   ): Promise<AnnouncementResult> {
-    const { announcements, publish, push, log } = this.dependencies
+    const { announcements, publish } = this.dependencies
     const silentUserIds = await this.findSilentUserIds(audience, area)
     const created = await announcements.create(
       { message: text, createdAt: this.now() },
@@ -154,12 +226,7 @@ export default class Notifier {
     }
 
     // Not awaited: a slow push service must not hold up the response of the route.
-    // Wrapped in a promise, so a sender that throws right away fails as a push, not as the announcement.
-    void new Promise<void>((resolve) => {
-      resolve(push?.send(loudUserIds, text, path))
-    }).catch((error: unknown) => {
-      log.warn({ err: error }, 'Sending the push notification failed')
-    })
+    void this.sendPush(loudUserIds, text, path)
     return { outcome: 'sent', id: created.id }
   }
 
