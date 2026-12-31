@@ -57,6 +57,15 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.STORAGE_LOW]: NotificationArea.STORAGE,
 }
 
+// The permission whose holders get the area's notifications. An area without an entry reaches every user whose page
+// opens, so only an area whose recipients are picked by a permission (the admins' storage warning) lists one, and the
+// profile hides its switch from everyone else.
+export const NOTIFICATION_AREA_PERMISSIONS: Partial<
+  Record<NotificationArea, string>
+> = {
+  [NotificationArea.STORAGE]: 'settingsStorage',
+}
+
 // A time of day as HH:mm on a 24 hour clock.
 export const QUIET_TIME_PATTERN = '^([01]\\d|2[0-3]):[0-5]\\d$'
 

@@ -87,6 +87,7 @@ import type {
 } from '@repo/shared/src/api/profile/notificationPreferences.schema'
 import {
   NOTIFICATION_AREAS,
+  NOTIFICATION_AREA_PERMISSIONS,
   NotificationArea,
   QUIET_TIME_PATTERN,
   QuietHoursMode,
@@ -124,6 +125,11 @@ const areaPaths = (area: NotificationArea) => {
 }
 const areas = computed(() => {
   return Object.values(NotificationArea).filter((area) => {
+    // An area whose recipients hold a permission is no use to a user without it, whatever pages they can open
+    const permission = NOTIFICATION_AREA_PERMISSIONS[area]
+    if (permission !== undefined && !checkPermissionByRouteName(permission)) {
+      return false
+    }
     const paths = areaPaths(area)
     return (
       paths.length === 0 || paths.some((path) => checkIfRouteIsAllowed(path))

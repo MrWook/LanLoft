@@ -121,6 +121,32 @@ describe('NotificationPreferences', () => {
     }
   })
 
+  it('should show the storage area only to a user who gets its notifications', async () => {
+    await render()
+
+    expect(
+      screen.queryByRole('checkbox', {
+        name: 'pages.profile.notifications.areas.storage',
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should show the storage area to a user with the storage permission', async () => {
+    grantPermissions(
+      'profileNotificationsDetail',
+      'profileNotificationsEdit',
+      'settingsStorage',
+    )
+
+    await render()
+
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.areas.storage',
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('should keep a hidden muted area muted when another one is toggled', async () => {
     setMenu([
       {
