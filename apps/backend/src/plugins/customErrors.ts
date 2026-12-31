@@ -19,6 +19,7 @@ export enum ErrorCodes {
   superUserDelete = 'superUserDelete',
   superUserChange = 'superUserChange',
   routeConfigNotFound = 'routeConfigNotFound',
+  userNotFound = 'userNotFound',
 }
 
 const errors = [
@@ -85,6 +86,10 @@ const errors = [
   {
     code: ErrorCodes.routeConfigNotFound,
     message: 'The route config was not found.',
+  },
+  {
+    code: ErrorCodes.userNotFound,
+    message: 'The user could not be found',
   },
 ]
 

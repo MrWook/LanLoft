@@ -6,7 +6,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Remove game server entry',
     tags: ['GameServer'],
-    body: Type.Object({
+    params: Type.Object({
       id: Type.Number(),
     }),
     response: {
@@ -16,11 +16,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
 
   fastify.delete(
-    '/game-server',
+    '/game-server/:id',
     { schema, config: { isPermissionNeeded: true, name: 'gameServerDelete' } },
     async (request) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
-      await gameServersRepository.delete(request.body.id)
+      await gameServersRepository.delete(request.params.id)
     },
   )
 }

@@ -4,7 +4,7 @@ import fastifyPlugin from 'fastify-plugin'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-enum EnvironmentKey {
+export enum EnvironmentKey {
   APP_PORT = 'APP_PORT',
   APP_FRONTEND = 'APP_FRONTEND',
   APP_MYSQL_DATABASE = 'APP_MYSQL_DATABASE',

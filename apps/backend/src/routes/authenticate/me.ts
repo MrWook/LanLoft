@@ -78,6 +78,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     try {
       const userData = await request.jwtDecode<JwtContent>()
       return userData
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error: unknown) {
       return null
     }
