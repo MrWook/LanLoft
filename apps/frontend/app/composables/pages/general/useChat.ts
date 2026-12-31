@@ -15,7 +15,6 @@ import {
   type SendChatMessageBody,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
-import type { ChatBlocksPayload } from '@repo/shared/src/api/profile/chatBlocks.schema'
 import {
   NotificationArea,
   QuietHoursMode,
@@ -135,12 +134,9 @@ export default function useChat() {
     if (!checkPermissionByRouteName('chatBlocks')) {
       return
     }
-    const payload = await useApiCall<ChatBlocksPayload>(
-      '/profile/chat-blocks',
-      {},
-    )
-    if (payload) {
-      blockedIds.value = new Set(payload.blocks.map(({ id }) => id))
+    const blocks = await useApiCall<ChatUser[]>('/profile/chat-blocks', {})
+    if (blocks) {
+      blockedIds.value = new Set(blocks.map(({ id }) => id))
     }
   }
 

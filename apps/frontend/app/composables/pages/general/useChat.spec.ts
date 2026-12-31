@@ -109,7 +109,7 @@ const mockServer = () => {
       })
     }
     if (url === '/profile/chat-blocks' && method === 'get') {
-      return Promise.resolve({ blocks: server.blocks })
+      return Promise.resolve(server.blocks)
     }
     if (url === '/profile/notifications') {
       return Promise.resolve(server.preferences)
