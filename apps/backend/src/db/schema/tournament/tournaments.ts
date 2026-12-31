@@ -17,7 +17,7 @@ import type { TournamentSettings } from '@repo/shared/src/api/gaming/tournaments
 
 // MariaDB hands JSON back as a string and Drizzle's json() column doesn't parse it, so the settings are text
 // that is stringified on write and parsed on read
-const settingsColumn = customType<{
+export const settingsColumn = customType<{
   data: TournamentSettings
   driverData: string
 }>({

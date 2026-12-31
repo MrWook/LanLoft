@@ -77,6 +77,8 @@ import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
 import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import EtiPlayerLinksTestRepository from '~/tests/db/repositories/EtiPlayerLinksTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import TournamentTemplatesTestRepository from '~/tests/db/repositories/TournamentTemplatesTest'
+import tournamentTemplatesTable from '~/src/db/schema/tournament/tournamentTemplates'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
@@ -159,6 +161,7 @@ const KEPT: Record<string, MySqlTable> = {
   serverSecrets: serverSecretsTable,
   launcherSettings: launcherSettingsTable,
   chatBlocks: chatBlocksTable,
+  tournamentTemplates: tournamentTemplatesTable,
 }
 
 // A database of its own: the wipe empties whole tables, which the specs on the shared one would lose
@@ -298,6 +301,8 @@ describe('wipeParty', () => {
     const tournament = await tournaments.seedEntry()
     const team = await tournaments.seedTeam(tournament.id, {}, [{ userId }])
     await tournaments.seedMatch(tournament.id, {}, [{ teamId: team.id }])
+
+    await new TournamentTemplatesTestRepository(db).seedEntry()
 
     const sponsor = await new SponsorsTestRepository(db).seedEntry()
     await new SponsorClicksRepository(db).count(sponsor.id)
@@ -462,6 +467,20 @@ describe('wipeParty', () => {
       { paidAt: null, checkedInAt: null },
       { paidAt: null, checkedInAt: null },
     ])
+  })
+
+  // The templates are what the admins carry over from one party to the next, though the wipe deletes every tournament
+  it('keeps the templates on a wipe', async () => {
+    const templates = new TournamentTemplatesTestRepository(isolated.db)
+    const template = await templates.seedEntry({ name: 'Kept template' })
+    const before = await templates.findAll()
+    expect(before.map(({ id }) => id)).toContain(template.id)
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await templates.findAll()).toEqual(before)
   })
 
   it('empties the clicks and keeps the sponsors', async () => {

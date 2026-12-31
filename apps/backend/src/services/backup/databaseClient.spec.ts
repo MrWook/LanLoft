@@ -124,6 +124,21 @@ describe('dumpDatabase', () => {
     expect(options.env.MYSQL_PWD).toBe('test')
   })
 
+  // The dump names no table, so a table added later, like the tournament templates, is in every backup
+  it('should dump every table, the tournament templates included', async () => {
+    mockProcess('CREATE TABLE `tournamentTemplates`;')
+    const filePath = path.join(directory, 'dump.sql')
+
+    await dumpDatabase(connection, filePath)
+
+    const [, args] = spawnMock.mock.calls[0]
+    expect(args.filter((arg) => !arg.startsWith('--'))).toEqual(['test'])
+    expect(args.join(' ')).not.toMatch(/ignore-table|--tables|--databases/)
+    expect(await fs.promises.readFile(filePath, 'utf8')).toContain(
+      'tournamentTemplates',
+    )
+  })
+
   it('should fall back to mysqldump when mariadb-dump is not installed', async () => {
     mockMissingCommandOnce()
     mockProcess('CREATE TABLE `users`;')
@@ -200,6 +215,21 @@ describe('importDatabase', () => {
     expect(session.stdin.trimEnd().endsWith('SET FOREIGN_KEY_CHECKS=1;')).toBe(
       true,
     )
+  })
+
+  // A backup of an older version has no table of the templates, the migrations create it when the server starts again
+  it('should drop the templates table too when the dump lacks it', async () => {
+    mockProcess('users\ntournamentTemplates\n')
+    const session = mockSession()
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(sqlPath, 'CREATE TABLE `users`;')
+
+    await importDatabase(connection, sqlPath)
+
+    expect(session.stdin).toContain(
+      'DROP TABLE IF EXISTS `users`, `tournamentTemplates`;',
+    )
+    expect(session.stdin).not.toContain('CREATE TABLE `tournamentTemplates`')
   })
 
   it('should fall back to mysql when mariadb is not installed', async () => {

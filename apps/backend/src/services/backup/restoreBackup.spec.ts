@@ -126,6 +126,25 @@ describe('restoreBackup', () => {
     ).toEqual([])
   })
 
+  // Backups made before the tournament templates have no such table, so the restore imports the dump as it is and
+  // the migrations of the next start create the table
+  it('restores a backup without templates', async () => {
+    await buildArchive({
+      'manifest.json': manifest(),
+      'lanloft.sql': 'CREATE TABLE `tournaments`;',
+    })
+    let importedSql = ''
+    vi.mocked(importDatabase).mockImplementation(async (_connection, sql) => {
+      importedSql = await fs.promises.readFile(sql, 'utf8')
+    })
+
+    const result = await restoreBackup(options())
+
+    expect(result.version).toBe('1.4.0')
+    expect(importedSql).toBe('CREATE TABLE `tournaments`;')
+    expect(importedSql).not.toContain('tournamentTemplates')
+  })
+
   it('empties the uploads when the archive has no uploads entry', async () => {
     await buildArchive({
       'manifest.json': manifest(),

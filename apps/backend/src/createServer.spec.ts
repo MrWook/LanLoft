@@ -479,6 +479,74 @@ describe('routes', () => {
       })
     })
 
+    // The static `templates` segment sits next to the `/:id` of the tournament details
+    it('should let a tournaments member manage the templates, and refuse an attendee with 403', async () => {
+      const name = `Template ${Date.now()}`
+      const template = {
+        name,
+        gameName: null,
+        mode: TournamentMode.SINGLE_ELIMINATION,
+        teamSize: 1,
+        minTeamSize: 1,
+        maxTeams: null,
+        description: '',
+        rules: '',
+        settings: { bestOf: 3 },
+        startOffsetMinutes: 60,
+      }
+      const memberCookies = await attendeeCookie(await groupIdOf('tournaments'))
+      const attendeeCookies = await attendeeCookie(2)
+
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/gaming/tournaments/templates',
+        cookies: memberCookies,
+        payload: template,
+      })
+      const { id } = created.json<{ id: number }>()
+      const listed = await app.inject({
+        method: 'GET',
+        url: '/api/gaming/tournaments/templates',
+        cookies: memberCookies,
+      })
+      const renamed = await app.inject({
+        method: 'PUT',
+        url: `/api/gaming/tournaments/templates/${id}`,
+        cookies: memberCookies,
+        payload: { ...template, name: `${name} renamed` },
+      })
+      const attendeeList = await app.inject({
+        method: 'GET',
+        url: '/api/gaming/tournaments/templates',
+        cookies: attendeeCookies,
+      })
+      const attendeeCreate = await app.inject({
+        method: 'POST',
+        url: '/api/gaming/tournaments/templates',
+        cookies: attendeeCookies,
+        payload: template,
+      })
+      const attendeeRemove = await app.inject({
+        method: 'DELETE',
+        url: `/api/gaming/tournaments/templates/${id}`,
+        cookies: attendeeCookies,
+      })
+      const removed = await app.inject({
+        method: 'DELETE',
+        url: `/api/gaming/tournaments/templates/${id}`,
+        cookies: memberCookies,
+      })
+
+      expect(created.statusCode).toBe(200)
+      expect(listed.statusCode).toBe(200)
+      expect(listed.json<{ id: number }[]>().map((row) => row.id)).toContain(id)
+      expect(renamed.statusCode).toBe(200)
+      expect(attendeeList.statusCode).toBe(403)
+      expect(attendeeCreate.statusCode).toBe(403)
+      expect(attendeeRemove.statusCode).toBe(403)
+      expect(removed.statusCode).toBe(200)
+    })
+
     it('should let the entrance desk approve users but not create them', async () => {
       const entrance = await groupIdOf('entrance')
       const pending = await app.db

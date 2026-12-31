@@ -51,6 +51,8 @@ export enum ErrorCodes {
   tournamentLimitBelowSignUps = 'tournamentLimitBelowSignUps',
   tournamentMatchChanged = 'tournamentMatchChanged',
   tournamentChanged = 'tournamentChanged',
+  tournamentTemplateNameTaken = 'tournamentTemplateNameTaken',
+  tournamentTemplateNotFound = 'tournamentTemplateNotFound',
   permissionGroupAlreadyExists = 'permissionGroupAlreadyExists',
   permissionGroupInUse = 'permissionGroupInUse',
   permissionGroupProtected = 'permissionGroupProtected',
@@ -326,6 +328,14 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.tournamentChanged]: {
     message: 'The tournament has changed since it was loaded',
     httpCode: 409,
+  },
+  [ErrorCodes.tournamentTemplateNameTaken]: {
+    message: 'A tournament template with this name already exists',
+    httpCode: 409,
+  },
+  [ErrorCodes.tournamentTemplateNotFound]: {
+    message: 'The tournament template does not exist',
+    httpCode: 404,
   },
   [ErrorCodes.permissionGroupAlreadyExists]: {
     message: 'A permission group with this name already exists',
