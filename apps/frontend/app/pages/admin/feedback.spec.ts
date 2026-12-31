@@ -128,7 +128,7 @@ describe('feedback page', () => {
     expect(summary.getByTestId('rating-summary-network')).not.toHaveTextContent(
       /\d/,
     )
-    expect(summary.queryByText('pages.feedback.noRatings')).toBeNull()
+    expect(summary.queryByText('feedback.noRatings')).toBeNull()
   })
 
   it('should show no averages without ratings', async () => {
@@ -136,7 +136,7 @@ describe('feedback page', () => {
 
     await renderAsyncComponent(Feedback)
 
-    expect(screen.getByText('pages.feedback.noRatings')).toBeInTheDocument()
+    expect(screen.getByText('feedback.noRatings')).toBeInTheDocument()
     expect(screen.queryByText('NaN')).toBeNull()
   })
 

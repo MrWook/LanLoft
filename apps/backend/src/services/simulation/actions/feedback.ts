@@ -1,4 +1,17 @@
-import { pick, presentAttendees, read, send, staffUser } from './helpers'
+import {
+  FEEDBACK_RATING_MAX,
+  FEEDBACK_RATING_MIN,
+  FEEDBACK_SCALES,
+  type CreateFeedbackBodySchema,
+} from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
+import {
+  pick,
+  presentAttendees,
+  randomInt,
+  read,
+  send,
+  staffUser,
+} from './helpers'
 import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import type { SimulationAction } from './types'
 
@@ -10,8 +23,29 @@ export const SIM_FEEDBACK = [
 ]
 
 const ANONYMOUS_CHANCE = 0.4
+const RATING_CHANCE = 0.6
 // The feedback page is not flooded: the action stops once this many of its own texts exist.
 const MAX_SIMULATED_FEEDBACK = 20
+
+// Some feedback comes with stars, each scale rated or left out on its own, so the summaries of the pages have values.
+const randomRatings = (
+  random: () => number,
+): NonNullable<CreateFeedbackBodySchema['ratings']> => {
+  const ratings: NonNullable<CreateFeedbackBodySchema['ratings']> = {}
+  if (random() >= RATING_CHANCE) {
+    return ratings
+  }
+  for (const scale of FEEDBACK_SCALES) {
+    if (random() < 0.7) {
+      ratings[scale] = randomInt(
+        random,
+        FEEDBACK_RATING_MIN,
+        FEEDBACK_RATING_MAX,
+      )
+    }
+  }
+  return ratings
+}
 
 // Feedback is public and takes any name, so some attendees send it anonymously with an empty one.
 const feedback: SimulationAction = {
@@ -44,6 +78,7 @@ const feedback: SimulationAction = {
       url: '/api/admin/feedback',
       body: {
         feedback: text,
+        ratings: randomRatings(context.random),
         username: isAnonymous ? '' : (attendee.nickname ?? attendee.username),
       },
     })

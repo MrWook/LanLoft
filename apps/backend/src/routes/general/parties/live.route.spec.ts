@@ -166,23 +166,32 @@ describe('GET /general/parties/live', () => {
     )
   })
 
-  it('drops the ratings for an attendee and a guest', async () => {
+  it('drops the ratings for a guest', async () => {
     vi.mocked(buildRecap).mockResolvedValue({ ...recap(), ratings })
     const app = await setupPartiesApp(liveRoute)
 
-    const guest = await app.inject({ method: 'GET', url: '/parties/live' })
-    const attendee = await app.inject({
+    const response = await app.inject({ method: 'GET', url: '/parties/live' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
+      'ratings',
+    )
+  })
+
+  it('drops the ratings for an attendee', async () => {
+    vi.mocked(buildRecap).mockResolvedValue({ ...recap(), ratings })
+    const app = await setupPartiesApp(liveRoute)
+
+    const response = await app.inject({
       method: 'GET',
       url: '/parties/live',
       cookies: sessionCookies(app, 'attendee', 'feedbackList'),
     })
 
-    for (const response of [guest, attendee]) {
-      expect(response.statusCode).toBe(200)
-      expect(response.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
-        'ratings',
-      )
-    }
+    expect(response.statusCode).toBe(200)
+    expect(response.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
+      'ratings',
+    )
   })
 
   it('returns the top downloads to downloadsEdit', async () => {

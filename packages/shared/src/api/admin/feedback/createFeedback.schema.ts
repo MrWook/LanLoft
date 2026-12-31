@@ -42,10 +42,10 @@ export const createFeedbackBodySchema = Type.Object({
 
 // every scale is there, null where the attendee did not rate it
 export const feedbackRatingsTypebox = Type.Object({
-  food: Type.Union([Type.Integer(), Type.Null()]),
-  network: Type.Union([Type.Integer(), Type.Null()]),
-  organisation: Type.Union([Type.Integer(), Type.Null()]),
-  overall: Type.Union([Type.Integer(), Type.Null()]),
+  food: Type.Union([ratingTypebox, Type.Null()]),
+  network: Type.Union([ratingTypebox, Type.Null()]),
+  organisation: Type.Union([ratingTypebox, Type.Null()]),
+  overall: Type.Union([ratingTypebox, Type.Null()]),
 })
 
 export const createFeedbackPayloadSchema = Type.Object({

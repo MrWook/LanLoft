@@ -1,6 +1,6 @@
 <template>
   <p v-if="!hasRatings" class="text-medium-emphasis" data-testid="rating-empty">
-    {{ $t('pages.feedback.noRatings') }}
+    {{ $t('feedback.noRatings') }}
   </p>
   <ul v-else class="rating-summary">
     <li
@@ -16,7 +16,7 @@
         <VRating
           :model-value="summary[scale].average"
           :aria-label="
-            $t('pages.feedback.average', {
+            $t('feedback.average', {
               average: formatAverage(summary[scale].average),
             })
           "
@@ -31,7 +31,7 @@
       <span class="text-medium-emphasis rating-summary__count">
         {{
           $t(
-            'pages.feedback.count',
+            'feedback.count',
             { count: summary[scale].count },
             summary[scale].count,
           )

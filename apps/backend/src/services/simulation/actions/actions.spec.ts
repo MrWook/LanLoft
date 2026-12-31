@@ -352,6 +352,11 @@ describe('simulation actions', () => {
     expect(simulated.length).toBeGreaterThan(0)
     expect(simulated.some((row) => row.username === '')).toBe(true)
     expect(simulated.some((row) => row.username !== '')).toBe(true)
+    expect(
+      simulated.some(
+        (row) => row.ratingFood !== null || row.ratingOverall !== null,
+      ),
+    ).toBe(true)
   })
 
   it('gameServer reports every simulated server and fills their history', async () => {

@@ -821,10 +821,7 @@
       "markedHandled": "Als erledigt markiert",
       "undo": "Rückgängig",
       "summary": "Bewertungen",
-      "count": "{count} Bewertung | {count} Bewertungen",
       "ratingsOnly": "nur Bewertungen",
-      "noRatings": "Noch hat niemand die Party bewertet.",
-      "average": "Durchschnitt {average} von 5",
       "stars": "{rating} von 5 Sternen"
     },
     "settings": {
@@ -2677,7 +2674,10 @@
       "organisation": "Organisation",
       "overall": "Gesamt"
     },
-    "ratingsHint": "Bewerte die Party (optional)"
+    "ratingsHint": "Bewerte die Party (optional)",
+    "count": "{count} Bewertung | {count} Bewertungen",
+    "noRatings": "Noch hat niemand die Party bewertet.",
+    "average": "Durchschnitt {average} von 5"
   },
   "login": {
     "title": "Anmeldung",

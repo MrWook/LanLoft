@@ -310,7 +310,7 @@ describe('PartyRecap', () => {
       },
     })
 
-    expect(screen.getByText('pages.feedback.noRatings')).toBeInTheDocument()
+    expect(screen.getByText('feedback.noRatings')).toBeInTheDocument()
   })
 
   it('should render a recap without ratings', () => {

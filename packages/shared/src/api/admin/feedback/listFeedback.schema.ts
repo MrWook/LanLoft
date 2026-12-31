@@ -1,24 +1,17 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 import { createFeedbackPayloadSchema } from './createFeedback.schema'
 
+// the average of one decimal place, null while nobody rated the scale
+const scaleSummaryTypebox = Type.Object({
+  average: Type.Union([Type.Number(), Type.Null()]),
+  count: Type.Integer(),
+})
+
 export const feedbackSummaryTypebox = Type.Object({
-  // the average of one decimal place, null while nobody rated the scale
-  food: Type.Object({
-    average: Type.Union([Type.Number(), Type.Null()]),
-    count: Type.Integer(),
-  }),
-  network: Type.Object({
-    average: Type.Union([Type.Number(), Type.Null()]),
-    count: Type.Integer(),
-  }),
-  organisation: Type.Object({
-    average: Type.Union([Type.Number(), Type.Null()]),
-    count: Type.Integer(),
-  }),
-  overall: Type.Object({
-    average: Type.Union([Type.Number(), Type.Null()]),
-    count: Type.Integer(),
-  }),
+  food: scaleSummaryTypebox,
+  network: scaleSummaryTypebox,
+  organisation: scaleSummaryTypebox,
+  overall: scaleSummaryTypebox,
 })
 
 export const listFeedbackPayloadSchema = Type.Object({
