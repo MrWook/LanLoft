@@ -4,6 +4,7 @@ import {
   OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { OrderLineContent } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import type { OrderLine } from '@repo/shared/src/api/general/orders/orderList.schema'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import type { ItemTotal } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
@@ -170,6 +171,62 @@ export const stockToReturn = (lines: StoredLine[]): Map<number, number> => {
 
   return returned
 }
+
+// Whether taking the stock down to `left` is a new shortage the staff is told about: the item falls below its minimum
+// and was not flagged since it was last restocked, so one shortage alerts once
+export const isNewShortage = (
+  item: { minStock: number | null; restockAlertedAt: Date | null },
+  left: number,
+): boolean =>
+  item.minStock !== null &&
+  left < item.minStock &&
+  item.restockAlertedAt === null
+
+// The stored lines of orders grouped by order, each in the order given. A bundle line keeps its contents when the
+// bundle is deleted, so they tell its kind.
+export const groupLinesByOrder = (
+  rows: (Omit<OrderLine, 'kind'> & { orderId: number })[],
+): Map<number, OrderLine[]> => {
+  const linesByOrder = new Map<number, OrderLine[]>()
+
+  for (const { orderId, ...line } of rows) {
+    const orderLines = linesByOrder.get(orderId) ?? []
+
+    orderLines.push({
+      ...line,
+      kind: line.contents === null ? OrderLineKind.ITEM : OrderLineKind.BUNDLE,
+    })
+    linesByOrder.set(orderId, orderLines)
+  }
+
+  return linesByOrder
+}
+
+// The order id a search of the queue names: a number, with or without `#`, which the counter calls out
+export const searchedOrderId = (text: string): number | undefined => {
+  const id = /^#?(\d{1,9})$/.exec(text)?.[1]
+
+  return id === undefined ? undefined : Number(id)
+}
+
+// A deleted item's own lines lost its id (the foreign key sets null), the contents of the bundle lines keep it. So a
+// bundle line counts as lines of its items, each with the id only while its item exists: the lines and the contents of
+// a deleted item then share one row of the report, under its name.
+export const bundleLinesAsItems = (
+  lines: (StoredLine & { status: OrderStatus })[],
+  existingItemIds: Set<number>,
+): (StoredLine & { status: OrderStatus })[] =>
+  lines.flatMap((line): (StoredLine & { status: OrderStatus })[] =>
+    line.contents
+      ? line.contents.map((content) => ({
+          status: line.status,
+          itemId: existingItemIds.has(content.itemId) ? content.itemId : null,
+          name: content.name,
+          quantity: content.quantity * line.quantity,
+          contents: null,
+        }))
+      : [line],
+  )
 
 // How many bundles the stock of its items allows, null when none of them is limited
 export const bundleAvailability = (

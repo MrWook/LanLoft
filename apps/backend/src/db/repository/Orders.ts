@@ -30,10 +30,15 @@ import {
   type CatalogBundleRow,
   type LowStockItem,
   type StoredLine,
+  bundleLinesAsItems,
+  groupLinesByOrder,
+  isNewShortage,
   itemTotals,
   priceOrder,
+  searchedOrderId,
   stockToReturn,
 } from '../../services/orders/orderLines'
+import uniqueAscending from '../../helper/uniqueAscending'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import {
   BalanceTransactionKind,
@@ -49,10 +54,7 @@ import {
   isOrderStatusChangeAllowed,
   orderTotal,
 } from '@repo/shared/src/api/general/orders/orderTypes'
-import type {
-  OrderEntry,
-  OrderLine,
-} from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import {
@@ -85,18 +87,13 @@ const searchedOrder = (search: string | undefined) => {
     like(usersTable.nickname, pattern),
     like(ordersTable.note, pattern),
   )
-  const id = /^#?(\d{1,9})$/.exec(text)?.[1]
-  return id === undefined
-    ? textMatch
-    : or(eq(ordersTable.id, Number(id)), textMatch)
+  const id = searchedOrderId(text)
+  return id === undefined ? textMatch : or(eq(ordersTable.id, id), textMatch)
 }
 
 // The orders' foreign key on their payment method
 const PAYMENT_METHOD_FOREIGN_KEY =
   'orders_paymentMethodId_paymentMethods_id_fkey'
-
-const uniqueAscending = (ids: number[]) =>
-  [...new Set(ids)].sort((a, b) => a - b)
 
 class OrdersRepository {
   constructor(protected db: MySql2Database) {}
@@ -532,9 +529,7 @@ class OrdersRepository {
       )
       .execute()
 
-    // A deleted item's own lines lost its id (the foreign key sets null), the contents of the bundle lines keep it. So
-    // a bundle line counts as lines of its items, each with the id only while its item exists: the lines and the
-    // contents of a deleted item then share one row, under its name.
+    // A bundle line counts as the items it held, so the report needs to know which of them still exist
     const contentItemIds = uniqueAscending(
       lines.flatMap(
         (line) => line.contents?.map((content) => content.itemId) ?? [],
@@ -551,17 +546,7 @@ class OrdersRepository {
           ).map((item) => item.id)
         : [],
     )
-    const itemLines = lines.flatMap((line) =>
-      line.contents
-        ? line.contents.map((content) => ({
-            status: line.status,
-            itemId: existingItemIds.has(content.itemId) ? content.itemId : null,
-            name: content.name,
-            quantity: content.quantity * line.quantity,
-            contents: null,
-          }))
-        : [line],
-    )
+    const itemLines = bundleLinesAsItems(lines, existingItemIds)
 
     const lineTotal = sql`${orderItemsTable.price} * ${orderItemsTable.quantity}`
     // the database sums into a decimal, which the driver hands over as a string
@@ -719,15 +704,15 @@ class OrdersRepository {
     const { lines, demand } = priceOrder(order.lines, items, bundles)
 
     const lowStock: LowStockItem[] = []
-    for (const { id, name, stock, minStock, restockAlertedAt } of items) {
+    for (const item of items) {
+      const { id, name, stock } = item
       const quantity = demand.get(id)
       if (stock === null || quantity === undefined) {
         continue
       }
       // The rows are locked, so the stock read above is the one the update subtracts from.
       const left = stock - quantity
-      const isShort =
-        minStock !== null && left < minStock && restockAlertedAt === null
+      const isShort = isNewShortage(item, left)
       const result = await transaction
         .update(itemsTable)
         .set({
@@ -966,17 +951,7 @@ class OrdersRepository {
       )
       .orderBy(asc(orderItemsTable.id))
       .execute()
-    const linesByOrder = new Map<number, OrderLine[]>()
-    for (const { orderId, ...line } of lines) {
-      const orderLines = linesByOrder.get(orderId) ?? []
-      // a bundle line keeps its contents when the bundle is deleted, so they tell its kind
-      orderLines.push({
-        ...line,
-        kind:
-          line.contents === null ? OrderLineKind.ITEM : OrderLineKind.BUNDLE,
-      })
-      linesByOrder.set(orderId, orderLines)
-    }
+    const linesByOrder = groupLinesByOrder(lines)
 
     return orders.map(({ createdAt, statusChangedAt, ...order }) => {
       const orderLines = linesByOrder.get(order.id) ?? []

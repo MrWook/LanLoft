@@ -11,10 +11,14 @@ import {
   type CatalogItemRow,
   type StoredLine,
   bundleAvailability,
+  bundleLinesAsItems,
+  groupLinesByOrder,
+  isNewShortage,
   itemTotals,
   mergeLines,
   priceOrder,
   restockQuantity,
+  searchedOrderId,
   stockToReturn,
 } from './orderLines'
 
@@ -446,5 +450,123 @@ describe('restockQuantity', () => {
     expect(
       restockQuantity({ stock: 4, minStock: 10, sold: 1 }, window, midParty),
     ).toBe(6)
+  })
+})
+
+describe('isNewShortage', () => {
+  it('alerts when the stock falls below the minimum for the first time', () => {
+    expect(isNewShortage({ minStock: 5, restockAlertedAt: null }, 4)).toBe(true)
+  })
+
+  it.each([
+    [
+      'the stock stays at the minimum',
+      { minStock: 5, restockAlertedAt: null },
+      5,
+    ],
+    ['the item has no minimum', { minStock: null, restockAlertedAt: null }, 0],
+    [
+      'the item was flagged already',
+      { minStock: 5, restockAlertedAt: new Date('2026-12-01T10:00:00Z') },
+      1,
+    ],
+  ])('stays quiet when %s', (_name, stockedItem, left) => {
+    expect(isNewShortage(stockedItem, left)).toBe(false)
+  })
+})
+
+describe('groupLinesByOrder', () => {
+  const row = (
+    orderId: number,
+    id: number,
+    contents: StoredLine['contents'],
+  ) => ({
+    orderId,
+    id,
+    itemId: contents ? null : 1,
+    itemGroupId: contents ? 10 : null,
+    name: `line${id}`,
+    price: 100,
+    quantity: 1,
+    contents,
+  })
+
+  it('groups the lines per order in the given order and tells their kind', () => {
+    const grouped = groupLinesByOrder([
+      row(1, 1, null),
+      row(2, 2, null),
+      row(1, 3, [{ itemId: 1, name: 'Cola', quantity: 2 }]),
+    ])
+
+    expect(grouped.get(1)?.map((line) => [line.id, line.kind])).toEqual([
+      [1, OrderLineKind.ITEM],
+      [3, OrderLineKind.BUNDLE],
+    ])
+    expect(grouped.get(2)).toHaveLength(1)
+    expect(grouped.get(1)?.[0]).not.toHaveProperty('orderId')
+  })
+})
+
+describe('searchedOrderId', () => {
+  it.each([
+    ['12', 12],
+    ['#12', 12],
+    ['#', undefined],
+    ['12a', undefined],
+    ['Cola', undefined],
+    ['1234567890', undefined],
+  ])('reads %s as %s', (text, id) => {
+    expect(searchedOrderId(text)).toBe(id)
+  })
+})
+
+describe('bundleLinesAsItems', () => {
+  it('splits a bundle line into its items and keeps only the ids that still exist', () => {
+    const lines = bundleLinesAsItems(
+      [
+        {
+          status: OrderStatus.DONE,
+          itemId: null,
+          name: 'Menu',
+          quantity: 2,
+          contents: [
+            { itemId: 1, name: 'Cola', quantity: 1 },
+            { itemId: 7, name: 'Gone', quantity: 3 },
+          ],
+        },
+        {
+          status: OrderStatus.ORDERED,
+          itemId: 1,
+          name: 'Cola',
+          quantity: 1,
+          contents: null,
+        },
+      ],
+      new Set([1]),
+    )
+
+    expect(lines).toEqual([
+      {
+        status: OrderStatus.DONE,
+        itemId: 1,
+        name: 'Cola',
+        quantity: 2,
+        contents: null,
+      },
+      {
+        status: OrderStatus.DONE,
+        itemId: null,
+        name: 'Gone',
+        quantity: 6,
+        contents: null,
+      },
+      {
+        status: OrderStatus.ORDERED,
+        itemId: 1,
+        name: 'Cola',
+        quantity: 1,
+        contents: null,
+      },
+    ])
   })
 })

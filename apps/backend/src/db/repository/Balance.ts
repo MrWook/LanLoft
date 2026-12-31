@@ -15,6 +15,7 @@ import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import usersTable from '../schema/users'
 import isDuplicateEntry from '../isDuplicateEntry'
 import OrderError from '../../services/orders/OrderError'
+import uniqueAscending from '../../helper/uniqueAscending'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import {
   BalanceTransactionKind,
@@ -299,7 +300,7 @@ class BalanceRepository {
   // locks the rows in the order it reads them, which ORDER BY makes the ascending one. A user that does not exist is
   // skipped, as a deleted one has nothing left to book.
   async lockUsers(transaction: Transaction, userIds: number[]): Promise<void> {
-    const ids = [...new Set(userIds)].sort((a, b) => a - b)
+    const ids = uniqueAscending(userIds)
     if (!ids.length) {
       return
     }

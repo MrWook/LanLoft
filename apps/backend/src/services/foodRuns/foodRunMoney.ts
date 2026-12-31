@@ -86,3 +86,39 @@ export function itemTotals(
   }
   return totals
 }
+
+// The dishes and how many of each, whatever the lines and their notes look like, since only that makes up a share
+function quantitiesOf(lines: { menuItemId: number; quantity: number }[]) {
+  const quantities = new Map<number, number>()
+  for (const line of lines) {
+    quantities.set(
+      line.menuItemId,
+      (quantities.get(line.menuItemId) ?? 0) + line.quantity,
+    )
+  }
+  return quantities
+}
+
+// Whether two sets of lines make up the same share at any prices: the same quantity of every dish
+export function sameQuantities(
+  a: { menuItemId: number; quantity: number }[],
+  b: { menuItemId: number; quantity: number }[],
+): boolean {
+  const left = quantitiesOf(a)
+  const right = quantitiesOf(b)
+  return (
+    left.size === right.size &&
+    [...left].every(([itemId, quantity]) => right.get(itemId) === quantity)
+  )
+}
+
+// The order a cancel books its refunds in: the participants' payments first, then the host's credit taken back, each
+// by user id
+export function refundOrder<T extends { userId: number; amount: number }>(
+  nets: T[],
+): T[] {
+  return [...nets].sort(
+    (a, b) =>
+      Number(a.amount > 0) - Number(b.amount > 0) || a.userId - b.userId,
+  )
+}

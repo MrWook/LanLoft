@@ -19,8 +19,16 @@ import {
   foodRunShares,
   itemTotals,
   planFoodRunBooking,
+  refundOrder,
+  sameQuantities,
   sortPeople,
 } from '../../services/foodRuns/foodRunMoney'
+import {
+  type MenuItemActor,
+  checkMenuItemAccess,
+  planMenuEdit,
+} from '../../services/foodRuns/foodRunMenu'
+import uniqueAscending from '../../helper/uniqueAscending'
 import {
   FOOD_RUN_MENU_MAX_ITEMS,
   FoodRunPayment,
@@ -45,11 +53,7 @@ export type FoodRunBooking = AuditBalanceBooking
 // What a run looks like without canManage, which depends on who asks and is the route's to decide
 export type FoodRun = Omit<GetFoodRunResponse, 'canManage'>
 
-// Who changes a dish: a manager may touch any dish, everyone else only their own
-export interface MenuItemActor {
-  userId: number
-  isManager: boolean
-}
+export type { MenuItemActor }
 
 // How often send and cancel start over when users joined the run between the read of who to lock and the lock of the run
 const MAX_ATTEMPTS = 3
@@ -60,38 +64,11 @@ const PARTICIPANT_USER_FOREIGN_KEY = 'foodRunParticipants_userId_users_id_fkey'
 const TRANSACTION_ACTOR_FOREIGN_KEY =
   'balanceTransactions_createdByUserId_users_id_fkey'
 
-const uniqueAscending = (ids: number[]) =>
-  [...new Set(ids)].sort((a, b) => a - b)
-
 const displayName = sql<string>`coalesce(${usersTable.nickname}, ${usersTable.username})`
 // The host is joined with a left join, so the list has no name for a deleted host; get reads the name only with a host
 const hostDisplayName = sql<
   string | null
 >`coalesce(${usersTable.nickname}, ${usersTable.username})`
-
-// The dishes and how many of each, whatever the lines and their notes look like, since only that makes up a share
-const quantitiesOf = (lines: { menuItemId: number; quantity: number }[]) => {
-  const quantities = new Map<number, number>()
-  for (const line of lines) {
-    quantities.set(
-      line.menuItemId,
-      (quantities.get(line.menuItemId) ?? 0) + line.quantity,
-    )
-  }
-  return quantities
-}
-
-const sameQuantities = (
-  a: { menuItemId: number; quantity: number }[],
-  b: { menuItemId: number; quantity: number }[],
-) => {
-  const left = quantitiesOf(a)
-  const right = quantitiesOf(b)
-  return (
-    left.size === right.size &&
-    [...left].every(([itemId, quantity]) => right.get(itemId) === quantity)
-  )
-}
 
 // Rolls an attempt back when a user it has to book for was not among the users it locked
 class UnlockedUsers extends Error {}
@@ -375,28 +352,8 @@ class FoodRunRepository {
           .from(foodRunMenuItemsTable)
           .where(eq(foodRunMenuItemsTable.foodRunId, id))
           .execute()
-        const existingIds = existing.map((item) => item.id)
-        // An id that is no item of this run is left alone: an item of another run must never go, and one its adder
-        // removed while the host's dialog was open is gone already
-        const removedIds = existingIds.filter((itemId) =>
-          body.removedMenuItemIds.includes(itemId),
-        )
-        if (
-          body.changedMenuItems.some((item) =>
-            body.removedMenuItemIds.includes(item.id),
-          )
-        ) {
-          throw new FoodRunError(ErrorCodes.foodRunMenuItemUnknown)
-        }
-        // The body's items aren't closed, so one whose other key is unknown passes `minProperties` without a field to set
-        const changed = body.changedMenuItems.filter(
-          (item) =>
-            existingIds.includes(item.id) &&
-            (item.name !== undefined || item.price !== undefined),
-        )
-        const missingIds = body.changedMenuItems
-          .filter((item) => !existingIds.includes(item.id))
-          .map((item) => item.id)
+        const { removedIds, changed, missingIds, repricedIds, menuSize } =
+          planMenuEdit(existing, body)
         // A changed id that is gone was removed by its adder while the dialog was open and is skipped, but one that
         // still exists belongs to another run, which no body of this run may name
         if (missingIds.length) {
@@ -410,10 +367,7 @@ class FoodRunRepository {
           }
         }
         // Counted under the run's lock, like an added dish, since the menu may have grown since the dialog opened
-        if (
-          existing.length - removedIds.length + body.addedMenuItems.length >
-          FOOD_RUN_MENU_MAX_ITEMS
-        ) {
+        if (menuSize > FOOD_RUN_MENU_MAX_ITEMS) {
           throw new FoodRunError(ErrorCodes.foodRunMenuFull)
         }
 
@@ -461,12 +415,6 @@ class FoodRunRepository {
             )
             .execute()
         }
-        const repricedIds = changed.flatMap((item) =>
-          item.price !== undefined &&
-          existing.some((old) => old.id === item.id && old.price !== item.price)
-            ? [item.id]
-            : [],
-        )
         const repricedUserIds = await this.clearPaidOfRepriced(
           transaction,
           id,
@@ -885,10 +833,7 @@ class FoodRunRepository {
         }
 
         // The refunds of the participants come before the host's credit is taken back
-        const refunds = [...nets].sort(
-          (a, b) =>
-            Number(a.amount > 0) - Number(b.amount > 0) || a.userId - b.userId,
-        )
+        const refunds = refundOrder(nets)
         const bookings: FoodRunBooking[] = []
         for (const net of refunds) {
           bookings.push(
@@ -1095,17 +1040,10 @@ class FoodRunRepository {
     if (!dish) {
       throw new FoodRunError(ErrorCodes.foodRunMenuItemUnknown)
     }
-    // A dish whose adder is gone is nobody's own
-    const isOwn = dish.addedByUserId === actor.userId
-    if (!isOwn && !actor.isManager) {
-      throw new FoodRunError(ErrorCodes.accessDenied)
-    }
-    const isAllowed = actor.isManager
-      ? run.status === FoodRunStatus.OPEN
-      : this.isAcceptingLines(run, now)
-    if (!isAllowed) {
-      throw new FoodRunError(ErrorCodes.foodRunNotOpen)
-    }
+    const { isOwn } = checkMenuItemAccess(dish, actor, {
+      isOpen: run.status === FoodRunStatus.OPEN,
+      isAcceptingLines: this.isAcceptingLines(run, now),
+    })
     return { dish, isOwn }
   }
 

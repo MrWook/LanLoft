@@ -5,6 +5,8 @@ import {
   type FoodRunPerson,
   itemTotals,
   planFoodRunBooking,
+  refundOrder,
+  sameQuantities,
   sortPeople,
 } from './foodRunMoney'
 
@@ -168,5 +170,49 @@ describe('itemTotals', () => {
       },
       { menuItemId: 2, name: 'Fries', quantity: 1, notes: [] },
     ])
+  })
+})
+
+describe('sameQuantities', () => {
+  it('ignores how the lines are split up', () => {
+    expect(
+      sameQuantities(
+        [
+          { menuItemId: 1, quantity: 1 },
+          { menuItemId: 1, quantity: 1 },
+          { menuItemId: 2, quantity: 3 },
+        ],
+        [
+          { menuItemId: 2, quantity: 3 },
+          { menuItemId: 1, quantity: 2 },
+        ],
+      ),
+    ).toBe(true)
+  })
+
+  it.each([
+    ['a quantity differs', [{ menuItemId: 1, quantity: 3 }]],
+    [
+      'a dish is added',
+      [
+        { menuItemId: 1, quantity: 2 },
+        { menuItemId: 2, quantity: 1 },
+      ],
+    ],
+    ['a dish is swapped', [{ menuItemId: 2, quantity: 2 }]],
+  ])('tells a change when %s', (_name, lines) => {
+    expect(sameQuantities([{ menuItemId: 1, quantity: 2 }], lines)).toBe(false)
+  })
+})
+
+describe('refundOrder', () => {
+  it('refunds the participants by id before taking back the host credit', () => {
+    const order = refundOrder([
+      { userId: 1, amount: 1500 },
+      { userId: 9, amount: -500 },
+      { userId: 3, amount: -1000 },
+    ])
+
+    expect(order.map((net) => net.userId)).toEqual([3, 9, 1])
   })
 })
