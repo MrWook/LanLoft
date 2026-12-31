@@ -1,6 +1,7 @@
 {
   "home": "Startseite",
   "form": {
+    "partyTimeZoneHint": "In der Zeitzone der Party ({timeZone}).",
     "cancel": "Abbrechen",
     "save": "Speichern",
     "submit": "Abschicken",
@@ -1014,7 +1015,7 @@
           "removeImage": "Bild entfernen",
           "showFrom": "Zeigen ab",
           "showUntil": "Zeigen bis",
-          "windowHint": "Leer lassen, um es immer zu zeigen.",
+          "windowHint": "In der Zeitzone der Party ({timeZone}). Leer lassen, um es immer zu zeigen.",
           "windowInvalid": "Das Panel kann nicht enden, bevor es beginnt."
         }
       },
@@ -2136,6 +2137,7 @@
         "width": "Breite",
         "depth": "Tiefe",
         "rotate": "90° drehen",
+        "rotateTooBig": "Gedreht passt das Element nicht mehr in die Halle.",
         "seats": "Stühle pro Seite",
         "sides": {
           "top": "Oben",
@@ -3193,10 +3195,12 @@
       "orderCardUnknown": "Diese Karte gehört niemandem.",
       "orderPaidByBalance": "Mit Guthaben bezahlt, das ändert sich beim Stornieren.",
       "userHasBalance": "Der Nutzer hat noch Guthaben. Zahle es erst aus.",
-      "userHasFoodRunShare": "Der Nutzer nimmt noch an einer offenen Sammelbestellung teil oder schuldet dem Host noch einen Anteil in bar. Kläre das erst.",
+      "userHasFoodRunShare": "Der Nutzer nimmt noch an einer Sammelbestellung teil, die nicht geliefert ist, oder schuldet dem Host noch einen Anteil in bar. Kläre das erst.",
+      "userHasChargedOrder": "Eine offene Bestellung des Nutzers ist vom Guthaben bezahlt. Gib sie erst aus oder storniere sie.",
       "userHasLentPost": "Ein Beitrag des Nutzers am Schwarzen Brett ist noch verliehen. Lass ihn erst zurückgeben.",
       "accountHasBalance": "Dein Guthaben ist noch nicht 0. Lass es dir von der Orga auszahlen.",
-      "accountHasFoodRunShare": "Du nimmst noch an einer offenen Sammelbestellung teil oder schuldest dem Host noch einen Anteil in bar. Kläre das erst.",
+      "accountHasFoodRunShare": "Du nimmst noch an einer Sammelbestellung teil, die nicht geliefert ist, oder schuldest dem Host noch einen Anteil in bar. Kläre das erst.",
+      "accountHasChargedOrder": "Eine offene Bestellung von dir ist vom Guthaben bezahlt. Hol sie erst ab oder storniere sie.",
       "accountHasLentPost": "Ein Beitrag von dir am Schwarzen Brett ist noch verliehen. Lass ihn erst zurückgeben.",
       "tooManyRequests": "Zu viele Versuche. Warte etwas und versuche es dann noch einmal.",
       "usernameTaken": "Diesen Benutzernamen gibt es schon.",

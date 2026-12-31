@@ -66,12 +66,15 @@
           />
         </VCol>
         <VCol cols="12" sm="6">
-          <!-- the native picker, a tournament can start on any day, not only on one of the LAN party -->
+          <!-- the native picker, a tournament can start on any day, not only on one of the LAN party; it knows no zone,
+          its value is read as a wall clock of the party's zone -->
           <VTextField
             v-model="model.startsAt"
             name="startsAt"
             type="datetime-local"
             :label="$t('pages.tournaments.dialog.startsAt')"
+            :hint="$t('form.partyTimeZoneHint', { timeZone })"
+            persistent-hint
             :rules="[ruleRequireText]"
           />
         </VCol>
@@ -216,12 +219,14 @@
 </template>
 
 <script lang="ts" setup>
-import { addHours, format } from 'date-fns'
+import { addHours } from 'date-fns'
 import { getStartFromOffset } from '~/components/pages/gaming/tournaments/tournamentTemplate'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useGames from '~/composables/admin/useGames'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useSettings from '~/composables/useSettings'
+import useTimeZone from '~/composables/useTimeZone'
+import { fromDateTimeField, toDateTimeField } from '~/utils/wallClock'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import type { CreateTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
@@ -267,7 +272,7 @@ type TournamentForm = Record<NumberSetting | 'pointsPerRank', string> & {
   name: string
   gameName: string | null
   mode: TournamentMode
-  // the local time of the datetime-local field, e.g. "2019-11-22T15:00"
+  // the wall clock of the datetime-local field in the party's zone, e.g. "2019-11-22T15:00"
   startsAt: string
   teamSize: string
   minTeamSize: string
@@ -357,7 +362,10 @@ const shownNumberSettings = computed(() => {
   return settingsOfMode[model.value.mode].filter(isNumberSetting)
 })
 
-const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
+const { timeZone } = useTimeZone()
+const toLocalDateTime = (date: Date) => toDateTimeField(date, timeZone.value)
+// The instant of the field's wall clock, an invalid date for an empty or unreadable one
+const instantOf = (value: string) => fromDateTimeField(value, timeZone.value)
 
 const emptySettings = {
   matchSize: '',
@@ -739,7 +747,7 @@ const toBody = (): CreateTournamentBodySchema | null => {
     name: model.value.name.trim(),
     gameName: model.value.gameName ?? null,
     mode: model.value.mode,
-    startsAt: new Date(model.value.startsAt).toISOString(),
+    startsAt: instantOf(model.value.startsAt).toISOString(),
     teamSize: Number(model.value.teamSize),
     minTeamSize: Number(model.value.minTeamSize),
     maxTeams:
@@ -841,7 +849,7 @@ watch(isDialogOpen, (isOpen) => {
     fillForm(props.data)
   } else if (
     templateId.value === null &&
-    new Date(model.value.startsAt) <= new Date()
+    instantOf(model.value.startsAt) <= new Date()
   ) {
     // the default start is set when the form is reset, an hour later it may have passed while the page stayed open
     model.value.startsAt = createEmptyForm().startsAt

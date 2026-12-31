@@ -123,4 +123,41 @@ describe('DialogScreenPanel', () => {
       ).not.toBeInTheDocument()
     })
   })
+
+  // The fields take the wall clock of the party's zone, Europe/Berlin (UTC+1 in December), whatever zone the machine
+  // running the spec is set to (try `TZ=America/New_York`).
+  it('shows and sends the window in the party zone', async () => {
+    renderComponent(DialogScreenPanel, {
+      props: {
+        modelValue: true,
+        data: {
+          ...wifi,
+          showFrom: '2026-12-23T17:00:00.000Z',
+          showUntil: null,
+        },
+      },
+    })
+    await screen.findByText('pages.settings.customPanels.dialog.editHeader')
+
+    expect(
+      screen.getByLabelText('pages.settings.customPanels.dialog.showFrom'),
+    ).toHaveValue('2026-12-23T18:00')
+    await setDate(
+      'pages.settings.customPanels.dialog.showUntil',
+      '2026-12-23T20:00',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    await waitFor(() => {
+      expect(apiSave).toHaveBeenCalledWith(
+        {
+          title: 'Wi-Fi',
+          markup: 'Network LanLoft',
+          showFrom: '2026-12-23T17:00:00.000Z',
+          showUntil: '2026-12-23T19:00:00.000Z',
+        },
+        3,
+      )
+    })
+  })
 })

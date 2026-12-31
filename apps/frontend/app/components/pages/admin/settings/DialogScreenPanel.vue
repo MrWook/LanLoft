@@ -54,7 +54,9 @@
             name="showFrom"
             type="datetime-local"
             :label="$t('pages.settings.customPanels.dialog.showFrom')"
-            :hint="$t('pages.settings.customPanels.dialog.windowHint')"
+            :hint="
+              $t('pages.settings.customPanels.dialog.windowHint', { timeZone })
+            "
             persistent-hint
           />
         </VCol>
@@ -74,10 +76,11 @@
 </template>
 
 <script lang="ts" setup>
-import { format } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
 import useScreenPanelsAdmin from '~/composables/pages/admin/useScreenPanelsAdmin'
+import useTimeZone from '~/composables/useTimeZone'
+import { fromDateTimeField, toDateTimeField } from '~/utils/wallClock'
 import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
@@ -99,7 +102,7 @@ interface ScreenPanelForm {
   markup: string
   image: File | null
   removeImage: boolean
-  // the value of a datetime-local field, the browser's local time; empty leaves that side of the window open
+  // the value of a datetime-local field, a wall clock of the party's zone; empty leaves that side of the window open
   showFrom: string
   showUntil: string
 }
@@ -113,16 +116,19 @@ const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
 const { ruleFilled } = useFormRules()
 const $panels = useScreenPanelsAdmin()
+const { timeZone } = useTimeZone()
 
 const isEdit = computed(() => {
   return Boolean(props.data)
 })
 
-// The orga sets the window where the screen stands, so the fields take the browser's local time
+// The fields take the wall clock of the party's zone, like every date the app shows, so an orga whose laptop runs in
+// another zone still sets the window the hall sees.
+const instantOf = (value: string) => fromDateTimeField(value, timeZone.value)
 const toLocalInput = (value: string | null) =>
-  value === null ? '' : format(new Date(value), "yyyy-MM-dd'T'HH:mm")
+  value === null ? '' : toDateTimeField(new Date(value), timeZone.value)
 const toIso = (value: string) =>
-  value === '' ? null : new Date(value).toISOString()
+  value === '' ? null : instantOf(value).toISOString()
 
 const createForm = (
   data: ScreenPanelItem | null | undefined,
@@ -145,7 +151,7 @@ const isWindowValid = () => {
   return (
     showFrom === '' ||
     showUntil === '' ||
-    new Date(showFrom) <= new Date(showUntil)
+    instantOf(showFrom) <= instantOf(showUntil)
   )
 }
 const ruleWindow = () =>

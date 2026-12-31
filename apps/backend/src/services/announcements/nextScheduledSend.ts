@@ -13,6 +13,9 @@ export interface PartySchedule {
 
 export interface RepeatingEntry {
   sendAt: Date
+  // the time the orga set, whose wall clock a daily repeat keeps even after `sendAt` moved across a change of
+  // daylight saving time
+  anchorAt: Date
   everyHours: number
   // null: the end of the party
   until: Date | null
@@ -40,11 +43,13 @@ const nextScheduledSend = (
   schedule: PartySchedule,
   now: Date,
 ): Date | null => {
+  // Counted from the anchor, so a daily send that fell an hour later into the skipped hour returns to its wall clock the
+  // day after; and after the later of `now` and `sendAt`, so an early send moves past the time it took the place of.
   const next = nextRepeatAt(
     {
-      sendAt: entry.sendAt,
+      sendAt: entry.anchorAt,
       repeatEveryHours: entry.everyHours,
-      now,
+      now: now > entry.sendAt ? now : entry.sendAt,
     },
     schedule.timeZone,
   )

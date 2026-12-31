@@ -106,6 +106,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'usersDelete',
         })
       }
+      // the refund of an open order paid from the balance would belong to nobody, so the order is closed first
+      if (result === 'hasChargedOrder') {
+        throw fastify.customErrors.userHasChargedOrder({
+          origin: 'usersDelete',
+        })
+      }
       // the post would go while the borrower still holds the item, so it is returned first
       if (result === 'hasLentPost') {
         throw fastify.customErrors.userHasLentPost({ origin: 'usersDelete' })

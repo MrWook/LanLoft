@@ -47,7 +47,13 @@ export interface DueScheduledAnnouncement {
   // null once the user who scheduled it is deleted
   createdBy: number | null
   // null for an entry that is sent once
-  repeat?: { everyHours: number; until: Date | null; sendAt: Date } | null
+  repeat?: {
+    everyHours: number
+    until: Date | null
+    sendAt: Date
+    // the time the repeats derive from (see the column `repeatAnchorAt`)
+    anchorAt: Date
+  } | null
 }
 
 export interface PendingScheduledAnnouncement {
@@ -75,6 +81,7 @@ const toDue = (entry: {
   sendAt: Date
   repeatEveryHours: number | null
   repeatUntil: Date | null
+  repeatAnchorAt: Date | null
   createdBy: number | null
 }) => ({
   id: entry.id,
@@ -88,6 +95,8 @@ const toDue = (entry: {
           everyHours: entry.repeatEveryHours,
           until: entry.repeatUntil,
           sendAt: entry.sendAt,
+          // an entry without one repeats from its own time
+          anchorAt: entry.repeatAnchorAt ?? entry.sendAt,
         },
 })
 
@@ -130,6 +139,7 @@ class ScheduledAnnouncementsRepository {
       takeoverSeconds?: number
       repeatEveryHours?: number
       repeatUntil?: Date
+      repeatAnchorAt?: Date
       createdAt: Date
       createdBy: number
     },
@@ -166,6 +176,7 @@ class ScheduledAnnouncementsRepository {
       takeoverSeconds: number | null
       repeatEveryHours?: number | null
       repeatUntil?: Date | null
+      repeatAnchorAt?: Date | null
     },
     targets: AnnouncementTarget[],
   ): Promise<boolean> {
@@ -216,6 +227,7 @@ class ScheduledAnnouncementsRepository {
         sendAt: scheduledAnnouncementsTable.sendAt,
         repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
         repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+        repeatAnchorAt: scheduledAnnouncementsTable.repeatAnchorAt,
         createdBy: scheduledAnnouncementsTable.createdBy,
       })
       .from(scheduledAnnouncementsTable)
@@ -245,6 +257,7 @@ class ScheduledAnnouncementsRepository {
         sendAt: scheduledAnnouncementsTable.sendAt,
         repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
         repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+        repeatAnchorAt: scheduledAnnouncementsTable.repeatAnchorAt,
         createdBy: scheduledAnnouncementsTable.createdBy,
       })
       .from(scheduledAnnouncementsTable)

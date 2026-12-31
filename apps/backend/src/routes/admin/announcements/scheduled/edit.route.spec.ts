@@ -68,6 +68,7 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
         takeoverSeconds: null,
         repeatEveryHours: null,
         repeatUntil: null,
+        repeatAnchorAt: null,
       },
       [
         { kind: AnnouncementTargetKind.USER, id: 3 },
@@ -96,6 +97,7 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
         takeoverSeconds: 120,
         repeatEveryHours: null,
         repeatUntil: null,
+        repeatAnchorAt: null,
       },
       [],
     )
@@ -121,6 +123,8 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
         takeoverSeconds: null,
         repeatEveryHours: 6,
         repeatUntil: new Date('2019-11-24T12:00:00.000Z'),
+        // the time set in the edit is the anchor of the repeats
+        repeatAnchorAt: new Date(SEND_AT),
       },
       [],
     )

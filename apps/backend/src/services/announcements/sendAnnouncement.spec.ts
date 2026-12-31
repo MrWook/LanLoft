@@ -206,6 +206,7 @@ describe('sendAnnouncement', () => {
   describe('a repeating entry', () => {
     const repeat = (until: Date | null) => ({
       sendAt: new Date('2019-11-22T20:00:00.000Z'),
+      anchorAt: new Date('2019-11-22T20:00:00.000Z'),
       everyHours: 6,
       until,
     })

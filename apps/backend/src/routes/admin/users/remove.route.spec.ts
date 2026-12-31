@@ -326,6 +326,13 @@ describe('DELETE /admin/users/remove/:id', () => {
       400,
       'userHasFoodRunShare',
     ],
+    // the refund of the order would belong to nobody
+    [
+      'a user with an open order paid from the balance',
+      'hasChargedOrder',
+      400,
+      'userHasChargedOrder',
+    ],
     // the post would go while the borrower still holds the item
     ['a user with a lent post', 'hasLentPost', 400, 'userHasLentPost'],
   ] as const)(

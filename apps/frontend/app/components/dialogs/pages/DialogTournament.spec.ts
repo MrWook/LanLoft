@@ -40,9 +40,11 @@ vi.mock('~/composables/admin/useGames', () => ({
 
 type Tournament = TournamentDetails['tournament']
 
-// Local times, so the expectations work in every timezone
-const now = new Date('2019-11-22T14:00:00')
-const isoDate = (localDateTime: string) => new Date(localDateTime).toISOString()
+// Wall clocks of the party's zone, Europe/Berlin (UTC+1 in November), which the start field shows and reads whatever
+// zone the machine running the spec is set to (try `TZ=America/New_York`)
+const berlin = (wallClock: string) => new Date(`${wallClock}+01:00`)
+const now = berlin('2019-11-22T14:00:00')
+const isoDate = (wallClock: string) => berlin(wallClock).toISOString()
 
 const games: ListGamesPayloadSchema = [
   { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: 'cs2' },
@@ -178,7 +180,7 @@ describe('DialogTournament', () => {
     apiCreate.mockReset()
     apiUpdate.mockReset()
     apiTemplateList.mockReset().mockResolvedValue([])
-    useSettings().settings.value.config.lanPartyStart = new Date(
+    useSettings().settings.value.config.lanPartyStart = berlin(
       '2019-11-22T16:00:00',
     )
     apiListGames.mockReset().mockResolvedValue(games)
@@ -241,7 +243,7 @@ describe('DialogTournament', () => {
 
     it('should move a default start that passed while the page stayed open', async () => {
       const view = await renderDialog(undefined, false)
-      vi.setSystemTime(new Date('2019-11-22T17:30:00'))
+      vi.setSystemTime(berlin('2019-11-22T17:30:00'))
 
       await view.rerender({ modelValue: true })
 

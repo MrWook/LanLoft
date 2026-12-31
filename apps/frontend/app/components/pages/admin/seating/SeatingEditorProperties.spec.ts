@@ -109,6 +109,23 @@ describe('SeatingEditorProperties', () => {
     expect(lastChange(view)).toEqual([rotateElement(plan, 'e1')])
   })
 
+  it('should not turn an element that would no longer fit the hall', async () => {
+    // Turned, the stage of 1200 cm would reach past the back wall of a hall 1100 cm deep.
+    const view = renderComponent(SeatingEditorProperties, {
+      props: {
+        plan: { ...plan, depthCm: 1100, elements: [plan.elements[1]] },
+        selectedKeys: ['e2'],
+      },
+    })
+
+    expect(button('rotate')).toBeDisabled()
+    expect(screen.getByTestId('seating-rotate-too-big')).toHaveTextContent(
+      'pages.seatingEditor.properties.rotateTooBig',
+    )
+    await userEvent.click(button('rotate'), { pointerEventsCheck: 0 })
+    expect(view.emitted('change')).toBeUndefined()
+  })
+
   it('should set the chairs of a side', async () => {
     const view = renderProperties(['e1'])
     expect(field('sides.bottom')).toHaveValue(2)

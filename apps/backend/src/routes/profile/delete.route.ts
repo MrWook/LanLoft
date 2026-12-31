@@ -114,6 +114,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: ROUTE_NAME,
         })
       }
+      // the refund of an open order paid from the balance would belong to nobody
+      if (result === 'hasChargedOrder') {
+        throw fastify.customErrors.accountHasChargedOrder({
+          origin: ROUTE_NAME,
+        })
+      }
       // the post would go while the borrower still holds the item
       if (result === 'hasLentPost') {
         throw fastify.customErrors.accountHasLentPost({ origin: ROUTE_NAME })

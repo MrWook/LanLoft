@@ -226,6 +226,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       everyHours: 24,
       until: null,
       sendAt: new Date(sendAt),
+      anchorAt: new Date('2026-12-01T19:30:00.000Z'),
     })
     vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
     const find = vi
@@ -262,7 +263,12 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       message: 'Doors open',
       takeoverSeconds: null,
       targets: [],
-      repeat: { everyHours: 24, until: null, sendAt: new Date(sendAt) },
+      repeat: {
+        everyHours: 24,
+        until: null,
+        sendAt: new Date(sendAt),
+        anchorAt: new Date('2026-12-01T19:30:00.000Z'),
+      },
     })
     vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
     // the first send moved the entry to its next time
@@ -296,6 +302,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
         everyHours: 24,
         until: null,
         sendAt: new Date('2026-12-01T19:30:00.000Z'),
+        anchorAt: new Date('2026-12-01T19:30:00.000Z'),
       },
     })
     const announce = mockSend(7)
@@ -332,6 +339,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       everyHours: 24,
       until: null,
       sendAt: new Date('2026-12-01T19:30:00.000Z'),
+      anchorAt: new Date('2026-12-01T19:30:00.000Z'),
     }
     vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
     vi.spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')

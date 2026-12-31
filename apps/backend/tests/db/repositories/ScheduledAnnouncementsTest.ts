@@ -14,6 +14,13 @@ class ScheduledAnnouncementsTestRepository extends ScheduledAnnouncementsReposit
       createdBy: null,
       ...overwriteEntry,
     }
+    // A repeating entry gets its time as the anchor, as the routes store it, unless the spec sets one.
+    if (
+      values.repeatAnchorAt === undefined &&
+      typeof values.repeatEveryHours === 'number'
+    ) {
+      values.repeatAnchorAt = values.sendAt
+    }
     const result = await this.db
       .insert(scheduledAnnouncementsTable)
       .values(values)

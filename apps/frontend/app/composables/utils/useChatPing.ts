@@ -58,18 +58,19 @@ export default function useChatPing(): {
   const { presenceOf } = usePresence()
   const preferences = useChatPingPreferences()
 
-  // Without the preferences nothing is muted, so a user who can't read them hears every message.
+  // Without the preferences nothing is muted, so a user who can't read them hears every message. The state may still
+  // hold the preferences of whoever used the tab before, so a missing permission or a failed load clears it rather
+  // than letting that mute and those quiet hours decide for this user.
   const loadPreferences = async (): Promise<void> => {
     if (!checkPermissionByRouteName('profileNotificationsDetail')) {
+      preferences.value = null
       return
     }
     const payload = await useApiCall<NotificationPreferencesPayload>(
       '/profile/notifications',
       {},
     )
-    if (payload) {
-      preferences.value = payload
-    }
+    preferences.value = payload ?? null
   }
 
   const isQuietNow = () => {

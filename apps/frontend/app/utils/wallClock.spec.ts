@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { eachPartyDay, fromWallClock, toWallClock } from './wallClock'
+import {
+  eachPartyDay,
+  fromDateTimeField,
+  fromWallClock,
+  toDateTimeField,
+  toWallClock,
+} from './wallClock'
 
 describe('wallClock', () => {
   describe('toWallClock', () => {
@@ -86,5 +92,28 @@ describe('wallClock', () => {
         ),
       ).toEqual([])
     })
+  })
+
+  describe('datetime fields', () => {
+    it('should fill a field with the wall clock of the zone', () => {
+      expect(
+        toDateTimeField(new Date('2026-11-22T14:00:00.000Z'), 'Europe/Berlin'),
+      ).toBe('2026-11-22T15:00')
+    })
+
+    it('should read a field in the zone, whatever zone the device is set to', () => {
+      expect(
+        fromDateTimeField('2026-11-22T15:00', 'Europe/Berlin').toISOString(),
+      ).toBe('2026-11-22T14:00:00.000Z')
+    })
+
+    it.each(['', '2026-11-22', 'tomorrow'])(
+      'should give an invalid date for %j',
+      (value) => {
+        expect(
+          Number.isNaN(fromDateTimeField(value, 'Europe/Berlin').getTime()),
+        ).toBe(true)
+      },
+    )
   })
 })

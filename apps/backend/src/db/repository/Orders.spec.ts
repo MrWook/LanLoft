@@ -2784,6 +2784,55 @@ describe('OrdersRepository', () => {
       },
     )
   })
+
+  describe('removing the user of an order', () => {
+    // The balance order with the 400 left paid out, so the balance check alone would let the user go
+    const placeSpentBalanceOrder = async () => {
+      const placed = await placeBalanceOrder()
+      await balances.seedTransaction(
+        placed.user.id,
+        -400,
+        BalanceTransactionKind.PAYOUT,
+      )
+      return placed
+    }
+
+    // The transactions stay without the user, so afterEach deletes them by id
+    const removeUser = async (id: number) => {
+      const transactions = await balances.findTransactionsOf(id)
+      const result = await usersRepository.remove(id)
+      if (result === 'removed') {
+        transactionIds.push(
+          ...transactions.map((transaction) => transaction.id),
+        )
+      }
+      return result
+    }
+
+    it.each([OrderStatus.ORDERED, OrderStatus.READY])(
+      'should keep a user whose %s order is paid from the balance',
+      async (status) => {
+        const { id, user } = await placeSpentBalanceOrder()
+        await updateOrder(id, { status })
+
+        expect(await removeUser(user.id)).toBe('hasChargedOrder')
+        expect(await usersRepository.findById(user.id)).not.toBeNull()
+      },
+    )
+
+    it('should remove a user whose balance order is done', async () => {
+      const { id, user } = await placeSpentBalanceOrder()
+      await updateOrder(id, { status: OrderStatus.DONE })
+
+      expect(await removeUser(user.id)).toBe('removed')
+    })
+
+    it('should remove a user whose open order is paid in cash', async () => {
+      const { user } = await placeOpenOrder()
+
+      expect(await removeUser(user.id)).toBe('removed')
+    })
+  })
 })
 
 describe('BalanceRepository', () => {

@@ -34,6 +34,7 @@ import auditLogTable from '~/src/db/schema/auditLog'
 import feedbackTable from '~/src/db/schema/independent/feedback'
 import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
 import foodRunParticipantsTable from '~/src/db/schema/foodRuns/foodRunParticipants'
+import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
 import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
 import { randomUUID } from 'node:crypto'
 import { PermissionGroupsTable } from '~/src/db/schema/permissionGroups'
@@ -863,8 +864,8 @@ describe('UsersRepository', () => {
         { paidAt: new Date('2026-11-20T19:00:00.000Z') },
       ],
       [
-        'a share booked from the balance',
-        FoodRunStatus.ORDERED,
+        'a share of a delivered run booked from the balance',
+        FoodRunStatus.DELIVERED,
         { payment: FoodRunPayment.BALANCE, chargedAmount: 800 },
       ],
       ['a canceled run', FoodRunStatus.CANCELED, {}],
@@ -879,6 +880,80 @@ describe('UsersRepository', () => {
 
       expect(await usersRepository.remove(user.id)).toBe('removed')
 
+      await deleteRun(runId)
+      await usersRepository.deleteEntry(host.id)
+    })
+
+    // The run's booking and a payout that leave the balance at 0, as the balance check would refuse anything else
+    const seedBookings = async (
+      userId: number,
+      foodRunId: number,
+      amount: number,
+    ) => {
+      await drizzleSetup.db
+        .insert(balanceTransactionsTable)
+        .values([
+          {
+            userId,
+            amount,
+            kind:
+              amount < 0
+                ? BalanceTransactionKind.FOOD_RUN_PAYMENT
+                : BalanceTransactionKind.FOOD_RUN_CREDIT,
+            foodRunId,
+            createdAt: new Date(),
+          },
+          {
+            userId,
+            amount: -amount,
+            kind:
+              amount < 0
+                ? BalanceTransactionKind.TOP_UP
+                : BalanceTransactionKind.PAYOUT,
+            createdAt: new Date(),
+          },
+        ])
+        .execute()
+    }
+
+    const deleteBookings = async (foodRunId: number, userId: number) => {
+      await drizzleSetup.db
+        .delete(balanceTransactionsTable)
+        .where(eq(balanceTransactionsTable.foodRunId, foodRunId))
+        .execute()
+      await balanceRepository.deleteTransactionsOf([userId])
+    }
+
+    it('should keep a participant charged for an ordered run, whose refund a cancel would lose', async () => {
+      const host = await seedUser()
+      const user = await seedUser()
+      const runId = await seedRun(FoodRunStatus.ORDERED, host.id, {
+        userId: user.id,
+        payment: FoodRunPayment.BALANCE,
+        chargedAmount: 800,
+      })
+      await seedBookings(user.id, runId, -800)
+
+      expect(await usersRepository.remove(user.id)).toBe('hasFoodRunShare')
+      expect(await usersRepository.findById(user.id)).not.toBeNull()
+
+      await deleteBookings(runId, user.id)
+      await deleteRun(runId)
+      await usersRepository.deleteEntry(user.id)
+      await usersRepository.deleteEntry(host.id)
+    })
+
+    it('should keep the host of an ordered run, whose credit a cancel would take back', async () => {
+      const host = await seedUser()
+      const runId = await seedRun(FoodRunStatus.ORDERED, host.id, {
+        userId: host.id,
+        payment: FoodRunPayment.CASH,
+      })
+      await seedBookings(host.id, runId, 800)
+
+      expect(await usersRepository.remove(host.id)).toBe('hasFoodRunShare')
+
+      await deleteBookings(runId, host.id)
       await deleteRun(runId)
       await usersRepository.deleteEntry(host.id)
     })

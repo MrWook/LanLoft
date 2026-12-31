@@ -21,6 +21,7 @@ export interface ScheduledAnnouncementClaim {
     everyHours: number
     until: Date | null
     sendAt: Date
+    anchorAt: Date
     nextSendAt: Date | null
   }
   dueBy?: Date
@@ -42,6 +43,7 @@ export default async function lockUnchangedScheduledAnnouncement(
       sendAt: scheduledAnnouncementsTable.sendAt,
       repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
       repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+      repeatAnchorAt: scheduledAnnouncementsTable.repeatAnchorAt,
     })
     .from(scheduledAnnouncementsTable)
     .where(
@@ -61,9 +63,11 @@ export default async function lockUnchangedScheduledAnnouncement(
     stored.repeatEveryHours !== (claim.repeat?.everyHours ?? null) ||
     (stored.repeatUntil?.getTime() ?? null) !==
       (claim.repeat?.until?.getTime() ?? null) ||
-    // the next time derives from `sendAt`, so a time edited meanwhile makes it stale
+    // the next time derives from `sendAt` and the anchor, so a time edited meanwhile makes it stale
     (claim.repeat !== undefined &&
-      stored.sendAt.getTime() !== claim.repeat.sendAt.getTime())
+      (stored.sendAt.getTime() !== claim.repeat.sendAt.getTime() ||
+        (stored.repeatAnchorAt ?? stored.sendAt).getTime() !==
+          claim.repeat.anchorAt.getTime()))
   ) {
     return false
   }

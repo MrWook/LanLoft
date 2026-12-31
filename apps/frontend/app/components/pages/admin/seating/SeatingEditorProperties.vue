@@ -59,12 +59,20 @@
           <VBtn
             block
             variant="tonal"
-            class="mb-4"
+            :class="canRotate ? 'mb-4' : 'mb-1'"
             :prepend-icon="mdiRotateRight"
+            :disabled="!canRotate"
             @click="onRotate"
           >
             {{ $t('pages.seatingEditor.properties.rotate') }}
           </VBtn>
+          <p
+            v-if="!canRotate"
+            class="text-caption text-medium-emphasis mb-4"
+            data-testid="seating-rotate-too-big"
+          >
+            {{ $t('pages.seatingEditor.properties.rotateTooBig') }}
+          </p>
 
           <template v-if="element.kind === SeatingElementKind.TABLE">
             <h3 class="text-subtitle-2 mb-2">
@@ -142,6 +150,7 @@ import {
 } from '@repo/shared/src/api/general/seating/seatingTypes'
 import type { DraftPlan, DraftSeat } from '~/utils/seating/draft'
 import {
+  canRotateElement,
   duplicateElements,
   isSeatLabelTaken,
   removeElements,
@@ -299,8 +308,11 @@ const onSize = () => {
   )
 }
 
+const canRotate = computed(() =>
+  element.value ? canRotateElement(props.plan, element.value.key) : false,
+)
 const onRotate = () => {
-  if (element.value) {
+  if (element.value && canRotate.value) {
     $emit('change', rotateElement(props.plan, element.value.key))
   }
 }

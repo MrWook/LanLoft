@@ -185,9 +185,29 @@ const turnSeat = (
   }
 }
 
+// The server refuses a plan with an element outside the hall
+export const isElementInHall = (plan: Size, element: Box): boolean =>
+  element.x >= 0 &&
+  element.y >= 0 &&
+  element.x + element.widthCm <= plan.widthCm &&
+  element.y + element.depthCm <= plan.depthCm
+
+// A turn swaps width and depth, which clampInto can only move back into the hall when the turned size fits it
+const fitsTurned = (plan: Size, element: Size) =>
+  element.depthCm <= plan.widthCm && element.widthCm <= plan.depthCm
+
+export const canRotateElement = (plan: DraftPlan, key: string): boolean => {
+  const element = plan.elements.find((entry) => entry.key === key)
+  return element !== undefined && fitsTurned(plan, element)
+}
+
 // Turns an element 90° clockwise about its center: width and depth swap, the seats move to the next side and keep
-// their id, key, label and occupant
+// their id, key, label and occupant. An element whose turned size doesn't fit the hall stays as it is, as a hall that
+// would cut off an element keeps its size.
 export function rotateElement(plan: DraftPlan, key: string): DraftPlan {
+  if (!canRotateElement(plan, key)) {
+    return plan
+  }
   return mapElement(plan, key, (element) => {
     const centerX = element.x + element.widthCm / 2
     const centerY = element.y + element.depthCm / 2
@@ -347,11 +367,7 @@ export function isSeatLabelTaken(
 
 // The new size of the hall, null when an element wouldn't fit in it
 export function resizeHall(plan: DraftPlan, size: Size): DraftPlan | null {
-  const fits = plan.elements.every(
-    (element) =>
-      element.x + element.widthCm <= size.widthCm &&
-      element.y + element.depthCm <= size.depthCm,
-  )
+  const fits = plan.elements.every((element) => isElementInHall(size, element))
   return fits ? { ...plan, ...size } : null
 }
 

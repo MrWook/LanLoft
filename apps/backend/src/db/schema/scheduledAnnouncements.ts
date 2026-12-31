@@ -24,6 +24,9 @@ export const scheduledAnnouncementsTable = mysqlTable(
     repeatEveryHours: int('repeatEveryHours'),
     // the last time a repeat may go out, the end of the party when null
     repeatUntil: datetime('repeatUntil', { mode: 'date' }),
+    // the time the orga set for a repeating entry, whose wall clock a daily repeat keeps: `sendAt` moves with every
+    // send, and one that fell into the hour a change to summer time skips is an hour later; null for one sent once
+    repeatAnchorAt: datetime('repeatAnchorAt', { mode: 'date' }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
     // the entry outlives the user who scheduled it
     createdBy: int('createdBy').references(() => usersTable.id, {

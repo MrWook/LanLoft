@@ -519,7 +519,13 @@ describe('AnnouncementsRepository', () => {
         sendAt: Date = FIRST,
       ): ScheduledAnnouncementClaim =>
         claimOf(id, {
-          repeat: { everyHours: 6, until: null, sendAt, nextSendAt },
+          repeat: {
+            everyHours: 6,
+            until: null,
+            sendAt,
+            anchorAt: FIRST,
+            nextSendAt,
+          },
         })
 
       const seedRepeating = async () =>
@@ -556,6 +562,7 @@ describe('AnnouncementsRepository', () => {
               everyHours: 24,
               until: null,
               sendAt: FIRST,
+              anchorAt: FIRST,
               nextSendAt: nextDay,
             },
           }),
@@ -687,6 +694,7 @@ describe('AnnouncementsRepository', () => {
               everyHours: 12,
               until: null,
               sendAt: FIRST,
+              anchorAt: FIRST,
               nextSendAt: NEXT,
             },
           }),

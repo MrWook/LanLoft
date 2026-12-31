@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import { OPEN_ORDER_STATUSES } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
@@ -23,6 +24,8 @@ import helpDeskTicketsTable from '../schema/helpDeskTickets'
 import foodRunsTable from '../schema/foodRuns/foodRuns'
 import foodRunParticipantsTable from '../schema/foodRuns/foodRunParticipants'
 import boardPostsTable from '../schema/boardPosts'
+import ordersTable from '../schema/orders/orders'
+import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import type { Executor } from './chat/ChatConversations'
 import BalanceRepository from './Balance'
 import TournamentTeamsRepository, {
@@ -37,6 +40,7 @@ export type UserRemoveResult =
   | 'superUser'
   | 'hasBalance'
   | 'hasFoodRunShare'
+  | 'hasChargedOrder'
   | 'hasLentPost'
 
 // What the audit log and the feedback of a deleted user show instead of their name
@@ -494,6 +498,47 @@ class UsersRepository {
           .execute()
         if (foodRunShares.length) {
           return 'hasFoodRunShare'
+        }
+        // A cancel of an ordered run refunds every net the run booked, but a row without its user gets nothing: the
+        // charge of a removed participant would be lost, the credit of a removed host never taken back. A delivered run
+        // can't be canceled any more, so its bookings stay as they are.
+        const { userId, foodRunId, orderId, amount } = balanceTransactionsTable
+        const foodRunNets = await transaction
+          .select({ foodRunId })
+          .from(balanceTransactionsTable)
+          .innerJoin(foodRunsTable, eq(foodRunsTable.id, foodRunId))
+          .where(
+            and(
+              eq(userId, id),
+              eq(foodRunsTable.status, FoodRunStatus.ORDERED),
+            ),
+          )
+          .groupBy(foodRunId)
+          .having(sql`sum(${amount}) <> 0`)
+          .limit(1)
+          .execute()
+        if (foodRunNets.length) {
+          return 'hasFoodRunShare'
+        }
+        // Likewise the cancel, a rejection or the delete of an open order refunds its charge only to a user who is
+        // still there, so the payment would stay in the ledger without its refund. Every charge locks the user's row
+        // first, so none can slip in after this check.
+        const chargedOrders = await transaction
+          .select({ id: ordersTable.id })
+          .from(ordersTable)
+          .innerJoin(balanceTransactionsTable, eq(orderId, ordersTable.id))
+          .where(
+            and(
+              eq(ordersTable.userId, id),
+              inArray(ordersTable.status, OPEN_ORDER_STATUSES),
+            ),
+          )
+          .groupBy(ordersTable.id)
+          .having(sql`sum(${amount}) < 0`)
+          .limit(1)
+          .execute()
+        if (chargedOrders.length) {
+          return 'hasChargedOrder'
         }
         // The posts cascade with the user as well, so a lent one would vanish while the borrower still holds the item.
         // All of them are locked, since read committed would skip a row that a lend is just updating.

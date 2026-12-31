@@ -112,9 +112,11 @@ export enum ErrorCodes {
   orderPaidByBalance = 'orderPaidByBalance',
   userHasBalance = 'userHasBalance',
   userHasFoodRunShare = 'userHasFoodRunShare',
+  userHasChargedOrder = 'userHasChargedOrder',
   userHasLentPost = 'userHasLentPost',
   accountHasBalance = 'accountHasBalance',
   accountHasFoodRunShare = 'accountHasFoodRunShare',
+  accountHasChargedOrder = 'accountHasChargedOrder',
   accountHasLentPost = 'accountHasLentPost',
   tooManyRequests = 'tooManyRequests',
   usernameTaken = 'usernameTaken',
@@ -569,7 +571,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.userHasFoodRunShare]: {
     message:
-      'The user still takes part in an open food run or owes a cash share',
+      "The user still takes part in a food run that isn't delivered yet or owes a cash share",
+  },
+  [ErrorCodes.userHasChargedOrder]: {
+    message:
+      'An open order of the user is paid from the balance. Hand it out or cancel it first.',
   },
   [ErrorCodes.userHasLentPost]: {
     message: 'A board post of the user is still lent out',
@@ -579,7 +585,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.accountHasFoodRunShare]: {
     message:
-      'You still take part in an open food run or owe a cash share. Settle it with the host first.',
+      "You still take part in a food run that isn't delivered yet or owe a cash share. Settle it with the host first.",
+  },
+  [ErrorCodes.accountHasChargedOrder]: {
+    message:
+      'An open order of yours is paid from the balance. Pick it up or cancel it first.',
   },
   [ErrorCodes.accountHasLentPost]: {
     message:

@@ -123,6 +123,7 @@ describe('AnnouncementScheduler', () => {
   it('should hand the repeat of a due entry on to the send', async () => {
     const repeat = {
       sendAt: new Date('2026-11-20T11:59:00Z'),
+      anchorAt: new Date('2026-11-20T11:59:00Z'),
       everyHours: 6,
       until: null,
     }

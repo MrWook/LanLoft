@@ -9,13 +9,16 @@ import settingsAndPermissions from './settingsAndPermissions.client'
 
 vi.mock('~/composables/useSettings', () => ({ default: vi.fn() }))
 vi.mock('~/composables/usePermissions', () => ({ default: vi.fn() }))
-vi.mock('~/composables/useUser', () => ({ default: vi.fn() }))
+vi.mock('~/composables/useUser', () => ({
+  default: vi.fn(),
+  PROFILE_PATH: '/profile',
+}))
 
 describe('settingsAndPermissions plugin', () => {
   const getSettings = vi.fn()
   const checkUser = vi.fn()
   const checkIfRouteIsAllowed = vi.fn(() => true)
-  const user = ref({ isLoggedIn: true })
+  const user = ref({ isLoggedIn: true, mustChangePassword: false })
   const listeners = new Map<LiveUpdateTopic, () => void>()
   const nuxtApp = {
     $i18n: { t: (key: string) => key },
@@ -31,6 +34,7 @@ describe('settingsAndPermissions plugin', () => {
     vi.clearAllMocks()
     listeners.clear()
     user.value.isLoggedIn = true
+    user.value.mustChangePassword = false
     vi.mocked(useSettings).mockReturnValue({
       getSettings,
     } as unknown as ReturnType<typeof useSettings>)
@@ -117,5 +121,28 @@ describe('settingsAndPermissions plugin', () => {
     finish()
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledWith('/')
+  })
+
+  it('should send the user to the profile once an admin requires a new password', async () => {
+    checkUser.mockImplementation(() => {
+      user.value.mustChangePassword = true
+      return Promise.resolve(true)
+    })
+
+    listeners.get(LiveUpdateTopic.PERMISSIONS)!()
+    await flushPromises()
+
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/profile')
+    expect(useToast().active.value).toBe(false)
+  })
+
+  it('should keep the user on the profile when a new password is required', async () => {
+    user.value.mustChangePassword = true
+    useRoute().path = '/profile'
+
+    listeners.get(LiveUpdateTopic.PERMISSIONS)!()
+    await flushPromises()
+
+    expect(navigateTo).not.toHaveBeenCalled()
   })
 })

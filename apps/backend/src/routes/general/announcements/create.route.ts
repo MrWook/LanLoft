@@ -102,6 +102,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               : {
                   repeatEveryHours: repeat.repeatEveryHours,
                   repeatUntil: repeat.repeatUntil ?? undefined,
+                  // the wall clock a daily repeat keeps, as `sendAt` moves with every send
+                  repeatAnchorAt: sendTime,
                 }),
             createdAt: now,
             createdBy: user.userId,

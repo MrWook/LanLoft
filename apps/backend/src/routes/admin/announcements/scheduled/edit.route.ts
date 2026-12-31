@@ -84,6 +84,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           takeoverSeconds: takeoverSeconds ?? null,
           repeatEveryHours: repeat?.repeatEveryHours ?? null,
           repeatUntil: repeat?.repeatUntil ?? null,
+          // the time set now is the new anchor of the repeats, also of a repeat that had drifted an hour
+          repeatAnchorAt: repeat ? sendTime : null,
         },
         targetList,
       )

@@ -15,9 +15,11 @@ vi.mock('~/composables/pages/general/usePolls', () => ({
   default: () => ({ apiCreate, apiUpdate }),
 }))
 
-// Local times, so the expectations work in every timezone
-const now = new Date('2019-11-22T14:00:00')
-const isoDate = (localDateTime: string) => new Date(localDateTime).toISOString()
+// Wall clocks of the party's zone, Europe/Berlin (UTC+1 in November), which the expiry field shows and reads whatever
+// zone the machine running the spec is set to (try `TZ=America/New_York`)
+const berlin = (wallClock: string) => new Date(`${wallClock}+01:00`)
+const now = berlin('2019-11-22T14:00:00')
+const isoDate = (wallClock: string) => berlin(wallClock).toISOString()
 
 const poll: PollEntry = {
   id: 4,
@@ -88,7 +90,7 @@ describe('DialogPoll', () => {
       const view = renderComponent(DialogPoll, {
         props: { modelValue: false },
       })
-      vi.setSystemTime(new Date('2019-11-22T17:30:00'))
+      vi.setSystemTime(berlin('2019-11-22T17:30:00'))
 
       await view.rerender({ modelValue: true })
 

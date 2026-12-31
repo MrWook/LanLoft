@@ -104,6 +104,37 @@ describe('useUser', () => {
       expect(getReconnectSpy()).toHaveBeenCalledOnce()
     })
 
+    it('should load the data of the open page again for the new session', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: false,
+        isSuper: false,
+        permissions,
+      })
+
+      await useUser().login({ username: 'admin', password: 'secret' })
+
+      expect(refreshNuxtData).toHaveBeenCalledOnce()
+    })
+
+    // every route but the password change refuses such a session, and the dialog sends it to the profile
+    it('should not load the page again for a session that must change the password', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: true,
+        isSuper: false,
+        permissions,
+      })
+
+      await useUser().login({ username: 'admin', password: 'secret' })
+
+      expect(refreshNuxtData).not.toHaveBeenCalled()
+    })
+
     it('should keep the socket when the login failed', async () => {
       vi.mocked(useApiCall).mockResolvedValue(null)
 
@@ -258,6 +289,7 @@ describe('useUser', () => {
 
       expect(await register(body, true)).toBe(UserStatus.REGISTERED)
       expect(user.value).toEqual(loggedOutUser)
+      expect(refreshNuxtData).not.toHaveBeenCalled()
     })
 
     it('should log in an active account with the session it got', async () => {
@@ -276,6 +308,7 @@ describe('useUser', () => {
 
       expect(await register(body, false)).toBe(UserStatus.ACTIVE)
       expect(user.value).toEqual(loggedInUser)
+      expect(refreshNuxtData).toHaveBeenCalledOnce()
     })
 
     it('should open the socket again only for an account that is logged in', async () => {
@@ -368,6 +401,17 @@ describe('useUser', () => {
       expect(useState('gameFollows').value).toEqual([])
       expect(useState('gameFollowsLoadFailed').value).toBe(false)
       expect(useState('gameFollowsCatalog').value).toEqual([])
+    })
+
+    it('should forget the chat ping preferences of the user who logged out', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+      useState('chatPingPreferences').value = { mutedAreas: ['chat'] }
+
+      await logout()
+
+      expect(useState('chatPingPreferences').value).toBeNull()
     })
 
     it('should open the live-updates socket again, so it no longer carries the session', async () => {
@@ -511,6 +555,31 @@ describe('useUser', () => {
 
       expect(checkIfRouteIsAllowed).toHaveBeenCalledWith('/gaming/timetable')
       expect(navigateTo).not.toHaveBeenCalled()
+    })
+
+    // the start page's own team or the download counts of an editor would stay for the next one on the browser
+    it('should load the data of a page that stays open again as the guest', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      useRoute().path = '/general/downloads'
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+
+      await logout()
+
+      expect(refreshNuxtData).toHaveBeenCalledOnce()
+    })
+
+    it('should not load the data of a page it leaves', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      useRoute().path = '/admin/users'
+      checkIfRouteIsAllowed.mockReturnValueOnce(false)
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+
+      await logout()
+
+      expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/')
+      expect(refreshNuxtData).not.toHaveBeenCalled()
     })
 
     // the session may already be gone, e.g. logged out in another tab, a cookie that survived comes back with checkUser

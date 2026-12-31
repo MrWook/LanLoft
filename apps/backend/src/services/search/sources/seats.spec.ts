@@ -80,6 +80,34 @@ describe('seatSource', () => {
     ])
   })
 
+  it('should find the seat of an occupant by the nickname and name them by it', async () => {
+    const word = uniqueWord()
+    const plan = await seating.seedPlan({ isActive: true })
+    planIds.push(plan.id)
+    const { seatIds } = await seating.seedTable(plan.id, {
+      seats: [{ side: SeatingSide.LEFT, position: 1, label: 'Z8' }],
+    })
+    const user = await users.seedEntry({
+      permissionGroupId: groupId,
+      username: `plain-${uniqueWord()}`,
+      nickname: `Krümel-${word}`,
+    })
+    userIds.push(user.id)
+    await seating.seatUser(seatIds[0], user.id)
+
+    const hits = await seatSource.find(drizzleSetup.db, toQuery(word))
+
+    expect(hits).toEqual([
+      {
+        kind: 'seat',
+        id: String(seatIds[0]),
+        title: 'Z8',
+        excerpt: `Krümel-${word}`,
+        path: `/general/seating?seat=${seatIds[0]}`,
+      },
+    ])
+  })
+
   it('should not find a seat of a plan that is not active', async () => {
     const word = uniqueWord()
     const plan = await seating.seedPlan({ isActive: false })

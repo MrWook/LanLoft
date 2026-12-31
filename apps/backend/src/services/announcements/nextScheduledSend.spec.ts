@@ -12,6 +12,7 @@ const now = new Date('2026-11-27T10:00:30.000Z')
 
 const entry = (until: Date | null): RepeatingEntry => ({
   sendAt: new Date('2026-11-27T10:00:00.000Z'),
+  anchorAt: new Date('2026-11-27T10:00:00.000Z'),
   everyHours: 3,
   until,
 })
@@ -69,5 +70,38 @@ describe('nextScheduledSend', () => {
 
     expect(early).toBeNull()
     expect(late).not.toBeNull()
+  })
+
+  it('keeps the wall clock of the anchor after a daily repeat moved past the skipped hour', () => {
+    // Set for 02:30 in Berlin, which 2026-03-29 skips: that send ran at 03:30, the next ones return to 02:30
+    const berlin: PartySchedule = {
+      partyEnd: new Date('2026-04-05T00:00:00.000Z'),
+      timeZone: 'Europe/Berlin',
+    }
+    const afterGap: RepeatingEntry = {
+      sendAt: new Date('2026-03-29T01:30:00.000Z'),
+      anchorAt: new Date('2026-03-28T01:30:00.000Z'),
+      everyHours: 24,
+      until: null,
+    }
+
+    const next = nextScheduledSend(
+      afterGap,
+      berlin,
+      new Date('2026-03-29T01:30:30.000Z'),
+    )
+
+    expect(next?.toISOString()).toBe('2026-03-30T00:30:00.000Z')
+  })
+
+  it('never moves a repeat back to or before the send it follows', () => {
+    // A send that ran early, while the entry still points at its own time, moves past it and not onto it
+    const next = nextScheduledSend(
+      { ...entry(null), anchorAt: new Date('2026-11-27T07:00:00.000Z') },
+      schedule,
+      new Date('2026-11-27T09:59:00.000Z'),
+    )
+
+    expect(next?.toISOString()).toBe('2026-11-27T13:00:00.000Z')
   })
 })

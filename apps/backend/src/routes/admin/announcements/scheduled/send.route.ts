@@ -29,6 +29,7 @@ const isMovedByScheduler = (
     before.takeoverSeconds === after.takeoverSeconds &&
     JSON.stringify(before.targets) === JSON.stringify(after.targets) &&
     before.repeat.everyHours === after.repeat.everyHours &&
+    isSameTime(before.repeat.anchorAt, after.repeat.anchorAt) &&
     isSameTime(before.repeat.until, after.repeat.until)
   )
 }

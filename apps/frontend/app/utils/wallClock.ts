@@ -31,3 +31,17 @@ export const eachPartyDay = (start: Date, end: Date): string[] => {
   }
   return days
 }
+
+// The value of a datetime-local field ('2019-11-22T15:00') for an instant, and back. The field knows no zone, and the
+// browser would read it in the device's, so the dialogs read and fill it as a wall clock of the party's zone, which
+// is the zone every page shows. An empty or unreadable value gives an invalid date, like `new Date(value)` would, so a
+// comparison with it fails.
+const DATE_TIME_FIELD_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+
+export const toDateTimeField = (date: Date, timeZone: string): string =>
+  toWallClock(date, timeZone).replace(' ', 'T')
+
+export const fromDateTimeField = (value: string, timeZone: string): Date =>
+  DATE_TIME_FIELD_PATTERN.test(value)
+    ? fromWallClock(value.replace('T', ' '), timeZone)
+    : new Date(Number.NaN)

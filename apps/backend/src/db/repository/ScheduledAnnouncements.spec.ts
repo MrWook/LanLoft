@@ -480,7 +480,13 @@ describe('ScheduledAnnouncementsRepository', () => {
           id,
           message: 'Doors',
           targets: [],
-          repeat: { everyHours: 6, until: null, sendAt, nextSendAt },
+          repeat: {
+            everyHours: 6,
+            until: null,
+            sendAt,
+            anchorAt: sendAt,
+            nextSendAt,
+          },
         }),
       ).resolves.toBe(true)
 
@@ -502,7 +508,13 @@ describe('ScheduledAnnouncementsRepository', () => {
           id,
           message: 'Doors',
           targets: [],
-          repeat: { everyHours: 6, until: null, sendAt, nextSendAt: null },
+          repeat: {
+            everyHours: 6,
+            until: null,
+            sendAt,
+            anchorAt: sendAt,
+            nextSendAt: null,
+          },
         }),
       ).resolves.toBe(true)
 
@@ -522,7 +534,13 @@ describe('ScheduledAnnouncementsRepository', () => {
           id,
           message: 'Doors',
           targets: [],
-          repeat: { everyHours: 6, until: null, sendAt, nextSendAt: null },
+          repeat: {
+            everyHours: 6,
+            until: null,
+            sendAt,
+            anchorAt: sendAt,
+            nextSendAt: null,
+          },
         }),
       ).resolves.toBe(false)
 
@@ -557,6 +575,105 @@ describe('ScheduledAnnouncementsRepository', () => {
         repeatEveryHours: 6,
         repeatUntil,
       })
+    })
+
+    it('should keep the anchor of a repeating entry while its time moves', async () => {
+      const sendAt = new Date('2026-03-29T01:30:00.000Z')
+      const anchorAt = new Date('2026-03-28T01:30:00.000Z')
+      const nextSendAt = new Date('2026-03-30T00:30:00.000Z')
+      const { id } = await repository.seedEntry({
+        message: 'Doors',
+        repeatEveryHours: 24,
+        sendAt,
+        repeatAnchorAt: anchorAt,
+      })
+
+      await expect(
+        repository.settleUnchanged({
+          id,
+          message: 'Doors',
+          targets: [],
+          repeat: { everyHours: 24, until: null, sendAt, anchorAt, nextSendAt },
+        }),
+      ).resolves.toBe(true)
+
+      expect((await repository.findById(id))?.repeat).toMatchObject({
+        sendAt: nextSendAt,
+        anchorAt,
+      })
+    })
+
+    it('should keep an entry whose anchor was edited since', async () => {
+      const sendAt = new Date('2026-03-29T01:30:00.000Z')
+      const { id } = await repository.seedEntry({
+        message: 'Doors',
+        repeatEveryHours: 24,
+        sendAt,
+        repeatAnchorAt: sendAt,
+      })
+
+      await expect(
+        repository.settleUnchanged({
+          id,
+          message: 'Doors',
+          targets: [],
+          repeat: {
+            everyHours: 24,
+            until: null,
+            sendAt,
+            anchorAt: new Date('2026-03-28T01:30:00.000Z'),
+            nextSendAt: null,
+          },
+        }),
+      ).resolves.toBe(false)
+
+      expect(await repository.findById(id)).not.toBeNull()
+    })
+
+    it('should store the time of a repeating entry as its anchor and drop it with the repeat', async () => {
+      const createdBy = await seedUser()
+      const sendAt = new Date('2026-03-28T01:30:00.000Z')
+      const { id } = await repository.create(
+        {
+          message: 'Doors',
+          sendAt,
+          repeatEveryHours: 24,
+          repeatAnchorAt: sendAt,
+          createdAt: new Date('2026-03-27T10:00:00.000Z'),
+          createdBy,
+        },
+        [],
+      )
+      const createdRepeat = (await repository.findById(id))?.repeat
+
+      const later = new Date('2026-03-29T00:30:00.000Z')
+      await repository.update(
+        id,
+        {
+          message: 'Doors',
+          sendAt: later,
+          takeoverSeconds: null,
+          repeatEveryHours: null,
+          repeatUntil: null,
+          repeatAnchorAt: null,
+        },
+        [],
+      )
+      await repository.update(
+        id,
+        {
+          message: 'Doors',
+          sendAt: later,
+          takeoverSeconds: null,
+          repeatEveryHours: 24,
+          repeatUntil: null,
+          repeatAnchorAt: later,
+        },
+        [],
+      )
+
+      expect(createdRepeat?.anchorAt).toEqual(sendAt)
+      expect((await repository.findById(id))?.repeat?.anchorAt).toEqual(later)
     })
 
     it('should keep an entry that is not due by the given time', async () => {

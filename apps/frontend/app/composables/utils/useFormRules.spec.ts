@@ -76,8 +76,9 @@ describe('useFormRules', () => {
   })
 
   describe('ruleMinDate', () => {
-    // local time, like the value of a datetime-local input
-    const minDate = new Date(2026, 9, 14, 12, 0)
+    // 12:00 in the party's zone, Europe/Berlin (UTC+2 in October), which the datetime-local value names whatever zone
+    // the machine running the spec is set to (try `TZ=America/New_York`)
+    const minDate = new Date('2026-10-14T10:00:00.000Z')
 
     it.each(['2026-10-14T12:00', '2026-10-14T12:01', '2027-01-01T00:00'])(
       'should accept %s',

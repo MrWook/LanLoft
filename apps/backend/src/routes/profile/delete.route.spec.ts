@@ -299,6 +299,7 @@ describe('DELETE /profile', () => {
   it.each([
     ['hasBalance', 'accountHasBalance'],
     ['hasFoodRunShare', 'accountHasFoodRunShare'],
+    ['hasChargedOrder', 'accountHasChargedOrder'],
     ['hasLentPost', 'accountHasLentPost'],
   ] as const)(
     'should answer %s with %s and keep the session',

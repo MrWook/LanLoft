@@ -33,12 +33,15 @@
           />
         </VCol>
         <VCol cols="12" sm="6">
-          <!-- the native picker, a poll can end on any day, not only on one of the LAN party -->
+          <!-- the native picker, a poll can end on any day, not only on one of the LAN party; it knows no zone, its
+          value is read as a wall clock of the party's zone -->
           <VTextField
             v-model="model.expires"
             name="expires"
             type="datetime-local"
             :label="$t('pages.poll.dialog.expires')"
+            :hint="$t('form.partyTimeZoneHint', { timeZone })"
+            persistent-hint
             :rules="expiresRules"
             data-testid="poll-dialog-expires"
           />
@@ -128,12 +131,14 @@
 
 <script lang="ts" setup>
 import { mdiClose, mdiPlus } from '@mdi/js'
-import { addHours, format } from 'date-fns'
+import { addHours } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import usePolls from '~/composables/pages/general/usePolls'
+import useTimeZone from '~/composables/useTimeZone'
+import { fromDateTimeField, toDateTimeField } from '~/utils/wallClock'
 import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import {
   POLL_DESCRIPTION_MAX_LENGTH,
@@ -160,7 +165,7 @@ interface PollFormItem {
 interface PollForm {
   title: string
   description: string
-  // the local time of the datetime-local field, e.g. "2019-11-22T15:00"
+  // the wall clock of the datetime-local field in the party's zone, e.g. "2019-11-22T15:00"
   expires: string
   multiSelect: boolean
   items: PollFormItem[]
@@ -178,7 +183,8 @@ const isMultiSelectLocked = computed(() => {
   return (props.data?.voters ?? 0) > 0
 })
 
-const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
+const { timeZone } = useTimeZone()
+const toLocalDateTime = (date: Date) => toDateTimeField(date, timeZone.value)
 
 let nextKey = 0
 const createItem = (name = '', id?: number): PollFormItem => {
@@ -233,7 +239,7 @@ const removedVotedNames = computed(() => {
 const toBody = () => ({
   title: model.value.title.trim(),
   description: model.value.description.trim(),
-  expires: new Date(model.value.expires).toISOString(),
+  expires: fromDateTimeField(model.value.expires, timeZone.value).toISOString(),
   multiSelect: model.value.multiSelect,
 })
 

@@ -280,6 +280,7 @@ describe('POST /general/announcements', () => {
       expect.objectContaining({
         repeatEveryHours: 24,
         repeatUntil: new Date('2019-11-24T14:00:00.000Z'),
+        repeatAnchorAt: new Date('2019-11-22T14:00:00.000Z'),
       }),
       [],
     )
