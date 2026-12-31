@@ -29,6 +29,7 @@ const group = (
   partnerId: null,
   ownerId: 5,
   isFeatureOwned: false,
+  ownerFeature: null,
   memberIds: [5, 6],
   unreadCount: 0,
   mentionCount: 0,

@@ -25,6 +25,14 @@ export const extractMentionIds = (body: string): number[] => {
   return [...new Set(ids)]
 }
 
+// The features whose teams and searches own a chat group, named in chatConversations.ownerFeature
+export const ChatOwnerFeature = {
+  TOURNAMENT_TEAM: 'tournamentTeam',
+  GAME_SEARCH: 'gameSearch',
+} as const
+export type ChatOwnerFeature =
+  (typeof ChatOwnerFeature)[keyof typeof ChatOwnerFeature]
+
 export enum ChatConversationKind {
   ROOM = 'room',
   GROUP = 'group',
@@ -75,6 +83,8 @@ export const chatConversationTypebox = Type.Object({
   ownerId: Type.Union([Type.Number(), Type.Null()]),
   // a chat room that a feature owns (e.g. a tournament) can't be renamed or removed by hand
   isFeatureOwned: Type.Boolean(),
+  // the feature that owns the conversation, for the page to tell a team's or a search's chat group apart
+  ownerFeature: Type.Union([Type.String(), Type.Null()]),
   memberIds: Type.Array(Type.Number()),
   // capped at CHAT_UNREAD_CAP + 1 by the backend
   unreadCount: Type.Number(),

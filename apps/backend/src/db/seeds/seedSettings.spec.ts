@@ -28,6 +28,10 @@ describe('seedSettings', () => {
     expect(await seededSettings()).toMatchObject({ screenQrCorner: 'false' })
   })
 
+  it('should seed the chat groups of teams and game searches as off', async () => {
+    expect(await seededSettings()).toMatchObject({ chatFeatureGroups: 'false' })
+  })
+
   it('should seed simulationAvailable as false', async () => {
     expect(await seededSettings()).toMatchObject({
       simulationAvailable: 'false',

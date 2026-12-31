@@ -159,6 +159,7 @@ class ChatConversationsRepository {
         partnerId,
         ownerId: conversation.ownerId,
         isFeatureOwned: conversation.ownerFeature !== null,
+        ownerFeature: conversation.ownerFeature,
         memberIds,
         unreadCount,
         mentionCount,

@@ -26,6 +26,7 @@ const direct = (
   partnerId: 6,
   ownerId: null,
   isFeatureOwned: false,
+  ownerFeature: null,
   memberIds: [5, 6],
   unreadCount: 0,
   mentionCount: 0,

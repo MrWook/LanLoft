@@ -58,6 +58,11 @@ export default async function seedSettings(db: MySql2Database) {
         value: 'false',
       },
       {
+        // whether a team of a tournament and a game search get a chat group of their members
+        name: 'chatFeatureGroups',
+        value: 'false',
+      },
+      {
         // whether the party simulation may run; only the database changes it, no route or page does
         name: 'simulationAvailable',
         value: 'false',

@@ -160,6 +160,7 @@ describe('ChatConversationsRepository', () => {
         partnerId: null,
         ownerId: user,
         isFeatureOwned: false,
+        ownerFeature: null,
         memberIds: [user, other],
       })
     })

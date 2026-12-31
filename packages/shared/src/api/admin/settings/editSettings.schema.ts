@@ -74,6 +74,8 @@ export const editableSettingsTypebox = Type.Object(
     quietHoursEnd: Type.Optional(Type.String({ pattern: QUIET_HOURS_PATTERN })),
     // whether every panel of the big screen shows a small QR code in its corner
     screenQrCorner: Type.Optional(flagTypebox),
+    // whether a team of a tournament and a game search get a chat group of their members
+    chatFeatureGroups: Type.Optional(flagTypebox),
     // the minutes an open help request waits before it reminds the duty, the orga after twice as many; 0 switches the
     // reminders off
     helpDeskReminderMinutes: Type.Optional(
