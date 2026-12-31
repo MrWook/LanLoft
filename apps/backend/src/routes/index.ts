@@ -4,6 +4,7 @@ import routeFeedback from './feedback'
 import routeAuthenticate from './authenticate'
 import routeTypeList from './typeList'
 import routeSettingsList from './settingsList'
+import routeGaming from './gaming'
 
 // Register plugins
 const routesRegister: FastifyPluginAsync = async (fastify) => {
@@ -11,6 +12,7 @@ const routesRegister: FastifyPluginAsync = async (fastify) => {
   await fastify.register(routeAuthenticate)
   await fastify.register(routeTypeList)
   await fastify.register(routeSettingsList)
+  await fastify.register(routeGaming)
 
   fastify.get('/.well-known/server-health', async () => {})
 }
