@@ -439,6 +439,80 @@ describe('useUser', () => {
       expect(forgetNotifications).not.toHaveBeenCalled()
     })
 
+    // the middleware runs on a navigation only, the next person at the PC would see the page of the one who left
+    it('should leave a page a guest may not open for the home page', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      useRoute().path = '/admin/users'
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+      checkIfRouteIsAllowed.mockReturnValueOnce(false)
+
+      await logout()
+
+      expect(checkIfRouteIsAllowed).toHaveBeenCalledWith('/admin/users')
+      expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/')
+    })
+
+    it('should check the page with the permissions of a guest', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      useRoute().path = '/general/chat'
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+      const heldAtTheCheck: unknown[] = []
+      checkIfRouteIsAllowed.mockImplementationOnce(() => {
+        heldAtTheCheck.push(user.value.permissions)
+        return false
+      })
+
+      await logout()
+
+      expect(heldAtTheCheck).toEqual([[]])
+      expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/')
+    })
+
+    it.each([['/profile'], ['/Profile']])(
+      'should leave the profile (%s), which no menu entry guards',
+      async (path) => {
+        vi.mocked(useApiCall).mockResolvedValue(true)
+        useRoute().path = path
+        const { user, logout } = useUser()
+        user.value = { ...loggedInUser }
+
+        await logout()
+
+        expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/')
+      },
+    )
+
+    // the auth middleware logs out an expired session, where Nuxt warns about useRoute and it reads the page's route
+    it('should read the route from the router, not through useRoute', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      useRoute().path = '/admin/users'
+      const useRouteSpy = vi.fn()
+      vi.stubGlobal('useRoute', useRouteSpy)
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+      checkIfRouteIsAllowed.mockReturnValueOnce(false)
+
+      await logout()
+
+      expect(useRouteSpy).not.toHaveBeenCalled()
+      expect(checkIfRouteIsAllowed).toHaveBeenCalledWith('/admin/users')
+      expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/')
+    })
+
+    it('should stay on a page a guest may open', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      useRoute().path = '/gaming/timetable'
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+
+      await logout()
+
+      expect(checkIfRouteIsAllowed).toHaveBeenCalledWith('/gaming/timetable')
+      expect(navigateTo).not.toHaveBeenCalled()
+    })
+
     // the session may already be gone, e.g. logged out in another tab, a cookie that survived comes back with checkUser
     it('should log the user out even when the logout failed', async () => {
       vi.mocked(useApiCall).mockResolvedValue(null)

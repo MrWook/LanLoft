@@ -939,6 +939,64 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(updateMock).not.toHaveBeenCalled()
   })
 
+  it('should check and store a new username trimmed', async () => {
+    const updateMock = mockUser(existingUser)
+    const takenMock = vi
+      .spyOn(UsersRepository.prototype, 'isNameTaken')
+      .mockImplementation(async (name) => name === 'Max')
+    const app = await setupApp()
+
+    const taken = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: ' Max' },
+    })
+    const free = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: ' Moritz ' },
+    })
+
+    expect(takenMock).toHaveBeenNthCalledWith(1, 'Max', 3)
+    expect(taken.statusCode).toBe(400)
+    expect(taken.json<ErrorBody>().code).toBe('usernameTaken')
+    expect(free.statusCode).toBe(200)
+    expect(updateMock).toHaveBeenCalledOnce()
+    expect(updateMock).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ username: 'Moritz' }) as unknown,
+    )
+  })
+
+  it('should not check a username that differs only by surrounding spaces', async () => {
+    mockUser(existingUser)
+    const takenMock = vi.spyOn(UsersRepository.prototype, 'isNameTaken')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: ' user1 ' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(takenMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a blank username', async () => {
+    const updateMock = mockUser(existingUser)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: '  ' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
   it('should answer a group removed meanwhile with not found', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       existingUser,

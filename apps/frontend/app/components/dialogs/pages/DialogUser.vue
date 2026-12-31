@@ -14,7 +14,7 @@
             v-model="model.username"
             name="username"
             :label="$t('pages.users.dialog.username')"
-            :rules="[ruleRequire]"
+            :rules="[ruleFilled]"
             :maxlength="USERNAME_MAX_LENGTH"
           />
         </VCol>
@@ -97,7 +97,7 @@ import {
   USERNAME_MAX_LENGTH,
 } from '@repo/shared/src/api/admin/users/createUser.schema'
 
-const { ruleMinLength, ruleRequire } = useFormRules()
+const { ruleFilled, ruleMinLength, ruleRequire } = useFormRules()
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean

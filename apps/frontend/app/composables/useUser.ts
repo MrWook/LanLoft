@@ -3,6 +3,7 @@ import {
   useHomeLayoutState,
 } from '~/utils/homeLayoutState'
 import useApiCall from '~/composables/utils/useApiCall'
+import usePermissions from '~/composables/usePermissions'
 import useLeaveRouteIfNotAllowed from '~/composables/utils/useLeaveRouteIfNotAllowed'
 import useToast from '~/composables/utils/useToast'
 import {
@@ -35,6 +36,9 @@ import type {
   ChangePasswordBodySchema,
   ChangePasswordPayloadSchema,
 } from '@repo/shared/src/api/profile/changePassword.schema'
+
+// A guest may not open it, though no menu entry guards it
+export const PROFILE_PATH = '/profile'
 
 export interface User {
   username: string | null
@@ -106,11 +110,34 @@ export default () => {
     useNuxtApp().$liveUpdates.reconnect()
   }
 
+  // The route middleware runs on a navigation only, so after a logout the open page would keep the data of the user
+  // who left (their direct messages, an admin's user list) on screen for whoever uses the browser next. A page a guest
+  // may not open goes home; the profile has no menu entry, so it is checked by its path, lower-cased like the menu's.
+  // The server renders the page after its checks, which see the reset user already.
+  const leaveRouteOfUser = (
+    currentRoute: ReturnType<typeof useRouter>['currentRoute'],
+    checkIfRouteIsAllowed: ReturnType<
+      typeof usePermissions
+    >['checkIfRouteIsAllowed'],
+  ) => {
+    if (import.meta.server) {
+      return
+    }
+    const { path } = currentRoute.value
+    if (path.toLowerCase() === PROFILE_PATH || !checkIfRouteIsAllowed(path)) {
+      void navigateTo('/')
+    }
+  }
+
   const logout = async () => {
     const apiConfig = {
       route: '/authenticate/logout',
       method: 'post' as const,
     }
+    // Grabbed before the first await, on the server the Nuxt context is gone after it. The router's route and not
+    // useRoute, which warns when the auth middleware logs out an expired session and would read the page's route there.
+    const { currentRoute } = useRouter()
+    const { checkIfRouteIsAllowed } = usePermissions()
 
     // the push subscription is deleted on the server while the session still exists
     const wasLoggedIn = user.value.isLoggedIn
@@ -129,6 +156,7 @@ export default () => {
     // and a cookie that survived restores it with the next checkUser.
     resetState()
     renewSocket()
+    leaveRouteOfUser(currentRoute, checkIfRouteIsAllowed)
     // The cached pages are rendered for this user, the next one on the browser must not open them offline.
     await forgetOfflineUser()
     // A session that is already gone or expired (the one of checkUser and of the auth middleware, which does not wait

@@ -1,7 +1,5 @@
 import usePermissions from '~/composables/usePermissions'
-import useUser from '~/composables/useUser'
-
-const PROFILE_PATH = '/profile'
+import useUser, { PROFILE_PATH } from '~/composables/useUser'
 
 export default defineNuxtRouteMiddleware((to) => {
   const { checkRouteAccess } = usePermissions()

@@ -82,6 +82,16 @@ describe('DialogRegister', () => {
     expect(useApiCall).not.toHaveBeenCalled()
   })
 
+  it('should refuse a username of spaces only', async () => {
+    await renderDialog()
+
+    await fillForm('   ', 'secret')
+    await submit()
+
+    expect(await screen.findByText('form.validation.required')).toBeVisible()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
   it('should refuse passwords that differ', async () => {
     await renderDialog()
 

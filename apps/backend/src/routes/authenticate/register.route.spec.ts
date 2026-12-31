@@ -118,6 +118,46 @@ describe('POST /authenticate/register', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
+  it('should check and store the username trimmed, so a leading space passes for no one else', async () => {
+    mockSettings({ selfRegistration: 'true', selfRegistrationApproval: 'true' })
+    mockGroup()
+    const takenMock = vi
+      .spyOn(UsersRepository.prototype, 'isNameTaken')
+      .mockImplementation(async (name) => name === 'Max')
+    const createMock = mockCreate()
+    const app = await setupApp()
+
+    const taken = await register(app, { username: ' Max ', password: 'secret' })
+    const free = await register(app, {
+      username: ' Moritz',
+      password: 'secret',
+    })
+
+    expect(takenMock).toHaveBeenNthCalledWith(1, 'Max')
+    expect(taken.statusCode).toBe(400)
+    expect(taken.json<ErrorBody>().code).toBe('usernameTaken')
+    expect(free.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledOnce()
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'Moritz' }) as unknown,
+    )
+  })
+
+  it.each([[' '], ['\t\n']])(
+    'should refuse a blank username (%j)',
+    async (username) => {
+      mockSettings({ selfRegistration: 'true' })
+      mockGroup()
+      const createMock = mockCreate()
+      const app = await setupApp()
+
+      const response = await register(app, { username, password: 'secret' })
+
+      expect(response.statusCode).toBe(400)
+      expect(createMock).not.toHaveBeenCalled()
+    },
+  )
+
   it.each([['false'], [null]])(
     'should refuse while signing up is turned off (%s)',
     async (selfRegistration) => {

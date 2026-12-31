@@ -91,8 +91,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         : null
       // the fields this route edits, never the whole body; the flag and the password only when the body has them, so
       // an edit without them never writes back a flag or a hash it read before a change
+      // The collation ignores trailing spaces only, so a leading one would let a name pass the check next to the same
+      // name without it
+      const username = request.body.username.trim()
       const values = {
-        username: request.body.username,
+        username,
         status: request.body.status,
         permissionGroupId: request.body.permissionGroupId,
         mustChangePassword: request.body.mustChangePassword,
@@ -165,11 +168,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
         // the username index doesn't know the nicknames, so a new name is checked and taken under the name lock;
         // the user may keep their own
-        if (request.body.username !== current.username) {
-          const isTaken = await users.isNameTaken(
-            request.body.username,
-            current.id,
-          )
+        if (username !== current.username) {
+          const isTaken = await users.isNameTaken(username, current.id)
           if (isTaken) {
             throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
           }
@@ -243,7 +243,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           reply,
           {
             id: userData.id,
-            username: request.body.username,
+            username,
             permissionGroupId: request.body.permissionGroupId,
             isSuper,
             passwordChangedAt,

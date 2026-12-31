@@ -72,16 +72,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const status =
         needsApproval === 'false' ? UserStatus.ACTIVE : UserStatus.REGISTERED
       const usersRepository = new UsersRepository(fastify.db)
+      // The collation ignores trailing spaces only, so a leading one would let a name pass the check next to the same
+      // name without it
+      const username = request.body.username.trim()
       // the username index doesn't know the nicknames, so the name is checked and taken under the name lock
       let user
       try {
         user = await usersRepository.withNameLock(async (users) => {
-          const isTaken = await users.isNameTaken(request.body.username)
+          const isTaken = await users.isNameTaken(username)
           if (isTaken) {
             throw fastify.customErrors.usernameTaken({ origin: 'register' })
           }
           return await users.create({
-            username: request.body.username,
+            username,
             password: passwordHashed,
             status,
             isSuper: false,
