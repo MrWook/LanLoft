@@ -6,6 +6,7 @@ import {
   editTimetablePayloadSchema,
 } from '@repo/shared/src/api/gaming/timetable/editTimetable.schema'
 import TimetableRepository from '../../../db/repository/Timetable'
+import parseEntry from './helper/parseEntry'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -15,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: editTimetableBodySchema,
     response: {
       200: editTimetablePayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -32,11 +34,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const timetableRepository = new TimetableRepository(fastify.db)
 
-      await timetableRepository.update(request.params.id, {
-        ...request.body,
-        start: new Date(request.body.start),
-        end: new Date(request.body.end),
-      })
+      const updated = await timetableRepository.update(
+        request.params.id,
+        parseEntry(fastify, request.body, 'timetableEdit'),
+      )
+      if (!updated) {
+        throw fastify.customErrors.notFound({ origin: 'timetableEdit' })
+      }
 
       return { id: request.params.id }
     },

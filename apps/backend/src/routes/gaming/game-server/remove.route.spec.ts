@@ -35,4 +35,17 @@ describe('DELETE /gaming/game-server/:id', () => {
     expect(response.statusCode).toBe(400)
     expect(removeMock).not.toHaveBeenCalled()
   })
+
+  it('should answer 404 for an entry that does not exist', async () => {
+    vi.spyOn(GameServersRepository.prototype, 'remove').mockResolvedValue(false)
+
+    const app = await setupFastify()
+    app.register(removeGameServerRoute, { prefix: '/game-server' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/game-server/99',
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
 })

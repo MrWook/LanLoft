@@ -29,7 +29,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const timetableRepository = new TimetableRepository(fastify.db)
 
-      await timetableRepository.remove(request.params.id)
+      const isRemoved = await timetableRepository.remove(request.params.id)
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({ origin: 'timetableDelete' })
+      }
     },
   )
 }

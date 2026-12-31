@@ -8,7 +8,7 @@ describe('PUT /general/rules/:id', () => {
   it('should update the rule entry with the given id', async () => {
     const updateMock = vi
       .spyOn(ListsRepository.prototype, 'update')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(editRuleRoute, { prefix: '/general/rules' })
@@ -31,7 +31,7 @@ describe('PUT /general/rules/:id', () => {
   it('should not change the type of the entry', async () => {
     const updateMock = vi
       .spyOn(ListsRepository.prototype, 'update')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(editRuleRoute, { prefix: '/general/rules' })
@@ -83,5 +83,19 @@ describe('PUT /general/rules/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for a rule that does not exist', async () => {
+    vi.spyOn(ListsRepository.prototype, 'update').mockResolvedValue(false)
+
+    const app = await setupFastify()
+    app.register(editRuleRoute, { prefix: '/general/rules' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/general/rules/99',
+      payload: { text: 'Be nice', language: 'en' },
+    })
+
+    expect(response.statusCode).toBe(404)
   })
 })

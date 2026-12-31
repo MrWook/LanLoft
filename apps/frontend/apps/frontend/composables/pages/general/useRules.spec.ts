@@ -9,7 +9,7 @@ vi.mock('~/composables/utils/useApiCall')
 
 type Rules = ReturnType<typeof useRules>
 
-const body = { language: 'en', text: 'Be nice' }
+const body = { language: 'en' as const, text: 'Be nice' }
 
 describe('useRules', () => {
   beforeEach(() => {

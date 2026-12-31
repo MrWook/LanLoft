@@ -32,7 +32,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
 
-      await gameServersRepository.update(request.params.id, request.body)
+      const isUpdated = await gameServersRepository.update(
+        request.params.id,
+        request.body,
+      )
+      if (!isUpdated) {
+        throw fastify.customErrors.notFound({ origin: 'gameServerEdit' })
+      }
 
       if (!request.body.customServer) {
         // not awaited, the server info is updated in the background; the route's own live update goes out before

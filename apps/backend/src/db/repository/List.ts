@@ -48,8 +48,13 @@ class ListsRepository {
     return result[0]
   }
 
-  async update(id: number, listEntry: ListsTableNew) {
-    await this.db.update(listsTable).set(listEntry).where(eq(listsTable.id, id))
+  async update(id: number, listEntry: ListsTableNew): Promise<boolean> {
+    const result = await this.db
+      .update(listsTable)
+      .set(listEntry)
+      .where(eq(listsTable.id, id))
+      .execute()
+    return result[0].affectedRows > 0
   }
 }
 

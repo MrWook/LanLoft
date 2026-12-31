@@ -29,7 +29,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const pollRepository = new PollRepository(fastify.db)
 
-      await pollRepository.remove(request.params.id)
+      const isRemoved = await pollRepository.remove(request.params.id)
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({ origin: 'pollDelete' })
+      }
     },
   )
 }

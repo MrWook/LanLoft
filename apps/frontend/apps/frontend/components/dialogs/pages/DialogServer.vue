@@ -29,6 +29,7 @@
             <VTextField
               v-model="model.ip"
               :label="$t('pages.gaming.server.dialog.ip')"
+              :maxlength="GAME_SERVER_IP_MAX_LENGTH"
               :rules="validationRules.ip"
               type="text"
               required
@@ -108,7 +109,10 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useGames from '~/composables/admin/useGames'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
-import { type CreateGameServerBodySchema } from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
+import {
+  GAME_SERVER_IP_MAX_LENGTH,
+  type CreateGameServerBodySchema,
+} from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
 import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 
 export interface Props extends LayoutWidgetFormProps {

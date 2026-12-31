@@ -86,13 +86,30 @@ class SeatingRepository {
     return { id }
   }
 
-  // Its elements, seats and occupants go with it
+  // Its elements, seats and occupants go with it. The active plan stays, since the public page would show no plan
+  // without it; the condition sits in the delete, so an activation at the same time can't slip past a check.
   async removePlan(id: number): Promise<boolean> {
     const result = await this.db
       .delete(seatingPlansTable)
-      .where(eq(seatingPlansTable.id, id))
+      .where(
+        and(
+          eq(seatingPlansTable.id, id),
+          eq(seatingPlansTable.isActive, false),
+        ),
+      )
       .execute()
-    return result[0].affectedRows > 0
+    if (result[0].affectedRows > 0) {
+      return true
+    }
+
+    const [plan] = await this.db
+      .select({ id: seatingPlansTable.id })
+      .from(seatingPlansTable)
+      .where(eq(seatingPlansTable.id, id))
+    if (plan) {
+      throw new SeatingError(ErrorCodes.seatingPlanActive)
+    }
+    return false
   }
 
   // Makes the plan the one the public page shows and frees every seat, since the attendees of the old venue don't sit

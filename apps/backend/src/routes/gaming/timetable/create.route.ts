@@ -5,6 +5,7 @@ import {
   createTimetablePayloadSchema,
 } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import TimetableRepository from '../../../db/repository/Timetable'
+import parseEntry from './helper/parseEntry'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -13,6 +14,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createTimetableBodySchema,
     response: {
       200: createTimetablePayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -30,11 +32,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const timetableRepository = new TimetableRepository(fastify.db)
 
-      return await timetableRepository.create({
-        ...request.body,
-        start: new Date(request.body.start),
-        end: new Date(request.body.end),
-      })
+      return await timetableRepository.create(
+        parseEntry(fastify, request.body, 'timetableCreate'),
+      )
     },
   )
 }

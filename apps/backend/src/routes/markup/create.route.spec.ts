@@ -1,14 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
+import { MARKUP_NAME_MAX_LENGTH } from '@repo/shared/src/api/markup/createMarkup.schema'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createMarkupRoute from './create.route'
 
 describe('POST /markup', () => {
   it('should create markup content and return its id', async () => {
-    vi.spyOn(
-      MarkupContentRepository.prototype,
-      'findByNameAndLanguage',
-    ).mockResolvedValue(null)
     const createMock = vi
       .spyOn(MarkupContentRepository.prototype, 'create')
       .mockResolvedValue({ id: 9 })
@@ -31,10 +28,6 @@ describe('POST /markup', () => {
   })
 
   it('should store only the fields of the form', async () => {
-    vi.spyOn(
-      MarkupContentRepository.prototype,
-      'findByNameAndLanguage',
-    ).mockResolvedValue(null)
     const createMock = vi
       .spyOn(MarkupContentRepository.prototype, 'create')
       .mockResolvedValue({ id: 9 })
@@ -56,11 +49,12 @@ describe('POST /markup', () => {
   })
 
   it('should not create a second entry with the same name and language', async () => {
-    vi.spyOn(
-      MarkupContentRepository.prototype,
-      'findByNameAndLanguage',
-    ).mockResolvedValue({ id: 2, name: 'home', language: 'en', content: '' })
-    const createMock = vi.spyOn(MarkupContentRepository.prototype, 'create')
+    vi.spyOn(MarkupContentRepository.prototype, 'create').mockRejectedValue(
+      Object.assign(
+        new Error("Duplicate entry 'home-en' for key 'uniqueNameLanguage'"),
+        { code: 'ER_DUP_ENTRY' },
+      ),
+    )
 
     const app = await setupFastify()
     app.register(createMarkupRoute, { prefix: '/markup' })
@@ -74,7 +68,6 @@ describe('POST /markup', () => {
     expect(response.json().message).toBe(
       'Markup content with this name and language already exists',
     )
-    expect(createMock).not.toHaveBeenCalled()
   })
 
   it('should reject a body without content', async () => {
@@ -86,6 +79,31 @@ describe('POST /markup', () => {
       method: 'POST',
       url: '/markup',
       payload: { name: 'home', language: 'en' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'a name longer than its column',
+      {
+        name: 'a'.repeat(MARKUP_NAME_MAX_LENGTH + 1),
+        language: 'en',
+        content: '',
+      },
+    ],
+    ['an unknown language', { name: 'home', language: 'fr', content: '' }],
+  ])('should refuse %s', async (_, payload) => {
+    const createMock = vi.spyOn(MarkupContentRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/markup',
+      payload,
     })
 
     expect(response.statusCode).toBe(400)

@@ -35,4 +35,17 @@ describe('DELETE /gaming/timetable/:id', () => {
     expect(response.statusCode).toBe(400)
     expect(removeMock).not.toHaveBeenCalled()
   })
+
+  it('should answer 404 for an entry that does not exist', async () => {
+    vi.spyOn(TimetableRepository.prototype, 'remove').mockResolvedValue(false)
+
+    const app = await setupFastify()
+    app.register(removeTimetableRoute, { prefix: '/timetable' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/timetable/99',
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
 })

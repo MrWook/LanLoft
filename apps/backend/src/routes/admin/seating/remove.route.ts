@@ -3,15 +3,17 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { seatingPlanParamsSchema } from '@repo/shared/src/api/admin/seating/seatingPlanParams.schema'
 import SeatingRepository from '../../../db/repository/Seating'
+import rethrowSeatingError from '../../../services/seating/rethrowSeatingError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description:
-      'Remove a seating plan with its seats; removing the active one leaves the public page without a plan',
+      'Remove a seating plan with its seats; the active one is refused, activate another one first',
     tags: ['seating'],
     params: seatingPlanParamsSchema,
     response: {
       200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -28,7 +30,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const seatingRepository = new SeatingRepository(fastify.db)
 
-      if (!(await seatingRepository.removePlan(request.params.id))) {
+      let isRemoved = false
+      try {
+        isRemoved = await seatingRepository.removePlan(request.params.id)
+      } catch (error) {
+        rethrowSeatingError(fastify, error, 'seatingPlanDelete')
+      }
+      if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'seatingPlanDelete' })
       }
     },

@@ -14,6 +14,8 @@
             v-model="model.name"
             name="name"
             :label="$t('pages.games.dialog.name')"
+            :counter="GAME_INFORMATION_NAME_MAX_LENGTH"
+            :maxlength="GAME_INFORMATION_NAME_MAX_LENGTH"
             autocomplete="new-text"
             :rules="[ruleRequire]"
             type="text"
@@ -48,7 +50,10 @@ import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useGames from '~/composables/admin/useGames'
 import useSettings from '~/composables/useSettings'
 import type { ListGameInformationPayloadEntrySchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
-import type { CreateGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
+import {
+  GAME_INFORMATION_NAME_MAX_LENGTH,
+  type CreateGameInformationBodySchema,
+} from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 
 export interface Props extends LayoutWidgetFormProps {
@@ -134,7 +139,7 @@ watch(
       )
       if (gameDetails) {
         const newModel: CreateGameInformationBodySchema = {
-          language: gameDetails.language,
+          language: settings.value.config.language,
           name: gameDetails.name,
           etiId: gameDetails.etiId,
         }

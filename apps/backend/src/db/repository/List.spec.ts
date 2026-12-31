@@ -65,13 +65,23 @@ describe('ListsRepository', () => {
 
   it('should update a list entry', async () => {
     const { id } = await repository.seedEntry()
-    await repository.update(id, {
+    const updated = await repository.update(id, {
       type: ListTypes.RULE,
       language: 'de',
       text: 'new',
     })
+    expect(updated).toBe(true)
     const entry = await repository.findById(id)
     expect(entry?.text).toBe('new')
+  })
+
+  it('should report that no list entry was updated for an unknown id', async () => {
+    const updated = await repository.update(999999, {
+      type: ListTypes.RULE,
+      language: 'de',
+      text: 'new',
+    })
+    expect(updated).toBe(false)
   })
 
   it('should remove a list entry', async () => {

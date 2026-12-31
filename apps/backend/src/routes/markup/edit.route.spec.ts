@@ -26,6 +26,27 @@ describe('PUT /markup/:id', () => {
     })
   })
 
+  it('should store only the fields of the form', async () => {
+    const updateMock = vi
+      .spyOn(MarkupContentRepository.prototype, 'update')
+      .mockResolvedValue(true)
+
+    const app = await setupFastify()
+    app.register(editMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/markup/4',
+      payload: { name: 'home', language: 'de', content: '', id: 999 },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateMock).toHaveBeenCalledWith(4, {
+      name: 'home',
+      language: 'de',
+      content: '',
+    })
+  })
+
   it('should not rename into the name and language of another entry', async () => {
     vi.spyOn(MarkupContentRepository.prototype, 'update').mockRejectedValue(
       Object.assign(

@@ -5,6 +5,9 @@ import {
   createMarkupPayloadSchema,
 } from '@repo/shared/src/api/markup/createMarkup.schema'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
+import isDuplicateEntry from '../../db/isDuplicateEntry'
+
+const NAME_LANGUAGE_INDEX = 'uniqueNameLanguage'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -30,17 +33,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 
-      const existingEntry = await markupContentRepository.findByNameAndLanguage(
-        request.body.name,
-        request.body.language,
-      )
-      if (existingEntry) {
-        throw fastify.customErrors.markupAlreadyExists({
-          origin: 'markupCreate',
-        })
+      // the unique index decides, so two creates at the same time can't both take a name and language
+      try {
+        return await markupContentRepository.create(request.body)
+      } catch (error) {
+        if (isDuplicateEntry(error, NAME_LANGUAGE_INDEX)) {
+          throw fastify.customErrors.markupAlreadyExists({
+            origin: 'markupCreate',
+          })
+        }
+        throw error
       }
-
-      return await markupContentRepository.create(request.body)
     },
   )
 }

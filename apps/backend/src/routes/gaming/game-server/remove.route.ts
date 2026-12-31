@@ -29,7 +29,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
-      await gameServersRepository.remove(request.params.id)
+      const isRemoved = await gameServersRepository.remove(request.params.id)
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({ origin: 'gameServerDelete' })
+      }
     },
   )
 }

@@ -9,7 +9,7 @@ vi.mock('~/composables/utils/useApiCall')
 
 type Markup = ReturnType<typeof useMarkup>
 
-const body = { name: 'faq', language: 'en', content: '# FAQ' }
+const body = { name: 'faq', language: 'en' as const, content: '# FAQ' }
 
 describe('useMarkup', () => {
   beforeEach(() => {

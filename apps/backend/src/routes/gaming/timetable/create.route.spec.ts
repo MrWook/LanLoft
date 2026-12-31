@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import TimetableRepository from '../../../db/repository/Timetable'
+import { TIMETABLE_TITLE_MAX_LENGTH } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTimetableRoute from './create.route'
 
@@ -47,6 +48,55 @@ describe('POST /gaming/timetable', () => {
         start: 'friday evening',
         end: '2026-10-16T22:30:00.000Z',
       },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['before', '2026-10-17T18:00:00.000Z'],
+    ['at', '2026-10-17T19:00:00.000Z'],
+  ])('should reject an end %s the start', async (_, end) => {
+    const createMock = vi.spyOn(TimetableRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createTimetableRoute, { prefix: '/timetable' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/timetable',
+      payload: {
+        title: 'CS2 Finals',
+        details: 'Main stage',
+        start: '2026-10-17T19:00:00.000Z',
+        end,
+      },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('timetableEntryInvalid')
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'a title longer than its column',
+      {
+        title: 'a'.repeat(TIMETABLE_TITLE_MAX_LENGTH + 1),
+        details: '',
+        start: '2026-10-16T18:00:00.000Z',
+        end: '2026-10-16T22:30:00.000Z',
+      },
+    ],
+  ])('should refuse %s', async (_, payload) => {
+    const createMock = vi.spyOn(TimetableRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createTimetableRoute, { prefix: '/timetable' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/timetable',
+      payload,
     })
 
     expect(response.statusCode).toBe(400)

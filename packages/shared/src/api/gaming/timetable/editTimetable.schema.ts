@@ -1,4 +1,5 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
+import { TIMETABLE_TITLE_MAX_LENGTH } from './createTimetable.schema'
 
 export const editTimetableParamsSchema = Type.Object({
   id: Type.Number(),
@@ -8,7 +9,7 @@ export const editTimetableParamsSchema = Type.Object({
 // no other column
 export const editTimetableBodySchema = Type.Object(
   {
-    title: Type.String(),
+    title: Type.String({ maxLength: TIMETABLE_TITLE_MAX_LENGTH }),
     details: Type.String(),
     start: Type.String({ format: 'date-time' }),
     end: Type.String({ format: 'date-time' }),

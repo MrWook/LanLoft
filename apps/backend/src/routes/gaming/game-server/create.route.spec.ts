@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import GameServersRepository from '../../../db/repository/GameServers'
 import type GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
+import {
+  GAME_SERVER_GAMEDIG_ID_MAX_LENGTH,
+  GAME_SERVER_IP_MAX_LENGTH,
+} from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createGameServerRoute from './create.route'
 
@@ -202,5 +206,28 @@ describe('POST /gaming/game-server', () => {
     })
 
     expect(response.statusCode).toBe(200)
+  })
+
+  it.each([
+    ['gamedigId', GAME_SERVER_GAMEDIG_ID_MAX_LENGTH],
+    ['ip', GAME_SERVER_IP_MAX_LENGTH],
+  ])('should refuse a %s longer than its column', async (field, maxLength) => {
+    const createMock = vi.spyOn(GameServersRepository.prototype, 'create')
+    const { app } = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-server',
+      payload: {
+        gamedigId: 'counterstrike2',
+        ip: '192.168.1.10',
+        port: '27015',
+        customServer: false,
+        [field]: 'a'.repeat(maxLength + 1),
+      },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
   })
 })

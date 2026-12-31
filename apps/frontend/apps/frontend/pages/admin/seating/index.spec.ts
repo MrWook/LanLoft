@@ -216,6 +216,19 @@ describe('seating plans admin page', () => {
     expect($plans.apiClear).toHaveBeenCalledOnce()
   })
 
+  it('should offer to delete every plan but the active one', async () => {
+    mockPlans(['delete'])
+
+    await renderPage()
+
+    expect(
+      rowOf('Turnhalle').getByRole('button', { name: 'remove' }),
+    ).toBeInTheDocument()
+    expect(
+      rowOf('Halle').queryByRole('button', { name: 'remove' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('should delete a plan once confirmed', async () => {
     const $plans = mockPlans(['delete'])
     await renderPage()

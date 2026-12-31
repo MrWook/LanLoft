@@ -65,11 +65,13 @@ class GameServersRepository {
     return result[0]
   }
 
-  async update(id: number, gameServer: GameServersTableNew) {
-    await this.db
+  async update(id: number, gameServer: GameServersTableNew): Promise<boolean> {
+    const result = await this.db
       .update(gameServersTable)
       .set(gameServer)
       .where(eq(gameServersTable.id, id))
+      .execute()
+    return result[0].affectedRows > 0
   }
 }
 

@@ -40,12 +40,16 @@ class TimetableRepository {
     return result[0]
   }
 
-  async update(id: number, listEntry: Partial<TimetableTableNew>) {
-    await this.db
+  async update(
+    id: number,
+    listEntry: Partial<TimetableTableNew>,
+  ): Promise<boolean> {
+    const result = await this.db
       .update(timetableTable)
       .set(listEntry)
       .where(eq(timetableTable.id, id))
       .execute()
+    return result[0].affectedRows > 0
   }
 }
 

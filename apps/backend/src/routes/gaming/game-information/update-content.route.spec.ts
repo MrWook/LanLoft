@@ -7,7 +7,7 @@ describe('PUT /gaming/game-information/:id/content', () => {
   it('should update the content and return the id from the params', async () => {
     const updateContentMock = vi
       .spyOn(GameInformationRepository.prototype, 'updateContent')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(updateContentRoute, { prefix: '/game-information' })
@@ -64,5 +64,22 @@ describe('PUT /gaming/game-information/:id/content', () => {
 
     expect(response.statusCode).toBe(400)
     expect(updateContentMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for an entry that does not exist', async () => {
+    vi.spyOn(
+      GameInformationRepository.prototype,
+      'updateContent',
+    ).mockResolvedValue(false)
+
+    const app = await setupFastify()
+    app.register(updateContentRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/game-information/99/content',
+      payload: { content: '# Age of Empires II' },
+    })
+
+    expect(response.statusCode).toBe(404)
   })
 })

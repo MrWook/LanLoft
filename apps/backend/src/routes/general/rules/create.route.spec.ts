@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import ListsRepository from '../../../db/repository/List'
 import { ListTypes } from '../../../db/schema/independent/list'
+import { RULE_TEXT_MAX_LENGTH } from '@repo/shared/src/api/general/rules/createRule.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createRuleRoute from './create.route'
 
@@ -57,6 +58,27 @@ describe('POST /general/rules', () => {
       method: 'POST',
       url: '/general/rules',
       payload: { language: 'en' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'a text longer than its column',
+      { language: 'en', text: 'a'.repeat(RULE_TEXT_MAX_LENGTH + 1) },
+    ],
+    ['an unknown language', { language: 'fr', text: 'No cheating' }],
+  ])('should refuse %s', async (_, payload) => {
+    const createMock = vi.spyOn(ListsRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createRuleRoute, { prefix: '/general/rules' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/rules',
+      payload,
     })
 
     expect(response.statusCode).toBe(400)

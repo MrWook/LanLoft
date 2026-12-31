@@ -6,6 +6,9 @@ import {
   createGameInformationPayloadSchema,
 } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import GameInformationRepository from '../../../db/repository/GameInformation'
+import isDuplicateEntry from '../../../db/isDuplicateEntry'
+
+const SLUG_LANGUAGE_INDEX = 'uniqueSlugLanguage'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -34,22 +37,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
 
       const slug = slugify(request.body.name)
-      const existingEntry =
-        await gameInformationRepository.findBySlugAndLanguage(
+      // the unique index decides, so two creates at the same time can't both take a slug and language
+      try {
+        return await gameInformationRepository.create({
+          ...request.body,
           slug,
-          request.body.language,
-        )
-      if (existingEntry) {
-        throw fastify.customErrors.gameInformationAlreadyExists({
-          origin: 'gameInformationCreate',
+          content: `# ${request.body.name}`,
         })
+      } catch (error) {
+        if (isDuplicateEntry(error, SLUG_LANGUAGE_INDEX)) {
+          throw fastify.customErrors.gameInformationAlreadyExists({
+            origin: 'gameInformationCreate',
+          })
+        }
+        throw error
       }
-
-      return await gameInformationRepository.create({
-        ...request.body,
-        slug,
-        content: `# ${request.body.name}`,
-      })
     },
   )
 }

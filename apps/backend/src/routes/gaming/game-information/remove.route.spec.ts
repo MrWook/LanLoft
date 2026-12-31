@@ -58,4 +58,19 @@ describe('DELETE /gaming/game-information/:slug', () => {
     expect(response.statusCode).toBe(400)
     expect(removeMock).not.toHaveBeenCalled()
   })
+
+  it('should answer 404 for an entry that does not exist', async () => {
+    vi.spyOn(GameInformationRepository.prototype, 'remove').mockResolvedValue(
+      false,
+    )
+
+    const app = await setupFastify()
+    app.register(removeGameInformationRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/game-information/Unknown?language=en',
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
 })

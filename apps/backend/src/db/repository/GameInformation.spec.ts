@@ -105,7 +105,8 @@ describe('GameInformationRepository', () => {
       content: randomUUID(),
     }
     const seeded = await gameInformationRepository.seedEntry()
-    await gameInformationRepository.update(seeded.id, newValue)
+    const updated = await gameInformationRepository.update(seeded.id, newValue)
+    expect(updated).toBe(true)
     const entries =
       await gameInformationRepository.findAllWithoutContentByLanguage('de')
     const foundEntries = entries.find((entry) => {
@@ -135,12 +136,28 @@ describe('GameInformationRepository', () => {
 
   it('should update content', async () => {
     const seeded = await gameInformationRepository.seedEntry()
-    await gameInformationRepository.updateContent(seeded.id, 'new-content')
+    const updated = await gameInformationRepository.updateContent(
+      seeded.id,
+      'new-content',
+    )
+    expect(updated).toBe(true)
     const entry = await gameInformationRepository.findBySlugAndLanguage(
       seeded.slug,
       seeded.language,
     )
     expect(entry?.content).toBe('new-content')
+  })
+
+  it('should report that no entry was updated for an unknown id', async () => {
+    expect(
+      await gameInformationRepository.update(999999, {
+        name: 'new',
+        slug: 'new',
+      }),
+    ).toBe(false)
+    expect(
+      await gameInformationRepository.updateContent(999999, 'new-content'),
+    ).toBe(false)
   })
 
   it('should remove a game information entry', async () => {

@@ -33,10 +33,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const listRepository = new ListsRepository(fastify.db)
 
       // the type is left out on purpose, a rule must not become a game entry
-      await listRepository.update(request.params.id, {
+      const updated = await listRepository.update(request.params.id, {
         text: request.body.text,
         language: request.body.language,
       })
+      if (!updated) {
+        throw fastify.customErrors.notFound({ origin: 'rulesEdit' })
+      }
     },
   )
 }

@@ -73,18 +73,22 @@ class GameInformationRepository {
     return result[0]
   }
 
-  async update(id: number, entry: GameInformationTableNew) {
-    await this.db
+  async update(id: number, entry: GameInformationTableNew): Promise<boolean> {
+    const result = await this.db
       .update(gameInformationTable)
       .set(entry)
       .where(eq(gameInformationTable.id, id))
+      .execute()
+    return result[0].affectedRows > 0
   }
 
-  async updateContent(id: number, content: string) {
-    await this.db
+  async updateContent(id: number, content: string): Promise<boolean> {
+    const result = await this.db
       .update(gameInformationTable)
       .set({ content })
       .where(eq(gameInformationTable.id, id))
+      .execute()
+    return result[0].affectedRows > 0
   }
 }
 

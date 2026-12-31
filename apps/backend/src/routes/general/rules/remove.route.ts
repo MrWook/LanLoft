@@ -29,7 +29,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const listRepository = new ListsRepository(fastify.db)
 
-      await listRepository.remove(request.params.id)
+      const isRemoved = await listRepository.remove(request.params.id)
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({ origin: 'rulesDelete' })
+      }
     },
   )
 }

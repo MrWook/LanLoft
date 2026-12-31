@@ -41,15 +41,26 @@ describe('GameServersRepository', () => {
 
   it('should update a game server', async () => {
     const gameServer = await gameServerRepository.seedEntry({ ip: '1.1.1.1' })
-    await gameServerRepository.update(gameServer.id, {
+    const updated = await gameServerRepository.update(gameServer.id, {
       gamedigId: 'gd1',
       ip: '2.2.2.2',
       port: '1',
       customServer: false,
     })
 
+    expect(updated).toBe(true)
     const result = await gameServerRepository.findById(gameServer.id)
     expect(result?.ip).toBe('2.2.2.2')
+  })
+
+  it('should report that no game server was updated for an unknown id', async () => {
+    const updated = await gameServerRepository.update(999999, {
+      gamedigId: 'gd1',
+      ip: '2.2.2.2',
+      port: '1',
+      customServer: false,
+    })
+    expect(updated).toBe(false)
   })
 
   it('should remove a game server', async () => {

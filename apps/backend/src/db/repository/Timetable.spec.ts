@@ -45,14 +45,20 @@ describe('TimetableRepository', () => {
 
   it('should update a timetable entry', async () => {
     const seeded = await timetableRepository.seedEntry({ title: 'old' })
-    await timetableRepository.update(seeded.id, {
+    const updated = await timetableRepository.update(seeded.id, {
       title: 'new',
       details: 'desc',
       start: new Date(),
       end: new Date(),
     })
+    expect(updated).toBe(true)
     const entry = await timetableRepository.findById(seeded.id)
     expect(entry?.title).toBe('new')
+  })
+
+  it('should report that no entry was updated for an unknown id', async () => {
+    const updated = await timetableRepository.update(999999, { title: 'new' })
+    expect(updated).toBe(false)
   })
 
   it('should remove a timetable entry', async () => {

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import SeatingRepository from '../../../db/repository/Seating'
+import SeatingError from '../../../services/seating/SeatingError'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import removeSeatingPlanRoute from './remove.route'
 
@@ -50,5 +52,16 @@ describe('DELETE /admin/seating/:id', () => {
 
     expect(response.statusCode).toBe(404)
     expect(response.json().code).toBe('notFound')
+  })
+
+  it('should refuse the active plan', async () => {
+    vi.spyOn(SeatingRepository.prototype, 'removePlan').mockRejectedValue(
+      new SeatingError(ErrorCodes.seatingPlanActive),
+    )
+
+    const response = await inject('/seating/5')
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('seatingPlanActive')
   })
 })

@@ -54,6 +54,7 @@ export enum ErrorCodes {
   seatingSeatNotActive = 'seatingSeatNotActive',
   seatingLayoutInvalid = 'seatingLayoutInvalid',
   seatingOccupiedSeatRemoved = 'seatingOccupiedSeatRemoved',
+  seatingPlanActive = 'seatingPlanActive',
   gameSearchNotOpen = 'gameSearchNotOpen',
   gameSearchFull = 'gameSearchFull',
   gameSearchNotCreator = 'gameSearchNotCreator',
@@ -86,6 +87,7 @@ export enum ErrorCodes {
   boardLendInvalid = 'boardLendInvalid',
   boardLoanActive = 'boardLoanActive',
   dutyShiftInvalid = 'dutyShiftInvalid',
+  timetableEntryInvalid = 'timetableEntryInvalid',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
@@ -276,6 +278,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.seatingOccupiedSeatRemoved]: {
     message: 'Someone sits on a seat the layout removes',
   },
+  [ErrorCodes.seatingPlanActive]: {
+    message:
+      'The active seating plan cannot be removed, activate another one first',
+  },
   [ErrorCodes.gameSearchNotOpen]: {
     message: 'The game search is not open',
   },
@@ -373,6 +379,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.dutyShiftInvalid]: {
     message: 'A duty shift must end after it starts',
+  },
+  [ErrorCodes.timetableEntryInvalid]: {
+    message: 'A timetable entry must end after it starts',
   },
   [ErrorCodes.helpDeskTooManyOpen]: {
     message: 'There are already too many help desk tickets open',

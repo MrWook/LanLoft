@@ -34,4 +34,19 @@ describe('DELETE /markup/:id', () => {
     expect(response.statusCode).toBe(400)
     expect(removeMock).not.toHaveBeenCalled()
   })
+
+  it('should answer 404 for an entry that does not exist', async () => {
+    vi.spyOn(MarkupContentRepository.prototype, 'remove').mockResolvedValue(
+      false,
+    )
+
+    const app = await setupFastify()
+    app.register(removeMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/markup/99',
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
 })

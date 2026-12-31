@@ -1,5 +1,9 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 
+// The length of the varchar(191) columns gameServers.gamedigId and gameServers.ip
+export const GAME_SERVER_GAMEDIG_ID_MAX_LENGTH = 191
+export const GAME_SERVER_IP_MAX_LENGTH = 191
+
 // 1 to 65535, or empty for a custom server, which is not queried, and for GameDig's default port of the game.
 // The form sends a number, which AJV turns into a string before the pattern checks it.
 export const gameServerPortTypebox = Type.String({
@@ -11,8 +15,8 @@ export const gameServerPortTypebox = Type.String({
 // no other column
 export const createGameServerBodySchema = Type.Object(
   {
-    gamedigId: Type.String(),
-    ip: Type.String(),
+    gamedigId: Type.String({ maxLength: GAME_SERVER_GAMEDIG_ID_MAX_LENGTH }),
+    ip: Type.String({ maxLength: GAME_SERVER_IP_MAX_LENGTH }),
     port: gameServerPortTypebox,
     customServer: Type.Boolean(),
   },

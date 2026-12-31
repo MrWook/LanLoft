@@ -34,10 +34,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.db,
       )
 
-      await gameInformationRepository.updateContent(
+      const updated = await gameInformationRepository.updateContent(
         request.params.id,
         request.body.content,
       )
+      if (!updated) {
+        throw fastify.customErrors.notFound({
+          origin: 'gameInformationUpdateContent',
+        })
+      }
 
       return { id: request.params.id }
     },

@@ -29,7 +29,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 
-      await markupContentRepository.remove(request.params.id)
+      const isRemoved = await markupContentRepository.remove(request.params.id)
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({ origin: 'markupDelete' })
+      }
     },
   )
 }

@@ -42,10 +42,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           language: request.query.language,
         },
       })
-      await gameInformationRepository.remove(
+      const isRemoved = await gameInformationRepository.remove(
         request.params.slug,
         request.query.language,
       )
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({ origin: 'gameInformationDelete' })
+      }
     },
   )
 }

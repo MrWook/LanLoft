@@ -1,13 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
+import { GAME_INFORMATION_NAME_MAX_LENGTH } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createGameInformationRoute from './create.route'
 
 describe('POST /gaming/game-information', () => {
   it('should create a game entry with a slug and a default heading as content', async () => {
-    const findMock = vi
-      .spyOn(GameInformationRepository.prototype, 'findBySlugAndLanguage')
-      .mockResolvedValue(null)
     const createMock = vi
       .spyOn(GameInformationRepository.prototype, 'create')
       .mockResolvedValue({ id: 7 })
@@ -32,14 +30,9 @@ describe('POST /gaming/game-information', () => {
       slug: 'Age-of-Empires-II',
       content: '# Age of Empires II',
     })
-    expect(findMock).toHaveBeenCalledWith('Age-of-Empires-II', 'en')
   })
 
   it('should link the game to the eti game of its box art', async () => {
-    vi.spyOn(
-      GameInformationRepository.prototype,
-      'findBySlugAndLanguage',
-    ).mockResolvedValue(null)
     const createMock = vi
       .spyOn(GameInformationRepository.prototype, 'create')
       .mockResolvedValue({ id: 7 })
@@ -59,18 +52,14 @@ describe('POST /gaming/game-information', () => {
   })
 
   it('should reject a name that already exists in that language', async () => {
-    vi.spyOn(
-      GameInformationRepository.prototype,
-      'findBySlugAndLanguage',
-    ).mockResolvedValue({
-      id: 3,
-      name: 'Age of Empires II',
-      slug: 'Age-of-Empires-II',
-      language: 'en',
-      content: '',
-      etiId: null,
-    })
-    const createMock = vi.spyOn(GameInformationRepository.prototype, 'create')
+    vi.spyOn(GameInformationRepository.prototype, 'create').mockRejectedValue(
+      Object.assign(
+        new Error(
+          "Duplicate entry 'Age-of-Empires-II-en' for key 'uniqueSlugLanguage'",
+        ),
+        { code: 'ER_DUP_ENTRY' },
+      ),
+    )
 
     const app = await setupFastify()
     app.register(createGameInformationRoute, { prefix: '/game-information' })
@@ -82,7 +71,6 @@ describe('POST /gaming/game-information', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('gameInformationAlreadyExists')
-    expect(createMock).not.toHaveBeenCalled()
   })
 
   it('should reject a body without a name', async () => {
@@ -96,6 +84,30 @@ describe('POST /gaming/game-information', () => {
       payload: {
         language: 'en',
       },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'a name longer than its column',
+      {
+        name: 'a'.repeat(GAME_INFORMATION_NAME_MAX_LENGTH + 1),
+        language: 'en',
+      },
+    ],
+    ['an unknown language', { name: 'Age of Empires II', language: 'fr' }],
+  ])('should refuse %s', async (_, payload) => {
+    const createMock = vi.spyOn(GameInformationRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createGameInformationRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-information',
+      payload,
     })
 
     expect(response.statusCode).toBe(400)

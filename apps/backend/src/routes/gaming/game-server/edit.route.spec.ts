@@ -18,7 +18,7 @@ describe('PUT /gaming/game-server/:id', () => {
   it('should update a gamedig server, ask the shared poll to run and return the id', async () => {
     const updateMock = vi
       .spyOn(GameServersRepository.prototype, 'update')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
     const { app, pollNow } = await setupApp()
     const response = await app.inject({
       method: 'PUT',
@@ -46,7 +46,7 @@ describe('PUT /gaming/game-server/:id', () => {
   it('should update a custom server with an empty port without polling', async () => {
     const updateMock = vi
       .spyOn(GameServersRepository.prototype, 'update')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
     const { app, pollNow } = await setupApp()
     const response = await app.inject({
       method: 'PUT',
@@ -106,6 +106,24 @@ describe('PUT /gaming/game-server/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(updateMock).not.toHaveBeenCalled()
+    expect(pollNow).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for a server that does not exist, without polling', async () => {
+    vi.spyOn(GameServersRepository.prototype, 'update').mockResolvedValue(false)
+    const { app, pollNow } = await setupApp()
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/game-server/99',
+      payload: {
+        gamedigId: 'counterstrike2',
+        ip: '192.168.1.11',
+        port: '27016',
+        customServer: false,
+      },
+    })
+
+    expect(response.statusCode).toBe(404)
     expect(pollNow).not.toHaveBeenCalled()
   })
 })

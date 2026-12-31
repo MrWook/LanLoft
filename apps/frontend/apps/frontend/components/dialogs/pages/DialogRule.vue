@@ -14,6 +14,8 @@
             v-model="model.text"
             name="text"
             :label="$t('pages.rules.dialog.text')"
+            :counter="RULE_TEXT_MAX_LENGTH"
+            :maxlength="RULE_TEXT_MAX_LENGTH"
             autocomplete="new-text"
             :rules="[ruleRequire]"
             type="text"
@@ -25,9 +27,7 @@
             name="language"
             :label="$t('pages.rules.dialog.language')"
             :rules="[ruleRequire]"
-            :items="languages"
-            item-title="name"
-            item-value="id"
+            :items="LANGUAGES"
           />
         </VCol>
       </VRow>
@@ -42,7 +42,11 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useRules from '~/composables/pages/general/useRules'
 import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
-import type { CreateRuleBodySchema } from '@repo/shared/src/api/general/rules/createRule.schema'
+import {
+  RULE_TEXT_MAX_LENGTH,
+  type CreateRuleBodySchema,
+} from '@repo/shared/src/api/general/rules/createRule.schema'
+import { LANGUAGES, type Language } from '@repo/shared/src/api/language.schema'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
@@ -61,22 +65,33 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const model = ref<CreateRuleBodySchema>({
-  language: '',
+// the language stays empty until one is picked
+type RuleForm = Omit<CreateRuleBodySchema, 'language'> & {
+  language: Language | null
+}
+
+const model = ref<RuleForm>({
+  language: null,
   text: '',
 })
 
 const resetForm = () => {
   model.value = {
-    language: '',
+    language: null,
     text: '',
   }
 }
 
+// The form requires a language before it saves or edits, so the model holds one by then
+const toBody = (): CreateRuleBodySchema => ({
+  ...model.value,
+  language: model.value.language!,
+})
+
 const $rules = useRules()
 // add
 const onSave = async () => {
-  const response = await $rules.apiCreate(model.value)
+  const response = await $rules.apiCreate(toBody())
   if (response) {
     $emit('save', {
       ...model.value,
@@ -92,8 +107,8 @@ watch(
   () => props.data!,
   async (newModelData: ListRulesEntry) => {
     if (newModelData) {
-      const newModel: CreateRuleBodySchema = {
-        language: newModelData.language,
+      const newModel: RuleForm = {
+        language: newModelData.language as Language,
         text: newModelData.text,
       }
       model.value = newModel
@@ -105,7 +120,7 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await $rules.apiUpdate(props.data!.id, model.value)
+  const success = await $rules.apiUpdate(props.data!.id, toBody())
 
   if (success) {
     $emit('edit', {
@@ -116,9 +131,4 @@ const onEdit = async () => {
     dialogClose()
   }
 }
-
-// todo generlize
-const languages = computed(() => {
-  return ['de', 'en']
-})
 </script>

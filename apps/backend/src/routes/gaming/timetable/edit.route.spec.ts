@@ -7,7 +7,7 @@ describe('PUT /gaming/timetable/:id', () => {
   it('should update the entry with start and end converted to dates', async () => {
     const updateMock = vi
       .spyOn(TimetableRepository.prototype, 'update')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(editTimetableRoute, { prefix: '/timetable' })
@@ -70,6 +70,49 @@ describe('PUT /gaming/timetable/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for an entry that does not exist', async () => {
+    vi.spyOn(TimetableRepository.prototype, 'update').mockResolvedValue(false)
+
+    const app = await setupFastify()
+    app.register(editTimetableRoute, { prefix: '/timetable' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/timetable/99',
+      payload: {
+        title: 'CS2 Finals',
+        details: 'Moved to the main stage',
+        start: '2026-10-17T19:00:00.000Z',
+        end: '2026-10-17T21:00:00.000Z',
+      },
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it.each([
+    ['before', '2026-10-17T18:00:00.000Z'],
+    ['at', '2026-10-17T19:00:00.000Z'],
+  ])('should reject an end %s the start', async (_, end) => {
+    const updateMock = vi.spyOn(TimetableRepository.prototype, 'update')
+
+    const app = await setupFastify()
+    app.register(editTimetableRoute, { prefix: '/timetable' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/timetable/4',
+      payload: {
+        title: 'CS2 Finals',
+        details: 'Moved to the main stage',
+        start: '2026-10-17T19:00:00.000Z',
+        end,
+      },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('timetableEntryInvalid')
     expect(updateMock).not.toHaveBeenCalled()
   })
 })

@@ -192,6 +192,18 @@ describe('SeatingRepository', () => {
     it('should resolve false for an unknown plan', async () => {
       expect(await repository.removePlan(999999)).toBe(false)
     })
+
+    it('should refuse the active plan and keep it', async () => {
+      const plan = await seedPlan()
+      expect(await repository.activatePlan(plan.id)).toBe(true)
+
+      await expectSeatingError(
+        repository.removePlan(plan.id),
+        ErrorCodes.seatingPlanActive,
+      )
+
+      expect(await repository.findPlan(plan.id)).not.toBeNull()
+    })
   })
 
   describe('saveLayout', () => {

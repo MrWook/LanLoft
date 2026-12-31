@@ -58,7 +58,7 @@
               @click.stop="onActivate(item)"
             />
             <ButtonDelete
-              v-if="$seatingPlans.isAllowedToDelete.value"
+              v-if="$seatingPlans.isAllowedToDelete.value && !item.isActive"
               @click.stop="onDelete(item)"
             />
           </div>

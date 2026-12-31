@@ -1,5 +1,9 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { gameServerPortTypebox } from './createGameServer.schema'
+import {
+  GAME_SERVER_GAMEDIG_ID_MAX_LENGTH,
+  GAME_SERVER_IP_MAX_LENGTH,
+  gameServerPortTypebox,
+} from './createGameServer.schema'
 
 export const editGameServerParamsSchema = Type.Object({
   id: Type.Number(),
@@ -9,8 +13,8 @@ export const editGameServerParamsSchema = Type.Object({
 // no other column
 export const editGameServerBodySchema = Type.Object(
   {
-    gamedigId: Type.String(),
-    ip: Type.String(),
+    gamedigId: Type.String({ maxLength: GAME_SERVER_GAMEDIG_ID_MAX_LENGTH }),
+    ip: Type.String({ maxLength: GAME_SERVER_IP_MAX_LENGTH }),
     port: gameServerPortTypebox,
     customServer: Type.Boolean(),
   },

@@ -58,4 +58,19 @@ describe('DELETE /general/announcements/:id', () => {
     expect(response.statusCode).toBe(400)
     expect(removeMock).not.toHaveBeenCalled()
   })
+
+  it('should answer 404 for an entry that does not exist', async () => {
+    vi.spyOn(AnnouncementsRepository.prototype, 'remove').mockResolvedValue(
+      false,
+    )
+
+    const app = await setupFastify()
+    app.register(removeAnnouncementRoute, { prefix: '/announcements' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/announcements/99',
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
 })

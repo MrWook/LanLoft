@@ -1,11 +1,15 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
+import { languageTypebox } from '../../language.schema'
+
+// The length of the varchar(191) column gameInformation.name
+export const GAME_INFORMATION_NAME_MAX_LENGTH = 191
 
 // closed, so that the route, which hands the body on to the repository, stores
 // no other column
 export const createGameInformationBodySchema = Type.Object(
   {
-    name: Type.String(),
-    language: Type.String(),
+    name: Type.String({ maxLength: GAME_INFORMATION_NAME_MAX_LENGTH }),
+    language: languageTypebox,
     // the eti id of the game, for its box art
     etiId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
   },
