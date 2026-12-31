@@ -1,6 +1,7 @@
 import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   TournamentMatchStage,
+  TournamentMatchStatus,
   TournamentMode,
   TournamentStatus,
   TournamentTeamStatus,
@@ -35,6 +36,18 @@ export const teamStatusColors: Record<
   [TournamentTeamStatus.CHECKED_IN]: 'success',
   [TournamentTeamStatus.PLAYING]: 'primary',
   [TournamentTeamStatus.NOT_STARTED]: 'warning',
+}
+
+// The color of the chip of a match status, the ones without are plain
+export const matchStatusColors: Record<
+  TournamentMatchStatus,
+  string | undefined
+> = {
+  [TournamentMatchStatus.PENDING]: undefined,
+  [TournamentMatchStatus.READY]: 'success',
+  [TournamentMatchStatus.REPORTED]: 'warning',
+  [TournamentMatchStatus.DISPUTED]: 'error',
+  [TournamentMatchStatus.DONE]: undefined,
 }
 
 const stageKey = 'pages.tournaments.stages'

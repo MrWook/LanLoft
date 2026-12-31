@@ -1,0 +1,231 @@
+<template>
+  <button
+    type="button"
+    class="match-card"
+    :class="{ 'match-card--bye': match.isBye }"
+    data-testid="tournament-match"
+    @click="$emit('select', match)"
+  >
+    <span class="match-card__teams">
+      <span
+        v-for="row in rows"
+        :key="row.slot"
+        class="match-card__team"
+        :class="{
+          'match-card__team--winner': row.isWinner,
+          'match-card__team--own': row.isOwn,
+          'match-card__team--empty': row.name === null,
+        }"
+        data-testid="tournament-match-team"
+      >
+        <span class="match-card__name" :title="row.name ?? undefined">
+          <template v-if="row.name !== null">{{ row.name }}</template>
+          <template v-else-if="match.isBye">
+            {{ $t('pages.tournaments.match.bye') }}
+          </template>
+          <template v-else>—</template>
+        </span>
+        <span v-if="row.isWinner" class="d-sr-only">
+          {{ $t('pages.tournaments.match.winner') }}
+        </span>
+        <span
+          v-if="row.result !== null"
+          class="match-card__result"
+          data-testid="tournament-match-score"
+        >
+          {{ row.result }}
+        </span>
+      </span>
+    </span>
+    <span
+      v-if="statusColor !== undefined || match.server"
+      class="match-card__footer"
+    >
+      <VChip
+        v-if="statusColor !== undefined"
+        :color="statusColor"
+        size="x-small"
+        variant="tonal"
+        data-testid="tournament-match-status"
+      >
+        {{ $t(`pages.tournaments.matchStatuses.${match.status}`) }}
+      </VChip>
+      <span
+        v-if="match.server"
+        class="match-card__server"
+        data-testid="tournament-match-server"
+      >
+        {{ match.server.address }}
+      </span>
+    </span>
+  </button>
+</template>
+
+<script lang="ts" setup>
+import { matchStatusColors } from '~/components/pages/gaming/tournaments/tournamentLabels'
+import {
+  type TournamentDetailsMatch,
+  type TournamentDetailsTeam,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+
+interface Props {
+  match: TournamentDetailsMatch
+  teams: TournamentDetailsTeam[]
+  // how many teams of a finished match move on to the next match
+  advanceCount: number
+  ownTeamId: number | null
+  // how many teams a match of the bracket has: the card shows a row for each, also for the ones still to come
+  matchSize?: number
+}
+
+const props = withDefaults(defineProps<Props>(), { matchSize: 2 })
+defineEmits<{
+  select: [match: TournamentDetailsMatch]
+}>()
+
+// Only the statuses that ask for something are told by a chip
+const statusColor = computed(() =>
+  props.match.status === TournamentMatchStatus.READY ||
+  props.match.status === TournamentMatchStatus.REPORTED ||
+  props.match.status === TournamentMatchStatus.DISPUTED
+    ? matchStatusColors[props.match.status]
+    : undefined,
+)
+
+const rowCount = computed(() =>
+  Math.max(props.matchSize, ...props.match.teams.map(({ slot }) => slot + 1)),
+)
+
+// Every team of the best ranks moves on, the final has no next match and only its winner counts
+const movingOnRank = computed(() =>
+  props.match.nextMatchId === null ? 1 : props.advanceCount,
+)
+
+// A team sits in the row of its slot, the other rows wait for their team
+const rows = computed(() =>
+  Array.from({ length: rowCount.value }, (_, slot) => {
+    const entry = props.match.teams.find((team) => team.slot === slot)
+    if (!entry) {
+      return {
+        slot,
+        name: null,
+        result: null,
+        isWinner: false,
+        isOwn: false,
+      }
+    }
+    return {
+      slot,
+      name: props.teams.find((team) => team.id === entry.teamId)?.name ?? '—',
+      // the score, or the place of a team in a match of more than two. A bye has no result to tell.
+      result: props.match.isBye
+        ? null
+        : (entry.score ?? (entry.rank === null ? null : `${entry.rank}.`)),
+      isWinner:
+        props.match.status === TournamentMatchStatus.DONE &&
+        entry.rank !== null &&
+        entry.rank <= movingOnRank.value,
+      isOwn: entry.teamId === props.ownTeamId,
+    }
+  }),
+)
+</script>
+
+<style lang="scss" scoped>
+.match-card {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 220px;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  color: rgb(var(--v-theme-on-surface));
+  cursor: pointer;
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 6px;
+
+  &:hover {
+    border-color: rgb(var(--v-theme-primary));
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: 2px;
+  }
+}
+
+// A bye has nothing to play, it only passes its team on
+.match-card--bye {
+  background: transparent;
+  border-style: dashed;
+
+  .match-card__team {
+    min-height: 24px;
+  }
+}
+
+.match-card__teams {
+  display: flex;
+  flex-direction: column;
+}
+
+.match-card__team {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 0.875rem;
+
+  & + & {
+    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+}
+
+.match-card__team--empty {
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.match-card__team--winner {
+  font-weight: 700;
+}
+
+.match-card__team--own {
+  background: rgba(var(--v-theme-primary), 0.16);
+  box-shadow: inset 3px 0 0 rgb(var(--v-theme-primary));
+}
+
+.match-card__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.match-card__result {
+  flex: none;
+  min-width: 1.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.match-card__server {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  overflow-wrap: anywhere;
+}
+</style>

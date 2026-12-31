@@ -1,15 +1,19 @@
 import {
   type TournamentDetails,
+  type TournamentDetailsMatch,
   type TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
+  TournamentMatchStage,
+  TournamentMatchStatus,
   TournamentMode,
   TournamentStatus,
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 type Member = TournamentDetailsTeam['members'][number]
+type MatchTeam = TournamentDetailsMatch['teams'][number]
 
 // A user, the id of the member is the id of the user unless the spec says otherwise
 export const createMember = (
@@ -34,6 +38,44 @@ export const createTeam = (
   seed: null,
   status: TournamentTeamStatus.REGISTERED,
   members: [createMember(id * 10, { isCaptain: true })],
+  ...overrides,
+})
+
+// A team in a match: its slot is the 0-based row it sits in, it has no result yet
+export const createMatchTeam = (
+  teamId: number,
+  slot: number,
+  overrides: Partial<MatchTeam> = {},
+): MatchTeam => ({
+  teamId,
+  slot,
+  score: null,
+  rank: null,
+  ...overrides,
+})
+
+// A pending match of the main bracket without teams, that leads nowhere
+export const createMatch = (
+  id: number,
+  overrides: Partial<TournamentDetailsMatch> = {},
+): TournamentDetailsMatch => ({
+  id,
+  stage: TournamentMatchStage.BRACKET,
+  group: null,
+  round: 1,
+  position: 0,
+  status: TournamentMatchStatus.PENDING,
+  isBye: false,
+  nextMatchId: null,
+  nextSlot: null,
+  loserNextMatchId: null,
+  loserNextSlot: null,
+  placeFrom: null,
+  reportedByTeamId: null,
+  reportedAt: null,
+  finishedAt: null,
+  server: null,
+  teams: [],
   ...overrides,
 })
 
