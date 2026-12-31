@@ -14,7 +14,7 @@ connection to the outside still chats.
 A fresh installation has one chat room, **general** (**Allgemein** in German). Everybody who may open the chat reads
 and writes in every chat room.
 
-**Admin → Chat rooms** creates, renames, reorders and deletes them. Deleting a chat room deletes its chat messages.
+**Organisation → Chat rooms** creates, renames, reorders and deletes them. Deleting a chat room deletes its chat messages.
 The chat rooms stay for the next party, empty.
 
 ## Chat groups and direct messages
@@ -33,7 +33,7 @@ attendee isn't told about it. **Profile → Blocked in the chat** lists the bloc
 
 A member of the `orga` group deletes any chat message of a chat room, and everybody deletes their own. Direct messages
 and chat groups can't be moderated, as nobody but the members reads them. If somebody misbehaves, set their account to
-blocked under **Admin → Users**.
+blocked under **System → Users**.
 
 ## Notifications
 
@@ -44,7 +44,7 @@ the sound and the **Chat** area off in their profile, and the quiet hours apply.
 
 ## Switching it off
 
-**Admin → Settings → Menu** switches the **Chat** entry off. Meanwhile nobody can write, and no notification goes out.
+**System → Settings**, tab **Menu**, switches the **Chat** entry off. Meanwhile nobody can write, and no notification goes out.
 
 ::: warning After the party
 The [archive](./after-the-party) deletes every chat message, chat group and direct message. The chat rooms stay, empty.
