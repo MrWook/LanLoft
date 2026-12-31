@@ -15,9 +15,10 @@ vi.mock('web-push', async (importOriginal) => ({
 
 // The pair the first start generated, which the repository would read from the database.
 const stored = { publicKey: 'storedPublic', privateKey: 'storedPrivate' }
+const findOrCreate = vi.fn(async () => JSON.stringify(stored))
 vi.mock('../../db/repository/ServerSecrets', () => ({
   default: class {
-    findOrCreate = vi.fn(async () => JSON.stringify(stored))
+    findOrCreate = findOrCreate
   },
 }))
 
@@ -93,6 +94,16 @@ describe('notifications plugin', () => {
 
     const app = await setupApp(keys)
 
+    expect(pushOf(app.notifier)).toBeNull()
+    expect(app.pushPublicKey).toBeNull()
+  })
+
+  it('should start with push off when the stored keys are no JSON', async () => {
+    findOrCreate.mockResolvedValueOnce('{broken')
+
+    const app = await setupApp()
+
+    expect(setVapidDetails).not.toHaveBeenCalled()
     expect(pushOf(app.notifier)).toBeNull()
     expect(app.pushPublicKey).toBeNull()
   })

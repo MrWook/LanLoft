@@ -47,6 +47,7 @@ import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDesk
 import helpDeskTicketsTable from '~/src/db/schema/helpDeskTickets'
 import restaurantsTable from '~/src/db/schema/restaurants/restaurants'
 import restaurantMenuItemsTable from '~/src/db/schema/restaurants/restaurantMenuItems'
+import serverSecretsTable from '~/src/db/schema/independent/serverSecrets'
 import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
 import foodRunMenuItemsTable from '~/src/db/schema/foodRuns/foodRunMenuItems'
 import foodRunParticipantsTable from '~/src/db/schema/foodRuns/foodRunParticipants'
@@ -135,6 +136,7 @@ const KEPT: Record<string, MySqlTable> = {
   restaurants: restaurantsTable,
   restaurantMenuItems: restaurantMenuItemsTable,
   sponsors: sponsorsTable,
+  serverSecrets: serverSecretsTable,
 }
 
 // A database of its own: the wipe empties whole tables, which the specs on the shared one would lose
@@ -249,6 +251,11 @@ describe('wipeParty', () => {
         createdAt: NOW,
       })
       .execute()
+    // The push keys outlive a party, or every browser would have to subscribe anew
+    await db
+      .insert(serverSecretsTable)
+      .values({ name: 'vapidKeys', value: '{}' })
+      .execute()
     // A restaurant belongs to no party, so the run that came from it is wiped and the restaurant stays
     const [{ insertId: restaurantId }] = await db
       .insert(restaurantsTable)
@@ -324,6 +331,7 @@ describe('wipeParty', () => {
     const kept = await countAll(KEPT)
     expect(kept.restaurants).toBe(1)
     expect(kept.restaurantMenuItems).toBe(1)
+    expect(kept.serverSecrets).toBeGreaterThanOrEqual(1)
 
     await isolated.db.transaction(async (tx) => {
       await wipeParty(tx)

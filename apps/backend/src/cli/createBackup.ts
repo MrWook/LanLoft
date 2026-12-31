@@ -7,7 +7,9 @@ import loadConfig from './loadConfig'
 const run = async () => {
   const target = process.argv[2]
   if (!target) {
-    throw new Error('Usage: createBackup <target.tar.gz>')
+    console.error('Usage: createBackup <target.tar.gz>')
+    process.exitCode = 1
+    return
   }
   const config = await loadConfig()
   await createBackup({

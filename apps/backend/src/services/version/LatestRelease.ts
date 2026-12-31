@@ -22,6 +22,9 @@ class LatestRelease {
 
   private cached: { version: string | null; expiresAt: number } | null = null
 
+  // The request under way, so admins who open the settings at the same time ask GitHub once
+  private pending: Promise<string | null> | null = null
+
   constructor({
     fetch: fetchRelease = fetch,
     now = Date.now,
@@ -37,6 +40,13 @@ class LatestRelease {
     if (this.cached && this.now() < this.cached.expiresAt) {
       return this.cached.version
     }
+    this.pending ??= this.refresh().finally(() => {
+      this.pending = null
+    })
+    return this.pending
+  }
+
+  private async refresh(): Promise<string | null> {
     const version = await this.request()
     const ttl = version === null ? FAILURE_TTL_MS : SUCCESS_TTL_MS
     this.cached = { version, expiresAt: this.now() + ttl }
@@ -52,7 +62,12 @@ class LatestRelease {
       if (!response.ok) {
         throw new Error(`GitHub answered with ${response.status}`)
       }
-      const { tag_name: tag } = (await response.json()) as { tag_name: string }
+      const { tag_name: tag } = (await response.json()) as {
+        tag_name?: unknown
+      }
+      if (typeof tag !== 'string') {
+        throw new Error('GitHub answered without a tag')
+      }
       return tag.replace(/^v/, '')
     } catch (error) {
       // Logged once per failure window, as the cache keeps the next calls from asking again

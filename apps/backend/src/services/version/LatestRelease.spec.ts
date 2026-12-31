@@ -76,12 +76,32 @@ describe('LatestRelease', () => {
   })
 
   it('should abort the request after 3 seconds', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
     const { release, fetchMock } = setup()
 
     await release.find()
 
-    const init = fetchMock.mock.calls[0][1]
-    expect(init.signal).toBeInstanceOf(AbortSignal)
-    expect(init.signal.aborted).toBe(false)
+    expect(timeout).toHaveBeenCalledWith(3000)
+    expect(fetchMock.mock.calls[0][1].signal).toBe(
+      timeout.mock.results[0].value,
+    )
+    timeout.mockRestore()
+  })
+
+  it('should ask GitHub once for calls at the same time', async () => {
+    const { release, fetchMock } = setup()
+
+    const versions = await Promise.all([release.find(), release.find()])
+
+    expect(versions).toEqual(['1.5.0', '1.5.0'])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('should answer null for an answer without a tag', async () => {
+    const { release } = setup(
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }),
+    )
+
+    expect(await release.find()).toBeNull()
   })
 })

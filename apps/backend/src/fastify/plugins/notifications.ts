@@ -22,14 +22,17 @@ const notificationsPlugin: FastifyPluginAsync = async (fastify) => {
   const settings = new SettingsRepository(fastify.db)
   const users = new UsersRepository(fastify.db)
   // One row holds the pair, so a start that dies halfway cannot leave half a pair behind.
-  const storedKeys = JSON.parse(
-    await new ServerSecretsRepository(fastify.db).findOrCreate(
-      'vapidKeys',
-      () => JSON.stringify(generateVAPIDKeys()),
-    ),
-  ) as { publicKey: string; privateKey: string }
-  let vapid: VapidConfig | null = getVapidConfig(fastify.config, storedKeys)
+  const storedKeys = await new ServerSecretsRepository(fastify.db).findOrCreate(
+    'vapidKeys',
+    () => JSON.stringify(generateVAPIDKeys()),
+  )
+  let vapid: VapidConfig | null
   try {
+    // The row is parsed in here too, as a hand-edited backup could bring a broken one along.
+    vapid = getVapidConfig(
+      fastify.config,
+      JSON.parse(storedKeys) as { publicKey: string; privateKey: string },
+    )
     setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey)
   } catch (error) {
     // a typo in the env keys must not keep the whole party app from starting, only the push goes without

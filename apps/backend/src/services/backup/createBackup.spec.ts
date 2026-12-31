@@ -124,4 +124,19 @@ describe('createBackup', () => {
 
     expect(stagingDirectories()).toEqual(before)
   })
+
+  it('should remove the cut archive when an upload cannot be read', async () => {
+    await write('files/a.zip', 'zip')
+    await fs.promises.chmod(path.join(uploadDir, 'files/a.zip'), 0o000)
+
+    await expect(createBackup(options())).rejects.toThrow()
+
+    expect(fs.existsSync(target)).toBe(false)
+  })
+
+  it('should archive an empty uploads folder when there were no uploads yet', async () => {
+    await createBackup(options())
+
+    expect(await listArchive()).toContain('uploads/')
+  })
 })

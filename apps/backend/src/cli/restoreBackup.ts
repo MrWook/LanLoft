@@ -11,7 +11,9 @@ import loadConfig from './loadConfig'
 const run = async () => {
   const archive = process.argv[2]
   if (!archive) {
-    throw new Error('Usage: restoreBackup <backup.tar.gz>')
+    console.error('Usage: restoreBackup <backup.tar.gz>')
+    process.exitCode = 1
+    return
   }
   const config = await loadConfig()
   const manifest = await restoreBackup({

@@ -178,6 +178,21 @@ describe('restoreBackup', () => {
     await expectUnchanged()
   })
 
+  it('refuses a manifest that is no JSON', async () => {
+    await buildArchive({
+      'manifest.json': '{"format": 1,',
+      'lanloft.sql': 'x',
+      'uploads/c.txt': 'c',
+    })
+
+    await expect(restoreBackup(options())).rejects.toMatchObject({
+      code: 'backupInvalid',
+    })
+
+    expect(importDatabase).not.toHaveBeenCalled()
+    await expectUnchanged()
+  })
+
   it('refuses a backup of a newer version', async () => {
     await buildArchive({
       'manifest.json': manifest('1.5.0'),
