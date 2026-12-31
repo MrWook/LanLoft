@@ -53,6 +53,8 @@ export interface Props {
   allowed?: boolean
   disableCta?: boolean
   title?: string
+  // heads a section of the home page without linking to a page, which the h1 of the home page sits above
+  isSection?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -61,6 +63,7 @@ const props = withDefaults(defineProps<Props>(), {
   allowed: false,
   disableCta: false,
   title: '',
+  isSection: false,
 })
 
 const $emit = defineEmits(['add'])
@@ -69,8 +72,10 @@ const add = () => {
   $emit('add')
 }
 
-// the title of the page, unless it heads a section of the home page that links to the page
-const headingTag = computed(() => (props.showMoreLink ? 'h2' : 'h1'))
+// the title of the page, unless it heads a section of the home page
+const headingTag = computed(() =>
+  props.isSection || props.showMoreLink ? 'h2' : 'h1',
+)
 
 const $i18n = useI18n()
 const usedTitle = computed(() => {

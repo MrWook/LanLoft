@@ -7,7 +7,7 @@
     </h1>
     <section
       v-for="element in activeElements"
-      :key="element.props.showMoreLink"
+      :key="element.name"
       :data-testid="`home-${element.name}`"
     >
       <component :is="element.component" v-bind="element.props" />
@@ -18,6 +18,7 @@
 <script lang="ts" setup>
 import { defineAsyncComponent } from 'vue'
 import useSettings from '~/composables/useSettings'
+import AnnouncementsSection from '~/components/pages/general/AnnouncementsSection.vue'
 
 // Async so that only the sections of active pages are loaded
 const PageServer = defineAsyncComponent(
@@ -46,8 +47,15 @@ const checkIsPageActive = (path: string) => {
   return $settings.isPageActive(path, $settings.settings.value.menu)
 }
 
-// what is happening right now first, the question the home page answers
+// the announcements first, then what is happening right now, the question the home page answers
 const elements = [
+  {
+    name: 'announcements',
+    component: AnnouncementsSection,
+    props: {
+      maxEntries: 5,
+    },
+  },
   {
     name: 'nowNext',
     component: TimetableNowNext,
@@ -106,9 +114,12 @@ const elements = [
   },
 ]
 
+// a section without a page behind it, the announcements, is always active
 const activeElements = computed(() => {
-  return elements.filter((element) =>
-    checkIsPageActive(element.props.showMoreLink),
+  return elements.filter(
+    (element) =>
+      !element.props.showMoreLink ||
+      checkIsPageActive(element.props.showMoreLink),
   )
 })
 </script>
@@ -119,5 +130,10 @@ const activeElements = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 32px;
+
+  // a section that renders nothing, e.g. the announcements without any, leaves no gap
+  > section:empty {
+    display: none;
+  }
 }
 </style>

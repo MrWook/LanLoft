@@ -6,6 +6,7 @@ import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import Index from './index.vue'
 
 const sections = [
+  'announcements',
   'nowNext',
   'playing',
   'faq',
@@ -50,6 +51,7 @@ const renderPage = (menuRoutes: MenuRoutes[]) => {
   return renderAsyncComponent(Index, {
     global: {
       stubs: {
+        AnnouncementsSection: true,
         TimetableNowNext: true,
         PlayingStats: true,
         PageFaq: true,
@@ -78,7 +80,12 @@ describe('home page', () => {
   it('should show the sections of the active pages', async () => {
     await renderPage(menu)
 
-    expect(shownSections()).toEqual(['playing', 'faq', 'server'])
+    expect(shownSections()).toEqual([
+      'announcements',
+      'playing',
+      'faq',
+      'server',
+    ])
   })
 
   it('should show every section with all pages active', async () => {
@@ -100,7 +107,7 @@ describe('home page', () => {
       menuEntry(2, '/gaming/timetable'),
     ])
 
-    expect(shownSections()).toEqual(['nowNext', 'playing'])
+    expect(shownSections()).toEqual(['announcements', 'nowNext', 'playing'])
     const nowNext = screen
       .getByTestId('home-nowNext')
       .querySelector('timetable-now-next-stub')
@@ -111,13 +118,24 @@ describe('home page', () => {
   it('should hide the sections of the pages in an inactive group', async () => {
     await renderPage([{ ...menu[0], isActive: false }, menu[1]])
 
-    expect(shownSections()).toEqual(['playing', 'server'])
+    expect(shownSections()).toEqual(['announcements', 'playing', 'server'])
   })
 
-  it('should show no section without an active page', async () => {
+  it('should show no section but the announcements without an active page', async () => {
     await renderPage([])
 
-    expect(shownSections()).toEqual([])
+    expect(shownSections()).toEqual(['announcements'])
+  })
+
+  it('should start with the announcements, whatever pages are active', async () => {
+    await renderPage([])
+
+    expect(shownSections()).toEqual(['announcements'])
+    expect(
+      screen
+        .getByTestId('home-announcements')
+        .querySelector('announcements-section-stub'),
+    ).toHaveAttribute('maxentries', '5')
   })
 
   // each section starts with its own header, so space between them is enough

@@ -41,6 +41,17 @@ describe('LayoutWidgetPageHeader', () => {
     },
   )
 
+  it('should head a section with an h2 when isSection is set', () => {
+    renderComponent(LayoutWidgetPageHeader, {
+      props: { name: 'announcements', isSection: true },
+    })
+
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'pages.announcements.header',
+    )
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+  })
+
   it('should hide the content without header content', () => {
     renderComponent(LayoutWidgetPageHeader, { props: { name: 'rules' } })
 

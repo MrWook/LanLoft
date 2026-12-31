@@ -1,0 +1,308 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
+import {
+  type AnnouncementEntry,
+  type ListAnnouncementsPayloadSchema,
+} from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import {
+  publishLiveUpdate,
+  setLiveUpdatesConnected,
+} from '~~/tests/utils/liveUpdates'
+import pollInterval from '~/utils/pollInterval'
+import AnnouncementsSection from './AnnouncementsSection.vue'
+
+const { apiList, apiCreate, apiDelete } = vi.hoisted(() => ({
+  apiList: vi.fn(),
+  apiCreate: vi.fn(),
+  apiDelete: vi.fn(),
+}))
+// The requests are mocked, the permissions follow the logged in user like in the app
+vi.mock(
+  '~/composables/pages/general/useAnnouncements',
+  async (importOriginal) => {
+    const { default: useAnnouncements } =
+      await importOriginal<
+        typeof import('~/composables/pages/general/useAnnouncements')
+      >()
+    return {
+      default: () => ({
+        ...useAnnouncements(),
+        apiList,
+        apiCreate,
+        apiDelete,
+      }),
+    }
+  },
+)
+
+// Stands in for the posting dialog, which has its own spec
+const DialogAnnouncement = defineComponent({
+  props: { modelValue: { type: Boolean, default: false } },
+  emits: ['save'],
+  setup: (props, { emit }) => {
+    const save = () => {
+      emit('save')
+    }
+    return () =>
+      props.modelValue
+        ? h('div', { 'data-testid': 'dialog-announcement' }, [
+            h('button', { onClick: save }, 'dialog save'),
+          ])
+        : null
+  },
+})
+
+// 2019-11-22 14:00 in the time zone of the test run, so that the weekday logic does not depend on it
+const now = new Date('2019-11-22T14:00:00')
+const at = (localTime: string) => new Date(localTime).toISOString()
+
+const announcement = (
+  id: number,
+  message: string,
+  createdAt: string,
+): AnnouncementEntry => ({ id, message, createdAt })
+
+// the api sends the newest first
+const announcements = [
+  announcement(6, 'Pizza ist da', at('2019-11-22T13:50:00')),
+  announcement(5, 'Turnier startet', at('2019-11-22T13:00:00')),
+  announcement(4, 'Strom ist wieder da', at('2019-11-22T12:00:00')),
+  announcement(3, 'Frühstück um 10', at('2019-11-22T10:00:00')),
+  announcement(2, 'Bitte Müll mitnehmen', at('2019-11-22T09:00:00')),
+  announcement(1, 'Willkommen', at('2019-11-22T08:00:00')),
+]
+
+const payload = (
+  entries: AnnouncementEntry[] = announcements,
+): ListAnnouncementsPayloadSchema => ({
+  serverTime: now.toISOString(),
+  announcements: entries,
+})
+
+const renderSection = (
+  entries: AnnouncementEntry[] = announcements,
+  props: InstanceType<typeof AnnouncementsSection>['$props'] = {},
+) => {
+  apiList.mockResolvedValue(payload(entries))
+  return renderAsyncComponent(AnnouncementsSection, {
+    props,
+    global: { stubs: { DialogAnnouncement } },
+  })
+}
+
+const getEntries = () => screen.getAllByTestId('announcement-entry')
+
+describe('AnnouncementsSection', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+    apiList.mockReset()
+    apiCreate.mockReset()
+    apiDelete.mockReset()
+    apiDelete.mockResolvedValue({ id: 5 })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should list the newest five, newest first', async () => {
+    await renderSection()
+
+    expect(getEntries()).toHaveLength(5)
+    expect(
+      getEntries().map((entry) =>
+        entry.textContent?.includes(announcements[0].message),
+      ),
+    ).toEqual([true, false, false, false, false])
+    expect(getEntries()[0]).toHaveClass('announcement-entry--newest')
+    expect(getEntries()[1]).not.toHaveClass('announcement-entry--newest')
+    expect(screen.queryByText('Willkommen')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'pages.announcements.header',
+    )
+  })
+
+  it('should show as many announcements as maxEntries', async () => {
+    await renderSection(announcements, { maxEntries: 2 })
+
+    expect(getEntries()).toHaveLength(2)
+  })
+
+  it('should show the time of the announcement, the newest one highlighted', async () => {
+    await renderSection()
+
+    const times = screen.getAllByTestId('announcement-time')
+    expect(times[0]).toHaveTextContent('13:50')
+    expect(times[1]).toHaveTextContent('13:00')
+    expect(times[0]).toHaveClass('text-announcement')
+    expect(times[1]).not.toHaveClass('text-announcement')
+  })
+
+  it('should show the weekday for an earlier day', async () => {
+    await renderSection([
+      announcement(2, 'Pizza ist da', at('2019-11-22T13:50:00')),
+      announcement(1, 'Gestern', at('2019-11-21T20:15:00')),
+    ])
+
+    const [today, yesterday] = screen.getAllByTestId('announcement-time')
+    expect(today).not.toHaveTextContent('weekDayShort')
+    expect(yesterday).toHaveTextContent('weekDayShort')
+    expect(yesterday).toHaveTextContent('20:15')
+  })
+
+  it('should name the weekday once the day is over', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date', 'setInterval', 'clearInterval'] })
+    await renderSection([
+      announcement(1, 'Pizza ist da', at('2019-11-22T13:50:00')),
+    ])
+    expect(screen.getByTestId('announcement-time')).not.toHaveTextContent(
+      'weekDayShort',
+    )
+
+    vi.setSystemTime(new Date('2019-11-23T00:30:00'))
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect(screen.getByTestId('announcement-time')).toHaveTextContent(
+      'weekDayShort',
+    )
+  })
+
+  it('should show markup in a message as text', async () => {
+    await renderSection([
+      announcement(1, '<b>Pizza</b>', at('2019-11-22T13:50:00')),
+    ])
+
+    expect(screen.getByText('<b>Pizza</b>')).toBeInTheDocument()
+    expect(
+      screen.getByTestId('announcements-section').querySelector('b'),
+    ).toBeNull()
+  })
+
+  it('should refresh when an announcement is published', async () => {
+    setLiveUpdatesConnected(true)
+    await renderSection()
+    apiList.mockResolvedValue(
+      payload([
+        announcement(7, 'Preisverleihung', at('2019-11-22T13:59:00')),
+        ...announcements,
+      ]),
+    )
+
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await flushPromises()
+
+    expect(apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Preisverleihung')).toBeInTheDocument()
+  })
+
+  it('should render nothing for an attendee without announcements', async () => {
+    await renderSection([])
+
+    expect(
+      screen.queryByTestId('announcements-section'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('page-header')).not.toBeInTheDocument()
+  })
+
+  it('should render nothing when loading the announcements failed', async () => {
+    apiList.mockResolvedValue(null)
+    await renderAsyncComponent(AnnouncementsSection)
+
+    expect(
+      screen.queryByTestId('announcements-section'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should show the empty state and the add button to organizers', async () => {
+    grantPermissions('announcementsCreate')
+
+    await renderSection([])
+
+    expect(screen.getByTestId('announcements-section')).toBeInTheDocument()
+    expect(screen.getByText('pages.announcements.empty')).toBeInTheDocument()
+    expect(screen.getByTestId('dialog-open-add')).toBeVisible()
+  })
+
+  it('should not show the empty state while there are announcements', async () => {
+    grantPermissions('announcementsCreate')
+
+    await renderSection()
+
+    expect(
+      screen.queryByText('pages.announcements.empty'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should hide the add button from attendees', async () => {
+    await renderSection()
+
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+  })
+
+  it('should open the dialog to post and reload the announcements after it saved', async () => {
+    grantPermissions('announcementsCreate')
+    await renderSection()
+    expect(screen.queryByTestId('dialog-announcement')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+    await userEvent.click(screen.getByRole('button', { name: 'dialog save' }))
+
+    expect(apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should delete an announcement after confirming', async () => {
+    grantPermissions('announcementsDelete')
+    await renderSection()
+
+    await userEvent.click(within(getEntries()[1]).getByTestId('button-delete'))
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Turnier startet',
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'form.delete' }))
+
+    expect(apiDelete).toHaveBeenCalledExactlyOnceWith(5)
+    expect(apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not delete an announcement when the confirmation is cancelled', async () => {
+    grantPermissions('announcementsDelete')
+    await renderSection()
+
+    await userEvent.click(within(getEntries()[1]).getByTestId('button-delete'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.cancel' }),
+    )
+
+    expect(apiDelete).not.toHaveBeenCalled()
+  })
+
+  it('should not reload the announcements when deleting fails', async () => {
+    grantPermissions('announcementsDelete')
+    apiDelete.mockResolvedValue(null)
+    await renderSection()
+
+    await userEvent.click(within(getEntries()[1]).getByTestId('button-delete'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect(apiDelete).toHaveBeenCalledExactlyOnceWith(5)
+    expect(apiList).toHaveBeenCalledTimes(1)
+  })
+
+  it('should hide the delete buttons from attendees', async () => {
+    await renderSection()
+
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+  })
+})
