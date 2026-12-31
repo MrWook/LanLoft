@@ -169,9 +169,10 @@ const visibleUsers = computed(() => {
 })
 
 const selectedIds = ref<number[]>([])
-// a selected user may have been approved or blocked meanwhile, only sign-ups are sent
+// A selected user may have been approved or blocked meanwhile, and the filter may hide a selected one: only the
+// visible sign-ups are sent.
 const selectedPendingIds = computed(() =>
-  data.value
+  visibleUsers.value
     .filter((user) => isPending(user) && selectedIds.value.includes(user.id))
     .map((user) => user.id),
 )

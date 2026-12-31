@@ -35,13 +35,15 @@
         >
           <VCardTitle>{{ entry.username }}</VCardTitle>
           <VCardText class="check-in-toggles">
-            <!-- what is still open comes first, so the usual next tap is on top -->
+            <!-- the order is fixed, as the list reloads after a tap and a swap would put the next tap on the other switch -->
             <VSwitch
               v-for="toggle in getToggles(entry)"
               :key="`${toggle.key}-${switchVersion}`"
               :model-value="toggle.isOn"
               :label="$t(`pages.checkIn.${toggle.key}`)"
               :data-testid="toggle.testId"
+              :class="{ 'check-in-next': toggle.isNext }"
+              :disabled="!$attendance.isAllowedToUpdate.value"
               color="success"
               density="comfortable"
               hide-details
@@ -77,6 +79,7 @@ useHead({
   title: $i18n.t('menu.admin.checkIn'),
 })
 
+const $attendance = useAttendance()
 const {
   load,
   counts,
@@ -86,22 +89,25 @@ const {
   filtered,
   setPaid,
   setCheckedIn,
-} = useAttendance()
+} = $attendance
 
 const getToggles = (entry: AttendanceEntry) => {
   const paid = {
     key: 'paid',
     testId: 'check-in-paid',
     isOn: entry.paidAt !== null,
+    // the entry pays first, so the paid switch is the next step until it is on
+    isNext: entry.paidAt === null,
     set: setPaid,
   }
   const checkedIn = {
     key: 'checkedIn',
     testId: 'check-in-checked-in',
     isOn: entry.checkedInAt !== null,
+    isNext: entry.paidAt !== null && entry.checkedInAt === null,
     set: setCheckedIn,
   }
-  return entry.paidAt === null ? [paid, checkedIn] : [checkedIn, paid]
+  return [paid, checkedIn]
 }
 
 // the desk phone loads in the browser like the attendee list, whose request needs the login
@@ -129,5 +135,12 @@ useLiveUpdates(LiveUpdateTopic.USERS, load)
 .check-in-toggles {
   display: flex;
   flex-direction: column;
+}
+
+/* marks the open step by weight and color, as the position of a switch must not change under the finger */
+.check-in-next :deep(.v-label) {
+  font-weight: 700;
+  opacity: 1;
+  color: rgb(var(--v-theme-primary));
 }
 </style>

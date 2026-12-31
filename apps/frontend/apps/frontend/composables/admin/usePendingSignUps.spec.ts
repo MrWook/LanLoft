@@ -1,6 +1,8 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
-import { flushPromises } from '@vue/test-utils'
+import { createSSRApp, defineComponent } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { flushPromises, mount } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -9,7 +11,26 @@ import usePendingSignUps from './usePendingSignUps'
 
 vi.mock('~/composables/utils/useApiCall')
 
-const setup = () => effectScope().run(() => usePendingSignUps())!
+type PendingSignUps = ReturnType<typeof usePendingSignUps>
+
+// the first count loads once the component mounts, so the host is the unit that runs it
+const host = (onSetup: (result: PendingSignUps) => void = () => undefined) =>
+  defineComponent({
+    setup() {
+      onSetup(usePendingSignUps())
+      return () => null
+    },
+  })
+
+const setup = () => {
+  let result: PendingSignUps | undefined
+  mount(
+    host((value) => {
+      result = value
+    }),
+  )
+  return result!
+}
 
 describe('usePendingSignUps', () => {
   beforeEach(() => {
@@ -32,6 +53,26 @@ describe('usePendingSignUps', () => {
     await flushPromises()
 
     expect(useApiCall).toHaveBeenCalledWith('/admin/users/pending-count', {})
+    expect(count.value).toBe(4)
+  })
+
+  it('should not load while rendering on the server', async () => {
+    grantPermissions('usersPendingCount')
+
+    await renderToString(createSSRApp(host()))
+    await flushPromises()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should load once the permissions arrive after mounting', async () => {
+    const { count } = setup()
+    await flushPromises()
+    expect(useApiCall).not.toHaveBeenCalled()
+
+    grantPermissions('usersPendingCount')
+    await flushPromises()
+
     expect(count.value).toBe(4)
   })
 

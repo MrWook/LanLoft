@@ -1,4 +1,4 @@
-import { readonly, ref, watch } from 'vue'
+import { onMounted, readonly, ref, watch } from 'vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { type PendingCountPayloadSchema } from '@repo/shared/src/api/admin/users/pendingCount.schema'
 import useApiCall from '~/composables/utils/useApiCall'
@@ -25,13 +25,16 @@ export default function usePendingSignUps() {
     }
   }
 
-  // the permissions arrive after the layout is set up on a fresh login
+  // The first count loads in the browser only, as the server would throw the answer away. The permissions arrive after
+  // the layout is set up on a fresh login, so a later grant loads it too.
+  onMounted(() => {
+    void refresh()
+  })
   watch(
     () => $permissions.checkPermissionByRouteName('usersPendingCount'),
     () => {
       void refresh()
     },
-    { immediate: true },
   )
   useLiveUpdates(LiveUpdateTopic.USERS, refresh)
 

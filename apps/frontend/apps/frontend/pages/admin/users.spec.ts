@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, ref } from 'vue'
 import { screen, within } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
 import userEvent from '@testing-library/user-event'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
@@ -365,6 +366,18 @@ describe('users page', () => {
       await userEvent.click(bulk)
 
       expect($users.approve).toHaveBeenCalledExactlyOnceWith([3])
+    })
+
+    it('bulk approve leaves out selected sign-ups that the filter hides', async () => {
+      const $users = mockWithSignUp({ isAllowedToApprove: true })
+      await renderPage()
+      await userEvent.click(within(getRow('newbie')).getByRole('checkbox'))
+      await userEvent.click(within(getRow('newer')).getByRole('checkbox'))
+      // the filter hides every sign-up but the selection stays in the table
+      $users.statusFilter.value = UserStatus.ACTIVE
+      await flushPromises()
+
+      expect(screen.getByTestId('users-approve-selected')).toBeDisabled()
     })
 
     it('reject asks for confirmation, then deletes', async () => {

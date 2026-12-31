@@ -24,6 +24,10 @@ export default function useAttendance() {
     return $permissions.checkPermissionByRouteName('attendanceList')
   })
 
+  const isAllowedToUpdate = computed(() => {
+    return $permissions.checkPermissionByRouteName('attendanceUpdate')
+  })
+
   const entries = ref<AttendanceEntry[]>([])
   const counts = ref({ active: 0, paid: 0, checkedIn: 0 })
   const search = ref('')
@@ -80,6 +84,7 @@ export default function useAttendance() {
 
   return {
     isAllowedToList,
+    isAllowedToUpdate,
     load,
     entries,
     counts,

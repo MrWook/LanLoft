@@ -32,10 +32,12 @@ const entry = (
 const mockAttendance = (
   list: AttendanceEntry[],
   counts = { active: 12, paid: 7, checkedIn: 5 },
+  isAllowedToUpdate = true,
 ) => {
   const entries = ref(list)
   const $attendance = {
     isAllowedToList: computed(() => true),
+    isAllowedToUpdate: computed(() => isAllowedToUpdate),
     load: vi.fn().mockResolvedValue(undefined),
     entries,
     counts: ref(counts),
@@ -79,7 +81,7 @@ describe('check-in page', () => {
     ).toHaveAttribute('autofocus')
   })
 
-  it('should show the paid toggle first for an entry that has not paid', async () => {
+  it('should keep the paid toggle first and accent it for an entry that has not paid', async () => {
     mockAttendance([entry(1, 'anna')])
 
     await renderAsyncComponent(CheckIn)
@@ -91,9 +93,13 @@ describe('check-in page', () => {
       'check-in-paid',
       'check-in-checked-in',
     ])
+    expect(screen.getByTestId('check-in-paid')).toHaveClass('check-in-next')
+    expect(screen.getByTestId('check-in-checked-in')).not.toHaveClass(
+      'check-in-next',
+    )
   })
 
-  it('should show the check-in toggle first for an entry that has paid', async () => {
+  it('should keep the paid toggle first and accent the check-in for an entry that has paid', async () => {
     mockAttendance([entry(1, 'anna', { paidAt: '2019-11-22T10:00:00.000Z' })])
 
     await renderAsyncComponent(CheckIn)
@@ -102,9 +108,45 @@ describe('check-in page', () => {
       /^check-in-(paid|checked-in)$/,
     )
     expect(toggles.map((toggle) => toggle.dataset.testid)).toEqual([
-      'check-in-checked-in',
       'check-in-paid',
+      'check-in-checked-in',
     ])
+    expect(screen.getByTestId('check-in-checked-in')).toHaveClass(
+      'check-in-next',
+    )
+    expect(screen.getByTestId('check-in-paid')).not.toHaveClass('check-in-next')
+  })
+
+  it('should not accent a toggle of an entry that is paid and checked in', async () => {
+    mockAttendance([
+      entry(1, 'anna', {
+        paidAt: '2019-11-22T10:00:00.000Z',
+        checkedInAt: '2019-11-22T11:00:00.000Z',
+      }),
+    ])
+
+    await renderAsyncComponent(CheckIn)
+
+    expect(screen.getByTestId('check-in-paid')).not.toHaveClass('check-in-next')
+    expect(screen.getByTestId('check-in-checked-in')).not.toHaveClass(
+      'check-in-next',
+    )
+  })
+
+  it('should disable the switches without the permission to update', async () => {
+    const $attendance = mockAttendance([entry(4, 'anna')], undefined, false)
+
+    await renderAsyncComponent(CheckIn)
+    const input = within(screen.getByTestId('check-in-paid')).getByRole(
+      'checkbox',
+    )
+
+    expect(input).toBeDisabled()
+    expect(
+      within(screen.getByTestId('check-in-checked-in')).getByRole('checkbox'),
+    ).toBeDisabled()
+    await userEvent.click(input)
+    expect($attendance.setPaid).not.toHaveBeenCalled()
   })
 
   it('should set an entry paid with its toggle', async () => {
