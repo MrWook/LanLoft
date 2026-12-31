@@ -48,7 +48,7 @@
           >
             {{
               $t('pages.announcementsAdmin.takeoverRunning', {
-                time: $d(new Date(item.takeoverUntil ?? 0), 'time'),
+                time: $d(new Date(item.takeoverUntil), 'time'),
               })
             }}
           </div>
@@ -254,7 +254,10 @@ const openEditDialog = (announcement: ScheduledAnnouncementEntry) => {
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, 1000),
 })
-const isTakeoverRunning = (announcement: AdminAnnouncementEntry) =>
+// a type guard, so the template reads the time without a fallback
+const isTakeoverRunning = (
+  announcement: AdminAnnouncementEntry,
+): announcement is AdminAnnouncementEntry & { takeoverUntil: string } =>
   announcement.takeoverUntil !== null &&
   new Date(announcement.takeoverUntil) > now.value
 const onEndTakeover = async (announcement: AdminAnnouncementEntry) => {
