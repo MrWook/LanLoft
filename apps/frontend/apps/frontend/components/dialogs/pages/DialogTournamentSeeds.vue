@@ -206,11 +206,10 @@ const onSave = async () => {
 </script>
 
 <style lang="scss" scoped>
+// the dialog scrolls a long list between its title and its buttons
 .seeds-list {
-  max-height: 30vh;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 

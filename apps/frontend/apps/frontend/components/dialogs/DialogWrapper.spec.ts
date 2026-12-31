@@ -42,6 +42,15 @@ describe('DialogWrapper', () => {
     })
   })
 
+  it('should scroll its content and keep the title and the buttons in view', async () => {
+    renderComponent(DialogWrapper, {
+      props: { modelValue: true, title: 'Dialog title' },
+    })
+
+    const title = await screen.findByText('Dialog title')
+    expect(title.closest('.v-dialog')).toHaveClass('v-dialog--scrollable')
+  })
+
   it('should take the given width', async () => {
     renderComponent(DialogWrapper, {
       props: { modelValue: true, title: 'Dialog title', maxWidth: 400 },

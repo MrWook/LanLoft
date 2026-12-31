@@ -1,8 +1,10 @@
 <template>
+  <!-- scrollable: a tall form scrolls between the title and the buttons, which stay in view -->
   <VDialog
     v-model="isOpen"
     :persistent="persistent"
     :max-width="maxWidth"
+    scrollable
     data-testid="dialog-wrapper"
   >
     <template #activator="{ props }">

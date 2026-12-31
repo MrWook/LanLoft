@@ -158,6 +158,7 @@
             :counter="TOURNAMENT_DESCRIPTION_MAX_LENGTH"
             :maxlength="TOURNAMENT_DESCRIPTION_MAX_LENGTH"
             rows="2"
+            max-rows="6"
             auto-grow
           />
         </VCol>
@@ -170,6 +171,7 @@
             :counter="TOURNAMENT_RULES_MAX_LENGTH"
             :maxlength="TOURNAMENT_RULES_MAX_LENGTH"
             rows="3"
+            max-rows="6"
             auto-grow
             persistent-hint
           />
