@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { removeLeftovers, uniqueName } from '../../support/api'
 import de from '../../support/i18n'
@@ -73,6 +74,10 @@ test('admin uploads a download that can be fetched and deletes it again', async 
   await expect(link).toHaveAttribute('download', fileName)
   // the file is a few bytes, shown as e.g. "38 B"
   await expect(link).toContainText(`${Buffer.byteLength(fileContent)} B`)
+  // the backend computed the checksum of the stored file, nobody typed it
+  await expect(
+    download.getByTestId('download-checksum').locator('code'),
+  ).toHaveText(createHash('sha256').update(fileContent).digest('hex'))
   const fileUrl = (await link.getAttribute('href'))!
   const file = await request.get(fileUrl)
   expect(await file.text()).toBe(fileContent)
