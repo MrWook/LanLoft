@@ -1,0 +1,39 @@
+{
+  "name": "lan-loft",
+  "version": "0.0.1",
+  "description": "Lan Party page",
+  "license": "MIT",
+  "homepage": "https://github.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com"
+  },
+  "packageManager": "yarn@1.22.21",
+  "private": true,
+  "author": "MrWook",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "clean": "turbo run clean",
+    "dev": "turbo run dev",
+    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+  },
+  "prettier": "@repo/eslint-config/prettier.cjs",
+  "dependencies": {
+  },
+  "devDependencies": {
+    "@commitlint/cli": "19.3.0",
+    "bun-types": "1.1.20",
+    "eslint": "8.57.0",
+    "husky": "9.1.2",
+    "turbo": "2.0.9",
+    "prettier": "3.3.3",
+    "typescript": "5.5.4"
+  }
+}

@@ -1,0 +1,29 @@
+import {
+  mysqlTable,
+  varchar,
+  serial,
+  longtext,
+  datetime,
+} from 'drizzle-orm/mysql-core'
+import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
+import { Type } from '@fastify/type-provider-typebox'
+
+export const timetableTable = mysqlTable('timetable', {
+  id: serial('id').autoincrement(),
+  title: varchar('title', { length: 191 }).notNull(),
+  details: longtext('details').default('NULL'),
+  start: datetime('start', { mode: 'string' }).notNull(),
+  end: datetime('end', { mode: 'string' }).notNull(),
+})
+
+export default timetableTable
+
+export type TimetableTableTable = typeof timetableTable.$inferSelect // return type when queried
+export type TimetableTableTableNew = typeof timetableTable.$inferInsert // insert type
+
+// Schema for inserting a user - can be used to validate API requests
+export const insertTimetableTableSchema = createInsertSchema(timetableTable)
+// Schema for selecting a user - can be used to validate API responses
+export const selectTimetableTableSchema = Type.Array(
+  createSelectSchema(timetableTable),
+)

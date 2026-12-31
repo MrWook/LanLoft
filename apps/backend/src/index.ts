@@ -1,0 +1,28 @@
+import createServer from './server'
+
+const startServer = async () => {
+  const server = await createServer()
+  try {
+    await server.listen({ port: 3000 })
+    server.log.info(`Server listening on http://localhost:3000`)
+  } catch (err) {
+    server.log.error(err)
+    process.exit(1)
+  }
+  const listeners = ['SIGINT', 'SIGTERM']
+  listeners.forEach((signal) => {
+    process.on(signal, () => {
+      server
+        .close()
+        .then(() => {
+          process.exit(0)
+        })
+        .catch(() => {
+          process.exit(0)
+        })
+    })
+  })
+}
+
+// eslint-disable-next-line @typescript-eslint/no-floating-promises
+startServer()
