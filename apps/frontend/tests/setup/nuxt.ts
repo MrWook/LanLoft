@@ -8,7 +8,12 @@ import {
   type Ref,
 } from 'vue'
 import { afterEach, beforeEach, vi } from 'vitest'
-import { useIntervalFn, useNow, useTimeoutPoll } from '@vueuse/core'
+import {
+  useDocumentVisibility,
+  useIntervalFn,
+  useNow,
+  useTimeoutPoll,
+} from '@vueuse/core'
 import { createFakeLiveUpdates } from '../utils/liveUpdates'
 
 // The specs import the files directly instead of running Nuxt, so everything
@@ -24,6 +29,7 @@ Object.assign(globalThis, {
   toRefs,
   watch,
   // auto-imported by @vueuse/nuxt
+  useDocumentVisibility,
   useIntervalFn,
   useNow,
   useTimeoutPoll,

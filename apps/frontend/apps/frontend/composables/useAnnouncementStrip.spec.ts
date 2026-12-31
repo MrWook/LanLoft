@@ -1,0 +1,302 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, type EffectScope } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useApiCall from '~/composables/utils/useApiCall'
+import {
+  publishLiveUpdate,
+  setLiveUpdatesConnected,
+} from '~~/tests/utils/liveUpdates'
+import useAnnouncementStrip from './useAnnouncementStrip'
+
+vi.mock('~/composables/utils/useApiCall')
+
+let scope: EffectScope
+// How far the server's clock is ahead of the browser's
+let serverClockAhead: number
+
+const serverNow = () => Date.now() + serverClockAhead
+
+const entry = (id: number, minutesAgo: number): AnnouncementEntry => ({
+  id,
+  message: `Ansage ${id}`,
+  createdAt: new Date(serverNow() - minutesAgo * 60_000).toISOString(),
+})
+
+// What the list route answers from now on, newest first, with the server's time of each request
+const respond = (...announcements: AnnouncementEntry[]) => {
+  vi.mocked(useApiCall).mockImplementation(async () => ({
+    serverTime: new Date(serverNow()).toISOString(),
+    announcements,
+  }))
+}
+
+const failRequests = () => {
+  vi.mocked(useApiCall).mockResolvedValue(null)
+}
+
+const publish = async () => {
+  publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+  await flushPromises()
+}
+
+const setVisible = async (isVisible: boolean) => {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value: isVisible ? 'visible' : 'hidden',
+  })
+  document.dispatchEvent(new Event('visibilitychange'))
+  await nextTick()
+}
+
+// Mounts the strip and lets its first request settle
+const start = async () => {
+  const strip = scope.run(() => useAnnouncementStrip())!
+  await flushPromises()
+  return strip
+}
+
+// Mounts the strip, then the connection opens, like on a page load
+const setup = async () => {
+  const strip = await start()
+  setLiveUpdatesConnected(true)
+  await flushPromises()
+  return strip
+}
+
+// The page loaded with announcement 1, then 2 arrived and is shown
+const setupShowing = async () => {
+  respond(entry(1, 1))
+  const strip = await setup()
+  respond(entry(2, 0), entry(1, 1))
+  await publish()
+  return strip
+}
+
+// The page loaded with announcement 1, then 2 arrived and is shown, 3 waits
+const setupShowingWithWaiting = async () => {
+  respond(entry(1, 1))
+  const strip = await setup()
+  respond(entry(3, 0), entry(2, 0), entry(1, 1))
+  await publish()
+  return strip
+}
+
+describe('useAnnouncementStrip', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+        'Date',
+      ],
+    })
+    vi.setSystemTime(new Date('2019-11-22T13:00:00.000Z'))
+    serverClockAhead = 0
+    await setVisible(true)
+    scope = effectScope()
+  })
+
+  afterEach(() => {
+    scope.stop()
+    vi.useRealTimers()
+  })
+
+  it('should not show the announcements that existed when the page loaded', async () => {
+    respond(entry(1, 1))
+    const strip = await setup()
+
+    await publish()
+
+    expect(strip.current.value).toBeNull()
+    expect(strip.waitingCount.value).toBe(0)
+  })
+
+  it('should show a new announcement once its topic is published', async () => {
+    respond(entry(1, 1))
+    const strip = await setup()
+    const announcement = entry(2, 0)
+
+    respond(announcement, entry(1, 1))
+    await publish()
+
+    expect(strip.current.value).toEqual(announcement)
+    expect(strip.remaining.value).toBe(10_000)
+  })
+
+  it('should hide it after 10 seconds', async () => {
+    const strip = await setupShowing()
+
+    await vi.advanceTimersByTimeAsync(9_900)
+    expect(strip.current.value?.id).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should show waiting announcements one after another', async () => {
+    const strip = await setupShowingWithWaiting()
+
+    expect(strip.current.value?.id).toBe(2)
+    expect(strip.waitingCount.value).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(strip.current.value?.id).toBe(3)
+    expect(strip.waitingCount.value).toBe(0)
+    expect(strip.remaining.value).toBe(10_000)
+  })
+
+  it('should move on when dismissed', async () => {
+    const strip = await setupShowingWithWaiting()
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    strip.dismiss()
+
+    expect(strip.current.value?.id).toBe(3)
+    expect(strip.remaining.value).toBe(10_000)
+  })
+
+  it('should pause the countdown while hovered or focused', async () => {
+    const strip = await setupShowing()
+
+    strip.isHovered.value = true
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(strip.current.value?.id).toBe(2)
+    expect(strip.remaining.value).toBe(10_000)
+
+    strip.isHovered.value = false
+    strip.isFocused.value = true
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(strip.current.value?.id).toBe(2)
+    expect(strip.remaining.value).toBe(10_000)
+
+    strip.isFocused.value = false
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should wait while the tab is hidden', async () => {
+    respond(entry(1, 1))
+    const strip = await setup()
+    await setVisible(false)
+
+    respond(entry(2, 0), entry(1, 1))
+    await publish()
+    expect(strip.current.value).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    await setVisible(true)
+
+    expect(strip.current.value?.id).toBe(2)
+    expect(strip.remaining.value).toBe(10_000)
+  })
+
+  it('should freeze the countdown while the tab is hidden', async () => {
+    const strip = await setupShowing()
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    await setVisible(false)
+    await vi.advanceTimersByTimeAsync(60_000)
+    await setVisible(true)
+
+    expect(strip.current.value?.id).toBe(2)
+    expect(strip.remaining.value).toBe(7_000)
+  })
+
+  it('should skip an announcement that got older than 10 minutes while the tab was hidden', async () => {
+    respond(entry(1, 1))
+    const strip = await setup()
+    await setVisible(false)
+    respond(entry(2, 0), entry(1, 1))
+    await publish()
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 1)
+    await setVisible(true)
+
+    expect(strip.current.value).toBeNull()
+    expect(strip.waitingCount.value).toBe(0)
+  })
+
+  it('should drop the shown one when the tab returns after more than 10 minutes', async () => {
+    const strip = await setupShowing()
+
+    await setVisible(false)
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 1)
+    await setVisible(true)
+
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should measure the age with the server clock', async () => {
+    // The browser's clock is an hour behind, so by its own clock both look fresh
+    serverClockAhead = 60 * 60_000
+    respond()
+    const strip = await setup()
+
+    respond(entry(1, 11))
+    await publish()
+    expect(strip.current.value).toBeNull()
+
+    respond(entry(2, 1), entry(1, 11))
+    await publish()
+    expect(strip.current.value?.id).toBe(2)
+  })
+
+  it('should drop an announcement that was deleted', async () => {
+    const strip = await setupShowingWithWaiting()
+
+    respond(entry(1, 1))
+    await publish()
+
+    expect(strip.current.value).toBeNull()
+    expect(strip.waitingCount.value).toBe(0)
+  })
+
+  it('should keep its state when a refresh fails', async () => {
+    const strip = await setupShowing()
+
+    failRequests()
+    await publish()
+    expect(strip.current.value?.id).toBe(2)
+
+    // Back again with 2 deleted meanwhile: 1 existed before the page loaded and stays hidden
+    respond(entry(1, 1))
+    await publish()
+    expect(strip.current.value).toBeNull()
+    expect(strip.waitingCount.value).toBe(0)
+  })
+
+  it('should not show anything when the first request failed until it succeeds', async () => {
+    failRequests()
+    const strip = await setup()
+
+    respond(entry(1, 0))
+    await publish()
+    expect(strip.current.value).toBeNull()
+
+    respond(entry(2, 0), entry(1, 0))
+    await publish()
+    expect(strip.current.value?.id).toBe(2)
+  })
+
+  it('should refetch once when the connection first opens', async () => {
+    respond()
+    await start()
+    expect(useApiCall).toHaveBeenCalledOnce()
+
+    setLiveUpdatesConnected(true)
+    await flushPromises()
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+
+    setLiveUpdatesConnected(false)
+    await flushPromises()
+    setLiveUpdatesConnected(true)
+    await flushPromises()
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+  })
+})
