@@ -1616,6 +1616,31 @@
           "success": "Die Zahlung ist vermerkt."
         }
       }
+    },
+    "auditLog": {
+      "header": "Audit-Log",
+      "filter": {
+        "scope": "Wer",
+        "username": "Benutzer",
+        "routeName": "Aktion",
+        "targetId": "Ziel-ID"
+      },
+      "scope": {
+        "staff": "Team",
+        "attendee": "Teilnehmer",
+        "all": "Alle"
+      },
+      "table": {
+        "createdAt": "Zeit",
+        "username": "Benutzer",
+        "routeName": "Aktion",
+        "targetId": "Ziel",
+        "change": "Änderung"
+      },
+      "attendeeChip": "Teilnehmer",
+      "reload": "Neu laden",
+      "loadMore": "Mehr laden",
+      "noEntries": "Keine Einträge."
     }
   },
   "feedback": {
@@ -1693,7 +1718,8 @@
       "permissionGroups": "Berechtigungen",
       "announcementsAdmin": "Ansagen",
       "seatingAdmin": "Sitzpläne",
-      "checkIn": "Einlass"
+      "checkIn": "Einlass",
+      "auditLog": "Audit-Log"
     },
     "orderSystem": "Wampenpflege",
     "logout": "Abmelden",

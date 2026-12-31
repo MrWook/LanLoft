@@ -124,6 +124,19 @@ describe('getMenu', () => {
     })
   })
 
+  it('the menu has the audit log entry with id 38 under admin and permission auditLogList', () => {
+    // the id of the menu row of the backend
+    const admin = getMenu().find((entry) => entry.id === 18)
+    expect(
+      admin?.children?.find((entry) => entry.key === 'auditLog'),
+    ).toMatchObject({
+      id: 38,
+      props: { to: '/admin/audit-log' },
+      needPermission: true,
+      permissionRouteName: 'auditLogList',
+    })
+  })
+
   it('the menu has board 33 and duty 34', () => {
     // the ids are the ones of the menu rows, the entries live in the frontend only
     const general = getMenu().find((entry) => entry.id === 1)

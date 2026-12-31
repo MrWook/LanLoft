@@ -1616,6 +1616,31 @@
           "success": "The payment is noted."
         }
       }
+    },
+    "auditLog": {
+      "header": "Audit log",
+      "filter": {
+        "scope": "Who",
+        "username": "User",
+        "routeName": "Action",
+        "targetId": "Target ID"
+      },
+      "scope": {
+        "staff": "Staff",
+        "attendee": "Attendees",
+        "all": "Everyone"
+      },
+      "table": {
+        "createdAt": "Time",
+        "username": "User",
+        "routeName": "Action",
+        "targetId": "Target",
+        "change": "Change"
+      },
+      "attendeeChip": "Attendee",
+      "reload": "Reload",
+      "loadMore": "Load more",
+      "noEntries": "No entries."
     }
   },
   "feedback": {
@@ -1693,7 +1718,8 @@
       "permissionGroups": "Permission groups",
       "announcementsAdmin": "Announcements",
       "seatingAdmin": "Seating plans",
-      "checkIn": "Check-in"
+      "checkIn": "Check-in",
+      "auditLog": "Audit log"
     },
     "orderSystem": "Order",
     "logout": "Log out",
