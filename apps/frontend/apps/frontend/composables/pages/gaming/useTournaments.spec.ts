@@ -351,6 +351,7 @@ const tournamentErrorCodes = [
   'tournamentResultInvalid',
   'tournamentResultLocked',
   'tournamentNotEnoughTeams',
+  'tournamentNotEnoughTeamsForGroups',
   'tournamentSettingsInvalid',
   'tournamentSettingsLocked',
   'tournamentLimitBelowSignUps',

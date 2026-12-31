@@ -731,6 +731,7 @@
       "tournamentResultInvalid": "The result does not fit this match.",
       "tournamentResultLocked": "The result can no longer be changed, the next match has already been played.",
       "tournamentNotEnoughTeams": "There are not enough teams to start the tournament.",
+      "tournamentNotEnoughTeamsForGroups": "Every group needs at least one more team than advance from it.",
       "tournamentSettingsInvalid": "The settings do not fit the mode of the tournament.",
       "tournamentSettingsLocked": "The settings can no longer be changed because the tournament has started.",
       "tournamentLimitBelowSignUps": "More teams have signed up, or a team has more members, than the new limits allow."

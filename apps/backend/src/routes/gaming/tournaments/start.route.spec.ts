@@ -18,8 +18,11 @@ import { stateOf, tournamentOf } from '../../../../tests/tournament/engine'
 import startRoute from './start.route'
 
 // Four teams that signed up and wait for the start
-const openState = (status = TournamentStatus.REGISTRATION): TournamentState => {
-  const started = stateOf(tournamentOf(TournamentMode.SINGLE_ELIMINATION, 4))
+const openState = (
+  status = TournamentStatus.REGISTRATION,
+  mode = TournamentMode.SINGLE_ELIMINATION,
+): TournamentState => {
+  const started = stateOf(tournamentOf(mode, 4))
 
   return {
     ...started,
@@ -127,6 +130,18 @@ describe('POST /gaming/tournaments/:id/start', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('tournamentNotEnoughTeams')
+  })
+
+  it('should answer groups that would not eliminate anyone with their own error code', async () => {
+    // two groups of two teams, of which two advance by default
+    runChangeOn(
+      openState(TournamentStatus.REGISTRATION, TournamentMode.GROUPS_PLAYOFFS),
+    )
+
+    const response = await inject()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('tournamentNotEnoughTeamsForGroups')
   })
 
   it('should answer 404 for an unknown tournament', async () => {

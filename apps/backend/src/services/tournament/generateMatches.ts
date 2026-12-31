@@ -93,7 +93,7 @@ export const checkStart = (
     mode === TournamentMode.GROUPS_PLAYOFFS &&
     Math.floor(teamCount / settings.groupCount) <= settings.advancePerGroup
   ) {
-    return ErrorCodes.tournamentNotEnoughTeams
+    return ErrorCodes.tournamentNotEnoughTeamsForGroups
   }
 
   return null

@@ -38,6 +38,7 @@ export enum ErrorCodes {
   tournamentResultInvalid = 'tournamentResultInvalid',
   tournamentResultLocked = 'tournamentResultLocked',
   tournamentNotEnoughTeams = 'tournamentNotEnoughTeams',
+  tournamentNotEnoughTeamsForGroups = 'tournamentNotEnoughTeamsForGroups',
   tournamentSettingsInvalid = 'tournamentSettingsInvalid',
   tournamentSettingsLocked = 'tournamentSettingsLocked',
   tournamentLimitBelowSignUps = 'tournamentLimitBelowSignUps',
@@ -164,6 +165,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.tournamentNotEnoughTeams]: {
     message: 'The tournament does not have enough teams to start',
+  },
+  [ErrorCodes.tournamentNotEnoughTeamsForGroups]: {
+    message: 'Every group needs at least one more team than advance from it',
   },
   [ErrorCodes.tournamentSettingsInvalid]: {
     message: 'The settings are not valid for this tournament mode',

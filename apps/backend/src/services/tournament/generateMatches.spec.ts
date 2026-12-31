@@ -211,8 +211,17 @@ describe('checkStart', () => {
       advancePerGroup: 2,
     })
 
-    it('refuses groups that would not eliminate anyone', () => {
+    it('refuses groups that would not eliminate anyone with a code of its own', () => {
       expect(checkStart(TournamentMode.GROUPS_PLAYOFFS, settings, 5)).toBe(
+        ErrorCodes.tournamentNotEnoughTeamsForGroups,
+      )
+      expect(checkStart(TournamentMode.GROUPS_PLAYOFFS, settings, 2)).toBe(
+        ErrorCodes.tournamentNotEnoughTeamsForGroups,
+      )
+    })
+
+    it('refuses fewer than 2 teams as in every mode', () => {
+      expect(checkStart(TournamentMode.GROUPS_PLAYOFFS, settings, 1)).toBe(
         ErrorCodes.tournamentNotEnoughTeams,
       )
     })

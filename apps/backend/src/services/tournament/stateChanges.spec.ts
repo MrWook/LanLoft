@@ -247,7 +247,7 @@ describe('startTournament', () => {
     )
   })
 
-  it('refuses to start when the mode needs more teams', () => {
+  it('refuses to start when the groups need more teams', () => {
     const state = openState(
       [teamOf(1, 2), teamOf(2, 2), teamOf(3, 2), teamOf(4, 2)],
       REGISTRATION,
@@ -255,7 +255,7 @@ describe('startTournament', () => {
     )
 
     expect(errorOf(() => startTournament(state, never))).toBe(
-      ErrorCodes.tournamentNotEnoughTeams,
+      ErrorCodes.tournamentNotEnoughTeamsForGroups,
     )
   })
 
