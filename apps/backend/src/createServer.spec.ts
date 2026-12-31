@@ -2,16 +2,21 @@ import { afterAll, beforeAll, it, describe, expect, vi } from 'vitest'
 import createServer from './createServer'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 
-describe('Error', () => {
-  it('should render 403 error', async () => {
+describe('server health', () => {
+  // boots the whole server with every migration, which takes its time while the other specs run
+  it('should answer the health check with 200', async () => {
     const app = await createServer()
-    const response = await app.inject({
-      method: 'GET',
-      url: '/.well-known/server-health',
-    })
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/.well-known/server-health',
+      })
 
-    expect(response.statusCode).toBe(200)
-  })
+      expect(response.statusCode).toBe(200)
+    } finally {
+      await app.close()
+    }
+  }, 30_000)
 })
 
 describe('routes', () => {
