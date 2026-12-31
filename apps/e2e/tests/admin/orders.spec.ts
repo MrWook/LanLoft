@@ -12,6 +12,7 @@ import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 import {
+  countCatalogItems,
   createOrderBundle,
   createOrderItem,
   createPaymentMethod,
@@ -24,6 +25,7 @@ import {
   removeCatalogLeftovers,
   removeOrderLeftovers,
 } from '../../support/orders'
+import { showAllRows } from '../../support/vuetify'
 
 interface UserEntry {
   id: number
@@ -65,22 +67,25 @@ test.beforeEach(() => {
 test.afterEach(async ({ request }) => {
   // closing a context that is gone already is no failure
   await Promise.allSettled(contexts.map((context) => context.close()))
-  // the orders first, they hold the payment method; the users also when that failed, a deleted user's orders stay and
-  // are found by their note
+  // the orders first, they hold the payment method; the catalog and the users also when a step before failed, a deleted
+  // user's orders stay and are found by their note
   try {
     await removeOrderLeftovers(request, note)
-    await removeCatalogLeftovers(request, [
-      bundleName,
-      itemName,
-      paymentMethodName,
-    ])
   } finally {
-    await removeLeftovers<UserEntry>(
-      request,
-      '/admin/users',
-      (user) => user.username.startsWith(base),
-      (user) => `/admin/users/${user.id}`,
-    )
+    try {
+      await removeCatalogLeftovers(request, [
+        bundleName,
+        itemName,
+        paymentMethodName,
+      ])
+    } finally {
+      await removeLeftovers<UserEntry>(
+        request,
+        '/admin/users',
+        (user) => user.username.startsWith(base),
+        (user) => `/admin/users/${user.id}`,
+      )
+    }
   }
 })
 
@@ -287,6 +292,9 @@ test('the admin adds a sold out item with an image, which the shop shows, and de
   // the dialog closes once the item and its image are saved
   await expect(dialog).toHaveCount(0)
 
+  // the new item may be on any page of the table
+  const rowCount = await countCatalogItems(request)
+  await showAllRows(page.getByRole('main'), rowCount)
   const row = page
     .getByRole('row')
     .filter({ has: page.getByRole('cell', { name: itemName, exact: true }) })
@@ -312,6 +320,7 @@ test('the admin adds a sold out item with an image, which the shop shows, and de
 
   await page.goto(`${ordersAdminPath}?tab=items`)
   await waitForHydration(page)
+  await showAllRows(page.getByRole('main'), rowCount)
   await row.getByTestId('button-delete').click()
   await page
     .getByRole('dialog')

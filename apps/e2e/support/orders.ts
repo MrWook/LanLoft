@@ -86,6 +86,10 @@ export const removeOrderLeftovers = async (
   request: APIRequestContext,
   note: string,
 ) => {
+  // every note starts with an empty one, so this would delete the orders of every test
+  if (!note) {
+    throw new Error('removeOrderLeftovers needs the note of the orders')
+  }
   for (const scope of [OrderScope.OPEN, OrderScope.CLOSED]) {
     await removeLeftovers<OrderEntry>(
       request,
@@ -94,6 +98,13 @@ export const removeOrderLeftovers = async (
       (order) => `${ordersAdminPath}/${order.id}`,
     )
   }
+}
+
+// As many as the admin's items table has rows: the items of the catalog, active or not. Needs the admin session.
+export const countCatalogItems = async (request: APIRequestContext) => {
+  const response = await request.get(apiUrl(catalogPath))
+  expect(response.status()).toBe(200)
+  return ((await response.json()) as AdminOrderCatalogPayload).items.length
 }
 
 // Deletes the bundles, items and payment methods of these names, in that order: an item in a bundle can't be deleted,

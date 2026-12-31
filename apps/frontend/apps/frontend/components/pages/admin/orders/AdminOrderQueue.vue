@@ -401,6 +401,11 @@ const askLockOpen = () => {
   :deep(.v-card-text) {
     flex-grow: 1;
   }
+
+  // up to three status buttons and the delete button don't fit into one row of a narrow card
+  :deep(.v-card-actions) {
+    flex-wrap: wrap;
+  }
 }
 
 .admin-order__meta {
