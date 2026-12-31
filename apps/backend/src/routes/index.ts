@@ -9,8 +9,8 @@ import routeGeneral from './general'
 const routesRegister: FastifyPluginAsync = async (fastify) => {
   await fastify.register(routeAuthenticate, { prefix: 'auth/' })
   await fastify.register(routeGlobal)
-  await fastify.register(routeGaming)
-  await fastify.register(routeGeneral)
+  await fastify.register(routeGaming, { prefix: 'gaming/' })
+  await fastify.register(routeGeneral, { prefix: 'general/' })
   await fastify.register(routeAdmin, { prefix: 'admin/' })
 }
 

@@ -39,10 +39,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async () => {
       const settings = await transformSettings()
       const menu = await getMenu()
-      console.log({
-        settings,
-        menu,
-      })
+
       return {
         settings,
         menu,

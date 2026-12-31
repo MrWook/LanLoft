@@ -11,25 +11,26 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     team: Type.Optional(Type.String()),
     address: Type.Optional(Type.String()),
   })
+  const responseTypeBox = Type.Object({
+    id: Type.Number(),
+    serverName: Type.String(),
+    ip: Type.String(),
+    port: Type.String(),
+    customServer: Type.Boolean(),
+    info: Type.Object({
+      gameName: Type.String(),
+      map: Type.String(),
+      maxPlayers: Type.Number(),
+      players: playerTypeBox,
+      bots: playerTypeBox,
+      socketAddress: Type.String(),
+    }),
+  })
   const schema = {
     description: 'List game servers',
     tags: ['GameServers'],
     response: {
-      200: Type.Object({
-        id: Type.Number(),
-        serverName: Type.String(),
-        ip: Type.String(),
-        port: Type.String(),
-        customServer: Type.Boolean(),
-        info: Type.Object({
-          gameName: Type.String(),
-          map: Type.String(),
-          maxPlayers: Type.Number(),
-          players: playerTypeBox,
-          bots: playerTypeBox,
-          socketAddress: Type.String(),
-        }),
-      }),
+      200: Type.Array(responseTypeBox),
       404: { $ref: 'HttpError' },
     },
   }

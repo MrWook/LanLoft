@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import markupContentTable, {
   MarkupContentTable,
   MarkupContentTableNew,
@@ -15,6 +15,23 @@ class MarkupContentRepository {
       .select()
       .from(markupContentTable)
       .where(eq(markupContentTable.id, id))
+      .execute()
+    return result.length ? result[0] : null
+  }
+
+  async findByNameAndLanguage(
+    name: string,
+    language: string,
+  ): Promise<MarkupContentTable | null> {
+    const result = await this.db
+      .select()
+      .from(markupContentTable)
+      .where(
+        and(
+          eq(markupContentTable.name, name),
+          eq(markupContentTable.language, language),
+        ),
+      )
       .execute()
     return result.length ? result[0] : null
   }

@@ -42,7 +42,7 @@ const schema = {
   description: 'List currently played games',
   tags: ['playing'],
   response: {
-    200: responseDataTypeBox,
+    200: Type.Array(responseDataTypeBox),
     404: { $ref: 'HttpError' },
   },
 }
