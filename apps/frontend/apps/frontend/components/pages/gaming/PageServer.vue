@@ -260,8 +260,10 @@ const loadHistories = async () => {
   }
   histories.value = loaded
 }
-// The strip follows the list, so a live update of the servers reloads it too
-watch(servers, loadHistories, { immediate: true })
+// Loaded in the browser only: on the server the Nuxt context is gone after the first await of the loop, and the
+// strip's right edge is the time of loading anyway. It follows the list, so a live update of the servers reloads it too
+onMounted(loadHistories)
+watch(servers, loadHistories)
 
 const stripColors = {
   online: 'bg-success',
