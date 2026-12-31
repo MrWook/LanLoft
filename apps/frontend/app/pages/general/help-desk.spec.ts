@@ -7,6 +7,7 @@ import {
   HelpDeskStatus,
   type HelpDeskTicketEntry,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import type { HelpDeskReplyEntry } from '@repo/shared/src/api/admin/helpDeskReplies/helpDeskReplies.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -40,12 +41,14 @@ const ticket = (
 
 let mineTickets: HelpDeskTicketEntry[] = []
 let queueTickets: HelpDeskTicketEntry[] = []
+let savedReplies: HelpDeskReplyEntry[] = []
 
 describe('help desk page', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
     mineTickets = [ticket(1), ticket(2, { status: HelpDeskStatus.CLOSED })]
     queueTickets = [ticket(3)]
+    savedReplies = []
     vi.mocked(useApiCall).mockImplementation(async (url, options) => {
       if (options.method === 'post') {
         return { ok: true }
@@ -53,6 +56,9 @@ describe('help desk page', () => {
       // The request form loads the FAQ for its suggestions.
       if (url.includes('name=faq')) {
         return { content: '' }
+      }
+      if (url.startsWith('/admin/help-desk-replies')) {
+        return { language: 'de', replies: savedReplies }
       }
       return { tickets: url.endsWith('/mine') ? mineTickets : queueTickets }
     })
@@ -337,7 +343,7 @@ describe('help desk page', () => {
       await waitFor(() => {
         expect(useApiCall).toHaveBeenCalledWith(
           '/general/help-desk/3/close',
-          { method: 'post' },
+          { method: 'post', body: { answer: 'Restart it' } },
           expect.any(String),
         )
       })
@@ -422,7 +428,7 @@ describe('help desk page', () => {
       })
     })
 
-    it('names the claimer before closing the claim of somebody else', async () => {
+    it('names the claimer in the dialog that closes the claim of somebody else', async () => {
       grantPermissions(
         'helpDeskMine',
         'helpDeskQueue',
@@ -434,10 +440,49 @@ describe('help desk page', () => {
       await userEvent.click(within(cards[1]).getByTestId('help-desk-close'))
 
       expect(
-        within(screen.getByRole('dialog')).getByTestId('dialog-confirm-text'),
-      ).toHaveTextContent(
-        'pages.helpDesk.claimedByOther {"name":"Barney"} pages.helpDesk.closeDialog.text',
+        await screen.findByTestId('help-desk-close-claimer'),
+      ).toHaveTextContent('pages.helpDesk.claimedByOther {"name":"Barney"}')
+    })
+
+    it('closes a ticket of the queue with a saved answer that stays editable', async () => {
+      grantPermissions(
+        'helpDeskMine',
+        'helpDeskQueue',
+        'helpDeskClaim',
+        'helpDeskClose',
       )
+      savedReplies = [
+        {
+          id: 1,
+          language: 'de',
+          title: 'Kabel',
+          text: 'Check the cable',
+          position: 0,
+        },
+      ]
+      const cards = await getCards()
+
+      await userEvent.click(within(cards[0]).getByTestId('help-desk-close'))
+      await userEvent.click(
+        await screen.findByLabelText('pages.helpDesk.replyPicker.label'),
+      )
+      await userEvent.click(await screen.findByText('Kabel'))
+      const answer = screen.getByLabelText('pages.helpDesk.closeDialog.answer')
+      expect(answer).toHaveValue('Check the cable')
+      await userEvent.type(answer, ' twice')
+      await userEvent.click(
+        within(screen.getByTestId('dialog-wrapper')).getByRole('button', {
+          name: 'pages.helpDesk.close',
+        }),
+      )
+
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith(
+          '/general/help-desk/3/close',
+          { method: 'post', body: { answer: 'Check the cable twice' } },
+          expect.any(String),
+        )
+      })
     })
 
     it('hands the own claim back without asking', async () => {

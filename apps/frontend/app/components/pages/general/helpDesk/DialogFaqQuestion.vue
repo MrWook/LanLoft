@@ -26,6 +26,8 @@
         :counter="FAQ_QUESTION_MAX_LENGTH"
         :maxlength="FAQ_QUESTION_MAX_LENGTH"
       />
+      <!-- the saved answer is the FAQ's answer and the ticket's, as the field's text goes to both -->
+      <HelpDeskReplyPicker :is-open="isDialogOpen" @pick="answer = $event" />
       <VTextarea
         v-model="answer"
         name="answer"
@@ -42,6 +44,7 @@
 
 <script lang="ts" setup>
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
+import HelpDeskReplyPicker from '~/components/pages/general/helpDesk/HelpDeskReplyPicker.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import {

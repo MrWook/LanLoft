@@ -68,7 +68,7 @@
           "
           @claim="$helpDesk.claim(ticket.id)"
           @release="onRelease(ticket)"
-          @close="askClose(ticket)"
+          @close="onCloseFromQueue(ticket)"
           @close-to-faq="faqTicket = ticket"
         />
       </LayoutWidgetGrid>
@@ -92,6 +92,14 @@
       :claimer="otherClaimer(faqTicket)"
       :is-loading="isAddingToFaq"
       @save="onCloseToFaq"
+    />
+
+    <DialogHelpDeskClose
+      v-if="answerTicket"
+      v-model="isAnswerDialogOpen"
+      :claimer="otherClaimer(answerTicket)"
+      :is-loading="isClosingWithAnswer"
+      @save="onCloseWithAnswer"
     />
 
     <DialogConfirm
@@ -126,6 +134,7 @@
 import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
+import DialogHelpDeskClose from '~/components/dialogs/pages/DialogHelpDeskClose.vue'
 import DialogFaqQuestion from '~/components/pages/general/helpDesk/DialogFaqQuestion.vue'
 import HelpDeskRequestForm from '~/components/pages/general/helpDesk/HelpDeskRequestForm.vue'
 import HelpDeskTicketCard from '~/components/pages/general/helpDesk/HelpDeskTicketCard.vue'
@@ -160,6 +169,48 @@ const {
 } = useConfirmationDialog<HelpDeskTicketEntry>()
 const onConfirmClose = async (ticket: HelpDeskTicketEntry) => {
   await $helpDesk.close(ticket.id)
+}
+
+// The duty's close of someone else's ticket may carry an answer, so it opens the dialog with the saved answers. The
+// asker's withdrawal, in the list of their own or in the queue, has no answer to give and keeps the plain question.
+const onCloseFromQueue = (ticket: HelpDeskTicketEntry) => {
+  if (
+    $helpDesk.isAllowedToClaim.value &&
+    ticket.asker.id !== $user.user.value.userId
+  ) {
+    answerTicket.value = ticket
+    return
+  }
+  askClose(ticket)
+}
+
+// The ticket the dialog is about. The dialog is built when a ticket is picked, so its field starts empty.
+const answerTicket = ref<HelpDeskTicketEntry>()
+const isAnswerDialogOpen = ref(false)
+watch(answerTicket, (ticket) => {
+  isAnswerDialogOpen.value = ticket !== undefined
+})
+watch(isAnswerDialogOpen, (isOpen) => {
+  if (!isOpen) {
+    answerTicket.value = undefined
+  }
+})
+
+// A second click while the request runs would close the ticket twice.
+const isClosingWithAnswer = ref(false)
+const onCloseWithAnswer = async (answer: string | undefined) => {
+  if (!answerTicket.value || isClosingWithAnswer.value) {
+    return
+  }
+  isClosingWithAnswer.value = true
+  try {
+    const isClosed = await $helpDesk.close(answerTicket.value.id, answer)
+    if (isClosed) {
+      isAnswerDialogOpen.value = false
+    }
+  } finally {
+    isClosingWithAnswer.value = false
+  }
 }
 
 // The helper who holds a ticket may already be on the way to the seat, so closing or handing back their ticket names

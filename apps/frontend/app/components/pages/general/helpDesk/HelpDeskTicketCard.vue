@@ -77,6 +77,17 @@
           $t('pages.helpDesk.claimedBy', { name: ticket.claimer.displayName })
         }}
       </p>
+      <!-- what the duty answered when closing, shown to the asker and to the helpers alike -->
+      <div
+        v-if="ticket.answer !== null"
+        class="help-desk-ticket__answer mt-3"
+        data-testid="help-desk-answer"
+      >
+        <p class="text-caption text-medium-emphasis mb-1">
+          {{ $t('pages.helpDesk.answer') }}
+        </p>
+        <p class="help-desk-ticket__text">{{ ticket.answer }}</p>
+      </div>
       <p class="text-caption text-medium-emphasis mt-3 mb-0">
         {{
           $t('pages.helpDesk.askedBy', {
@@ -252,6 +263,11 @@ const canCloseNow = computed(
 // last label
 .help-desk-ticket :deep(.v-card-actions) {
   flex-wrap: wrap;
+}
+
+.help-desk-ticket__answer {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid rgb(var(--v-theme-success));
 }
 
 .help-desk-ticket__text {

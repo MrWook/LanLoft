@@ -1,11 +1,28 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import { FAQ_QUESTION_MAX_LENGTH } from '@repo/shared/src/api/markup/addFaqQuestion.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogFaqQuestion from './DialogFaqQuestion.vue'
+
+vi.mock('~/composables/admin/useHelpDeskReplies', () => ({
+  default: () => ({
+    apiList: vi.fn().mockResolvedValue({
+      language: 'de',
+      replies: [
+        {
+          id: 1,
+          language: 'de',
+          title: 'Kabel',
+          text: 'Check the cable',
+          position: 0,
+        },
+      ],
+    }),
+  }),
+}))
 
 const labels = 'pages.helpDesk.faqDialog'
 
@@ -101,5 +118,16 @@ describe('DialogFaqQuestion', () => {
     await submit()
 
     expect(view.emitted('save')).toBeUndefined()
+  })
+
+  it('fills the answer from a saved reply', async () => {
+    renderDialog('Kein Internet')
+
+    await userEvent.click(
+      await screen.findByLabelText('pages.helpDesk.replyPicker.label'),
+    )
+    await userEvent.click(await screen.findByText('Kabel'))
+
+    expect(getAnswer()).toHaveValue('Check the cable')
   })
 })

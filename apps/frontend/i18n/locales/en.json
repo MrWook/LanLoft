@@ -871,6 +871,7 @@
         "general": "General",
         "menu": "Menu",
         "maintenance": "Maintenance",
+        "helpDeskReplies": "Saved answers",
         "archive": "Archive party",
         "simulation": "Simulation",
         "unsaved": "Unsaved changes"
@@ -2221,7 +2222,9 @@
       "closeToFaq": "Close and add to FAQ",
       "closeDialog": {
         "header": "Close the request",
-        "text": "A closed request can't be opened again. If the problem comes back, it needs a new request."
+        "text": "A closed request can't be opened again. If the problem comes back, it needs a new request.",
+        "answer": "Answer to the asker (optional)",
+        "answerHint": "Pick a saved answer above or write your own. The asker sees it with the closed request."
       },
       "releaseDialog": {
         "header": "Hand back the request",
@@ -2269,6 +2272,10 @@
         "close": {
           "success": "The request is closed."
         }
+      },
+      "answer": "Answer",
+      "replyPicker": {
+        "label": "Saved answer"
       }
     },
     "foodRuns": {
@@ -2476,6 +2483,23 @@
         "remove": {
           "success": "The restaurant is removed."
         }
+      }
+    },
+    "helpDeskReplies": {
+      "hint": "The duty picks one of these when closing a help request. The close dialog offers the list of the party's language.",
+      "languages": {
+        "de": "German",
+        "en": "English"
+      },
+      "empty": "No saved answers in this language yet.",
+      "add": "Add saved answer",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "dialog": {
+        "header": "Add saved answer",
+        "editHeader": "Edit saved answer",
+        "title": "Title",
+        "text": "Answer"
       }
     }
   },

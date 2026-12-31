@@ -803,6 +803,7 @@
         "general": "Allgemein",
         "menu": "Menü",
         "maintenance": "Wartung",
+        "helpDeskReplies": "Gespeicherte Antworten",
         "archive": "Party archivieren",
         "simulation": "Simulation",
         "unsaved": "Ungespeicherte Änderungen"
@@ -2221,7 +2222,9 @@
       "closeToFaq": "Schließen und ins FAQ aufnehmen",
       "closeDialog": {
         "header": "Anfrage schließen",
-        "text": "Eine geschlossene Anfrage lässt sich nicht wieder öffnen. Taucht das Problem erneut auf, braucht es eine neue Anfrage."
+        "text": "Eine geschlossene Anfrage lässt sich nicht wieder öffnen. Taucht das Problem erneut auf, braucht es eine neue Anfrage.",
+        "answer": "Antwort an die fragende Person (optional)",
+        "answerHint": "Wähle oben eine gespeicherte Antwort oder schreibe eine eigene. Die fragende Person sieht sie bei der geschlossenen Anfrage."
       },
       "releaseDialog": {
         "header": "Anfrage zurückgeben",
@@ -2269,6 +2272,10 @@
         "close": {
           "success": "Die Anfrage wurde geschlossen."
         }
+      },
+      "answer": "Antwort",
+      "replyPicker": {
+        "label": "Gespeicherte Antwort"
       }
     },
     "foodRuns": {
@@ -2476,6 +2483,23 @@
         "remove": {
           "success": "Das Restaurant ist entfernt."
         }
+      }
+    },
+    "helpDeskReplies": {
+      "hint": "Die Orga auf Dienst wählt eine davon beim Schließen einer Hilfeanfrage. Der Schließen-Dialog bietet die Liste der Sprache der Party an.",
+      "languages": {
+        "de": "Deutsch",
+        "en": "Englisch"
+      },
+      "empty": "Noch keine gespeicherten Antworten in dieser Sprache.",
+      "add": "Antwort hinzufügen",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "dialog": {
+        "header": "Antwort hinzufügen",
+        "editHeader": "Antwort bearbeiten",
+        "title": "Titel",
+        "text": "Antwort"
       }
     }
   },

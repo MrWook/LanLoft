@@ -45,7 +45,7 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 - **[Polls](./polls)** with one or several choices and a deadline.
 - **[Notice board](./board):** lost, found, offers, wanted and things to lend, with the loans tracked.
 - **[Help desk](./help-desk):** requests for the orga in a queue, with an optional picture and suggestions from the FAQ; an answer can go into
-  the FAQ; the helpers see the requests on the seating plan. **[Feedback](./help-desk#feedback)**, also without a login.
+  the FAQ; a closed request can carry an answer, from saved answers or typed; the helpers see the requests on the seating plan. **[Feedback](./help-desk#feedback)**, also without a login.
 - **[Duty rota](./duty):** the shifts of the helpers, who offer and take shifts among each other.
 - **[Food runs](./food-runs):** group orders from a restaurant outside, paid from the balance or in cash, with saved
   restaurants for next time.

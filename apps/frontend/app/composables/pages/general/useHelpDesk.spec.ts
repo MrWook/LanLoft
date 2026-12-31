@@ -169,6 +169,36 @@ describe('useHelpDesk', () => {
     expect(useApiCall).toHaveBeenCalledTimes(1)
   })
 
+  describe('closing', () => {
+    beforeEach(() => {
+      vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
+        options.method === 'post' ? { ok: true } : { tickets: [] },
+      )
+    })
+
+    it('closes with the answer', async () => {
+      const $helpDesk = useHelpDesk()
+
+      expect(await $helpDesk.close(3, 'Check the cable.')).toBe(true)
+
+      expect(vi.mocked(useApiCall).mock.calls[0]).toEqual([
+        '/general/help-desk/3/close',
+        { method: 'post', body: { answer: 'Check the cable.' } },
+        'pages.helpDesk.messages.close',
+      ])
+    })
+
+    it('closes without a body when there is no answer', async () => {
+      const $helpDesk = useHelpDesk()
+
+      await $helpDesk.close(3)
+
+      expect(vi.mocked(useApiCall).mock.calls[0][1]).toEqual({
+        method: 'post',
+      })
+    })
+  })
+
   describe('closing into the FAQ', () => {
     const question = 'No link?'
     const answer = 'Check the cable.'
@@ -188,6 +218,20 @@ describe('useHelpDesk', () => {
         'pages.helpDesk.messages.closeToFaq',
       ])
       expect(calls[1][0]).toBe('/general/help-desk/3/close')
+    })
+
+    it('closes to the FAQ with the answer', async () => {
+      vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
+        options.method === 'post' ? { ok: true } : { tickets: [] },
+      )
+      const $helpDesk = useHelpDesk()
+
+      await $helpDesk.closeToFaq(3, question, answer)
+
+      expect(vi.mocked(useApiCall).mock.calls[1][1]).toEqual({
+        method: 'post',
+        body: { answer },
+      })
     })
 
     it('does not close and returns false when the append fails', async () => {

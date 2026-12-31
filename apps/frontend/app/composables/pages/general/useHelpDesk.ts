@@ -6,7 +6,10 @@ import usePendingIds from '~/composables/utils/usePendingIds'
 import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
-import type { HelpDeskTicketEntry } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import type {
+  HelpDeskCloseBody,
+  HelpDeskTicketEntry,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import type { AddFaqQuestionBodySchema } from '@repo/shared/src/api/markup/addFaqQuestion.schema'
 import type { ListHelpDeskPayloadSchema } from '@repo/shared/src/api/general/helpDesk/listHelpDesk.schema'
 
@@ -133,12 +136,13 @@ export default function useHelpDesk() {
   const changeTicket = async (
     id: number,
     action: 'claim' | 'release' | 'close',
+    body?: HelpDeskCloseBody,
   ) => {
     return await runForTicket(id, () =>
       changeAndReload(
         useApiCall(
           `${apiBasePath}/${id}/${action}`,
-          { method: 'post' },
+          { method: 'post', ...(body && { body }) },
           `pages.helpDesk.messages.${action}`,
         ),
       ),
@@ -153,8 +157,13 @@ export default function useHelpDesk() {
     return await changeTicket(id, 'release')
   }
 
-  const close = async (id: number) => {
-    return await changeTicket(id, 'close')
+  // The answer is the duty's word to the asker; without one the request has no body, as before.
+  const close = async (id: number, answer?: string) => {
+    return await changeTicket(
+      id,
+      'close',
+      answer === undefined ? undefined : { answer },
+    )
   }
 
   // The question goes first, so a ticket is never closed with its answer lost. A failed close after the append still
@@ -174,7 +183,7 @@ export default function useHelpDesk() {
     if (!isAdded) {
       return false
     }
-    await close(id)
+    await close(id, answer)
     return true
   }
 

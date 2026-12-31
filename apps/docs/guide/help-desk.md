@@ -25,10 +25,21 @@ archived, or when the attendee's account is deleted.
    request someone else took asks first and names them, and so does **Close and add to FAQ**.
    A request shows the seat its attendee has now. If they moved since they asked, it says "Asked at C12, now at D3".
    **Show on the plan** opens the seating plan on that seat.
-3. Click **Close** when it's solved.
+3. Click **Close** when it's solved. The dialog has a field **Answer to the asker (optional)**: type a few words, or pick a
+   [saved answer](#saved-answers) above it and change it before you close. Without an answer the request just closes.
+   The attendee reads the answer on the request under **My requests**. Withdrawing an own request needs no answer.
 
 If the answer helps others too, click **Close and add to FAQ** instead. Write the question and the answer: they go to
-the end of the FAQ.
+the end of the FAQ. The dialog has the same list of saved answers, and what you write is also the answer of the closed
+request.
+
+## Saved answers
+
+Answers you give again and again, such as "Please check that the cable is plugged in", can be saved once. Open
+**System → Settings**, the tab **Saved answers**, and add a title and a text per answer. There is a list per language,
+and the close dialog offers the list of the party's language. The arrows next to an answer move it up or down; the
+order is the one of the select. The tab shows for `orga` and `admin`, since they hold the permission to manage saved
+answers. Changing a saved answer doesn't change the requests that were closed with it.
 
 ![The help desk](../../e2e/visual/__screenshots__/darwin/pages/help-desk.png)
 

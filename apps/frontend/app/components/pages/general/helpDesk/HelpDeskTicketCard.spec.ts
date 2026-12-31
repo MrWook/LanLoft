@@ -236,4 +236,22 @@ describe('HelpDeskTicketCard', () => {
     })
     expect(view.emitted().release).toBeUndefined()
   })
+
+  it('shows the answer', () => {
+    render({
+      ...openTicket,
+      status: HelpDeskStatus.CLOSED,
+      answer: 'Check the cable',
+    })
+
+    expect(screen.getByTestId('help-desk-answer')).toHaveTextContent(
+      'Check the cable',
+    )
+  })
+
+  it('shows no answer for a ticket without one', () => {
+    render(openTicket)
+
+    expect(screen.queryByTestId('help-desk-answer')).not.toBeInTheDocument()
+  })
 })
