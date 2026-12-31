@@ -52,19 +52,17 @@ describe('PUT /general/board/:id', () => {
     )
     const updateMock = vi
       .spyOn(BoardPostsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await put()
 
     expect(response.statusCode).toBe(200)
-    expect(updateMock).toHaveBeenCalledWith(3, {
-      kind: 'lend',
-      title: 'Cable',
-      body: 'ten meters',
-      resolvedAt: null,
-      borrowerUserId: null,
-      lentAt: null,
-    })
+    // an open lend post keeps no loan check, and the loan columns are never written by an edit
+    expect(updateMock).toHaveBeenCalledWith(
+      3,
+      { kind: 'lend', title: 'Cable', body: 'ten meters', resolvedAt: null },
+      false,
+    )
   })
 
   it("should refuse another user's post", async () => {
@@ -97,7 +95,7 @@ describe('PUT /general/board/:id', () => {
       })
     const updateMock = vi
       .spyOn(BoardPostsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await put()
 
@@ -112,7 +110,7 @@ describe('PUT /general/board/:id', () => {
     )
     const updateMock = vi
       .spyOn(BoardPostsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await put(body, { ...OTHER_ATTENDEE, isSuper: true })
 
@@ -136,7 +134,7 @@ describe('PUT /general/board/:id', () => {
       .mockResolvedValue(boardPost({ userId: OTHER_ATTENDEE.userId }))
     const updateMock = vi
       .spyOn(BoardPostsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     await put({ ...body, resolved: true })
     expect(updateMock).toHaveBeenLastCalledWith(
@@ -144,6 +142,7 @@ describe('PUT /general/board/:id', () => {
       expect.objectContaining({
         resolvedAt: new Date('2026-11-21T12:00:00.000Z'),
       }),
+      true,
     )
 
     findMock.mockResolvedValue(
@@ -159,12 +158,14 @@ describe('PUT /general/board/:id', () => {
       expect.objectContaining({
         resolvedAt: new Date('2026-11-21T09:00:00.000Z'),
       }),
+      true,
     )
 
     await put({ ...body, resolved: false })
     expect(updateMock).toHaveBeenLastCalledWith(
       3,
       expect.objectContaining({ resolvedAt: null }),
+      false,
     )
   })
 
@@ -181,28 +182,11 @@ describe('PUT /general/board/:id', () => {
     const response = await put({ ...body, resolved: true })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
     expect(updateMock).not.toHaveBeenCalled()
   })
 
-  it('should keep the loan of a lent post that stays a lend post', async () => {
-    const lentAt = new Date('2026-11-21T09:00:00.000Z')
-    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
-      boardPost({ userId: OTHER_ATTENDEE.userId, borrowerUserId: 9, lentAt }),
-    )
-    const updateMock = vi
-      .spyOn(BoardPostsRepository.prototype, 'update')
-      .mockResolvedValue()
-
-    await put()
-
-    expect(updateMock).toHaveBeenCalledWith(
-      3,
-      expect.objectContaining({ borrowerUserId: 9, lentAt }),
-    )
-  })
-
-  it('should end the loan when the post stops being a lend post', async () => {
+  it('should edit a lent post that stays an open lend post without touching the loan', async () => {
     vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
       boardPost({
         userId: OTHER_ATTENDEE.userId,
@@ -212,14 +196,76 @@ describe('PUT /general/board/:id', () => {
     )
     const updateMock = vi
       .spyOn(BoardPostsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
+
+    const response = await put()
+
+    expect(response.statusCode).toBe(200)
+    const [, fields, requireNoLoan] = updateMock.mock.calls[0]
+    expect(fields).not.toHaveProperty('borrowerUserId')
+    expect(fields).not.toHaveProperty('lentAt')
+    expect(requireNoLoan).toBe(false)
+  })
+
+  it('should refuse to change the kind of a lent post until it is returned', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost({
+        userId: OTHER_ATTENDEE.userId,
+        borrowerUserId: 9,
+        lentAt: new Date('2026-11-21T09:00:00.000Z'),
+      }),
+    )
+    const updateMock = vi.spyOn(BoardPostsRepository.prototype, 'update')
+
+    const response = await put({ ...body, kind: 'offer', resolved: false })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should guard a kind change by the loan check of the update itself', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost({ userId: OTHER_ATTENDEE.userId }),
+    )
+    const updateMock = vi
+      .spyOn(BoardPostsRepository.prototype, 'update')
+      .mockResolvedValue(true)
 
     await put({ ...body, kind: 'offer', resolved: false })
 
-    expect(updateMock).toHaveBeenCalledWith(
-      3,
-      expect.objectContaining({ borrowerUserId: null, lentAt: null }),
-    )
+    expect(updateMock).toHaveBeenCalledWith(3, expect.anything(), true)
+  })
+
+  it('should refuse the edit when a lend raced it between the read and the write', async () => {
+    const findMock = vi
+      .spyOn(BoardPostsRepository.prototype, 'findById')
+      .mockResolvedValueOnce(boardPost({ userId: OTHER_ATTENDEE.userId }))
+      .mockResolvedValueOnce(
+        boardPost({
+          userId: OTHER_ATTENDEE.userId,
+          borrowerUserId: 9,
+          lentAt: new Date('2026-11-21T09:00:00.000Z'),
+        }),
+      )
+    vi.spyOn(BoardPostsRepository.prototype, 'update').mockResolvedValue(false)
+
+    const response = await put({ ...body, resolved: true })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(findMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('should answer 404 when the post was deleted between the read and the write', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById')
+      .mockResolvedValueOnce(boardPost({ userId: OTHER_ATTENDEE.userId }))
+      .mockResolvedValueOnce(null)
+    vi.spyOn(BoardPostsRepository.prototype, 'update').mockResolvedValue(false)
+
+    const response = await put({ ...body, resolved: true })
+
+    expect(response.statusCode).toBe(404)
   })
 
   it('should reject a title over 80 characters', async () => {

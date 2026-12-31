@@ -1,6 +1,7 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   aliasedTable,
+  and,
   asc,
   desc,
   eq,
@@ -9,7 +10,7 @@ import {
   isNull,
   or,
 } from 'drizzle-orm'
-import type { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
+import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import boardPostsTable, { type BoardPostsTable } from '../schema/boardPosts'
 import usersTable from '../schema/users'
 
@@ -26,10 +27,9 @@ export interface BoardPostCreateFields extends BoardPostFields {
   createdAt: Date
 }
 
+// The loan is left out on purpose: only the lend route writes it, so an edit cannot undo a lend that raced it
 export interface BoardPostUpdateFields extends BoardPostFields {
   resolvedAt: Date | null
-  borrowerUserId: number | null
-  lentAt: Date | null
 }
 
 export interface BoardPostListRow {
@@ -141,12 +141,26 @@ class BoardPostsRepository {
     return result[0].insertId
   }
 
-  async update(id: number, fields: BoardPostUpdateFields): Promise<void> {
-    await this.db
+  // With requireNoLoan the update only applies while nothing is lent out, which is checked in the same statement, so a
+  // lend that lands between the read of the route and this write makes it fail instead of being resolved or re-kinded
+  // away. false means no row matched: the post is gone or it is lent out now.
+  async update(
+    id: number,
+    fields: BoardPostUpdateFields,
+    requireNoLoan: boolean,
+  ): Promise<boolean> {
+    const result = await this.db
       .update(boardPostsTable)
       .set(fields)
-      .where(eq(boardPostsTable.id, id))
+      .where(
+        and(
+          eq(boardPostsTable.id, id),
+          requireNoLoan ? isNull(boardPostsTable.borrowerUserId) : undefined,
+        ),
+      )
       .execute()
+    // mysql2 sets FOUND_ROWS, so affectedRows counts a matched row even when nothing changed
+    return result[0].affectedRows > 0
   }
 
   async remove(id: number): Promise<boolean> {
@@ -157,18 +171,29 @@ class BoardPostsRepository {
     return result[0].affectedRows > 0
   }
 
-  // null means the thing is back, which clears the date of the loan as well
-  async setBorrower(
-    id: number,
-    borrowerUserId: number | null,
-    now: Date,
-  ): Promise<void> {
+  // Lends only a free, open lend post, checked in the same statement, so two lends at once cannot replace each other
+  // and an edit that resolved or re-kinded the post in between wins. false means no row matched.
+  async lend(id: number, borrowerUserId: number, now: Date): Promise<boolean> {
+    const result = await this.db
+      .update(boardPostsTable)
+      .set({ borrowerUserId, lentAt: now })
+      .where(
+        and(
+          eq(boardPostsTable.id, id),
+          eq(boardPostsTable.kind, BoardPostKind.LEND),
+          isNull(boardPostsTable.borrowerUserId),
+          isNull(boardPostsTable.resolvedAt),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  // The thing is back, which clears the date of the loan as well
+  async markReturned(id: number): Promise<void> {
     await this.db
       .update(boardPostsTable)
-      .set({
-        borrowerUserId,
-        lentAt: borrowerUserId === null ? null : now,
-      })
+      .set({ borrowerUserId: null, lentAt: null })
       .where(eq(boardPostsTable.id, id))
       .execute()
   }

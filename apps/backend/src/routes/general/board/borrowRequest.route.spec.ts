@@ -12,6 +12,8 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
+import setupFastify from '../../../../tests/setup/setupFastify'
+import registerRateLimit from '../../../../tests/setup/registerRateLimit'
 import borrowRequestRoute from './borrowRequest.route'
 
 const request = (user: typeof ATTENDEE | null = OTHER_ATTENDEE) =>
@@ -26,7 +28,14 @@ describe('POST /general/board/:id/borrow-request', () => {
     expect(await routeConfigsOf(borrowRequestRoute)).toEqual([
       {
         method: 'POST',
-        config: { name: 'boardBorrowRequest', isPermissionNeeded: true },
+        config: {
+          name: 'boardBorrowRequest',
+          isPermissionNeeded: true,
+          rateLimit: expect.objectContaining({
+            max: 1,
+            timeWindow: '5 minutes',
+          }),
+        },
       },
     ])
   })
@@ -110,5 +119,36 @@ describe('POST /general/board/:id/borrow-request', () => {
     const response = await request()
 
     expect(response.statusCode).toBe(404)
+  })
+
+  it('should let one asker ask for one post only once in five minutes', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 6, username: 'user2' }),
+    )
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue()
+    const app = await setupFastify()
+    await registerRateLimit(app)
+    let user = OTHER_ATTENDEE
+    app.addHook('onRequest', async (req) => {
+      req.user = user
+    })
+    app.register(borrowRequestRoute, { prefix: '/board' })
+    const ask = async (id: number) =>
+      await app.inject({ method: 'POST', url: `/board/${id}/borrow-request` })
+
+    expect((await ask(3)).statusCode).toBe(200)
+    const again = await ask(3)
+    expect(again.statusCode).toBe(429)
+    expect(again.json().code).toBe(ErrorCodes.tooManyRequests)
+    // another post and another asker each have a cooldown of their own
+    expect((await ask(4)).statusCode).toBe(200)
+    user = { ...OTHER_ATTENDEE, userId: 7 }
+    expect((await ask(3)).statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledTimes(3)
   })
 })

@@ -1,0 +1,1 @@
+ALTER TABLE `gameServerStatusEvents` ADD `notifyPending` boolean DEFAULT false NOT NULL;

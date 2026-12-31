@@ -20,28 +20,26 @@ const isSameInfo = (
   info.players === previous.players &&
   info.bots === previous.bots
 
-// A single lost reply must not wake the orga, so an outage is told only after this many down polls in a row
-const DOWN_POLLS_TO_NOTIFY = 2
+// A single lost reply must not wake the orga, so an outage is told on the second down poll in a row: the first one
+// logs the event with the push owed, the next one that still finds the server down sends it.
+// A push still owed after this long is dropped instead, as a restart after a long stop would tell an old outage.
+export const DOWN_NOTIFICATION_MAX_AGE_MS = 10 * 60_000
 
 export interface GamedigGameServerPollOptions {
   log: Pick<FastifyBaseLogger, 'info' | 'debug' | 'error'>
   // called once the info of every server is stored, when the info of one of them changed
   onPolled?: () => void
   // the log of the status changes; without it the poll keeps no history
-  statusEvents?: Pick<GameServerStatusEventsRepository, 'findLast' | 'insert'>
+  statusEvents?: Pick<
+    GameServerStatusEventsRepository,
+    'findLast' | 'insert' | 'claimNotification'
+  >
   // called once per outage, when the server did not answer two polls in a row
   onDown?: (server: { id: number; name: string }) => Promise<void>
 }
 
 export default class GamedigGameServerPoll {
   private isPolling = false
-
-  // The stored state comes from the last event, so a restart does not log an unchanged state again. These two are
-  // memory only and serve the notification: the down polls in a row, and the outages this process logged that still
-  // wait to be told. An outage that began before a restart is therefore never told a second time.
-  private downStreak = new Map<number, number>()
-
-  private pendingNotification = new Set<number>()
 
   private intervalId: NodeJS.Timeout | null = null
 
@@ -62,26 +60,25 @@ export default class GamedigGameServerPoll {
       return
     }
     try {
+      // The stored state comes from the last event, so a restart neither logs an unchanged state again nor forgets
+      // an outage whose push is still owed.
       const last = await statusEvents.findLast(gameServer.id)
       // no event yet reads as a change too, as undefined never equals a state
       if (last?.online !== online) {
-        await statusEvents.insert(gameServer.id, online, new Date())
         // only a server that was up can go down, one that never answered is not an outage worth a push
-        if (!online && last?.online === true) {
-          this.pendingNotification.add(gameServer.id)
-        }
-      }
-
-      if (online) {
-        this.downStreak.delete(gameServer.id)
-        this.pendingNotification.delete(gameServer.id)
+        await statusEvents.insert(
+          gameServer.id,
+          online,
+          new Date(),
+          !online && last?.online === true,
+        )
         return
       }
-      const streak = (this.downStreak.get(gameServer.id) ?? 0) + 1
-      this.downStreak.set(gameServer.id, streak)
       if (
-        streak >= DOWN_POLLS_TO_NOTIFY &&
-        this.pendingNotification.delete(gameServer.id)
+        !online &&
+        last.notifyPending &&
+        (await statusEvents.claimNotification(last.id)) &&
+        Date.now() - last.at.getTime() <= DOWN_NOTIFICATION_MAX_AGE_MS
       ) {
         await onDown?.(gameServer)
       }

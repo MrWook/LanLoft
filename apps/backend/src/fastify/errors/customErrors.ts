@@ -82,6 +82,7 @@ export enum ErrorCodes {
   downloadSourceInvalid = 'downloadSourceInvalid',
   permissionNotHeld = 'permissionNotHeld',
   boardLendInvalid = 'boardLendInvalid',
+  boardLoanActive = 'boardLoanActive',
   dutyShiftInvalid = 'dutyShiftInvalid',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
@@ -344,7 +345,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.boardLendInvalid]: {
     message:
-      'Only a lend post has a borrower, the borrower is not the owner, and a lent post cannot be resolved',
+      'Only an open lend post has a borrower, and the borrower is not the owner',
+  },
+  [ErrorCodes.boardLoanActive]: {
+    message:
+      'The thing is lent out, it has to be marked as returned before the post is resolved, changes its kind or is lent again',
   },
   [ErrorCodes.dutyShiftInvalid]: {
     message: 'A duty shift must end after it starts',

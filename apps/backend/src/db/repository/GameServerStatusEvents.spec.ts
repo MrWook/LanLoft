@@ -41,9 +41,36 @@ describe('GameServerStatusEventsRepository', () => {
     await repository.insert(other, true, new Date('2026-11-21T13:00:00.000Z'))
 
     expect(await repository.findLast(id)).toEqual({
+      id: expect.any(Number),
       online: false,
       at: new Date('2026-11-21T12:00:00.000Z'),
+      notifyPending: false,
     })
+  })
+
+  it('lets only the first claim of an owed push succeed', async () => {
+    const id = await seedServer()
+    await repository.insert(id, true, new Date('2026-11-21T10:00:00.000Z'))
+    await repository.insert(
+      id,
+      false,
+      new Date('2026-11-21T12:00:00.000Z'),
+      true,
+    )
+    const last = await repository.findLast(id)
+    expect(last?.notifyPending).toBe(true)
+
+    expect(await repository.claimNotification(last!.id)).toBe(true)
+    expect(await repository.claimNotification(last!.id)).toBe(false)
+    expect((await repository.findLast(id))?.notifyPending).toBe(false)
+  })
+
+  it('claims nothing for an event that owes no push', async () => {
+    const id = await seedServer()
+    await repository.insert(id, false, new Date('2026-11-21T10:00:00.000Z'))
+    const last = await repository.findLast(id)
+
+    expect(await repository.claimNotification(last!.id)).toBe(false)
   })
 
   it('finds the events since a time in order, and the last one before it', async () => {

@@ -41,22 +41,33 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { kind, title, body, resolved } = request.body
       const post = await loadPostOf(fastify, request.user, id, 'boardEdit')
 
-      if (resolved && post.borrowerUserId !== null) {
-        throw fastify.customErrors.boardLendInvalid({ origin: 'boardEdit' })
+      // A loan never drops out of sight: while the thing is lent out the post can neither be resolved nor turned into
+      // another kind, the owner marks it as returned first
+      const requireNoLoan = kind !== BoardPostKind.LEND || resolved
+      if (requireNoLoan && post.borrowerUserId !== null) {
+        throw fastify.customErrors.boardLoanActive({ origin: 'boardEdit' })
       }
 
-      // only a lend post has a borrower, so a post of another kind ends the loan
-      const keepsLoan = kind === BoardPostKind.LEND
-
-      await new BoardPostsRepository(fastify.db).update(id, {
-        kind,
-        title: title.trim(),
-        body: emptyToNull(body),
-        // resolving again keeps the date, so the 24 hours do not restart
-        resolvedAt: resolved ? (post.resolvedAt ?? new Date()) : null,
-        borrowerUserId: keepsLoan ? post.borrowerUserId : null,
-        lentAt: keepsLoan ? post.lentAt : null,
-      })
+      const repo = new BoardPostsRepository(fastify.db)
+      const updated = await repo.update(
+        id,
+        {
+          kind,
+          title: title.trim(),
+          body: emptyToNull(body),
+          // resolving again keeps the date, so the 24 hours do not restart
+          resolvedAt: resolved ? (post.resolvedAt ?? new Date()) : null,
+        },
+        requireNoLoan,
+      )
+      if (!updated) {
+        // a lend or a delete landed after the read above
+        const current = await repo.findById(id)
+        if (!current) {
+          throw fastify.customErrors.notFound({ origin: 'boardEdit' })
+        }
+        throw fastify.customErrors.boardLoanActive({ origin: 'boardEdit' })
+      }
     },
   )
 }

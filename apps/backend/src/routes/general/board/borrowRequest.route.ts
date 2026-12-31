@@ -18,6 +18,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: emptyResponseTypebox,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      429: { $ref: 'HttpError' },
     },
   }
   fastify.post(
@@ -27,6 +28,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'boardBorrowRequest',
+        // Every request pings the owner, so one asker may ask for one post once in five minutes. The in-process rate
+        // limit keyed by asker and post does this without a table of requests: the cooldown is lost on a restart,
+        // which at worst allows one more ping. The authentication hook runs before the one of the limit, so the user
+        // is known here.
+        rateLimit: {
+          max: 1,
+          timeWindow: '5 minutes',
+          keyGenerator: (request) =>
+            `borrow-request-${request.user?.userId.toString() ?? request.ip}-${String((request.params as { id?: unknown }).id)}`,
+        },
       },
     },
     async (request) => {

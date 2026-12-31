@@ -4,6 +4,7 @@ import type { QueryOptions, QueryResult } from 'gamedig'
 import GameServersRepository from '../db/repository/GameServers'
 import GamedigGameServerPoll, {
   type GamedigGameServerPollOptions,
+  DOWN_NOTIFICATION_MAX_AGE_MS,
   GAME_SERVER_POLL_INTERVAL_MS,
 } from './GamedigGameServerPoll'
 
@@ -345,26 +346,49 @@ describe('GamedigGameServerPoll', () => {
   })
 
   describe('status history', () => {
-    // the events a fake log holds, as the repository would return them
-    const createLog = (
-      initial: { online: boolean; at: Date } | null = null,
-    ) => {
-      const events: { online: boolean; at: Date }[] = initial ? [initial] : []
+    interface FakeEvent {
+      id: number
+      online: boolean
+      at: Date
+      notifyPending: boolean
+    }
+    type InitialEvent = Omit<FakeEvent, 'id' | 'notifyPending'> & {
+      notifyPending?: boolean
+    }
+
+    // The events a fake log holds, as the repository would return them. It keeps its rows across poll instances, as
+    // the database does across a restart.
+    const createLog = (initial: InitialEvent | null = null) => {
+      const events: FakeEvent[] = initial
+        ? [{ notifyPending: false, ...initial, id: 1 }]
+        : []
       return {
         events,
         statusEvents: {
           findLast: vi.fn(() =>
-            Promise.resolve(events.length ? events[events.length - 1] : null),
+            Promise.resolve(
+              events.length ? { ...events[events.length - 1] } : null,
+            ),
           ),
-          insert: vi.fn((_id: number, online: boolean, at: Date) => {
-            events.push({ online, at })
-            return Promise.resolve()
+          insert: vi.fn(
+            (_id: number, online: boolean, at: Date, notifyPending = false) => {
+              events.push({ id: events.length + 1, online, at, notifyPending })
+              return Promise.resolve()
+            },
+          ),
+          claimNotification: vi.fn((id: number) => {
+            const event = events.find((entry) => entry.id === id)
+            const claimed = event?.notifyPending === true
+            if (event) {
+              event.notifyPending = false
+            }
+            return Promise.resolve(claimed)
           }),
         },
       }
     }
 
-    const setup = (initial: { online: boolean; at: Date } | null = null) => {
+    const setup = (initial: InitialEvent | null = null) => {
       vi.spyOn(
         GameServersRepository.prototype,
         'findAllWithInfo',
@@ -406,6 +430,7 @@ describe('GamedigGameServerPoll', () => {
         1,
         true,
         expect.any(Date),
+        false,
       )
     })
 
@@ -439,6 +464,7 @@ describe('GamedigGameServerPoll', () => {
 
       expect(fake.statusEvents.insert).not.toHaveBeenCalledWith(
         3,
+        expect.anything(),
         expect.anything(),
         expect.anything(),
       )
@@ -537,6 +563,7 @@ describe('GamedigGameServerPoll', () => {
     })
 
     it('should read the previous state from the last event and not notify again after a restart', async () => {
+      // the outage was told before the restart, so its push is no longer owed
       const fake = setup({ online: false, at: new Date() })
       answer(false)
 
@@ -547,6 +574,51 @@ describe('GamedigGameServerPoll', () => {
 
       expect(fake.statusEvents.insert).not.toHaveBeenCalled()
       expect(fake.onDown).not.toHaveBeenCalled()
+    })
+
+    it('should tell an outage after a restart between its two down polls', async () => {
+      const fake = setup({ online: true, at: new Date() })
+      answer(false)
+
+      // the first instance logs the outage and stops before the second down poll
+      await pollOnce(fake)
+      expect(fake.onDown).not.toHaveBeenCalled()
+      expect(fake.events.at(-1)?.notifyPending).toBe(true)
+
+      // a new instance reads the owed push from the log
+      await pollOnce(fake)
+      await pollOnce(fake)
+
+      expect(fake.onDown).toHaveBeenCalledTimes(1)
+      expect(fake.events.at(-1)?.notifyPending).toBe(false)
+    })
+
+    it('should send the push only once when another poll claimed it first', async () => {
+      const fake = setup({
+        online: false,
+        at: new Date(),
+        notifyPending: true,
+      })
+      fake.statusEvents.claimNotification.mockResolvedValueOnce(false)
+      answer(false)
+
+      await pollOnce(fake)
+
+      expect(fake.onDown).not.toHaveBeenCalled()
+    })
+
+    it('should drop an owed push that is too old instead of sending it', async () => {
+      const fake = setup({
+        online: false,
+        at: new Date(Date.now() - DOWN_NOTIFICATION_MAX_AGE_MS - 1000),
+        notifyPending: true,
+      })
+      answer(false)
+
+      await pollOnce(fake)
+
+      expect(fake.onDown).not.toHaveBeenCalled()
+      expect(fake.events[0].notifyPending).toBe(false)
     })
 
     it('should store the recovery after a restart during an outage', async () => {

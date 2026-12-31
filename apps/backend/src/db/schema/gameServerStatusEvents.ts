@@ -21,6 +21,9 @@ const gameServerStatusEventsTable = mysqlTable(
       }),
     online: boolean('online').notNull(),
     at: datetime('at', { mode: 'date' }).notNull(),
+    // An outage whose push is still owed. The flag lives in the row, so a restart between the first and the second
+    // down poll still tells it, and the conditional clear lets only one poll send it.
+    notifyPending: boolean('notifyPending').notNull().default(false),
   },
   (table) => [
     index('gameServerStatusEvents_gameServerId_at_idx').on(

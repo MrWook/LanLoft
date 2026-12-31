@@ -147,14 +147,18 @@ describe('BoardPostsRepository', () => {
   it('should update the fields and the resolved date', async () => {
     const post = await seed()
 
-    await repository.update(post.id, {
-      kind: BoardPostKind.OFFER,
-      title: 'New title',
-      body: 'text',
-      resolvedAt: now,
-      borrowerUserId: null,
-      lentAt: null,
-    })
+    expect(
+      await repository.update(
+        post.id,
+        {
+          kind: BoardPostKind.OFFER,
+          title: 'New title',
+          body: 'text',
+          resolvedAt: now,
+        },
+        true,
+      ),
+    ).toBe(true)
 
     expect(await repository.findById(post.id)).toMatchObject({
       kind: BoardPostKind.OFFER,
@@ -164,19 +168,86 @@ describe('BoardPostsRepository', () => {
     })
   })
 
-  it('should set the borrower with the date and clear both on return', async () => {
+  it('should keep the loan through an update and refuse one that needs no loan while lent', async () => {
+    const post = await seed({
+      kind: BoardPostKind.LEND,
+      borrowerUserId: otherId,
+      lentAt: hoursAgo(1),
+    })
+    const fields = {
+      kind: BoardPostKind.LEND,
+      title: 'Renamed',
+      body: null,
+      resolvedAt: null,
+    }
+
+    expect(await repository.update(post.id, fields, false)).toBe(true)
+    expect(await repository.findById(post.id)).toMatchObject({
+      title: 'Renamed',
+      borrowerUserId: otherId,
+      lentAt: hoursAgo(1),
+    })
+
+    expect(
+      await repository.update(
+        post.id,
+        { ...fields, kind: BoardPostKind.OFFER },
+        true,
+      ),
+    ).toBe(false)
+    expect(await repository.findById(post.id)).toMatchObject({
+      kind: BoardPostKind.LEND,
+      borrowerUserId: otherId,
+    })
+  })
+
+  it('should tell a matched update without changes from a missing post', async () => {
+    const post = await seed()
+    const fields = {
+      kind: post.kind,
+      title: post.title,
+      body: post.body,
+      resolvedAt: post.resolvedAt ?? null,
+    }
+
+    expect(await repository.update(post.id, fields, true)).toBe(true)
+    expect(await repository.update(-1, fields, false)).toBe(false)
+  })
+
+  it('should lend a free lend post with the date and clear both on return', async () => {
     const post = await seed({ kind: BoardPostKind.LEND })
 
-    await repository.setBorrower(post.id, otherId, now)
+    expect(await repository.lend(post.id, otherId, now)).toBe(true)
     expect(await repository.findById(post.id)).toMatchObject({
       borrowerUserId: otherId,
       lentAt: now,
     })
 
-    await repository.setBorrower(post.id, null, now)
+    await repository.markReturned(post.id)
     expect(await repository.findById(post.id)).toMatchObject({
       borrowerUserId: null,
       lentAt: null,
+    })
+  })
+
+  it('should not lend a post that is lent out, resolved or of another kind', async () => {
+    const lent = await seed({
+      kind: BoardPostKind.LEND,
+      borrowerUserId: ownerId,
+      lentAt: hoursAgo(1),
+    })
+    const resolved = await seed({
+      kind: BoardPostKind.LEND,
+      resolvedAt: hoursAgo(1),
+    })
+    const offer = await seed({ kind: BoardPostKind.OFFER })
+
+    expect(await repository.lend(lent.id, otherId, now)).toBe(false)
+    expect(await repository.lend(resolved.id, otherId, now)).toBe(false)
+    expect(await repository.lend(offer.id, otherId, now)).toBe(false)
+    expect(await repository.findById(lent.id)).toMatchObject({
+      borrowerUserId: ownerId,
+      lentAt: hoursAgo(1),
     })
   })
 

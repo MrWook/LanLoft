@@ -42,29 +42,44 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { borrowerUserId } = request.body
       const post = await loadPostOf(fastify, request.user, id, 'boardLend')
 
-      if (borrowerUserId !== null) {
-        if (
-          post.kind !== BoardPostKind.LEND ||
-          post.resolvedAt !== null ||
-          borrowerUserId === post.userId
-        ) {
-          throw fastify.customErrors.boardLendInvalid({ origin: 'boardLend' })
-        }
-
-        // only an active user is an attendee the owner can pick, so a disabled one is not found either
-        const borrower = await new UsersRepository(fastify.db).findById(
-          borrowerUserId,
-        )
-        if (borrower?.status !== UserStatus.ACTIVE) {
-          throw fastify.customErrors.userNotFound({ origin: 'boardLend' })
-        }
+      const repo = new BoardPostsRepository(fastify.db)
+      if (borrowerUserId === null) {
+        await repo.markReturned(id)
+        return
       }
 
-      await new BoardPostsRepository(fastify.db).setBorrower(
-        id,
+      // a new borrower only after a return, so one loan never silently replaces another
+      if (post.borrowerUserId !== null) {
+        throw fastify.customErrors.boardLoanActive({ origin: 'boardLend' })
+      }
+      if (
+        post.kind !== BoardPostKind.LEND ||
+        post.resolvedAt !== null ||
+        borrowerUserId === post.userId
+      ) {
+        throw fastify.customErrors.boardLendInvalid({ origin: 'boardLend' })
+      }
+
+      // only an active user is an attendee the owner can pick, so a disabled one is not found either
+      const borrower = await new UsersRepository(fastify.db).findById(
         borrowerUserId,
-        new Date(),
       )
+      if (borrower?.status !== UserStatus.ACTIVE) {
+        throw fastify.customErrors.userNotFound({ origin: 'boardLend' })
+      }
+
+      const lent = await repo.lend(id, borrowerUserId, new Date())
+      if (!lent) {
+        // another lend, an edit or a delete landed after the read above
+        const current = await repo.findById(id)
+        if (!current) {
+          throw fastify.customErrors.notFound({ origin: 'boardLend' })
+        }
+        if (current.borrowerUserId !== null) {
+          throw fastify.customErrors.boardLoanActive({ origin: 'boardLend' })
+        }
+        throw fastify.customErrors.boardLendInvalid({ origin: 'boardLend' })
+      }
     },
   )
 }

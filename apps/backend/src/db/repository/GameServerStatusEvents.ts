@@ -7,16 +7,25 @@ export interface GameServerStatusEvent {
   at: Date
 }
 
+export interface LastGameServerStatusEvent extends GameServerStatusEvent {
+  id: number
+  notifyPending: boolean
+}
+
 class GameServerStatusEventsRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
   }
 
-  async findLast(gameServerId: number): Promise<GameServerStatusEvent | null> {
+  async findLast(
+    gameServerId: number,
+  ): Promise<LastGameServerStatusEvent | null> {
     const [row] = await this.db
       .select({
+        id: gameServerStatusEventsTable.id,
         online: gameServerStatusEventsTable.online,
         at: gameServerStatusEventsTable.at,
+        notifyPending: gameServerStatusEventsTable.notifyPending,
       })
       .from(gameServerStatusEventsTable)
       .where(eq(gameServerStatusEventsTable.gameServerId, gameServerId))
@@ -55,11 +64,32 @@ class GameServerStatusEventsRepository {
     return row ?? null
   }
 
-  async insert(gameServerId: number, online: boolean, at: Date) {
+  async insert(
+    gameServerId: number,
+    online: boolean,
+    at: Date,
+    notifyPending = false,
+  ) {
     await this.db
       .insert(gameServerStatusEventsTable)
-      .values({ gameServerId, online, at })
+      .values({ gameServerId, online, at, notifyPending })
       .execute()
+  }
+
+  // Clears the owed push of an event and tells whether this call cleared it. Two polls that overlap, or two processes,
+  // read the flag both set, and only the one whose update matched the row sends the push.
+  async claimNotification(id: number): Promise<boolean> {
+    const [result] = await this.db
+      .update(gameServerStatusEventsTable)
+      .set({ notifyPending: false })
+      .where(
+        and(
+          eq(gameServerStatusEventsTable.id, id),
+          eq(gameServerStatusEventsTable.notifyPending, true),
+        ),
+      )
+      .execute()
+    return result.affectedRows > 0
   }
 
   async findSince(

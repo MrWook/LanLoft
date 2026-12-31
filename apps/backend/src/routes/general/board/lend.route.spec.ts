@@ -52,8 +52,8 @@ describe('PUT /general/board/:id/lend', () => {
       storedUser({ id: 9 }),
     )
     const setMock = vi
-      .spyOn(BoardPostsRepository.prototype, 'setBorrower')
-      .mockResolvedValue()
+      .spyOn(BoardPostsRepository.prototype, 'lend')
+      .mockResolvedValue(true)
 
     const response = await lend(9)
 
@@ -68,7 +68,7 @@ describe('PUT /general/board/:id/lend', () => {
     const permissionMock = vi
       .spyOn(PermissionsRepository.prototype, 'findRoutePermission')
       .mockResolvedValue(null)
-    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'lend')
 
     // the borrower is the caller, who tries to take someone else's cable
     const response = await lend(OTHER_ATTENDEE.userId, OTHER_ATTENDEE)
@@ -95,8 +95,8 @@ describe('PUT /general/board/:id/lend', () => {
       storedUser({ id: 9 }),
     )
     const setMock = vi
-      .spyOn(BoardPostsRepository.prototype, 'setBorrower')
-      .mockResolvedValue()
+      .spyOn(BoardPostsRepository.prototype, 'lend')
+      .mockResolvedValue(true)
 
     const response = await lend(9, OTHER_ATTENDEE)
 
@@ -108,21 +108,21 @@ describe('PUT /general/board/:id/lend', () => {
     vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
       boardPost({ borrowerUserId: 9, lentAt: new Date() }),
     )
-    const setMock = vi
-      .spyOn(BoardPostsRepository.prototype, 'setBorrower')
+    const returnMock = vi
+      .spyOn(BoardPostsRepository.prototype, 'markReturned')
       .mockResolvedValue()
 
     const response = await lend(null)
 
     expect(response.statusCode).toBe(200)
-    expect(setMock).toHaveBeenCalledWith(3, null, expect.any(Date))
+    expect(returnMock).toHaveBeenCalledWith(3)
   })
 
   it('should reject a borrower on a non-lend post', async () => {
     vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
       boardPost({ kind: BoardPostKind.OFFER }),
     )
-    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'lend')
 
     const response = await lend(9)
 
@@ -135,7 +135,7 @@ describe('PUT /general/board/:id/lend', () => {
     vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
       boardPost(),
     )
-    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'lend')
 
     const response = await lend(ATTENDEE.userId)
 
@@ -148,7 +148,7 @@ describe('PUT /general/board/:id/lend', () => {
     vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
       boardPost({ resolvedAt: new Date('2026-11-21T09:00:00.000Z') }),
     )
-    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'lend')
 
     const response = await lend(9)
 
@@ -164,7 +164,7 @@ describe('PUT /general/board/:id/lend', () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser({ id: 9, status: UserStatus.BLOCKED }),
     )
-    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'lend')
 
     const response = await lend(9)
 
@@ -178,13 +178,58 @@ describe('PUT /general/board/:id/lend', () => {
       boardPost(),
     )
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(null)
-    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'lend')
 
     const response = await lend(99)
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe(ErrorCodes.userNotFound)
     expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a new borrower while the thing is lent out', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost({ borrowerUserId: 9, lentAt: new Date() }),
+    )
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'lend')
+
+    const response = await lend(OTHER_ATTENDEE.userId)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse the lend when another lend won the race', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById')
+      .mockResolvedValueOnce(boardPost())
+      .mockResolvedValueOnce(
+        boardPost({ borrowerUserId: 12, lentAt: new Date() }),
+      )
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 9 }),
+    )
+    vi.spyOn(BoardPostsRepository.prototype, 'lend').mockResolvedValue(false)
+
+    const response = await lend(9)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+  })
+
+  it('should refuse the lend when an edit resolved the post in between', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById')
+      .mockResolvedValueOnce(boardPost())
+      .mockResolvedValueOnce(boardPost({ resolvedAt: new Date() }))
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 9 }),
+    )
+    vi.spyOn(BoardPostsRepository.prototype, 'lend').mockResolvedValue(false)
+
+    const response = await lend(9)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
   })
 
   it('should answer 404 for an unknown post', async () => {

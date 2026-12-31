@@ -48,9 +48,21 @@ describe('routes', () => {
     await app.close()
   })
 
+  const adminCookie = () => ({
+    [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
+      {
+        userId: 1,
+        username: 'admin',
+        permissionGroupId: 1,
+        isSuper: true,
+      },
+      { expiresIn: '1h' },
+    ),
+  })
+
   // a user of the seeded user group by default, which the status check of the authentication hook finds in the
   // database
-  const attendeeCookie = async (permissionGroupId = 2) => {
+  const createAttendee = async (permissionGroupId = 2) => {
     const username = `attendee-${Date.now()}-${Math.floor(Math.random() * 1000)}`
     const result = await app.db
       .insert(usersTable)
@@ -63,16 +75,33 @@ describe('routes', () => {
       })
       .execute()
     return {
-      [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
-        {
-          userId: result[0].insertId,
-          username,
-          permissionGroupId,
-          isSuper: false,
-        },
-        { expiresIn: '1h' },
-      ),
+      id: result[0].insertId,
+      cookies: {
+        [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
+          {
+            userId: result[0].insertId,
+            username,
+            permissionGroupId,
+            isSuper: false,
+          },
+          { expiresIn: '1h' },
+        ),
+      },
     }
+  }
+  const attendeeCookie = async (permissionGroupId = 2) =>
+    (await createAttendee(permissionGroupId)).cookies
+
+  // The live updates go out in a batch a second later. A spec whose route sends a topic waits for it, so it neither
+  // reaches the live update specs below nor goes unchecked.
+  const nextLiveUpdate = async () => {
+    const socket = await app.injectWS('/api/live-updates')
+    return new Promise<unknown>((resolve) => {
+      socket.once('message', (data) => {
+        resolve(JSON.parse((data as Buffer).toString()))
+        socket.terminate()
+      })
+    })
   }
 
   // the frontend calls these urls, see composables/pages/gaming/usePlaying.ts
@@ -98,18 +127,6 @@ describe('routes', () => {
   )
 
   describe('permission groups', () => {
-    const adminCookie = () => ({
-      [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
-        {
-          userId: 1,
-          username: 'admin',
-          permissionGroupId: 1,
-          isSuper: true,
-        },
-        { expiresIn: '1h' },
-      ),
-    })
-
     const listPermissionGroups = async (): Promise<
       ListPermissionGroupsPayloadSchema & { statusCode: number }
     > => {
@@ -181,6 +198,7 @@ describe('routes', () => {
       })
       expect(group.statusCode).toBe(200)
 
+      const liveUpdate = nextLiveUpdate()
       const post = await app.inject({
         method: 'POST',
         url: '/api/general/board',
@@ -204,12 +222,7 @@ describe('routes', () => {
 
       expect(asAttendee.statusCode).toBe(403)
       expect(asModerator.statusCode).toBe(200)
-      // the board topic goes out in a batch a second later, which must not reach the live update specs below
-      const socket = await app.injectWS('/api/live-updates')
-      await new Promise((resolve) => {
-        socket.once('message', resolve)
-      })
-      socket.terminate()
+      expect(await liveUpdate).toEqual({ topics: ['board'] })
     })
 
     // the admin page shows the name of a permission or an area when it has no label, a new route gets one here
@@ -235,6 +248,52 @@ describe('routes', () => {
         expect([...new Set(unlabeled)]).toEqual([])
       },
     )
+  })
+
+  describe('board', () => {
+    it('should let attendees post, edit and lend, keep a loan in sight and tell the clients', async () => {
+      const owner = await createAttendee()
+      const borrower = await createAttendee()
+      const liveUpdate = nextLiveUpdate()
+
+      const post = await app.inject({
+        method: 'POST',
+        url: '/api/general/board',
+        cookies: owner.cookies,
+        payload: { kind: BoardPostKind.LEND, title: 'Spare mouse', body: '' },
+      })
+      expect(post.statusCode).toBe(200)
+      const url = `/api/general/board/${post.json<{ id: number }>().id}`
+      const edit = (cookies: Record<string, string>, kind: BoardPostKind) =>
+        app.inject({
+          method: 'PUT',
+          url,
+          cookies,
+          payload: { kind, title: 'Spare mouse', body: '', resolved: false },
+        })
+
+      // only the owner edits the post
+      expect(
+        (await edit(borrower.cookies, BoardPostKind.LEND)).statusCode,
+      ).toBe(403)
+      const lend = await app.inject({
+        method: 'PUT',
+        url: `${url}/lend`,
+        cookies: owner.cookies,
+        payload: { borrowerUserId: borrower.id },
+      })
+      expect(lend.statusCode).toBe(200)
+
+      // the lent thing keeps its post until it is returned
+      const kindChange = await edit(owner.cookies, BoardPostKind.FOUND)
+      expect(kindChange.statusCode).toBe(400)
+      expect(kindChange.json().code).toBe('boardLoanActive')
+      expect((await edit(owner.cookies, BoardPostKind.LEND)).statusCode).toBe(
+        200,
+      )
+
+      expect(await liveUpdate).toEqual({ topics: ['board'] })
+    })
   })
 
   describe('duty rota', () => {
@@ -280,6 +339,26 @@ describe('routes', () => {
       expect(list.statusCode).toBe(200)
       expect(edit.statusCode).toBe(403)
       expect(remove.statusCode).toBe(403)
+    })
+
+    it('lists the users to assign only to the planners', async () => {
+      const asAttendee = await app.inject({
+        method: 'GET',
+        url: '/api/general/duty/users',
+        cookies: await attendeeCookie(),
+      })
+      const asAdmin = await app.inject({
+        method: 'GET',
+        url: '/api/general/duty/users',
+        cookies: adminCookie(),
+      })
+
+      expect(asAttendee.statusCode).toBe(403)
+      expect(asAdmin.statusCode).toBe(200)
+      expect(asAdmin.json().users).toContainEqual({
+        id: 1,
+        displayName: expect.any(String),
+      })
     })
 
     it('dutyNow works without login and has no note', async () => {
