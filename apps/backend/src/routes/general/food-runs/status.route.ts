@@ -48,7 +48,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const user = requireRequestUser(fastify, request, ORIGIN)
       const { id } = request.params
       const { status } = request.body
-      const run = await loadManagedRun(fastify, user, id, ORIGIN)
+      const run = await loadManagedRun(fastify, request, user, id, ORIGIN)
 
       // The repository checks the change again inside its transaction, this check only spares it the obvious misses
       if (!isFoodRunStatusChangeAllowed(run.status, status)) {

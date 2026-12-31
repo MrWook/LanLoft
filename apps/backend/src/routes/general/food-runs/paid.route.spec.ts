@@ -6,13 +6,18 @@ import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import FoodRunError from '../../../services/foodRuns/FoodRunError'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
 import paidRoute from './paid.route'
 
-const put = (user = ATTENDEE as typeof ATTENDEE | null, paid = true) =>
+const put = (
+  user = ATTENDEE as typeof ATTENDEE | null,
+  paid = true,
+  prepare?: Parameters<typeof injectAs>[4],
+) =>
   injectAs(
     paidRoute,
     {
@@ -21,6 +26,8 @@ const put = (user = ATTENDEE as typeof ATTENDEE | null, paid = true) =>
       payload: { paid },
     },
     user,
+    undefined,
+    prepare,
   )
 
 // The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.
@@ -58,6 +65,34 @@ describe('PUT /general/food-runs/:id/participants/:userId/paid', () => {
       )
     },
   )
+
+  it("audits a manager's change on someone else's run as staff", async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 9,
+      routeName: 'foodRunsManage',
+      permissionGroupId: 2,
+    })
+    vi.spyOn(FoodRunRepository.prototype, 'setPaid').mockResolvedValue()
+    const { audits, prepare } = captureAudits()
+
+    await put(OTHER_ATTENDEE, true, prepare)
+
+    expect(audits[0]).toMatchObject({ scope: 'staff', targetId: 4 })
+  })
+
+  it("adds no detail to the host's own change", async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'setPaid').mockResolvedValue()
+    const { audits, prepare } = captureAudits()
+
+    await put(ATTENDEE, true, prepare)
+
+    expect(audits[0]).toBeUndefined()
+  })
 
   it('should refuse a user who neither hosts nor holds foodRunsManage', async () => {
     vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())

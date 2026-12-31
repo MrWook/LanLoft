@@ -227,8 +227,49 @@ describe('PUT /general/food-runs/:id/status', () => {
     )
   })
 
-  // The audit-log plan has not landed, so there is no auditRequest to spy on yet.
-  it.todo('send and cancel hand each booking to auditRequest')
+  it("audits a manager's change of someone else's run as staff", async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 9,
+      routeName: 'foodRunsManage',
+      permissionGroupId: 2,
+    })
+    vi.spyOn(FoodRunRepository.prototype, 'send').mockResolvedValue({
+      cash: [],
+      participantIds: [ATTENDEE.userId],
+      bookings: [booking],
+    })
+    vi.spyOn(Notifier.prototype, 'notify')
+    const { audits, prepare } = captureAudits()
+
+    const response = await setStatus(
+      FoodRunStatus.ORDERED,
+      OTHER_ATTENDEE,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]).toMatchObject({ scope: 'staff', targetId: 4 })
+    expect(audits[0]?.change).toMatchObject({ bookings: [booking] })
+  })
+
+  it("leaves the host's own change to the scope of the route", async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'send').mockResolvedValue({
+      cash: [],
+      participantIds: [ATTENDEE.userId],
+      bookings: [booking],
+    })
+    vi.spyOn(Notifier.prototype, 'notify')
+    const { audits, prepare } = captureAudits()
+
+    await setStatus(FoodRunStatus.ORDERED, ATTENDEE, prepare)
+
+    expect(audits[0]?.scope).toBeUndefined()
+  })
 
   it.each([
     [FoodRunStatus.OPEN, FoodRunStatus.OPEN],

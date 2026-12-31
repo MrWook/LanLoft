@@ -38,7 +38,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const user = requireRequestUser(fastify, request, 'foodRunsHost')
       const { id } = request.params
-      await loadManagedRun(fastify, user, id, 'foodRunsHost')
+      await loadManagedRun(fastify, request, user, id, 'foodRunsHost')
 
       try {
         await new FoodRunRepository(fastify.db).edit(id, request.body)

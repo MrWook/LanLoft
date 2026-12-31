@@ -6,6 +6,7 @@ import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import FoodRunError from '../../../services/foodRuns/FoodRunError'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
@@ -22,8 +23,18 @@ const body = {
   ],
 }
 
-const put = (user = ATTENDEE as typeof ATTENDEE | null, payload = body) =>
-  injectAs(editRoute, { method: 'PUT', url: '/tournaments/4', payload }, user)
+const put = (
+  user = ATTENDEE as typeof ATTENDEE | null,
+  payload = body,
+  prepare?: Parameters<typeof injectAs>[4],
+) =>
+  injectAs(
+    editRoute,
+    { method: 'PUT', url: '/tournaments/4', payload },
+    user,
+    undefined,
+    prepare,
+  )
 
 const mockPermission = (held: boolean) =>
   vi
@@ -85,6 +96,27 @@ describe('PUT /general/food-runs/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(editMock).toHaveBeenCalledExactlyOnceWith(4, body)
+  })
+
+  it("audits a manager's edit of someone else's run as staff", async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    mockPermission(true)
+    vi.spyOn(FoodRunRepository.prototype, 'edit').mockResolvedValue()
+    const { audits, prepare } = captureAudits()
+
+    await put(OTHER_ATTENDEE, body, prepare)
+
+    expect(audits[0]).toMatchObject({ scope: 'staff', targetId: 4 })
+  })
+
+  it("adds no detail to the host's own edit", async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'edit').mockResolvedValue()
+    const { audits, prepare } = captureAudits()
+
+    await put(ATTENDEE, body, prepare)
+
+    expect(audits[0]).toBeUndefined()
   })
 
   it('should answer 404 for an unknown run', async () => {
