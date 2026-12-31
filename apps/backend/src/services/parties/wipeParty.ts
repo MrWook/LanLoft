@@ -20,6 +20,7 @@ import pollVotesTable from '../../db/schema/poll/pollVotes'
 import gameSearchTable from '../../db/schema/gameSearch'
 import gameSearchUsersTable from '../../db/schema/gameSearchUsers'
 import timetableTable from '../../db/schema/independent/timetable'
+import timetableRemindersTable from '../../db/schema/timetableReminders'
 import feedbackTable from '../../db/schema/independent/feedback'
 import boardPostsTable from '../../db/schema/boardPosts'
 import dutyShiftsTable from '../../db/schema/dutyShifts'
@@ -58,6 +59,7 @@ const WIPED_TABLES = [
   seatingOccupantsTable,
   etiGameSessionsTable,
   etiPlayersTable,
+  timetableRemindersTable,
   timetableTable,
   feedbackTable,
   boardPostsTable,

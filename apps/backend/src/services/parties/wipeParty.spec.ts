@@ -33,6 +33,7 @@ import pollVotesTable from '~/src/db/schema/poll/pollVotes'
 import gameSearchTable from '~/src/db/schema/gameSearch'
 import gameSearchUsersTable from '~/src/db/schema/gameSearchUsers'
 import timetableTable from '~/src/db/schema/independent/timetable'
+import timetableRemindersTable from '~/src/db/schema/timetableReminders'
 import feedbackTable from '~/src/db/schema/independent/feedback'
 import boardPostsTable from '~/src/db/schema/boardPosts'
 import dutyShiftsTable from '~/src/db/schema/dutyShifts'
@@ -96,6 +97,7 @@ const WIPED: Record<string, MySqlTable> = {
   gameSearch: gameSearchTable,
   gameSearchUsers: gameSearchUsersTable,
   timetable: timetableTable,
+  timetableReminders: timetableRemindersTable,
   feedback: feedbackTable,
   boardPosts: boardPostsTable,
   dutyShifts: dutyShiftsTable,
@@ -203,7 +205,11 @@ describe('wipeParty', () => {
       { gameName: game.name },
       [otherUserId],
     )
-    await new TimetableTestRepository(db).seedEntry()
+    const entry = await new TimetableTestRepository(db).seedEntry()
+    await db
+      .insert(timetableRemindersTable)
+      .values({ timetableId: entry.id, userId })
+      .execute()
     await new FeedbackTestRepository(db).seedEntry()
     await new BoardPostsTestRepository(db).seedEntry(userId)
     await new DutyShiftsTestRepository(db).seedEntry({ userId })
