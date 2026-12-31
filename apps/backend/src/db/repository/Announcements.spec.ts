@@ -109,6 +109,31 @@ describe('AnnouncementsRepository', () => {
       expect(await messagesFor(null)).toEqual(['public'])
     })
 
+    it('should mark the announcements targeted at the user as personal', async () => {
+      const recipient = await seedUser()
+      const someoneElse = await seedUser()
+      await repository.seedEntry({
+        message: 'public',
+        createdAt: new Date('2025-10-10T10:00:00Z'),
+      })
+      await repository.create(
+        { message: 'targeted', createdAt: new Date('2025-10-10T11:00:00Z') },
+        [recipient.id],
+      )
+
+      const personalOf = async (userId: number | null) => {
+        const entries = await repository.findNewest(null, 10, userId)
+        return entries.map(({ message, personal }) => [message, personal])
+      }
+
+      expect(await personalOf(recipient.id)).toEqual([
+        ['targeted', true],
+        ['public', false],
+      ])
+      expect(await personalOf(someoneElse.id)).toEqual([['public', false]])
+      expect(await personalOf(null)).toEqual([['public', false]])
+    })
+
     it('should apply the limit after leaving out the announcements of others', async () => {
       const user = await seedUser()
       const otherUser = await seedUser()

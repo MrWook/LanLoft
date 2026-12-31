@@ -1,5 +1,16 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, desc, eq, exists, gte, inArray, or, SQL } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  or,
+  SQL,
+  sql,
+} from 'drizzle-orm'
 import announcementsTable from '../schema/independent/announcements'
 import announcementUsersTable from '../schema/announcementUsers'
 import usersTable from '../schema/users'
@@ -8,6 +19,11 @@ export interface AnnouncementRow {
   id: number
   message: string
   createdAt: Date
+}
+
+// An announcement of the list a user sees, `personal` when it is targeted at that user
+export interface VisibleAnnouncementRow extends AnnouncementRow {
+  personal: boolean
 }
 
 export interface AnnouncementWithRecipients extends AnnouncementRow {
@@ -26,28 +42,27 @@ class AnnouncementsRepository {
     since: Date | null,
     limit: number,
     userId: number | null,
-  ): Promise<AnnouncementRow[]> {
+  ): Promise<VisibleAnnouncementRow[]> {
     const isPublic = eq(announcementsTable.isTargeted, false)
-    const visible =
-      userId === null
-        ? isPublic
-        : or(
-            isPublic,
-            exists(
-              this.db
-                .select()
-                .from(announcementUsersTable)
-                .where(
-                  and(
-                    eq(
-                      announcementUsersTable.announcementId,
-                      announcementsTable.id,
-                    ),
-                    eq(announcementUsersTable.userId, userId),
-                  ),
-                ),
+    const isTargetedAtUser = (id: number) =>
+      exists(
+        this.db
+          .select()
+          .from(announcementUsersTable)
+          .where(
+            and(
+              eq(announcementUsersTable.announcementId, announcementsTable.id),
+              eq(announcementUsersTable.userId, id),
             ),
-          )
+          ),
+      )
+    const visible =
+      userId === null ? isPublic : or(isPublic, isTargetedAtUser(userId))
+    // MySQL answers 0 or 1
+    const personal =
+      userId === null
+        ? sql<boolean>`false`.mapWith(Boolean)
+        : sql<boolean>`${isTargetedAtUser(userId)}`.mapWith(Boolean)
     const conditions: (SQL | undefined)[] = [visible]
     if (since) {
       conditions.push(gte(announcementsTable.createdAt, since))
@@ -58,6 +73,7 @@ class AnnouncementsRepository {
         id: announcementsTable.id,
         message: announcementsTable.message,
         createdAt: announcementsTable.createdAt,
+        personal,
       })
       .from(announcementsTable)
       .where(and(...conditions))

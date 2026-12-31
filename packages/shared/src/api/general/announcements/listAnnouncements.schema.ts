@@ -4,6 +4,8 @@ const announcementEntry = Type.Object({
   id: Type.Number(),
   message: Type.String(),
   createdAt: Type.String({ format: 'date-time' }),
+  // targeted at the requesting user, false for a public one
+  personal: Type.Boolean(),
 })
 export type AnnouncementEntry = Static<typeof announcementEntry>
 

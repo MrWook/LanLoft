@@ -70,7 +70,12 @@ const announcement = (
   id: number,
   message: string,
   createdAt: string,
-): AnnouncementEntry => ({ id, message, createdAt })
+): AnnouncementEntry => ({
+  id,
+  message,
+  createdAt,
+  personal: false,
+})
 
 // the api sends the newest first
 const announcements = [

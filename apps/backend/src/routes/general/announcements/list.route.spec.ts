@@ -37,6 +37,7 @@ describe('GET /general/announcements', () => {
           id: 2,
           message: 'Pizza ist da',
           createdAt: new Date('2019-11-22T12:00:00.000Z'),
+          personal: true,
         },
       ])
 
@@ -54,6 +55,7 @@ describe('GET /general/announcements', () => {
           id: 2,
           message: 'Pizza ist da',
           createdAt: '2019-11-22T12:00:00.000Z',
+          personal: true,
         },
       ],
     })
