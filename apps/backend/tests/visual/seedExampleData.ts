@@ -25,6 +25,8 @@ import tournamentTeamsTable from '../../src/db/schema/tournament/tournamentTeams
 import tournamentTeamMembersTable from '../../src/db/schema/tournament/tournamentTeamMembers'
 import TournamentMatchesRepository from '../../src/db/repository/TournamentMatches'
 import menuTable from '../../src/db/schema/independent/menu'
+import gameSearchTable from '../../src/db/schema/gameSearch'
+import gameSearchUsersTable from '../../src/db/schema/gameSearchUsers'
 import seatingPlansTable from '../../src/db/schema/seating/seatingPlans'
 import seatingElementsTable from '../../src/db/schema/seating/seatingElements'
 import seatingSeatsTable from '../../src/db/schema/seating/seatingSeats'
@@ -44,6 +46,7 @@ import {
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 import {
   SeatingElementKind,
   SeatingSide,
@@ -456,6 +459,7 @@ export default async function seedExampleData(
 
   await seedTournaments(db, userId)
   await seedSeating(db, userId)
+  await seedGameSearches(db, userId)
 }
 
 // A member of an example team: a guest by name or a user by username
@@ -1044,5 +1048,87 @@ const seedSeating = async (
     .update(menuTable)
     .set({ isActive: true })
     .where(eq(menuTable.id, 6))
+    .execute()
+}
+
+// Three searches before the fixed clock of the screenshots (14:00 Europe/Berlin, the instants are UTC): an open one with
+// a free place, which the home page lists, a full open one and a running one. The visual backend doesn't run the closer,
+// so none of them closes. Menu 11 shows the page.
+const seedGameSearches = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  const searches = [
+    {
+      id: 1,
+      gameName: 'Counter-Strike 2',
+      note: 'Wingman auf de_dust2, Treffpunkt Tisch C',
+      maxPlayers: 4,
+      status: GameSearchStatus.OPEN,
+      creator: 'orga',
+      createdAt: new Date('2019-11-22T12:40:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:40:00Z'),
+      players: [
+        { username: 'orga', joinedAt: new Date('2019-11-22T12:40:00Z') },
+        { username: 'anna', joinedAt: new Date('2019-11-22T12:45:00Z') },
+      ],
+    },
+    {
+      id: 2,
+      gameName: 'Rocket League',
+      note: '',
+      maxPlayers: 2,
+      status: GameSearchStatus.OPEN,
+      creator: 'ben',
+      createdAt: new Date('2019-11-22T12:50:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:50:00Z'),
+      players: [
+        { username: 'ben', joinedAt: new Date('2019-11-22T12:50:00Z') },
+        { username: 'troll', joinedAt: new Date('2019-11-22T12:52:00Z') },
+      ],
+    },
+    {
+      id: 3,
+      gameName: 'Trackmania 2020',
+      note: 'Kampagne',
+      maxPlayers: 4,
+      status: GameSearchStatus.RUNNING,
+      creator: 'admin',
+      createdAt: new Date('2019-11-22T12:00:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:20:00Z'),
+      players: [
+        { username: 'admin', joinedAt: new Date('2019-11-22T12:00:00Z') },
+        { username: 'anna', joinedAt: new Date('2019-11-22T12:05:00Z') },
+        { username: 'ben', joinedAt: new Date('2019-11-22T12:10:00Z') },
+      ],
+    },
+  ]
+
+  await db
+    .insert(gameSearchTable)
+    .values(
+      searches.map(({ players: _players, creator, ...search }) => ({
+        ...search,
+        creatorUserId: userId(creator),
+      })),
+    )
+    .execute()
+  await db
+    .insert(gameSearchUsersTable)
+    .values(
+      searches.flatMap(({ id, players }) =>
+        players.map(({ username, joinedAt }) => ({
+          gameSearchId: id,
+          userId: userId(username),
+          joinedAt,
+        })),
+      ),
+    )
+    .execute()
+
+  await db
+    .update(menuTable)
+    .set({ isActive: true })
+    .where(eq(menuTable.id, 11))
     .execute()
 }

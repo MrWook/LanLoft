@@ -14,6 +14,8 @@ const pages: { name: string; path: string; readyTestId?: string }[] = [
   { name: 'timetable', path: '/gaming/timetable' },
   { name: 'playing', path: '/gaming/playing' },
   { name: 'server', path: '/gaming/server' },
+  // the game searches of seedExampleData.ts: two open ones, one of them full, and a running one
+  { name: 'game-search', path: '/gaming/gameSearch' },
   // the player before the viewer pressed play, so no stream is needed
   { name: 'livestream', path: '/gaming/livestream' },
   // the tournaments of seedExampleData.ts, a running one opens on its matches

@@ -32,6 +32,8 @@ const readyMatch = [
   'Die Unaufhaltsamen Wochenendkrieger',
 ] as const
 const openTournament = '/gaming/tournaments/6'
+// a game search of seedExampleData.ts, the full one of ben and troll
+const removedGameSearch = 'Rocket League'
 const openTournamentName = 'Unreal Tournament 2004 – Capture the Flag 2on2'
 
 const rowWithCell = (page: Page, cell: string) =>
@@ -242,6 +244,30 @@ const dialogs: Dialog[] = [
       const details = await openTimetableEvent(page)
       return openDialog(page, details.getByTestId('button-edit'))
     },
+  },
+  {
+    // loads the games to pick from
+    name: 'game-search-add',
+    path: '/gaming/gameSearch',
+    open: (page) =>
+      openDialogLoading(
+        page,
+        page.getByTestId('dialog-open-add'),
+        '/api/gaming/game-search/games',
+      ),
+  },
+  {
+    // the admin can remove every search
+    name: 'game-search-remove',
+    path: '/gaming/gameSearch',
+    open: (page) =>
+      openDialog(
+        page,
+        page
+          .getByTestId('game-search-card')
+          .filter({ hasText: removedGameSearch })
+          .getByTestId('game-search-remove'),
+      ),
   },
   {
     name: 'tournament-add',
