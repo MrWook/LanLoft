@@ -18,6 +18,7 @@
               :label="$t('pages.gaming.server.dialog.game')"
               :rules="validationRules.gamedigId"
               :loading="gamesLoading === 'pending'"
+              :return-object="false"
               required
               clearable
             />
