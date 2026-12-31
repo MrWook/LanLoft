@@ -29,11 +29,11 @@
         "error": "Die Startseite konnte nicht gespeichert werden."
       },
       "sections": {
-        "announcements": "Ankündigungen",
+        "announcements": "Ansagen",
         "nowNext": "Jetzt und gleich",
         "weekend": "Mein Wochenende",
         "firstSteps": "Erste Schritte",
-        "gameSearch": "Spielersuche",
+        "gameSearch": "Mitspielersuche",
         "tournaments": "Turniere",
         "playing": "Wer spielt was",
         "faq": "FAQ",
@@ -1239,6 +1239,8 @@
         "profileEdit": "Das eigene Profil bearbeiten",
         "profileNotificationsDetail": "Die eigenen Benachrichtigungseinstellungen ansehen",
         "profileNotificationsEdit": "Die eigenen Benachrichtigungseinstellungen ändern",
+        "profileHomeLayoutDetail": "Die eigene Anordnung der Startseite ansehen",
+        "profileHomeLayoutEdit": "Die eigene Anordnung der Startseite ändern",
         "profileExport": "Die eigenen Daten exportieren",
         "profileDelete": "Den eigenen Account löschen",
         "attendeesList": "Die Teilnehmerliste ansehen",

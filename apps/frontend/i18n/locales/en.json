@@ -1307,6 +1307,8 @@
         "profileEdit": "Edit the own profile",
         "profileNotificationsDetail": "View the own notification preferences",
         "profileNotificationsEdit": "Change the own notification preferences",
+        "profileHomeLayoutDetail": "View the own home page layout",
+        "profileHomeLayoutEdit": "Change the own home page layout",
         "profileExport": "Export the own data",
         "profileDelete": "Delete the own account",
         "attendeesList": "View the attendee list",
