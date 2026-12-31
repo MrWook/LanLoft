@@ -4,7 +4,6 @@ import {
   mediumtext,
   boolean,
   mysqlEnum,
-  datetime,
   index,
   unique,
   int,
@@ -37,7 +36,6 @@ const usersTable = mysqlTable(
         onDelete: 'restrict',
         onUpdate: 'restrict',
       }),
-    createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
   },
   (table) => {
     return {

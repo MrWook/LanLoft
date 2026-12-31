@@ -33,7 +33,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         ...request.body,
         password: passwordHashed,
         isSuper: false,
-        createdAt: new Date(),
       })
 
       return result
