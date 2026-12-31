@@ -47,7 +47,7 @@
     "mysql2": "3.24.6",
     "pino": "10.4.0",
     "slugify": "1.6.9",
-    "typebox": "1.2.19",
+    "typebox": "1.4.7",
     "web-push": "4.0.0"
   },
   "devDependencies": {
