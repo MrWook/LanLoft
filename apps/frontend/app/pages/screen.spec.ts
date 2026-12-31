@@ -83,9 +83,11 @@ const match = (
 
 // the player has its own spec, here it only tells whether the stream is offline
 let isStreamOnline = true
+let playerMounts = 0
 const LivestreamPlayer = defineComponent({
   emits: ['offline'],
   mounted() {
+    playerMounts += 1
     if (!isStreamOnline) {
       this.$emit('offline')
     }
@@ -181,6 +183,7 @@ describe('screen page', () => {
     data = emptyData()
     settingsResponse = null
     isStreamOnline = true
+    playerMounts = 0
     mockApi()
   })
 
@@ -639,6 +642,62 @@ describe('screen page', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
+    })
+  })
+
+  it('should keep the livestream running between its slots instead of connecting again', async () => {
+    configure(['livestream', 'nowNext'], 'http://stream.lan/live/lanloft.flv')
+    data.timetable = [running]
+
+    await renderPage()
+    expect(screen.getByTestId('screen-livestream')).toBeVisible()
+
+    await vi.advanceTimersByTimeAsync(5000)
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('screen-livestream')).not.toBeVisible()
+
+    await vi.advanceTimersByTimeAsync(5000)
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-livestream')).toBeVisible()
+    })
+    expect(playerMounts).toBe(1)
+  })
+
+  it('should leave the corner clock off the livestream', async () => {
+    configure(['livestream'], 'http://stream.lan/live/lanloft.flv')
+
+    await renderPage()
+
+    expect(screen.getByTestId('screen-livestream')).toBeVisible()
+    expect(screen.queryByTestId('screen-clock-time')).not.toBeInTheDocument()
+  })
+
+  it('should tell since when the screen is offline and drop it once it is back', async () => {
+    configure(['nowNext'])
+    data.timetable = [running]
+    await renderPage()
+    expect(screen.queryByTestId('screen-offline')).not.toBeInTheDocument()
+
+    // the kiosk lost the network: the live updates are down (as the fake starts) and the next reload fails; the poll
+    // runs on a real timeout here, so the reload is started by hand
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    publishLiveUpdate(LiveUpdateTopic.TIMETABLE)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-offline')).toHaveTextContent(
+        'pages.screen.offline',
+      )
+    })
+    // the last data stays on show under the marker
+    expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+
+    mockApi()
+    publishLiveUpdate(LiveUpdateTopic.TIMETABLE)
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('screen-offline')).not.toBeInTheDocument()
     })
   })
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/vue'
+import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import ScreenAnnouncement from './ScreenAnnouncement.vue'
 
@@ -75,10 +76,11 @@ describe('screen announcement', () => {
 
   it.each([
     ['a short', 20, []],
-    ['a long', 200, ['screen-announcement__message--long']],
+    ['a long', 120, ['screen-announcement__message--long']],
+    // the longest message the form takes has to reach the smallest size
     [
       'a very long',
-      400,
+      ANNOUNCEMENT_MAX_LENGTH,
       [
         'screen-announcement__message--long',
         'screen-announcement__message--very-long',

@@ -45,8 +45,6 @@ const pages: {
   { name: 'tournament-overview', path: '/gaming/tournaments/6' },
   { name: 'tournament-teams', path: '/gaming/tournaments/6?tab=teams' },
   { name: 'tournament-standings', path: '/gaming/tournaments/7?tab=standings' },
-  // the public screen of the hall, on its now and next panel: the running and the next event of seedExampleData.ts
-  { name: 'screen', path: '/screen', readyTestId: 'screen-now' },
   { name: 'rules', path: '/general/rules' },
   { name: 'downloads', path: '/general/downloads' },
   { name: 'faq', path: '/general/faq' },
@@ -244,6 +242,20 @@ for (const { name, path, readyTestId, prepare } of pages) {
     })
   })
 }
+
+// The public screen of the hall, on its now and next panel: the running and the next event of seedExampleData.ts. It
+// runs on a TV, so the desktop shot is a 1080p one rather than the tall admin viewport, which left it mostly empty; the
+// phone keeps its own viewport.
+test('the screen page looks as before', async ({ page, isMobile }) => {
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1920, height: 1080 })
+  }
+  await page.goto('/screen')
+  await waitForHydration(page)
+  await expect(page.getByTestId('screen-now').first()).toBeVisible()
+
+  await expect(page).toHaveScreenshot(['pages', 'screen.png'])
+})
 
 // The image at the top of the README: the first screen of the home page, which a full-page shot is far too tall for
 test('the home page for the README looks as before', async ({

@@ -28,7 +28,7 @@ const maxWidth = 'calc(100dvh * 16 / 9)'
 .screen-livestream {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   height: 100%;
 }
 </style>

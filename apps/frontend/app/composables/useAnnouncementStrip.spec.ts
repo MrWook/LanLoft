@@ -295,6 +295,21 @@ describe('useAnnouncementStrip', () => {
     expect(strip.current.value).toBeNull()
   })
 
+  it('should show a long message longer', async () => {
+    respond(entry(1, 1))
+    const strip = await setup()
+    // 200 characters, so 100 more than a short one at 60 ms each
+    respond({ ...entry(2, 0), message: 'x'.repeat(200) }, entry(1, 1))
+    await publish()
+
+    expect(strip.remaining.value).toBe(16_000)
+    await vi.advanceTimersByTimeAsync(15_900)
+    expect(strip.current.value?.id).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(strip.current.value).toBeNull()
+  })
+
   it('should show waiting announcements one after another', async () => {
     const strip = await setupShowingWithWaiting()
 

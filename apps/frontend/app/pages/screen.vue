@@ -10,6 +10,7 @@
           v-else-if="current === 'nowNext'"
           :running="running"
           :next="next"
+          :now="now"
         />
         <ScreenAnnouncement
           v-else-if="current === 'announcement'"
@@ -26,6 +27,7 @@
           :running="dutyRunning"
           :next="dutyNext"
           :open-tickets="duty?.openTickets ?? 0"
+          :now="now"
         />
         <ScreenPoll
           v-else-if="current === 'poll' && shownPoll"
@@ -43,22 +45,46 @@
           :screen-interval="settings.config.screenInterval"
           @shown="sponsorIndex = $event"
         />
-        <ScreenLivestream
-          v-else-if="current === 'livestream'"
-          :url="settings.config.livestreamUrl"
-          @offline="onLivestreamOffline"
-        />
+        <!-- the livestream's slot stays empty, the player below is kept between its slots -->
       </div>
     </v-fade-transition>
-    <ScreenClock
-      v-if="current !== null"
-      class="screen-page__clock"
-      :now="now"
-    />
+    <!-- Kept mounted while the stream is in the rotation, so its slot shows the running stream at once instead of a
+    new player that connects and buffers every time. Unmounted while it is offline, which makes the next try a new
+    player. -->
+    <v-fade-transition>
+      <ScreenLivestream
+        v-if="isLivestreamKept"
+        v-show="current === 'livestream'"
+        class="screen-page__livestream"
+        :url="settings.config.livestreamUrl"
+        @offline="onLivestreamOffline"
+      />
+    </v-fade-transition>
+    <div class="screen-page__corner">
+      <span
+        v-if="offlineSince"
+        class="screen-page__offline"
+        data-testid="screen-offline"
+      >
+        <v-icon :icon="mdiCloudOffOutline" size="0.9em" />
+        {{
+          $t('pages.screen.offline', {
+            time: format(offlineSince, 'HH:mm', { in: inTimeZone }),
+          })
+        }}
+      </span>
+      <!-- the idle screen shows the large clock, and the corner one would cover the stream -->
+      <ScreenClock
+        v-if="current !== null && current !== 'livestream'"
+        :now="now"
+      />
+    </div>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { mdiCloudOffOutline } from '@mdi/js'
+import { format } from 'date-fns'
 import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ScreenAnnouncement from '~/components/pages/screen/ScreenAnnouncement.vue'
@@ -84,8 +110,10 @@ import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useSettings from '~/composables/useSettings'
+import useTimeZone from '~/composables/useTimeZone'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useOfflineSince from '~/composables/utils/useOfflineSince'
 import pickScreenPoll from '~/utils/pickScreenPoll'
 import pollInterval from '~/utils/pollInterval'
 
@@ -150,6 +178,11 @@ useLiveUpdates(
 useLiveUpdates(LiveUpdateTopic.POLLS, pollList.refresh)
 useLiveUpdates(LiveUpdateTopic.SEATING, seatingList.refresh)
 // the panels, their interval and the livestream url follow the settings through plugins/settingsAndPermissions
+
+// The panels keep their last data, so a kiosk that lost the network would show ended entries as if they were current.
+// The timetable is asked for on every poll, so its answer tells whether the screen still reaches the server.
+const offlineSince = useOfflineSince(timetable.data)
+const { inTimeZone } = useTimeZone()
 
 // a clock, not a refetch: what is running changes without any data changing
 const now = useNow({
@@ -273,6 +306,12 @@ const isLivestreamOffline = computed(
     livestreamOfflineUntil.value !== null &&
     now.value.getTime() < livestreamOfflineUntil.value,
 )
+const isLivestreamKept = computed(
+  () =>
+    settings.value.config.screenPanels.includes('livestream') &&
+    Boolean(settings.value.config.livestreamUrl) &&
+    !isLivestreamOffline.value,
+)
 
 const isEmpty = (panel: ScreenPanel) => {
   switch (panel) {
@@ -338,18 +377,37 @@ watch(
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  // The layout hides what does not fit. Safe keeps an overflowing panel at the top, so the bottom is cut and not the
+  // label at the top, the panels count what they leave out to fit.
+  justify-content: safe center;
   height: 100%;
 }
 
 .screen-page__name {
-  font-size: clamp(2rem, 6vw, 8rem);
+  // Every size on the screen grows with the width up to the same share of the height (vh = vw * 16 / 9), so a 4K kiosk
+  // gets large text, an ultrawide one does not run out of height, and a portrait one keeps following its width. The
+  // rem is a floor for a phone, and there is no cap, which made the text small on a large kiosk.
+  font-size: max(2rem, min(6vw, 10.7vh));
   text-align: center;
 }
 
-.screen-page__clock {
+.screen-page__livestream {
+  position: absolute;
+  inset: 3vh 3vw;
+}
+
+.screen-page__corner {
   position: absolute;
   top: 3vh;
   right: 3vw;
+  display: flex;
+  align-items: baseline;
+  gap: 1.5vw;
+}
+
+// dim, it tells the hall the data may be old without taking over the screen
+.screen-page__offline {
+  color: rgb(var(--v-theme-dim));
+  font-size: max(1rem, min(1.6vw, 2.8vh));
 }
 </style>

@@ -10,7 +10,7 @@
     </p>
     <ul v-if="isShowingResult" class="screen-poll__bars">
       <li
-        v-for="item in bars"
+        v-for="item in shownBars"
         :key="item.id"
         class="screen-poll-bar"
         :class="{ 'screen-poll-bar--winner': item.isWinner }"
@@ -37,20 +37,41 @@
           />
         </div>
       </li>
+      <li
+        v-if="hiddenBars > 0"
+        class="screen-poll__more"
+        data-testid="screen-poll-more"
+      >
+        {{ $t('pages.screen.more', { n: hiddenBars }) }}
+      </li>
     </ul>
     <template v-else>
       <ul class="screen-poll__options">
         <li
-          v-for="item in poll.items"
+          v-for="item in shownItems"
           :key="item.id"
           class="screen-poll__option"
           data-testid="screen-poll-option"
         >
           {{ item.name }}
         </li>
+        <li
+          v-if="hiddenItems > 0"
+          class="screen-poll__more"
+          data-testid="screen-poll-more"
+        >
+          {{ $t('pages.screen.more', { n: hiddenItems }) }}
+        </li>
       </ul>
       <p class="screen-poll__voters" data-testid="screen-poll-voters">
         {{ $t('pages.poll.voters', poll.voters) }}
+      </p>
+      <p
+        v-if="address"
+        class="screen-poll__where"
+        data-testid="screen-poll-where"
+      >
+        {{ $t('pages.screen.pollWhere', { address }) }}
       </p>
     </template>
   </section>
@@ -72,18 +93,43 @@ const isShowingResult = computed(
   () => props.isClosed && props.poll.items.every((item) => item.votes !== null),
 )
 
+// A poll takes up to POLL_MAX_ITEMS items, more than these run off the screen. The hall learns how many more there
+// are instead, like on the other panels.
+const maxItems = 7
+const maxBars = 6
+
+const shownItems = computed(() => props.poll.items.slice(0, maxItems))
+const hiddenItems = computed(
+  () => props.poll.items.length - shownItems.value.length,
+)
+
 const bars = computed(() => {
   const counts = props.poll.items.map((item) => item.votes ?? 0)
   const top = Math.max(0, ...counts)
-  return props.poll.items.map((item, index) => ({
-    id: item.id,
-    name: item.name,
-    votes: counts[index],
-    // a bar is relative to the winner, so the longest always fills the track
-    share: top > 0 ? (counts[index] / top) * 100 : 0,
-    // every option with the top count wins a tie, but nobody wins a poll without votes
-    isWinner: top > 0 && counts[index] === top,
-  }))
+  return (
+    props.poll.items
+      .map((item, index) => ({
+        id: item.id,
+        name: item.name,
+        votes: counts[index],
+        // a bar is relative to the winner, so the longest always fills the track
+        share: top > 0 ? (counts[index] / top) * 100 : 0,
+        // every option with the top count wins a tie, but nobody wins a poll without votes
+        isWinner: top > 0 && counts[index] === top,
+      }))
+      // The most votes first, so the bars left out are the ones with the fewest. The sort is stable, a tie keeps the
+      // order of the poll.
+      .sort((first, second) => second.votes - first.votes)
+  )
+})
+const shownBars = computed(() => bars.value.slice(0, maxBars))
+const hiddenBars = computed(() => bars.value.length - shownBars.value.length)
+
+// Nobody can tap the screen, so it names the page to vote on. The host is known in the browser only, so the server
+// renders no address that the hydrated page would replace.
+const address = ref('')
+onMounted(() => {
+  address.value = `${window.location.host}/general/poll`
 })
 </script>
 
@@ -91,7 +137,7 @@ const bars = computed(() => {
 .screen-poll {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: 4vh;
   height: 100%;
   width: 100%;
@@ -100,7 +146,7 @@ const bars = computed(() => {
 .screen-poll__label {
   margin: 0;
   color: rgb(var(--v-theme-dim));
-  font-size: clamp(1rem, 1.8vw, 2.5rem);
+  font-size: max(1rem, min(1.8vw, 3.2vh));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -108,7 +154,7 @@ const bars = computed(() => {
 
 .screen-poll__title {
   margin: 0;
-  font-size: clamp(2rem, 5vw, 7rem);
+  font-size: max(2rem, min(5vw, 8.9vh));
   font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -126,15 +172,26 @@ const bars = computed(() => {
 .screen-poll__option {
   padding-bottom: 1.5vh;
   border-bottom: 1px solid rgb(var(--v-theme-seam));
-  font-size: clamp(1.5rem, 3.2vw, 5rem);
+  font-size: max(1.5rem, min(3.2vw, 5.7vh));
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.screen-poll__more {
+  color: rgb(var(--v-theme-dim));
+  font-size: max(1rem, min(2vw, 3.6vh));
+}
+
+.screen-poll__where {
+  margin: 0;
+  color: rgb(var(--v-theme-dim));
+  font-size: max(1rem, min(2vw, 3.6vh));
 }
 
 .screen-poll__voters {
   margin: 0;
   color: rgb(var(--v-theme-primary));
-  font-size: clamp(1.5rem, 3vw, 4.5rem);
+  font-size: max(1.5rem, min(3vw, 5.3vh));
   font-weight: 700;
 }
 
@@ -142,7 +199,7 @@ const bars = computed(() => {
   display: flex;
   align-items: baseline;
   gap: 2vw;
-  font-size: clamp(1.5rem, 3.2vw, 5rem);
+  font-size: max(1.5rem, min(3.2vw, 5.7vh));
   font-weight: 600;
 }
 

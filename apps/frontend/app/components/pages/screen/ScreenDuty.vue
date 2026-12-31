@@ -51,13 +51,15 @@
 </template>
 
 <script lang="ts" setup>
-import { format } from 'date-fns'
 import type { DutyNowEntry } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 import useTimeZone from '~/composables/useTimeZone'
+import formatScreenTimeRange from '~/utils/formatScreenTimeRange'
 
 interface Props {
   running: DutyNowEntry[]
   next: DutyNowEntry | null
+  // the screen's clock, a time of another day gets its day
+  now: Date
   openTickets: number
 }
 
@@ -69,17 +71,23 @@ const shown = computed(() => props.running.slice(0, maxRunning))
 const hidden = computed(() => props.running.length - shown.value.length)
 
 const { inTimeZone } = useTimeZone()
-const timeRange = (shift: DutyNowEntry) => {
-  const options = { in: inTimeZone.value }
-  return `${format(new Date(shift.start), 'HH:mm', options)} – ${format(new Date(shift.end), 'HH:mm', options)}`
-}
+const { d } = useI18n()
+// with the day when it is not today's, e.g. a night that runs past midnight or a "next" of tomorrow morning
+const timeRange = (shift: DutyNowEntry) =>
+  formatScreenTimeRange({
+    start: shift.start,
+    end: shift.end,
+    now: props.now,
+    inTimeZone: inTimeZone.value,
+    weekday: (date) => d(date, 'weekDayShort'),
+  })
 </script>
 
 <style lang="scss" scoped>
 .screen-duty {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: 5vh;
   height: 100%;
 }
@@ -87,7 +95,7 @@ const timeRange = (shift: DutyNowEntry) => {
 .screen-duty__label {
   margin: 0 0 2vh;
   color: rgb(var(--v-theme-dim));
-  font-size: clamp(1rem, 1.8vw, 2.5rem);
+  font-size: max(1rem, min(1.8vw, 3.2vh));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -108,13 +116,13 @@ const timeRange = (shift: DutyNowEntry) => {
 .screen-duty__more {
   margin: 2vh 0 0;
   color: rgb(var(--v-theme-dim));
-  font-size: clamp(1rem, 2vw, 3rem);
+  font-size: max(1rem, min(2vw, 3.6vh));
 }
 
 .screen-duty__help-desk {
   margin: 0;
   color: rgb(var(--v-theme-error));
-  font-size: clamp(1.25rem, 2.6vw, 4rem);
+  font-size: max(1.25rem, min(2.6vw, 4.6vh));
   font-weight: 700;
 }
 
@@ -124,7 +132,7 @@ const timeRange = (shift: DutyNowEntry) => {
   align-items: baseline;
   gap: 0 2vw;
   margin: 0;
-  font-size: clamp(1.5rem, 3.6vw, 5.5rem);
+  font-size: max(1.5rem, min(3.6vw, 6.4vh));
   font-weight: 700;
 }
 

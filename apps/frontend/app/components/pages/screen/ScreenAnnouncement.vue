@@ -37,6 +37,7 @@
 <script lang="ts" setup>
 import { format, isSameDay } from 'date-fns'
 import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {
@@ -46,9 +47,10 @@ interface Props {
 
 const props = defineProps<Props>()
 
-// The font shrinks with the length, so a long announcement fits the screen instead of running off it
-const LONG_MESSAGE = 120
-const VERY_LONG_MESSAGE = 300
+// The font shrinks with the length, so a long announcement fits the screen instead of running off it.
+// The steps follow the longest message the form takes, so the smallest size is still reached.
+const LONG_MESSAGE = Math.round(ANNOUNCEMENT_MAX_LENGTH * 0.3)
+const VERY_LONG_MESSAGE = Math.round(ANNOUNCEMENT_MAX_LENGTH * 0.65)
 const length = computed(() => props.announcement?.message.length ?? 0)
 
 const { inTimeZone } = useTimeZone()
@@ -65,7 +67,7 @@ const isToday = computed(
 .screen-announcement {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: 4vh;
   height: 100%;
 }
@@ -76,7 +78,7 @@ const isToday = computed(
   gap: 1em;
   margin: 0;
   color: rgb(var(--v-theme-announcement));
-  font-size: clamp(1rem, 1.8vw, 2.5rem);
+  font-size: max(1rem, min(1.8vw, 3.2vh));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -84,7 +86,7 @@ const isToday = computed(
 
 .screen-announcement__message {
   margin: 0;
-  font-size: clamp(2rem, 5.5vw, 8rem);
+  font-size: max(2rem, min(5.5vw, 9.8vh));
   font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -92,11 +94,11 @@ const isToday = computed(
 }
 
 .screen-announcement__message--long {
-  font-size: clamp(1.5rem, 3.5vw, 5rem);
+  font-size: max(1.5rem, min(3.5vw, 6.2vh));
 }
 
 .screen-announcement__message--very-long {
-  font-size: clamp(1.25rem, 2.4vw, 3.5rem);
+  font-size: max(1.25rem, min(2.4vw, 4.3vh));
   font-weight: 600;
 }
 </style>

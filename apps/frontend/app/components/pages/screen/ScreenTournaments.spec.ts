@@ -12,7 +12,7 @@ import ScreenTournaments from './ScreenTournaments.vue'
 const match = (
   matchId: number,
   tournamentName: string,
-  teams: [string, string],
+  teams: readonly string[],
   server: string | null = null,
 ): TournamentMatchSummary => ({
   tournamentId: 7,
@@ -67,5 +67,43 @@ describe('screen tournaments', () => {
     })
 
     expect(screen.getByText('CS2 Cup')).toBeInTheDocument()
+  })
+
+  it('should show four matches and count the rest', () => {
+    renderComponent(ScreenTournaments, {
+      props: {
+        matches: Array.from({ length: 6 }, (_, index) =>
+          match(index + 1, 'CS2 Cup', ['Alpha', 'Bravo']),
+        ),
+      },
+    })
+
+    expect(screen.getAllByTestId('screen-tournaments-match')).toHaveLength(4)
+    expect(screen.getByTestId('screen-tournaments-more')).toHaveTextContent(
+      'pages.screen.more',
+    )
+  })
+
+  it('should count no more of a few matches', () => {
+    renderComponent(ScreenTournaments, {
+      props: { matches: [match(1, 'CS2 Cup', ['Alpha', 'Bravo'])] },
+    })
+
+    expect(
+      screen.queryByTestId('screen-tournaments-more'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should list the teams of a heat instead of pairing them', () => {
+    renderComponent(ScreenTournaments, {
+      props: {
+        matches: [match(1, 'Trackmania Cup', ['Alpha', 'Bravo', 'Charlie'])],
+      },
+    })
+
+    expect(screen.getByTestId('screen-tournaments-heat')).toHaveTextContent(
+      'Alpha, Bravo, Charlie',
+    )
+    expect(screen.queryByText('–')).not.toBeInTheDocument()
   })
 })

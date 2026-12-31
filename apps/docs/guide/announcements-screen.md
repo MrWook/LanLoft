@@ -60,6 +60,10 @@ the other.
 
 ![The big screen](../../e2e/visual/__screenshots__/darwin/pages/screen.png)
 
+The screen fits itself to any display, a 16:9 TV as well as a 4:3 or portrait one. A long panel shows the first entries
+and a "+n more" line. The poll panel names the address where attendees vote. When the screen loses its connection to
+LanLoft, it keeps showing the last content and marks it with "Offline since" and the time in the top corner.
+
 ::: warning The screen goes dark
 Over plain `http://` the browser cannot keep the display awake. Turn off the display's sleep in the operating system of
 that PC.

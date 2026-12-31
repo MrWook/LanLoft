@@ -40,7 +40,7 @@ const topGames = computed(() =>
 .screen-playing {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: 4vh;
   height: 100%;
 }
@@ -48,7 +48,7 @@ const topGames = computed(() =>
 .screen-playing__label {
   margin: 0;
   color: rgb(var(--v-theme-dim));
-  font-size: clamp(1rem, 1.8vw, 2.5rem);
+  font-size: max(1rem, min(1.8vw, 3.2vh));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -69,7 +69,7 @@ const topGames = computed(() =>
   gap: 2vw;
   padding-bottom: 1.5vh;
   border-bottom: 1px solid rgb(var(--v-theme-seam));
-  font-size: clamp(1.5rem, 3.6vw, 5.5rem);
+  font-size: max(1.5rem, min(3.6vw, 6.4vh));
   font-weight: 700;
 }
 

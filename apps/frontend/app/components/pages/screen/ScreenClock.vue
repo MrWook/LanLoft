@@ -35,7 +35,7 @@ const { inTimeZone } = useTimeZone()
   align-items: baseline;
   gap: 0.6em;
   color: rgb(var(--v-theme-primary));
-  font-size: clamp(1.25rem, 2.2vw, 3rem);
+  font-size: max(1.25rem, min(2.2vw, 3.9vh));
 }
 
 .screen-clock__date {
@@ -47,7 +47,7 @@ const { inTimeZone } = useTimeZone()
 .screen-clock--large {
   flex-direction: column;
   align-items: center;
-  font-size: clamp(5rem, 22vw, 28rem);
+  font-size: max(5rem, min(22vw, 39.1vh));
   line-height: 1;
 }
 </style>

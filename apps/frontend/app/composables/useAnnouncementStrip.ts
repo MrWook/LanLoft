@@ -8,11 +8,19 @@ import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 
 export const ANNOUNCEMENT_DISPLAY_MS = 10_000
+const SHORT_MESSAGE = 100
+const MS_PER_FURTHER_CHARACTER = 60
+
+// A short message is read within ANNOUNCEMENT_DISPLAY_MS, a longer one gets the time for its further characters on
+// top, so the longest the form takes (280) stays about 21 seconds instead of vanishing half read.
+export const announcementDisplayMs = (message: string): number =>
+  ANNOUNCEMENT_DISPLAY_MS +
+  Math.max(0, message.length - SHORT_MESSAGE) * MS_PER_FURTHER_CHARACTER
 export const ANNOUNCEMENT_MAX_AGE_MS = 600_000
 export const ANNOUNCEMENT_TICK_MS = 100
 
 // The state of the announcement strip: every announcement the tab receives as new is shown for
-// ANNOUNCEMENT_DISPLAY_MS, one after another, as long as it is at most ANNOUNCEMENT_MAX_AGE_MS old
+// announcementDisplayMs of its message, one after another, as long as it is at most ANNOUNCEMENT_MAX_AGE_MS old
 // by the server's clock. The layout calls it once, on the client. Its state lives in useState (keys
 // `announcementStrip:*`), since entering or leaving the error page mounts the layout and the strip anew within
 // the same document: the new mount goes on where the last one left off instead of showing every announcement
@@ -87,7 +95,9 @@ export default function useAnnouncementStrip() {
     if (isVisible.value) {
       queue.value = queue.value.filter(isFresh)
       current.value = queue.value.shift() ?? null
-      remaining.value = ANNOUNCEMENT_DISPLAY_MS
+      remaining.value = current.value
+        ? announcementDisplayMs(current.value.message)
+        : ANNOUNCEMENT_DISPLAY_MS
     }
     // The strip disappears, and a removed element fires no mouseleave or focusout. Straight to
     // the next one the strip stays under the pointer, so the pause stays as it is.

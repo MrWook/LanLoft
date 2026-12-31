@@ -12,6 +12,9 @@ const entry = (
   end: string,
 ): DutyNowEntry => ({ title, displayName, start, end })
 
+// 14:00 in Berlin on the day of the shifts
+const now = new Date('2019-11-22T13:00:00.000Z')
+
 describe('screen duty', () => {
   it('shows the running shifts and the next one', () => {
     renderComponent(ScreenDuty, {
@@ -37,6 +40,7 @@ describe('screen duty', () => {
           '2019-11-22T15:30:00.000Z',
         ),
         openTickets: 0,
+        now,
       },
     })
 
@@ -57,7 +61,7 @@ describe('screen duty', () => {
 
   it('shows nothing for a missing next shift', () => {
     renderComponent(ScreenDuty, {
-      props: { running: [], next: null, openTickets: 0 },
+      props: { running: [], next: null, openTickets: 0, now },
     })
 
     expect(screen.queryByTestId('screen-duty-next')).not.toBeInTheDocument()
@@ -75,7 +79,7 @@ describe('screen duty', () => {
     )
 
     renderComponent(ScreenDuty, {
-      props: { running, next: null, openTickets: 0 },
+      props: { running, next: null, openTickets: 0, now },
     })
 
     expect(screen.getAllByTestId('screen-duty-running')).toHaveLength(4)
@@ -87,7 +91,7 @@ describe('screen duty', () => {
 
   it('shows the open help requests', () => {
     renderComponent(ScreenDuty, {
-      props: { running: [], next: null, openTickets: 3 },
+      props: { running: [], next: null, openTickets: 3, now },
     })
 
     expect(screen.getByTestId('screen-duty-help-desk')).toHaveTextContent(
@@ -100,7 +104,7 @@ describe('screen duty', () => {
       `${key} ${params.n} ${count === 1 ? 'singular' : 'plural'}`
     const render = (openTickets: number) =>
       renderComponent(ScreenDuty, {
-        props: { running: [], next: null, openTickets },
+        props: { running: [], next: null, openTickets, now },
         global: { mocks: { $t } },
       })
 
@@ -117,11 +121,33 @@ describe('screen duty', () => {
 
   it('hides them at 0', () => {
     renderComponent(ScreenDuty, {
-      props: { running: [], next: null, openTickets: 0 },
+      props: { running: [], next: null, openTickets: 0, now },
     })
 
     expect(
       screen.queryByTestId('screen-duty-help-desk'),
     ).not.toBeInTheDocument()
+  })
+
+  it('adds the day to the end of a night shift', () => {
+    renderComponent(ScreenDuty, {
+      props: {
+        running: [
+          entry(
+            'Night watch',
+            'Barney',
+            '2019-11-22T21:00:00.000Z',
+            '2019-11-23T03:00:00.000Z',
+          ),
+        ],
+        next: null,
+        openTickets: 0,
+        now: new Date('2019-11-22T22:00:00.000Z'),
+      },
+    })
+
+    expect(screen.getByTestId('screen-duty-running')).toHaveTextContent(
+      '22:00 – weekDayShort 2019-11-23T03:00:00.000Z 04:00',
+    )
   })
 })

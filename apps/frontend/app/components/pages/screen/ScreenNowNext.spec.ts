@@ -22,15 +22,18 @@ const next: TimetableEntry = {
   end: '2019-11-22T18:30:00.000Z',
 }
 
+// 14:00 in Berlin on the day of the entries
+const now = new Date('2019-11-22T13:00:00.000Z')
+
 describe('screen now and next', () => {
   it('should show the running entry and the next one with times in the party zone', () => {
-    renderComponent(ScreenNowNext, { props: { running: [running], next } })
+    renderComponent(ScreenNowNext, { props: { running: [running], next, now } })
 
-    const now = screen.getByTestId('screen-now')
-    expect(within(now).getByText('pages.screen.now')).toBeInTheDocument()
-    expect(within(now).getByText('CS2 Tournament')).toBeInTheDocument()
-    expect(within(now).getByText('Finals in hall A')).toBeInTheDocument()
-    expect(within(now).getByText('11:00 – 16:00')).toBeInTheDocument()
+    const nowSlot = screen.getByTestId('screen-now')
+    expect(within(nowSlot).getByText('pages.screen.now')).toBeInTheDocument()
+    expect(within(nowSlot).getByText('CS2 Tournament')).toBeInTheDocument()
+    expect(within(nowSlot).getByText('Finals in hall A')).toBeInTheDocument()
+    expect(within(nowSlot).getByText('11:00 – 16:00')).toBeInTheDocument()
     const upNext = screen.getByTestId('screen-next')
     expect(within(upNext).getByText('pages.screen.next')).toBeInTheDocument()
     expect(within(upNext).getByText('Quake Duel')).toBeInTheDocument()
@@ -40,13 +43,13 @@ describe('screen now and next', () => {
   it('should follow the time zone setting', () => {
     useSettings().settings.value.config.timeZone = 'UTC'
 
-    renderComponent(ScreenNowNext, { props: { running: [running], next } })
+    renderComponent(ScreenNowNext, { props: { running: [running], next, now } })
 
     expect(screen.getByText('10:00 – 15:00')).toBeInTheDocument()
   })
 
   it('should leave out what is not there', () => {
-    renderComponent(ScreenNowNext, { props: { running: [], next } })
+    renderComponent(ScreenNowNext, { props: { running: [], next, now } })
 
     expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
     expect(screen.getByTestId('screen-next')).toBeInTheDocument()
@@ -56,7 +59,7 @@ describe('screen now and next', () => {
     const parallel = { ...running, id: 3, title: 'Rocket League Cup' }
 
     renderComponent(ScreenNowNext, {
-      props: { running: [running, parallel], next },
+      props: { running: [running, parallel], next, now },
     })
 
     const entries = screen.getAllByTestId('screen-now-entry')
@@ -73,12 +76,30 @@ describe('screen now and next', () => {
       title: `Entry ${id}`,
     }))
 
-    renderComponent(ScreenNowNext, { props: { running: entries, next } })
+    renderComponent(ScreenNowNext, { props: { running: entries, next, now } })
 
     expect(screen.getAllByTestId('screen-now-entry')).toHaveLength(3)
     expect(screen.queryByText('Entry 4')).not.toBeInTheDocument()
     expect(screen.getByTestId('screen-now-more')).toHaveTextContent(
       'pages.screen.more',
+    )
+  })
+
+  it('should add the day to a next entry of tomorrow', () => {
+    renderComponent(ScreenNowNext, {
+      props: {
+        running: [],
+        next: {
+          ...next,
+          start: '2019-11-23T08:00:00.000Z',
+          end: '2019-11-23T09:00:00.000Z',
+        },
+        now,
+      },
+    })
+
+    expect(screen.getByTestId('screen-next')).toHaveTextContent(
+      'weekDayShort 2019-11-23T08:00:00.000Z 09:00 – 10:00',
     )
   })
 })

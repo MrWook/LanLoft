@@ -1795,6 +1795,8 @@
       "dutyOpen": "Noch offen",
       "helpDeskOpen": "{n} offene Hilfeanfrage | {n} offene Hilfeanfragen",
       "more": "+{n} weitere",
+      "offline": "Offline seit {time}",
+      "pollWhere": "Abstimmen unter {address}",
       "poll": "Abstimmung",
       "pollResult": "Ergebnis der Abstimmung",
       "pollWinner": "Gewinner",

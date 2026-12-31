@@ -187,7 +187,7 @@ const seats = computed(() =>
 .screen-seating__label {
   margin: 0;
   color: rgb(var(--v-theme-dim));
-  font-size: clamp(1rem, 1.8vw, 2.5rem);
+  font-size: max(1rem, min(1.8vw, 3.2vh));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;

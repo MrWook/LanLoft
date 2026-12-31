@@ -52,7 +52,7 @@
       />
       <div
         :style="{
-          transform: `scaleX(${remaining / ANNOUNCEMENT_DISPLAY_MS})`,
+          transform: `scaleX(${remaining / announcementDisplayMs(current.message)})`,
         }"
         class="announcement-strip__progress"
         data-testid="announcement-strip-progress"
@@ -65,7 +65,7 @@
 import { mdiBullhorn, mdiClose } from '@mdi/js'
 import { format } from 'date-fns'
 import useAnnouncementStrip, {
-  ANNOUNCEMENT_DISPLAY_MS,
+  announcementDisplayMs,
 } from '~/composables/useAnnouncementStrip'
 import useTimeZone from '~/composables/useTimeZone'
 

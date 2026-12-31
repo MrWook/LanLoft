@@ -77,7 +77,7 @@ useIntervalFn(() => {
 .screen-sponsors__label {
   margin: 0;
   color: rgb(var(--v-theme-dim));
-  font-size: clamp(1rem, 1.8vw, 2.5rem);
+  font-size: max(1rem, min(1.8vw, 3.2vh));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -87,19 +87,25 @@ useIntervalFn(() => {
   display: flex;
   flex: 1;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   min-height: 0;
 }
 
 .screen-sponsors__logo {
+  box-sizing: border-box;
   max-width: 80%;
   max-height: 70vh;
+  // A light plate, as a logo is mostly made for paper: a dark one would vanish on the dark screen. Light logos stay
+  // readable on it as well, a logo meant for a dark ground can come with its own background.
+  padding: max(1rem, min(2vw, 3.6vh));
+  border-radius: 1vh;
+  background: #fff;
   object-fit: contain;
 }
 
 .screen-sponsors__name {
   margin: 0;
-  font-size: clamp(2.5rem, 8vw, 10rem);
+  font-size: max(2.5rem, min(8vw, 14.2vh));
   font-weight: 700;
   line-height: 1.1;
   text-align: center;

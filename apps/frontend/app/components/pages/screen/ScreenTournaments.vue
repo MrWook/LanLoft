@@ -5,7 +5,7 @@
     </h2>
     <ul class="screen-tournaments__list">
       <li
-        v-for="match in entries"
+        v-for="match in shown"
         :key="match.key"
         class="screen-match"
         data-testid="screen-tournaments-match"
@@ -18,7 +18,15 @@
             {{ $t(match.round.key, match.round.params ?? {}) }}
           </span>
         </p>
-        <p v-if="match.teams.length" class="screen-match__teams">
+        <!-- a heat of more than two teams is a list, not a pairing, and smaller so it fits -->
+        <p
+          v-if="match.teams.length > 2"
+          class="screen-match__teams screen-match__teams--heat"
+          data-testid="screen-tournaments-heat"
+        >
+          {{ match.teams.join(', ') }}
+        </p>
+        <p v-else-if="match.teams.length" class="screen-match__teams">
           <template v-for="(name, index) in match.teams" :key="index">
             <span v-if="index > 0" class="screen-match__versus">–</span>
             <span>{{ name }}</span>
@@ -27,6 +35,13 @@
         <p v-if="match.server" class="screen-match__server">
           {{ $t('pages.screen.server', { address: match.server }) }}
         </p>
+      </li>
+      <li
+        v-if="hidden > 0"
+        class="screen-tournaments__more"
+        data-testid="screen-tournaments-more"
+      >
+        {{ $t('pages.screen.more', { n: hidden }) }}
       </li>
     </ul>
   </section>
@@ -53,13 +68,18 @@ const entries = computed(() =>
     server: match.server,
   })),
 )
+
+// more than this would run off the screen, the hall learns how many more there are instead
+const maxMatches = 4
+const shown = computed(() => entries.value.slice(0, maxMatches))
+const hidden = computed(() => entries.value.length - shown.value.length)
 </script>
 
 <style lang="scss" scoped>
 .screen-tournaments {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: 4vh;
   height: 100%;
 }
@@ -67,7 +87,7 @@ const entries = computed(() =>
 .screen-tournaments__label {
   margin: 0;
   color: rgb(var(--v-theme-dim));
-  font-size: clamp(1rem, 1.8vw, 2.5rem);
+  font-size: max(1rem, min(1.8vw, 3.2vh));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -95,7 +115,7 @@ const entries = computed(() =>
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 1em;
-  font-size: clamp(1rem, 2vw, 3rem);
+  font-size: max(1rem, min(2vw, 3.6vh));
 }
 
 .screen-match__tournament {
@@ -108,10 +128,19 @@ const entries = computed(() =>
 }
 
 .screen-match__teams {
-  font-size: clamp(1.5rem, 3.6vw, 5.5rem);
+  font-size: max(1.5rem, min(3.6vw, 6.4vh));
   font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
+}
+
+.screen-match__teams--heat {
+  font-size: max(1.25rem, min(2.6vw, 4.6vh));
+}
+
+.screen-tournaments__more {
+  color: rgb(var(--v-theme-dim));
+  font-size: max(1rem, min(2vw, 3.6vh));
 }
 
 .screen-match__versus {
@@ -120,6 +149,6 @@ const entries = computed(() =>
 }
 
 .screen-match__server {
-  font-size: clamp(0.9rem, 1.6vw, 2.2rem);
+  font-size: max(0.9rem, min(1.6vw, 2.8vh));
 }
 </style>

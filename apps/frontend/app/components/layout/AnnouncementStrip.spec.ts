@@ -163,6 +163,19 @@ describe('AnnouncementStrip', () => {
     })
   })
 
+  it('should measure the countdown line of a long message by its longer time', async () => {
+    // 200 characters are shown for 16 seconds
+    showAnnouncement({ message: 'x'.repeat(200) })
+    renderComponent(AnnouncementStrip)
+    const progress = screen.getByTestId('announcement-strip-progress')
+
+    strip.remaining.value = 4_000
+
+    await vi.waitFor(() => {
+      expect(progress).toHaveStyle({ transform: 'scaleX(0.25)' })
+    })
+  })
+
   it('should sit in a live region', () => {
     showAnnouncement()
 
