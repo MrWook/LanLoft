@@ -91,6 +91,7 @@ const renderDialog = async () => {
     screenInterval: 20,
     quietHoursStart: '',
     quietHoursEnd: '',
+    gameServerPollAgentToken: '',
   }
   renderComponent(DialogArchiveParty, { props: { modelValue: true } })
   await screen.findByText('pages.settings.archive.title')

@@ -28,6 +28,8 @@ export interface Config {
   // the default night of the push notifications as HH:mm, both empty while there is none
   quietHoursStart: string
   quietHoursEnd: string
+  // the secret of the game server poll agent, empty while the server polls itself; only a holder of settingsEdit gets it
+  gameServerPollAgentToken: string
 }
 
 export interface MenuRoutes {
@@ -66,6 +68,7 @@ interface SettingsResponse {
     screenInterval?: string
     quietHoursStart?: string
     quietHoursEnd?: string
+    gameServerPollAgentToken?: string
   }
   menu: string[]
 }
@@ -88,6 +91,7 @@ export default () => {
         screenInterval: parseScreenInterval(undefined),
         quietHoursStart: '',
         quietHoursEnd: '',
+        gameServerPollAgentToken: '',
       },
       activeMenuKeys: null,
     }
@@ -163,6 +167,8 @@ export default () => {
         response.settings.quietHoursStart ?? ''
       settings.value.config.quietHoursEnd =
         response.settings.quietHoursEnd ?? ''
+      settings.value.config.gameServerPollAgentToken =
+        response.settings.gameServerPollAgentToken ?? ''
 
       settings.value.activeMenuKeys = response.menu
     }

@@ -40,6 +40,7 @@ const renderPage = async (
     screenInterval: 20,
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
+    gameServerPollAgentToken: '',
     ...config,
   }
   setMenu(menu)
@@ -147,6 +148,7 @@ describe('settings page', () => {
           screenInterval: '20',
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
+          gameServerPollAgentToken: '',
         },
         menu: [],
       },
@@ -186,6 +188,7 @@ describe('settings page', () => {
       screenInterval: '20',
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
+      gameServerPollAgentToken: '',
     })
     // the app keeps the stored settings until the backend took the new ones
     expect(settings.value.config.name).toBe('LanLoft')
@@ -582,6 +585,53 @@ describe('settings page', () => {
 
     expect(useApiCall).toHaveBeenCalledOnce()
     expect(download).not.toHaveBeenCalled()
+  })
+
+  it('should save a generated token', async () => {
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.settings.gameServerPollAgentTokenGenerate',
+      }),
+    )
+    await save()
+
+    const token = sentBody().settings.gameServerPollAgentToken as string
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(
+      screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
+    ).toHaveValue(token)
+  })
+
+  it('should clear the token', async () => {
+    await renderPage(undefined, { gameServerPollAgentToken: 'a'.repeat(43) })
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.settings.gameServerPollAgentTokenClear',
+      }),
+    )
+    await save()
+
+    expect(sentBody().settings.gameServerPollAgentToken).toBe('')
+  })
+
+  it('should copy the token', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    await renderPage(undefined, { gameServerPollAgentToken: 'a'.repeat(43) })
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.settings.gameServerPollAgentTokenCopy',
+      }),
+    )
+
+    expect(writeText).toHaveBeenCalledWith('a'.repeat(43))
   })
 
   it('should link to the big screen, which opens in a new tab', async () => {

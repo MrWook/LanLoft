@@ -69,6 +69,52 @@
               persistent-hint
             />
           </VCol>
+          <VCol cols="12">
+            <!-- readonly: a token is generated, never typed, so it is always long and random enough -->
+            <VTextField
+              v-model="form.gameServerPollAgentToken"
+              name="gameServerPollAgentToken"
+              :label="$t('pages.settings.gameServerPollAgentToken')"
+              :hint="$t('pages.settings.gameServerPollAgentTokenHint')"
+              readonly
+              persistent-hint
+            >
+              <template #append-inner>
+                <VBtn
+                  :icon="mdiKeyPlus"
+                  :aria-label="
+                    $t('pages.settings.gameServerPollAgentTokenGenerate')
+                  "
+                  :title="$t('pages.settings.gameServerPollAgentTokenGenerate')"
+                  variant="text"
+                  size="small"
+                  @click="generateToken"
+                />
+                <VBtn
+                  :icon="mdiContentCopy"
+                  :aria-label="
+                    $t('pages.settings.gameServerPollAgentTokenCopy')
+                  "
+                  :title="$t('pages.settings.gameServerPollAgentTokenCopy')"
+                  :disabled="form.gameServerPollAgentToken === ''"
+                  variant="text"
+                  size="small"
+                  @click="copyToken"
+                />
+                <VBtn
+                  :icon="mdiClose"
+                  :aria-label="
+                    $t('pages.settings.gameServerPollAgentTokenClear')
+                  "
+                  :title="$t('pages.settings.gameServerPollAgentTokenClear')"
+                  :disabled="form.gameServerPollAgentToken === ''"
+                  variant="text"
+                  size="small"
+                  @click="form.gameServerPollAgentToken = ''"
+                />
+              </template>
+            </VTextField>
+          </VCol>
           <VCol cols="12" md="6">
             <VSwitch
               v-model="form.selfRegistration"
@@ -208,7 +254,14 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiArchive, mdiDownload, mdiMonitor } from '@mdi/js'
+import {
+  mdiArchive,
+  mdiClose,
+  mdiContentCopy,
+  mdiDownload,
+  mdiKeyPlus,
+  mdiMonitor,
+} from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
@@ -225,6 +278,7 @@ import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
+import { generateAgentToken } from '~/utils/generateAgentToken'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 
 const { ruleRequire } = useFormRules()
@@ -304,6 +358,12 @@ onMounted(async () => {
   await getSettings()
   form.value = copySettings()
 })
+const generateToken = () => {
+  form.value.gameServerPollAgentToken = generateAgentToken()
+}
+const copyToken = async () => {
+  await navigator.clipboard.writeText(form.value.gameServerPollAgentToken)
+}
 const selectedMenuEntries = ref<string[]>([])
 const { exportDatabase, isLoading: isExportLoading } = useDatabaseExport()
 const isArchiveDialogOpen = ref(false)
@@ -367,6 +427,7 @@ const save = async () => {
         screenInterval: String(form.value.screenInterval),
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
+        gameServerPollAgentToken: form.value.gameServerPollAgentToken,
       },
       menu: activeEntriesWithChildren(selectedMenuEntries.value, menu.value),
     },
