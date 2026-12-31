@@ -22,6 +22,18 @@
       auto-grow
       data-testid="help-desk-text-input"
     />
+    <!-- the answer may already be in the FAQ, so the crew need not be asked -->
+    <div v-if="matches.length" class="mb-4" data-testid="help-desk-faq-matches">
+      <p class="text-body-2">{{ $t('pages.helpDesk.faqMatches') }}</p>
+      <ul>
+        <li v-for="match in matches" :key="match.id">
+          <NuxtLink :to="`/general/faq#${match.id}`">
+            <!-- eslint-disable-next-line vue/no-v-html -- sanitized by markdownFactory -->
+            <span v-html="match.html" />
+          </NuxtLink>
+        </li>
+      </ul>
+    </div>
     <VBtn
       type="submit"
       color="primary"
@@ -35,6 +47,7 @@
 
 <script lang="ts" setup>
 import { mdiSend } from '@mdi/js'
+import { watchDebounced } from '@vueuse/core'
 import type { SubmitEventPromise } from 'vuetify'
 import {
   HELP_DESK_TEXT_MAX_LENGTH,
@@ -42,6 +55,13 @@ import {
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
 import { HELP_DESK_CATEGORY_LIST } from '~/utils/helpDeskCategories'
+import useMarkup from '~/composables/pages/general/useMarkup'
+import markdownFactory from '~/utils/markdownFactory'
+import {
+  markdownSections,
+  type MarkdownSection,
+} from '~/utils/markdownHeadings'
+import matchFaqQuestions from '~/utils/faqMatches'
 
 const emit = defineEmits<{
   submit: [body: CreateHelpDeskTicketBodySchema]
@@ -51,6 +71,33 @@ const $i18n = useI18n()
 
 const category = ref<HelpDeskCategory>(HelpDeskCategory.HARDWARE)
 const text = ref('')
+
+const faqSections = ref<MarkdownSection[]>([])
+const matches = ref<MarkdownSection[]>([])
+
+const $markup = useMarkup()
+const $config = useRuntimeConfig()
+
+// a FAQ that does not load only means no suggestions, the request can still be sent
+onMounted(async () => {
+  try {
+    const faq = await $markup.apiDetail('faq')
+    if (faq) {
+      const html = markdownFactory($config.public.apiUrl)(faq.content)
+      faqSections.value = markdownSections(html, 2).sections
+    }
+  } catch {
+    faqSections.value = []
+  }
+})
+
+watchDebounced(
+  [text, faqSections],
+  () => {
+    matches.value = matchFaqQuestions(faqSections.value, text.value)
+  },
+  { debounce: 300 },
+)
 
 const categoryItems = computed(() =>
   HELP_DESK_CATEGORY_LIST.map((value) => ({

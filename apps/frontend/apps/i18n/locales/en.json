@@ -1562,6 +1562,7 @@
     },
     "helpDesk": {
       "header": "Help desk",
+      "faqMatches": "Maybe the FAQ already answers this:",
       "mine": "My requests",
       "queue": "Open requests",
       "noneMine": "You have no help requests.",
