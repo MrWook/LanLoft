@@ -18,6 +18,7 @@ import StorageWatcher from './helper/StorageWatcher'
 import TimetableReminder from './helper/TimetableReminder'
 import ShopReopener from './helper/ShopReopener'
 import HelpDeskReminder from './helper/HelpDeskReminder'
+import DutyShiftReminder from './helper/DutyShiftReminder'
 import AnnouncementScheduler from './helper/AnnouncementScheduler'
 import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
@@ -1427,6 +1428,43 @@ describe('reminding about help requests', () => {
   it('should start once listening and stop on close', async () => {
     const reminder = mockReminder()
     const app = await createServer({ remindHelpDesk: true })
+
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(reminder.start).toHaveBeenCalledOnce()
+    })
+    expect(reminder.stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(reminder.stop).toHaveBeenCalledOnce()
+  })
+
+  it('should not remind unless asked to', async () => {
+    const reminder = mockReminder()
+    const app = await createServer()
+
+    await app.listen({ port: 0 })
+    await app.close()
+
+    expect(reminder.start).not.toHaveBeenCalled()
+  })
+})
+
+describe('reminding about duty shifts', () => {
+  const mockReminder = () => ({
+    start: vi
+      .spyOn(DutyShiftReminder.prototype, 'start')
+      .mockReturnValue(undefined),
+    stop: vi
+      .spyOn(DutyShiftReminder.prototype, 'stop')
+      .mockResolvedValue(undefined),
+  })
+
+  it('should start once listening and stop on close', async () => {
+    const reminder = mockReminder()
+    const app = await createServer({ remindDuty: true })
 
     await app.listen({ port: 0 })
 

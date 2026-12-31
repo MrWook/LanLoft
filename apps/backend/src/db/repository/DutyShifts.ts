@@ -47,6 +47,16 @@ const rowColumns = {
   offeredAt: dutyShiftsTable.offeredAt,
 }
 
+// A shift that starts within the lead time and has to be told about, with the holder the last reminder went to
+export interface DueDutyShift {
+  id: number
+  title: string
+  userId: number | null
+  start: Date
+  note: string | null
+  remindedUserId: number | null
+}
+
 export type OfferResult = 'offered' | 'alreadyOffered' | 'notHeld'
 
 export type TakeResult = { previousUserId: number | null } | null
@@ -118,7 +128,10 @@ class DutyShiftsRepository {
   ): Promise<UpdateResult> {
     return await this.db.transaction(async (tx) => {
       const locked = await tx
-        .select({ userId: dutyShiftsTable.userId })
+        .select({
+          userId: dutyShiftsTable.userId,
+          start: dutyShiftsTable.start,
+        })
         .from(dutyShiftsTable)
         .where(eq(dutyShiftsTable.id, id))
         .for('update')
@@ -140,9 +153,16 @@ class DutyShiftsRepository {
           ),
         )
         .execute()
+      // A start moved later gives the reminder and the notice about a missing holder their chance again, as both were
+      // sent for the earlier start. An earlier start keeps them, the notification was as early or earlier already.
+      const isMovedLater = fields.start.getTime() > locked[0].start.getTime()
       await tx
         .update(dutyShiftsTable)
-        .set(fields)
+        .set(
+          isMovedLater
+            ? { ...fields, remindedUserId: null, unheldNotifiedAt: null }
+            : fields,
+        )
         .where(eq(dutyShiftsTable.id, id))
         .execute()
       return 'updated'
@@ -228,6 +248,99 @@ class DutyShiftsRepository {
       }
       return { previousUserId: locked[0]?.userId ?? null }
     })
+  }
+
+  private startsWithin(now: Date, leadMinutes: number) {
+    return and(
+      gt(dutyShiftsTable.start, now),
+      lte(
+        dutyShiftsTable.start,
+        new Date(now.getTime() + leadMinutes * 60_000),
+      ),
+    )
+  }
+
+  // The shifts that start within the lead time, have a holder and were not reminded for that holder yet
+  async findDueReminders(
+    now: Date,
+    leadMinutes: number,
+  ): Promise<DueDutyShift[]> {
+    return await this.db
+      .select({
+        id: dutyShiftsTable.id,
+        title: dutyShiftsTable.title,
+        userId: dutyShiftsTable.userId,
+        start: dutyShiftsTable.start,
+        note: dutyShiftsTable.note,
+        remindedUserId: dutyShiftsTable.remindedUserId,
+      })
+      .from(dutyShiftsTable)
+      .where(
+        and(
+          this.startsWithin(now, leadMinutes),
+          isNotNull(dutyShiftsTable.userId),
+          sql`NOT (${dutyShiftsTable.remindedUserId} <=> ${dutyShiftsTable.userId})`,
+        ),
+      )
+      .orderBy(asc(dutyShiftsTable.start), asc(dutyShiftsTable.id))
+      .execute()
+  }
+
+  // The shifts that start within the lead time, have no holder and whose orga was not told yet
+  async findDueUnheld(now: Date, leadMinutes: number): Promise<DueDutyShift[]> {
+    return await this.db
+      .select({
+        id: dutyShiftsTable.id,
+        title: dutyShiftsTable.title,
+        userId: dutyShiftsTable.userId,
+        start: dutyShiftsTable.start,
+        note: dutyShiftsTable.note,
+        remindedUserId: dutyShiftsTable.remindedUserId,
+      })
+      .from(dutyShiftsTable)
+      .where(
+        and(
+          this.startsWithin(now, leadMinutes),
+          isNull(dutyShiftsTable.userId),
+          isNull(dutyShiftsTable.unheldNotifiedAt),
+        ),
+      )
+      .orderBy(asc(dutyShiftsTable.start), asc(dutyShiftsTable.id))
+      .execute()
+  }
+
+  // The conditional update decides who marks the shift: false when another tick marked it first, i.e. remindedUserId
+  // is no longer the one the read saw
+  async markReminded(
+    id: number,
+    userId: number,
+    previous: number | null,
+  ): Promise<boolean> {
+    const result = await this.db
+      .update(dutyShiftsTable)
+      .set({ remindedUserId: userId })
+      .where(
+        and(
+          eq(dutyShiftsTable.id, id),
+          sql`${dutyShiftsTable.remindedUserId} <=> ${previous}`,
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  async markUnheldNotified(id: number): Promise<boolean> {
+    const result = await this.db
+      .update(dutyShiftsTable)
+      .set({ unheldNotifiedAt: new Date() })
+      .where(
+        and(
+          eq(dutyShiftsTable.id, id),
+          isNull(dutyShiftsTable.unheldNotifiedAt),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
   }
 
   private heldNotStarted(id: number, userId: number, now: Date) {

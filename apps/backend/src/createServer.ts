@@ -25,6 +25,8 @@ import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncem
 import sendAnnouncement from './services/announcements/sendAnnouncement'
 import TimetableReminder from './helper/TimetableReminder'
 import HelpDeskReminder from './helper/HelpDeskReminder'
+import DutyShiftReminder from './helper/DutyShiftReminder'
+import DutyShiftsRepository from './db/repository/DutyShifts'
 import ShopReopener from './helper/ShopReopener'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
@@ -52,6 +54,8 @@ interface CreateServerOptions {
   remindTimetable?: boolean
   // Only the running app reminds about help requests nobody took, the tests don't notify anybody on their own
   remindHelpDesk?: boolean
+  // Only the running app reminds about duty shifts, the tests don't notify anybody on their own
+  remindDuty?: boolean
   // Only the running app reopens the shop at the time the counter named, the tests don't notify anybody on their own
   reopenShop?: boolean
   // Only the running app sends the scheduled announcements, the tests keep the pending ones they stored
@@ -70,6 +74,7 @@ const createServer = async ({
   closeStaleGameSearches = false,
   remindTimetable = false,
   remindHelpDesk = false,
+  remindDuty = false,
   reopenShop = false,
   sendScheduledAnnouncements = false,
   pruneAuditLog = false,
@@ -346,6 +351,31 @@ const createServer = async ({
     // needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await helpDeskReminder.stop()
+    })
+  }
+
+  if (remindDuty) {
+    const dutyShiftReminder = new DutyShiftReminder({
+      shifts: new DutyShiftsRepository(fastify.db),
+      settings: new SettingsRepository(fastify.db),
+      notifier: {
+        notify: (...args) => fastify.notifier.notify(...args),
+      },
+      findUnheldRecipientIds: async () =>
+        await new UsersRepository(fastify.db).findActiveIdsByGroupNames([
+          ADMIN_PERMISSION_GROUP_NAME,
+          ORGA_PERMISSION_GROUP_NAME,
+        ]),
+      log: fastify.log,
+    })
+    fastify.addHook('onListen', () => {
+      // the marks are in the database, so a restart sends nothing twice
+      dutyShiftReminder.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a running tick still
+    // needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await dutyShiftReminder.stop()
     })
   }
 

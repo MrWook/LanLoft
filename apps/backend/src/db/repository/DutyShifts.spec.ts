@@ -343,6 +343,100 @@ describe('DutyShiftsRepository', () => {
       expect((await rowOf(shift.id))?.offeredAt).toBeNull()
     })
 
+    describe('reminders', () => {
+      const now = at('09:00')
+      const inMinutes = (count: number) =>
+        new Date(now.getTime() + count * 60_000)
+
+      it('finds the shifts with a holder that start within the lead time', async () => {
+        const due = await seed({ userId, start: inMinutes(10) })
+        const tooFar = await seed({ userId, start: inMinutes(20) })
+        const started = await seed({ userId, start: now })
+        const unheld = await seed({ start: inMinutes(5) })
+
+        const ids = ownIds(await repository.findDueReminders(now, 15))
+
+        expect(ids).toEqual([due.id])
+        expect(ids).not.toContain(tooFar.id)
+        expect(ids).not.toContain(started.id)
+        expect(ids).not.toContain(unheld.id)
+      })
+
+      it('marks a reminder once and finds the shift again for a new holder', async () => {
+        const shift = await seed({
+          userId,
+          start: inMinutes(10),
+          offeredAt: now,
+        })
+
+        expect(await repository.markReminded(shift.id, userId, null)).toBe(true)
+        expect(await repository.markReminded(shift.id, userId, null)).toBe(
+          false,
+        )
+        expect(ownIds(await repository.findDueReminders(now, 15))).toEqual([])
+
+        await repository.take(shift.id, otherId, new Date(0))
+        expect(ownIds(await repository.findDueReminders(now, 15))).toEqual([
+          shift.id,
+        ])
+      })
+
+      it('finds an unheld shift until it is marked', async () => {
+        const shift = await seed({ start: inMinutes(10) })
+
+        expect(ownIds(await repository.findDueUnheld(now, 15))).toEqual([
+          shift.id,
+        ])
+        expect(await repository.markUnheldNotified(shift.id)).toBe(true)
+        expect(await repository.markUnheldNotified(shift.id)).toBe(false)
+        expect(ownIds(await repository.findDueUnheld(now, 15))).toEqual([])
+      })
+
+      it('reminds again after the start moved later', async () => {
+        const shift = await seed({ userId, start: inMinutes(10) })
+        await repository.markReminded(shift.id, userId, null)
+        await repository.markUnheldNotified(shift.id)
+
+        await repository.update(
+          shift.id,
+          {
+            title: shift.title,
+            userId,
+            start: inMinutes(12),
+            end: shift.end,
+            note: null,
+          },
+          userId,
+        )
+
+        expect(await repository.findById(shift.id)).toMatchObject({
+          remindedUserId: null,
+          unheldNotifiedAt: null,
+        })
+      })
+
+      it('keeps the mark when the start moved earlier', async () => {
+        const shift = await seed({ userId, start: inMinutes(10) })
+        await repository.markReminded(shift.id, userId, null)
+
+        await repository.update(
+          shift.id,
+          {
+            title: shift.title,
+            userId,
+            start: inMinutes(8),
+            end: shift.end,
+            note: null,
+          },
+          userId,
+        )
+
+        expect((await repository.findById(shift.id))?.remindedUserId).toBe(
+          userId,
+        )
+      })
+    })
+
     it('refuses an edit whose expected holder no longer holds the shift', async () => {
       const shift = await seed({ userId, offeredAt: before })
       await repository.take(shift.id, otherId, before)
@@ -360,7 +454,7 @@ describe('DutyShiftsRepository', () => {
           userId,
         ),
       ).toBe('holderChanged')
-      expect(await rowOf(shift.id)).toMatchObject({
+      expect(await repository.findById(shift.id)).toMatchObject({
         title: shift.title,
         userId: otherId,
       })
@@ -381,7 +475,7 @@ describe('DutyShiftsRepository', () => {
         userId,
       )
 
-      expect(await rowOf(shift.id)).toMatchObject({
+      expect(await repository.findById(shift.id)).toMatchObject({
         userId: null,
         offeredAt: null,
       })
