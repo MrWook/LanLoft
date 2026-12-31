@@ -4,8 +4,12 @@ A companion web app for LAN parties: timetable, game information, who is playing
 ETI), game servers, tournaments, game search, seating plan, polls, orders, downloads and a
 livestream, with an admin area for all of it.
 
+![The home page of LanLoft](apps/e2e/visual/__screenshots__/darwin/readme/home.png)
+
 [Screenshots of every page](apps/e2e/visual/__screenshots__/darwin/pages) show what it looks like (as the admin, with
 example data); they are the baselines of the visual tests, so they stay up to date.
+
+// TODO this readme file is quite big maybe we should add a static site documentation in github pages 
 
 ## Run a LAN party
 

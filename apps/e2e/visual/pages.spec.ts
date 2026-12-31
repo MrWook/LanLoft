@@ -239,6 +239,22 @@ for (const { name, path, readyTestId, prepare } of pages) {
   })
 }
 
+// The image at the top of the README: the first screen of the home page, which a full-page shot is far too tall for
+test('the home page for the README looks as before', async ({
+  page,
+  isMobile,
+  viewport,
+}) => {
+  test.skip(isMobile, 'the README shows the desktop')
+  await page.setViewportSize({ width: viewport!.width, height: 1070 })
+  await page.goto('/')
+  await waitForHydration(page)
+  await waitForServerHistory(page)
+  await loadLazyImages(page)
+
+  await expect(page).toHaveScreenshot(['readme', 'home.png'])
+})
+
 // The full-page shots never scroll, so this one guards the sticky count and search of the entrance desk: in a viewport
 // too short for the list, scrolled to the end, they stay below the app bar over the cards.
 test('the check-in desk keeps its count and search in view while scrolling', async ({
