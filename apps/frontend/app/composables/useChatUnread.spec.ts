@@ -115,6 +115,7 @@ describe('useChatUnread', () => {
     scope = effectScope()
     grantPermissions('chatList', 'chatBlocks')
     useUser().user.value.userId = VIEWER_ID
+    useUser().user.value.mustChangePassword = false
     conversations = [
       conversation({ unreadCount: 2 }),
       conversation({
@@ -602,6 +603,20 @@ describe('useChatUnread', () => {
 
     expect(count.value).toBe(0)
     expect(listCalls()).toHaveLength(0)
+  })
+
+  it('asks nothing while the password has to be changed, and loads once it is', async () => {
+    useUser().user.value.mustChangePassword = true
+    const { count } = await setup()
+
+    expect(vi.mocked(useApiCall)).not.toHaveBeenCalled()
+
+    useUser().user.value.mustChangePassword = false
+    await nextTick()
+    await flushPromises()
+
+    expect(listCalls()).toHaveLength(1)
+    expect(count.value).toBe(3)
   })
 
   it('drops the count when the chat is taken away', async () => {

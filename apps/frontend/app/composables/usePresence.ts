@@ -11,6 +11,7 @@ import type {
   Presence,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import usePermissions from '~/composables/usePermissions'
+import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
 
 // One scope per Nuxt app that holds the subscriptions, so the page loads the list once whoever asks, like in
@@ -28,6 +29,7 @@ const usePresence = () => {
   const users = useState('presence-users', () => 0)
   const nuxtApp = useNuxtApp()
   const { checkPermissionByRouteName } = usePermissions()
+  const { user } = useUser()
 
   // the browser asks, the server renders no dots
   if (!import.meta.server && getCurrentScope()) {
@@ -50,9 +52,15 @@ const usePresence = () => {
           }
         }
 
-        // the list is for the holders of the chat, so a login or a change of the rights starts or ends it
+        // The list is for the holders of the chat, so a login or a change of the rights starts or ends it. Nothing is
+        // asked while the viewer has to change the password: the backend refuses everything but that change until
+        // then, and the toast of that refusal would cover the one of the login.
+        const mayAsk = () =>
+          !user.value.mustChangePassword &&
+          checkPermissionByRouteName('chatList')
+
         watch(
-          () => checkPermissionByRouteName('chatList'),
+          mayAsk,
           (isAllowed) => {
             if (isAllowed) {
               void load()
@@ -84,7 +92,7 @@ const usePresence = () => {
           }),
           $liveUpdates.onReconnect(() => {
             // the events of the gap are lost
-            if (checkPermissionByRouteName('chatList')) {
+            if (mayAsk()) {
               void load()
             }
           }),

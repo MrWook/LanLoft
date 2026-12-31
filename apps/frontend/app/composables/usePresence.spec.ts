@@ -8,6 +8,7 @@ import {
   publishLiveUpdatesReconnect,
 } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
+import useUser from '~/composables/useUser'
 import usePresence from './usePresence'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -39,6 +40,7 @@ describe('usePresence', () => {
     vi.mocked(useApiCall).mockReset()
     vi.mocked(useApiCall).mockImplementation(() => Promise.resolve(payload))
     grantPermissions('chatList')
+    useUser().user.value.mustChangePassword = false
   })
 
   afterEach(() => {
@@ -137,5 +139,27 @@ describe('usePresence', () => {
 
     expect(useApiCall).not.toHaveBeenCalled()
     expect(presence?.presenceOf(2)).toBeUndefined()
+  })
+
+  it('does not ask while the password has to be changed', async () => {
+    useUser().user.value.mustChangePassword = true
+
+    const presence = scope.run(() => usePresence())
+    await nextTick()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+    expect(presence?.presenceOf(2)).toBeUndefined()
+  })
+
+  it('asks once the password is changed', async () => {
+    useUser().user.value.mustChangePassword = true
+    scope.run(() => usePresence())
+    await nextTick()
+
+    useUser().user.value.mustChangePassword = false
+
+    await vi.waitFor(() => {
+      expect(useApiCall).toHaveBeenCalledOnce()
+    })
   })
 })
