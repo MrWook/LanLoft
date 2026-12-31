@@ -9,6 +9,8 @@ import UsersRepository from '../../../db/repository/Users'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import { EnvironmentKey } from '../../../fastify/plugins/env'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
+import { passwordChangedNow } from '../../../fastify/plugins/authenticate/passwordChangedAt'
+import setSessionCookie from '../../authenticate/helper/setSessionCookie'
 
 const USERNAME_INDEX = 'username'
 
@@ -27,7 +29,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.put(
     '/:id',
     { schema, config: { isPermissionNeeded: true, name: 'usersEdit' } },
-    async (request) => {
+    async (request, reply) => {
       const usersRepository = new UsersRepository(fastify.db)
 
       const userData = await usersRepository.findById(request.params.id)
@@ -71,23 +73,39 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         )
       }
 
-      let hashedPassword = userData.password
-      if (request.body.password) {
-        hashedPassword = await bcrypt.hash(
-          request.body.password,
-          fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
-        )
-      }
+      // the user is logged out everywhere, whoever knew the old password
+      const passwordChangedAt = request.body.password
+        ? passwordChangedNow()
+        : null
       try {
         await usersRepository.update(userData.id, {
           ...request.body,
-          password: hashedPassword,
+          ...(request.body.password
+            ? {
+                password: await bcrypt.hash(
+                  request.body.password,
+                  fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
+                ),
+                passwordChangedAt,
+              }
+            : { password: userData.password }),
         })
       } catch (error) {
         if (isDuplicateEntry(error, USERNAME_INDEX)) {
           throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
         }
         throw error
+      }
+
+      // an admin who sets their own password here stays logged in in this session, like on the profile
+      if (passwordChangedAt && request.user?.userId === userData.id) {
+        await setSessionCookie(fastify, reply, {
+          id: userData.id,
+          username: request.body.username,
+          permissionGroupId: request.body.permissionGroupId,
+          isSuper: userData.isSuper,
+          passwordChangedAt,
+        })
       }
     },
   )

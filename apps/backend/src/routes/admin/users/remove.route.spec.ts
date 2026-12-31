@@ -14,6 +14,7 @@ const existingUser = {
   status: UserStatus.ACTIVE,
   isSuper: false,
   mustChangePassword: false,
+  passwordChangedAt: null,
   permissionGroupId: 2,
 }
 

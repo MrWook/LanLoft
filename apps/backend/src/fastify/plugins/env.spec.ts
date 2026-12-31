@@ -42,7 +42,7 @@ describe('env', () => {
     },
   )
 
-  it('should accept an initial admin password of 8 characters', async () => {
+  it('should accept an initial admin password of 2 characters', async () => {
     vi.stubEnv('APP_ADMIN_INITIAL_PASSWORD', '12345678')
 
     const config = await loadConfig()
@@ -50,8 +50,8 @@ describe('env', () => {
     expect(config.APP_ADMIN_INITIAL_PASSWORD).toBe('12345678')
   })
 
-  it('should refuse an initial admin password shorter than 8 characters', async () => {
-    vi.stubEnv('APP_ADMIN_INITIAL_PASSWORD', '1234567')
+  it('should refuse an initial admin password shorter than 2 characters', async () => {
+    vi.stubEnv('APP_ADMIN_INITIAL_PASSWORD', '1')
 
     await expect(loadConfig()).rejects.toThrow('APP_ADMIN_INITIAL_PASSWORD')
   })

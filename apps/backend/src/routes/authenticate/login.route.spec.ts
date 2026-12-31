@@ -37,6 +37,7 @@ const createUser = (status = UserStatus.ACTIVE) => ({
   status,
   isSuper: false,
   mustChangePassword: false,
+  passwordChangedAt: null,
   permissionGroupId: 2,
 })
 
@@ -105,8 +106,35 @@ describe('POST /authenticate/login', () => {
       username: 'user1',
       permissionGroupId: 2,
       isSuper: false,
+      passwordChangedAt: null,
       sub: 'user1',
       aud: 'http://localhost:2999',
+    })
+  })
+
+  // the authentication compares it with the stored one, a later change ends the session
+  it('should put the time of the last password change into the token', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue({
+      ...createUser(),
+      passwordChangedAt: new Date('2026-11-03T12:00:00Z'),
+    })
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockResolvedValue([])
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: 'user1', password: 'secret' },
+    })
+
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(app.jwt.verify(cookie!.value)).toMatchObject({
+      passwordChangedAt: new Date('2026-11-03T12:00:00Z').getTime() / 1000,
     })
   })
 

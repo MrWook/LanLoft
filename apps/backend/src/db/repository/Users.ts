@@ -29,6 +29,7 @@ class UsersRepository {
         permissionGroupId: usersTable.permissionGroupId,
         isSuper: usersTable.isSuper,
         mustChangePassword: usersTable.mustChangePassword,
+        passwordChangedAt: usersTable.passwordChangedAt,
       })
       .from(usersTable)
       .where(eq(usersTable.id, id))

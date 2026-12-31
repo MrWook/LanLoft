@@ -38,6 +38,7 @@ describe('POST /authenticate/me', () => {
       permissionGroupId: 2,
       isSuper: false,
       mustChangePassword: false,
+      passwordChangedAt: null,
     })
   })
 
@@ -97,6 +98,27 @@ describe('POST /authenticate/me', () => {
     expect(findByGroupIdMock).toHaveBeenCalledWith(2)
   })
 
+  it('should report a token from before the last password change as invalid', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      status: UserStatus.ACTIVE,
+      permissionGroupId: 2,
+      isSuper: false,
+      mustChangePassword: false,
+      passwordChangedAt: new Date('2026-11-03T12:00:00Z'),
+    })
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: {
+        authorization: app.jwt.sign(userPayload, { expiresIn: '3d' }),
+      },
+    })
+
+    expect(response.json()).toEqual({ status: 'invalid', permissions: [] })
+  })
+
   // read from the database, as the password may have been changed or reset since the login
   it('should tell when the user has to change the password', async () => {
     vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
@@ -104,6 +126,7 @@ describe('POST /authenticate/me', () => {
       permissionGroupId: 2,
       isSuper: false,
       mustChangePassword: true,
+      passwordChangedAt: null,
     })
     vi.spyOn(
       PermissionsRepository.prototype,
@@ -152,6 +175,7 @@ describe('POST /authenticate/me', () => {
         permissionGroupId: 2,
         isSuper: false,
         mustChangePassword: false,
+        passwordChangedAt: null,
       })
       const app = await setupApp()
 
@@ -173,6 +197,7 @@ describe('POST /authenticate/me', () => {
       permissionGroupId: 7,
       isSuper: false,
       mustChangePassword: false,
+      passwordChangedAt: null,
     })
     const findByGroupIdMock = vi
       .spyOn(PermissionsRepository.prototype, 'findByGroupId')

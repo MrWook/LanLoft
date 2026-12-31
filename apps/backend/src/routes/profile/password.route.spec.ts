@@ -5,12 +5,14 @@ import UsersRepository from '../../db/repository/Users'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerRateLimit from '../../../tests/setup/registerRateLimit'
+import registerJwt from '../../../tests/setup/registerJwt'
 import passwordRoute from './password.route'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isLoggedIn = true } = {}) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
+  await registerJwt(app)
   await registerRateLimit(app)
   app.addHook('onRequest', async (request) => {
     request.user = isLoggedIn
@@ -36,6 +38,7 @@ const storedUser = () => ({
   status: UserStatus.ACTIVE,
   isSuper: false,
   mustChangePassword: true,
+  passwordChangedAt: null,
   permissionGroupId: 2,
 })
 
@@ -67,8 +70,37 @@ describe('PUT /profile/password', () => {
     expect(stored).toEqual({
       password: expect.any(String),
       mustChangePassword: false,
+      passwordChangedAt: expect.any(Date),
     })
     expect(await bcrypt.compare('new-secret', stored.password!)).toBe(true)
+  })
+
+  // the change ends the sessions from before it, the one that changed the password gets a token of after
+  it('should log the user in again with the time of the change', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp()
+
+    const response = await changePassword(app)
+
+    expect(response.statusCode).toBe(200)
+    const { passwordChangedAt } = updateMock.mock.calls[0][1]
+    expect(passwordChangedAt!.getMilliseconds()).toBe(0)
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(cookie).toMatchObject({ httpOnly: true, path: '/' })
+    expect(app.jwt.verify(cookie!.value)).toMatchObject({
+      userId: 5,
+      username: 'user1',
+      permissionGroupId: 2,
+      isSuper: false,
+      passwordChangedAt: passwordChangedAt!.getTime() / 1000,
+    })
   })
 
   it('should refuse a wrong current password', async () => {
@@ -86,6 +118,7 @@ describe('PUT /profile/password', () => {
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('currentPasswordInvalid')
     expect(updateMock).not.toHaveBeenCalled()
+    expect(response.cookies).toHaveLength(0)
   })
 
   it('should refuse to keep the current password', async () => {
@@ -137,7 +170,7 @@ describe('PUT /profile/password', () => {
 
     const response = await changePassword(app, {
       currentPassword: 'old-secret',
-      newPassword: 'short',
+      newPassword: 's',
     })
 
     expect(response.statusCode).toBe(400)

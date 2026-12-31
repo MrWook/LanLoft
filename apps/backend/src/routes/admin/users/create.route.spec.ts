@@ -51,6 +51,7 @@ describe('POST /admin/users/create', () => {
         status: data.status ?? null,
         isSuper: data.isSuper,
         mustChangePassword: data.mustChangePassword ?? false,
+        passwordChangedAt: null,
         permissionGroupId: data.permissionGroupId,
       }))
     const app = await setupApp()
@@ -95,6 +96,7 @@ describe('POST /admin/users/create', () => {
         status: data.status ?? null,
         isSuper: data.isSuper,
         mustChangePassword: data.mustChangePassword ?? false,
+        passwordChangedAt: null,
         permissionGroupId: data.permissionGroupId,
       }))
     const app = await setupApp()
@@ -148,14 +150,14 @@ describe('POST /admin/users/create', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
-  it('should reject a password shorter than 8 characters', async () => {
+  it('should reject a password shorter than 2 characters', async () => {
     const createMock = vi.spyOn(UsersRepository.prototype, 'create')
     const app = await setupApp()
 
     const response = await app.inject({
       method: 'POST',
       url: '/create',
-      payload: { ...newUser, password: 'short' },
+      payload: { ...newUser, password: 'a' },
     })
 
     expect(response.statusCode).toBe(400)

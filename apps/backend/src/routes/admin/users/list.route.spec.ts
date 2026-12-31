@@ -13,6 +13,7 @@ describe('GET /admin/users/list', () => {
         status: 'active',
         isSuper: false,
         mustChangePassword: false,
+        passwordChangedAt: null,
         password: 'hashedpassword',
       },
     ]

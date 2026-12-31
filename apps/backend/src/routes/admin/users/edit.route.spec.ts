@@ -6,12 +6,14 @@ import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
+import registerJwt from '../../../../tests/setup/registerJwt'
 import editUserRoute from './edit.route'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isSuper = false } = {}) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
+  await registerJwt(app)
   app.addHook('onRequest', async (request) => {
     request.user = {
       userId: 1,
@@ -46,6 +48,7 @@ const existingUser = {
   status: UserStatus.ACTIVE,
   isSuper: false,
   mustChangePassword: false,
+  passwordChangedAt: null,
   permissionGroupId: 2,
 }
 
@@ -93,6 +96,59 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(await bcrypt.compare('new-secret', storedUser.password!)).toBe(true)
   })
 
+  // whoever knew the old password, e.g. on a computer left logged in, is logged out
+  it('should end the sessions of the user with a new password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, password: 'new-secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    const { passwordChangedAt } = updateMock.mock.calls[0][1]
+    expect(passwordChangedAt).toBeInstanceOf(Date)
+    expect(passwordChangedAt!.getMilliseconds()).toBe(0)
+    // the admin's own session is another one's
+    expect(response.cookies).toHaveLength(0)
+  })
+
+  it('should keep the session of an admin who sets their own password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      ...existingUser,
+      id: 1,
+      username: 'admin',
+    })
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/1',
+      payload: { ...body, username: 'admin', password: 'new-secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    const { passwordChangedAt } = updateMock.mock.calls[0][1]
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(app.jwt.verify(cookie!.value)).toMatchObject({
+      userId: 1,
+      username: 'admin',
+      passwordChangedAt: passwordChangedAt!.getTime() / 1000,
+    })
+  })
+
   it('should keep the existing password when none is sent', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       existingUser,
@@ -109,6 +165,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
+    // without the time of a change, so the sessions of the user go on
     expect(updateMock).toHaveBeenCalledWith(3, {
       ...body,
       status: UserStatus.BLOCKED,
@@ -245,6 +302,59 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(await bcrypt.compare('new-secret', storedUser.password!)).toBe(true)
   })
 
+  // whoever knew the old password, e.g. on a computer left logged in, is logged out
+  it('should end the sessions of the user with a new password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, password: 'new-secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    const { passwordChangedAt } = updateMock.mock.calls[0][1]
+    expect(passwordChangedAt).toBeInstanceOf(Date)
+    expect(passwordChangedAt!.getMilliseconds()).toBe(0)
+    // the admin's own session is another one's
+    expect(response.cookies).toHaveLength(0)
+  })
+
+  it('should keep the session of an admin who sets their own password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      ...existingUser,
+      id: 1,
+      username: 'admin',
+    })
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/1',
+      payload: { ...body, username: 'admin', password: 'new-secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    const { passwordChangedAt } = updateMock.mock.calls[0][1]
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(app.jwt.verify(cookie!.value)).toMatchObject({
+      userId: 1,
+      username: 'admin',
+      passwordChangedAt: passwordChangedAt!.getTime() / 1000,
+    })
+  })
+
   it('should reject a non-numeric id', async () => {
     const findByIdMock = vi.spyOn(UsersRepository.prototype, 'findById')
     const app = await setupApp()
@@ -355,14 +465,14 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(response.json().code).toBe('usernameTaken')
   })
 
-  it('should refuse a new password shorter than 8 characters', async () => {
+  it('should refuse a new password shorter than 2 characters', async () => {
     const findByIdMock = vi.spyOn(UsersRepository.prototype, 'findById')
     const app = await setupApp()
 
     const response = await app.inject({
       method: 'PUT',
       url: '/edit/3',
-      payload: { ...body, password: 'short' },
+      payload: { ...body, password: 'a' },
     })
 
     expect(response.statusCode).toBe(400)

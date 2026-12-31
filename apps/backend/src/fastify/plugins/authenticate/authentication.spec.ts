@@ -39,23 +39,28 @@ const mockStoredUser = ({
   permissionGroupId = 2,
   isSuper = false,
   mustChangePassword = false,
+  passwordChangedAt = null as Date | null,
 } = {}) =>
   vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
     status,
     permissionGroupId,
     isSuper,
     mustChangePassword,
+    passwordChangedAt,
   })
 
+// passwordChangedAt as the login puts it into the token, in seconds; undefined for a token from before the claim
 const signToken = (
   app: Awaited<ReturnType<typeof setupApp>>,
   isSuper = false,
+  passwordChangedAt?: number | null,
 ) =>
   app.jwt.sign({
     userId: 1,
     username: 'user1',
     permissionGroupId: 2,
     isSuper,
+    ...(passwordChangedAt === undefined ? {} : { passwordChangedAt }),
   })
 
 describe('authentication plugin', () => {
@@ -246,6 +251,76 @@ describe('authentication plugin', () => {
       })
 
       expect(response.statusCode).toBe(403)
+    })
+  })
+
+  describe('a password changed since the login', () => {
+    const changedAt = new Date('2026-11-03T12:00:00Z')
+    const changedAtSeconds = changedAt.getTime() / 1000
+
+    const requestWith = async (
+      token: (app: Awaited<ReturnType<typeof setupApp>>) => string,
+    ) => {
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findRoutePermission',
+      ).mockResolvedValue({
+        id: 1,
+        routeName: 'protectedRoute',
+        permissionGroupId: 2,
+      })
+      const app = await setupApp()
+      return app.inject({
+        method: 'GET',
+        url: '/protected',
+        cookies: { authorization: token(app) },
+      })
+    }
+
+    it('should end the session of a token from before the change', async () => {
+      mockStoredUser({ passwordChangedAt: changedAt })
+
+      const response = await requestWith((app) =>
+        signToken(app, false, changedAtSeconds - 60),
+      )
+
+      expect(response.statusCode).toBe(401)
+      expect(response.json().code).toBe('authenticationNeeded')
+    })
+
+    it('should end the session of a token from before the first change', async () => {
+      mockStoredUser({ passwordChangedAt: changedAt })
+
+      const response = await requestWith((app) => signToken(app, false, null))
+
+      expect(response.statusCode).toBe(401)
+    })
+
+    it('should end the session of a token from before the claim once the password changed', async () => {
+      mockStoredUser({ passwordChangedAt: changedAt })
+
+      const response = await requestWith((app) => signToken(app))
+
+      expect(response.statusCode).toBe(401)
+    })
+
+    it('should keep the session of a token issued with the current password', async () => {
+      mockStoredUser({ passwordChangedAt: changedAt })
+
+      const response = await requestWith((app) =>
+        signToken(app, false, changedAtSeconds),
+      )
+
+      expect(response.statusCode).toBe(200)
+    })
+
+    // the sessions from before the deploy that added the claim stay until the password changes
+    it('should keep the session of a token from before the claim while the password is unchanged', async () => {
+      mockStoredUser()
+
+      const response = await requestWith((app) => signToken(app))
+
+      expect(response.statusCode).toBe(200)
     })
   })
 

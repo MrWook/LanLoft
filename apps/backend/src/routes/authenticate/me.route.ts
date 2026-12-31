@@ -67,8 +67,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     if (!userData) {
       return null
     }
-    // the token of a user blocked or deleted since counts as invalid, and the permissions are the ones of the group of now
-    const user = await findSessionUser(fastify.db, userData.userId)
+    // the token of a user blocked or deleted since, or from before the last password change, counts as invalid, and
+    // the permissions are the ones of the group of now
+    const user = await findSessionUser(fastify.db, userData)
     return user ? { ...userData, ...user } : null
   }
   const schema = {

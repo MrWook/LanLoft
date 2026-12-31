@@ -8,6 +8,8 @@ import UsersRepository from '../../db/repository/Users'
 import { EnvironmentKey } from '../../fastify/plugins/env'
 import { PASSWORD_CHANGE_ROUTE_NAME } from '../../fastify/plugins/authenticate/authentication'
 import requireRequestUser from '../gaming/tournaments/helper/requireRequestUser'
+import { passwordChangedNow } from '../../fastify/plugins/authenticate/passwordChangedAt'
+import setSessionCookie from '../authenticate/helper/setSessionCookie'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -31,7 +33,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         rateLimit: { max: 5, timeWindow: '1 minute' },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { userId } = requireRequestUser(
         fastify,
         request,
@@ -60,13 +62,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
+      // ends every session from before, e.g. the one on a computer left logged in; this one gets a new token
+      const passwordChangedAt = passwordChangedNow()
       await usersRepository.update(user.id, {
         password: await bcrypt.hash(
           request.body.newPassword,
           fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
         ),
         mustChangePassword: false,
+        passwordChangedAt,
       })
+      await setSessionCookie(fastify, reply, { ...user, passwordChangedAt })
     },
   )
 }

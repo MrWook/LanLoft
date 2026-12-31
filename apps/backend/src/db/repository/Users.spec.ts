@@ -5,6 +5,10 @@ import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { randomUUID } from 'node:crypto'
 import { PermissionGroupsTable } from '~/src/db/schema/permissionGroups'
+import {
+  passwordChangedNow,
+  toTokenTime,
+} from '~/src/fastify/plugins/authenticate/passwordChangedAt'
 
 describe('UsersRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -77,7 +81,23 @@ describe('UsersRepository', () => {
       permissionGroupId: permissionGroup.id,
       isSuper: true,
       mustChangePassword: true,
+      passwordChangedAt: null,
     })
+  })
+
+  // the token holds it in seconds and the authentication compares the two for equality
+  it('should read back the time of the password change to the second', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const passwordChangedAt = passwordChangedNow()
+
+    await usersRepository.update(seeded.id, { passwordChangedAt })
+
+    const session = await usersRepository.findSession(seeded.id)
+    expect(toTokenTime(session!.passwordChangedAt)).toBe(
+      toTokenTime(passwordChangedAt),
+    )
   })
 
   it('should find no session of an unknown user', async () => {

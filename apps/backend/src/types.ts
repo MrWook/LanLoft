@@ -13,6 +13,8 @@ export interface JwtContent {
   username: string
   permissionGroupId: number
   isSuper: boolean
+  // in seconds, null for a password never changed; absent in the tokens from before it was added
+  passwordChangedAt?: number | null
   aud: string
   sub: string
   iat: number

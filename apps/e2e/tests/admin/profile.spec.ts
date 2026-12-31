@@ -3,6 +3,7 @@ import {
   type Browser,
   expect,
   type Page,
+  request as playwrightRequest,
   test,
 } from '@playwright/test'
 import {
@@ -78,6 +79,24 @@ const logout = async (page: Page) => {
   await expect(
     page.getByRole('button', { name: de.login.login, exact: true }),
   ).toBeVisible()
+}
+
+// A second session of the user, as from another device, which the caller disposes
+const loginElsewhere = async (currentPassword: string) => {
+  const session = await playwrightRequest.newContext({
+    storageState: { cookies: [], origins: [] },
+  })
+  const response = await session.post(apiUrl('/authenticate/login'), {
+    data: { username, password: currentPassword },
+  })
+  expect(response.status()).toBe(200)
+  const { userId } = (await response.json()) as { userId: number }
+  return { session, userId }
+}
+
+const sessionStatus = async (session: APIRequestContext) => {
+  const response = await session.post(apiUrl('/authenticate/me'))
+  return ((await response.json()) as { status: string }).status
 }
 
 test.beforeEach(async () => {
@@ -168,5 +187,69 @@ test('a user changes the password on the profile the header links to', async ({
   await loginDialog.getByLabel(de.login.password).fill(newPassword)
   await loginDialog.getByRole('button', { name: de.form.submit }).click()
   await expect(user.getByTestId('toast')).toContainText(de.login.success)
+  await context.close()
+})
+
+test('a password change ends the other sessions of the user but keeps the one that changed it', async ({
+  browser,
+}) => {
+  const { context, user } = await loginAsNewUser(browser, {
+    mustChangePassword: false,
+  })
+  const { session: otherSession } = await loginElsewhere(password)
+  expect(await sessionStatus(otherSession)).toBe('loggedIn')
+
+  await user.goto('/profile')
+  await waitForHydration(user)
+  await changePassword(user, password, newPassword)
+  await expect(user.getByTestId('toast')).toContainText(
+    de.pages.profile.changePassword.success,
+  )
+
+  expect(await sessionStatus(otherSession)).toBe('invalid')
+  const refused = await otherSession.get(apiUrl('/admin/users'))
+  expect(refused.status()).toBe(401)
+
+  // the page got a fresh cookie with the change, so it stays logged in, also after a reload
+  expect(await sessionStatus(user.request)).toBe('loggedIn')
+  await user.reload()
+  await waitForHydration(user)
+  await expect(
+    user.getByRole('button', { name: de.login.logout }),
+  ).toBeVisible()
+
+  await otherSession.dispose()
+  await context.close()
+})
+
+test('a password an admin sets ends the sessions of the user', async ({
+  browser,
+}) => {
+  const { context, user } = await loginAsNewUser(browser, {
+    mustChangePassword: false,
+  })
+  const { session: otherSession, userId } = await loginElsewhere(password)
+  const typesResponse = await adminRequest.get(apiUrl('/types'))
+  const { permissionGroups } = (await typesResponse.json()) as TypeList
+
+  const response = await adminRequest.put(apiUrl(`/admin/users/${userId}`), {
+    data: {
+      username,
+      password: newPassword,
+      status: 'active',
+      permissionGroupId: permissionGroups.find(
+        (group) => group.name === 'user',
+      )!.id,
+      mustChangePassword: false,
+    },
+  })
+  expect(response.status()).toBe(200)
+
+  expect(await sessionStatus(user.request)).toBe('invalid')
+  expect(await sessionStatus(otherSession)).toBe('invalid')
+  // the admin's own session is not touched
+  expect(await sessionStatus(adminRequest)).toBe('loggedIn')
+
+  await otherSession.dispose()
   await context.close()
 })

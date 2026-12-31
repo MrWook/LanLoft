@@ -7,6 +7,7 @@ import {
   index,
   unique,
   int,
+  datetime,
 } from 'drizzle-orm/mysql-core'
 import {
   createInsertSchema,
@@ -31,6 +32,9 @@ const usersTable = mysqlTable(
     isSuper: boolean('isSuper').notNull(),
     // set when someone else chose the password (the seed, an admin), the user then has to replace it before anything else
     mustChangePassword: boolean('mustChangePassword').notNull().default(false),
+    // the tokens carry it from their login, one from before the last change of the password no longer counts; null for
+    // a password never changed since the column came
+    passwordChangedAt: datetime('passwordChangedAt', { mode: 'date' }),
     permissionGroupId: int('permissionGroupId')
       .notNull()
       .references(() => permissionGroupsTable.id, {

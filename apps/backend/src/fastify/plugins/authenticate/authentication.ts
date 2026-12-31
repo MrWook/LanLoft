@@ -10,7 +10,7 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onRequest', async (request) => {
     if (request.routeOptions.config.isPermissionNeeded) {
       const userData = await request.jwtVerify<JwtContent>()
-      const user = await findSessionUser(fastify.db, userData.userId)
+      const user = await findSessionUser(fastify.db, userData)
       if (!user) {
         throw fastify.customErrors.authenticationNeeded({
           origin: 'Authentication middleware',
