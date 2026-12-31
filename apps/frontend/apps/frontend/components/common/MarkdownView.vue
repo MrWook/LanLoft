@@ -37,4 +37,12 @@ const markdownContent = computed(() => {
 .markdown-view p {
   margin-bottom: 10px;
 }
+.markdown-view p {
+  margin-bottom: 10px;
+  margin-block-start: 1em;
+  margin-block-end: 1em;
+}
+.markdown-view ul {
+  padding-inline-start: 40px;
+}
 </style>

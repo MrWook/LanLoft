@@ -63,7 +63,7 @@ if (!$markup.isAllowedToUpdate.value) {
 }
 
 const viewSize = computed(() => {
-  return $markup.isAllowedToUpdate.value ? 6 : 12
+  return $markup.isAllowedToUpdate.value && !props.isPreview ? 6 : 12
 })
 
 const content = ref('')

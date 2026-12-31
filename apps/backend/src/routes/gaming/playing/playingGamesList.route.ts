@@ -34,7 +34,9 @@ const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
     currentlyPlayedGames[gameIndex].players.push(entry.player)
   })
 
-  return currentlyPlayedGames
+  return currentlyPlayedGames.sort((gameA, gameB) => {
+    return gameA.playerAmount > gameB.playerAmount ? -1 : 1
+  })
 }
 
 const schema = {
