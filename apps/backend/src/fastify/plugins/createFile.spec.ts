@@ -7,6 +7,7 @@ import FilesRepository from '../../db/repository/Files'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import createFilePlugin from './createFile'
+import { MAX_UPLOAD_BYTES } from './index'
 
 interface UploadBody {
   file: MultipartFile
@@ -81,6 +82,10 @@ describe('createFile plugin', () => {
       id: 4,
       filename: 'Map-Pack.zip',
       filePath: '/files/Map-Pack.zip',
+      size: 3,
+      // sha-256 of "zip"
+      checksum:
+        '4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2',
     })
     expect(createMock).toHaveBeenCalledWith({
       name: 'Map-Pack.zip',
@@ -170,6 +175,23 @@ describe('createFile plugin', () => {
     expect(createMock).not.toHaveBeenCalled()
     expect(fs.readdirSync(path.join(uploadPath, 'files'))).toEqual([])
     await expectNoIncomingFiles()
+  })
+
+  it('should accept a file over the old cap of 131 MB', async () => {
+    vi.spyOn(FilesRepository.prototype, 'create').mockResolvedValue({
+      id: 6,
+      name: 'big.zip',
+      filePath: '',
+    })
+    // the limit is a small override, so the spec writes no file of 131 MB
+    const app = await setupApp({ fileSize: 64 })
+
+    const response = await upload(app, 'big.zip', 'x'.repeat(64))
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().size).toBe(64)
+    expect(MAX_UPLOAD_BYTES).toBe(8 * 1024 * 1024 * 1024)
+    expect(MAX_UPLOAD_BYTES).toBeGreaterThan(131100 * 1000)
   })
 
   it('should delete a received file the route did not store', async () => {

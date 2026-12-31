@@ -8,11 +8,18 @@ import fs from 'fs'
 import slugify from 'slugify'
 import FilesRepository from '../../db/repository/Files'
 import isDuplicateEntry from '../../db/isDuplicateEntry'
+import hashFile from '../../services/files/hashFile'
 
 export type CreateFile = (
   part: MultipartFile,
   isFile?: boolean,
-) => Promise<{ id: number; filename: string; filePath: string }>
+) => Promise<{
+  id: number
+  filename: string
+  filePath: string
+  size: number
+  checksum: string
+}>
 
 // The onFile of the multipart plugin: streams an uploaded file into the incoming folder while the request arrives, so
 // a file never sits in memory as a whole
@@ -107,6 +114,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     try {
       await fs.promises.rename(receivedFile, filePath)
       receivedFiles.delete(part)
+      const { size, checksum } = await hashFile(filePath)
       const result = await filesRepository.create({
         name: filename,
         filePath: storedPath,
@@ -115,6 +123,8 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
         id: result.id,
         filename,
         filePath: storedPath,
+        size,
+        checksum,
       }
     } catch (error) {
       removeFile(storedPath)
