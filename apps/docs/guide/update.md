@@ -6,10 +6,11 @@ A new LanLoft version brings fixes and features. Update at home, a few days befo
 
 ## With the script
 
-1. Open **System → Settings**. The card **Maintenance** shows the running version. When a newer one exists, it says
-   "1.5.0 is available", links the release notes and shows the command to run. Without internet, the card shows
-   only the running version.
-2. In the LanLoft folder on the machine, run the command from the card, or the one for your system:
+1. Open **System → Settings**. When a newer version exists, the **General** tab shows an info box with a link to the
+   **Maintenance** tab. The **Maintenance** tab shows the running version and, when a newer one exists, says
+   "1.5.0 is available", links the release notes and shows the command to run. Without internet, it shows only the
+   running version.
+2. In the LanLoft folder on the machine, run the command from the **Maintenance** tab, or the one for your system:
 
    ```sh
    # Linux, macOS

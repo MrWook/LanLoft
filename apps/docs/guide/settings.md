@@ -9,7 +9,8 @@ shows and what the big screen in the hall shows.
 
 The page has the tabs **General**, **Menu**, **Database**, **Maintenance**, **Close party** and **Party simulation**.
 The sections below that are not about the menu, the database, the maintenance, closing the party or the simulation are
-on **General**.
+on **General**. **General** and **Menu** each save with their own button, and a dot on either tab marks changes not yet
+saved there.
 
 ## The party
 
@@ -57,7 +58,8 @@ Each has a tab of its own.
 - **Archive party** (tab **Close party**) closes the party after it ended. See [After the party](./after-the-party).
 
 ::: details Party simulation
-On the **Party simulation** tab, a super user can start a simulation that checks in fake attendees who take seats,
-play, order and so on. It is meant for trying LanLoft out. It changes the party's data, so never run it during a real
-party. Archiving the party stops it and removes the simulated data.
+The **Party simulation** tab only shows while the simulation is switched on, or while one still runs. On it, a super
+user can start a simulation that checks in fake attendees who take seats, play, order and so on. It is meant for trying
+LanLoft out. It changes the party's data, so never run it during a real party. Archiving the party stops it and removes
+the simulated data.
 :::
