@@ -2308,7 +2308,9 @@
         "save": "Speichern",
         "overview": "Wer wann helfen kann",
         "noneEntered": "Noch niemand hat Zeiten eingetragen.",
-        "noRanges": "Keine Zeiten eingetragen"
+        "noRanges": "Keine Zeiten eingetragen",
+        "loadFailed": "Die Zeiten konnten nicht geladen werden.",
+        "retry": "Erneut versuchen"
       },
       "picker": {
         "available": "Verfügbar",

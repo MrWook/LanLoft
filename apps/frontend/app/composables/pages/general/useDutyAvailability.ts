@@ -15,12 +15,17 @@ export default function useDutyAvailability() {
   const all = ref<AllDutyAvailability>([])
   // tells the first load of the own entry from a helper who entered nothing
   const isOwnLoaded = ref(false)
+  // tells a load that failed from one that is still pending
+  const isOwnFailed = ref(false)
 
   const loadOwn = async () => {
+    isOwnFailed.value = false
     const payload = await useApiCall<OwnDutyAvailability>(apiBasePath, {})
     if (payload) {
       own.value = payload
       isOwnLoaded.value = true
+    } else {
+      isOwnFailed.value = true
     }
   }
 
@@ -64,6 +69,7 @@ export default function useDutyAvailability() {
     own,
     all,
     isOwnLoaded,
+    isOwnFailed,
     loadOwn,
     loadAll,
     save,

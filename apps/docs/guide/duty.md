@@ -20,9 +20,9 @@ open ones.
 
 Helpers enter when they can help, so the holder of a shift is easier to find.
 
-- On the tab **Roster**, the card **Availability** (for everyone who may enter it, see `dutyAvailabilityEdit`) takes a
+- On the tab **Roster**, the card **When I can help** (for who may enter it, `dutyAvailabilityEdit`) takes a
   day, a start and an end per time, in steps of 30 minutes in the zone of the party, with an optional note of up to 100
-  characters. **Add time** adds a row, up to 50. A free text of up to 300 characters says what you prefer. **Save**
+  characters. **Add a time** adds a row, up to 50. A free text of up to 300 characters says what you prefer. **Save**
   replaces everything you entered before; saving an empty list clears it.
 - Times that abut are saved as one. Times that overlap or lie outside the party are refused with a message.
 - The tab **Availability** shows, per helper, their times as chips and, on a wide screen, as bars over the days.

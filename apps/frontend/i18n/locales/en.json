@@ -2308,7 +2308,9 @@
         "save": "Save",
         "overview": "Who can help when",
         "noneEntered": "Nobody has entered a time yet.",
-        "noRanges": "No times entered"
+        "noRanges": "No times entered",
+        "loadFailed": "The times could not be loaded.",
+        "retry": "Try again"
       },
       "picker": {
         "available": "Available",

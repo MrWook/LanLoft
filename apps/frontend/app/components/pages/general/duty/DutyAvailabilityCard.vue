@@ -17,97 +17,125 @@
         {{ $t('fetch.errors.dutyAvailabilityInvalid') }}
       </VAlert>
 
-      <ul class="availability-rows">
-        <li
-          v-for="(row, index) in rows"
-          :key="row.key"
-          class="availability-row"
-          data-testid="duty-availability-row"
-        >
-          <VSelect
-            v-model="row.day"
-            :items="dayItems"
-            :label="$t('pages.duty.availability.day')"
-            density="compact"
-            hide-details="auto"
-            data-testid="duty-availability-day"
-          />
-          <VSelect
-            v-model="row.start"
-            :items="startItems"
-            :label="$t('pages.duty.availability.from')"
-            density="compact"
-            hide-details="auto"
-            data-testid="duty-availability-start"
-          />
-          <VSelect
-            v-model="row.end"
-            :items="endItems"
-            :label="$t('pages.duty.availability.to')"
-            :error-messages="
-              row.end > row.start
-                ? []
-                : [$t('pages.duty.availability.endAfterStart')]
-            "
-            density="compact"
-            hide-details="auto"
-            data-testid="duty-availability-end"
-          />
-          <VTextField
-            v-model="row.note"
-            :label="$t('pages.duty.availability.note')"
-            :maxlength="DUTY_AVAILABILITY_NOTE_MAX_LENGTH"
-            density="compact"
-            hide-details="auto"
-            data-testid="duty-availability-note"
-          />
-          <VBtn
-            :icon="mdiDelete"
-            variant="text"
-            size="small"
-            :aria-label="$t('pages.duty.availability.remove')"
-            data-testid="duty-availability-remove"
-            @click="removeRow(index)"
-          />
-        </li>
-      </ul>
-
-      <VBtn
-        :prepend-icon="mdiPlus"
+      <!-- Nothing is editable before the own entry is there: a save then would replace it with an empty form. -->
+      <VAlert
+        v-if="$availability.isOwnFailed.value"
+        type="error"
         variant="tonal"
-        size="small"
-        class="mt-2"
-        :disabled="rows.length >= DUTY_AVAILABILITY_MAX_RANGES"
-        data-testid="duty-availability-add"
-        @click="addRow"
+        class="mb-4"
+        data-testid="duty-availability-load-failed"
       >
-        {{ $t('pages.duty.availability.add') }}
-      </VBtn>
-      <div
-        v-if="rows.length >= DUTY_AVAILABILITY_MAX_RANGES"
-        class="text-caption mt-1"
-      >
-        {{ $t('pages.duty.availability.maxRanges') }}
-      </div>
-
-      <VTextarea
-        v-model="preferences"
-        :label="$t('pages.duty.availability.preferences')"
-        :hint="$t('pages.duty.availability.preferencesHint')"
-        persistent-hint
-        :counter="DUTY_PREFERENCES_MAX_LENGTH"
-        :maxlength="DUTY_PREFERENCES_MAX_LENGTH"
-        rows="2"
-        auto-grow
-        class="mt-4"
-        data-testid="duty-availability-preferences"
+        {{ $t('pages.duty.availability.loadFailed') }}
+        <template #append>
+          <VBtn
+            variant="text"
+            data-testid="duty-availability-retry"
+            @click="$availability.loadOwn"
+          >
+            {{ $t('pages.duty.availability.retry') }}
+          </VBtn>
+        </template>
+      </VAlert>
+      <VProgressLinear
+        v-else-if="!$availability.isOwnLoaded.value"
+        indeterminate
+        class="mb-4"
+        data-testid="duty-availability-loading"
       />
+
+      <template v-if="$availability.isOwnLoaded.value">
+        <ul class="availability-rows">
+          <li
+            v-for="(row, index) in rows"
+            :key="row.key"
+            class="availability-row"
+            data-testid="duty-availability-row"
+          >
+            <VSelect
+              v-model="row.day"
+              :items="dayItems"
+              :label="$t('pages.duty.availability.day')"
+              density="compact"
+              hide-details="auto"
+              data-testid="duty-availability-day"
+            />
+            <VSelect
+              v-model="row.start"
+              :items="startItems"
+              :label="$t('pages.duty.availability.from')"
+              density="compact"
+              hide-details="auto"
+              data-testid="duty-availability-start"
+            />
+            <VSelect
+              v-model="row.end"
+              :items="endItems"
+              :label="$t('pages.duty.availability.to')"
+              :error-messages="
+                row.end > row.start
+                  ? []
+                  : [$t('pages.duty.availability.endAfterStart')]
+              "
+              density="compact"
+              hide-details="auto"
+              data-testid="duty-availability-end"
+            />
+            <VTextField
+              v-model="row.note"
+              :label="$t('pages.duty.availability.note')"
+              :maxlength="DUTY_AVAILABILITY_NOTE_MAX_LENGTH"
+              density="compact"
+              hide-details="auto"
+              data-testid="duty-availability-note"
+            />
+            <VBtn
+              :icon="mdiDelete"
+              variant="text"
+              size="small"
+              :aria-label="$t('pages.duty.availability.remove')"
+              data-testid="duty-availability-remove"
+              @click="removeRow(index)"
+            />
+          </li>
+        </ul>
+
+        <VBtn
+          :prepend-icon="mdiPlus"
+          variant="tonal"
+          size="small"
+          class="mt-2"
+          :disabled="rows.length >= DUTY_AVAILABILITY_MAX_RANGES"
+          data-testid="duty-availability-add"
+          @click="addRow"
+        >
+          {{ $t('pages.duty.availability.add') }}
+        </VBtn>
+        <div
+          v-if="rows.length >= DUTY_AVAILABILITY_MAX_RANGES"
+          class="text-caption mt-1"
+        >
+          {{ $t('pages.duty.availability.maxRanges') }}
+        </div>
+
+        <VTextarea
+          v-model="preferences"
+          :label="$t('pages.duty.availability.preferences')"
+          :hint="$t('pages.duty.availability.preferencesHint')"
+          persistent-hint
+          :counter="DUTY_PREFERENCES_MAX_LENGTH"
+          :maxlength="DUTY_PREFERENCES_MAX_LENGTH"
+          rows="2"
+          auto-grow
+          class="mt-4"
+          data-testid="duty-availability-preferences"
+        />
+      </template>
 
       <div class="d-flex justify-end mt-4">
         <VBtn
           color="primary"
           :loading="isSaving"
-          :disabled="!isValid"
+          :disabled="!isValid || !$availability.isOwnLoaded.value"
           data-testid="duty-availability-save"
           @click="onSave"
         >

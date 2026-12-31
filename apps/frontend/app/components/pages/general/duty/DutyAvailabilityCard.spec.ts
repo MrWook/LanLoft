@@ -159,4 +159,36 @@ describe('DutyAvailabilityCard', () => {
       await screen.findByTestId('duty-availability-refusal'),
     ).toHaveTextContent('fetch.errors.dutyAvailabilityInvalid')
   })
+
+  it('keeps Save disabled while the own entry loads', async () => {
+    const pending = Promise.withResolvers<OwnDutyAvailability>()
+    vi.mocked(useApiCall).mockImplementation(() => pending.promise)
+    renderComponent(DutyAvailabilityCard)
+
+    expect(screen.getByTestId('duty-availability-save')).toBeDisabled()
+    expect(screen.queryByTestId('duty-availability-add')).toBeNull()
+
+    pending.resolve({ ranges: [], preferences: '' })
+    await screen.findByTestId('duty-availability-add')
+    expect(screen.getByTestId('duty-availability-save')).toBeEnabled()
+  })
+
+  it('shows a retry after a failed load and keeps Save disabled', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(undefined)
+    renderComponent(DutyAvailabilityCard)
+
+    await screen.findByTestId('duty-availability-load-failed')
+    expect(screen.getByTestId('duty-availability-save')).toBeDisabled()
+    expect(putCalls()).toHaveLength(0)
+
+    vi.mocked(useApiCall).mockResolvedValueOnce({
+      ranges: [],
+      preferences: 'later',
+    })
+    await userEvent.click(screen.getByTestId('duty-availability-retry'))
+
+    await screen.findByTestId('duty-availability-add')
+    expect(screen.queryByTestId('duty-availability-load-failed')).toBeNull()
+    expect(screen.getByTestId('duty-availability-save')).toBeEnabled()
+  })
 })
