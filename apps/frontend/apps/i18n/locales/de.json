@@ -1035,6 +1035,9 @@
         "remove": {
           "success": "Suche gelöscht."
         }
+      },
+      "home": {
+        "header": "Mitspieler gesucht"
       }
     }
   },

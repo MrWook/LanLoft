@@ -8,6 +8,7 @@ import Index from './index.vue'
 const sections = [
   'announcements',
   'nowNext',
+  'gameSearch',
   'tournaments',
   'playing',
   'faq',
@@ -54,6 +55,7 @@ const renderPage = (menuRoutes: MenuRoutes[]) => {
       stubs: {
         AnnouncementsSection: true,
         TimetableNowNext: true,
+        GameSearchSection: true,
         TournamentsSection: true,
         PlayingStats: true,
         PageFaq: true,
@@ -99,6 +101,7 @@ describe('home page', () => {
       menuEntry(5, '/general/rules'),
       menuEntry(6, '/gaming/timetable'),
       menuEntry(7, '/gaming/tournaments'),
+      menuEntry(8, '/gaming/gameSearch'),
     ])
 
     expect(shownSections()).toEqual(sections)
@@ -116,6 +119,37 @@ describe('home page', () => {
       .querySelector('timetable-now-next-stub')
     expect(nowNext).toHaveAttribute('showmorelink', '/gaming/timetable')
     expect(nowNext).toHaveAttribute('maxentries', '3')
+  })
+
+  it('should show the game searches after what runs now and next, limited to four, as a link to the page', async () => {
+    await renderPage([
+      menuEntry(1, '/gaming/playing'),
+      menuEntry(2, '/gaming/timetable'),
+      menuEntry(3, '/gaming/tournaments'),
+      menuEntry(4, '/gaming/gameSearch'),
+    ])
+
+    expect(shownSections()).toEqual([
+      'announcements',
+      'nowNext',
+      'gameSearch',
+      'tournaments',
+      'playing',
+    ])
+    const gameSearch = screen
+      .getByTestId('home-gameSearch')
+      .querySelector('game-search-section-stub')
+    expect(gameSearch).toHaveAttribute('showmorelink', '/gaming/gameSearch')
+    expect(gameSearch).toHaveAttribute('maxentries', '4')
+  })
+
+  it('should hide the game searches while their page is inactive', async () => {
+    await renderPage([
+      menuEntry(1, '/gaming/timetable'),
+      menuEntry(2, '/gaming/gameSearch', false),
+    ])
+
+    expect(shownSections()).toEqual(['announcements', 'nowNext'])
   })
 
   it('should show the tournaments after what runs now and next, as a link to the tournaments', async () => {

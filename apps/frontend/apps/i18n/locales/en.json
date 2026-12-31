@@ -968,6 +968,9 @@
         "remove": {
           "success": "Search deleted."
         }
+      },
+      "home": {
+        "header": "Players wanted"
       }
     }
   },

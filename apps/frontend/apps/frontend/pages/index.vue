@@ -41,6 +41,9 @@ const TimetableNowNext = defineAsyncComponent(
   () => import('~/components/pages/gaming/timetable/TimetableNowNext.vue'),
 )
 
+const GameSearchSection = defineAsyncComponent(
+  () => import('~/components/pages/gaming/gameSearch/GameSearchSection.vue'),
+)
 const TournamentsSection = defineAsyncComponent(
   () => import('~/components/pages/gaming/tournaments/TournamentsSection.vue'),
 )
@@ -66,6 +69,14 @@ const elements = [
     props: {
       showMoreLink: '/gaming/timetable',
       maxEntries: 3,
+    },
+  },
+  {
+    name: 'gameSearch',
+    component: GameSearchSection,
+    props: {
+      showMoreLink: '/gaming/gameSearch',
+      maxEntries: 4,
     },
   },
   {
