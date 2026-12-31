@@ -22,13 +22,14 @@ vi.mock(
   },
 )
 
-// Shows whether it is mounted, which group and permissions the page handed to it once opened, and lets a test emit
-// its events
+// Shows whether it is mounted, which group, permissions and attendee permissions the page handed to it once opened,
+// and lets a test emit its events
 const DialogPermissionGroup = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
     data: { type: Object, default: undefined },
     grantablePermissions: { type: Array, default: () => [] },
+    attendeeRouteNames: { type: Array, default: () => [] },
   },
   emits: ['save', 'edit'],
   setup: (props, { emit }) => {
@@ -45,6 +46,11 @@ const DialogPermissionGroup = defineComponent({
           ? h('div', { 'data-testid': 'dialog-permission-group' }, [
               props.data ? `edit ${props.data.name}` : 'add',
               ` of ${props.grantablePermissions.length} permissions`,
+              h(
+                'span',
+                { 'data-testid': 'dialog-attendee-route-names' },
+                props.attendeeRouteNames.join(','),
+              ),
               h('button', { onClick: save }, 'dialog save'),
               h('button', { onClick: edit }, 'dialog edit'),
             ])
@@ -83,6 +89,8 @@ const permissionGroups = [
     routeNames: ['pollVote', 'timetableCreate'],
     userCount: 0,
   },
+  { id: 5, name: 'tournaments', routeNames: ['timetableCreate'], userCount: 0 },
+  { id: 6, name: 'orders', routeNames: [], userCount: 2 },
 ]
 
 interface Permissions {
@@ -113,8 +121,13 @@ const renderPage = () =>
     global: { stubs: { DialogPermissionGroup } },
   })
 
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
+
 const getRow = (name: string) => {
-  return screen.getByRole('cell', { name }).closest('tr')!
+  return table()
+    .getByText(name, { selector: '[data-testid="permission-group-name"]' })
+    .closest('tr')!
 }
 
 const deleteHelpers = async () => {
@@ -123,9 +136,6 @@ const deleteHelpers = async () => {
     await screen.findByRole('button', { name: 'form.delete' }),
   )
 }
-
-// The cards for a phone repeat every row, so a query of a row looks into the table.
-const table = () => within(screen.getByTestId('data-table'))
 
 describe('permission groups page', () => {
   it('should set the page title', async () => {
@@ -153,16 +163,14 @@ describe('permission groups page', () => {
 
     await renderPage()
 
-    expect(
-      Array.from(getRow('admin').cells).map((cell) => cell.textContent),
-    ).toEqual(['admin', '1', '0', ''])
+    const countsOf = (name: string) =>
+      Array.from(getRow(name).cells)
+        .slice(1)
+        .map((cell) => cell.textContent)
+    expect(countsOf('admin')).toEqual(['1', '0', ''])
     // the permission of the route that does not exist yet is not counted
-    expect(
-      Array.from(getRow('user').cells).map((cell) => cell.textContent),
-    ).toEqual(['user', '0', '1', ''])
-    expect(
-      Array.from(getRow('Helpers').cells).map((cell) => cell.textContent),
-    ).toEqual(['Helpers', '0', '2', ''])
+    expect(countsOf('user')).toEqual(['0', '1', ''])
+    expect(countsOf('Helpers')).toEqual(['0', '2', ''])
   })
 
   it('should show no pagination below the few groups', async () => {
@@ -193,11 +201,27 @@ describe('permission groups page', () => {
 
     await renderPage()
 
-    expect(table().getAllByTestId('button-edit')).toHaveLength(3)
+    expect(table().getAllByTestId('button-edit')).toHaveLength(5)
   })
 
-  // the backend refuses to delete the group of the attendees and a group with users
-  it('should show the delete button with permission only for a group the backend may delete', async () => {
+  it("should show the description under a predefined group's name, none under another", async () => {
+    mockPermissionGroups()
+
+    await renderPage()
+
+    expect(
+      within(getRow('tournaments')).getByTestId('permission-group-description'),
+    ).toHaveTextContent('pages.permissionGroups.predefined.tournaments')
+    expect(
+      within(getRow('user')).getByTestId('permission-group-description'),
+    ).toHaveTextContent('pages.permissionGroups.predefined.user')
+    expect(
+      within(getRow('Helpers')).queryByTestId('permission-group-description'),
+    ).not.toBeInTheDocument()
+  })
+
+  // the backend refuses to delete admin, user and a group with users
+  it('should offer delete for an empty staff group but not for admin or user', async () => {
     mockPermissionGroups({ isAllowedToDelete: true })
 
     await renderPage()
@@ -207,6 +231,12 @@ describe('permission groups page', () => {
     ).not.toBeInTheDocument()
     expect(
       within(getRow('user')).queryByTestId('button-delete'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(getRow('tournaments')).getByTestId('button-delete'),
+    ).toBeInTheDocument()
+    expect(
+      within(getRow('orders')).queryByTestId('button-delete'),
     ).not.toBeInTheDocument()
     expect(
       within(getRow('Helpers')).getByTestId('button-delete'),
@@ -243,6 +273,9 @@ describe('permission groups page', () => {
     expect(screen.getByTestId('dialog-permission-group')).toHaveTextContent(
       'add of 2 permissions',
     )
+    expect(screen.getByTestId('dialog-attendee-route-names')).toHaveTextContent(
+      'pollVote,profileUpdate',
+    )
   })
 
   it('should open the dialog with the group to edit', async () => {
@@ -254,6 +287,24 @@ describe('permission groups page', () => {
     expect(screen.getByTestId('dialog-permission-group')).toHaveTextContent(
       'edit Helpers of 2 permissions',
     )
+    expect(screen.getByTestId('dialog-attendee-route-names')).toHaveTextContent(
+      'pollVote,profileUpdate',
+    )
+  })
+
+  // the group of the attendees holds them itself
+  it('should hand the dialog no attendee permissions to edit the group of the attendees', async () => {
+    mockPermissionGroups({ isAllowedToUpdate: true })
+    await renderPage()
+
+    await userEvent.click(within(getRow('user')).getByTestId('button-edit'))
+
+    expect(screen.getByTestId('dialog-permission-group')).toHaveTextContent(
+      'edit user of 2 permissions',
+    )
+    expect(
+      screen.getByTestId('dialog-attendee-route-names'),
+    ).toBeEmptyDOMElement()
   })
 
   it.each(['dialog save', 'dialog edit'])(

@@ -3,6 +3,7 @@ import usePermissions from '~/composables/usePermissions'
 import useTypes from '~/composables/useTypes'
 import {
   type GrantablePermissionEntry,
+  type ListPermissionGroupsEntry,
   type ListPermissionGroupsPayloadSchema,
 } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import {
@@ -14,7 +15,11 @@ import {
   type EditPermissionGroupPayloadSchema,
 } from '@repo/shared/src/api/admin/permissionGroups/editPermissionGroup.schema'
 import { type RemovePermissionGroupPayloadSchema } from '@repo/shared/src/api/admin/permissionGroups/removePermissionGroup.schema'
-import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import {
+  ATTENDEE_PERMISSION_GROUP_NAME,
+  isPredefinedPermissionGroup,
+  UNREMOVABLE_PERMISSION_GROUP_NAMES,
+} from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 
 export interface PermissionArea {
   area: string
@@ -119,6 +124,19 @@ export default function usePermissionGroups() {
     return group.name === ATTENDEE_PERMISSION_GROUP_NAME
   }
 
+  // migrations grant new permissions to the predefined groups by their names, so they keep them
+  const isPredefinedGroup = (group: { name: string }) => {
+    return isPredefinedPermissionGroup(group.name)
+  }
+
+  // the backend keeps admin and user, and the users of a group need another one first
+  const isRemovableGroup = (group: ListPermissionGroupsEntry) => {
+    return (
+      !UNREMOVABLE_PERMISSION_GROUP_NAMES.includes(group.name) &&
+      group.userCount === 0
+    )
+  }
+
   return {
     apiList,
     apiCreate,
@@ -131,5 +149,7 @@ export default function usePermissionGroups() {
     areaLabel,
     groupByArea,
     isAttendeeGroup,
+    isPredefinedGroup,
+    isRemovableGroup,
   }
 }

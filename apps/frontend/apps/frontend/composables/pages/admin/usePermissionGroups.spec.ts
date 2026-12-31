@@ -164,4 +164,41 @@ describe('usePermissionGroups', () => {
   ])('should tell whether %s is the attendee group: %s', (name, expected) => {
     expect(usePermissionGroups().isAttendeeGroup({ name })).toBe(expected)
   })
+
+  it.each([
+    ['admin', true],
+    ['user', true],
+    ['orga', true],
+    ['content', true],
+    ['tournaments', true],
+    ['orders', true],
+    ['entrance', true],
+    ['servers', true],
+    ['Tournaments', false],
+    ['Helpers', false],
+  ])('should tell whether %s is a predefined group: %s', (name, expected) => {
+    expect(usePermissionGroups().isPredefinedGroup({ name })).toBe(expected)
+  })
+
+  // the backend keeps admin and user, and the users of a group need another one first
+  it.each([
+    ['admin', 0, false],
+    ['user', 0, false],
+    ['tournaments', 0, true],
+    ['tournaments', 2, false],
+    ['Helpers', 0, true],
+    ['Helpers', 1, false],
+  ])(
+    'should tell whether %s with %i users may be removed: %s',
+    (name, userCount, expected) => {
+      expect(
+        usePermissionGroups().isRemovableGroup({
+          id: 3,
+          name,
+          routeNames: [],
+          userCount,
+        }),
+      ).toBe(expected)
+    },
+  )
 })

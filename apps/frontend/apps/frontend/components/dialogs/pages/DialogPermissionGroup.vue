@@ -15,19 +15,25 @@
             name="name"
             :label="$t('pages.permissionGroups.dialog.name')"
             :rules="[ruleRequire]"
-            :disabled="isAttendeeGroup"
+            :disabled="isPredefinedGroup"
             :hint="
-              isAttendeeGroup
-                ? $t('pages.permissionGroups.dialog.attendeeName')
+              isPredefinedGroup
+                ? $t('pages.permissionGroups.dialog.predefinedName')
                 : ''
             "
-            :persistent-hint="isAttendeeGroup"
+            :persistent-hint="isPredefinedGroup"
           />
         </VCol>
         <VCol cols="12">
           <h3 class="permissions-title">
             {{ $t('pages.permissionGroups.dialog.permissions') }}
           </h3>
+          <p
+            v-if="attendeeRouteNames.length"
+            class="permissions-inherited text-body-2 text-medium-emphasis"
+          >
+            {{ $t('pages.permissionGroups.dialog.fromAttendees') }}
+          </p>
           <section
             v-for="area in areas"
             :key="area.area"
@@ -39,6 +45,7 @@
               class="permission-area-checkbox"
               :model-value="isAreaChecked(area)"
               :indeterminate="isAreaPartlyChecked(area)"
+              :disabled="isAreaInherited(area)"
               :label="area.label"
               :aria-label="
                 $t('pages.permissionGroups.dialog.allOfArea', {
@@ -50,21 +57,33 @@
               @update:model-value="checkArea(area, Boolean($event))"
             />
             <div class="permission-list">
-              <VCheckbox
-                v-for="permission in area.permissions"
-                :key="permission.name"
-                v-model="model.routeNames"
-                :value="permission.name"
-                :label="permission.label"
-                density="compact"
-                :hint="
-                  isFullAdmin(permission.name)
-                    ? $t('pages.permissionGroups.dialog.fullAdmin')
-                    : undefined
-                "
-                :persistent-hint="isFullAdmin(permission.name)"
-                :hide-details="!isFullAdmin(permission.name)"
-              />
+              <template v-for="permission in area.permissions">
+                <!-- held through the attendee group, so it can't be taken from this one -->
+                <VCheckbox
+                  v-if="isInherited(permission.name)"
+                  :key="`${permission.name}-inherited`"
+                  :model-value="true"
+                  :label="permission.label"
+                  density="compact"
+                  disabled
+                  hide-details
+                />
+                <VCheckbox
+                  v-else
+                  :key="permission.name"
+                  v-model="model.routeNames"
+                  :value="permission.name"
+                  :label="permission.label"
+                  density="compact"
+                  :hint="
+                    isFullAdmin(permission.name)
+                      ? $t('pages.permissionGroups.dialog.fullAdmin')
+                      : undefined
+                  "
+                  :persistent-hint="isFullAdmin(permission.name)"
+                  :hide-details="!isFullAdmin(permission.name)"
+                />
+              </template>
             </div>
           </section>
         </VCol>
@@ -91,9 +110,14 @@ export interface Props {
   modelValue: boolean
   data?: ListPermissionGroupsEntry
   grantablePermissions: GrantablePermissionEntry[]
+  // the permissions of the attendee group, which every group holds as well
+  attendeeRouteNames?: string[]
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  data: undefined,
+  attendeeRouteNames: () => [],
+})
 const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $permissionGroups = usePermissionGroups()
@@ -101,8 +125,8 @@ const $permissionGroups = usePermissionGroups()
 const isEdit = computed(() => {
   return Boolean(props.data)
 })
-const isAttendeeGroup = computed(() => {
-  return Boolean(props.data && $permissionGroups.isAttendeeGroup(props.data))
+const isPredefinedGroup = computed(() => {
+  return Boolean(props.data && $permissionGroups.isPredefinedGroup(props.data))
 })
 
 const areas = computed(() => {
@@ -126,23 +150,32 @@ const isFullAdmin = (name: string) => {
   return FULL_ADMIN_PERMISSIONS.includes(name)
 }
 
+const isInherited = (name: string) => {
+  return props.attendeeRouteNames.includes(name)
+}
+
 const namesOf = (area: PermissionArea) => {
   return area.permissions.map((permission) => permission.name)
 }
+// the inherited permissions count as checked, but stay out of the form
+const isHeld = (name: string) => {
+  return isInherited(name) || model.value.routeNames.includes(name)
+}
 const isAreaChecked = (area: PermissionArea) => {
-  return namesOf(area).every((name) => model.value.routeNames.includes(name))
+  return namesOf(area).every(isHeld)
 }
 const isAreaPartlyChecked = (area: PermissionArea) => {
-  return (
-    !isAreaChecked(area) &&
-    namesOf(area).some((name) => model.value.routeNames.includes(name))
-  )
+  return !isAreaChecked(area) && namesOf(area).some(isHeld)
+}
+const isAreaInherited = (area: PermissionArea) => {
+  return namesOf(area).every(isInherited)
 }
 const checkArea = (area: PermissionArea, isChecked: boolean) => {
   const others = model.value.routeNames.filter(
     (name) => !namesOf(area).includes(name),
   )
-  model.value.routeNames = isChecked ? [...others, ...namesOf(area)] : others
+  const own = namesOf(area).filter((name) => !isInherited(name))
+  model.value.routeNames = isChecked ? [...others, ...own] : others
 }
 
 // add
@@ -156,9 +189,14 @@ const onSave = async () => {
 }
 
 // Edit: the group also holds permissions of routes that don't exist (yet), which the backend keeps and refuses to
-// grant, so the form has only the grantable ones
+// grant, so the form has only the grantable ones. It holds the attendee permissions through the attendee group, so a
+// row of its own for one of them stays out of the form as well.
 watch(
-  [() => props.data, () => props.grantablePermissions],
+  [
+    () => props.data,
+    () => props.grantablePermissions,
+    () => props.attendeeRouteNames,
+  ],
   ([newModelData, grantablePermissions]) => {
     if (newModelData) {
       const grantableNames = grantablePermissions.map(
@@ -166,8 +204,8 @@ watch(
       )
       model.value = {
         name: newModelData.name,
-        routeNames: newModelData.routeNames.filter((name) =>
-          grantableNames.includes(name),
+        routeNames: newModelData.routeNames.filter(
+          (name) => grantableNames.includes(name) && !isInherited(name),
         ),
       }
     } else {
@@ -192,6 +230,10 @@ const onEdit = async () => {
   margin-bottom: 8px;
   font-size: 1rem;
   font-weight: 600;
+}
+
+.permissions-inherited {
+  margin-bottom: 8px;
 }
 
 .permission-area + .permission-area {

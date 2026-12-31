@@ -698,6 +698,16 @@
     "permissionGroups": {
       "header": "Berechtigungsgruppen",
       "description": "Eine Gruppe darf, was ihre Berechtigungen erlauben. Superuser dürfen alles, egal in welcher Gruppe sie sind.",
+      "predefined": {
+        "admin": "Alles, auch Einstellungen, Benutzer und Gruppen.",
+        "user": "Die Berechtigungen der Teilnehmer, die jede Gruppe hat.",
+        "orga": "Zeitplan, Dienstplan, Ansagen, Abstimmungen, Feedback, Moderation des Schwarzen Bretts, Sitzplan und Helpdesk.",
+        "content": "Regeln, Seiten, Downloads, Dateien, Spielinformationen und Spiele.",
+        "tournaments": "Turniere.",
+        "orders": "Bestellungen, Katalog, Guthaben und Sammelbestellungen.",
+        "entrance": "Einlass: Anwesenheit, Anmeldungen freigeben und Plätze zuweisen.",
+        "servers": "Game-Server und die Meldungen, wenn einer ausfällt."
+      },
       "table": {
         "name": "Name",
         "users": "Benutzer",
@@ -708,8 +718,9 @@
         "header": "Berechtigungsgruppe hinzufügen",
         "editHeader": "Berechtigungsgruppe bearbeiten",
         "name": "Name",
-        "attendeeName": "Die Gruppe der Teilnehmer behält ihren Namen, sie bekommt die neuen Berechtigungen für Teilnehmer.",
+        "predefinedName": "Vordefinierte Gruppen behalten ihren Namen, sie bekommen neue Berechtigungen über ihren Namen.",
         "permissions": "Berechtigungen",
+        "fromAttendees": "Jede Gruppe hat die Berechtigungen der Teilnehmer.",
         "allOfArea": "Alle Berechtigungen für {area}",
         "fullAdmin": "Volle Admin-Rechte: der Export enthält die Passwort-Hashes aller Nutzer."
       },

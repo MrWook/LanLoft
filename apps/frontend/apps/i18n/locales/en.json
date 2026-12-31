@@ -755,6 +755,16 @@
     "permissionGroups": {
       "header": "Permission groups",
       "description": "A group may use what its permissions allow. Super users may do everything, whatever their group.",
+      "predefined": {
+        "admin": "Everything, including the settings, the users and the groups.",
+        "user": "The permissions of the attendees, which every group holds.",
+        "orga": "Timetable, duty rota, announcements, polls, feedback, board moderation, seating and help desk.",
+        "content": "Rules, pages, downloads, files, game information and games.",
+        "tournaments": "Tournaments.",
+        "orders": "Orders, catalog, balances and food runs.",
+        "entrance": "Check-in desk: attendance, approving registrations and assigning seats.",
+        "servers": "Game servers and the notifications when one goes down."
+      },
       "table": {
         "name": "Name",
         "users": "Users",
@@ -765,8 +775,9 @@
         "header": "Add permission group",
         "editHeader": "Edit permission group",
         "name": "Name",
-        "attendeeName": "The group of the attendees keeps its name, new attendee permissions are granted to it.",
+        "predefinedName": "Predefined groups keep their name, new permissions are granted to them by name.",
         "permissions": "Permissions",
+        "fromAttendees": "Every group holds the permissions of the attendees.",
         "allOfArea": "All permissions of {area}",
         "fullAdmin": "Full admin rights: the export holds every user's password hash."
       },

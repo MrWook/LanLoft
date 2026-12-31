@@ -52,9 +52,12 @@ const helpers = {
   userCount: 0,
 }
 
-const renderDialog = (data?: typeof helpers) =>
+const renderDialog = (
+  data?: typeof helpers,
+  attendeeRouteNames: string[] = [],
+) =>
   renderComponent(DialogPermissionGroup, {
-    props: { modelValue: true, data, grantablePermissions },
+    props: { modelValue: true, data, grantablePermissions, attendeeRouteNames },
   })
 
 const area = (name: string) => {
@@ -242,18 +245,22 @@ describe('DialogPermissionGroup', () => {
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
 
-  it('should not let the group of the attendees be renamed', async () => {
-    renderDialog({ ...helpers, id: 2, name: 'user' })
+  // migrations grant to the predefined groups by their names
+  it.each(['user', 'tournaments'])(
+    'should lock the name of the predefined group %s',
+    async (name) => {
+      renderDialog({ ...helpers, name })
 
-    const nameField = await screen.findByLabelText(
-      'pages.permissionGroups.dialog.name',
-    )
-    expect(nameField).toHaveValue('user')
-    expect(nameField).toBeDisabled()
-    expect(
-      screen.getByText('pages.permissionGroups.dialog.attendeeName'),
-    ).toBeInTheDocument()
-  })
+      const nameField = await screen.findByLabelText(
+        'pages.permissionGroups.dialog.name',
+      )
+      expect(nameField).toHaveValue(name)
+      expect(nameField).toBeDisabled()
+      expect(
+        screen.getByText('pages.permissionGroups.dialog.predefinedName'),
+      ).toBeInTheDocument()
+    },
+  )
 
   it('should let any other group be renamed', async () => {
     renderDialog(helpers)
@@ -262,9 +269,89 @@ describe('DialogPermissionGroup', () => {
       await screen.findByLabelText('pages.permissionGroups.dialog.name'),
     ).toBeEnabled()
     expect(
-      screen.queryByText('pages.permissionGroups.dialog.attendeeName'),
+      screen.queryByText('pages.permissionGroups.dialog.predefinedName'),
     ).not.toBeInTheDocument()
   })
+
+  it('should show the attendee permissions as checked and disabled', async () => {
+    renderDialog(helpers, ['pollVote', 'timetableCreate'])
+
+    expect(
+      await screen.findByText('pages.permissionGroups.dialog.fromAttendees'),
+    ).toBeVisible()
+    expect(screen.getByLabelText('pollVote')).toBeChecked()
+    expect(screen.getByLabelText('pollVote')).toBeDisabled()
+    expect(screen.getByLabelText('pollCreate')).toBeChecked()
+    expect(screen.getByLabelText('pollCreate')).toBeEnabled()
+    // the area counts them as checked, and has nothing left to check while it holds only them
+    expect(areaCheckbox('generalPoll')).toBeChecked()
+    expect(areaCheckbox('generalPoll')).toBeEnabled()
+    expect(areaCheckbox('gamingTimetable')).toBeChecked()
+    expect(areaCheckbox('gamingTimetable')).toBeDisabled()
+  })
+
+  it('should not mention the attendee permissions without any', async () => {
+    renderDialog(helpers)
+
+    await screen.findByText('pages.permissionGroups.dialog.editHeader')
+    expect(
+      screen.queryByText('pages.permissionGroups.dialog.fromAttendees'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('pollVote')).toBeEnabled()
+  })
+
+  // the group holds them through the attendee group, a row of its own would only duplicate them
+  it.each([
+    ['as loaded', [], ['timetableCreate']],
+    [
+      'after checking all of the board area',
+      ['generalBoard'],
+      ['timetableCreate', 'boardModerate'],
+    ],
+  ])(
+    'should not send the attendee permissions %s',
+    async (_, checkedAreas, routeNames) => {
+      apiUpdate.mockResolvedValue(true)
+      renderComponent(DialogPermissionGroup, {
+        props: {
+          modelValue: true,
+          data: {
+            id: 5,
+            name: 'tournaments',
+            routeNames: ['boardList', 'timetableCreate'],
+            userCount: 0,
+          },
+          grantablePermissions: [
+            ...grantablePermissions,
+            {
+              name: 'boardList',
+              method: 'GET',
+              url: '/api/general/board',
+              area: 'generalBoard',
+            },
+            {
+              name: 'boardModerate',
+              method: 'DELETE',
+              url: '/api/general/board/:id',
+              area: 'generalBoard',
+            },
+          ],
+          attendeeRouteNames: ['boardList', 'pollVote'],
+        },
+      })
+      await screen.findByText('pages.permissionGroups.dialog.editHeader')
+
+      for (const name of checkedAreas) {
+        await userEvent.click(areaCheckbox(name))
+      }
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(apiUpdate).toHaveBeenCalledWith(5, {
+        name: 'tournaments',
+        routeNames,
+      })
+    },
+  )
 
   it('should reset the form when the data is removed', async () => {
     const view = renderDialog(helpers)

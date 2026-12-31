@@ -17,6 +17,16 @@
         :hide-default-footer="fitsOnFirstPage(data.permissionGroups)"
         :loading="status === 'pending'"
       >
+        <template #[`item.name`]="{ item }">
+          <span data-testid="permission-group-name">{{ item.name }}</span>
+          <div
+            v-if="$permissionGroups.isPredefinedGroup(item)"
+            class="permission-group-description text-body-2 text-medium-emphasis"
+            data-testid="permission-group-description"
+          >
+            {{ $t(`pages.permissionGroups.predefined.${item.name}`) }}
+          </div>
+        </template>
         <template #[`item.permissions`]="{ item }">
           {{ countGrantable(item) }}
         </template>
@@ -27,7 +37,8 @@
           />
           <ButtonDelete
             v-if="
-              $permissionGroups.isAllowedToDelete.value && isRemovable(item)
+              $permissionGroups.isAllowedToDelete.value &&
+              $permissionGroups.isRemovableGroup(item)
             "
             @click.stop="onDelete(item)"
           />
@@ -42,6 +53,7 @@
       v-model="isDialogEditAddOpen"
       :data="editData!"
       :grantable-permissions="data.grantablePermissions"
+      :attendee-route-names="attendeeRouteNames"
       @save="refresh"
       @edit="refresh"
     />
@@ -111,13 +123,20 @@ const countGrantable = (group: ListPermissionGroupsEntry) => {
   ).length
 }
 
-// the backend keeps the group of the attendees, and the users of a group need another one first
-const isRemovable = (group: ListPermissionGroupsEntry) => {
-  return !$permissionGroups.isAttendeeGroup(group) && group.userCount === 0
-}
-
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListPermissionGroupsEntry>()
+
+// every group holds the permissions of the attendee group, which holds them itself
+const attendeeRouteNames = computed(() => {
+  if (editData.value && $permissionGroups.isAttendeeGroup(editData.value)) {
+    return []
+  }
+  return (
+    data.value.permissionGroups.find((group) =>
+      $permissionGroups.isAttendeeGroup(group),
+    )?.routeNames ?? []
+  )
+})
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListPermissionGroupsEntry>()
@@ -128,3 +147,10 @@ const onConfirmRemove = async (event: ListPermissionGroupsEntry) => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+// the name of a card's title keeps its weight, the description below it doesn't
+.permission-group-description {
+  font-weight: 400;
+}
+</style>
