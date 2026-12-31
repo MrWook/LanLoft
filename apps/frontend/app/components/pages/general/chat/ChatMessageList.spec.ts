@@ -108,6 +108,39 @@ describe('ChatMessageList', () => {
     })
   })
 
+  describe('with a window that ends before the newest message', () => {
+    const window = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, index) => message(from + index))
+
+    it('does not pull the reader to the bottom when a page is appended', async () => {
+      const view = renderComponent(ChatMessageList, {
+        props: { ...baseProps, messages: window(10, 20), hasNewer: true },
+        global: { stubs: { ChatMessage: true } },
+      })
+      await flushPromises()
+      const emitted = atBottomEvents(view).length
+
+      await view.rerender({ messages: window(10, 30) })
+      await flushPromises()
+
+      expect(atBottomEvents(view)).toHaveLength(emitted)
+    })
+
+    it('scrolls to the bottom when the newest page replaces the window', async () => {
+      const view = renderComponent(ChatMessageList, {
+        props: { ...baseProps, messages: window(10, 20), hasNewer: true },
+        global: { stubs: { ChatMessage: true } },
+      })
+      await flushPromises()
+      const emitted = atBottomEvents(view).length
+
+      await view.rerender({ messages: window(80, 90), hasNewer: false })
+      await flushPromises()
+
+      expect(atBottomEvents(view).length).toBeGreaterThan(emitted)
+    })
+  })
+
   describe('with a focused message', () => {
     // the real message carries its id on its root and marks itself while highlighted
     const MessageStub = {

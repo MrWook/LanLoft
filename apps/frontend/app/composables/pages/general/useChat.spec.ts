@@ -877,6 +877,27 @@ describe('useChat', () => {
       expect($chat.messages.value).toHaveLength(50)
     })
 
+    it('asks again after a failed page, and fetches the end when a message was dropped meanwhile', async () => {
+      const $chat = await openWindow()
+
+      // no answer for 'after=124': the call fails and the window stays open
+      await $chat.loadNewer()
+      expect($chat.hasNewer.value).toBe(true)
+
+      server.pages['10 after=124'] = range(125, 126)
+      server.pages['10 after=126'] = [message(127)]
+      const loading = $chat.loadNewer()
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(127),
+      })
+      await loading
+
+      expect($chat.hasNewer.value).toBe(false)
+      expect($chat.messages.value.at(-1)?.id).toBe(127)
+    })
+
     it('reloads the newest page when the viewer sends', async () => {
       const $chat = await openWindow()
 

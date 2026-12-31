@@ -302,6 +302,9 @@ export default function useChat() {
     await markRead()
   }
 
+  // set by an event that wasn't appended since the window ends before the newest message
+  const droppedWhileLoading = { isDropped: false }
+
   // The next page after the newest loaded message, for the reader who scrolled to the bottom of a window.
   const loadNewer = async () => {
     const id = openId.value
@@ -309,13 +312,22 @@ export default function useChat() {
     if (id === null || newest === undefined || !hasNewer.value) {
       return
     }
+    droppedWhileLoading.isDropped = false
     const page = await fetchPage(id, { after: newest.id })
+    // a failed page leaves hasNewer set, so the next scroll to the bottom asks again
     if (openId.value !== id || !page) {
       return
     }
     messages.value = mergeMessages(messages.value, page.messages)
     pins.value = page.pins
     hasNewer.value = page.messages.length >= CHAT_PAGE_LIMIT
+    // A message created while the page loaded was dropped and may be newer than the page, so the end is fetched again.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- an event sets it while the page loads
+    if (!hasNewer.value && droppedWhileLoading.isDropped) {
+      droppedWhileLoading.isDropped = false
+      await loadAllNewer(id)
+      return
+    }
     await markRead()
   }
 
@@ -642,6 +654,8 @@ export default function useChat() {
     // while the window ends before the newest message, an append would leave a gap: scrolling down loads it
     if (isOpen && !hasNewer.value) {
       messages.value = mergeMessages(messages.value, [message])
+    } else if (isOpen) {
+      droppedWhileLoading.isDropped = true
     }
     const isSeen =
       isOpen &&

@@ -120,7 +120,7 @@ watch(
 
 // The message to scroll to, until the list did: it may not be loaded yet when the page names it
 // whether the window ended before the newest message when the messages last changed
-let hadNewer = false
+let hadNewer = props.hasNewer
 const focus: { pendingId: number | null } = { pendingId: null }
 
 // The observer reports only a change, and a bottom that was in view before the scroll stays in view after it, so the
@@ -226,6 +226,12 @@ watch(
     // a page appended below the window of a jump doesn't pull the reader down to its end
     const wasNewer = hadNewer
     hadNewer = props.hasNewer
+    // The newest page that replaced the window of a jump (an own message was sent) holds none of the old messages.
+    const firstBefore = previous.at(0)
+    const isReplaced =
+      firstBefore !== undefined &&
+      !props.hasNewer &&
+      !messages.some(({ id }) => id === firstBefore.id)
     // a jump to a message goes before the rules for the bottom and for older pages
     const focusedId = focus.pendingId
     if (focusedId !== null && messages.some(({ id }) => id === focusedId)) {
@@ -243,7 +249,11 @@ watch(
       first.id < previousFirst.id
     if (isPrepended) {
       element.scrollTop = before.top + (element.scrollHeight - before.height)
-    } else if (isFreshConversation || (before.wasAtBottom && !wasNewer)) {
+    } else if (
+      isFreshConversation ||
+      isReplaced ||
+      (before.wasAtBottom && !wasNewer)
+    ) {
       await nextTick()
       scrollToBottom()
       if (messages.length > 0) {
