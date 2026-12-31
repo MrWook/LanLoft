@@ -76,6 +76,7 @@ const createdDownload = {
   url: null,
   size: null,
   checksum: null,
+  fetchCount: 0,
 }
 
 describe('POST /general/downloads', () => {

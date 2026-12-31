@@ -33,6 +33,7 @@ const downloads: ListDownloadsEntry[] = [
     url: null,
     size: 1_610_612_736,
     checksum: 'a'.repeat(64),
+    fetchCount: null,
   },
   {
     id: 2,
@@ -46,6 +47,7 @@ const downloads: ListDownloadsEntry[] = [
     url: null,
     size: null,
     checksum: null,
+    fetchCount: null,
   },
 ]
 

@@ -72,6 +72,7 @@ const fileDownload = {
   url: null,
   size: 9,
   checksum: CHECKSUM,
+  fetchCount: 0,
   filename: 'game.zip',
   imageName: 'cover.png',
   filePath: '/files/old.zip',

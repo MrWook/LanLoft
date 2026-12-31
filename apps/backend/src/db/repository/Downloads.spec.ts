@@ -43,6 +43,23 @@ describe('DownloadsRepository', () => {
     expect(downloads[0].checksum).toBe(checksum)
   })
 
+  it('should count each fetch of a download and return the count', async () => {
+    const file = await filesRepository.seedEntry()
+    const seeded = await downloadsRepository.seedEntry({
+      fileId: file.id,
+      imageId: file.id,
+    })
+
+    await downloadsRepository.countFetch(seeded.id)
+    await Promise.all([
+      downloadsRepository.countFetch(seeded.id),
+      downloadsRepository.countFetch(seeded.id),
+    ])
+
+    const downloads = await downloadsRepository.findAll()
+    expect(downloads.find(({ id }) => id === seeded.id)?.fetchCount).toBe(3)
+  })
+
   it('should store a link download without a file', async () => {
     const image = await filesRepository.seedEntry()
     const checksum = 'ab'.repeat(32)

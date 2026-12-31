@@ -33,6 +33,8 @@ export const downloadsTable = mysqlTable(
         onDelete: 'restrict',
         onUpdate: 'restrict',
       }),
+    // how often the file or link was fetched since the party began, reset by the archive
+    fetchCount: int('fetchCount').notNull().default(0),
   },
   (table) => [
     index('fileId').on(table.fileId),

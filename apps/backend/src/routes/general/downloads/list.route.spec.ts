@@ -3,6 +3,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DownloadsRepository from '../../../db/repository/Downloads'
+import PermissionsRepository from '../../../db/repository/Permissions'
+import UsersRepository from '../../../db/repository/Users'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import registerJwt from '../../../../tests/setup/registerJwt'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import createFilePlugin from '../../../fastify/plugins/createFile'
@@ -22,6 +26,7 @@ const createDownload = (id: number, filename: string) => ({
   url: null,
   size: 3,
   checksum: 'a'.repeat(64),
+  fetchCount: 7,
 })
 
 describe('GET /general/downloads/list', () => {
@@ -40,6 +45,7 @@ describe('GET /general/downloads/list', () => {
     const app = await setupFastify()
     app.decorate('config', createTestConfig({ uploadPath: publicPath }))
     await app.register(createFilePlugin)
+    await registerJwt(app)
     app.register(listDownloadsRoute, { prefix: '/list' })
     return app
   }
@@ -70,6 +76,7 @@ describe('GET /general/downloads/list', () => {
         url: null,
         size: 3,
         checksum: 'a'.repeat(64),
+        fetchCount: null,
       },
     ])
     expect(findAllMock).toHaveBeenCalledTimes(1)
@@ -139,5 +146,87 @@ describe('GET /general/downloads/list', () => {
     expect(
       response.json<ListDownloadsPayloadSchema>()[0].description,
     ).toBeNull()
+  })
+
+  describe('the fetch counts', () => {
+    const attendeeCookie = (
+      app: Awaited<ReturnType<typeof createApp>>,
+      hasEditPermission: boolean,
+    ) => {
+      vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+        username: 'user1',
+        status: UserStatus.ACTIVE,
+        permissionGroupId: 3,
+        isSuper: false,
+        mustChangePassword: false,
+        passwordChangedAt: null,
+      })
+      const findRoutePermissionMock = vi
+        .spyOn(PermissionsRepository.prototype, 'findRoutePermission')
+        .mockResolvedValue(
+          hasEditPermission
+            ? { id: 1, routeName: 'downloadsEdit', permissionGroupId: 3 }
+            : null,
+        )
+      return {
+        findRoutePermissionMock,
+        cookies: {
+          authorization: app.jwt.sign(
+            {
+              userId: 5,
+              username: 'user1',
+              permissionGroupId: 3,
+              isSuper: false,
+            },
+            { expiresIn: '3d' },
+          ),
+        },
+      }
+    }
+
+    it('should return the counts to a downloadsEdit holder', async () => {
+      vi.spyOn(DownloadsRepository.prototype, 'findAll').mockResolvedValue([
+        createDownload(1, 'file.zip'),
+        { ...createDownload(2, 'other.zip'), fetchCount: 0 },
+      ])
+
+      const app = await createApp()
+      const { cookies, findRoutePermissionMock } = attendeeCookie(app, true)
+      const response = await app.inject({
+        method: 'GET',
+        url: '/list',
+        cookies,
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(
+        response
+          .json<ListDownloadsPayloadSchema>()
+          .map(({ fetchCount }) => fetchCount),
+      ).toEqual([7, 0])
+      expect(findRoutePermissionMock).toHaveBeenCalledWith(3, 'downloadsEdit')
+    })
+
+    it('should return null counts to an attendee', async () => {
+      vi.spyOn(DownloadsRepository.prototype, 'findAll').mockResolvedValue([
+        { ...createDownload(1, 'file.zip'), fetchCount: 0 },
+        createDownload(2, 'other.zip'),
+      ])
+
+      const app = await createApp()
+      const { cookies } = attendeeCookie(app, false)
+      const response = await app.inject({
+        method: 'GET',
+        url: '/list',
+        cookies,
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(
+        response
+          .json<ListDownloadsPayloadSchema>()
+          .map(({ fetchCount }) => fetchCount),
+      ).toEqual([null, null])
+    })
   })
 })

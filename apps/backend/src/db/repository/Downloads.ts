@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, aliasedTable, inArray } from 'drizzle-orm'
+import { eq, aliasedTable, inArray, sql } from 'drizzle-orm'
 import type {
   DownloadsTable,
   DownloadsTableNew,
@@ -32,6 +32,7 @@ class DownloadsRepository {
         url: downloadsTable.url,
         size: downloadsTable.size,
         checksum: downloadsTable.checksum,
+        fetchCount: downloadsTable.fetchCount,
         filename: fileAlias.name,
         imageName: imageAlias.name,
         filePath: fileAlias.filePath,
@@ -68,6 +69,15 @@ class DownloadsRepository {
     return result.length ? result[0] : null
   }
 
+  // One statement, so two fetches at the same moment both count
+  async countFetch(id: number): Promise<void> {
+    await this.db
+      .update(downloadsTable)
+      .set({ fetchCount: sql`${downloadsTable.fetchCount} + 1` })
+      .where(eq(downloadsTable.id, id))
+      .execute()
+  }
+
   async findByName(name: string): Promise<DownloadsTable | null> {
     const result = await this.db
       .select()
@@ -91,6 +101,7 @@ class DownloadsRepository {
       url: data.url ?? null,
       size: data.size ?? null,
       checksum: data.checksum ?? null,
+      fetchCount: data.fetchCount ?? 0,
     }
   }
 

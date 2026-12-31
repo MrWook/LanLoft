@@ -14,6 +14,8 @@ export const listDownloadsEntry = Type.Object({
   checksum: Type.Union([Type.String(), Type.Null()]),
   // in bytes, null when the file is missing on the disk
   fileSize: Type.Union([Type.Number(), Type.Null()]),
+  // how often it was fetched: null for whoever may not edit downloads
+  fetchCount: Type.Union([Type.Number(), Type.Null()]),
 })
 
 export const listDownloadsPayloadSchema = Type.Array(listDownloadsEntry)

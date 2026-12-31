@@ -1,0 +1,1 @@
+ALTER TABLE `downloads` ADD `fetchCount` int DEFAULT 0 NOT NULL;
