@@ -44,7 +44,7 @@ The archive dialog lists those entries with their start, so you can add them by 
 
 - Attendees click **Remind me before it starts** on an entry or a tournament and get a notification shortly before.
   A reminder for a tournament follows its start when you move it, and goes in the **Timetable** area of the
-  notifications, like that of an entry.
+  notifications, like that of an entry. A tournament you start early sends no reminder any more.
 - **Subscribe to calendar** gives attendees a link for their phone's calendar app.
 - **Now & next** on the home page and on the [big screen](./announcements-screen#the-big-screen) shows what runs right
   now and what comes next.

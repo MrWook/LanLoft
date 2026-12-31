@@ -17,7 +17,7 @@ themselves, and the players report their results.
 
 Once it is no longer a draft, its start shows in the [timetable](./timetable#tournaments), the calendar subscription and
 **Now & next**, with a link to its page; moving the start moves it there too. Attendees can set a reminder for the start
-there, and the players of its teams get one without asking. **Tournaments in the timetable** in the
+there, and the players of its teams get one without asking, unless you start the tournament early. **Tournaments in the timetable** in the
 [settings](./settings#timetable) turns this off.
 
 ## Templates
