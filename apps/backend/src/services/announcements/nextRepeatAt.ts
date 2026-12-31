@@ -16,6 +16,13 @@ const nextRepeatAt = (
 ): Date => {
   const { sendAt, repeatEveryHours, now } = input
 
+  // The schema bounds the rhythm; a caller that skips it would otherwise loop for ever or step by nothing.
+  if (!Number.isInteger(repeatEveryHours) || repeatEveryHours < 1) {
+    throw new RangeError(
+      `The repeat rhythm must be a whole number of hours, got ${repeatEveryHours}`,
+    )
+  }
+
   if (repeatEveryHours !== HOURS_PER_DAY) {
     const step = repeatEveryHours * MS_PER_HOUR
     const steps = Math.max(
