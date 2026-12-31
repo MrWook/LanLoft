@@ -133,6 +133,44 @@ test('an attendee asks for help and the orga claims and closes the request', asy
   await expect(own.getByTestId('help-desk-close')).toHaveCount(0)
 })
 
+test('the orga hands a claimed request back and the attendee sees it open again', async ({
+  browser,
+  page,
+}) => {
+  const { attendee, context } = await loginAttendee(browser, 'a')
+  await createHelpDeskTicket(context.request, {
+    category: HelpDeskCategory.NETWORK,
+    text,
+  })
+  await page.goto(pagePath)
+  await waitForHydration(page)
+  await waitForLiveUpdates(page)
+
+  const queued = helpDeskTicket(page.getByTestId('help-desk-queue'), text)
+  await queued.getByTestId('help-desk-claim').click()
+  await expect(queued.getByTestId('help-desk-status')).toHaveText(
+    labels.statuses.claimed,
+  )
+  const own = helpDeskTicket(attendee.getByTestId('help-desk-mine'), text)
+  await expect(own.getByTestId('help-desk-claimer')).toBeVisible()
+
+  await queued.getByTestId('help-desk-release').click()
+  await expect(page.getByTestId('toast')).toContainText(
+    labels.messages.release.success,
+  )
+  await expect(queued.getByTestId('help-desk-status')).toHaveText(
+    labels.statuses.open,
+  )
+  await expect(queued.getByTestId('help-desk-release')).toHaveCount(0)
+  await expect(queued.getByTestId('help-desk-claim')).toBeVisible()
+
+  // the asker sees it open again, without a claimer
+  await expect(own.getByTestId('help-desk-status')).toHaveText(
+    labels.statuses.open,
+  )
+  await expect(own.getByTestId('help-desk-claimer')).toHaveCount(0)
+})
+
 test('an attendee withdraws their open request', async ({ browser, page }) => {
   const { attendee, context } = await loginAttendee(browser, 'a')
   await createHelpDeskTicket(context.request, {
