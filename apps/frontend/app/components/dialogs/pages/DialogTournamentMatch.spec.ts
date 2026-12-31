@@ -140,11 +140,12 @@ interface DetailsOptions {
   settings?: TournamentSettings
   ownTeamId?: number | null
   matches?: TournamentDetailsMatch[]
+  teams?: TournamentDetails['teams']
 }
 
 const detailsOf = (
   match: TournamentDetailsMatch,
-  { mode, settings, ownTeamId = null, matches }: DetailsOptions = {},
+  { mode, settings, ownTeamId = null, matches, teams }: DetailsOptions = {},
 ): TournamentDetails =>
   createDetails({
     tournament: {
@@ -154,7 +155,7 @@ const detailsOf = (
         settings ?? {},
       ),
     },
-    teams: allTeams,
+    teams: teams ?? allTeams,
     matches: matches ?? [match],
     ownTeamId,
   })
@@ -282,6 +283,26 @@ describe('DialogTournamentMatch', () => {
       await renderDialog(match)
 
       expect(rows()).toEqual(['Alpha', 'Bravo'])
+    })
+
+    it('should show the seat per team', async () => {
+      const match = createMatch(5, {
+        status: READY,
+        teams: [createMatchTeam(1, 0), createMatchTeam(2, 1)],
+      })
+      await renderDialog(match, {
+        teams: [
+          createTeam(1, { name: 'Alpha', captainSeatLabel: 'A1' }),
+          createTeam(2, { name: 'Bravo' }),
+        ],
+      })
+
+      const [first, second] = screen.getAllByTestId('match-dialog-team')
+      expect(within(first).getByRole('link')).toHaveAttribute(
+        'href',
+        '/general/seating?seat=A1',
+      )
+      expect(within(second).queryByRole('link')).not.toBeInTheDocument()
     })
 
     it('should tell a team that is not in the list', async () => {

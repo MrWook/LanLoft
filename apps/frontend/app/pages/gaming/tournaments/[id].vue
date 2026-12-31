@@ -46,6 +46,8 @@ const retryLoad = async () => {
   }
 }
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, refresh)
+// the seat of a captain comes with the details
+useLiveUpdates(LiveUpdateTopic.SEATING, refresh)
 // the own team comes with the details, it changes with the login
 const { user } = useUser()
 watch(

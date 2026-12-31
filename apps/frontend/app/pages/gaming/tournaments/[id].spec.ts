@@ -552,6 +552,15 @@ describe('tournament page', () => {
       expect(pageTitle()).toBe('CS2 Cup 2')
     })
 
+    it('should reload the tournament on SEATING', async () => {
+      await renderPage()
+
+      publishLiveUpdate(LiveUpdateTopic.SEATING)
+      await flushPromises()
+
+      expect(api.apiDetails).toHaveBeenCalledTimes(2)
+    })
+
     it('should keep the tournament when reloading fails', async () => {
       await renderPage()
       api.apiDetails.mockResolvedValue(null)

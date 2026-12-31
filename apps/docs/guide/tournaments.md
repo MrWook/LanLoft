@@ -60,6 +60,7 @@ once it starts.
 - The banner at the top of a running tournament tells a player what to do next: report the result, confirm or dispute
   the other team's, or wait for them or for you to decide. Once the team has no match left, it says so, and at the end
   the place the team finished on.
+- Under the opponent's name, the banner and the match dialog say where the opposing team's captain sits ("Captain at A1") and link to the seat on the seating plan. A captain without a seat, or without an active seating plan, shows no line.
 - On a phone the bracket starts at the own team's match, and a fade at the edge shows that it goes on to the side. The
   own team is marked with a bar.
 - You can give each match a **Server**, so the teams know where to play. Saving it keeps the match dialog open, with a

@@ -152,6 +152,18 @@
               <span class="match-dialog__name">
                 {{ teamName(team.teamId) }}
               </span>
+              <NuxtLink
+                v-if="seatOf(team.teamId)"
+                :to="seatLink(seatOf(team.teamId) ?? '')"
+                class="text-caption"
+                data-testid="match-dialog-seat"
+              >
+                {{
+                  $t('pages.tournaments.match.captainAt', {
+                    seat: seatOf(team.teamId),
+                  })
+                }}
+              </NuxtLink>
               <span
                 v-if="hasRanks && team.rank !== null"
                 data-testid="match-dialog-rank"
@@ -236,6 +248,7 @@ import {
 import {
   matchLabel,
   matchStatusColors,
+  seatLink,
 } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
@@ -277,6 +290,9 @@ const matchTeams = computed(() =>
 const teamName = (teamId: number) =>
   props.details.teams.find((team) => team.id === teamId)?.name ??
   $i18n.t('pages.tournaments.match.unknownTeam')
+const seatOf = (teamId: number) =>
+  props.details.teams.find((team) => team.id === teamId)?.captainSeatLabel ??
+  null
 const isGuestTeam = (teamId: number) =>
   props.details.teams
     .find((team) => team.id === teamId)

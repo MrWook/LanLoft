@@ -93,6 +93,41 @@ describe('TournamentNextMatch', () => {
     },
   )
 
+  it("should show the opponent captain's seat as a link", () => {
+    renderBanner(
+      detailsOf({
+        teams: [teams[0], createTeam(2, { captainSeatLabel: 'A1' })],
+        matches: [ownMatch(READY)],
+      }),
+    )
+
+    expect(
+      within(banner()!).getByRole('link', {
+        name: `${n}.captainAt {"seat":"A1"}`,
+      }),
+    ).toHaveAttribute('href', '/general/seating?seat=A1')
+  })
+
+  it('should show no seat line without a label', () => {
+    renderBanner(detailsOf({ matches: [ownMatch(READY)] }))
+
+    expect(within(banner()!).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('should encode the seat label in the link', () => {
+    renderBanner(
+      detailsOf({
+        teams: [teams[0], createTeam(2, { captainSeatLabel: 'Row 1 #2' })],
+        matches: [ownMatch(READY)],
+      }),
+    )
+
+    expect(within(banner()!).getByRole('link')).toHaveAttribute(
+      'href',
+      '/general/seating?seat=Row%201%20%232',
+    )
+  })
+
   it('should leave the confirmation of guests to an admin', () => {
     const guests = createTeam(2, {
       members: [

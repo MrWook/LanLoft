@@ -29,6 +29,15 @@
           }}
         </div>
         <div
+          v-for="seat in opponentSeats"
+          :key="seat"
+          data-testid="tournament-next-match-seat"
+        >
+          <NuxtLink :to="seatLink(seat)">
+            {{ $t('pages.tournaments.nextMatch.captainAt', { seat }) }}
+          </NuxtLink>
+        </div>
+        <div
           class="font-weight-medium"
           data-testid="tournament-next-match-todo"
         >
@@ -76,6 +85,7 @@ import useTournaments from '~/composables/pages/gaming/useTournaments'
 import {
   matchLabel,
   matchStatusColors,
+  seatLink,
 } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import type {
   TournamentDetails,
@@ -160,6 +170,18 @@ const opponents = computed(() =>
         $i18n.t('pages.tournaments.match.unknownTeam'),
     )
     .join(', '),
+)
+
+const opponentSeats = computed(() =>
+  (nextMatch.value?.teams ?? [])
+    .filter(({ teamId }) => teamId !== props.details.ownTeamId)
+    .sort((first, second) => first.slot - second.slot)
+    .flatMap(({ teamId }) => {
+      const seat = props.details.teams.find(
+        (team) => team.id === teamId,
+      )?.captainSeatLabel
+      return seat ? [seat] : []
+    }),
 )
 
 const teamName = (teamId: number) =>

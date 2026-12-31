@@ -571,6 +571,7 @@
         "rankOf": "Rang von {name}",
         "bye": "Freilos",
         "winner": "Sieger",
+        "captainAt": "Kapitän an {seat}",
         "unknownTeam": "Unbekanntes Team",
         "pendingHint": "Das Match beginnt, sobald die Teams feststehen.",
         "scoreHint": "Trag für jedes Team die erreichten Punkte ein.",
@@ -688,6 +689,7 @@
       "nextMatch": {
         "header": "Euer nächstes Match",
         "against": "gegen {teams}",
+        "captainAt": "Kapitän an {seat}",
         "noOpponent": "Die Gegner stehen noch nicht fest.",
         "open": "Match öffnen",
         "pending": "Das Match wartet auf die vorherigen Matches.",
