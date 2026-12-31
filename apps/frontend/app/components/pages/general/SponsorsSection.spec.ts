@@ -55,6 +55,28 @@ describe('sponsors section', () => {
     )
   })
 
+  it('should link a sponsor through the counter', async () => {
+    mockSponsors([
+      sponsor({ id: 7, name: 'ACME', link: 'https://acme.example' }),
+    ])
+
+    await renderAsyncComponent(SponsorsSection)
+
+    expect(screen.getByRole('link', { name: 'ACME' })).toHaveAttribute(
+      'href',
+      'http://localhost:3000/general/sponsors/7/go',
+    )
+  })
+
+  it('should render a sponsor without a link unlinked', async () => {
+    mockSponsors([sponsor({ id: 7, name: 'ACME', link: null })])
+
+    await renderAsyncComponent(SponsorsSection)
+
+    expect(screen.getByText('ACME')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('should make a sponsor with a link a link that opens in a new tab', async () => {
     mockSponsors([
       sponsor({ id: 1, name: 'ACME', link: 'https://acme.example' }),
@@ -64,7 +86,10 @@ describe('sponsors section', () => {
     await renderAsyncComponent(SponsorsSection)
 
     const link = screen.getByRole('link', { name: 'ACME' })
-    expect(link).toHaveAttribute('href', 'https://acme.example')
+    expect(link).toHaveAttribute(
+      'href',
+      'http://localhost:3000/general/sponsors/1/go',
+    )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener')
     expect(screen.getAllByTestId('sponsor-entry')).toHaveLength(2)

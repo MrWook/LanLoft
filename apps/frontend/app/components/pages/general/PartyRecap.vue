@@ -205,6 +205,28 @@
       </template>
     </LayoutWidget>
 
+    <!-- only the sponsors admins get the clicks, and a recap stored before they were counted has none -->
+    <LayoutWidget
+      v-if="recap.sponsorClicks"
+      :title="$t('pages.recap.sponsorClicks')"
+      wrap-title
+      data-testid="recap-sponsor-clicks"
+    >
+      <template #widget-content>
+        <ul class="recap-list">
+          <li
+            v-for="(sponsor, index) in recap.sponsorClicks"
+            :key="index"
+            class="recap-row"
+            data-testid="recap-sponsor-click"
+          >
+            <span>{{ sponsor.name }}</span>
+            <span class="text-medium-emphasis">{{ sponsor.clicks }}</span>
+          </li>
+        </ul>
+      </template>
+    </LayoutWidget>
+
     <!-- the tables are wide, so the money gets a row of its own -->
     <LayoutWidget
       v-if="recap.money"

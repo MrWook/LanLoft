@@ -14,7 +14,7 @@
         >
           <component
             :is="sponsor.link ? 'a' : 'span'"
-            :href="sponsor.link ?? undefined"
+            :href="sponsor.link ? clickUrl(sponsor.id) : undefined"
             :target="sponsor.link ? '_blank' : undefined"
             :rel="sponsor.link ? 'noopener' : undefined"
             class="sponsors-list__item"
@@ -38,6 +38,12 @@ import useSponsors from '~/composables/pages/general/useSponsors'
 import sponsorLogoUrl from '~/utils/sponsorLogoUrl'
 
 const { sponsors } = await useSponsors()
+
+// The click goes through the backend, which counts it and redirects to the sponsor's link.
+const $config = useRuntimeConfig()
+const clickUrl = (id: number): string => {
+  return `${$config.public.apiUrl}/general/sponsors/${id}/go`
+}
 </script>
 
 <style lang="scss" scoped>

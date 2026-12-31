@@ -40,7 +40,8 @@ servers, the chat rooms (empty), the shop's items and payment methods, the cards
 settings.
 
 The recap keeps the numbers and the winners. Its money (revenue, open balances) shows only to those who may see the
-orders report.
+orders report, and the clicks on the sponsors' links only to those who may open the sponsors page. The clicks of the
+sponsors start at 0 for the next party.
 :::
 
 ![A party in the Hall of Fame](../../e2e/visual/__screenshots__/darwin/pages/recap-party.png)

@@ -69,7 +69,7 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
   sponsors.
 - **[Games](./games#the-games-list):** the one list of games that connects ETI, the game servers, the game search and
   the tournaments.
-- **[Sponsors](./sponsors)** with logo and link, on the home page and the big screen.
+- **[Sponsors](./sponsors)** with logo and link, on the home page and the big screen, and the clicks on their links.
 - **[Chat rooms](./chat#chat-rooms)** and **[restaurants](./food-runs#restaurants)**.
 
 ## System

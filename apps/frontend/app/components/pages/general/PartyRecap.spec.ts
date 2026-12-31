@@ -320,6 +320,33 @@ describe('PartyRecap', () => {
     expect(screen.queryByTestId('recap-sponsors')).not.toBeInTheDocument()
   })
 
+  it('should show the sponsors section with the clicks', () => {
+    renderComponent(PartyRecapView, {
+      props: {
+        recap: {
+          ...recap,
+          sponsorClicks: [
+            { name: 'Acme', clicks: 12 },
+            { name: 'Globex', clicks: 0 },
+          ],
+        },
+      },
+    })
+
+    const rows = screen.getAllByTestId('recap-sponsor-click')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText('Acme')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('12')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Globex')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('0')).toBeInTheDocument()
+  })
+
+  it('should render a recap without sponsor clicks', () => {
+    renderComponent(PartyRecapView, { props: { recap } })
+
+    expect(screen.queryByTestId('recap-sponsor-clicks')).not.toBeInTheDocument()
+  })
+
   it('should word the empty states of an archived party as over', () => {
     renderComponent(PartyRecapView, { props: { recap: empty } })
 

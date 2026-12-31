@@ -200,6 +200,7 @@
       "table": {
         "name": "Name",
         "link": "Link",
+        "clicks": "Klicks",
         "actions": "Aktionen"
       },
       "moveUp": "Nach oben",
@@ -2112,6 +2113,7 @@
       "topItems": "Am meisten bestellt",
       "pieces": "{count} Stück | {count} Stück",
       "sponsors": "Sponsoren",
+      "sponsorClicks": "Klicks auf die Links der Sponsoren",
       "money": "Geld"
     },
     "duty": {

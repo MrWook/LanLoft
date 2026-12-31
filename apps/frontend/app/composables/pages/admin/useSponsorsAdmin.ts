@@ -1,13 +1,12 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import type {
+  AdminListSponsorsPayload,
+  AdminSponsorEntry,
   SponsorBody,
   SponsorOrderBody,
 } from '@repo/shared/src/api/admin/sponsors/sponsorsAdmin.schema'
-import type {
-  ListSponsorsPayload,
-  SponsorEntry,
-} from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 
 interface LogoPayload {
   logoUrl: string | null
@@ -17,8 +16,8 @@ export default function useSponsorsAdmin() {
   const apiBasePath = '/admin/sponsors'
 
   // null when the request failed, so the page keeps the sponsors it shows (useLastLoaded)
-  const apiList = async (): Promise<SponsorEntry[] | null> => {
-    const response = await useApiCall<ListSponsorsPayload>(apiBasePath, {})
+  const apiList = async (): Promise<AdminSponsorEntry[] | null> => {
+    const response = await useApiCall<AdminListSponsorsPayload>(apiBasePath, {})
     return response?.sponsors ?? null
   }
 

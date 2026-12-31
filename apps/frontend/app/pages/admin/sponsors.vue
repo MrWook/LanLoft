@@ -50,6 +50,9 @@
             {{ item.link }}
           </a>
         </template>
+        <template #[`item.clicks`]="{ item }">
+          <span data-testid="sponsor-clicks">{{ item.clicks }}</span>
+        </template>
         <template #[`item.actions`]="{ item }">
           <div class="d-flex justify-end ga-1">
             <template v-if="$sponsors.isAllowedToEdit.value">
@@ -101,7 +104,7 @@
 import { mdiArrowDown, mdiArrowUp, mdiImageOffOutline } from '@mdi/js'
 import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
-import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { AdminSponsorEntry } from '@repo/shared/src/api/admin/sponsors/sponsorsAdmin.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
@@ -151,6 +154,12 @@ const headers: DataTableHeader[] = [
     sortable: false,
   },
   {
+    title: $i18n.t('pages.sponsorsAdmin.table.clicks'),
+    key: 'clicks',
+    sortable: false,
+    align: 'end',
+  },
+  {
     title: $i18n.t('pages.sponsorsAdmin.table.actions'),
     key: 'actions',
     width: 200,
@@ -161,12 +170,12 @@ const headers: DataTableHeader[] = [
 
 const isDialogOpen = ref(false)
 // null adds a sponsor
-const dialogData = ref<SponsorEntry | null>(null)
+const dialogData = ref<AdminSponsorEntry | null>(null)
 const onAdd = () => {
   dialogData.value = null
   isDialogOpen.value = true
 }
-const onEdit = (sponsor: SponsorEntry) => {
+const onEdit = (sponsor: AdminSponsorEntry) => {
   dialogData.value = sponsor
   isDialogOpen.value = true
 }
@@ -174,7 +183,7 @@ const onEdit = (sponsor: SponsorEntry) => {
 // Moving sends every id in the new order. The buttons wait for the answer, so a second click can't send a list that
 // was made from the old order.
 const isMoving = ref(false)
-const onMove = async (sponsor: SponsorEntry, step: -1 | 1) => {
+const onMove = async (sponsor: AdminSponsorEntry, step: -1 | 1) => {
   const ids = data.value.map(({ id }) => id)
   const from = ids.indexOf(sponsor.id)
   const to = from + step
@@ -194,8 +203,8 @@ const onMove = async (sponsor: SponsorEntry, step: -1 | 1) => {
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
-  useConfirmationDialog<SponsorEntry>()
-const onConfirmRemove = async (sponsor: SponsorEntry) => {
+  useConfirmationDialog<AdminSponsorEntry>()
+const onConfirmRemove = async (sponsor: AdminSponsorEntry) => {
   const success = await $sponsors.apiDelete(sponsor.id)
   if (success) {
     await refresh()

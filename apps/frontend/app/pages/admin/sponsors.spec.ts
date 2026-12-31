@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { AdminSponsorEntry } from '@repo/shared/src/api/admin/sponsors/sponsorsAdmin.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
@@ -13,13 +13,19 @@ import SponsorsAdmin from './sponsors.vue'
 
 vi.mock('~/composables/utils/useApiCall')
 
-const sponsors: SponsorEntry[] = [
-  { id: 1, name: 'Alpha', link: 'https://alpha.example', logoUrl: null },
-  { id: 2, name: 'Beta', link: null, logoUrl: '/files/beta.png' },
-  { id: 3, name: 'Gamma', link: null, logoUrl: null },
+const sponsors: AdminSponsorEntry[] = [
+  {
+    id: 1,
+    name: 'Alpha',
+    link: 'https://alpha.example',
+    logoUrl: null,
+    clicks: 12,
+  },
+  { id: 2, name: 'Beta', link: null, logoUrl: '/files/beta.png', clicks: 0 },
+  { id: 3, name: 'Gamma', link: null, logoUrl: null, clicks: 3 },
 ]
 
-let list: SponsorEntry[]
+let list: AdminSponsorEntry[]
 
 const renderPage = () => renderAsyncComponent(SponsorsAdmin)
 
@@ -74,6 +80,14 @@ describe('sponsors admin page', () => {
       rowOf('Gamma').getByTestId('sponsor-logo-missing'),
     ).toHaveTextContent('pages.sponsorsAdmin.noLogo')
     expect(rowOf('Beta').queryByTestId('sponsor-logo-missing')).toBeNull()
+  })
+
+  it('should show the clicks', async () => {
+    await renderPage()
+
+    expect(rowOf('Alpha').getByTestId('sponsor-clicks')).toHaveTextContent('12')
+    expect(rowOf('Beta').getByTestId('sponsor-clicks')).toHaveTextContent('0')
+    expect(rowOf('Gamma').getByTestId('sponsor-clicks')).toHaveTextContent('3')
   })
 
   it('should open the link in a new tab', async () => {

@@ -200,6 +200,7 @@
       "table": {
         "name": "Name",
         "link": "Link",
+        "clicks": "Clicks",
         "actions": "Actions"
       },
       "moveUp": "Move up",
@@ -2112,6 +2113,7 @@
       "topItems": "Ordered most",
       "pieces": "{count} piece | {count} pieces",
       "sponsors": "Sponsors",
+      "sponsorClicks": "Clicks on the sponsors' links",
       "money": "Money"
     },
     "duty": {
