@@ -267,6 +267,10 @@ _Avoid_: Role
 A User flagged to bypass all permission checks entirely, regardless of permission group.
 _Avoid_: Admin, superadmin
 
+**Self registration**:
+A visitor creates their own account from the login while the setting is on; the big screen's QR code then leads to it (`/?signUp=1`).
+_Avoid_: Registration (a Tournament's is a sign-up of a team), sign-up (the Tournament term)
+
 **Audit log**:
 The record of who changed what through a protected route, with secrets redacted, kept for a year and not wiped with a Party.
 _Avoid_: History, activity log
