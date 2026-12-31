@@ -360,6 +360,99 @@ describe('FoodRunRepository', () => {
     ])
   })
 
+  it('keeps a cash paid mark only while the payment and the dishes stay the same', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const { id, items } = await seedRun(host.id)
+    const [pizza, cola] = items
+    const paidAt = async () =>
+      (await repository.findParticipants(id))[0]?.paidAt ?? null
+    const cash = (entries: [number, number][]) => ({
+      payment: FoodRunPayment.CASH,
+      lines: lines(...entries),
+    })
+    await repository.setOwnLines(id, user.id, cash([[pizza.id, 1]]), NOW)
+    await repository.setPaid(id, user.id, true, LATER)
+
+    // Only a note changed, so the share and the paid mark stay
+    await repository.setOwnLines(
+      id,
+      user.id,
+      {
+        payment: FoodRunPayment.CASH,
+        lines: [{ menuItemId: pizza.id, quantity: 1, note: 'extra cheese' }],
+      },
+      NOW,
+    )
+    expect(await paidAt()).toEqual(LATER)
+
+    await repository.setOwnLines(
+      id,
+      user.id,
+      cash([
+        [pizza.id, 1],
+        [cola.id, 1],
+      ]),
+      NOW,
+    )
+    expect(await paidAt()).toBeNull()
+
+    // A switch to the balance must not leave a cash payment that send would charge again
+    await repository.setPaid(id, user.id, true, LATER)
+    await repository.setOwnLines(
+      id,
+      user.id,
+      {
+        payment: FoodRunPayment.BALANCE,
+        lines: lines([pizza.id, 1], [cola.id, 1]),
+      },
+      NOW,
+    )
+    expect(await paidAt()).toBeNull()
+  })
+
+  it('edit clears the paid mark of whoever ordered a dish whose price changed', async () => {
+    const host = await seedUser()
+    const pizzaEater = await seedUser()
+    const colaDrinker = await seedUser()
+    const { id, items } = await seedRun(host.id)
+    const [pizza, cola, salad] = items
+    await repository.setOwnLines(
+      id,
+      pizzaEater.id,
+      { payment: FoodRunPayment.CASH, lines: lines([pizza.id, 1]) },
+      NOW,
+    )
+    await repository.setOwnLines(
+      id,
+      colaDrinker.id,
+      { payment: FoodRunPayment.CASH, lines: lines([cola.id, 1]) },
+      NOW,
+    )
+    await repository.setPaid(id, pizzaEater.id, true, LATER)
+    await repository.setPaid(id, colaDrinker.id, true, LATER)
+
+    const repriced = await repository.edit(id, {
+      title: 'Pizza night',
+      description: '',
+      deadline: DEADLINE,
+      menu: [
+        { id: pizza.id, name: pizza.name, price: pizza.price + 100 },
+        { id: cola.id, name: 'Cola zero', price: cola.price },
+        salad,
+      ],
+    })
+
+    expect(repriced).toEqual([pizzaEater.id])
+    const participants = await repository.findParticipants(id)
+    expect(
+      participants.find((p) => p.userId === pizzaEater.id)?.paidAt,
+    ).toBeNull()
+    expect(
+      participants.find((p) => p.userId === colaDrinker.id)?.paidAt,
+    ).toEqual(LATER)
+  })
+
   it('edit with a past deadline closes the run early', async () => {
     const host = await seedUser()
     const user = await seedUser()

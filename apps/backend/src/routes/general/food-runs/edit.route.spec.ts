@@ -4,6 +4,8 @@ import FoodRunRepository from '../../../db/repository/FoodRuns'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import FoodRunError from '../../../services/foodRuns/FoodRunError'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import {
   ATTENDEE,
   captureAudits,
@@ -65,12 +67,30 @@ describe('PUT /general/food-runs/:id', () => {
     vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
     const editMock = vi
       .spyOn(FoodRunRepository.prototype, 'edit')
-      .mockResolvedValue()
+      .mockResolvedValue([])
 
     const response = await put()
 
     expect(response.statusCode).toBe(200)
     expect(editMock).toHaveBeenCalledExactlyOnceWith(4, body)
+  })
+
+  it('should tell whoever ordered a repriced dish, but not the actor', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'edit').mockResolvedValue([7, 8])
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue(true)
+
+    const response = await put()
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [7, 8],
+      NotificationKey.FOOD_RUN_REPRICED,
+      { title: 'Pizza' },
+      ATTENDEE.userId,
+    )
   })
 
   it('a non-host without foodRunsManage gets accessDenied on edit', async () => {
@@ -90,7 +110,7 @@ describe('PUT /general/food-runs/:id', () => {
     mockPermission(true)
     const editMock = vi
       .spyOn(FoodRunRepository.prototype, 'edit')
-      .mockResolvedValue()
+      .mockResolvedValue([])
 
     const response = await put(OTHER_ATTENDEE)
 
@@ -101,7 +121,7 @@ describe('PUT /general/food-runs/:id', () => {
   it("audits a manager's edit of someone else's run as staff", async () => {
     vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
     mockPermission(true)
-    vi.spyOn(FoodRunRepository.prototype, 'edit').mockResolvedValue()
+    vi.spyOn(FoodRunRepository.prototype, 'edit').mockResolvedValue([])
     const { audits, prepare } = captureAudits()
 
     await put(OTHER_ATTENDEE, body, prepare)
@@ -111,7 +131,7 @@ describe('PUT /general/food-runs/:id', () => {
 
   it("adds no detail to the host's own edit", async () => {
     vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
-    vi.spyOn(FoodRunRepository.prototype, 'edit').mockResolvedValue()
+    vi.spyOn(FoodRunRepository.prototype, 'edit').mockResolvedValue([])
     const { audits, prepare } = captureAudits()
 
     await put(ATTENDEE, body, prepare)

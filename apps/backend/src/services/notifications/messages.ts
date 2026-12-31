@@ -20,6 +20,7 @@ export enum NotificationKey {
   FOOD_RUN_ARRIVED = 'foodRunArrived',
   FOOD_RUN_CANCELED = 'foodRunCanceled',
   FOOD_RUN_PAY_CASH = 'foodRunPayCash',
+  FOOD_RUN_REPRICED = 'foodRunRepriced',
 }
 
 type Language = 'de' | 'en'
@@ -59,6 +60,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '"{title}" wurde abgesagt. Bezahltes Guthaben ist zurückgebucht.',
     [NotificationKey.FOOD_RUN_PAY_CASH]:
       '"{title}" ist bestellt. Bitte bezahle deinen Anteil bar.',
+    [NotificationKey.FOOD_RUN_REPRICED]:
+      'In "{title}" hat sich der Preis von etwas geändert, das du bestellt hast. Prüfe deinen Anteil.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -90,6 +93,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '"{title}" was canceled. Balance payments have been refunded.',
     [NotificationKey.FOOD_RUN_PAY_CASH]:
       '"{title}" is ordered. Please pay your share in cash.',
+    [NotificationKey.FOOD_RUN_REPRICED]:
+      'The price of something you ordered in "{title}" changed. Check your share.',
   },
 }
 

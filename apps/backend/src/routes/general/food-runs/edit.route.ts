@@ -4,6 +4,7 @@ import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { editFoodRunBodySchema } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
 import { foodRunParamsSchema } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import FoodRunRepository from '../../../db/repository/FoodRuns'
+import { NotificationKey } from '../../../services/notifications/messages'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 import { FOOD_RUNS_MANAGE_PERMISSION } from './helper/canManageFoodRun'
 import loadManagedRun from './helper/loadManagedRun'
@@ -40,11 +41,24 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { id } = request.params
       await loadManagedRun(fastify, request, user, id, 'foodRunsHost')
 
+      let repricedUserIds: number[]
       try {
-        await new FoodRunRepository(fastify.db).edit(id, request.body)
+        repricedUserIds = await new FoodRunRepository(fastify.db).edit(
+          id,
+          request.body,
+        )
       } catch (error) {
-        rethrowFoodRunError(fastify, error, 'foodRunsHost')
+        return rethrowFoodRunError(fastify, error, 'foodRunsHost')
       }
+
+      // Whoever ordered a dish that got a new price owes a different share now, and a cash payment of theirs counts as
+      // unpaid again, so they hear of it; the notifier skips the actor
+      await fastify.notifier.notify(
+        repricedUserIds,
+        NotificationKey.FOOD_RUN_REPRICED,
+        { title: request.body.title },
+        user.userId,
+      )
     },
   )
 }

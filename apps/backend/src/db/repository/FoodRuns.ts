@@ -58,6 +58,30 @@ const hostDisplayName = sql<
   string | null
 >`coalesce(${usersTable.nickname}, ${usersTable.username})`
 
+// The dishes and how many of each, whatever the lines and their notes look like, since only that makes up a share
+const quantitiesOf = (lines: { menuItemId: number; quantity: number }[]) => {
+  const quantities = new Map<number, number>()
+  for (const line of lines) {
+    quantities.set(
+      line.menuItemId,
+      (quantities.get(line.menuItemId) ?? 0) + line.quantity,
+    )
+  }
+  return quantities
+}
+
+const sameQuantities = (
+  a: { menuItemId: number; quantity: number }[],
+  b: { menuItemId: number; quantity: number }[],
+) => {
+  const left = quantitiesOf(a)
+  const right = quantitiesOf(b)
+  return (
+    left.size === right.size &&
+    [...left].every(([itemId, quantity]) => right.get(itemId) === quantity)
+  )
+}
+
 // Rolls an attempt back when a user it has to book for was not among the users it locked
 class UnlockedUsers extends Error {}
 
@@ -270,22 +294,25 @@ class FoodRunRepository {
   }
 
   // Changes an open run. A deadline in the past is allowed and closes the run early. A menu entry with an id keeps that
-  // item, one without is new, and an item left out is removed, unless someone ordered it.
-  async edit(id: number, body: EditFoodRunBody): Promise<void> {
-    await this.db.transaction(
+  // item, one without is new, and an item left out is removed, unless someone ordered it. A new price changes the share
+  // of whoever ordered that dish, so their paid mark goes; resolves those users, for the route to tell them.
+  async edit(id: number, body: EditFoodRunBody): Promise<number[]> {
+    return await this.db.transaction(
       async (transaction) => {
         const run = await this.lockRun(transaction, id)
         if (run.status !== FoodRunStatus.OPEN) {
           throw new FoodRunError(ErrorCodes.foodRunNotOpen)
         }
 
-        const existingIds = (
-          await transaction
-            .select({ id: foodRunMenuItemsTable.id })
-            .from(foodRunMenuItemsTable)
-            .where(eq(foodRunMenuItemsTable.foodRunId, id))
-            .execute()
-        ).map((item) => item.id)
+        const existing = await transaction
+          .select({
+            id: foodRunMenuItemsTable.id,
+            price: foodRunMenuItemsTable.price,
+          })
+          .from(foodRunMenuItemsTable)
+          .where(eq(foodRunMenuItemsTable.foodRunId, id))
+          .execute()
+        const existingIds = existing.map((item) => item.id)
         const keptIds = body.menu.flatMap((item) =>
           item.id === undefined ? [] : [item.id],
         )
@@ -328,6 +355,41 @@ class FoodRunRepository {
               .execute()
           }
         }
+        const repricedIds = body.menu.flatMap((item) =>
+          item.id !== undefined &&
+          existing.some((old) => old.id === item.id && old.price !== item.price)
+            ? [item.id]
+            : [],
+        )
+        let repricedUserIds: number[] = []
+        if (repricedIds.length) {
+          repricedUserIds = uniqueAscending(
+            (
+              await transaction
+                .select({ userId: foodRunLinesTable.userId })
+                .from(foodRunLinesTable)
+                .where(
+                  and(
+                    eq(foodRunLinesTable.foodRunId, id),
+                    inArray(foodRunLinesTable.menuItemId, repricedIds),
+                  ),
+                )
+                .execute()
+            ).map((line) => line.userId),
+          )
+        }
+        if (repricedUserIds.length) {
+          await transaction
+            .update(foodRunParticipantsTable)
+            .set({ paidAt: null })
+            .where(
+              and(
+                eq(foodRunParticipantsTable.foodRunId, id),
+                inArray(foodRunParticipantsTable.userId, repricedUserIds),
+              ),
+            )
+            .execute()
+        }
         const added = body.menu.filter((item) => item.id === undefined)
         if (added.length) {
           await transaction
@@ -341,6 +403,7 @@ class FoodRunRepository {
             )
             .execute()
         }
+        return repricedUserIds
       },
       { isolationLevel: 'read committed' },
     )
@@ -399,10 +462,39 @@ class FoodRunRepository {
             return
           }
 
+          // A cash share marked paid stays paid only while the payment and what the share counts stay the same: a switch
+          // to the balance would otherwise be charged at send on top of the cash, and more dishes would count as paid
+          const previous = await transaction
+            .select({ payment: foodRunParticipantsTable.payment })
+            .from(foodRunParticipantsTable)
+            .where(participant)
+            .execute()
+          const previousLines = await transaction
+            .select({
+              menuItemId: foodRunLinesTable.menuItemId,
+              quantity: foodRunLinesTable.quantity,
+            })
+            .from(foodRunLinesTable)
+            .where(
+              and(
+                eq(foodRunLinesTable.foodRunId, id),
+                eq(foodRunLinesTable.userId, userId),
+              ),
+            )
+            .execute()
+          const isShareKept =
+            previous.length > 0 &&
+            previous[0].payment === body.payment &&
+            sameQuantities(previousLines, body.lines)
+
           await transaction
             .insert(foodRunParticipantsTable)
             .values({ foodRunId: id, userId, payment: body.payment })
-            .onDuplicateKeyUpdate({ set: { payment: body.payment } })
+            .onDuplicateKeyUpdate({
+              set: isShareKept
+                ? { payment: body.payment }
+                : { payment: body.payment, paidAt: null },
+            })
             .execute()
           await transaction
             .delete(foodRunLinesTable)
