@@ -1002,7 +1002,7 @@
         "deleted": "Gelöscht"
       },
       "superUser": "Superuser",
-      "deleteConfirm": "„{name}“ löschen? Sitzplatz, Teamplätze, Gesuche, Stimmen in Abstimmungen, Karte, Beiträge am Schwarzen Brett, Hilfeanfragen und Teilnahmen an Sammelbestellungen gehen mit dem Konto; Bestellungen, Zahlungen und Dienste bleiben ohne Namen. Um die Person nur auszusperren, setze den Status stattdessen auf Gesperrt.",
+      "deleteConfirm": "„{name}“ löschen? Sitzplatz, Teamplätze, Gesuche, Stimmen in Abstimmungen, Karte, Beiträge am Schwarzen Brett, Hilfeanfragen, Teilnahmen an Sammelbestellungen, Chat-Nachrichten und Chat-Blockierungen gehen mit dem Konto; Bestellungen, Zahlungen und Dienste bleiben ohne Namen. Um die Person nur auszusperren, setze den Status stattdessen auf Gesperrt.",
       "rejectConfirm": "Die Registrierung von „{name}“ ablehnen? Das Konto wird gelöscht."
     },
     "permissionGroups": {
@@ -1919,6 +1919,7 @@
             "reminders": "Deine Erinnerungen im Zeitplan",
             "card": "Deine Guthabenkarte",
             "notificationSettings": "Deine Benachrichtigungseinstellungen",
+            "chat": "Deine Chat-Nachrichten, Reaktionen und Blockierungen",
             "orders": "Bestellungen",
             "transactions": "Guthabenbuchungen",
             "dutyShifts": "Dienstschichten",

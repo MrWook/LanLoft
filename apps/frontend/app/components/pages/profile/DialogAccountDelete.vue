@@ -67,6 +67,7 @@ const deletedItems = [
   'reminders',
   'card',
   'notificationSettings',
+  'chat',
 ] as const
 const keptItems = [
   'orders',

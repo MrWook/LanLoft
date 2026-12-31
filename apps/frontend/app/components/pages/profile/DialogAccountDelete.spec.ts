@@ -37,6 +37,20 @@ describe('DialogAccountDelete', () => {
     )
   })
 
+  // The chat messages go with the account (the foreign keys cascade), so the dialog names them among what is deleted.
+  it('should name the chat messages among what is deleted', () => {
+    renderComponent(DialogAccountDelete, { props: { modelValue: true } })
+
+    expect(
+      screen.getByText('pages.profile.account.dialog.items.chat'),
+    ).toBeVisible()
+  })
+
+  it('should name the chat messages in the admin delete text too', () => {
+    expect(en.pages.users.deleteConfirm).toContain('chat messages')
+    expect(de.pages.users.deleteConfirm).toContain('Chat-Nachrichten')
+  })
+
   it('should disable the deletion while the password is empty', async () => {
     renderComponent(DialogAccountDelete, { props: { modelValue: true } })
     const button = screen.getByRole('button', {

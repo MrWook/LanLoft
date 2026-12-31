@@ -7,7 +7,9 @@
     :primary-text="
       conversation ? $t('pages.chat.save') : $t('pages.chat.create')
     "
-    :is-primary-disabled="!name.trim()"
+    :is-primary-disabled="
+      !name.trim() || memberIds.length > CHAT_GROUP_MEMBER_LIMIT
+    "
     :on-save="onSubmit"
     :on-edit="onSubmit"
   >
@@ -26,6 +28,7 @@
       :items="users"
       item-title="nickname"
       item-value="id"
+      :counter="CHAT_GROUP_MEMBER_LIMIT"
       multiple
       chips
       closable-chips
@@ -36,6 +39,7 @@
 
 <script lang="ts" setup>
 import {
+  CHAT_GROUP_MEMBER_LIMIT,
   CHAT_NAME_MAX_LENGTH,
   type ChatConversation,
   type ChatUser,

@@ -8,6 +8,7 @@ message of a chat room.
 
 The chat works without internet: the emoji picker and everything else ship with the app, so a party on a LAN without a
 connection to the outside still chats.
+If the emoji picker shows only a short list of emojis, see [Troubleshooting](./troubleshooting#the-emoji-picker-shows-only-a-short-list).
 
 ## Chat rooms
 
@@ -37,14 +38,16 @@ blocked under **System → Users**.
 
 ## Notifications
 
-A new chat message in a conversation plays a short sound while the tab is open, and the **Chat** entry of the menu
-counts the unread ones (**99+** above 99). An attendee who is mentioned with `@nickname` gets a separate notification.
-While no tab of the app is open the notification arrives as a push, see [Settings](./settings). Every attendee turns
+While the chat is open in a tab, a new chat message in a chat group or a direct message plays a short sound, unless
+the attendee is looking at that conversation. In a chat room only a mention or a reply that pings the attendee does, so
+a busy chat room stays quiet. The **Chat** entry of the menu counts the unread chat messages (**99+** above 99). An
+attendee who is mentioned with `@nickname` gets a separate notification. While no tab of the app is open the notification arrives as a push, see [Settings](./settings). Every attendee turns
 the sound and the **Chat** area off in their profile, and the quiet hours apply.
 
 ## Switching it off
 
-**System → Settings**, tab **Menu**, switches the **Chat** entry off. Meanwhile nobody can write, and no notification goes out.
+**System → Settings**, tab **Menu**, switches the **Chat** entry off. Meanwhile nobody can send, edit or react to chat
+messages or start a conversation, and no notification goes out. Attendees can still delete their own chat messages.
 
 ::: warning After the party
 The [archive](./after-the-party) deletes every chat message, chat group and direct message. The chat rooms stay, empty.

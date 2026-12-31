@@ -1070,7 +1070,7 @@
         "deleted": "Deleted"
       },
       "superUser": "Super user",
-      "deleteConfirm": "Delete “{name}”? Their seat, team memberships, game searches, poll votes, card, board posts, help requests and food run participations go with the account; their orders, payments and duty shifts stay without a name. To only keep them out, set the status to Blocked instead.",
+      "deleteConfirm": "Delete “{name}”? Their seat, team memberships, game searches, poll votes, card, board posts, help requests, food run participations, chat messages and chat blocks go with the account; their orders, payments and duty shifts stay without a name. To only keep them out, set the status to Blocked instead.",
       "rejectConfirm": "Reject the sign-up of “{name}”? The account is deleted."
     },
     "permissionGroups": {
@@ -1919,6 +1919,7 @@
             "reminders": "Your timetable reminders",
             "card": "Your balance card",
             "notificationSettings": "Your notification settings",
+            "chat": "Your chat messages, reactions and blocks",
             "orders": "Orders",
             "transactions": "Balance transactions",
             "dutyShifts": "Duty shifts",

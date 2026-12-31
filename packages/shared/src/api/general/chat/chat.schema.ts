@@ -11,6 +11,8 @@ export const CHAT_PUSH_TEXT_LENGTH = 100
 // A user whose last socket closed stays online this long, so a reload doesn't flicker the presence
 export const CHAT_PRESENCE_GRACE_MS = 30_000
 export const CHAT_NAME_MAX_LENGTH = 64
+// The members one request may name for a chat group, so a single call can't add every attendee
+export const CHAT_GROUP_MEMBER_LIMIT = 50
 // A mention is stored as <@userId> in the body, so a rename of the user changes nothing in old messages
 export const CHAT_MENTION_PATTERN = /<@(\d+)>/g
 
@@ -153,10 +155,15 @@ const chatNameTypebox = Type.String({
   maxLength: CHAT_NAME_MAX_LENGTH,
 })
 
+const chatGroupMemberIdsTypebox = Type.Array(idTypebox, {
+  uniqueItems: true,
+  maxItems: CHAT_GROUP_MEMBER_LIMIT,
+})
+
 export const createChatGroupBody = Type.Object(
   {
     name: chatNameTypebox,
-    memberIds: Type.Array(idTypebox, { uniqueItems: true }),
+    memberIds: chatGroupMemberIdsTypebox,
   },
   { additionalProperties: false },
 )
@@ -165,7 +172,7 @@ export type CreateChatGroupBody = Static<typeof createChatGroupBody>
 export const editChatGroupBody = Type.Object(
   {
     name: Type.Optional(chatNameTypebox),
-    memberIds: Type.Optional(Type.Array(idTypebox, { uniqueItems: true })),
+    memberIds: Type.Optional(chatGroupMemberIdsTypebox),
   },
   { additionalProperties: false },
 )

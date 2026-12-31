@@ -1,4 +1,9 @@
-import { Marked, type TokenizerAndRendererExtension, type Tokens } from 'marked'
+import {
+  Marked,
+  type Token,
+  type TokenizerAndRendererExtension,
+  type Tokens,
+} from 'marked'
 import xss, { getDefaultWhiteList } from 'xss'
 import {
   createHeadingIdCounter,
@@ -57,6 +62,10 @@ const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => htmlEscapes[char])
 
 // the start of an <https://…>, <ftp://…> or <name@example.com> link
+// The generic token of the extensions has a type too, so the type alone doesn't make a token a text token.
+const isTextToken = (token: Token | undefined): token is Tokens.Text =>
+  token?.type === 'text' && 'text' in token
+
 const autoLinkRegex =
   /^<(?:(?:https?|ftp|dict):\/\/|(?:mailto:)?[-.\w]+@[-a-z0-9]+(?:\.[-a-z0-9]+)*\.[a-z]+>)/i
 
@@ -115,12 +124,10 @@ export default function markdownFactory(
         let id = text
         const last = tokens.at(-1)
         const customId = HEADING_CUSTOM_ID_REGEX.exec(text)
-        if (customId && last?.type === 'text') {
+        if (customId && isTextToken(last)) {
           id = customId[1]
-          // the generic token of the extensions has a type too, so the check alone doesn't narrow to a text token
-          const textToken = last as Tokens.Text
-          textToken.text = textToken.text.replace(HEADING_CUSTOM_ID_REGEX, '')
-          textToken.raw = textToken.text
+          last.text = last.text.replace(HEADING_CUSTOM_ID_REGEX, '')
+          last.raw = last.text
         }
         const content = this.parser.parseInline(tokens)
         return `<h${depth} id="${uniqueHeadingId(id)}">${content}</h${depth}>\n`

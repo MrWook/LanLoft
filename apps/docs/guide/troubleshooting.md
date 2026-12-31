@@ -70,3 +70,10 @@ the kiosk browser.
 
 LanLoft hasn't reached the server yet, or a poll agent token is set but no agent reports. See
 [Game servers](./game-servers).
+
+## The emoji picker shows only a short list
+
+The chat's emoji picker stores its emojis in the browser and checks for a new version by the `ETag` header of its data
+file. Over plain `http` without that header the browser can't do the check, and the chat shows a short list of common
+emojis instead. The proxy of `docker-compose.yml` passes the header on; a proxy of your own in front of LanLoft has to
+keep it, or serve LanLoft over HTTPS.
