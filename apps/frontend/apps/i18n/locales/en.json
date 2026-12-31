@@ -812,6 +812,46 @@
           "success": "Seat cleared."
         }
       }
+    },
+    "seatingAdmin": {
+      "header": "Seating plans",
+      "active": "Active",
+      "activate": "Activate",
+      "clearAll": "Clear every seat",
+      "table": {
+        "name": "Name",
+        "size": "Hall",
+        "seatCount": "Seats",
+        "isActive": "Status",
+        "actions": "Actions"
+      },
+      "dialog": {
+        "depth": "Depth of the hall",
+        "header": "Add seating plan",
+        "name": "Name",
+        "required": "This field is required.",
+        "sizeDecimals": "In meters with at most one decimal, e.g. 19.6.",
+        "sizeRange": "The value must be between {min} and {max} m.",
+        "width": "Width of the hall"
+      },
+      "activateDialog": {
+        "header": "Activate seating plan",
+        "text": "“{name}” becomes the seating plan everyone sees. Every seat will be cleared.",
+        "confirm": "Activate"
+      },
+      "clearDialog": {
+        "header": "Clear every seat",
+        "text": "Every attendee loses their seat on the active plan.",
+        "confirm": "Clear"
+      },
+      "messages": {
+        "activate": {
+          "success": "The seating plan is active, every seat is free."
+        },
+        "clear": {
+          "success": "Every seat is free."
+        }
+      }
     }
   },
   "feedback": {

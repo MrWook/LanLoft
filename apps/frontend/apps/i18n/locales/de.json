@@ -879,6 +879,46 @@
           "success": "Platz freigegeben."
         }
       }
+    },
+    "seatingAdmin": {
+      "header": "Sitzpläne",
+      "active": "Aktiv",
+      "activate": "Aktivieren",
+      "clearAll": "Alle Plätze freigeben",
+      "table": {
+        "name": "Name",
+        "size": "Halle",
+        "seatCount": "Plätze",
+        "isActive": "Status",
+        "actions": "Aktionen"
+      },
+      "dialog": {
+        "depth": "Tiefe der Halle",
+        "header": "Sitzplan hinzufügen",
+        "name": "Name",
+        "required": "Das ist ein Pflichtfeld.",
+        "sizeDecimals": "In Metern mit höchstens einer Nachkommastelle, z. B. 19,6.",
+        "sizeRange": "Der Wert muss zwischen {min} und {max} m liegen.",
+        "width": "Breite der Halle"
+      },
+      "activateDialog": {
+        "header": "Sitzplan aktivieren",
+        "text": "„{name}“ wird der Sitzplan, den alle sehen. Alle Plätze werden freigegeben.",
+        "confirm": "Aktivieren"
+      },
+      "clearDialog": {
+        "header": "Alle Plätze freigeben",
+        "text": "Alle Teilnehmer verlieren ihren Platz im aktiven Sitzplan.",
+        "confirm": "Freigeben"
+      },
+      "messages": {
+        "activate": {
+          "success": "Der Sitzplan ist aktiv, alle Plätze sind frei."
+        },
+        "clear": {
+          "success": "Alle Plätze sind frei."
+        }
+      }
     }
   },
   "feedback": {
