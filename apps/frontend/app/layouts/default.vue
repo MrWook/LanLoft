@@ -41,6 +41,7 @@ import ButtonToTop from '~/components/common/buttons/ButtonToTop.vue'
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
+import usePresenceActivity from '~/composables/usePresenceActivity'
 import reloadWhenServerIsBack from '~/utils/reloadWhenServerIsBack'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
@@ -52,6 +53,8 @@ const { settings } = useSettings()
 const { userMenu } = usePermissions()
 
 const { user, logout } = useUser()
+// Tells the server whether a tab is in use, for the dot beside every attendee.
+usePresenceActivity()
 const showLogoutBtn = computed(() => {
   return user.value.isLoggedIn
 })

@@ -22,7 +22,7 @@
           :data-testid="`chat-new-user-${candidate.id}`"
           @click="onPick(candidate.id)"
         >
-          <ChatOnlineDot v-if="onlineIds.has(candidate.id)" />
+          <PresenceDot :user-id="candidate.id" />
           {{ candidate.nickname }}
         </button>
       </li>
@@ -36,13 +36,12 @@
 <script lang="ts" setup>
 import type { ChatUser } from '@repo/shared/src/api/general/chat/chat.schema'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
-import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
+import PresenceDot from '~/components/PresenceDot.vue'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 
 interface Props {
   modelValue: boolean
   users: readonly ChatUser[]
-  onlineIds: ReadonlySet<number>
 }
 
 const props = defineProps<Props>()

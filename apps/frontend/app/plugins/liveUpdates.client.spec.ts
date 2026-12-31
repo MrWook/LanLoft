@@ -12,6 +12,7 @@ describe('liveUpdates plugin', () => {
       onChat: vi.fn(),
       onReconnect: vi.fn(),
       reconnect: vi.fn(),
+      sendPresence: vi.fn(),
     }
     vi.mocked(createLiveUpdates).mockReturnValue(connection)
 

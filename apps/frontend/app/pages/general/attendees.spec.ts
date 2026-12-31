@@ -9,11 +9,14 @@ import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listA
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useAttendees from '~/composables/pages/general/useAttendees'
+import usePresence from '~/composables/usePresence'
 import Attendees from './attendees.vue'
 
 vi.mock('~/composables/pages/general/useAttendees', () => ({
   default: vi.fn(),
 }))
+
+vi.mock('~/composables/usePresence')
 
 const entry = (id: number, displayName: string): AttendeeEntry => ({
   id,
@@ -57,6 +60,10 @@ const mockAttendees = (list: AttendeeEntry[]) => {
 describe('attendees page', () => {
   beforeEach(() => {
     vi.mocked(useAttendees).mockReset()
+    vi.mocked(usePresence).mockReturnValue({
+      presenceOf: () => undefined,
+      onlineIds: computed(() => new Set<number>()),
+    })
   })
 
   it('should set the page title', async () => {
@@ -65,6 +72,25 @@ describe('attendees page', () => {
     await renderAsyncComponent(Attendees)
 
     expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.attendees' })
+  })
+
+  it('should show the dot of the presence of every attendee', async () => {
+    mockAttendees([entry(1, 'anna'), entry(2, 'bernd')])
+    vi.mocked(usePresence).mockReturnValue({
+      presenceOf: (userId) => ({
+        userId,
+        state: userId === 1 ? 'online' : 'away',
+        doNotDisturb: false,
+      }),
+      onlineIds: computed(() => new Set<number>()),
+    })
+
+    await renderAsyncComponent(Attendees)
+
+    const dots = screen.getAllByTestId('presence-dot')
+    expect(dots).toHaveLength(2)
+    expect(dots[0]).toHaveClass('presence-dot--online')
+    expect(dots[1]).toHaveClass('presence-dot--away')
   })
 
   it('should show a card per attendee', async () => {

@@ -2807,6 +2807,16 @@
         "title": "Title",
         "text": "Answer"
       }
+    },
+    "doNotDisturb": {
+      "label": "Do not disturb",
+      "active": "Do not disturb is on",
+      "oneHour": "For 1 hour",
+      "untilTomorrow": "Until tomorrow 10:00",
+      "untilOff": "Until I switch it off",
+      "off": "Off",
+      "hint": "Holds back the push messages and sounds of your notifications, like the quiet hours. Your dot shows a minus meanwhile.",
+      "success": "Do not disturb saved."
     }
   },
   "feedback": {
@@ -3185,5 +3195,12 @@
     "minutes": "{minutes} min",
     "hours": "{hours} h",
     "hoursMinutes": "{hours} h {minutes} min"
+  },
+  "presence": {
+    "online": "Online",
+    "away": "Away",
+    "playing": "Playing",
+    "offline": "Offline",
+    "doNotDisturb": "Do not disturb"
   }
 }

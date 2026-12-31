@@ -110,6 +110,22 @@
       <VCol v-show="activeTab === 'account'" cols="12">
         <AccountCard />
       </VCol>
+      <VCol
+        v-if="checkPermissionByRouteName('doNotDisturb')"
+        v-show="activeTab === 'notifications'"
+        cols="12"
+      >
+        <LayoutWidget
+          :title="$t('pages.doNotDisturb.label')"
+          :enable-header="true"
+          :enable-content="true"
+        >
+          <template #widget-content>
+            <p class="mb-3">{{ $t('pages.doNotDisturb.hint') }}</p>
+            <DoNotDisturbMenu />
+          </template>
+        </LayoutWidget>
+      </VCol>
       <VCol v-show="activeTab === 'notifications'" cols="12">
         <NotificationCard />
       </VCol>
@@ -128,6 +144,7 @@
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
+import DoNotDisturbMenu from '~/components/layout/DoNotDisturbMenu.vue'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import useFormRules from '~/composables/utils/useFormRules'

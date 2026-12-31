@@ -18,7 +18,6 @@
         <ChatSidebar
           :conversations="conversations"
           :open-id="openId"
-          :online-ids="onlineIds"
           :nickname-of="nicknameOf"
           :can-write="canWrite"
           @select="selectConversation"
@@ -42,7 +41,10 @@
               size="small"
               class="chat-conversation-icon"
             />
-            <ChatOnlineDot v-else-if="isPartnerOnline" />
+            <PresenceDot
+              v-else-if="openPartnerId !== null"
+              :user-id="openPartnerId"
+            />
             <div class="chat-conversation-heading">
               <h2 class="chat-conversation-title">{{ openName }}</h2>
               <p
@@ -120,7 +122,6 @@
           <ChatComposer
             v-if="canSendHere"
             :candidates="mentionCandidates"
-            :online-ids="onlineIds"
             :reply-to="replyTo"
             :conversation-id="openConversation.id"
             :on-send="onSend"
@@ -143,7 +144,6 @@
     <ChatNewConversationDialog
       v-model="isDirectDialogOpen"
       :users="users"
-      :online-ids="onlineIds"
       @pick="openDirectAndSelect"
     />
     <ChatGroupDialog
@@ -193,7 +193,7 @@ import ChatGroupDialog from '~/components/pages/general/chat/ChatGroupDialog.vue
 import ChatMessageList from '~/components/pages/general/chat/ChatMessageList.vue'
 import ChatNewConversationDialog from '~/components/pages/general/chat/ChatNewConversationDialog.vue'
 import ChatPinBar from '~/components/pages/general/chat/ChatPinBar.vue'
-import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
+import PresenceDot from '~/components/PresenceDot.vue'
 import ChatSidebar from '~/components/pages/general/chat/ChatSidebar.vue'
 import useChat from '~/composables/pages/general/useChat'
 import usePermissions from '~/composables/usePermissions'
@@ -341,6 +341,13 @@ const openName = computed(() => {
     return partner ?? $i18n.t('pages.chat.unknownUser')
   }
   return conversation.name ?? ''
+})
+
+const openPartnerId = computed(() => {
+  const conversation = openConversation.value
+  return conversation?.kind === ChatConversationKind.DIRECT
+    ? conversation.partnerId
+    : null
 })
 
 const isPartnerOnline = computed(() => {

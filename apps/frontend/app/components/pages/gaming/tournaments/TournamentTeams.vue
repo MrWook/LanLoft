@@ -164,6 +164,11 @@
                   size="small"
                 />
                 <span class="team-card__member-name">{{ member.name }}</span>
+                <!-- a guest has no account, so no presence -->
+                <PresenceDot
+                  v-if="member.userId !== null"
+                  :user-id="member.userId"
+                />
                 <VChip
                   v-if="member.isCaptain"
                   :prepend-icon="mdiCrown"
@@ -285,6 +290,7 @@ import {
   mdiPencil,
   mdiPlus,
 } from '@mdi/js'
+import PresenceDot from '~/components/PresenceDot.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import { teamStatusColors } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import { sortTeamsBySeed } from '~/components/pages/gaming/tournaments/tournamentTeamOrder'

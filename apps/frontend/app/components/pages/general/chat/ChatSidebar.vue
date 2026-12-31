@@ -39,7 +39,10 @@
             :data-testid="`chat-conversation-${conversation.id}`"
             @click="emit('select', conversation.id)"
           >
-            <ChatOnlineDot v-if="isPartnerOnline(conversation)" />
+            <PresenceDot
+              v-if="conversation.partnerId !== null"
+              :user-id="conversation.partnerId"
+            />
             <VIcon
               v-else-if="featureIconOf(conversation)"
               :icon="featureIconOf(conversation)"
@@ -113,12 +116,11 @@ import {
   type ChatConversation,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatSearch from '~/components/pages/general/chat/ChatSearch.vue'
-import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
+import PresenceDot from '~/components/PresenceDot.vue'
 
 interface Props {
   conversations: readonly ChatConversation[]
   openId: number | null
-  onlineIds: ReadonlySet<number>
   nicknameOf: (userId: number) => string | undefined
   canWrite: boolean
 }
@@ -200,11 +202,6 @@ const featureIconOf = (conversation: ChatConversation) => {
       return undefined
   }
 }
-
-const isPartnerOnline = (conversation: ChatConversation) =>
-  conversation.kind === ChatConversationKind.DIRECT &&
-  conversation.partnerId !== null &&
-  props.onlineIds.has(conversation.partnerId)
 
 // The backend counts one past the cap, so the cap and above reads as "more than 99"
 const unreadText = (count: number) =>

@@ -9,7 +9,6 @@ import {
   type ChatMessagesPayload,
   type ChatMessagesQuery,
   type ChatPin,
-  type ChatPresencePayload,
   type ChatUser,
   type ChatUsersPayload,
   type SendChatMessageBody,
@@ -24,6 +23,7 @@ import {
 import useChatPing from '~/composables/utils/useChatPing'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
+import usePresence from '~/composables/usePresence'
 import useUser from '~/composables/useUser'
 
 const apiBasePath = '/general/chat'
@@ -71,7 +71,8 @@ export default function useChat() {
   const hasOlder = ref(false)
   // true while the loaded messages end before the newest one of the conversation, as after a jump to an old message
   const hasNewer = ref(false)
-  const onlineIds = ref<ReadonlySet<number>>(new Set())
+  // the dots and this set come from the presence list, which follows its own events
+  const { onlineIds } = usePresence()
   const users = ref<ChatUser[]>([])
   const viewer = ref<ChatUser | null>(null)
   const blockedIds = ref<ReadonlySet<number>>(new Set())
@@ -107,21 +108,6 @@ export default function useChat() {
       pins.value = []
       hasOlder.value = false
       hasNewer.value = false
-    }
-  }
-
-  const loadPresence = async () => {
-    const payload = await useApiCall<ChatPresencePayload>(
-      `${apiBasePath}/presence`,
-      {},
-    )
-    if (payload) {
-      // Until the dot shows the four states, every state but offline counts as online
-      onlineIds.value = new Set(
-        payload.presences
-          .filter((presence) => presence.state !== 'offline')
-          .map((presence) => presence.userId),
-      )
     }
   }
 
@@ -804,16 +790,9 @@ export default function useChat() {
       case 'party.archived':
         await handleArchived()
         break
-      case 'presence.changed': {
-        const online = new Set(onlineIds.value)
-        if (event.state !== 'offline') {
-          online.add(event.userId)
-        } else {
-          online.delete(event.userId)
-        }
-        onlineIds.value = online
+      case 'presence.changed':
+        // usePresence keeps the list, the chat only reads it
         break
-      }
       default: {
         const unhandled: never = event
         throw new Error(`Unhandled chat event ${JSON.stringify(unhandled)}`)
@@ -824,7 +803,6 @@ export default function useChat() {
   const reload = async () => {
     await Promise.all([
       loadConversations(),
-      loadPresence(),
       loadUsers(),
       loadBlocks(),
       loadPreferences(),
@@ -846,7 +824,6 @@ export default function useChat() {
         // the badge counts with them once the page is closed
         Promise.all([
           loadConversations(),
-          loadPresence(),
           loadBlocks(),
           loadPreferences(),
           catchUp(),

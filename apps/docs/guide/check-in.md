@@ -26,7 +26,8 @@ While you are at it, give the attendee a seat: open the [seating plan](./seating
 ## The attendees page
 
 **Info → Attendees** lists everyone with their seat and the game they play. Attendees search it by name, clan tag,
-handle, seat or game. There is nothing to set up.
+handle, seat or game. A dot beside each name shows who is around: green online, yellow away, blue playing, red offline
+(see [Who is around](./chat#who-is-around)). There is nothing to set up.
 
 ![The attendees page](../../e2e/visual/__screenshots__/darwin/pages/attendees.png)
 

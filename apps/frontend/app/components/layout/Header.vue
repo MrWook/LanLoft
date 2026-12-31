@@ -52,6 +52,8 @@
       </VIcon>
     </ClientOnly>
     <AnnouncementSoundButton />
+    <!-- only for the holders of the right, the button leaves itself out otherwise -->
+    <DoNotDisturbMenu />
     <DialogFeedback />
     <!-- an admin's way into the view of a permission group -->
     <LayoutHeaderViewAs />
@@ -121,6 +123,7 @@
 import { mdiAccount, mdiCloudOffOutline, mdiLogout } from '@mdi/js'
 import { useTimeoutFn } from '@vueuse/core'
 import { format } from 'date-fns'
+import DoNotDisturbMenu from '~/components/layout/DoNotDisturbMenu.vue'
 import AnnouncementSoundButton from '~/components/layout/AnnouncementSoundButton.vue'
 import DialogFeedback from '~/components/dialogs/DialogFeedback.vue'
 import DialogLogin from '~/components/dialogs/DialogLogin.vue'

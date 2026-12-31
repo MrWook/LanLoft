@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import { DO_NOT_DISTURB_FOREVER } from '@repo/shared/src/api/profile/doNotDisturb.schema'
 import { MeStatus } from '@repo/shared/src/api/authenticate/meTypes'
 import Profile from './profile.vue'
 
@@ -377,5 +378,87 @@ describe('profile page', () => {
     renderComponent(Profile)
 
     expect(screen.queryByTestId('profile-game-follows')).not.toBeInTheDocument()
+  })
+
+  describe('do not disturb', () => {
+    const choose = async (testId: string) => {
+      await userEvent.click(screen.getByTestId('do-not-disturb-menu'))
+      await userEvent.click(await screen.findByTestId(testId))
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 11, 26, 15, 30))
+      useRoute().query.tab = 'notifications'
+      grantPermissions('doNotDisturb')
+      vi.mocked(useApiCall).mockResolvedValue(true)
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('should set do not disturb until tomorrow 10:00', async () => {
+      renderComponent(Profile)
+
+      await choose('do-not-disturb-tomorrow')
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/profile/do-not-disturb',
+        {
+          method: 'put',
+          body: { until: new Date(2026, 11, 27, 10, 0).toISOString() },
+        },
+        'pages.doNotDisturb',
+      )
+    })
+
+    it('should set do not disturb for 1 hour', async () => {
+      renderComponent(Profile)
+
+      await choose('do-not-disturb-one-hour')
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/profile/do-not-disturb',
+        {
+          method: 'put',
+          body: { until: new Date(2026, 11, 26, 16, 30).toISOString() },
+        },
+        'pages.doNotDisturb',
+      )
+    })
+
+    it('should set do not disturb until it is switched off', async () => {
+      renderComponent(Profile)
+
+      await choose('do-not-disturb-forever')
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/profile/do-not-disturb',
+        { method: 'put', body: { until: DO_NOT_DISTURB_FOREVER } },
+        'pages.doNotDisturb',
+      )
+    })
+
+    it('should switch do not disturb off', async () => {
+      renderComponent(Profile)
+
+      await choose('do-not-disturb-off')
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/profile/do-not-disturb',
+        { method: 'put', body: { until: null } },
+        'pages.doNotDisturb',
+      )
+    })
+
+    it('should leave out the menu without doNotDisturb', () => {
+      grantPermissions()
+      renderComponent(Profile)
+
+      expect(
+        screen.queryByTestId('do-not-disturb-menu'),
+      ).not.toBeInTheDocument()
+    })
   })
 })

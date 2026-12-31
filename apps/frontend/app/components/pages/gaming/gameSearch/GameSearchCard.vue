@@ -86,6 +86,7 @@
           >
             {{ player.displayName }}
           </span>
+          <PresenceDot :user-id="player.id" />
           <VChip
             v-if="player.id === user.userId"
             color="primary"
@@ -132,6 +133,7 @@ import {
   mdiCrownOutline,
   mdiServerNetwork,
 } from '@mdi/js'
+import PresenceDot from '~/components/PresenceDot.vue'
 import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import useTimeZone from '~/composables/useTimeZone'

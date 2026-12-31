@@ -108,6 +108,25 @@ unread chat messages (**10+** above 10), and so does the icon of the browser tab
 attendee who is mentioned with `@nickname` gets a separate notification. While no tab of the app is open the notification arrives as a push, see [Settings](./settings). Every attendee turns
 the sound and the **Chat** area off in their profile, and the quiet hours apply.
 
+## Who is around
+
+A small dot beside a name tells whether the attendee is around. It shows on the attendees page, the seating plan, the
+chat, the game searches and the tournament teams, and everyone who may read the chat sees it. The status is public like
+the seat: blocks don't hide it and it can't be switched off.
+
+- **Green, online:** a tab of the app is open and was used in the last 5 minutes.
+- **Yellow, away:** the app is open, but every tab is in the background or unused for 5 minutes, or the device went to
+  sleep.
+- **Blue, playing:** ETI reports a game of theirs and no tab is in use, so a player whose browser sleeps is still shown
+  as being in the hall.
+- **Red, offline:** no tab is open (for 30 seconds already) and no game is running.
+
+Hovering the dot, or a screen reader, says the status in words. A **do not disturb** attendee carries a small minus on
+the dot. They set it from the minus button in the top bar or under **Profile → Notifications**: **for 1 hour**, **until
+tomorrow 10:00** (in the time of their browser), **until I switch it off**, or **off**. While it holds, their
+notifications are treated like the quiet hours: stored and shown, but without a push or a sound. Only the groups that
+hold the `doNotDisturb` right see the menu, which the `user` group does out of the box.
+
 ## Switching it off
 
 **System → Settings**, tab **Menu**, switches the **Chat** entry off. Meanwhile nobody can send, edit, react to or pin chat

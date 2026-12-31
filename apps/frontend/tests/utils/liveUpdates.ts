@@ -12,6 +12,7 @@ interface FakeLiveUpdates extends LiveUpdates {
   publishChat: (event: ChatEvent) => void
   publishReconnect: () => void
   reconnect: Mock<() => void>
+  sendPresence: Mock<LiveUpdates['sendPresence']>
 }
 
 export const createFakeLiveUpdates = (): FakeLiveUpdates => {
@@ -43,6 +44,7 @@ export const createFakeLiveUpdates = (): FakeLiveUpdates => {
       }
     },
     reconnect: vi.fn(),
+    sendPresence: vi.fn(),
     publishChat(event) {
       chatListeners.forEach((listener) => {
         listener(event)
@@ -94,4 +96,9 @@ export const publishLiveUpdatesReconnect = () => {
 // The socket the fake stands for, to see that a login or a logout renewed it
 export const getReconnectSpy = () => {
   return getFake().reconnect
+}
+
+// What the page told the backend about its activity
+export const getSendPresenceSpy = () => {
+  return getFake().sendPresence
 }

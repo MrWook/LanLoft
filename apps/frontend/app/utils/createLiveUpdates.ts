@@ -1,6 +1,7 @@
 import { computed, type Ref } from 'vue'
 import { useIntervalFn, useTimeoutFn, useWebSocket } from '@vueuse/core'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
+import type { PresenceClientMessage } from '@repo/shared/src/api/general/chat/chat.schema'
 import {
   LIVE_UPDATES_PING,
   LIVE_UPDATES_PONG,
@@ -19,6 +20,8 @@ export interface LiveUpdates {
   onChat: (listener: (event: ChatEvent) => void) => () => void
   // called on every open after the first, since the chat missed events while the socket was down
   onReconnect: (listener: Listener) => () => void
+  // tells the backend whether a tab of the user is in use; a closed socket sends nothing, as it starts as active again
+  sendPresence: (state: PresenceClientMessage['state']) => void
   // Closes the socket and opens a new one, so it carries the cookie of the session that just began or ended
   reconnect: () => void
 }
@@ -122,7 +125,7 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
     })
   }
 
-  const { status, open } = useWebSocket(getUrl(apiUrl), {
+  const { status, open, send } = useWebSocket(getUrl(apiUrl), {
     autoReconnect: { delay: reconnectDelay },
     heartbeat: {
       message: LIVE_UPDATES_PING,
@@ -182,6 +185,10 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
       return () => {
         reconnectListeners.delete(listener)
       }
+    },
+    sendPresence(state) {
+      const message: PresenceClientMessage = { type: 'presence', state }
+      send(JSON.stringify(message))
     },
     // open() closes the current socket first and starts the backoff over
     reconnect: open,

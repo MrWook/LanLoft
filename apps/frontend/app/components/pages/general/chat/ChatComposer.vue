@@ -55,7 +55,7 @@
               @mousedown.prevent
               @click="pick(candidate)"
             >
-              <ChatOnlineDot v-if="onlineIds.has(candidate.id)" />
+              <PresenceDot :user-id="candidate.id" />
               {{ candidate.nickname }}
             </button>
           </li>
@@ -150,7 +150,7 @@ import {
   type ChatUser,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatEmojiPicker from '~/components/pages/general/chat/ChatEmojiPicker.vue'
-import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
+import PresenceDot from '~/components/PresenceDot.vue'
 
 const MAX_SUGGESTIONS = 6
 // The counter shows only this close to the limit, as a full field is rare and the number is noise until then
@@ -170,7 +170,6 @@ const FORMATS = [
 interface Props {
   // the people a mention can name: everyone for a chat room, the members of a chat group or direct message
   candidates: readonly ChatUser[]
-  onlineIds: ReadonlySet<number>
   replyTo: ChatMessage | null
   // the open conversation, whose draft the field shows
   conversationId: number

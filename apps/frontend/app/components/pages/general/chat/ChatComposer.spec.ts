@@ -43,7 +43,6 @@ const renderComposer = (
   renderComponent(ChatComposer, {
     props: {
       candidates,
-      onlineIds: new Set<number>(),
       replyTo,
       conversationId,
       onSend,

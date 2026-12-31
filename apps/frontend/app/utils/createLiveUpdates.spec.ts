@@ -304,6 +304,17 @@ describe('createLiveUpdates', () => {
     }
   })
 
+  it('should tell the backend whether a tab is in use', () => {
+    const liveUpdates = create()
+    latestSocket().open()
+
+    liveUpdates.sendPresence('idle')
+
+    expect(latestSocket().send).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify({ type: 'presence', state: 'idle' }),
+    )
+  })
+
   it('should send a ping every 30 seconds while connected', async () => {
     create()
     latestSocket().open()
