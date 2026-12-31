@@ -20,7 +20,9 @@ describe('useAnnouncements', () => {
     vi.mocked(useApiCall).mockResolvedValue(payload)
 
     expect(await useAnnouncements().apiList()).toEqual(payload)
-    expect(useApiCall).toHaveBeenCalledWith('/general/announcements', {})
+    expect(useApiCall).toHaveBeenCalledWith('/general/announcements', {
+      query: {},
+    })
   })
 
   it('should list nothing when the request failed', async () => {

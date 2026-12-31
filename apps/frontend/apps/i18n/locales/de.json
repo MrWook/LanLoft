@@ -608,6 +608,7 @@
       "selfRegistrationApprovalHint": "Ein registriertes Konto kann sich erst anmelden, wenn ein Admin es unter Benutzer auf aktiv gestellt hat.",
       "screenPanels": "Panels des Bildschirms",
       "screenPanelsHint": "Die Panels des Großbildschirms unter /screen, in der Reihenfolge der Auswahl. Ein Panel ohne Inhalt wird übersprungen.",
+      "screenPanelsRequired": "Bitte mindestens ein Panel auswählen.",
       "screenInterval": "Sekunden je Panel",
       "screenIntervalHint": "Wie lange ein Panel zu sehen ist (5 bis 300).",
       "screenIntervalRange": "Bitte eine ganze Zahl von 5 bis 300 angeben.",
@@ -1347,7 +1348,8 @@
       "server": "Server: {address}",
       "dutyNow": "Dienst",
       "dutyNext": "Als Nächstes im Dienst",
-      "dutyOpen": "Noch offen"
+      "dutyOpen": "Noch offen",
+      "more": "+{n} weitere"
     },
     "board": {
       "header": "Schwarzes Brett",

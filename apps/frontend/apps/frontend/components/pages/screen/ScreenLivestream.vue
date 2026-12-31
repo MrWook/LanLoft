@@ -1,7 +1,12 @@
 <template>
   <div class="screen-livestream" data-testid="screen-livestream">
     <!-- browsers only start a video on their own while it is muted -->
-    <LivestreamPlayer :url="url" autoplay :max-width="maxWidth" />
+    <LivestreamPlayer
+      :url="url"
+      autoplay
+      :max-width="maxWidth"
+      @offline="emit('offline')"
+    />
   </div>
 </template>
 
@@ -13,6 +18,7 @@ interface Props {
 }
 
 defineProps<Props>()
+const emit = defineEmits<{ offline: [] }>()
 
 // as wide as the screen, but never higher than it
 const maxWidth = 'calc(100dvh * 16 / 9)'

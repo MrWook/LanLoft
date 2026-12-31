@@ -10,8 +10,14 @@
         class="screen-announcement__time arena-numerals"
         data-testid="screen-announcement-time"
       >
+        <!-- the day as well for an older one, so the hall does not take it for news of today -->
+        <template v-if="!isToday">
+          {{ $d(new Date(announcement.createdAt), 'weekDayShort') }}
+        </template>
         {{
-          format(new Date(announcement.createdAt), 'HH:mm', { in: inTimeZone })
+          format(new Date(announcement.createdAt), 'HH:mm', {
+            in: inTimeZone,
+          })
         }}
       </span>
     </h2>
@@ -20,17 +26,25 @@
 </template>
 
 <script lang="ts" setup>
-import { format } from 'date-fns'
+import { format, isSameDay } from 'date-fns'
 import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {
   announcement: AnnouncementEntry | null
+  now: Date
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const { inTimeZone } = useTimeZone()
+const isToday = computed(
+  () =>
+    props.announcement !== null &&
+    isSameDay(new Date(props.announcement.createdAt), props.now, {
+      in: inTimeZone.value,
+    }),
+)
 </script>
 
 <style lang="scss" scoped>

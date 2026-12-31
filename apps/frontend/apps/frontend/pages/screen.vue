@@ -14,6 +14,7 @@
         <ScreenAnnouncement
           v-else-if="current === 'announcement'"
           :announcement="announcement"
+          :now="now"
         />
         <ScreenTournaments
           v-else-if="current === 'tournaments'"
@@ -28,6 +29,7 @@
         <ScreenLivestream
           v-else-if="current === 'livestream'"
           :url="settings.config.livestreamUrl"
+          @offline="onLivestreamOffline"
         />
       </div>
     </v-fade-transition>
@@ -40,6 +42,7 @@
 </template>
 
 <script lang="ts" setup>
+import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ScreenAnnouncement from '~/components/pages/screen/ScreenAnnouncement.vue'
 import ScreenClock from '~/components/pages/screen/ScreenClock.vue'
@@ -77,8 +80,10 @@ useHead({
 const timetableLoading = useAsyncData('screen-timetable', () =>
   useTimetable().apiList(),
 )
+// an admin may be logged in on the kiosk, the hall must not see what is meant for them, and the newest public ones must
+// not be crowded out of the list by personal ones
 const announcementsLoading = useAsyncData('screen-announcements', () =>
-  useAnnouncements().apiList(),
+  useAnnouncements().apiList({ publicOnly: true }),
 )
 const tournamentsLoading = useAsyncData('screen-tournaments', () =>
   useTournaments().apiCurrent(),
@@ -114,6 +119,9 @@ const now = useNow({
 
 // The server works out which shift runs and which is next when the route is called, so no DUTY push arrives when one
 // ends. The clock therefore refetches once the end of a running shift or the start of the next one has passed.
+// It does so once per change: should the answer still name the same time (the server's clock a little behind, or a
+// failed request), it tries again after a while rather than on every tick.
+const dutyRetryDelay = 60_000
 const dutyChangeAt = computed(() => {
   const times = [
     ...(duty.value?.running ?? []).map((shift) => shift.end),
@@ -121,10 +129,22 @@ const dutyChangeAt = computed(() => {
   ].map((time) => new Date(time).getTime())
   return times.length ? Math.min(...times) : null
 })
+let dutyRefreshedFor: number | null = null
+let dutyRefreshedAt = 0
 watch(now, (current) => {
-  if (dutyChangeAt.value !== null && current.getTime() >= dutyChangeAt.value) {
-    void dutyNow.refresh()
+  const changeAt = dutyChangeAt.value
+  if (changeAt === null || current.getTime() < changeAt) {
+    return
   }
+  if (
+    changeAt === dutyRefreshedFor &&
+    current.getTime() - dutyRefreshedAt < dutyRetryDelay
+  ) {
+    return
+  }
+  dutyRefreshedFor = changeAt
+  dutyRefreshedAt = current.getTime()
+  void dutyNow.refresh()
 })
 
 const sortedEntries = computed(() =>
@@ -132,12 +152,12 @@ const sortedEntries = computed(() =>
     (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
   ),
 )
-const running = computed(
-  () =>
-    sortedEntries.value.find(
-      (entry) =>
-        new Date(entry.start) <= now.value && now.value <= new Date(entry.end),
-    ) ?? null,
+// several entries may run side by side, e.g. two tournaments
+const running = computed(() =>
+  sortedEntries.value.filter(
+    (entry) =>
+      new Date(entry.start) <= now.value && now.value <= new Date(entry.end),
+  ),
 )
 const next = computed(
   () =>
@@ -145,20 +165,45 @@ const next = computed(
     null,
 )
 
-// an admin may be logged in on the kiosk, the hall must not see what is meant for them
+// the newest first, and only public ones were asked for
 const announcement = computed(
-  () =>
-    announcementList.value?.announcements.find((entry) => !entry.personal) ??
-    null,
+  () => announcementList.value?.announcements[0] ?? null,
 )
 const dutyRunning = computed(() => duty.value?.running ?? [])
 const dutyNext = computed(() => duty.value?.next ?? null)
-const liveMatches = computed(() => currentTournaments.value?.liveMatches ?? [])
+// The home page lists the reported and disputed matches as well, with their status. The hall needs only what is being
+// played, so the screen keeps the ready matches whose teams are known.
+const liveMatches = computed(() =>
+  (currentTournaments.value?.liveMatches ?? []).filter(
+    (match) =>
+      match.status === TournamentMatchStatus.READY && match.teams.length > 0,
+  ),
+)
+
+// An offline stream leaves the rotation for a while instead of showing its message to the hall. Once the time is up it
+// is shown again, which mounts a new player that tries the stream again.
+const livestreamRetryDelay = 2 * 60_000
+const livestreamOfflineUntil = ref<number | null>(null)
+const onLivestreamOffline = () => {
+  livestreamOfflineUntil.value = now.value.getTime() + livestreamRetryDelay
+}
+// a new url may well be online
+watch(
+  () => settings.value.config.livestreamUrl,
+  () => {
+    livestreamOfflineUntil.value = null
+  },
+)
+const isLivestreamOffline = computed(
+  () =>
+    livestreamOfflineUntil.value !== null &&
+    now.value.getTime() < livestreamOfflineUntil.value,
+)
 
 const isEmpty = (panel: ScreenPanel) => {
   switch (panel) {
     case 'nowNext':
-      return running.value === null && next.value === null
+      return running.value.length === 0 && next.value === null
     case 'announcement':
       return announcement.value === null
     case 'tournaments':
@@ -168,7 +213,7 @@ const isEmpty = (panel: ScreenPanel) => {
     case 'duty':
       return dutyRunning.value.length === 0 && dutyNext.value === null
     case 'livestream':
-      return !settings.value.config.livestreamUrl
+      return !settings.value.config.livestreamUrl || isLivestreamOffline.value
   }
 }
 

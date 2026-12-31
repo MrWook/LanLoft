@@ -24,7 +24,7 @@ const next: TimetableEntry = {
 
 describe('screen now and next', () => {
   it('should show the running entry and the next one with times in the party zone', () => {
-    renderComponent(ScreenNowNext, { props: { running, next } })
+    renderComponent(ScreenNowNext, { props: { running: [running], next } })
 
     const now = screen.getByTestId('screen-now')
     expect(within(now).getByText('pages.screen.now')).toBeInTheDocument()
@@ -40,15 +40,45 @@ describe('screen now and next', () => {
   it('should follow the time zone setting', () => {
     useSettings().settings.value.config.timeZone = 'UTC'
 
-    renderComponent(ScreenNowNext, { props: { running, next } })
+    renderComponent(ScreenNowNext, { props: { running: [running], next } })
 
     expect(screen.getByText('10:00 – 15:00')).toBeInTheDocument()
   })
 
   it('should leave out what is not there', () => {
-    renderComponent(ScreenNowNext, { props: { running: null, next } })
+    renderComponent(ScreenNowNext, { props: { running: [], next } })
 
     expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
     expect(screen.getByTestId('screen-next')).toBeInTheDocument()
+  })
+
+  it('should show every running entry', () => {
+    const parallel = { ...running, id: 3, title: 'Rocket League Cup' }
+
+    renderComponent(ScreenNowNext, {
+      props: { running: [running, parallel], next },
+    })
+
+    const entries = screen.getAllByTestId('screen-now-entry')
+    expect(entries).toHaveLength(2)
+    expect(entries[0]).toHaveTextContent('CS2 Tournament')
+    expect(entries[1]).toHaveTextContent('Rocket League Cup')
+    expect(screen.queryByTestId('screen-now-more')).not.toBeInTheDocument()
+  })
+
+  it('should count the running entries that do not fit instead of cutting them off', () => {
+    const entries = [1, 2, 3, 4, 5].map((id) => ({
+      ...running,
+      id,
+      title: `Entry ${id}`,
+    }))
+
+    renderComponent(ScreenNowNext, { props: { running: entries, next } })
+
+    expect(screen.getAllByTestId('screen-now-entry')).toHaveLength(3)
+    expect(screen.queryByText('Entry 4')).not.toBeInTheDocument()
+    expect(screen.getByTestId('screen-now-more')).toHaveTextContent(
+      'pages.screen.more',
+    )
   })
 })

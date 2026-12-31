@@ -32,8 +32,9 @@
               )
             }}
           </p>
+          <!-- nobody presses a button on the big screen, its page moves on instead -->
           <VBtn
-            v-if="isSupported"
+            v-if="isSupported && !autoplay"
             :prepend-icon="mdiRefresh"
             variant="tonal"
             @click="retry"
@@ -64,6 +65,7 @@ const props = withDefaults(defineProps<Props>(), {
   autoplay: false,
   maxWidth: 'calc((100dvh - 200px) * 16 / 9)',
 })
+const emit = defineEmits<{ offline: [] }>()
 // how far a resumed stream may lag behind before it jumps back to live, and where it lands, in seconds
 const maxDelay = 3
 const liveDelay = 1
@@ -77,6 +79,13 @@ const volume = ref(100)
 const isSupported = ref(true)
 
 let flvPlayer: FlvJs.Player | null = null
+
+// the big screen leaves an offline stream out of its rotation for a while instead of showing the message
+watch(error, (isOffline) => {
+  if (isOffline) {
+    emit('offline')
+  }
+})
 
 const stop = () => {
   flvPlayer?.destroy()

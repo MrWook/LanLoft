@@ -6,12 +6,16 @@ import { onBeforeUnmount, onMounted, readonly, ref } from 'vue'
 const useWakeLock = () => {
   const active = ref(false)
   let sentinel: WakeLockSentinel | null = null
+  // A request still waiting for the browser: a second one meanwhile (the tab showing again right after mount) would
+  // get a second lock, and only the last one would ever be released.
+  let pending = false
   let released = false
 
   const request = async () => {
-    if (!('wakeLock' in navigator) || sentinel) {
+    if (!('wakeLock' in navigator) || sentinel || pending) {
       return
     }
+    pending = true
     try {
       const lock = await navigator.wakeLock.request('screen')
       if (released) {
@@ -28,6 +32,8 @@ const useWakeLock = () => {
       })
     } catch {
       active.value = false
+    } finally {
+      pending = false
     }
   }
 

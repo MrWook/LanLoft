@@ -95,6 +95,7 @@
               :label="$t('pages.settings.screenPanels')"
               :hint="$t('pages.settings.screenPanelsHint')"
               :items="screenPanelItems"
+              :rules="[screenPanelsRule]"
               multiple
               chips
               persistent-hint
@@ -220,6 +221,10 @@ const screenPanelItems = SCREEN_PANELS.map((panel) => ({
   title: $i18n.t(`pages.settings.screenPanel.${panel}`),
   value: panel,
 }))
+
+// The big screen with no panel would show nothing but its idle heading, so the selection keeps at least one.
+const screenPanelsRule = (value: unknown[]) =>
+  value.length > 0 || $i18n.t('pages.settings.screenPanelsRequired')
 
 const screenIntervalRule = (value: unknown) =>
   (Number.isInteger(value) && Number(value) >= 5 && Number(value) <= 300) ||

@@ -6,7 +6,7 @@
       </h2>
       <ul class="screen-duty__list">
         <li
-          v-for="shift in running"
+          v-for="shift in shown"
           :key="`${shift.title}-${shift.start}-${shift.displayName}`"
           class="screen-duty__shift"
           data-testid="screen-duty-running"
@@ -20,6 +20,13 @@
           </span>
         </li>
       </ul>
+      <p
+        v-if="hidden > 0"
+        class="screen-duty__more"
+        data-testid="screen-duty-more"
+      >
+        {{ $t('pages.screen.more', { n: hidden }) }}
+      </p>
     </section>
     <section v-if="next" class="screen-duty__group">
       <h2 class="screen-duty__label">{{ $t('pages.screen.dutyNext') }}</h2>
@@ -46,7 +53,12 @@ interface Props {
   next: DutyNowEntry | null
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+
+// more than this would run off the screen, the hall learns how many more there are instead
+const maxRunning = 4
+const shown = computed(() => props.running.slice(0, maxRunning))
+const hidden = computed(() => props.running.length - shown.value.length)
 
 const { inTimeZone } = useTimeZone()
 const timeRange = (shift: DutyNowEntry) => {
@@ -83,6 +95,12 @@ const timeRange = (shift: DutyNowEntry) => {
   padding: 0;
   margin: 0;
   list-style: none;
+}
+
+.screen-duty__more {
+  margin: 2vh 0 0;
+  color: rgb(var(--v-theme-dim));
+  font-size: clamp(1rem, 2vw, 3rem);
 }
 
 .screen-duty__shift {

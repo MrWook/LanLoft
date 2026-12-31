@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
+import { defineComponent } from 'vue'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { type NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
@@ -11,6 +12,8 @@ import {
   TournamentMatchStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { type TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import { SCREEN_ROUTES } from '@repo/shared/src/api/screenRoutes'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useSettings from '~/composables/useSettings'
@@ -18,15 +21,6 @@ import useApiCall from '~/composables/utils/useApiCall'
 import ScreenPage from './screen.vue'
 
 vi.mock('~/composables/utils/useApiCall')
-
-// the routes without isPermissionNeeded, which a logged out visitor may call
-const PUBLIC_ROUTES = [
-  '/gaming/timetable',
-  '/general/announcements',
-  '/gaming/tournaments/current',
-  '/gaming/playing/games',
-  '/general/duty/now',
-]
 
 const now = new Date('2019-11-22T13:00:00.000Z')
 
@@ -45,16 +39,53 @@ const upcoming: TimetableEntry = {
   end: '2019-11-22T18:30:00.000Z',
 }
 
-const announcement = (
-  id: number,
-  message: string,
-  personal: boolean,
-): AnnouncementEntry => ({
+const announcement = (id: number, message: string): AnnouncementEntry => ({
   id,
   message,
   createdAt: '2019-11-22T12:00:00.000Z',
-  personal,
+  personal: false,
 })
+
+const match = (
+  matchId: number,
+  status: TournamentMatchStatus,
+  teamNames = ['Alpha', 'Bravo'],
+): TournamentMatchSummary => ({
+  tournamentId: 1,
+  tournamentName: 'CS2 Cup',
+  matchId,
+  stage: TournamentMatchStage.BRACKET,
+  group: null,
+  round: 1,
+  roundCount: 3,
+  hasGrandFinal: false,
+  status,
+  server: null,
+  teams: teamNames.map((name, index) => ({
+    teamId: index + 1,
+    name,
+    score: null,
+    rank: null,
+    isOwn: false,
+  })),
+})
+
+// the player has its own spec, here it only tells whether the stream is offline
+let isStreamOnline = true
+const LivestreamPlayer = defineComponent({
+  emits: ['offline'],
+  mounted() {
+    if (!isStreamOnline) {
+      this.$emit('offline')
+    }
+  },
+  render: () => null,
+})
+
+const dutyCalls = () =>
+  vi
+    .mocked(useApiCall)
+    .mock.calls.filter(([url]) => url === '/general/duty/now').length
 
 interface Data {
   timetable: TimetableEntry[]
@@ -113,7 +144,7 @@ const configure = (
 const renderPage = () =>
   renderAsyncComponent(ScreenPage, {
     // the panels are covered by their own specs, the page decides which one is on show and what it gets
-    global: { stubs: { LivestreamPlayer: true } },
+    global: { stubs: { LivestreamPlayer } },
   })
 
 describe('screen page', () => {
@@ -122,6 +153,7 @@ describe('screen page', () => {
     vi.setSystemTime(now)
     data = emptyData()
     settingsResponse = null
+    isStreamOnline = true
     mockApi()
   })
 
@@ -159,53 +191,44 @@ describe('screen page', () => {
     expect(screen.getByTestId('screen-clock-time')).toBeInTheDocument()
   })
 
-  it('should skip targeted announcements and show the newest public one', async () => {
-    configure(['announcement'])
-    // the api sends the newest first, the newest here is targeted at the admin on the kiosk
-    data.announcements = [
-      announcement(3, 'Your seat changed', true),
-      announcement(2, 'Pizza is here', false),
-      announcement(1, 'Welcome', false),
+  it('should show every entry that is running', async () => {
+    configure(['nowNext'])
+    data.timetable = [
+      running,
+      { ...running, id: 3, title: 'Rocket League Cup' },
+      upcoming,
     ]
 
     await renderPage()
 
-    expect(screen.getByText('Pizza is here')).toBeInTheDocument()
-    expect(screen.queryByText('Your seat changed')).not.toBeInTheDocument()
+    const entries = screen.getAllByTestId('screen-now-entry')
+    expect(entries).toHaveLength(2)
+    expect(entries[1]).toHaveTextContent('Rocket League Cup')
   })
 
-  it('should count only targeted announcements as none', async () => {
+  it('should ask for the public announcements only and show the newest', async () => {
     configure(['announcement'])
-    data.announcements = [announcement(3, 'Your seat changed', true)]
+    // the api sends the newest first
+    data.announcements = [
+      announcement(2, 'Pizza is here'),
+      announcement(1, 'Welcome'),
+    ]
 
     await renderPage()
 
-    expect(screen.queryByText('Your seat changed')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    // a logged in admin on the kiosk would get their personal ones otherwise, crowding out the public ones
+    expect(useApiCall).toHaveBeenCalledWith('/general/announcements', {
+      query: { publicOnly: true },
+    })
+    expect(screen.getByText('Pizza is here')).toBeInTheDocument()
+    expect(screen.queryByText('Welcome')).not.toBeInTheDocument()
   })
 
   it('should list the live matches of the running tournaments', async () => {
     configure(['tournaments'])
     data.tournaments = {
       ownMatches: [],
-      liveMatches: [
-        {
-          tournamentId: 1,
-          tournamentName: 'CS2 Cup',
-          matchId: 4,
-          stage: TournamentMatchStage.BRACKET,
-          group: null,
-          round: 1,
-          roundCount: 3,
-          hasGrandFinal: false,
-          status: TournamentMatchStatus.READY,
-          server: null,
-          teams: [
-            { teamId: 1, name: 'Alpha', score: null, rank: null, isOwn: false },
-            { teamId: 2, name: 'Bravo', score: null, rank: null, isOwn: false },
-          ],
-        },
-      ],
+      liveMatches: [match(4, TournamentMatchStatus.READY)],
     }
 
     await renderPage()
@@ -213,6 +236,40 @@ describe('screen page', () => {
     expect(screen.getByTestId('screen-tournaments-match')).toHaveTextContent(
       'CS2 Cup',
     )
+  })
+
+  it('should leave out the matches that are not being played', async () => {
+    configure(['tournaments'])
+    data.tournaments = {
+      ownMatches: [],
+      liveMatches: [
+        match(4, TournamentMatchStatus.REPORTED, ['Charlie', 'Delta']),
+        match(5, TournamentMatchStatus.DISPUTED, ['Echo', 'Foxtrot']),
+        match(6, TournamentMatchStatus.READY, []),
+        match(7, TournamentMatchStatus.READY),
+      ],
+    }
+
+    await renderPage()
+
+    const shown = screen.getAllByTestId('screen-tournaments-match')
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toHaveTextContent('Alpha')
+  })
+
+  it('should count the tournaments as empty with no ready match', async () => {
+    configure(['tournaments'])
+    data.tournaments = {
+      ownMatches: [],
+      liveMatches: [match(4, TournamentMatchStatus.REPORTED)],
+    }
+
+    await renderPage()
+
+    expect(
+      screen.queryByTestId('screen-tournaments-match'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 
   it('should rotate to the next panel with content and skip the empty ones', async () => {
@@ -316,6 +373,47 @@ describe('screen page', () => {
     expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
   })
 
+  it('should leave an offline livestream out for a while and then try it again', async () => {
+    configure(['livestream'], 'http://stream.lan/live/lanloft.flv')
+    isStreamOnline = false
+
+    await renderPage()
+
+    // nobody can press retry on the screen, so it moves on at once, here to the name and the clock
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('screen-livestream')).not.toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(screen.queryByTestId('screen-livestream')).not.toBeInTheDocument()
+
+    isStreamOnline = true
+    await vi.advanceTimersByTimeAsync(65_000)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
+    })
+  })
+
+  it('should try a new livestream url at once', async () => {
+    configure(['livestream', 'nowNext'], 'http://stream.lan/live/lanloft.flv')
+    data.timetable = [running]
+    isStreamOnline = false
+    await renderPage()
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+    })
+
+    isStreamOnline = true
+    useSettings().settings.value.config.livestreamUrl =
+      'http://stream.lan/live/other.flv'
+    await vi.advanceTimersByTimeAsync(5000)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
+    })
+  })
+
   it('should show the running duty shifts and follow the duty live updates', async () => {
     configure(['duty'])
     await renderPage()
@@ -366,15 +464,58 @@ describe('screen page', () => {
     })
   })
 
-  it('should call only routes that need no permission', async () => {
-    configure(['nowNext', 'announcement', 'tournaments', 'playing', 'duty'])
+  it('should keep asking for a duty change the server has not seen yet only now and then', async () => {
+    configure(['duty'])
+    data.duty = {
+      running: [
+        {
+          title: 'Bar',
+          displayName: 'Gordon',
+          start: '2019-11-22T12:00:00.000Z',
+          end: '2019-11-22T14:00:00.000Z',
+        },
+      ],
+      next: null,
+    }
+    await renderPage()
+    expect(dutyCalls()).toBe(1)
+
+    // the server still answers with the shift that has ended, e.g. its clock is a little behind
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000 + 5000)
+    expect(dutyCalls()).toBe(2)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(dutyCalls()).toBe(2)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(dutyCalls()).toBe(3)
+  })
+
+  it('should call only the screen routes, which the backend serves without a permission', async () => {
+    configure([
+      'nowNext',
+      'announcement',
+      'tournaments',
+      'playing',
+      'duty',
+      'livestream',
+    ])
 
     await renderPage()
+    publishLiveUpdate(
+      LiveUpdateTopic.TIMETABLE,
+      LiveUpdateTopic.ANNOUNCEMENTS,
+      LiveUpdateTopic.TOURNAMENTS,
+      LiveUpdateTopic.PLAYING,
+      LiveUpdateTopic.DUTY,
+      LiveUpdateTopic.SETTINGS,
+    )
 
-    const urls = vi.mocked(useApiCall).mock.calls.map(([url]) => url)
-    expect(urls.length).toBeGreaterThan(0)
-    for (const url of urls) {
-      expect(PUBLIC_ROUTES).toContain(url)
+    const urls = () => vi.mocked(useApiCall).mock.calls.map(([url]) => url)
+    // the settings come with the app otherwise, the live update makes the page fetch them itself
+    await waitFor(() => {
+      expect(urls()).toContain('/admin/settings')
+    })
+    for (const url of urls()) {
+      expect(SCREEN_ROUTES).toContain(url)
     }
   })
 })

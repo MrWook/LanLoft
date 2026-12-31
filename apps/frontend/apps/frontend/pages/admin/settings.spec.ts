@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { nextTick } from 'vue'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
@@ -212,6 +213,19 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings.screenPanels).toBe('playing,nowNext')
+  })
+
+  it('should not save without a screen panel', async () => {
+    const settings = await renderPage()
+    settings.value.config.screenPanels = []
+    await nextTick()
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(
+      await screen.findByText('pages.settings.screenPanelsRequired'),
+    ).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
   })
 
   it('should save the screen interval in seconds', async () => {

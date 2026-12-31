@@ -60,4 +60,23 @@ describe('screen duty', () => {
     expect(screen.queryByTestId('screen-duty-next')).not.toBeInTheDocument()
     expect(screen.queryByTestId('screen-duty-running')).not.toBeInTheDocument()
   })
+
+  it('counts the running shifts that do not fit instead of cutting them off', () => {
+    const running = [1, 2, 3, 4, 5, 6].map((index) =>
+      entry(
+        `Shift ${index}`,
+        'Gordon',
+        '2019-11-22T10:00:00.000Z',
+        '2019-11-22T12:00:00.000Z',
+      ),
+    )
+
+    renderComponent(ScreenDuty, { props: { running, next: null } })
+
+    expect(screen.getAllByTestId('screen-duty-running')).toHaveLength(4)
+    expect(screen.queryByText('Shift 5')).not.toBeInTheDocument()
+    expect(screen.getByTestId('screen-duty-more')).toHaveTextContent(
+      'pages.screen.more',
+    )
+  })
 })

@@ -1,6 +1,9 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type ListAnnouncementsPayloadSchema } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import {
+  type ListAnnouncementsPayloadSchema,
+  type ListAnnouncementsQuerystringSchema,
+} from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import {
   type CreateAnnouncementBodySchema,
   type CreateAnnouncementPayloadSchema,
@@ -11,8 +14,10 @@ import { type ListAdminAnnouncementsPayloadSchema } from '@repo/shared/src/api/a
 export default function useAnnouncements() {
   const apiBasePath = '/general/announcements'
 
-  const apiList = async () => {
-    return await useApiCall<ListAnnouncementsPayloadSchema>(apiBasePath, {})
+  const apiList = async (query: ListAnnouncementsQuerystringSchema = {}) => {
+    return await useApiCall<ListAnnouncementsPayloadSchema>(apiBasePath, {
+      query,
+    })
   }
 
   // every announcement with its recipients, for the admin page

@@ -14,18 +14,58 @@ describe('screen announcement', () => {
           createdAt: '2019-11-22T13:05:00.000Z',
           personal: false,
         },
+        now: new Date('2019-11-22T18:00:00.000Z'),
       },
     })
 
     expect(screen.getByText('pages.screen.announcement')).toBeInTheDocument()
     expect(screen.getByText('Pizza is here')).toBeInTheDocument()
-    expect(screen.getByTestId('screen-announcement-time')).toHaveTextContent(
-      '14:05',
-    )
+    expect(
+      screen.getByTestId('screen-announcement-time').textContent.trim(),
+    ).toBe('14:05')
+  })
+
+  it('should add the day to an announcement of an earlier day', () => {
+    renderComponent(ScreenAnnouncement, {
+      props: {
+        announcement: {
+          id: 1,
+          message: 'Pizza is here',
+          createdAt: '2019-11-21T20:00:00.000Z',
+          personal: false,
+        },
+        now: new Date('2019-11-22T09:00:00.000Z'),
+      },
+    })
+
+    const time = screen.getByTestId('screen-announcement-time')
+    expect(time).toHaveTextContent('weekDayShort')
+    expect(time).toHaveTextContent('21:00')
+  })
+
+  it('should count the day in the party zone', () => {
+    renderComponent(ScreenAnnouncement, {
+      props: {
+        announcement: {
+          id: 1,
+          message: 'Pizza is here',
+          // still the 21st in UTC, already the 22nd in Berlin
+          createdAt: '2019-11-21T23:30:00.000Z',
+          personal: false,
+        },
+        now: new Date('2019-11-22T09:00:00.000Z'),
+      },
+    })
+
+    expect(
+      screen.getByTestId('screen-announcement-time').textContent.trim(),
+    ).toBe('00:30')
   })
 
   it('should show nothing without an announcement', () => {
-    renderComponent(ScreenAnnouncement, { props: { announcement: null } })
+    renderComponent(ScreenAnnouncement, {
+      props: { announcement: null, now: new Date() },
+    })
 
     expect(screen.queryByTestId('screen-announcement')).not.toBeInTheDocument()
   })

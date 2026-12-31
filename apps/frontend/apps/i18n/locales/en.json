@@ -665,6 +665,7 @@
       "selfRegistrationApprovalHint": "A signed up account can log in only after an admin set it to active under Users.",
       "screenPanels": "Screen panels",
       "screenPanelsHint": "The panels of the big screen at /screen, in the order they are selected. A panel without content is skipped.",
+      "screenPanelsRequired": "Select at least one panel.",
       "screenInterval": "Seconds per panel",
       "screenIntervalHint": "How long a panel stays on show (5 to 300).",
       "screenIntervalRange": "Enter a whole number from 5 to 300.",
@@ -1347,7 +1348,8 @@
       "server": "Server: {address}",
       "dutyNow": "On duty",
       "dutyNext": "Next on duty",
-      "dutyOpen": "Still open"
+      "dutyOpen": "Still open",
+      "more": "+{n} more"
     },
     "board": {
       "header": "Board",

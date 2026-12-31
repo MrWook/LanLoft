@@ -1,13 +1,30 @@
 <template>
-  <div class="screen-now-next">
-    <section v-if="running" class="screen-slot" data-testid="screen-now">
+  <div
+    class="screen-now-next"
+    :class="{ 'screen-now-next--several': shown.length > 1 }"
+  >
+    <section v-if="shown.length" class="screen-slot" data-testid="screen-now">
       <h2 class="screen-slot__label screen-slot__label--now">
         {{ $t('pages.screen.now') }}
       </h2>
-      <p class="screen-slot__time arena-numerals">{{ timeRange(running) }}</p>
-      <p class="screen-slot__title">{{ running.title }}</p>
-      <p v-if="running.details" class="screen-slot__details">
-        {{ running.details }}
+      <div
+        v-for="entry in shown"
+        :key="entry.id"
+        class="screen-slot__entry"
+        data-testid="screen-now-entry"
+      >
+        <p class="screen-slot__time arena-numerals">{{ timeRange(entry) }}</p>
+        <p class="screen-slot__title">{{ entry.title }}</p>
+        <p v-if="entry.details" class="screen-slot__details">
+          {{ entry.details }}
+        </p>
+      </div>
+      <p
+        v-if="hidden > 0"
+        class="screen-slot__more"
+        data-testid="screen-now-more"
+      >
+        {{ $t('pages.screen.more', { n: hidden }) }}
       </p>
     </section>
     <section v-if="next" class="screen-slot" data-testid="screen-next">
@@ -27,11 +44,16 @@ import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listT
 import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {
-  running: TimetableEntry | null
+  running: TimetableEntry[]
   next: TimetableEntry | null
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+
+// more than this would run off the screen, the hall learns how many more there are instead
+const maxRunning = 3
+const shown = computed(() => props.running.slice(0, maxRunning))
+const hidden = computed(() => props.running.length - shown.value.length)
 
 const { inTimeZone } = useTimeZone()
 const timeRange = (entry: TimetableEntry) => {
@@ -47,6 +69,10 @@ const timeRange = (entry: TimetableEntry) => {
   justify-content: center;
   gap: 5vh;
   height: 100%;
+}
+
+.screen-slot__entry + .screen-slot__entry {
+  margin-top: 3vh;
 }
 
 .screen-slot__label {
@@ -82,5 +108,26 @@ const timeRange = (entry: TimetableEntry) => {
   color: rgb(var(--v-theme-dim));
   font-size: clamp(1rem, 2vw, 3rem);
   white-space: pre-line;
+}
+
+.screen-slot__more {
+  margin: 2vh 0 0;
+  color: rgb(var(--v-theme-dim));
+  font-size: clamp(1rem, 2vw, 3rem);
+}
+
+// several running entries share the height one entry fills alone
+.screen-now-next--several {
+  .screen-slot__time {
+    font-size: clamp(1.25rem, 3vw, 4rem);
+  }
+
+  .screen-slot__title {
+    font-size: clamp(1.25rem, 3.5vw, 5rem);
+  }
+
+  .screen-slot__details {
+    font-size: clamp(0.875rem, 1.5vw, 2rem);
+  }
 }
 </style>

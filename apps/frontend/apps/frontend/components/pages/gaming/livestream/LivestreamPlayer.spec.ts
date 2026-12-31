@@ -151,6 +151,28 @@ describe('LivestreamPlayer', () => {
     ).toBeVisible()
   })
 
+  it('should tell its page that the stream is offline', async () => {
+    const view = renderPlayer()
+    await pressPlay()
+
+    await failToLoad()
+
+    expect(view.emitted('offline')).toHaveLength(1)
+  })
+
+  it('should offer no retry on a player that autoplays, nobody presses it there', async () => {
+    renderAutoplayingPlayer()
+    await waitFor(() => {
+      expect(flvPlayer.load).toHaveBeenCalled()
+    })
+
+    await failToLoad()
+
+    expect(
+      screen.queryByRole('button', { name: 'pages.livestream.retry' }),
+    ).toBeNull()
+  })
+
   it('should tell the viewer when the stream has ended', async () => {
     renderPlayer()
     await pressPlay()
