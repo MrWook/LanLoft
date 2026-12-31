@@ -90,7 +90,6 @@ const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListGameInformationPayloadSchema>()
 
 const onConfirmRemove = async (event: ListGameInformationPayloadSchema) => {
-  console.log(event)
   const success = await $gameInformation.apiDelete(event.slug)
   if (success) {
     await refresh()

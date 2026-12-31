@@ -91,10 +91,7 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import {
-  type GamesListPayloadSchema,
-  type GamesListResponseDataType,
-} from '@repo/shared/src/api/gaming/playing/gamesList.schema'
+import { type GamesListResponseDataType } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -105,40 +102,34 @@ useHead({
   title: $i18n.t('menu.gaming.playing'),
 })
 
-// Reactive data
-const playing = ref<GamesListPayloadSchema>([])
-const pollingInterval = ref<NodeJS.Timeout | null>(null)
 const $playing = usePlaying()
+const { data: playing, refresh } = await useAsyncData('user-list', async () => {
+  return await $playing.apiList()
+})
 
-const startPolling = () => {
-  if (pollingInterval.value) return
+const pollingInterval = ref<NodeJS.Timeout | null>(null)
+onMounted(() => {
+  pollingInterval.value = setInterval(refresh, 5000)
+})
 
-  const fetchPlaying = async () => {
-    playing.value = await $playing.apiList()
-  }
-
-  // Initial fetch
-  fetchPlaying()
-
-  // Poll every 5 seconds
-  pollingInterval.value = setInterval(fetchPlaying, 5000)
-}
-
-const stopPolling = () => {
+onUnmounted(() => {
   if (pollingInterval.value) {
     clearInterval(pollingInterval.value)
     pollingInterval.value = null
   }
-}
+})
 
-// Image handling
+// Reactive data
+const $config = useRuntimeConfig()
 const getGameImage = (gamedigId: string): string => {
-  return `/api/public/images/${gamedigId}.png`
+  return `${$config.public.imageUrl}/${gamedigId}.png`
 }
 
 const handleImageError = (event: Event) => {
   const img = event.target as HTMLImageElement
-  img.src = '/api/public/images/image-not-found.png'
+  if (!img.src.endsWith('image-not-found.png')) {
+    img.src = `${$config.public.imageUrl}/image-not-found.png`
+  }
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
@@ -146,19 +137,11 @@ const { isConfirmDialogOpen, confirmDialogData, onDelete } =
 const onConfirmRemove = async (entry: GamesListResponseDataType) => {
   const success = await $playing.apiDelete(entry.gamedigId)
   if (success) {
-    playing.value = playing.value.filter((entry) => {
+    playing.value = playing.value!.filter((entry) => {
       return entry.gamedigId !== entry.gamedigId
     })
   }
 }
-
-onMounted(() => {
-  startPolling()
-})
-
-onUnmounted(() => {
-  stopPolling()
-})
 </script>
 
 <style lang="scss" scoped>
@@ -224,19 +207,6 @@ onUnmounted(() => {
         gap: 4px;
       }
     }
-  }
-}
-
-// Responsive adjustments
-@media (max-width: 960px) {
-  .playing-page .game-card .image-container {
-    height: 150px;
-  }
-}
-
-@media (max-width: 600px) {
-  .playing-page .game-card .image-container {
-    height: 120px;
   }
 }
 </style>

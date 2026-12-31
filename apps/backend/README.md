@@ -12,3 +12,8 @@
 ### Swagger
 
 Can be accessed with http://localhost:3000/documentation/
+
+
+Add new menu point:
+- add to table `menu`
+- add in frontend to file getMenu

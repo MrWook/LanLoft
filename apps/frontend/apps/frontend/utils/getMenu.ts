@@ -50,8 +50,8 @@ export default () => {
       children: [
         {
           id: 9,
-          key: 'games',
-          props: { to: '/gaming/games', appendIcon: 'mdi-gamepad' },
+          key: 'gameInformation',
+          props: { to: '/gaming/gameInformation', appendIcon: 'mdi-gamepad' },
         },
         {
           id: 10,
@@ -129,6 +129,12 @@ export default () => {
           id: 23,
           key: 'ordersAdmin',
           props: { to: '/admin/orders', appendIcon: 'mdi-order' },
+          needPermission: true,
+        },
+        {
+          id: 24,
+          key: 'games',
+          props: { to: '/admin/games', appendIcon: 'mdi-gamepad' },
           needPermission: true,
         },
       ],

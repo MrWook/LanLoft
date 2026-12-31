@@ -48,7 +48,7 @@ export default async function seedMenu(db: MySql2Database) {
       },
       {
         id: 9,
-        titleKey: 'games',
+        titleKey: 'gameInformation',
         isActive: true,
       },
       {
@@ -120,6 +120,11 @@ export default async function seedMenu(db: MySql2Database) {
       {
         id: 23,
         titleKey: 'ordersAdmin',
+        isActive: true,
+      },
+      {
+        id: 24,
+        titleKey: 'games',
         isActive: true,
       },
     ])

@@ -7,7 +7,7 @@ export default function usePlaying() {
   const apiBasePath = '/gaming/playing'
 
   const apiList = async () => {
-    return await useApiCall<GamesListPayloadSchema>(apiBasePath, {})
+    return await useApiCall<GamesListPayloadSchema>(`${apiBasePath}/games`, {})
   }
 
   const apiDelete = async (gamedigId: string) => {

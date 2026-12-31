@@ -221,7 +221,7 @@
     },
     "gaming": {
       "title": "Gaming",
-      "games": "Spiele Informationen",
+      "gameInformation": "Spiele Informationen",
       "server": "Server",
       "gameSearch": "Mitspieler suche",
       "playing": "Momentan gespielt",
@@ -236,7 +236,8 @@
       "settings": "Einstellungen",
       "feedback": "Feedback",
       "orders": "Bestellungen",
-      "ordersAdmin": "Bestellungen"
+      "ordersAdmin": "Bestellungen",
+      "games": "Games"
     },
     "orderSystem": "Wampen pflege",
     "logout": "Abmelden",

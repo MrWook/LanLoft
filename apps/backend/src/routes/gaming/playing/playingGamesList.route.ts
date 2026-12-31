@@ -50,27 +50,27 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     method: 'GET',
     url: '/games',
     schema,
-    config: { isPermissionNeeded: false, name: 'gamesList' },
+    config: { isPermissionNeeded: false, name: 'playingGamesList' },
     handler: async () => {
       const playingRepository = new PlayingRepository(fastify.db)
       const games = await playingRepository.findAllWithGameInfo()
 
       return formatGames(games)
     },
-    wsHandler: (socket) => {
-      const playingRepository = new PlayingRepository(fastify.db)
-
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises
-      socket.on('message', async () => {
-        const games = await playingRepository.findAllWithGameInfo()
-        socket.send(JSON.stringify(formatGames(games)))
-      })
-
-      fastify.playingService.onUpdate(async () => {
-        const games = await playingRepository.findAllWithGameInfo()
-        socket.send(JSON.stringify(formatGames(games)))
-      })
-    },
+    // wsHandler: (socket) => {
+    //   const playingRepository = new PlayingRepository(fastify.db)
+    //
+    //   // eslint-disable-next-line @typescript-eslint/no-misused-promises
+    //   socket.on('message', async () => {
+    //     const games = await playingRepository.findAll()
+    //     socket.send(JSON.stringify(formatGames(games)))
+    //   })
+    //
+    //   fastify.playingService.onUpdate(async () => {
+    //     const games = await playingRepository.findAll()
+    //     socket.send(JSON.stringify(formatGames(games)))
+    //   })
+    // },
   })
 }
 
