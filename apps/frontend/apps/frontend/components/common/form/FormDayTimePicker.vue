@@ -75,6 +75,7 @@ watch(
   (newValue) => {
     if (newValue.day && newValue.time) {
       stopWatching.value = true
+      console.log('HELLO_SUCH_WATCHERING', newValue)
       model.value = new Date(
         `${newValue.day}T${newValue.time}:00.000`,
       ).toISOString()
@@ -93,7 +94,7 @@ watch(
       return
     }
     if (newValue) {
-      const formatted = format(new Date(newValue), 'yyyy-MM-dd hh:mm')
+      const formatted = format(new Date(newValue), 'yyyy-MM-dd HH:mm')
       const temp = formatted.split(' ')
       select.value.day = temp[0]
       const timeSplit = temp[1].split(':')

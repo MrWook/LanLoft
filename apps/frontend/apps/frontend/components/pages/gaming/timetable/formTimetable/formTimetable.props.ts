@@ -7,5 +7,6 @@ export interface TimetableEvent {
   content: string
   deletable?: boolean
   editable?: boolean
-  class?: string
+  color?: string
+  timed: boolean
 }

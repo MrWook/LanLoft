@@ -10,8 +10,6 @@
         </template>
         <template #widget-content>
           <FormTimetable
-            :start="start"
-            :end="end"
             :events="events"
             @edit="onEditEvent"
             @delete="onDelete"
@@ -41,7 +39,6 @@ import { useI18n } from 'vue-i18n'
 import { isAfter, isBefore } from 'date-fns'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
-import useSettings from '~/composables/useSettings'
 import DialogTimetableEvent from '~/components/pages/gaming/timetable/DialogTimetableEvent.vue'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -54,30 +51,21 @@ useHead({
   title: $i18n.t('menu.gaming.timetable'),
 })
 
-const { settings } = useSettings()
-
-const start = computed(() => {
-  return settings.value.config.lanPartyStart
-})
-const end = computed(() => {
-  return settings.value.config.lanPartyEnd
-})
 const $timetable = useTimetable()
 
 const events = ref<TimetableEvent[]>([])
 const setEventColor = (eventStart: Date, eventEnd: Date) => {
   const currentDate = new Date()
-  let color = 'vuecal-event-upcoming'
+  let color = 'cyan'
   if (isAfter(currentDate, eventStart) && isBefore(currentDate, eventEnd)) {
-    color = 'vuecal-event-active'
+    color = 'green'
   }
   if (isAfter(currentDate, eventEnd)) {
-    color = 'vuecal-event-passed'
+    color = 'grey darken-1'
   }
   return color
 }
-
-const parseBackendEventToVueCal = (entry: TimetableEntry): TimetableEvent => {
+const parseBackendEventToCalendar = (entry: TimetableEntry): TimetableEvent => {
   const eventStart = new Date(entry.start)
   const eventEnd = new Date(entry.end)
   return {
@@ -88,7 +76,8 @@ const parseBackendEventToVueCal = (entry: TimetableEntry): TimetableEvent => {
     content: entry.details ?? '',
     deletable: $timetable.isAllowedToDelete.value,
     editable: $timetable.isAllowedToUpdate.value,
-    class: setEventColor(eventStart, eventEnd),
+    color: setEventColor(eventStart, eventEnd),
+    timed: true,
   }
 }
 
@@ -103,7 +92,7 @@ watch(
     if (!newData || newData.length === 0) {
       return
     }
-    events.value = newData.map(parseBackendEventToVueCal)
+    events.value = newData.map(parseBackendEventToCalendar)
   },
   { immediate: true, deep: true },
 )
@@ -112,7 +101,7 @@ const { openEditAddDialog, openAdd, isDialogEditAddOpen, editData } =
   useEditAddDialog<TimetableEntry>()
 
 const onAdded = (newEvent: TimetableEntry) => {
-  events.value.push(parseBackendEventToVueCal(newEvent))
+  events.value.push(parseBackendEventToCalendar(newEvent))
 }
 
 const onEdited = (event: TimetableEntry) => {

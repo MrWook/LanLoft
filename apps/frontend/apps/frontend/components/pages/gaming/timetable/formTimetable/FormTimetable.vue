@@ -1,20 +1,12 @@
 <template>
   <ClientOnly>
-    <VueCal
-      ref="vuecal"
-      small
-      :time-from="0 * 60"
-      :time-to="24 * 60"
-      hide-view-selector
-      hide-title-bar
-      :hide-weekdays="[1, 2, 3]"
-      :disable-views="['years', 'year', 'month', 'day']"
+    <VCalendar
+      ref="calendar"
+      type="4day"
+      :start="start"
+      :end="end"
       :events="events"
-      events-count-on-year-view
-      events-on-month-view="short"
-      :snap-to-time="15"
-      :drag-to-create-event="false"
-      :cell-click-hold="false"
+      :locale="settings.config.language"
     >
       <template #event="{ event }">
         <FormTimetableEventMenu
@@ -23,23 +15,34 @@
           @delete="onDelete"
         />
       </template>
-    </VueCal>
+      <template #day-body="{ date, week }">
+        <div
+          :class="{ first: date === week[0].date }"
+          :style="{ top: nowY() }"
+          class="v-current-time"
+        ></div>
+      </template>
+    </VCalendar>
   </ClientOnly>
 </template>
 
 <script lang="ts" setup>
-// @ts-expect-error
-import VueCal from 'vue-cal'
-import 'vue-cal/dist/vuecal.css'
 import FormTimetableEventMenu from '~/components/pages/gaming/timetable/formTimetable/FormTimetableEventMenu.vue'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import useSettings from '~/composables/useSettings'
 
 interface Props {
-  start: Date | null
-  end: Date | null
   events: TimetableEvent[]
 }
 
+const { settings } = useSettings()
+
+const start = computed(() => {
+  return settings.value.config.lanPartyStart ?? new Date()
+})
+const end = computed(() => {
+  return settings.value.config.lanPartyEnd ?? new Date()
+})
 defineProps<Props>()
 
 const $emit = defineEmits(['edit', 'delete'])
@@ -51,27 +54,31 @@ const onEdit = (timeTableEvent: TimetableEvent) => {
 const onDelete = (timeTableEvent: TimetableEvent) => {
   $emit('delete', timeTableEvent)
 }
+const calendar = ref()
+function nowY() {
+  return calendar.value
+    ? `${calendar.value.timeToY(calendar.value.times.now)}px`
+    : '-10px'
+}
 </script>
 <style>
-.vuecal__event {
-  cursor: pointer;
-}
+.v-current-time {
+  height: 2px;
+  background-color: #ea4335;
+  position: absolute;
+  left: -1px;
+  right: 0;
+  pointer-events: none;
 
-.vuecal__cell--selected {
-  background-color: transparent;
-}
-
-.vuecal-event-active {
-  background-color: #388e3c;
-  color: #f2f5f4;
-}
-.vuecal-event-upcoming {
-  background-color: #1976d2;
-  color: #f2f5f4;
-}
-.vuecal-event-passed {
-  background-color: #888;
-  opacity: 0.8;
-  color: #f2f5f4;
+  &.first::before {
+    content: '';
+    position: absolute;
+    background-color: #ea4335;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-top: -5px;
+    margin-left: -6.5px;
+  }
 }
 </style>
