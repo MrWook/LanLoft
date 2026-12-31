@@ -910,6 +910,65 @@
         "duplicate": "Duplicate",
         "remove": "Delete"
       }
+    },
+    "gameSearch": {
+      "post": "Post a search",
+      "empty": "Nobody is looking for players right now.",
+      "status": {
+        "open": "Looking for players",
+        "running": "Running"
+      },
+      "players": "{count}/{max} players",
+      "full": "Full",
+      "creator": "Creator",
+      "since": "since {time}",
+      "actions": {
+        "join": "Join",
+        "leave": "Leave",
+        "start": "Start",
+        "cancel": "Cancel",
+        "reopen": "Reopen",
+        "finish": "Finish",
+        "remove": "Delete"
+      },
+      "confirmCancel": "Cancel the search? It ends for the others too.",
+      "confirmRemove": "Delete the search?",
+      "dialog": {
+        "title": "Find players",
+        "game": "Game",
+        "note": "Note",
+        "noteHint": "e.g. map, mode, where to meet",
+        "maxPlayers": "Players in total",
+        "maxPlayersHint": "including you",
+        "maxPlayersRange": "Between {min} and {max} players.",
+        "autoClose": "Open searches close after {hours} hours."
+      },
+      "messages": {
+        "create": {
+          "success": "Search posted."
+        },
+        "join": {
+          "success": "You're in."
+        },
+        "leave": {
+          "success": "You left the search."
+        },
+        "start": {
+          "success": "Game started."
+        },
+        "reopen": {
+          "success": "Search reopened."
+        },
+        "cancel": {
+          "success": "Search cancelled."
+        },
+        "finish": {
+          "success": "Search finished."
+        },
+        "remove": {
+          "success": "Search deleted."
+        }
+      }
     }
   },
   "feedback": {

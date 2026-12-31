@@ -977,6 +977,65 @@
         "duplicate": "Duplizieren",
         "remove": "Löschen"
       }
+    },
+    "gameSearch": {
+      "post": "Suche erstellen",
+      "empty": "Gerade sucht niemand Mitspieler.",
+      "status": {
+        "open": "Sucht Mitspieler",
+        "running": "Läuft"
+      },
+      "players": "{count}/{max} Spieler",
+      "full": "Voll",
+      "creator": "Ersteller",
+      "since": "seit {time}",
+      "actions": {
+        "join": "Mitspielen",
+        "leave": "Verlassen",
+        "start": "Starten",
+        "cancel": "Absagen",
+        "reopen": "Wieder öffnen",
+        "finish": "Beenden",
+        "remove": "Löschen"
+      },
+      "confirmCancel": "Suche absagen? Sie endet auch für die anderen.",
+      "confirmRemove": "Suche löschen?",
+      "dialog": {
+        "title": "Mitspieler suchen",
+        "game": "Spiel",
+        "note": "Notiz",
+        "noteHint": "z. B. Map, Modus, Treffpunkt",
+        "maxPlayers": "Spieler insgesamt",
+        "maxPlayersHint": "dich eingeschlossen",
+        "maxPlayersRange": "Zwischen {min} und {max} Spielern.",
+        "autoClose": "Offene Suchen schließen nach {hours} Stunden."
+      },
+      "messages": {
+        "create": {
+          "success": "Suche erstellt."
+        },
+        "join": {
+          "success": "Du bist dabei."
+        },
+        "leave": {
+          "success": "Du hast die Suche verlassen."
+        },
+        "start": {
+          "success": "Spiel gestartet."
+        },
+        "reopen": {
+          "success": "Suche wieder geöffnet."
+        },
+        "cancel": {
+          "success": "Suche abgesagt."
+        },
+        "finish": {
+          "success": "Suche beendet."
+        },
+        "remove": {
+          "success": "Suche gelöscht."
+        }
+      }
     }
   },
   "feedback": {

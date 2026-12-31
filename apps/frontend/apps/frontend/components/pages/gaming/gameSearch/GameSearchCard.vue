@@ -1,0 +1,196 @@
+<template>
+  <LayoutWidget
+    :title="search.gameName"
+    :enable-content-actions="actions.length > 0"
+    class="game-search-card"
+    data-testid="game-search-card"
+  >
+    <template #widget-header-action>
+      <VChip
+        :color="search.status === GameSearchStatus.OPEN ? 'primary' : 'success'"
+        size="small"
+        variant="tonal"
+        class="mr-4"
+        data-testid="game-search-status"
+      >
+        {{ $t(`pages.gameSearch.status.${search.status}`) }}
+      </VChip>
+    </template>
+    <template #widget-content>
+      <!-- the name in the header describes the box art -->
+      <ImageWithFallback
+        v-if="search.gameEtiId"
+        :src="getGameImage($config.public.imageUrl, search.gameEtiId)"
+        alt=""
+        cover
+        height="140"
+        class="mb-3"
+        data-testid="game-search-cover"
+      />
+      <p v-if="search.note" class="mb-3" data-testid="game-search-note">
+        {{ search.note }}
+      </p>
+      <div class="game-search-card__line">
+        <VIcon :icon="mdiAccountGroupOutline" size="small" />
+        <span data-testid="game-search-players-count">
+          {{
+            $t('pages.gameSearch.players', {
+              count: search.players.length,
+              max: search.maxPlayers,
+            })
+          }}
+        </span>
+        <VChip
+          v-if="isFull"
+          color="warning"
+          size="x-small"
+          variant="tonal"
+          data-testid="game-search-full"
+        >
+          {{ $t('pages.gameSearch.full') }}
+        </VChip>
+      </div>
+      <div class="game-search-card__line text-medium-emphasis">
+        <VIcon :icon="mdiClockOutline" size="small" />
+        <time :datetime="search.createdAt" data-testid="game-search-since">
+          {{ $t('pages.gameSearch.since', { time: postedAt }) }}
+        </time>
+      </div>
+      <!-- in the order they joined, so the creator is the first -->
+      <ul class="game-search-card__players">
+        <li
+          v-for="player in search.players"
+          :key="player.id"
+          class="game-search-card__player"
+          data-testid="game-search-player"
+        >
+          <span>{{ player.username }}</span>
+          <VChip
+            v-if="player.id === search.creatorUserId"
+            :prepend-icon="mdiCrownOutline"
+            size="x-small"
+            variant="outlined"
+            data-testid="game-search-creator"
+          >
+            {{ $t('pages.gameSearch.creator') }}
+          </VChip>
+        </li>
+      </ul>
+    </template>
+    <template #widget-content-action>
+      <VSpacer />
+      <VBtn
+        v-for="action in actions"
+        :key="action"
+        :color="buttonStyles[action].color"
+        :variant="buttonStyles[action].variant"
+        :data-testid="`game-search-${action}`"
+        @click="$emit('action', action)"
+      >
+        {{ $t(`pages.gameSearch.actions.${action}`) }}
+      </VBtn>
+    </template>
+  </LayoutWidget>
+</template>
+
+<script lang="ts" setup>
+import { format } from 'date-fns'
+import {
+  mdiAccountGroupOutline,
+  mdiClockOutline,
+  mdiCrownOutline,
+} from '@mdi/js'
+import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import getGameImage from '~/utils/getGameImage'
+import { freeSlots, type GameSearchAction } from '~/utils/gameSearchActions'
+import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
+
+interface Props {
+  search: GameSearchEntry
+  // what the viewer may do, see gameSearchActions
+  actions: GameSearchAction[]
+}
+
+const props = defineProps<Props>()
+defineEmits<{
+  action: [action: GameSearchAction]
+}>()
+
+const $config = useRuntimeConfig()
+
+// A running search has started with the players it has, only an open one is waiting for more
+const isFull = computed(
+  () =>
+    props.search.status === GameSearchStatus.OPEN &&
+    freeSlots(props.search) === 0,
+)
+
+// the time of day like the timetable and the announcements show it, no clock that ticks
+const postedAt = computed(() =>
+  format(new Date(props.search.createdAt), 'HH:mm'),
+)
+
+// the actions that bring the search forward stand out, the ones that end it or take someone out of it are red or plain
+const buttonStyles: Record<
+  GameSearchAction,
+  { color?: string; variant: 'flat' | 'text' }
+> = {
+  join: { color: 'primary', variant: 'flat' },
+  start: { color: 'primary', variant: 'flat' },
+  reopen: { variant: 'text' },
+  finish: { variant: 'text' },
+  leave: { variant: 'text' },
+  cancel: { color: 'error', variant: 'text' },
+  remove: { color: 'error', variant: 'text' },
+}
+</script>
+
+<style lang="scss" scoped>
+.game-search-card {
+  // the actions stay at the bottom, so the buttons of a row line up
+  display: flex;
+  flex-direction: column;
+
+  // Long game names wrap onto a second line instead of being cut off. VToolbar sets the height
+  // of its content inline, so it only grows with the name through !important.
+  :deep(.v-toolbar__content) {
+    height: auto !important;
+    min-height: 56px;
+  }
+
+  :deep(.v-toolbar-title__placeholder) {
+    white-space: normal;
+  }
+
+  :deep(.widget-title) {
+    margin-block: 12px;
+  }
+
+  :deep(.v-card-text) {
+    flex-grow: 1;
+  }
+}
+
+.game-search-card__line {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+  margin-top: 4px;
+}
+
+.game-search-card__players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-search-card__player {
+  display: flex;
+  align-items: center;
+  column-gap: 6px;
+}
+</style>
