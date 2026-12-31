@@ -21,6 +21,8 @@ const pages = [
   { name: 'admin-games', path: '/admin/games' },
   { name: 'admin-users', path: '/admin/users' },
   { name: 'admin-feedback', path: '/admin/feedback' },
+  // the error page, shown for every page that does not exist
+  { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
 
 test.beforeEach(async ({ page }) => {
