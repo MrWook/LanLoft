@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseISO, startOfDay } from 'date-fns'
 import getAnnouncementsSince from './getAnnouncementsSince'
 
 describe('getAnnouncementsSince', () => {
@@ -8,6 +9,13 @@ describe('getAnnouncementsSince', () => {
   it('should start at the start day of the LAN party', () => {
     expect(getAnnouncementsSince('2019-11-21', now)).toEqual(
       new Date(2019, 10, 21),
+    )
+  })
+
+  // Saving /admin/settings stores the start day as a Date, which serializes to UTC midnight
+  it('should start at the start day of the LAN party when the setting carries a time', () => {
+    expect(getAnnouncementsSince('2019-11-21T00:00:00.000Z', now)).toEqual(
+      startOfDay(parseISO('2019-11-21')),
     )
   })
 
