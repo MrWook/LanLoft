@@ -16,6 +16,7 @@ export const etiQuerystringSchema = Type.Object({
   windows_edition: etiField,
   player_name: etiField,
   current_game: Type.Optional(etiField),
+  hostname: Type.Optional(etiField),
 })
 
 export const etiPayloadSchema = emptyResponseTypebox

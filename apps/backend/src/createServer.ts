@@ -6,7 +6,8 @@ import pluginAutoload from '@fastify/autoload'
 import { sql } from 'drizzle-orm'
 import pluginRegister from './fastify/plugins'
 import PlayingService from './services/Playing'
-import PlayingRepository from './db/repository/Playing'
+import EtiPlayersRepository from './db/repository/EtiPlayers'
+import EtiGameSessionsRepository from './db/repository/EtiGameSessions'
 import GameServersRepository from './db/repository/GameServers'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
@@ -73,7 +74,10 @@ const createServer = async ({
 
   fastify.decorate(
     'playingService',
-    new PlayingService(new PlayingRepository(fastify.db)),
+    new PlayingService(
+      new EtiPlayersRepository(fastify.db),
+      new EtiGameSessionsRepository(fastify.db),
+    ),
   )
   fastify.playingService.onUpdate(() => {
     fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])

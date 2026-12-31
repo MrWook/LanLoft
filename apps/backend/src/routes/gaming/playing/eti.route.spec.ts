@@ -18,9 +18,9 @@ const hardware = {
 const setupApp = async (trustedProxy?: string, { isStored = true } = {}) => {
   const app = await setupFastify({ trustProxy: trustProxy(trustedProxy) })
 
-  const add = vi.fn<PlayingService['add']>().mockResolvedValue(isStored)
+  const add = vi.fn<PlayingService['report']>().mockResolvedValue(isStored)
 
-  app.decorate('playingService', { add } as unknown as PlayingService)
+  app.decorate('playingService', { report: add } as unknown as PlayingService)
 
   await app.register(etiRoute)
   await app.ready()
@@ -49,8 +49,31 @@ describe('GET /eti', () => {
     expect(add).toHaveBeenCalledWith({
       hash: expect.any(String),
       ip: '127.0.0.2',
-      player: 'PlayerOne',
+      name: 'PlayerOne',
       etiGameId: 'game-123',
+      hardware: expect.any(Object),
+    })
+
+    await app.close()
+  })
+
+  it('should pass the hardware fields and hostname to the service', async () => {
+    const { app, add } = await setupApp()
+
+    await app.inject({
+      method: 'GET',
+      url: '/eti',
+      query: { player_name: 'PlayerOne', hostname: 'pc-one', ...hardware },
+    })
+
+    expect(add.mock.calls[0][0].hardware).toEqual({
+      hostname: 'pc-one',
+      macAddress: 'mac',
+      cpu: 'cpu',
+      mainboard: 'manufacturer baseboard',
+      osEdition: 'windows',
+      systemProductName: 'product',
+      biosRelease: 'bios',
     })
 
     await app.close()

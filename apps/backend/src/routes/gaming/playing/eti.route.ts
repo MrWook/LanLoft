@@ -38,18 +38,28 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const hash = generateHash(request.query)
 
-      const isStored = await fastify.playingService.add({
+      const { query } = request
+      const isStored = await fastify.playingService.report({
         hash,
         // the address of the connection, a client could claim any in a header such as X-Forwarded-For
         ip: request.ip,
-        player: request.query.player_name,
-        etiGameId: request.query.current_game ?? '',
+        name: query.player_name,
+        etiGameId: query.current_game ?? '',
+        hardware: {
+          hostname: query.hostname ?? null,
+          macAddress: query.macaddr1,
+          cpu: query.cpu,
+          mainboard: `${query.board_manufacturer} ${query.baseboard}`.trim(),
+          osEdition: query.windows_edition,
+          systemProductName: query.system_product_name,
+          biosRelease: query.bios_release,
+        },
       })
       // ETI ignores the answer, so a refused machine shows only in the log
       if (!isStored) {
         request.log.warn(
           { hash },
-          'ETI report of a new machine refused, the playing list is full',
+          'ETI report of a new machine refused, the eti players are full',
         )
       }
     },

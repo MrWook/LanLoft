@@ -11,6 +11,36 @@ class EtiPlayersRepository {
     this.db = db
   }
 
+  // Runs the callback in one read-committed transaction, so a caller can read and write the player with the other
+  // repositories on the same connection.
+  async transaction<T>(
+    callback: (tx: MySql2Database) => Promise<T>,
+  ): Promise<T> {
+    return await this.db.transaction(callback, {
+      isolationLevel: 'read committed',
+    })
+  }
+
+  // Holds the row until the transaction ends, so a second transaction that locks it waits for the first. A player
+  // that does not exist yet takes no lock under read committed.
+  async lockBySourceKey(
+    source: EtiPlayerSource,
+    sourceKey: string,
+  ): Promise<EtiPlayer | undefined> {
+    const [player] = await this.db
+      .select()
+      .from(etiPlayersTable)
+      .where(
+        and(
+          eq(etiPlayersTable.source, source),
+          eq(etiPlayersTable.sourceKey, sourceKey),
+        ),
+      )
+      .for('update')
+      .execute()
+    return player
+  }
+
   async upsert(player: EtiPlayerNew): Promise<number> {
     // firstSeenAt stays out of the update, so a known player keeps the time it first showed up. LAST_INSERT_ID(id)
     // makes the insert report the id of the updated row too.
