@@ -1,6 +1,6 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 
-// The games a search can name: the ones of the games list, a search may also name a game that is not on it
+// The games of the games list, which the post dialog offers; a search's game must be one of them
 export const gameSearchGamesPayloadSchema = Type.Array(
   Type.Object({
     name: Type.String(),

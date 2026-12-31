@@ -10,7 +10,7 @@ export type GameSearchPlayer = Static<typeof gameSearchPlayerTypebox>
 export const gameSearchEntryTypebox = Type.Object({
   id: Type.Number(),
   gameName: Type.String(),
-  // the ETI id of the game, which the playing list is keyed by, null for a game that is not on the games list
+  // the ETI id of the game, which the playing list is keyed by, null for a game of the games list that has none
   gameEtiId: Type.Union([Type.String(), Type.Null()]),
   note: Type.String(),
   maxPlayers: Type.Number(),
