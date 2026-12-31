@@ -396,6 +396,20 @@ describe('downloads page', () => {
     expect(screen.queryByText('Map Pack')).not.toBeInTheDocument()
   })
 
+  it('should keep the downloads when a reload fails', async () => {
+    const $downloads = mockDownloads()
+    await renderPage()
+    $downloads.apiList.mockResolvedValue(null)
+
+    publishLiveUpdate(LiveUpdateTopic.DOWNLOADS)
+    await flushPromises()
+
+    expect(screen.getByText('Map Pack')).toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.downloads.noDownloads'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should not show any actions without permissions', async () => {
     mockDownloads()
 

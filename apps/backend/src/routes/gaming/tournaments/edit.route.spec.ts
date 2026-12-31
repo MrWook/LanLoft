@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import GamesRepository from '../../../db/repository/Games'
 import TournamentRepository from '../../../db/repository/Tournament'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
@@ -41,8 +42,32 @@ const stored = (overrides: Partial<TournamentsTable> = {}) =>
     ...overrides,
   })
 
+// What the form was filled with: the tournament as the details show it, with the settings resolved
+const loadedOf = (tournament: TournamentsTable) => ({
+  name: tournament.name,
+  gameName: tournament.gameName,
+  mode: tournament.mode,
+  startsAt: tournament.startsAt.toISOString(),
+  teamSize: tournament.teamSize,
+  minTeamSize: tournament.minTeamSize,
+  maxTeams: tournament.maxTeams,
+  description: tournament.description,
+  rules: tournament.rules,
+  settings: resolveTournamentSettings(tournament.mode, tournament.settings),
+})
+
+// The tournament the form of the next request was filled with, the one the update finds unless a test says otherwise
+let loadedTournament = stored()
+
+beforeEach(() => {
+  loadedTournament = stored()
+})
+
 // The update runs the computation on the stored tournament, as the repository does inside its transaction
 const mockUpdate = (current: TournamentsTable | null) => {
+  if (current) {
+    loadedTournament = current
+  }
   const changes: Partial<TournamentsTableNew>[] = []
   const updateMock = vi
     .spyOn(TournamentRepository.prototype, 'update')
@@ -68,7 +93,11 @@ const mockGame = () =>
 const inject = async (payload: object, url = '/tournaments/3') => {
   const app = await setupFastify()
   app.register(editRoute, { prefix: '/tournaments' })
-  return await app.inject({ method: 'PUT', url, payload })
+  return await app.inject({
+    method: 'PUT',
+    url,
+    payload: { loaded: loadedOf(loadedTournament), ...payload },
+  })
 }
 
 describe('PUT /gaming/tournaments/:id', () => {
@@ -141,6 +170,52 @@ describe('PUT /gaming/tournaments/:id', () => {
     const response = await inject(body)
 
     expect(response.statusCode).toBe(500)
+  })
+
+  it.each([
+    ['name', { name: 'Another Cup' }],
+    ['start', { startsAt: new Date('2019-11-23T15:00:00.000Z') }],
+    ['description', { description: 'Moved to the big room' }],
+    ['setting', { settings: { bestOf: 5 } }],
+  ])(
+    'should refuse the edit when another one changed the %s since the form was loaded',
+    async (_name, change) => {
+      mockGame()
+      const loaded = loadedOf(stored())
+      const { changes } = mockUpdate(stored(change))
+
+      const response = await inject({ ...body, loaded })
+
+      expect(response.statusCode).toBe(409)
+      expect(response.json().code).toBe('tournamentChanged')
+      expect(changes).toEqual([])
+    },
+  )
+
+  it('should take settings left out of the stored ones as their defaults', async () => {
+    mockGame()
+    const loaded = loadedOf(stored())
+    const { changes } = mockUpdate(stored({ settings: {} }))
+
+    const response = await inject({
+      ...body,
+      loaded: {
+        ...loaded,
+        settings: resolveTournamentSettings(loaded.mode, {}),
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(changes).toHaveLength(1)
+  })
+
+  it('should reject an edit without the loaded tournament', async () => {
+    const { updateMock } = mockUpdate(stored())
+
+    const response = await inject({ ...body, loaded: undefined })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
   })
 
   it('should answer 404 for an unknown tournament', async () => {

@@ -20,8 +20,10 @@ import {
   type CreatedTeamPayloadSchema,
 } from '@repo/shared/src/api/gaming/tournaments/teams.schema'
 import {
+  type AnswerResultBodySchema,
   type MatchServerBodySchema,
   type ReportResultBodySchema,
+  type SetResultBodySchema,
 } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 
 type EmptyPayload = typeof emptyResponseTypebox
@@ -52,11 +54,26 @@ export default function useTournaments() {
     })
   }
 
-  const apiUpdate = async (id: number, body: EditTournamentBodySchema) => {
-    return await useApiCall<EditTournamentPayloadSchema>(
+  // The server refuses the edit once another one changed the tournament since the form was filled, the toast says so
+  // and the dialog closes, so the details reload
+  const apiUpdate = async (
+    id: number,
+    body: EditTournamentBodySchema,
+  ): Promise<'saved' | 'failed' | 'tournamentChanged'> => {
+    let isTournamentChanged = false
+    const result = await useApiCall<EditTournamentPayloadSchema>(
       `${apiBasePath}/${id}`,
       { method: 'put', body },
+      undefined,
+      (code) => {
+        isTournamentChanged = code === 'tournamentChanged'
+        return false
+      },
     )
+    if (result) {
+      return 'saved'
+    }
+    return isTournamentChanged ? 'tournamentChanged' : 'failed'
   }
 
   const apiDelete = async (id: number) => {
@@ -211,18 +228,49 @@ export default function useTournaments() {
     )
   }
 
-  const apiConfirm = async (id: number, matchId: number) => {
-    return await useApiCall<EmptyPayload>(
+  // An answer or result refused because the match changed since the dialog showed it (the other team reported again,
+  // an admin settled it) says so, so the dialog can close and the page show the current state.
+  const answerMatch = async (
+    url: string,
+    options: { method: 'post' | 'put'; body: object },
+    message: string,
+  ): Promise<'saved' | 'failed' | 'matchChanged'> => {
+    let isMatchChanged = false
+    const result = await useApiCall<EmptyPayload>(
+      url,
+      options,
+      message,
+      (code) => {
+        isMatchChanged = code === 'tournamentMatchChanged'
+        return false
+      },
+    )
+    if (result) {
+      return 'saved'
+    }
+    return isMatchChanged ? 'matchChanged' : 'failed'
+  }
+
+  const apiConfirm = async (
+    id: number,
+    matchId: number,
+    loaded: AnswerResultBodySchema['loaded'],
+  ) => {
+    return await answerMatch(
       `${apiBasePath}/${id}/matches/${matchId}/confirm`,
-      { method: 'post' },
+      { method: 'post', body: { loaded } },
       `${messagePath}.confirm`,
     )
   }
 
-  const apiDispute = async (id: number, matchId: number) => {
-    return await useApiCall<EmptyPayload>(
+  const apiDispute = async (
+    id: number,
+    matchId: number,
+    loaded: AnswerResultBodySchema['loaded'],
+  ) => {
+    return await answerMatch(
       `${apiBasePath}/${id}/matches/${matchId}/dispute`,
-      { method: 'post' },
+      { method: 'post', body: { loaded } },
       `${messagePath}.dispute`,
     )
   }
@@ -230,11 +278,12 @@ export default function useTournaments() {
   const apiSetResult = async (
     id: number,
     matchId: number,
-    teams: ReportResultBodySchema['teams'],
+    teams: SetResultBodySchema['teams'],
+    loaded: SetResultBodySchema['loaded'],
   ) => {
-    return await useApiCall<EmptyPayload>(
+    return await answerMatch(
       `${apiBasePath}/${id}/matches/${matchId}/result`,
-      { method: 'put', body: { teams } },
+      { method: 'put', body: { teams, loaded } },
       `${messagePath}.setResult`,
     )
   }

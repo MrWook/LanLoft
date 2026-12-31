@@ -14,10 +14,10 @@ describe('useDownloads', () => {
     expect(useApiCall).toHaveBeenCalledWith('/general/downloads', {})
   })
 
-  it('should list no downloads when the request failed', async () => {
+  it('should answer null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useDownloads().apiList()).toEqual([])
+    expect(await useDownloads().apiList()).toBeNull()
   })
 
   it('should upload a download as form data', async () => {

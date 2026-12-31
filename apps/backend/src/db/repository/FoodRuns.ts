@@ -33,6 +33,7 @@ import type { CreateFoodRunBody } from '@repo/shared/src/api/general/foodRuns/cr
 import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
 import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
 import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
+import type { PaidFoodRunBody } from '@repo/shared/src/api/general/foodRuns/paidFoodRun.schema'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import type { ListFoodRunsEntry } from '@repo/shared/src/api/general/foodRuns/listFoodRuns.schema'
 
@@ -948,7 +949,7 @@ class FoodRunRepository {
   async setPaid(
     id: number,
     userId: number,
-    paid: boolean,
+    body: PaidFoodRunBody,
     now: Date,
   ): Promise<void> {
     await this.db.transaction(
@@ -962,7 +963,10 @@ class FoodRunRepository {
           eq(foodRunParticipantsTable.userId, userId),
         )
         const participants = await transaction
-          .select({ chargedAmount: foodRunParticipantsTable.chargedAmount })
+          .select({
+            payment: foodRunParticipantsTable.payment,
+            chargedAmount: foodRunParticipantsTable.chargedAmount,
+          })
           .from(foodRunParticipantsTable)
           .where(participant)
           .execute()
@@ -972,9 +976,41 @@ class FoodRunRepository {
         if (participants[0].chargedAmount !== null) {
           throw new FoodRunError(ErrorCodes.foodRunPaidByBalance)
         }
+        // The lines and the prices change only under the run's lock, so the share read here holds until the commit
+        const [{ share }] = await transaction
+          .select({
+            share:
+              sql<number>`coalesce(sum(${foodRunLinesTable.quantity} * ${foodRunMenuItemsTable.price}), 0)`.mapWith(
+                Number,
+              ),
+          })
+          .from(foodRunLinesTable)
+          .innerJoin(
+            foodRunMenuItemsTable,
+            eq(foodRunMenuItemsTable.id, foodRunLinesTable.menuItemId),
+          )
+          .where(
+            and(
+              eq(foodRunLinesTable.foodRunId, id),
+              eq(foodRunLinesTable.userId, userId),
+            ),
+          )
+          .execute()
+        if (participants[0].payment !== body.payment || share !== body.share) {
+          throw new FoodRunError(ErrorCodes.foodRunShareChanged)
+        }
+        // An open run charges a balance payer when it is sent, so cash marked paid now would be paid twice. Once sent,
+        // a balance payer without a charge fell back to cash and may be marked.
+        if (
+          body.paid &&
+          run.status === FoodRunStatus.OPEN &&
+          body.payment === FoodRunPayment.BALANCE
+        ) {
+          throw new FoodRunError(ErrorCodes.foodRunPaidByBalance)
+        }
         await transaction
           .update(foodRunParticipantsTable)
-          .set({ paidAt: paid ? now : null })
+          .set({ paidAt: body.paid ? now : null })
           .where(participant)
           .execute()
       },

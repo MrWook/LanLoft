@@ -189,6 +189,7 @@ import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { type ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import { type CreateTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
+import { type EditTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/editTournament.schema'
 import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   resolveTournamentSettings,
@@ -633,8 +634,24 @@ const onSave = async () => {
 }
 
 // Edit
+// The tournament the form was filled with, which the edit sends along: the server refuses it once another edit changed
+// the tournament meanwhile
+const loaded = ref<EditTournamentBodySchema['loaded'] | null>(null)
+
 const fillForm = (tournament: TournamentDetails['tournament']) => {
   const { settings } = tournament
+  loaded.value = {
+    name: tournament.name,
+    gameName: tournament.gameName,
+    mode: tournament.mode,
+    startsAt: tournament.startsAt,
+    teamSize: tournament.teamSize,
+    minTeamSize: tournament.minTeamSize,
+    maxTeams: tournament.maxTeams,
+    description: tournament.description,
+    rules: tournament.rules,
+    settings,
+  }
   model.value = {
     name: tournament.name,
     gameName: tournament.gameName,
@@ -693,11 +710,15 @@ watch(isDialogOpen, (isOpen) => {
 
 const onEdit = async () => {
   const body = toBody()
-  if (!body) {
+  if (!body || !loaded.value) {
     return
   }
-  const success = await $tournaments.apiUpdate(props.data!.id, body)
-  if (success) {
+  const result = await $tournaments.apiUpdate(props.data!.id, {
+    ...body,
+    loaded: loaded.value,
+  })
+  // a refused stale edit closes the dialog as well, the page then shows what the other edit saved
+  if (result !== 'failed') {
     $emit('edit', { id: props.data!.id })
     dialogClose()
   }

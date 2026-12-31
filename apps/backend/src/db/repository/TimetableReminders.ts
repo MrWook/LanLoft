@@ -2,6 +2,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { and, eq, gt, inArray, isNull, lte, ne, or } from 'drizzle-orm'
 import timetableRemindersTable from '../schema/timetableReminders'
 import timetableTable from '../schema/independent/timetable'
+import isMissingReference from '../isMissingReference'
 
 export interface DueTimetableReminder {
   timetableId: number
@@ -15,14 +16,31 @@ class TimetableRemindersRepository {
     this.db = db
   }
 
-  async set(timetableId: number, userId: number, remind: boolean) {
+  // Answers false when the entry was deleted after the route read it, whose foreign key error would else answer 500
+  async set(
+    timetableId: number,
+    userId: number,
+    remind: boolean,
+  ): Promise<boolean> {
     if (remind) {
       // a reminder that is set again keeps its sentFor, so it doesn't fire twice for one start
-      await this.db
-        .insert(timetableRemindersTable)
-        .values({ timetableId, userId })
-        .onDuplicateKeyUpdate({ set: { timetableId } })
-      return
+      try {
+        await this.db
+          .insert(timetableRemindersTable)
+          .values({ timetableId, userId })
+          .onDuplicateKeyUpdate({ set: { timetableId } })
+      } catch (error) {
+        if (
+          isMissingReference(
+            error,
+            'timetableReminders_timetableId_timetable_id_fkey',
+          )
+        ) {
+          return false
+        }
+        throw error
+      }
+      return true
     }
     await this.db
       .delete(timetableRemindersTable)
@@ -32,6 +50,7 @@ class TimetableRemindersRepository {
           eq(timetableRemindersTable.userId, userId),
         ),
       )
+    return true
   }
 
   async findForUser(userId: number): Promise<number[]> {

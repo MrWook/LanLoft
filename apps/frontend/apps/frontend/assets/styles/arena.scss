@@ -16,8 +16,31 @@
   line-gap-override: 0%;
 }
 
+// Stands in for Barlow the same way: the swap from system-ui to Barlow rewraps the body text, and on a phone that
+// moved the sections of the home page by up to 20px. Barlow is narrower than Arial by more in the bold weights, so
+// each range gets its own Arial face and width, with the height (1.0 above, 0.2 below) of Barlow.
+@font-face {
+  font-family: 'Barlow Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica');
+  font-weight: 100 500;
+  size-adjust: 95.5%;
+  ascent-override: 104.7%;
+  descent-override: 20.9%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Barlow Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Helvetica Bold');
+  font-weight: 600 900;
+  size-adjust: 91.5%;
+  ascent-override: 109.3%;
+  descent-override: 21.9%;
+  line-gap-override: 0%;
+}
+
 :root {
-  --v-font-body: 'Barlow', system-ui, sans-serif;
+  --v-font-body: 'Barlow', 'Barlow Fallback', system-ui, sans-serif;
   --v-font-heading: 'Barlow Condensed', 'Barlow Condensed Fallback', 'Barlow', system-ui, sans-serif;
   // dot-matrix numerals, only for numbers big enough to read their dots: the clock, times and scores
   --arena-font-numerals: 'Doto Variable', 'Barlow', monospace;

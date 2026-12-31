@@ -122,12 +122,21 @@ const hasChanges = computed(
 )
 
 const save = async () => {
+  if (!restaurant.value) {
+    return
+  }
   isSaving.value = true
-  const isSaved = await $restaurants.saveBack(props.runId)
+  const isSaved = await $restaurants.saveBack(
+    props.runId,
+    restaurant.value.updatedAt,
+  )
   isSaving.value = false
   if (isSaved) {
     $emit('save')
     isDialogOpen.value = false
+    return
   }
+  // A refused save back may come from a menu another host saved meanwhile, so the dialog shows the menu as it is now.
+  await load()
 }
 </script>

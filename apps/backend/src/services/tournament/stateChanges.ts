@@ -23,6 +23,13 @@ const { REGISTRATION, CHECK_IN, RUNNING } = TournamentStatus
 const { REGISTERED, CHECKED_IN, PLAYING, NOT_STARTED } = TournamentTeamStatus
 const { PENDING, READY, REPORTED, DISPUTED } = TournamentMatchStatus
 
+// What a client saw of a match before it acted on it. The routes require it, the seed and the specs act on the state
+// they hold and leave it out.
+export interface LoadedMatch {
+  status?: TournamentMatchStatus
+  teams: ResultInput[]
+}
+
 // The state changes are pure: they read the state, throw a TournamentError when the change is not allowed and
 // otherwise return what to store, the matches as their complete new list. The repository runs one in a locked
 // transaction and stores the difference.
@@ -168,11 +175,38 @@ const teamOfUser = (
   return team.id
 }
 
+// The match still has the status and the result the client loaded, so no one acts on a result they never saw: a
+// team that reported again, or an admin who set the result meanwhile
+const assertLoaded = (match: EngineMatch, loaded?: LoadedMatch) => {
+  if (!loaded) {
+    return
+  }
+
+  const isSameResult =
+    loaded.teams.length === match.teams.length &&
+    match.teams.every((team) =>
+      loaded.teams.some(
+        (entry) =>
+          entry.teamId === team.teamId &&
+          entry.score === team.score &&
+          entry.rank === team.rank,
+      ),
+    )
+
+  if (
+    !isSameResult ||
+    (loaded.status !== undefined && loaded.status !== match.status)
+  ) {
+    throw new TournamentError(ErrorCodes.tournamentMatchChanged)
+  }
+}
+
 // What confirming and disputing have in common: a user of the other team than the one that reported the result
 const findReportedMatch = (
   state: TournamentState,
   matchKey: string,
   userId: number,
+  loaded?: LoadedMatch,
 ): EngineMatch => {
   assertRunning(state)
 
@@ -186,6 +220,8 @@ const findReportedMatch = (
   if (match.reportedByTeamId === teamId) {
     throw new TournamentError(ErrorCodes.tournamentOwnReport)
   }
+
+  assertLoaded(match, loaded)
 
   return match
 }
@@ -231,8 +267,9 @@ export const confirmResult = (
   state: TournamentState,
   matchKey: string,
   userId: number,
+  loaded?: LoadedMatch,
 ): StateChange => {
-  const match = findReportedMatch(state, matchKey, userId)
+  const match = findReportedMatch(state, matchKey, userId, loaded)
   const tournament = toEngineTournament(state)
   // The result was normalized when it was reported, so every team has its rank
   const result: MatchResultEntry[] = match.teams.map((team) => ({
@@ -252,8 +289,9 @@ export const disputeResult = (
   state: TournamentState,
   matchKey: string,
   userId: number,
+  loaded?: LoadedMatch,
 ): StateChange => {
-  findReportedMatch(state, matchKey, userId)
+  findReportedMatch(state, matchKey, userId, loaded)
 
   const matches = cloneMatches(state.matches)
 
@@ -268,6 +306,7 @@ export const setResult = (
   state: TournamentState,
   matchKey: string,
   input: ResultInput[],
+  loaded?: LoadedMatch,
 ): StateChange => {
   if (state.status !== RUNNING && state.status !== TournamentStatus.DONE) {
     throw new TournamentError(ErrorCodes.tournamentNotRunning)
@@ -279,6 +318,8 @@ export const setResult = (
   if (match.status === PENDING || match.isBye) {
     throw new TournamentError(ErrorCodes.tournamentMatchNotReady)
   }
+
+  assertLoaded(match, loaded)
 
   const tournament = toEngineTournament(state)
   const result = normalizeResult(tournament, match, input)

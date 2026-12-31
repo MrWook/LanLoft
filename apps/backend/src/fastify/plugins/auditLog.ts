@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import fastifyPlugin from 'fastify-plugin'
 import AuditLogRepository from '../../db/repository/AuditLog'
 import isMissingReference from '../../db/isMissingReference'
+import { DELETED_USERNAME } from '../../db/repository/Users'
 import {
   findTargetId,
   isAudited,
@@ -61,16 +62,29 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
         await log.create(entry)
       } catch (error) {
         if (!isMissingReference(error, USER_FOREIGN_KEY)) throw error
-        // The user is gone already, e.g. an admin who deleted their own account: the row is kept without the user and
-        // the name moves into the change.
-        await log.create({
-          ...entry,
-          userId: null,
-          change: summarizeChange(request.body, {
-            ...detail?.change,
-            deletedUser: entry.username,
-          }),
-        })
+        // The user is gone already, e.g. an admin who deleted their own account: the row is kept without the user. A
+        // staff row keeps the name, moved into the change, while an attendee row is anonymised like the rows
+        // `Users.remove` cleared a moment before, so it doesn't bring back what the removal wiped.
+        const scope = detail?.scope ?? (await log.findScope(entry.routeName))
+        await log.create(
+          scope === 'attendee'
+            ? {
+                ...entry,
+                scope,
+                userId: null,
+                username: DELETED_USERNAME,
+                change: null,
+              }
+            : {
+                ...entry,
+                scope,
+                userId: null,
+                change: summarizeChange(request.body, {
+                  ...detail?.change,
+                  deletedUser: entry.username,
+                }),
+              },
+        )
       }
     }
     // Not awaited: a slow database must never hold a request's lifecycle, and a failed row never reaches the client.

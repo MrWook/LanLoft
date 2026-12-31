@@ -70,6 +70,20 @@ export const WIN_FOR_USER_5 = [
   { teamId: TEAM_OF_USER_6, score: 1, rank: null },
 ]
 
+// What a client that loaded the match of the state sends along, so the route finds the match unchanged
+export const loadedOf = (state: TournamentState) => {
+  const match = state.matches.find(({ key }) => key === MATCH_KEY)!
+
+  return {
+    status: match.status,
+    teams: match.teams.map(({ teamId, score, rank }) => ({
+      teamId,
+      score,
+      rank,
+    })),
+  }
+}
+
 // applyChange runs the change on the given state, which is what the repository does inside its transaction, and
 // records what the change returns. A change that throws makes applyChange reject with the same error. It resolves the
 // ids of the matches that became ready like the repository does: the number in a stored key, and for a match the

@@ -23,6 +23,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.put(
@@ -45,7 +46,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         await new FoodRunRepository(fastify.db).setPaid(
           id,
           userId,
-          request.body.paid,
+          request.body,
           new Date(),
         )
       } catch (error) {

@@ -57,10 +57,12 @@ describe('useRestaurants', () => {
       `${messages}.save`,
       undefined,
     )
-    expect(await $restaurants.saveBack(5)).toBe(true)
+    expect(await $restaurants.saveBack(5, '2026-11-30T10:00:00.000Z')).toBe(
+      true,
+    )
     expect(useApiCall).toHaveBeenCalledWith(
       '/general/food-runs/5/restaurant',
-      { method: 'put' },
+      { method: 'put', body: { loadedUpdatedAt: '2026-11-30T10:00:00.000Z' } },
       `${messages}.saveBack`,
     )
   })
@@ -82,13 +84,20 @@ describe('useRestaurants', () => {
   it('edits and removes a restaurant', async () => {
     vi.mocked(useApiCall).mockResolvedValue(true)
     const $restaurants = useRestaurants()
-    const body = { name: 'Luigi', phone: null, menu: [] }
+    const body = {
+      name: 'Luigi',
+      phone: null,
+      menu: [],
+      loadedUpdatedAt: '2026-11-30T10:00:00.000Z',
+    }
+    const onError = vi.fn()
 
-    expect(await $restaurants.edit(2, body)).toBe(true)
+    expect(await $restaurants.edit(2, body, onError)).toBe(true)
     expect(useApiCall).toHaveBeenCalledWith(
       '/admin/restaurants/2',
       { method: 'put', body },
       `${messages}.edit`,
+      onError,
     )
     expect(await $restaurants.remove(2)).toBe(true)
     expect(useApiCall).toHaveBeenCalledWith(

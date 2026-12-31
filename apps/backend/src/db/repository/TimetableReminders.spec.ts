@@ -83,6 +83,14 @@ describe('TimetableRemindersRepository', () => {
     expect(await repository.findByTimetableId(entry.id)).toEqual([])
   })
 
+  it('should answer false for an entry that is gone', async () => {
+    const user = await seedUser()
+    const entry = await seedEntry(minutesFromNow(60))
+    await timetableRepository.deleteEntry(entry.id)
+
+    expect(await repository.set(entry.id, user.id, true)).toBe(false)
+  })
+
   it('should find due reminders', async () => {
     const first = await seedUser()
     const second = await seedUser()

@@ -164,16 +164,28 @@ const onEdit = async () => {
     return
   }
   const phone = model.value.phone.trim()
-  const isEdited = await $restaurants.edit(props.data.id, {
-    name: model.value.name.trim(),
-    phone: phone === '' ? null : phone,
-    // The edit replaces the whole menu. The form validated every price before it emitted.
-    menu: model.value.menu.map(({ name, price }) => ({
-      name: name.trim(),
-      price: parseTypedPrice(price) ?? 0,
-    })),
-  })
-  if (isEdited) {
+  let isChanged = false
+  const isEdited = await $restaurants.edit(
+    props.data.id,
+    {
+      name: model.value.name.trim(),
+      phone: phone === '' ? null : phone,
+      // The edit replaces the whole menu. The form validated every price before it emitted.
+      menu: model.value.menu.map(({ name, price }) => ({
+        name: name.trim(),
+        price: parseTypedPrice(price) ?? 0,
+      })),
+      loadedUpdatedAt: props.data.updatedAt,
+    },
+    (code) => {
+      isChanged = code === 'restaurantChanged'
+      // The toast still says why the edit was refused.
+      return false
+    },
+  )
+  // A restaurant that changed meanwhile can't be saved from this form, so the dialog closes and the page reloads the
+  // list: the next opening starts from the restaurant as it is now.
+  if (isEdited || isChanged) {
     $emit('edit')
     isDialogOpen.value = false
   }

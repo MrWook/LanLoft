@@ -100,24 +100,30 @@ class UsersRepository {
 
   // A user who is no longer active loses their seat and hands their open help desk tickets back to the queue in the
   // same step: they could not use the seat or answer the tickets, and the plan and the queue would still show them.
-  // The user row is locked before the seat, in the order the seating takes them.
+  // The user row is locked before the seat, in the order the seating takes them. The check runs on the locked row, so
+  // a write that depends on what the row holds can't build on a value another write changed meanwhile.
   async update(
     id: number,
     data: Partial<UsersTableNew>,
+    check?: (current: UsersTable, users: UsersRepository) => Promise<void>,
   ): Promise<UsersTable | null> {
-    if (data.status === undefined || data.status === UserStatus.ACTIVE) {
-      await this.db
+    const isUpdated = await this.db.transaction(async (transaction) => {
+      const [current] = await transaction
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, id))
+        .for('update')
+        .execute()
+      if (!current) {
+        return false
+      }
+      await check?.(current, new UsersRepository(transaction))
+      await transaction
         .update(usersTable)
         .set(data)
         .where(eq(usersTable.id, id))
         .execute()
-    } else {
-      await this.db.transaction(async (transaction) => {
-        await transaction
-          .update(usersTable)
-          .set(data)
-          .where(eq(usersTable.id, id))
-          .execute()
+      if (data.status !== undefined && data.status !== UserStatus.ACTIVE) {
         await transaction
           .delete(seatingOccupantsTable)
           .where(eq(seatingOccupantsTable.userId, id))
@@ -132,9 +138,21 @@ class UsersRepository {
             ),
           )
           .execute()
-      })
-    }
-    return await this.findById(id)
+      }
+      return true
+    })
+    return isUpdated ? await this.findById(id) : null
+  }
+
+  // The super users but one, so the flag is never taken from the last of them. Call it inside withNameLock, which
+  // runs the edits that may take the flag one after the other and lets each see what the one before committed.
+  async countSuperUsers(exceptUserId: number): Promise<number> {
+    const result = await this.db
+      .select({ count: count() })
+      .from(usersTable)
+      .where(and(eq(usersTable.isSuper, true), ne(usersTable.id, exceptUserId)))
+      .execute()
+    return result[0]?.count ?? 0
   }
 
   // A username and a nickname share one namespace, so that no one can pass for another user in the lists. The
@@ -323,7 +341,11 @@ class UsersRepository {
   // Locks the user's row before it reads the balance, like every booking does (BalanceRepository.lockUser), so a
   // booking either lands before the check and is seen, or waits and then finds the user gone. The delete sets the
   // user of the orders to null after that, which keeps the lock order user → order.
-  async remove(id: number): Promise<UserRemoveResult> {
+  // The check runs on the locked row, like the one of update.
+  async remove(
+    id: number,
+    check?: (current: { permissionGroupId: number }) => Promise<void>,
+  ): Promise<UserRemoveResult> {
     const teams = new TournamentTeamsRepository(this.db)
     return await this.db.transaction(
       async (transaction) => {
@@ -332,6 +354,7 @@ class UsersRepository {
           .select({
             isSuper: usersTable.isSuper,
             username: usersTable.username,
+            permissionGroupId: usersTable.permissionGroupId,
           })
           .from(usersTable)
           .where(eq(usersTable.id, id))
@@ -343,6 +366,7 @@ class UsersRepository {
         if (users[0].isSuper) {
           return 'superUser'
         }
+        await check?.(users[0])
         const balance = await new BalanceRepository(this.db).balanceOf(
           id,
           transaction,

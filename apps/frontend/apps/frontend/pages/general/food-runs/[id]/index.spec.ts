@@ -480,7 +480,11 @@ describe('food run page', () => {
     const [bobRow] = screen.getAllByTestId('food-run-person')
     await userEvent.click(within(bobRow).getByTestId('food-run-mark-paid'))
 
-    expect(setPaid).toHaveBeenCalledWith(5, bob.userId, true)
+    expect(setPaid).toHaveBeenCalledWith(5, bob.userId, {
+      paid: true,
+      payment: FoodRunPayment.CASH,
+      share: 1100,
+    })
     await waitFor(() => {
       expect(get).toHaveBeenCalledTimes(2)
     })

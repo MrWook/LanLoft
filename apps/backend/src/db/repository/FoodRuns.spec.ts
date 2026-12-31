@@ -98,6 +98,23 @@ describe('FoodRunRepository', () => {
       note: '',
     }))
 
+  // Marks a share paid as the host's page would, with the payment and the share the run shows at that moment
+  const markPaid = async (id: number, userId: number, paid: boolean) => {
+    const person = (await repository.get(id))?.people.find(
+      (entry) => entry.userId === userId,
+    )
+    await repository.setPaid(
+      id,
+      userId,
+      {
+        paid,
+        payment: person?.payment ?? FoodRunPayment.CASH,
+        share: person?.share ?? 0,
+      },
+      LATER,
+    )
+  }
+
   // The host with a pizza of their own, A paying 2 pizzas and a cola (2200) and B a salad (800) from the balance, and
   // C a cola in cash
   const seedSentScenario = async () => {
@@ -506,7 +523,7 @@ describe('FoodRunRepository', () => {
       lines: lines(...entries),
     })
     await repository.setOwnLines(id, user.id, cash([[pizza.id, 1]]), NOW)
-    await repository.setPaid(id, user.id, true, LATER)
+    await markPaid(id, user.id, true)
 
     // Only a note changed, so the share and the paid mark stay
     await repository.setOwnLines(
@@ -532,7 +549,7 @@ describe('FoodRunRepository', () => {
     expect(await paidAt()).toBeNull()
 
     // A switch to the balance must not leave a cash payment that send would charge again
-    await repository.setPaid(id, user.id, true, LATER)
+    await markPaid(id, user.id, true)
     await repository.setOwnLines(
       id,
       user.id,
@@ -563,8 +580,8 @@ describe('FoodRunRepository', () => {
       { payment: FoodRunPayment.CASH, lines: lines([cola.id, 1]) },
       NOW,
     )
-    await repository.setPaid(id, pizzaEater.id, true, LATER)
-    await repository.setPaid(id, colaDrinker.id, true, LATER)
+    await markPaid(id, pizzaEater.id, true)
+    await markPaid(id, colaDrinker.id, true)
 
     const repriced = await repository.edit(id, {
       title: 'Pizza night',
@@ -845,17 +862,17 @@ describe('FoodRunRepository', () => {
     await repository.send(id, host.id, SENT_AT)
 
     await expectFoodRunError(
-      repository.setPaid(id, a.id, true, LATER),
+      markPaid(id, a.id, true),
       ErrorCodes.foodRunPaidByBalance,
     )
-    await repository.setPaid(id, c.id, true, LATER)
+    await markPaid(id, c.id, true)
     expect(
       (await repository.findParticipants(id)).find(
         (participant) => participant.userId === c.id,
       )?.paidAt,
     ).toEqual(LATER)
 
-    await repository.setPaid(id, c.id, false, LATER)
+    await markPaid(id, c.id, false)
     expect(
       (await repository.findParticipants(id)).find(
         (participant) => participant.userId === c.id,
@@ -864,9 +881,67 @@ describe('FoodRunRepository', () => {
 
     const stranger = await seedUser()
     await expectFoodRunError(
-      repository.setPaid(id, stranger.id, true, LATER),
+      markPaid(id, stranger.id, true),
       ErrorCodes.notFound,
     )
+  })
+
+  it('setPaid refuses a mark for a payment or a share the host did not see', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const { id, items } = await seedRun(host.id)
+    const [pizza] = items
+    await repository.setOwnLines(
+      id,
+      user.id,
+      { payment: FoodRunPayment.CASH, lines: lines([pizza.id, 2]) },
+      NOW,
+    )
+    const paidAt = async () =>
+      (await repository.findParticipants(id))[0]?.paidAt ?? null
+
+    await expectFoodRunError(
+      repository.setPaid(
+        id,
+        user.id,
+        { paid: true, payment: FoodRunPayment.CASH, share: pizza.price },
+        LATER,
+      ),
+      ErrorCodes.foodRunShareChanged,
+    )
+    await expectFoodRunError(
+      repository.setPaid(
+        id,
+        user.id,
+        {
+          paid: true,
+          payment: FoodRunPayment.BALANCE,
+          share: 2 * pizza.price,
+        },
+        LATER,
+      ),
+      ErrorCodes.foodRunShareChanged,
+    )
+    expect(await paidAt()).toBeNull()
+  })
+
+  it('setPaid refuses a paid mark on a balance payer of an open run', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const { id, items } = await seedRun(host.id)
+    const [pizza] = items
+    await repository.setOwnLines(
+      id,
+      user.id,
+      { payment: FoodRunPayment.BALANCE, lines: lines([pizza.id, 1]) },
+      NOW,
+    )
+
+    await expectFoodRunError(
+      markPaid(id, user.id, true),
+      ErrorCodes.foodRunPaidByBalance,
+    )
+    await markPaid(id, user.id, false)
   })
 
   it('setPaid refuses a share of a canceled run', async () => {
@@ -875,7 +950,7 @@ describe('FoodRunRepository', () => {
     await repository.cancel(id, host.id, LATER)
 
     await expectFoodRunError(
-      repository.setPaid(id, c.id, true, LATER),
+      markPaid(id, c.id, true),
       ErrorCodes.foodRunStatusInvalid,
     )
     expect(
@@ -1307,7 +1382,7 @@ describe('FoodRunRepository', () => {
         { payment: FoodRunPayment.CASH, lines: lines([itemId, 1]) },
         NOW,
       )
-      await repository.setPaid(id, participant.id, true, LATER)
+      await markPaid(id, participant.id, true)
 
       const result = await repository.changeMenuItem(
         id,

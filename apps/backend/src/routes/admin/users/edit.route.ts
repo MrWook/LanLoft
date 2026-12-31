@@ -7,6 +7,7 @@ import {
   editUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
 import UsersRepository from '../../../db/repository/Users'
+import type { UsersTable } from '../../../db/schema/users'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import { EnvironmentKey } from '../../../fastify/plugins/env'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
@@ -27,6 +28,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: editUserPayloadSchema,
       400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
 
@@ -60,55 +62,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      const isSuper = request.body.isSuper ?? userData.isSuper
-      // request.user is set by the jwtVerify of the authentication hook; only a super user edits a super user or
-      // hands out the flag
-      if (
-        (userData.isSuper || isSuper !== userData.isSuper) &&
-        !request.user?.isSuper
-      ) {
-        throw fastify.customErrors.superUserChange({
-          origin: 'usersEdit',
-        })
-      }
-      // a super user can't take the flag from themselves, so there is always one left
-      if (
-        userData.isSuper &&
-        !isSuper &&
-        request.user?.userId === userData.id
-      ) {
-        throw fastify.customErrors.superUserChange({
-          origin: 'usersEdit',
-        })
-      }
-      // a super user who stays one keeps their group and status; one who loses the flag gets them like any user
-      if (userData.isSuper && isSuper) {
-        const hasChangedPermissionGroup =
-          userData.permissionGroupId !== request.body.permissionGroupId
-        const hasChangedStatus = userData.status !== request.body.status
-        if (hasChangedPermissionGroup || hasChangedStatus) {
-          throw fastify.customErrors.superUserChange({
-            origin: 'usersEdit',
-          })
-        }
-      }
-
-      // the group the user is in and the one they get, so no one takes over a user with more permissions than their own
-      await requireHeldGroup(
-        fastify,
-        request,
-        userData.permissionGroupId,
-        'usersEdit',
-      )
-      if (request.body.permissionGroupId !== userData.permissionGroupId) {
-        await requireHeldGroup(
-          fastify,
-          request,
-          request.body.permissionGroupId,
-          'usersEdit',
-        )
-      }
-
       // the user is logged out everywhere, whoever knew the old password; hashed before the name lock, which other
       // claims wait for
       const passwordChangedAt = request.body.password
@@ -120,36 +73,98 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
           )
         : userData.password
-      // the fields this route edits, never the whole body
+      // the fields this route edits, never the whole body; the flag only when the body has it, so an edit without it
+      // never writes back a flag it read before a change
       const values = {
         username: request.body.username,
         status: request.body.status,
         permissionGroupId: request.body.permissionGroupId,
         mustChangePassword: request.body.mustChangePassword,
-        isSuper,
+        ...(request.body.isSuper === undefined
+          ? {}
+          : { isSuper: request.body.isSuper }),
         password,
         ...(passwordChangedAt ? { passwordChangedAt } : {}),
       }
-      // the username index doesn't know the nicknames, so a new name is checked and taken under the name lock; the
-      // user may keep their own
-      const hasNewName = request.body.username !== userData.username
+      const { loaded } = request.body
+      let previousStatus = userData.status
+      let { isSuper } = userData
+
+      // Every check runs on the locked row, so none passes on a value another edit changed meanwhile
+      const checkUser = async (current: UsersTable, users: UsersRepository) => {
+        if (
+          current.status !== loaded.status ||
+          current.permissionGroupId !== loaded.permissionGroupId ||
+          current.mustChangePassword !== loaded.mustChangePassword ||
+          current.isSuper !== loaded.isSuper
+        ) {
+          throw fastify.customErrors.userChanged({ origin: 'usersEdit' })
+        }
+        previousStatus = current.status
+        isSuper = request.body.isSuper ?? current.isSuper
+        // request.user is set by the jwtVerify of the authentication hook; only a super user edits a super user or
+        // hands out the flag
+        if (
+          (current.isSuper || isSuper !== current.isSuper) &&
+          !request.user?.isSuper
+        ) {
+          throw fastify.customErrors.superUserChange({ origin: 'usersEdit' })
+        }
+        if (current.isSuper && !isSuper) {
+          // a super user can't take the flag from themselves, and the last one keeps it: two super users who take it
+          // from each other at once would leave none, so the edits run one after the other under the name lock
+          const otherSuperUsers = await users.countSuperUsers(current.id)
+          if (request.user?.userId === current.id || otherSuperUsers === 0) {
+            throw fastify.customErrors.superUserChange({ origin: 'usersEdit' })
+          }
+        }
+        // a super user who stays one keeps their group and status; one who loses the flag gets them like any user
+        if (
+          current.isSuper &&
+          isSuper &&
+          (current.permissionGroupId !== request.body.permissionGroupId ||
+            current.status !== request.body.status)
+        ) {
+          throw fastify.customErrors.superUserChange({ origin: 'usersEdit' })
+        }
+
+        // the group the user is in and the one they get, so no one takes over a user with more permissions than
+        // their own
+        await requireHeldGroup(
+          fastify,
+          request,
+          current.permissionGroupId,
+          'usersEdit',
+        )
+        if (request.body.permissionGroupId !== current.permissionGroupId) {
+          await requireHeldGroup(
+            fastify,
+            request,
+            request.body.permissionGroupId,
+            'usersEdit',
+          )
+        }
+
+        // the username index doesn't know the nicknames, so a new name is checked and taken under the name lock;
+        // the user may keep their own
+        if (request.body.username !== current.username) {
+          const isTaken = await users.isNameTaken(
+            request.body.username,
+            current.id,
+          )
+          if (isTaken) {
+            throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
+          }
+        }
+      }
+
+      // every edit runs under the name lock: a new name is claimed there, and the edits that take the flag of a
+      // super user see each other there
       const updateUser = async () => {
         try {
-          if (hasNewName) {
-            return await usersRepository.withNameLock(async (users) => {
-              const isTaken = await users.isNameTaken(
-                request.body.username,
-                userData.id,
-              )
-              if (isTaken) {
-                throw fastify.customErrors.usernameTaken({
-                  origin: 'usersEdit',
-                })
-              }
-              return await users.update(userData.id, values)
-            })
-          }
-          return await usersRepository.update(userData.id, values)
+          return await usersRepository.withNameLock(
+            async (users) => await users.update(userData.id, values, checkUser),
+          )
         } catch (error) {
           if (isDuplicateEntry(error, USERNAME_INDEX)) {
             throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
@@ -165,7 +180,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // activating a registered user approves their sign-up, as the approve route does
       if (
-        userData.status === UserStatus.REGISTERED &&
+        previousStatus === UserStatus.REGISTERED &&
         request.body.status === UserStatus.ACTIVE
       ) {
         await fastify.notifier.notify(

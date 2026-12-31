@@ -193,6 +193,7 @@ import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useUser from '~/composables/useUser'
 import { type LinkCandidatesPayloadSchema } from '@repo/shared/src/api/gaming/playing/playerLink.schema'
 
@@ -209,17 +210,11 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const $playing = usePlaying()
-const { data: playing, refresh } = await useAsyncData(
-  'playing-list',
-  async () => {
-    return await $playing.apiList()
-  },
-  {
-    default() {
-      return [] as GamesListPayloadSchema
-    },
-  },
-)
+const { data, refresh } = await useAsyncData('playing-list', async () => {
+  return await $playing.apiList()
+})
+// a failed reload keeps the games shown, and a remove takes its entry out of them
+const playing = useLastLoaded(data, [] as GamesListPayloadSchema)
 useLiveUpdates(LiveUpdateTopic.PLAYING, refresh)
 
 const playingFiltered = computed(() => {
@@ -240,7 +235,7 @@ const { isConfirmDialogOpen, confirmDialogData, onDelete } =
 const onConfirmRemove = async (entry: GamesListPayloadEntry) => {
   const success = await $playing.apiDelete(entry.etiGameId)
   if (success) {
-    playing.value = playing.value!.filter((filteredEntry) => {
+    playing.value = playing.value.filter((filteredEntry) => {
       return filteredEntry.etiGameId !== entry.etiGameId
     })
   }
@@ -256,7 +251,7 @@ const {
 const onConfirmRemoveMachine = async (player: GamesListPlayer) => {
   const success = await $playing.apiDeleteMachine(player.id)
   if (success) {
-    playing.value = playing.value!.flatMap((game) => {
+    playing.value = playing.value.flatMap((game) => {
       const players = game.players.filter(
         (filteredPlayer) => filteredPlayer.id !== player.id,
       )

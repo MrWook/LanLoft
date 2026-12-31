@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
+  type EditTournamentBodySchema,
   editTournamentBodySchema,
   editTournamentParamsSchema,
   editTournamentPayloadSchema,
@@ -29,6 +30,26 @@ const isPlayRuleChanged = (
     resolveTournamentSettings(fields.mode, fields.settings),
   )
 
+// Whether the stored tournament is no longer what the form was filled with. The details show the settings resolved, so
+// they are compared resolved.
+const isChangedSinceLoaded = (
+  current: TournamentsTable,
+  loaded: EditTournamentBodySchema['loaded'],
+) =>
+  current.name !== loaded.name ||
+  current.gameName !== loaded.gameName ||
+  current.mode !== loaded.mode ||
+  current.startsAt.getTime() !== new Date(loaded.startsAt).getTime() ||
+  current.teamSize !== loaded.teamSize ||
+  current.minTeamSize !== loaded.minTeamSize ||
+  current.maxTeams !== loaded.maxTeams ||
+  current.description !== loaded.description ||
+  current.rules !== loaded.rules ||
+  !isDeepStrictEqual(
+    resolveTournamentSettings(current.mode, current.settings),
+    resolveTournamentSettings(loaded.mode, loaded.settings),
+  )
+
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description:
@@ -40,6 +61,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: editTournamentPayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.put(
@@ -66,6 +88,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         updated = await tournamentRepository.update(
           request.params.id,
           (current) => {
+            if (isChangedSinceLoaded(current, request.body.loaded)) {
+              throw fastify.customErrors.tournamentChanged({
+                origin: 'tournamentEdit',
+              })
+            }
+
             const hasStarted =
               current.status === TournamentStatus.RUNNING ||
               current.status === TournamentStatus.DONE

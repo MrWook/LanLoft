@@ -22,6 +22,7 @@ const setupApp = async () => {
   const createMock = vi
     .spyOn(AuditLogRepository.prototype, 'create')
     .mockResolvedValue(undefined)
+  vi.spyOn(AuditLogRepository.prototype, 'findScope').mockResolvedValue('staff')
   return { app, createMock }
 }
 
@@ -299,6 +300,33 @@ describe('auditLog plugin', () => {
       change: '{"deletedUser":"alice"}',
     })
     expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('anonymises the row of an attendee route once the user is gone', async () => {
+    const { app, createMock } = await setupApp()
+    vi.spyOn(AuditLogRepository.prototype, 'findScope').mockResolvedValue(
+      'attendee',
+    )
+    createMock
+      .mockRejectedValueOnce(foreignKeyError())
+      .mockResolvedValueOnce(undefined)
+    app.put('/profile', permission('profileEdit'), async () => ({}))
+
+    await app.inject({
+      method: 'PUT',
+      url: '/profile',
+      payload: { nickname: 'alice' },
+    })
+
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(2)
+    })
+    expect(createMock.mock.calls[1][0]).toMatchObject({
+      userId: null,
+      username: 'deleted user',
+      scope: 'attendee',
+      change: null,
+    })
   })
 
   it('retries a foreign key failure once and logs a second failure', async () => {

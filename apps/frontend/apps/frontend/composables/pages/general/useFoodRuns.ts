@@ -6,6 +6,7 @@ import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/edit
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
 import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
+import type { PaidFoodRunBody } from '@repo/shared/src/api/general/foodRuns/paidFoodRun.schema'
 import type {
   ListFoodRunsEntry,
   ListFoodRunsPayload,
@@ -77,8 +78,8 @@ export default function useFoodRuns() {
   const setLines = async (id: number, body: LinesFoodRunBody) =>
     await put(`/${id}/lines`, body, 'lines')
 
-  const setPaid = async (id: number, userId: number, paid: boolean) =>
-    await put(`/${id}/participants/${userId}/paid`, { paid }, 'paid')
+  const setPaid = async (id: number, userId: number, body: PaidFoodRunBody) =>
+    await put(`/${id}/participants/${userId}/paid`, body, 'paid')
 
   const addMenuItem = async (id: number, body: MenuItemFoodRunBody) => {
     const payload = await request<{ id: number }>(

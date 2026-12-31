@@ -218,6 +218,17 @@ describe('PagePlaying', () => {
     expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
   })
 
+  it('should keep the games when a reload fails', async () => {
+    const $playing = mockPlaying()
+    await renderPage()
+    $playing.apiList.mockResolvedValue(null)
+
+    publishLiveUpdate(LiveUpdateTopic.PLAYING)
+    await flushPromises()
+
+    expect(getGameWidget('Minecraft')).toHaveTextContent('Carol')
+  })
+
   it('should stop reloading once unmounted', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $playing = mockPlaying()

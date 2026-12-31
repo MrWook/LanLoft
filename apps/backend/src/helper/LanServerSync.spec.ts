@@ -437,6 +437,25 @@ describe('LanServerSync', () => {
     expect(log.info).not.toHaveBeenCalled()
   })
 
+  it('should warn about unreadable rows once while their count stays the same', async () => {
+    const path = fixture({
+      players: [
+        { uid: 'uid-1', firstSeen: 'not a time' },
+        { uid: 'uid-2', nickname: 'Anna' },
+      ],
+    })
+    const sync = createSync(path)
+
+    await sync.syncNow()
+    await sync.syncNow()
+
+    expect(log.warn).toHaveBeenCalledTimes(1)
+    expect(log.warn).toHaveBeenCalledWith(
+      { skippedRows: 1 },
+      'Skipped unreadable rows of the lan-server database',
+    )
+  })
+
   it('should keep an open session open when a session with a higher id started before it', async () => {
     const path = fixture({
       players: [{ uid: 'uid-1' }],

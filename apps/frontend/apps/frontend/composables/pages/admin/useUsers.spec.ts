@@ -17,6 +17,15 @@ const body = {
   permissionGroupId: 2,
   mustChangePassword: true,
 }
+const editBody = {
+  ...body,
+  loaded: {
+    status: UserStatus.ACTIVE,
+    permissionGroupId: 2,
+    mustChangePassword: false,
+    isSuper: false,
+  },
+}
 
 describe('useUsers', () => {
   beforeEach(() => {
@@ -45,12 +54,6 @@ describe('useUsers', () => {
       { method: 'post', body },
     ],
     [
-      'update',
-      (users: Users) => users.apiUpdate(3, body),
-      '/admin/users/3',
-      { method: 'put', body },
-    ],
-    [
       'delete',
       (users: Users) => users.apiDelete(3),
       '/admin/users/3',
@@ -61,6 +64,32 @@ describe('useUsers', () => {
 
     expect(await request(useUsers())).toEqual({ id: 3 })
     expect(useApiCall).toHaveBeenCalledWith(url, options)
+  })
+
+  it('should tell that an edit was saved', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({})
+
+    expect(await useUsers().apiUpdate(3, editBody)).toBe('saved')
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/users/3',
+      { method: 'put', body: editBody },
+      undefined,
+      expect.any(Function),
+    )
+  })
+
+  it.each([
+    ['userChanged', 'userChanged'],
+    ['usernameTaken', 'failed'],
+  ])('should tell a refused edit with %s apart', async (code, expected) => {
+    vi.mocked(useApiCall).mockImplementation(
+      async (_url, _options, _messagePath, onError) => {
+        onError?.(code)
+        return null
+      },
+    )
+
+    expect(await useUsers().apiUpdate(3, editBody)).toBe(expected)
   })
 
   it('should approve users in one request and tell how many', async () => {

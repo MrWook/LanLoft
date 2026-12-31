@@ -33,10 +33,10 @@ describe('useGameServers', () => {
     })
   })
 
-  it('should list no game servers when the request failed', async () => {
+  it('should answer null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useGameServers().apiList()).toEqual([])
+    expect(await useGameServers().apiList()).toBeNull()
   })
 
   it.each([

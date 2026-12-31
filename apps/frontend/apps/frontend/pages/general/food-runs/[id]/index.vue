@@ -396,7 +396,10 @@ import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import foodRunStatusColors from '~/utils/foodRunStatusColors'
 import pollInterval from '~/utils/pollInterval'
-import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
+import type {
+  FoodRunPerson,
+  GetFoodRunResponse,
+} from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
 import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
 import {
@@ -620,14 +623,18 @@ const changeStatus = async (status: FoodRunStatus) => {
   }
 }
 
-const markPaid = async (userId: number, paid: boolean) => {
+// The mark names the payment and the share this page shows. A refused one means they changed meanwhile, so the page
+// reloads either way.
+const markPaid = async (person: FoodRunPerson, paid: boolean) => {
   if (!run.value) {
     return
   }
-  const isChanged = await $foodRuns.setPaid(run.value.id, userId, paid)
-  if (isChanged) {
-    await refresh()
-  }
+  await $foodRuns.setPaid(run.value.id, person.userId, {
+    paid,
+    payment: person.payment,
+    share: person.share,
+  })
+  await refresh()
 }
 
 type MenuItem = GetFoodRunResponse['menu'][number]

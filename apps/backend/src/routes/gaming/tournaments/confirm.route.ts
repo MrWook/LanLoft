@@ -2,6 +2,7 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { tournamentMatchParamsSchema } from '@repo/shared/src/api/gaming/tournaments/tournamentParams.schema'
+import { answerResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import { confirmResult } from '../../../services/tournament/stateChanges'
 import requireRequestUser from './helper/requireRequestUser'
@@ -15,10 +16,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       'Confirm the result the other team reported, which counts then and moves the teams on',
     tags: ['tournaments'],
     params: tournamentMatchParamsSchema,
+    body: answerResultBodySchema,
     response: {
       200: emptyResponseTypebox,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.post(
@@ -43,7 +46,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const readyIds = await matchesRepository.applyChange(
           request.params.id,
           (state) =>
-            confirmResult(state, String(request.params.matchId), user.userId),
+            confirmResult(
+              state,
+              String(request.params.matchId),
+              user.userId,
+              request.body.loaded,
+            ),
           new Date(),
         )
         await notifyMatchPlayers(fastify, request.params.id, [

@@ -149,6 +149,14 @@ const membersOf = (
     ),
   )
 
+// The result the details show, which the match routes compare with the match they find
+const shownResult = (match: TournamentDetailsMatch) =>
+  match.teams.map((team) => ({
+    teamId: team.teamId,
+    score: team.score,
+    rank: team.rank,
+  }))
+
 const settle = async (
   context: ActionContext,
   details: TournamentDetails,
@@ -161,18 +169,15 @@ const settle = async (
   // a reported result stands when nobody of the other team is left to answer it
   const body =
     match.status === TournamentMatchStatus.REPORTED
-      ? {
-          teams: match.teams.map((team) => ({
-            teamId: team.teamId,
-            score: team.score,
-            rank: team.rank,
-          })),
-        }
+      ? { teams: shownResult(match) }
       : resultBody(match, context.random)
   return await send(context, organizer, {
     method: 'PUT',
     url: `${baseUrl(details.tournament.id)}/matches/${String(match.id)}/result`,
-    body,
+    body: {
+      ...body,
+      loaded: { status: match.status, teams: shownResult(match) },
+    },
   })
 }
 
@@ -211,6 +216,7 @@ const play = async (
     return await send(context, answerer, {
       method: 'POST',
       url: `${matchUrl}/${answer}`,
+      body: { loaded: { teams: shownResult(match) } },
     })
   }
 

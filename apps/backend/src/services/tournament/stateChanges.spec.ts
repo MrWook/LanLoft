@@ -820,3 +820,96 @@ describe('setResult', () => {
     },
   )
 })
+
+describe('the loaded match', () => {
+  // What a client sees of the match: its status and the result shown
+  const loadedOf = (state: TournamentState, key: string) => {
+    const match = matchOf(state.matches, key)
+
+    return {
+      status: match.status,
+      teams: match.teams.map(({ teamId, score, rank }) => ({
+        teamId,
+        score,
+        rank,
+      })),
+    }
+  }
+
+  it('acts on a match that is still as it was loaded', () => {
+    const { state, first } = reportedFirst()
+    const loaded = loadedOf(state, first.key)
+
+    expect(
+      matchOf(
+        confirmResult(state, first.key, userOf(104), loaded).matches,
+        first.key,
+      ).status,
+    ).toBe(TournamentMatchStatus.DONE)
+    expect(
+      matchOf(
+        disputeResult(state, first.key, userOf(104), loaded).matches,
+        first.key,
+      ).status,
+    ).toBe(DISPUTED)
+    expect(
+      setResult(state, first.key, scoreInput(first), loaded).matches,
+    ).toBeDefined()
+  })
+
+  it('refuses a result that was reported again since it was loaded', () => {
+    const { state, first } = reportedFirst()
+    const loaded = loadedOf(state, first.key)
+    const reportedAgain = {
+      ...state,
+      matches: reportResult(
+        state,
+        first.key,
+        userOf(101),
+        scoreInput(first, false),
+      ).matches!,
+    }
+
+    expect(
+      errorOf(() =>
+        confirmResult(reportedAgain, first.key, userOf(104), loaded),
+      ),
+    ).toBe(ErrorCodes.tournamentMatchChanged)
+    expect(
+      errorOf(() =>
+        disputeResult(reportedAgain, first.key, userOf(104), loaded),
+      ),
+    ).toBe(ErrorCodes.tournamentMatchChanged)
+    expect(
+      errorOf(() =>
+        setResult(reportedAgain, first.key, scoreInput(first), loaded),
+      ),
+    ).toBe(ErrorCodes.tournamentMatchChanged)
+  })
+
+  it('refuses to set the result of a match whose status changed since it was loaded', () => {
+    const { state, first } = reportedFirst()
+    const loaded = loadedOf(state, first.key)
+    const disputed = {
+      ...state,
+      matches: disputeResult(state, first.key, userOf(104)).matches!,
+    }
+
+    expect(
+      errorOf(() => setResult(disputed, first.key, scoreInput(first), loaded)),
+    ).toBe(ErrorCodes.tournamentMatchChanged)
+  })
+
+  it('refuses a loaded result with a team the match does not have', () => {
+    const { state, first } = reportedFirst()
+    const loaded = loadedOf(state, first.key)
+
+    expect(
+      errorOf(() =>
+        confirmResult(state, first.key, userOf(104), {
+          teams: [...loaded.teams, { teamId: 999, score: 0, rank: 3 }],
+        }),
+      ),
+    ).toBe(ErrorCodes.tournamentMatchChanged)
+  })
+})

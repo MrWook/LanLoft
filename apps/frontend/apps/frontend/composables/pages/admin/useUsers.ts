@@ -36,11 +36,26 @@ export default function useUsers() {
     })
   }
 
-  const apiUpdate = async (id: number, body: EditUserBodySchema) => {
-    return await useApiCall<EditUserPayloadSchema>(`${apiBasePath}/${id}`, {
-      method: 'put',
-      body,
-    })
+  // An edit refused because the user changed since the dialog opened (another admin came first) says so, so the
+  // dialog can close and the list reload with the current state.
+  const apiUpdate = async (
+    id: number,
+    body: EditUserBodySchema,
+  ): Promise<'saved' | 'failed' | 'userChanged'> => {
+    let isUserChanged = false
+    const result = await useApiCall<EditUserPayloadSchema>(
+      `${apiBasePath}/${id}`,
+      { method: 'put', body },
+      undefined,
+      (code) => {
+        isUserChanged = code === 'userChanged'
+        return false
+      },
+    )
+    if (result) {
+      return 'saved'
+    }
+    return isUserChanged ? 'userChanged' : 'failed'
   }
   const apiDelete = async (id: number) => {
     return await useApiCall<RemoveUserPayloadSchema>(`${apiBasePath}/${id}`, {

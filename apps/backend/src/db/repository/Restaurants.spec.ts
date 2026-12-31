@@ -22,6 +22,8 @@ const NOW = new Date('2026-12-01T12:00:00Z')
 const PIZZA = { name: 'Pizza', price: 950 }
 const COLA = { name: 'Cola', price: 300 }
 const SALAD = { name: 'Salad', price: 800 }
+// The update time every seeded restaurant has
+const SEEDED = '2026-11-30T10:00:00.000Z'
 
 describe('RestaurantRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -149,7 +151,12 @@ describe('RestaurantRepository', () => {
 
       const isReplaced = await repository.replace(
         id,
-        { name: 'Pizza Roma', phone: '0123', menu: [PIZZA, SALAD] },
+        {
+          name: 'Pizza Roma',
+          phone: '0123',
+          menu: [PIZZA, SALAD],
+          loadedUpdatedAt: SEEDED,
+        },
         NOW,
       )
 
@@ -162,7 +169,7 @@ describe('RestaurantRepository', () => {
 
       await repository.replace(
         id,
-        { name: 'Roma', phone: '0123', menu: [] },
+        { name: 'Roma', phone: '0123', menu: [], loadedUpdatedAt: SEEDED },
         NOW,
       )
 
@@ -183,7 +190,7 @@ describe('RestaurantRepository', () => {
 
       const isReplaced = await repository.replace(
         id,
-        { name: 'Roma', phone: null, menu: [PIZZA] },
+        { name: 'Roma', phone: null, menu: [PIZZA], loadedUpdatedAt: SEEDED },
         NOW,
       )
 
@@ -196,7 +203,16 @@ describe('RestaurantRepository', () => {
       const id = await repository.seedEntry({ name: 'Zorba', menu: [COLA] })
 
       const error = await repository
-        .replace(id, { name: 'pizza roma', phone: null, menu: [PIZZA] }, NOW)
+        .replace(
+          id,
+          {
+            name: 'pizza roma',
+            phone: null,
+            menu: [PIZZA],
+            loadedUpdatedAt: SEEDED,
+          },
+          NOW,
+        )
         .then(
           () => null,
           (reason: unknown) => reason,
@@ -214,12 +230,32 @@ describe('RestaurantRepository', () => {
 
       const isReplaced = await repository.replace(
         id,
-        { name: 'Pizza Roma', phone: null, menu: [] },
+        { name: 'Pizza Roma', phone: null, menu: [], loadedUpdatedAt: SEEDED },
         NOW,
       )
 
       expect(isReplaced).toBe(true)
       expect((await repository.list())[0].name).toBe('Pizza Roma')
+    })
+
+    it('should refuse a restaurant that changed since it was loaded and keep its dishes', async () => {
+      const id = await repository.seedEntry({ menu: [COLA] })
+
+      const code = await codeOf(
+        repository.replace(
+          id,
+          {
+            name: 'Roma',
+            phone: null,
+            menu: [PIZZA],
+            loadedUpdatedAt: '2026-11-30T09:00:00.000Z',
+          },
+          NOW,
+        ),
+      )
+
+      expect(code).toBe(ErrorCodes.restaurantChanged)
+      expect(await repository.findMenu(id)).toEqual([COLA])
     })
   })
 
@@ -369,7 +405,7 @@ describe('RestaurantRepository', () => {
         id,
       )
 
-      await repository.saveBackFromRun(runId, NOW)
+      await repository.saveBackFromRun(runId, SEEDED, NOW)
 
       expect(await repository.findMenu(id)).toEqual([
         { name: 'A', price: 850 },
@@ -381,7 +417,7 @@ describe('RestaurantRepository', () => {
     it('should refuse a run without a restaurant', async () => {
       const runId = await seedRun([PIZZA])
 
-      const code = await codeOf(repository.saveBackFromRun(runId, NOW))
+      const code = await codeOf(repository.saveBackFromRun(runId, SEEDED, NOW))
 
       expect(code).toBe(ErrorCodes.foodRunRestaurantMissing)
     })
@@ -390,17 +426,27 @@ describe('RestaurantRepository', () => {
       const id = await repository.seedEntry({ menu: [PIZZA] })
       const runId = await seedRun([], id)
 
-      const code = await codeOf(repository.saveBackFromRun(runId, NOW))
+      const code = await codeOf(repository.saveBackFromRun(runId, SEEDED, NOW))
 
       expect(code).toBe(ErrorCodes.restaurantMenuEmpty)
       expect(await repository.findMenu(id)).toEqual([PIZZA])
-      expect((await repository.list())[0].updatedAt).toBe(
-        '2026-11-30T10:00:00.000Z',
+      expect((await repository.list())[0].updatedAt).toBe(SEEDED)
+    })
+
+    it('should refuse a menu that changed since the host loaded it', async () => {
+      const id = await repository.seedEntry({ menu: [PIZZA] })
+      const runId = await seedRun([COLA], id)
+
+      const code = await codeOf(
+        repository.saveBackFromRun(runId, '2026-11-30T09:00:00.000Z', NOW),
       )
+
+      expect(code).toBe(ErrorCodes.restaurantChanged)
+      expect(await repository.findMenu(id)).toEqual([PIZZA])
     })
 
     it('should refuse a run that is gone', async () => {
-      const code = await codeOf(repository.saveBackFromRun(0, NOW))
+      const code = await codeOf(repository.saveBackFromRun(0, SEEDED, NOW))
 
       expect(code).toBe(ErrorCodes.notFound)
     })

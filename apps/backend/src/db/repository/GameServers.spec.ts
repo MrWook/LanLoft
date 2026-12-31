@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import GameServersTestRepository from '~/tests/db/repositories/GameServersTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
+import GameServerStatusEventsRepository from './GameServerStatusEvents'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
 describe('GameServersRepository', () => {
@@ -51,6 +52,70 @@ describe('GameServersRepository', () => {
     expect(updated).toBe(true)
     const result = await gameServerRepository.findById(gameServer.id)
     expect(result?.ip).toBe('2.2.2.2')
+  })
+
+  describe('history of an edited server', () => {
+    const seedWithHistory = async () => {
+      const gameServer = await gameServerRepository.seedEntry({
+        gamedigId: 'gd1',
+        ip: '1.1.1.1',
+        port: '27015',
+      })
+      await gameServerRepository.updateGameServerInfos(gameServer.id, {
+        serverId: gameServer.id,
+        online: true,
+        name: 'LAN Server',
+        map: 'de_dust2',
+        maxPlayers: 10,
+        players: '[]',
+        bots: '[]',
+      })
+      await new GameServerStatusEventsRepository(drizzleSetup.db).insert(
+        gameServer.id,
+        true,
+        new Date('2026-11-21T10:00:00.000Z'),
+      )
+      return gameServer.id
+    }
+    const lastEventOf = async (id: number) =>
+      await new GameServerStatusEventsRepository(drizzleSetup.db).findLast(id)
+
+    it.each([
+      ['ip', { ip: '2.2.2.2' }],
+      ['port', { port: '27016' }],
+      ['game', { gamedigId: 'gd2' }],
+      ['kind', { customServer: true }],
+    ])(
+      'should drop the info and the status history once the %s changed',
+      async (_name, change) => {
+        const id = await seedWithHistory()
+
+        await gameServerRepository.update(id, {
+          gamedigId: 'gd1',
+          ip: '1.1.1.1',
+          port: '27015',
+          customServer: false,
+          ...change,
+        })
+
+        expect(await gameServerRepository.findInfo(id)).toEqual([])
+        expect(await lastEventOf(id)).toBeNull()
+      },
+    )
+
+    it('should keep the info and the status history of an unchanged server', async () => {
+      const id = await seedWithHistory()
+
+      await gameServerRepository.update(id, {
+        gamedigId: 'gd1',
+        ip: '1.1.1.1',
+        port: '27015',
+        customServer: false,
+      })
+
+      expect(await gameServerRepository.findInfo(id)).toHaveLength(1)
+      expect(await lastEventOf(id)).not.toBeNull()
+    })
   })
 
   it('should report that no game server was updated for an unknown id', async () => {

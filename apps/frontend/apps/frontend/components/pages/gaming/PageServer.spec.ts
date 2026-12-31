@@ -346,6 +346,17 @@ describe('PageServer', () => {
     expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
   })
 
+  it('should keep the servers when a reload fails', async () => {
+    const $gameServers = mockGameServers()
+    await renderPage()
+    $gameServers.apiList.mockResolvedValue(null)
+
+    publishLiveUpdate(LiveUpdateTopic.GAME_SERVERS)
+    await flushPromises()
+
+    expect(screen.getByText('Counter-Strike 2')).toBeInTheDocument()
+  })
+
   it('should stop reloading once unmounted', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $gameServers = mockGameServers()

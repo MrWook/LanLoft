@@ -236,6 +236,83 @@ describe('UsersRepository', () => {
     })
   })
 
+  it('should check the locked row and leave the user as it was when the check refuses', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+      status: UserStatus.ACTIVE,
+    })
+    const refused = new Error('refused')
+
+    await expect(
+      usersRepository.update(
+        seeded.id,
+        { status: UserStatus.BLOCKED },
+        async (current) => {
+          expect(current).toMatchObject({
+            id: seeded.id,
+            status: UserStatus.ACTIVE,
+          })
+          throw refused
+        },
+      ),
+    ).rejects.toBe(refused)
+    expect(await usersRepository.findById(seeded.id)).toMatchObject({
+      status: UserStatus.ACTIVE,
+    })
+  })
+
+  it('should answer null for a user that is gone, without checking', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    await usersRepository.remove(seeded.id)
+    let isChecked = false
+
+    const updated = await usersRepository.update(
+      seeded.id,
+      { mustChangePassword: true },
+      async () => {
+        isChecked = true
+      },
+    )
+
+    expect(updated).toBeNull()
+    expect(isChecked).toBe(false)
+  })
+
+  it('should count the super users but the given one', async () => {
+    const superUser = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+      isSuper: true,
+    })
+    const other = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+
+    try {
+      expect(await usersRepository.countSuperUsers(other.id)).toBe(
+        (await usersRepository.countSuperUsers(superUser.id)) + 1,
+      )
+    } finally {
+      await usersRepository.update(superUser.id, { isSuper: false })
+    }
+  })
+
+  it('should not remove a user whose locked row the check refuses', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const refused = new Error('refused')
+
+    await expect(
+      usersRepository.remove(seeded.id, async (current) => {
+        expect(current.permissionGroupId).toBe(permissionGroup.id)
+        throw refused
+      }),
+    ).rejects.toBe(refused)
+    expect(await usersRepository.findById(seeded.id)).not.toBeNull()
+  })
+
   it('should remove a user', async () => {
     const seeded = await usersRepository.seedEntry({
       permissionGroupId: permissionGroup.id,

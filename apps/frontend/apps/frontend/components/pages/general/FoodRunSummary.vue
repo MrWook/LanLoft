@@ -78,7 +78,7 @@
             variant="tonal"
             class="food-run-summary__mark-paid"
             data-testid="food-run-mark-paid"
-            @click="$emit('paid', row.person.userId, row.state === 'cashOpen')"
+            @click="$emit('paid', row.person, row.state === 'cashOpen')"
           >
             {{
               $t(
@@ -127,7 +127,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), { canMarkPaid: false })
-defineEmits<{ paid: [userId: number, paid: boolean] }>()
+defineEmits<{ paid: [person: FoodRunPerson, paid: boolean] }>()
 
 const paymentStateOf = (person: FoodRunPerson): PaymentState | null => {
   const { run } = props

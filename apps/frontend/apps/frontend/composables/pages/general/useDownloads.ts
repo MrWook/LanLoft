@@ -19,14 +19,7 @@ export default function useDownloads() {
   const apiBasePath = '/general/downloads'
 
   const apiList = async () => {
-    const response = await useApiCall<ListDownloadsPayloadSchema>(
-      apiBasePath,
-      {},
-    )
-    if (!response) {
-      return []
-    }
-    return response
+    return await useApiCall<ListDownloadsPayloadSchema>(apiBasePath, {})
   }
 
   const apiCreate = async (body: DownloadsCreateBody) => {

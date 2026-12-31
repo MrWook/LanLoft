@@ -197,6 +197,7 @@ import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer
 import { type GameServerHistoryPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/gameServerHistory.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 
 // Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
 const DialogServer = defineAsyncComponent(
@@ -219,12 +220,11 @@ const $gameServers = useGameServers()
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListGameServerEntry>()
 
-const { data: servers, refresh } = await useAsyncData(
-  'server-list',
-  async () => {
-    return await $gameServers.apiList()
-  },
-)
+const { data, refresh } = await useAsyncData('server-list', async () => {
+  return await $gameServers.apiList()
+})
+// a failed reload keeps the servers shown
+const servers = useLastLoaded(data, [])
 useLiveUpdates(LiveUpdateTopic.GAME_SERVERS, refresh)
 
 // A server can answer without a name, so the route tells whether it answered

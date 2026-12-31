@@ -2,7 +2,7 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { tournamentMatchParamsSchema } from '@repo/shared/src/api/gaming/tournaments/tournamentParams.schema'
-import { reportResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
+import { setResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import { setResult } from '../../../services/tournament/stateChanges'
 import notifyMatchPlayers from './helper/notifyMatchPlayers'
@@ -15,11 +15,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       'Set the result of a match whatever it waits for, or correct the result of a finished match',
     tags: ['tournaments'],
     params: tournamentMatchParamsSchema,
-    body: reportResultBodySchema,
+    body: setResultBodySchema,
     response: {
       200: emptyResponseTypebox,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.put(
@@ -43,6 +44,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               state,
               String(request.params.matchId),
               request.body.teams,
+              request.body.loaded,
             ),
           new Date(),
         )

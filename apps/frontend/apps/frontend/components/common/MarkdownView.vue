@@ -1,9 +1,12 @@
 <template>
+  <!-- markdownFactory escapes raw html and runs the result through xss -->
+  <!-- eslint-disable vue/no-v-html -->
   <div
     :class="{ 'max-height': maxHeight, 'pt-1': true, 'markdown-view': true }"
     data-testid="markdown-view"
     v-html="markdownContent"
   />
+  <!-- eslint-enable vue/no-v-html -->
 </template>
 <script lang="ts" setup>
 import useModelWrapper from '~/composables/utils/useModelWrapper'

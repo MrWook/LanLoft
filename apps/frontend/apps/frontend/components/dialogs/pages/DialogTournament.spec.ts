@@ -66,6 +66,20 @@ const tournament: Tournament = {
   createdAt: isoDate('2019-11-20T12:00:00'),
 }
 
+// The tournament as the form was filled with it, which the edit sends along
+const loaded = {
+  name: 'CS2 Cup',
+  gameName: 'Counter-Strike 2',
+  mode: TournamentMode.SINGLE_ELIMINATION,
+  startsAt: tournament.startsAt,
+  teamSize: 5,
+  minTeamSize: 4,
+  maxTeams: 16,
+  description: 'Best of three',
+  rules: '# Rules',
+  settings: tournament.settings,
+}
+
 const renderDialog = async (data?: Tournament, modelValue = true) => {
   const view = renderComponent(DialogTournament, {
     props: { modelValue, data },
@@ -1031,7 +1045,7 @@ describe('DialogTournament', () => {
     })
 
     it('should update the tournament, emit it and close', async () => {
-      apiUpdate.mockResolvedValue({ id: 7 })
+      apiUpdate.mockResolvedValue('saved')
       const view = await renderDialog(tournament)
       await screen.findByText(`${dialog}.editHeader`)
 
@@ -1057,6 +1071,7 @@ describe('DialogTournament', () => {
           bestOf: 5,
           thirdPlaceMatch: true,
         },
+        loaded,
       })
       expect(apiCreate).not.toHaveBeenCalled()
       expect(view.emitted('edit')).toEqual([[{ id: 7 }]])
@@ -1064,7 +1079,7 @@ describe('DialogTournament', () => {
     })
 
     it('should remove the game of a tournament when it is cleared', async () => {
-      apiUpdate.mockResolvedValue({ id: 7 })
+      apiUpdate.mockResolvedValue('saved')
       await renderDialog(tournament)
       await screen.findByText(`${dialog}.editHeader`)
 
@@ -1077,8 +1092,33 @@ describe('DialogTournament', () => {
       )
     })
 
+    it('should send the tournament the form was filled with, not the one of a refresh while it is open', async () => {
+      apiUpdate.mockResolvedValue('saved')
+      const view = await renderDialog(tournament)
+      await screen.findByText(`${dialog}.editHeader`)
+
+      await view.rerender({ data: { ...tournament, name: 'Renamed Cup' } })
+      await submit('form.edit')
+
+      expect(apiUpdate).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ name: 'CS2 Cup', loaded }),
+      )
+    })
+
+    it('should close when another edit changed the tournament meanwhile', async () => {
+      apiUpdate.mockResolvedValue('tournamentChanged')
+      const view = await renderDialog(tournament)
+      await screen.findByText(`${dialog}.editHeader`)
+
+      await submit('form.edit')
+
+      expect(view.emitted('edit')).toEqual([[{ id: 7 }]])
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
     it('should keep the dialog open when updating fails', async () => {
-      apiUpdate.mockResolvedValue(null)
+      apiUpdate.mockResolvedValue('failed')
       const view = await renderDialog(tournament)
       await screen.findByText(`${dialog}.editHeader`)
 
@@ -1162,7 +1202,7 @@ describe('DialogTournament', () => {
         })
 
         it('should send the mode, settings and team sizes as they are', async () => {
-          apiUpdate.mockResolvedValue({ id: 7 })
+          apiUpdate.mockResolvedValue('saved')
           await renderDialog(started)
 
           await type('description', 'Moved to the main hall')
@@ -1184,6 +1224,7 @@ describe('DialogTournament', () => {
               bestOf: 3,
               thirdPlaceMatch: true,
             },
+            loaded,
           })
         })
       },

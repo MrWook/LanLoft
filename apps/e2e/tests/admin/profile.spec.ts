@@ -238,15 +238,23 @@ test('a password an admin sets ends the sessions of the user', async ({
   const typesResponse = await adminRequest.get(apiUrl('/types'))
   const { permissionGroups } = (await typesResponse.json()) as TypeList
 
+  const userGroupId = permissionGroups.find(
+    (group) => group.name === 'user',
+  )!.id
+
   const response = await adminRequest.put(apiUrl(`/admin/users/${userId}`), {
     data: {
       username,
       password: newPassword,
       status: 'active',
-      permissionGroupId: permissionGroups.find(
-        (group) => group.name === 'user',
-      )!.id,
+      permissionGroupId: userGroupId,
       mustChangePassword: false,
+      loaded: {
+        status: 'active',
+        permissionGroupId: userGroupId,
+        mustChangePassword: false,
+        isSuper: false,
+      },
     },
   })
   expect(response.status()).toBe(200)

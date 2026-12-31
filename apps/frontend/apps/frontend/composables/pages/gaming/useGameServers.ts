@@ -11,15 +11,8 @@ export default function useGameServers() {
   const apiBasePath = '/gaming/game-server'
 
   // API Methods
-  const apiList = async (): Promise<ListGameServerPayloadSchema> => {
-    const response = await useApiCall<ListGameServerPayloadSchema>(
-      apiBasePath,
-      {},
-    )
-    if (!response) {
-      return []
-    }
-    return response
+  const apiList = async (): Promise<ListGameServerPayloadSchema | null> => {
+    return await useApiCall<ListGameServerPayloadSchema>(apiBasePath, {})
   }
 
   const apiHistory = async (

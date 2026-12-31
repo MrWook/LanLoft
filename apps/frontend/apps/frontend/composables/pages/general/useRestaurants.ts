@@ -30,21 +30,28 @@ export default function useRestaurants() {
       ),
     )
 
-  const saveBack = async (runId: number) =>
+  // The update time of the restaurant the host looked at, so a menu that changed meanwhile is refused.
+  const saveBack = async (runId: number, loadedUpdatedAt: string) =>
     Boolean(
       await useApiCall(
         `${foodRunsPath}/${runId}/restaurant`,
-        { method: 'put' },
+        { method: 'put', body: { loadedUpdatedAt } },
         `${messages}.saveBack`,
       ),
     )
 
-  const edit = async (id: number, body: EditRestaurantBody) =>
+  // The error handler lets the dialog close on a restaurant that changed meanwhile.
+  const edit = async (
+    id: number,
+    body: EditRestaurantBody,
+    onError?: (code: unknown) => boolean,
+  ) =>
     Boolean(
       await useApiCall(
         `/admin/restaurants/${id}`,
         { method: 'put', body },
         `${messages}.edit`,
+        onError,
       ),
     )
 

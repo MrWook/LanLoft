@@ -18,6 +18,17 @@ export const editUserBodySchema = Type.Object(
     permissionGroupId: Type.Number(),
     mustChangePassword: Type.Boolean(),
     isSuper: Type.Optional(Type.Boolean()),
+    // what the form was loaded with: the server refuses the edit once another one changed it meanwhile, so a save never
+    // undoes a block, an approval or a regrouping it never saw
+    loaded: Type.Object(
+      {
+        status: Type.Enum(UserStatus),
+        permissionGroupId: Type.Number(),
+        mustChangePassword: Type.Boolean(),
+        isSuper: Type.Boolean(),
+      },
+      { additionalProperties: false },
+    ),
   },
   { additionalProperties: false },
 )

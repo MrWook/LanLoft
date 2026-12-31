@@ -192,7 +192,7 @@ const advanceOrderedRun = async (
     return await send(context, manager, {
       method: 'PUT',
       url: `/api/general/food-runs/${String(run.id)}/participants/${String(unpaid.userId)}/paid`,
-      body: { paid: true },
+      body: { paid: true, payment: unpaid.payment, share: unpaid.share },
     })
   }
   return await send(context, manager, {

@@ -109,7 +109,12 @@ export interface TournamentDetailsMatch {
   stage: string
   status: string
   isBye: boolean
-  teams: { teamId: number; slot: number; score: number | null }[]
+  teams: {
+    teamId: number
+    slot: number
+    score: number | null
+    rank: number | null
+  }[]
 }
 
 export interface TournamentDetails {
@@ -168,6 +173,14 @@ export const playToEnd = async (request: APIRequestContext, id: number) => {
               score: teamId === winner.teamId ? 2 : 1,
               rank: null,
             })),
+            loaded: {
+              status: match.status,
+              teams: match.teams.map(({ teamId, score, rank }) => ({
+                teamId,
+                score,
+                rank,
+              })),
+            },
           },
         },
       )

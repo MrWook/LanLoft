@@ -24,19 +24,29 @@ class AuditLogRepository {
   ): Promise<void> {
     // one statement derives the scope from the permissions at write time, so it costs no extra round trip and follows
     // changes made in the admin
-    const scope =
-      entry.scope ??
-      sql<AuditScope>`(select if(exists(
-        select 1 from ${permissionsTable}
-        inner join ${permissionGroupsTable}
-          on ${permissionGroupsTable.id} = ${permissionsTable.permissionGroupId}
-        where ${permissionGroupsTable.name} = ${AUDIT_ATTENDEE_GROUP_NAME}
-          and ${permissionsTable.routeName} = ${entry.routeName}
-      ), 'attendee', 'staff'))`
+    const scope = entry.scope ?? this.scopeOfRoute(entry.routeName)
     await this.db
       .insert(auditLogTable)
       .values({ ...entry, scope })
       .execute()
+  }
+
+  // The scope a row of the route gets, for a writer that has to know it before the insert
+  async findScope(routeName: string): Promise<AuditScope> {
+    const [row] = await this.db
+      .select({ scope: this.scopeOfRoute(routeName) })
+      .from(sql`dual`)
+    return row.scope
+  }
+
+  private scopeOfRoute(routeName: string): SQL<AuditScope> {
+    return sql<AuditScope>`(select if(exists(
+        select 1 from ${permissionsTable}
+        inner join ${permissionGroupsTable}
+          on ${permissionGroupsTable.id} = ${permissionsTable.permissionGroupId}
+        where ${permissionGroupsTable.name} = ${AUDIT_ATTENDEE_GROUP_NAME}
+          and ${permissionsTable.routeName} = ${routeName}
+      ), 'attendee', 'staff'))`
   }
 
   async find(

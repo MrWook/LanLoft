@@ -19,7 +19,7 @@ const teamSizeTypebox = Type.Integer({
 })
 
 // What an admin sets of a tournament, the status and the creation date are not theirs to set. The edit takes the
-// same body.
+// same body plus the tournament the form was filled with.
 export const createTournamentBodySchema = Type.Object({
   name: tournamentNameTypebox,
   // The name of a game of the games list, null for a tournament without a game. Null comes first in the unions:

@@ -205,7 +205,7 @@ describe('DialogUser', () => {
   })
 
   it('should prefill and send the flag of the user in edit mode, also for a super user', async () => {
-    apiUpdate.mockResolvedValue({ id: 5 })
+    apiUpdate.mockResolvedValue('saved')
     renderComponent(DialogUser, {
       props: { modelValue: true, data: { ...user, isSuper: true } },
     })
@@ -219,8 +219,32 @@ describe('DialogUser', () => {
 
     expect(apiUpdate).toHaveBeenCalledWith(
       5,
-      expect.objectContaining({ mustChangePassword: true }),
+      expect.objectContaining({
+        mustChangePassword: true,
+        loaded: {
+          status: UserStatus.ACTIVE,
+          permissionGroupId: 2,
+          mustChangePassword: false,
+          isSuper: true,
+        },
+      }),
     )
+  })
+
+  // another admin changed the user since the dialog opened: the list reloads, and the form would still save the old
+  // state
+  it('should reload and close when the user changed meanwhile', async () => {
+    apiUpdate.mockResolvedValue('userChanged')
+    const view = renderComponent(DialogUser, {
+      props: { modelValue: true, data: user },
+    })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.edit' }),
+    )
+
+    expect(view.emitted('edit')).toHaveLength(1)
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
   it('should be titled for editing in edit mode', async () => {
@@ -251,7 +275,7 @@ describe('DialogUser', () => {
   })
 
   it('should update the user without a new password, emit it and close', async () => {
-    apiUpdate.mockResolvedValue({ id: 5 })
+    apiUpdate.mockResolvedValue('saved')
     const view = renderComponent(DialogUser, {
       props: { modelValue: true, data: user },
     })
@@ -270,14 +294,22 @@ describe('DialogUser', () => {
       mustChangePassword: false,
       isSuper: false,
     }
-    expect(apiUpdate).toHaveBeenCalledWith(5, body)
+    expect(apiUpdate).toHaveBeenCalledWith(5, {
+      ...body,
+      loaded: {
+        status: UserStatus.ACTIVE,
+        permissionGroupId: 2,
+        mustChangePassword: false,
+        isSuper: false,
+      },
+    })
     expect(apiCreate).not.toHaveBeenCalled()
     expect(view.emitted('edit')).toEqual([[{ ...body, id: 5 }]])
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
   it('should stay open when updating fails', async () => {
-    apiUpdate.mockResolvedValue(null)
+    apiUpdate.mockResolvedValue('failed')
     const view = renderComponent(DialogUser, {
       props: { modelValue: true, data: user },
     })
@@ -338,7 +370,7 @@ describe('DialogUser', () => {
 
   it('should let a super user make the user a super user', async () => {
     useUser().user.value.isSuper = true
-    apiUpdate.mockResolvedValue({ id: 5 })
+    apiUpdate.mockResolvedValue('saved')
     renderComponent(DialogUser, { props: { modelValue: true, data: user } })
     await screen.findByText('pages.users.dialog.editHeader')
 

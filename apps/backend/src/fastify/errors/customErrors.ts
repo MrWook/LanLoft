@@ -50,6 +50,8 @@ export enum ErrorCodes {
   tournamentSettingsInvalid = 'tournamentSettingsInvalid',
   tournamentSettingsLocked = 'tournamentSettingsLocked',
   tournamentLimitBelowSignUps = 'tournamentLimitBelowSignUps',
+  tournamentMatchChanged = 'tournamentMatchChanged',
+  tournamentChanged = 'tournamentChanged',
   permissionGroupAlreadyExists = 'permissionGroupAlreadyExists',
   permissionGroupInUse = 'permissionGroupInUse',
   permissionGroupProtected = 'permissionGroupProtected',
@@ -122,7 +124,9 @@ export enum ErrorCodes {
   foodRunEmpty = 'foodRunEmpty',
   foodRunChanged = 'foodRunChanged',
   foodRunPaidByBalance = 'foodRunPaidByBalance',
+  foodRunShareChanged = 'foodRunShareChanged',
   restaurantNameTaken = 'restaurantNameTaken',
+  restaurantChanged = 'restaurantChanged',
   restaurantMenuEmpty = 'restaurantMenuEmpty',
   restaurantUnknown = 'restaurantUnknown',
   foodRunRestaurantLinked = 'foodRunRestaurantLinked',
@@ -131,6 +135,7 @@ export enum ErrorCodes {
   simulationUnavailable = 'simulationUnavailable',
   simulationRunning = 'simulationRunning',
   simulationSuspended = 'simulationSuspended',
+  userChanged = 'userChanged',
 }
 
 interface ErrorDefinition {
@@ -299,6 +304,14 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.tournamentLimitBelowSignUps]: {
     message:
       'More teams have signed up, or a team has more members, than the limits allow',
+  },
+  [ErrorCodes.tournamentMatchChanged]: {
+    message: 'The match has changed since it was loaded',
+    httpCode: 409,
+  },
+  [ErrorCodes.tournamentChanged]: {
+    message: 'The tournament has changed since it was loaded',
+    httpCode: 409,
   },
   [ErrorCodes.permissionGroupAlreadyExists]: {
     message: 'A permission group with this name already exists',
@@ -534,8 +547,16 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.foodRunPaidByBalance]: {
     message: 'The share was paid from the balance',
   },
+  [ErrorCodes.foodRunShareChanged]: {
+    message: 'The payment or the share changed since it was loaded',
+    httpCode: 409,
+  },
   [ErrorCodes.restaurantNameTaken]: {
     message: 'Another restaurant already has this name',
+    httpCode: 409,
+  },
+  [ErrorCodes.restaurantChanged]: {
+    message: 'The restaurant changed since it was loaded',
     httpCode: 409,
   },
   [ErrorCodes.restaurantMenuEmpty]: {
@@ -572,6 +593,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   // The archive holds the simulation until it committed, a start after it works again
   [ErrorCodes.simulationSuspended]: {
     message: 'The party simulation cannot start while a party is archived',
+    httpCode: 409,
+  },
+  // Another edit changed the status, the group or the flags since the form was loaded
+  [ErrorCodes.userChanged]: {
+    message: 'The user changed since the form was opened',
     httpCode: 409,
   },
 }

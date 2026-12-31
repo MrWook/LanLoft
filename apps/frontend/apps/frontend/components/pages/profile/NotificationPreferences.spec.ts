@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
@@ -10,6 +11,7 @@ import {
 import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
+import useUser from '~/composables/useUser'
 import NotificationPreferences from './NotificationPreferences.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -47,6 +49,7 @@ const lastPut = () => {
 describe('NotificationPreferences', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
+    useUser().user.value.mustChangePassword = false
     grantPermissions('profileNotificationsDetail', 'profileNotificationsEdit')
   })
 
@@ -273,5 +276,23 @@ describe('NotificationPreferences', () => {
 
     expect(useApiCall).not.toHaveBeenCalled()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('should load only once the password was changed', async () => {
+    // the backend refuses everything but the password change meanwhile, and its toast would cover the login's
+    useUser().user.value.mustChangePassword = true
+    const loaded = render()
+    await nextTick()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+
+    useUser().user.value.mustChangePassword = false
+    await loaded
+
+    expect(useApiCall).toHaveBeenCalledExactlyOnceWith(
+      '/profile/notifications',
+      { method: 'get' },
+      expect.any(String),
+    )
   })
 })

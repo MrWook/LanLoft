@@ -17,6 +17,10 @@ type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
 const NAME_INDEX = 'restaurants_name_unique'
 
+// The column holds whole seconds and the list hands it out as stored, so an unchanged restaurant compares equal
+const isLoadedVersion = (stored: Date, loadedUpdatedAt: string) =>
+  stored.getTime() === new Date(loadedUpdatedAt).getTime()
+
 class RestaurantRepository {
   constructor(protected readonly db: MySql2Database) {}
 
@@ -53,7 +57,8 @@ class RestaurantRepository {
     }))
   }
 
-  // Gives the restaurant the new values and exactly the new dishes, answers false when it is gone
+  // Gives the restaurant the new values and exactly the new dishes, answers false when it is gone. One that changed
+  // since the form was loaded is refused, as the replacement would drop that change.
   async replace(
     id: number,
     body: EditRestaurantBody,
@@ -63,13 +68,16 @@ class RestaurantRepository {
       return await this.db.transaction(async (transaction) => {
         // The row lock keeps a removal that runs meanwhile from leaving dishes behind a restaurant that is gone
         const [stored] = await transaction
-          .select({ id: restaurantsTable.id })
+          .select({ updatedAt: restaurantsTable.updatedAt })
           .from(restaurantsTable)
           .where(eq(restaurantsTable.id, id))
           .for('update')
           .execute()
         if (!stored) {
           return false
+        }
+        if (!isLoadedVersion(stored.updatedAt, body.loadedUpdatedAt)) {
+          throw new RestaurantError(ErrorCodes.restaurantChanged)
         }
 
         await transaction
@@ -140,8 +148,12 @@ class RestaurantRepository {
   }
 
   // Replaces the menu of the run's restaurant with the run's dishes as they are now. A run without dishes is refused, so
-  // a save back can't wipe a menu.
-  async saveBackFromRun(runId: number, now: Date): Promise<void> {
+  // a save back can't wipe a menu, and so is one over a menu that changed since the host loaded it.
+  async saveBackFromRun(
+    runId: number,
+    loadedUpdatedAt: string,
+    now: Date,
+  ): Promise<void> {
     await this.db.transaction(
       async (transaction) => {
         const run = await this.lockRun(transaction, runId)
@@ -154,13 +166,19 @@ class RestaurantRepository {
         // leave dishes behind. A missing restaurant is a defensive guard: under the run's lock, the SET NULL of a removal
         // has either already committed, which the link check above catches, or the restaurant still exists.
         const [restaurant] = await transaction
-          .select({ id: restaurantsTable.id })
+          .select({
+            id: restaurantsTable.id,
+            updatedAt: restaurantsTable.updatedAt,
+          })
           .from(restaurantsTable)
           .where(eq(restaurantsTable.id, run.restaurantId))
           .for('update')
           .execute()
         if (!restaurant) {
           throw new RestaurantError(ErrorCodes.foodRunRestaurantMissing)
+        }
+        if (!isLoadedVersion(restaurant.updatedAt, loadedUpdatedAt)) {
+          throw new RestaurantError(ErrorCodes.restaurantChanged)
         }
 
         await transaction

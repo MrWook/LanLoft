@@ -16,6 +16,7 @@ import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
 import route from './restaurant.route'
 
 const body = { name: 'Pizza Roma', phone: '0123' }
+const LOADED_UPDATED_AT = '2026-11-30T10:00:00.000Z'
 
 const save = (
   method: 'POST' | 'PUT',
@@ -27,7 +28,8 @@ const save = (
     {
       method,
       url: '/tournaments/4/restaurant',
-      ...(method === 'POST' ? { payload: body } : {}),
+      payload:
+        method === 'POST' ? body : { loadedUpdatedAt: LOADED_UPDATED_AT },
     },
     user,
     undefined,
@@ -108,7 +110,28 @@ describe('POST and PUT /general/food-runs/:id/restaurant', () => {
     const response = await save('PUT')
 
     expect(response.statusCode).toBe(200)
-    expect(saveBackMock).toHaveBeenCalledExactlyOnceWith(4, expect.any(Date))
+    expect(saveBackMock).toHaveBeenCalledExactlyOnceWith(
+      4,
+      LOADED_UPDATED_AT,
+      expect.any(Date),
+    )
+  })
+
+  it('should refuse a save back without the update time it was loaded with', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    const saveBackMock = vi.spyOn(
+      RestaurantRepository.prototype,
+      'saveBackFromRun',
+    )
+
+    const response = await injectAs(route, {
+      method: 'PUT',
+      url: '/tournaments/4/restaurant',
+      payload: {},
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(saveBackMock).not.toHaveBeenCalled()
   })
 
   it.each(['POST', 'PUT'] as const)(
@@ -164,6 +187,7 @@ describe('POST and PUT /general/food-runs/:id/restaurant', () => {
     ['POST', 'createFromRun', ErrorCodes.foodRunRestaurantLinked, 409],
     ['PUT', 'saveBackFromRun', ErrorCodes.foodRunRestaurantMissing, 400],
     ['PUT', 'saveBackFromRun', ErrorCodes.restaurantMenuEmpty, 400],
+    ['PUT', 'saveBackFromRun', ErrorCodes.restaurantChanged, 409],
   ] as const)(
     'should answer %s with the code of the refusal of %s: %s',
     async (method, repositoryMethod, code, status) => {
@@ -212,7 +236,8 @@ describe('POST and PUT /general/food-runs/:id/restaurant', () => {
         {
           method,
           url: '/restaurants/4/restaurant',
-          ...(method === 'POST' ? { payload: body } : {}),
+          payload:
+            method === 'POST' ? body : { loadedUpdatedAt: LOADED_UPDATED_AT },
         },
         ['foodRunsHost', 'foodRunsJoin'],
       )
@@ -232,7 +257,11 @@ describe('POST and PUT /general/food-runs/:id/restaurant', () => {
 
     const response = await injectHolding(
       route,
-      { method: 'PUT', url: '/restaurants/4/restaurant' },
+      {
+        method: 'PUT',
+        url: '/restaurants/4/restaurant',
+        payload: { loadedUpdatedAt: LOADED_UPDATED_AT },
+      },
       ['foodRunsRestaurantSave'],
     )
 

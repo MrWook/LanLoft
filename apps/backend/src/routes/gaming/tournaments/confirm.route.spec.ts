@@ -15,6 +15,7 @@ import {
   TEAM_OF_USER_5,
   TEAM_OF_USER_6,
   finalState,
+  loadedOf,
   reportedFinalState,
   runChangeOn,
 } from '../../../../tests/tournament/matchState'
@@ -29,7 +30,8 @@ const USER_9 = { ...ATTENDEE, userId: 9, username: 'user3' }
 const confirm = async (
   user: typeof ATTENDEE | null = USER_6,
   url = `/tournaments/3/matches/${MATCH_ID}/confirm`,
-) => await injectAs(confirmRoute, { method: 'POST', url }, user)
+  payload: object = { loaded: loadedOf(reportedFinalState()) },
+) => await injectAs(confirmRoute, { method: 'POST', url, payload }, user)
 
 describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
   beforeEach(() => {
@@ -114,6 +116,43 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('tournamentMatchNotReady')
+  })
+
+  it('should refuse a result that was reported again since it was loaded and change nothing', async () => {
+    const { changes } = runChangeOn(reportedFinalState())
+
+    const response = await confirm(
+      USER_6,
+      `/tournaments/3/matches/${MATCH_ID}/confirm`,
+      {
+        loaded: {
+          teams: [
+            { teamId: TEAM_OF_USER_5, score: 2, rank: 1 },
+            { teamId: TEAM_OF_USER_6, score: 1, rank: 2 },
+          ],
+        },
+      },
+    )
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe('tournamentMatchChanged')
+    expect(changes).toEqual([])
+  })
+
+  it('should reject a request without the loaded result', async () => {
+    const applyChangeMock = vi.spyOn(
+      TournamentMatchesRepository.prototype,
+      'applyChange',
+    )
+
+    const response = await confirm(
+      USER_6,
+      `/tournaments/3/matches/${MATCH_ID}/confirm`,
+      {},
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(applyChangeMock).not.toHaveBeenCalled()
   })
 
   it('should refuse a tournament that is not running', async () => {

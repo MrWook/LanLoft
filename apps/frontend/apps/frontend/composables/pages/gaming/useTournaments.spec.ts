@@ -4,6 +4,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import de from '~~/apps/i18n/locales/de.json'
 import en from '~~/apps/i18n/locales/en.json'
 import {
+  TournamentMatchStatus,
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -31,6 +32,16 @@ const result = [
   { teamId: 2, score: 12, rank: null },
 ]
 
+const loadedMatch = {
+  status: TournamentMatchStatus.REPORTED,
+  teams: [
+    { teamId: 1, score: 13, rank: null },
+    { teamId: 2, score: 16, rank: null },
+  ],
+}
+
+const editBody = { ...tournamentBody, loaded: tournamentBody }
+
 const messages = 'pages.tournaments.messages'
 
 // Every call with the request it sends, the message path is the third argument
@@ -50,11 +61,6 @@ const requests: [string, (tournaments: Tournaments) => unknown, unknown[]][] = [
     'create a tournament',
     (t) => t.apiCreate(tournamentBody),
     ['/gaming/tournaments', { method: 'post', body: tournamentBody }],
-  ],
-  [
-    'update a tournament',
-    (t) => t.apiUpdate(3, tournamentBody),
-    ['/gaming/tournaments/3', { method: 'put', body: tournamentBody }],
   ],
   [
     'delete a tournament',
@@ -211,33 +217,6 @@ const requests: [string, (tournaments: Tournaments) => unknown, unknown[]][] = [
     ],
   ],
   [
-    'confirm the result of a match',
-    (t) => t.apiConfirm(3, 7),
-    [
-      '/gaming/tournaments/3/matches/7/confirm',
-      { method: 'post' },
-      `${messages}.confirm`,
-    ],
-  ],
-  [
-    'dispute the result of a match',
-    (t) => t.apiDispute(3, 7),
-    [
-      '/gaming/tournaments/3/matches/7/dispute',
-      { method: 'post' },
-      `${messages}.dispute`,
-    ],
-  ],
-  [
-    'set the result of a match as an admin',
-    (t) => t.apiSetResult(3, 7, result),
-    [
-      '/gaming/tournaments/3/matches/7/result',
-      { method: 'put', body: { teams: result } },
-      `${messages}.setResult`,
-    ],
-  ],
-  [
     'set the server of a match',
     (t) => t.apiSetServer(3, 7, 2),
     [
@@ -254,6 +233,57 @@ const requests: [string, (tournaments: Tournaments) => unknown, unknown[]][] = [
       { method: 'put', body: { gameServerId: null } },
       `${messages}.setServer`,
     ],
+  ],
+]
+
+// The calls that send what the user saw and tell a refusal over a change meanwhile apart from any other failure: each
+// with the request it sends and the error code of that refusal
+const staleRequests: [
+  string,
+  (tournaments: Tournaments) => Promise<string>,
+  unknown[],
+  string,
+  string,
+][] = [
+  [
+    'update a tournament',
+    (t) => t.apiUpdate(3, editBody),
+    ['/gaming/tournaments/3', { method: 'put', body: editBody }, undefined],
+    'tournamentChanged',
+    'tournamentChanged',
+  ],
+  [
+    'confirm the result of a match',
+    (t) => t.apiConfirm(3, 7, { teams: loadedMatch.teams }),
+    [
+      '/gaming/tournaments/3/matches/7/confirm',
+      { method: 'post', body: { loaded: { teams: loadedMatch.teams } } },
+      `${messages}.confirm`,
+    ],
+    'tournamentMatchChanged',
+    'matchChanged',
+  ],
+  [
+    'dispute the result of a match',
+    (t) => t.apiDispute(3, 7, { teams: loadedMatch.teams }),
+    [
+      '/gaming/tournaments/3/matches/7/dispute',
+      { method: 'post', body: { loaded: { teams: loadedMatch.teams } } },
+      `${messages}.dispute`,
+    ],
+    'tournamentMatchChanged',
+    'matchChanged',
+  ],
+  [
+    'set the result of a match as an admin',
+    (t) => t.apiSetResult(3, 7, result, loadedMatch),
+    [
+      '/gaming/tournaments/3/matches/7/result',
+      { method: 'put', body: { teams: result, loaded: loadedMatch } },
+      `${messages}.setResult`,
+    ],
+    'tournamentMatchChanged',
+    'matchChanged',
   ],
 ]
 
@@ -291,6 +321,41 @@ describe('useTournaments', () => {
     expect(useApiCall).toHaveBeenCalledOnce()
     expect(useApiCall).toHaveBeenCalledWith(...args)
   })
+
+  describe.each(staleRequests)(
+    'when asked to %s',
+    (_, request, args, staleCode, staleResult) => {
+      it('should send what the user saw and answer saved', async () => {
+        vi.mocked(useApiCall).mockResolvedValue({ id: 3 })
+
+        expect(await request(useTournaments())).toBe('saved')
+        expect(useApiCall).toHaveBeenCalledOnce()
+        expect(useApiCall).toHaveBeenCalledWith(...args, expect.any(Function))
+      })
+
+      it(`should answer ${staleResult} when the server refuses it with ${staleCode} and keep the toast`, async () => {
+        vi.mocked(useApiCall).mockImplementation(
+          async (_url, _options, _messagePath, onError) => {
+            expect(onError?.(staleCode)).toBe(false)
+            return null
+          },
+        )
+
+        expect(await request(useTournaments())).toBe(staleResult)
+      })
+
+      it('should answer failed on any other error', async () => {
+        vi.mocked(useApiCall).mockImplementation(
+          async (_url, _options, _messagePath, onError) => {
+            expect(onError?.('notFound')).toBe(false)
+            return null
+          },
+        )
+
+        expect(await request(useTournaments())).toBe('failed')
+      })
+    },
+  )
 
   it('should return nothing when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
@@ -355,6 +420,8 @@ const tournamentErrorCodes = [
   'tournamentSettingsInvalid',
   'tournamentSettingsLocked',
   'tournamentLimitBelowSignUps',
+  'tournamentMatchChanged',
+  'tournamentChanged',
 ]
 
 describe('the tournament texts', () => {
@@ -439,7 +506,7 @@ describe('the tournament texts', () => {
   })
 
   it('should have a success text and no error text for every message path', () => {
-    const messagePaths = requests
+    const messagePaths = [...requests, ...staleRequests]
       .map(([, , args]) => args[2])
       .filter((path): path is string => typeof path === 'string')
 

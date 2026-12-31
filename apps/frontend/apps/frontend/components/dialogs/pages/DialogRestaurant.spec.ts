@@ -58,14 +58,19 @@ describe('DialogRestaurant', () => {
     await waitFor(() => {
       expect(edit).toHaveBeenCalledTimes(1)
     })
-    expect(edit).toHaveBeenCalledWith(1, {
-      name: 'Mario',
-      phone: null,
-      menu: [
-        { name: 'Salami', price: 1250 },
-        { name: 'Tonno', price: 900 },
-      ],
-    })
+    expect(edit).toHaveBeenCalledWith(
+      1,
+      {
+        name: 'Mario',
+        phone: null,
+        menu: [
+          { name: 'Salami', price: 1250 },
+          { name: 'Tonno', price: 900 },
+        ],
+        loadedUpdatedAt: luigi.updatedAt,
+      },
+      expect.any(Function),
+    )
     expect(view.emitted('edit')).toHaveLength(1)
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
@@ -81,6 +86,27 @@ describe('DialogRestaurant', () => {
     })
     expect(view.emitted('edit')).toBeUndefined()
     expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('closes and asks for a reload when the restaurant changed meanwhile', async () => {
+    edit.mockImplementation(
+      async (
+        _id: number,
+        _body: unknown,
+        onError: (code: unknown) => boolean,
+      ) => {
+        expect(onError('restaurantChanged')).toBe(false)
+        return false
+      },
+    )
+    const view = renderDialog()
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    await waitFor(() => {
+      expect(view.emitted('edit')).toHaveLength(1)
+    })
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
   it('does not send a name of only spaces', async () => {

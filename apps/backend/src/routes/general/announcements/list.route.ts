@@ -9,6 +9,7 @@ import SettingsRepository, {
   DEFAULT_TIME_ZONE,
 } from '../../../db/repository/Settings'
 import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
+import { NotificationArea } from '@repo/shared/src/api/notificationAreas'
 import { isQuietForUser } from '../../../services/notifications/quietHours'
 import getAnnouncementsSince from './helper/getAnnouncementsSince'
 
@@ -54,16 +55,23 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         user?.userId ?? null,
       )
 
-      // Only a logged in user has a night: a guest and the big screen follow nobody's preferences, so those are not
-      // read for them. The mutes are already part of the silent flag of each announcement.
+      // Only a logged in user has a night and mutes: a guest and the big screen follow nobody's preferences, so those
+      // are not read for them. A targeted announcement stores its silence per recipient, while a public one has no
+      // recipient row, so a muted announcements area silences the public ones here.
       let quiet = false
+      let isPublicMuted = false
       if (user) {
-        const preferences = await new NotificationPreferencesRepository(
-          fastify.db,
-        ).findByUserIds([user.userId])
+        const preferences = (
+          await new NotificationPreferencesRepository(fastify.db).findByUserIds(
+            [user.userId],
+          )
+        ).get(user.userId)
+        isPublicMuted =
+          preferences?.mutedAreas.includes(NotificationArea.ANNOUNCEMENTS) ??
+          false
         quiet = isQuietForUser(
           now,
-          preferences.get(user.userId),
+          preferences,
           {
             start:
               settings.find((setting) => setting.name === 'quietHoursStart')
@@ -76,7 +84,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         )
       }
 
-      return { serverTime: now.toISOString(), announcements, quiet }
+      return {
+        serverTime: now.toISOString(),
+        announcements: isPublicMuted
+          ? announcements.map((announcement) =>
+              announcement.personal
+                ? announcement
+                : { ...announcement, silent: true },
+            )
+          : announcements,
+        quiet,
+      }
     },
   )
 }

@@ -224,6 +224,7 @@ import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import formatBytes from '~/utils/formatBytes'
 import useCopy from '~/composables/utils/useCopy'
 import {
@@ -270,14 +271,13 @@ const imageLinkUrl = (download: ListDownloadsEntry) => {
 }
 const { openAdd, isDialogEditAddOpen } = useEditAddDialog<ListDownloadsEntry>()
 
-const { data: downloads, refresh } = await useAsyncData(
-  'downloads-list',
-  async () => {
-    return await $downloads.apiList()
-  },
-)
+const { data, refresh } = await useAsyncData('downloads-list', async () => {
+  return await $downloads.apiList()
+})
+// a failed reload keeps the downloads shown
+const downloads = useLastLoaded(data, [])
 useLiveUpdates(LiveUpdateTopic.DOWNLOADS, refresh)
-const { highlightedId } = useHighlight(computed(() => Boolean(downloads.value)))
+const { highlightedId } = useHighlight(computed(() => Boolean(data.value)))
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListDownloadsEntry>()

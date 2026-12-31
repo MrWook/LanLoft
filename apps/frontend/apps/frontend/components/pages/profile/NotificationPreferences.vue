@@ -93,8 +93,10 @@ import {
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
+import useUser from '~/composables/useUser'
 
 const $i18n = useI18n()
+const { user } = useUser()
 const { checkPermissionByRouteName } = usePermissions()
 const canRead = computed(() =>
   checkPermissionByRouteName('profileNotificationsDetail'),
@@ -217,8 +219,16 @@ const saveCustom = async () => {
   await save({ mutedAreas: mutedAreas.value, quietHours: currentNight() })
 }
 
+// Nothing is requested while the viewer has to change the password: the backend refuses everything but that change
+// until then, and the toast of that refusal would cover the one of the login. The change on this page clears the flag.
+const canLoad = computed(() => canRead.value && !user.value.mustChangePassword)
 onMounted(async () => {
-  if (canRead.value) {
+  if (canLoad.value) {
+    await load()
+  }
+})
+watch(canLoad, async (isLoadable) => {
+  if (isLoadable && !isLoaded.value) {
     await load()
   }
 })

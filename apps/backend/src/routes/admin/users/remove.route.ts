@@ -48,20 +48,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const usersRepository = new UsersRepository(fastify.db)
-      const user = await usersRepository.findById(request.params.id)
-      if (!user) {
-        throw fastify.customErrors.notFound({ origin: 'usersDelete' })
-      }
-      // as on the edit, no one removes a user whose group holds more permissions than their own
-      await requireHeldGroup(
-        fastify,
-        request,
-        user.permissionGroupId,
-        'usersDelete',
+      // as on the edit, no one removes a user whose group holds more permissions than their own; checked on the locked
+      // row, so a user moved into such a group meanwhile is not removed on the group they had before
+      const result = await new UsersRepository(fastify.db).remove(
+        request.params.id,
+        async (user) => {
+          await requireHeldGroup(
+            fastify,
+            request,
+            user.permissionGroupId,
+            'usersDelete',
+          )
+        },
       )
-
-      const result = await usersRepository.remove(request.params.id)
       if (result === 'notFound') {
         throw fastify.customErrors.notFound({ origin: 'usersDelete' })
       }

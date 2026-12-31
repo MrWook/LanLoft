@@ -221,6 +221,7 @@ import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { type ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import { type SetResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 import {
   type TournamentDetails,
   type TournamentDetailsMatch,
@@ -419,6 +420,12 @@ const setServer = (id: number | null) => {
   isServerTouched.value = true
 }
 
+// What the match showed when the form was filled. An admin's result is sent with it, so the backend refuses a result
+// typed over a report that arrived later, which the live update left out of the touched form.
+const resultLoaded = ref<SetResultBodySchema['loaded'] | null>(null)
+const shownResult = (match: TournamentDetailsMatch) =>
+  match.teams.map(({ teamId, score, rank }) => ({ teamId, score, rank }))
+
 const fillResult = () => {
   entries.value = Object.fromEntries(
     (props.match?.teams ?? []).map(({ teamId, score, rank }) => [
@@ -426,6 +433,9 @@ const fillResult = () => {
       { score: score === null ? '' : String(score), rank },
     ]),
   )
+  resultLoaded.value = props.match
+    ? { status: props.match.status, teams: shownResult(props.match) }
+    : null
   isResultTouched.value = false
 }
 const fillServer = () => {
@@ -459,7 +469,11 @@ const loadServers = async () => {
     return
   }
   isLoadingServers.value = true
-  servers.value = await $gameServers.apiList()
+  // a failed load keeps the list that is shown
+  const list = await $gameServers.apiList()
+  if (list) {
+    servers.value = list
+  }
   isLoadingServers.value = false
 }
 // The server of the match is an option while the list is not there yet, or no longer has it
@@ -518,7 +532,8 @@ watch(
   },
 )
 
-// Every request tells the page and closes the dialog once the backend took it, a failure leaves the dialog as it is
+// Every request tells the page and closes the dialog once the backend took it, a failure leaves the dialog as it is. A
+// match that changed meanwhile closes it as well, the page then shows what the match has now.
 const isSaving = ref(false)
 const run = async (request: () => Promise<unknown>) => {
   if (isSaving.value) {
@@ -526,8 +541,8 @@ const run = async (request: () => Promise<unknown>) => {
   }
   isSaving.value = true
   try {
-    const isSaved = await request()
-    if (isSaved) {
+    const outcome = await request()
+    if (outcome && outcome !== 'failed') {
       $emit('changed')
       isDialogOpen.value = false
     }
@@ -543,20 +558,31 @@ const onSubmit = async () => {
   }
   hasSubmitted.value = true
   const result = evaluation.value
-  if (!result || 'problem' in result) {
+  const loaded = resultLoaded.value
+  if (!result || 'problem' in result || !loaded) {
     return
   }
   await run(() =>
     canSetResult.value
-      ? $tournaments.apiSetResult(tournamentId.value, match.id, result.teams)
+      ? $tournaments.apiSetResult(
+          tournamentId.value,
+          match.id,
+          result.teams,
+          loaded,
+        )
       : $tournaments.apiReport(tournamentId.value, match.id, result.teams),
   )
 }
 
+// The answer goes with the result the dialog shows, so it never confirms a result reported again meanwhile
 const onConfirm = async () => {
   const { match } = props
   if (match) {
-    await run(() => $tournaments.apiConfirm(tournamentId.value, match.id))
+    await run(() =>
+      $tournaments.apiConfirm(tournamentId.value, match.id, {
+        teams: shownResult(match),
+      }),
+    )
   }
 }
 
@@ -566,7 +592,11 @@ const {
   onDelete: askDispute,
 } = useConfirmationDialog<TournamentDetailsMatch>()
 const onDispute = async (match: TournamentDetailsMatch) => {
-  await run(() => $tournaments.apiDispute(tournamentId.value, match.id))
+  await run(() =>
+    $tournaments.apiDispute(tournamentId.value, match.id, {
+      teams: shownResult(match),
+    }),
+  )
 }
 
 const onSaveServer = async () => {

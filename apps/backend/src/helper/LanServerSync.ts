@@ -93,6 +93,10 @@ export default class LanServerSync {
 
   private warnedLongUids = new Set<string>()
 
+  // The players are read whole on every tick, so an unreadable one is counted again each time; the warning follows the
+  // count instead of every tick.
+  private skippedRows = 0
+
   // While above 0 no tick starts, see pause.
   private pauses = 0
 
@@ -126,11 +130,16 @@ export default class LanServerSync {
     }
 
     const source = this.read(this.path, { afterSessionId, openSessionIds })
-    if (source.skippedRows > 0) {
-      log.warn(
-        { skippedRows: source.skippedRows },
-        'Skipped unreadable rows of the lan-server database',
-      )
+    if (source.skippedRows !== this.skippedRows) {
+      if (source.skippedRows > 0) {
+        log.warn(
+          { skippedRows: source.skippedRows },
+          'Skipped unreadable rows of the lan-server database',
+        )
+      } else {
+        log.info('The lan-server database has no unreadable rows anymore')
+      }
+      this.skippedRows = source.skippedRows
     }
 
     // A fresh database starts its ids at 1 again, below the stored ones, so the new sessions would never be read.

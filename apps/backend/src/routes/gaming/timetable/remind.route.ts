@@ -34,11 +34,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: ROUTE_NAME })
       }
 
-      await new TimetableRemindersRepository(fastify.db).set(
+      const isSet = await new TimetableRemindersRepository(fastify.db).set(
         entry.id,
         userId,
         request.body.remind,
       )
+      if (!isSet) {
+        throw fastify.customErrors.notFound({ origin: ROUTE_NAME })
+      }
       return reply.send()
     },
   )

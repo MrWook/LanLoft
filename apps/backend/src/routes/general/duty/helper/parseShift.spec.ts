@@ -17,9 +17,12 @@ const bodyOf = (
   ...overrides,
 })
 
-const parse = async (body: CreateDutyShiftBodySchema) => {
+const parse = async (
+  body: CreateDutyShiftBodySchema,
+  keptUserId: number | null = null,
+) => {
   const fastify = await setupFastify()
-  return await parseShift(fastify, body, 'dutyCreate')
+  return await parseShift(fastify, body, 'dutyCreate', keptUserId)
 }
 
 describe('parseShift', () => {
@@ -79,4 +82,21 @@ describe('parseShift', () => {
       })
     },
   )
+
+  it('should keep the holder an edit loaded without looking them up', async () => {
+    const findByIdMock = vi.spyOn(UsersRepository.prototype, 'findById')
+
+    await expect(parse(bodyOf(), 5)).resolves.toMatchObject({ userId: 5 })
+    expect(findByIdMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a new holder who is blocked on an edit', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 5, status: UserStatus.BLOCKED }),
+    )
+
+    await expect(parse(bodyOf(), 7)).rejects.toMatchObject({
+      code: 'userNotFound',
+    })
+  })
 })

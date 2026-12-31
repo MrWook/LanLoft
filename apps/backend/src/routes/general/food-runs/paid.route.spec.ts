@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { FoodRunPayment } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import FoodRunRepository from '../../../db/repository/FoodRuns'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
@@ -23,7 +24,7 @@ const put = (
     {
       method: 'PUT',
       url: '/tournaments/4/participants/7/paid',
-      payload: { paid },
+      payload: { paid, payment: FoodRunPayment.CASH, share: 1200 },
     },
     user,
     undefined,
@@ -60,7 +61,7 @@ describe('PUT /general/food-runs/:id/participants/:userId/paid', () => {
       expect(setPaidMock).toHaveBeenCalledExactlyOnceWith(
         4,
         7,
-        paid,
+        { paid, payment: FoodRunPayment.CASH, share: 1200 },
         expect.any(Date),
       )
     },
@@ -119,6 +120,18 @@ describe('PUT /general/food-runs/:id/participants/:userId/paid', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('foodRunPaidByBalance')
+  })
+
+  it('should answer 409 once the payment or the share changed', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'setPaid').mockRejectedValue(
+      new FoodRunError(ErrorCodes.foodRunShareChanged),
+    )
+
+    const response = await put()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe('foodRunShareChanged')
   })
 
   it('should answer 404 for an unknown run', async () => {

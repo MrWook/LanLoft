@@ -36,7 +36,7 @@ describe('PUT /gaming/timetable/:id/remind', () => {
     vi.spyOn(TimetableRepository.prototype, 'findById').mockResolvedValue(entry)
     const setMock = vi
       .spyOn(TimetableRemindersRepository.prototype, 'set')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const on = await app.inject({
@@ -69,6 +69,22 @@ describe('PUT /gaming/timetable/:id/remind', () => {
 
     expect(response.statusCode).toBe(404)
     expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for an entry deleted after it was read', async () => {
+    vi.spyOn(TimetableRepository.prototype, 'findById').mockResolvedValue(entry)
+    vi.spyOn(TimetableRemindersRepository.prototype, 'set').mockResolvedValue(
+      false,
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/timetable/4/remind',
+      payload: { remind: true },
+    })
+
+    expect(response.statusCode).toBe(404)
   })
 
   it('should answer 401 without a login', async () => {

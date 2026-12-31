@@ -3,7 +3,10 @@ import AnnouncementsRepository from '../../../db/repository/Announcements'
 import SettingsRepository from '../../../db/repository/Settings'
 import NotificationPreferencesRepository from '../../../db/repository/NotificationPreferences'
 import UsersRepository from '../../../db/repository/Users'
-import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
+import {
+  NotificationArea,
+  QuietHoursMode,
+} from '@repo/shared/src/api/notificationAreas'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
@@ -132,6 +135,55 @@ describe('GET /general/announcements', () => {
 
     expect(response.statusCode).toBe(200)
     expect(findNewestMock).toHaveBeenCalledWith(null, 10, 5)
+  })
+
+  it('should silence the public announcements for a user who muted the area, not the targeted ones', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+    const createdAt = new Date('2019-11-22T12:00:00.000Z')
+    vi.spyOn(AnnouncementsRepository.prototype, 'findNewest').mockResolvedValue(
+      [
+        { id: 1, message: 'Pizza', createdAt, personal: false, silent: false },
+        { id: 2, message: 'Order', createdAt, personal: true, silent: false },
+      ],
+    )
+    mockSession()
+    vi.spyOn(
+      NotificationPreferencesRepository.prototype,
+      'findByUserIds',
+    ).mockResolvedValue(
+      new Map([
+        [
+          5,
+          {
+            mutedAreas: [NotificationArea.ANNOUNCEMENTS],
+            quietHoursMode: QuietHoursMode.OFF,
+            quietHoursStart: null,
+            quietHoursEnd: null,
+          },
+        ],
+      ]),
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/announcements',
+      cookies: { authorization: tokenOf(app) },
+    })
+
+    expect(
+      response
+        .json()
+        .announcements.map(
+          ({ id, silent }: { id: number; silent: boolean }) => ({
+            id,
+            silent,
+          }),
+        ),
+    ).toEqual([
+      { id: 1, silent: true },
+      { id: 2, silent: false },
+    ])
   })
 
   it('should treat a blocked user like a visitor', async () => {

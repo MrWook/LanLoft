@@ -53,6 +53,17 @@ export const editRestaurantBodySchema = Type.Object(
       ),
       { maxItems: FOOD_RUN_MENU_MAX_ITEMS },
     ),
+    // The update time the form was loaded with: a replacement of the whole menu would silently drop what another edit
+    // or a save back changed meanwhile, so the server refuses it once the restaurant changed
+    loadedUpdatedAt: Type.String({ format: 'date-time' }),
+  },
+  { additionalProperties: false },
+)
+
+// A save back replaces the whole menu as well, so it names the update time of the restaurant its host looked at
+export const saveBackRestaurantBodySchema = Type.Object(
+  {
+    loadedUpdatedAt: Type.String({ format: 'date-time' }),
   },
   { additionalProperties: false },
 )
@@ -73,3 +84,4 @@ export const saveRestaurantPayloadSchema = Type.Object({
 export type Restaurant = Static<typeof restaurantTypebox>
 export type EditRestaurantBody = Static<typeof editRestaurantBodySchema>
 export type SaveRestaurantBody = Static<typeof saveRestaurantBodySchema>
+export type SaveBackRestaurantBody = Static<typeof saveBackRestaurantBodySchema>

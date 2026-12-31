@@ -174,17 +174,27 @@ watch(
   { immediate: true },
 )
 
+// the values the form was loaded with, which the backend compares with the user's current ones
 const onEdit = async () => {
-  const success = await $users.apiUpdate(props.data!.id, model.value)
-
-  if (success) {
-    $emit('edit', {
-      ...model.value,
-      id: props.data!.id,
-    })
-    resetForm()
-    dialogClose()
+  const result = await $users.apiUpdate(props.data!.id, {
+    ...model.value,
+    loaded: {
+      status: props.data!.status,
+      permissionGroupId: props.data!.permissionGroupId,
+      mustChangePassword: props.data!.mustChangePassword,
+      isSuper: props.data!.isSuper,
+    },
+  })
+  if (result === 'failed') {
+    return
   }
+  // a user changed meanwhile reloads the list as well, and the form would still save the old state
+  $emit('edit', {
+    ...model.value,
+    id: props.data!.id,
+  })
+  resetForm()
+  dialogClose()
 }
 
 // an empty password keeps the old one while editing

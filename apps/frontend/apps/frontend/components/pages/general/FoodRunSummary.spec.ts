@@ -232,7 +232,11 @@ describe('FoodRunSummary', () => {
     await userEvent.click(buttons[1])
     await userEvent.click(buttons[0])
 
-    expect(view.emitted('paid')).toEqual([
+    expect(
+      view
+        .emitted<[FoodRunPerson, boolean]>('paid')
+        .map(([entry, paid]) => [entry.userId, paid]),
+    ).toEqual([
       [4, true],
       [2, false],
     ])

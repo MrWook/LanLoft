@@ -61,7 +61,7 @@ describe('DialogRestaurantSaveBack', () => {
     )
 
     await waitFor(() => {
-      expect(saveBack).toHaveBeenCalledWith(5)
+      expect(saveBack).toHaveBeenCalledWith(5, restaurant.updatedAt)
     })
     expect(view.emitted('save')).toHaveLength(1)
     expect(view.emitted('update:modelValue')).toEqual([[false]])
@@ -112,7 +112,7 @@ describe('DialogRestaurantSaveBack', () => {
     ).toBeNull()
   })
 
-  it('stays open when the save is refused', async () => {
+  it('stays open and reloads the restaurant when the save is refused', async () => {
     saveBack.mockResolvedValue(false)
     const view = renderComponent(DialogRestaurantSaveBack, { props })
 
@@ -123,8 +123,9 @@ describe('DialogRestaurantSaveBack', () => {
     )
 
     await waitFor(() => {
-      expect(saveBack).toHaveBeenCalledTimes(1)
+      expect(list).toHaveBeenCalledTimes(2)
     })
+    expect(saveBack).toHaveBeenCalledTimes(1)
     expect(view.emitted('save')).toBeUndefined()
   })
 })

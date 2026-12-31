@@ -14,6 +14,7 @@ const body = {
   name: 'Pizza Roma',
   phone: '0123',
   menu: [{ name: 'Salami', price: 950 }],
+  loadedUpdatedAt: '2026-11-30T10:00:00.000Z',
 }
 
 const edit = (payload: unknown = body, url = '/tournaments/4') =>
@@ -42,6 +43,7 @@ describe('PUT /admin/restaurants/:id', () => {
       name: '  Pizza Roma ',
       phone: ' 0123 ',
       menu: [{ name: ' Salami ', price: 950 }],
+      loadedUpdatedAt: body.loadedUpdatedAt,
     })
 
     expect(response.statusCode).toBe(200)
@@ -83,6 +85,27 @@ describe('PUT /admin/restaurants/:id', () => {
 
     expect(response.statusCode).toBe(409)
     expect(response.json().code).toBe(ErrorCodes.restaurantNameTaken)
+  })
+
+  it('should answer 409 for a restaurant that changed since it was loaded', async () => {
+    vi.spyOn(RestaurantRepository.prototype, 'replace').mockRejectedValue(
+      new RestaurantError(ErrorCodes.restaurantChanged),
+    )
+
+    const response = await edit()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe(ErrorCodes.restaurantChanged)
+  })
+
+  it('should refuse an edit without the update time it was loaded with', async () => {
+    const replaceMock = vi.spyOn(RestaurantRepository.prototype, 'replace')
+    const withoutLoaded = { ...body, loadedUpdatedAt: undefined }
+
+    const response = await edit(withoutLoaded)
+
+    expect(response.statusCode).toBe(400)
+    expect(replaceMock).not.toHaveBeenCalled()
   })
 
   it('should refuse a menu above the limit', async () => {

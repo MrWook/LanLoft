@@ -17,6 +17,7 @@ import {
   TEAM_OF_USER_6,
   WIN_FOR_USER_5,
   finalState,
+  loadedOf,
   reportedFinalState,
   runChangeOn,
 } from '../../../../tests/tournament/matchState'
@@ -27,11 +28,21 @@ import { NotificationKey } from '../../../services/notifications/messages'
 import TournamentRepository from '../../../db/repository/Tournament'
 import setResultRoute from './setResult.route'
 
-// The admin route needs no user of the match: the permission hook lets an admin through
+// The admin route needs no user of the match: the permission hook lets an admin through. The admin loaded the ready
+// final, unless the payload says what they loaded.
 const setResult = async (
   payload: object,
   url = `/tournaments/3/matches/${MATCH_ID}/result`,
-) => await injectAs(setResultRoute, { method: 'PUT', url, payload }, null)
+) =>
+  await injectAs(
+    setResultRoute,
+    {
+      method: 'PUT',
+      url,
+      payload: { loaded: loadedOf(finalState()), ...payload },
+    },
+    null,
+  )
 
 const resultOfUser5 = { teams: WIN_FOR_USER_5 }
 
@@ -59,13 +70,13 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
   })
 
   it('should set the result of a disputed match, which finishes the final and the tournament', async () => {
-    const { applyChangeMock, changes } = runChangeOn(
-      reportedFinalState({
-        match: { status: TournamentMatchStatus.DISPUTED },
-      }),
-    )
+    const state = reportedFinalState({
+      match: { status: TournamentMatchStatus.DISPUTED },
+    })
+    const { applyChangeMock, changes } = runChangeOn(state)
 
     const response = await setResult({
+      loaded: loadedOf(state),
       teams: [
         { teamId: TEAM_OF_USER_5, score: 0, rank: null },
         { teamId: TEAM_OF_USER_6, score: 2, rank: null },
@@ -101,11 +112,11 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
   })
 
   it('should keep the score null of a rank result', async () => {
-    const { changes } = runChangeOn(
-      finalState({ mode: TournamentMode.FFA_RANK_POINTS }),
-    )
+    const state = finalState({ mode: TournamentMode.FFA_RANK_POINTS })
+    const { changes } = runChangeOn(state)
 
     const response = await setResult({
+      loaded: loadedOf(state),
       teams: [
         { teamId: TEAM_OF_USER_5, score: null, rank: 1 },
         { teamId: TEAM_OF_USER_6, score: null, rank: 2 },
@@ -143,6 +154,52 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
     // A final has no draw
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('tournamentResultInvalid')
+  })
+
+  it('should refuse a match that was reported since it was loaded and change nothing', async () => {
+    const { changes } = runChangeOn(reportedFinalState())
+
+    const response = await setResult(resultOfUser5)
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe('tournamentMatchChanged')
+    expect(changes).toEqual([])
+  })
+
+  it('should refuse a match whose status changed since it was loaded', async () => {
+    const reported = reportedFinalState()
+    const { changes } = runChangeOn(
+      reportedFinalState({ match: { status: TournamentMatchStatus.DISPUTED } }),
+    )
+
+    const response = await setResult({
+      ...resultOfUser5,
+      loaded: loadedOf(reported),
+    })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe('tournamentMatchChanged')
+    expect(changes).toEqual([])
+  })
+
+  it('should reject a request without the loaded match', async () => {
+    const applyChangeMock = vi.spyOn(
+      TournamentMatchesRepository.prototype,
+      'applyChange',
+    )
+
+    const response = await injectAs(
+      setResultRoute,
+      {
+        method: 'PUT',
+        url: `/tournaments/3/matches/${MATCH_ID}/result`,
+        payload: resultOfUser5,
+      },
+      null,
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(applyChangeMock).not.toHaveBeenCalled()
   })
 
   it('should refuse a tournament that has not started', async () => {
@@ -221,7 +278,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
         {
           method: 'PUT',
           url: `/tournaments/3/matches/${MATCH_ID}/result`,
-          payload: resultOfUser5,
+          payload: { ...resultOfUser5, loaded: loadedOf(finalState()) },
         },
         admin,
       )
@@ -247,7 +304,10 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
       const { notifyMock, playersMock } = mockPlayers([5, 6])
       runChangeOn(reportedFinalState())
 
-      const response = await setResult(resultOfUser5)
+      const response = await setResult({
+        ...resultOfUser5,
+        loaded: loadedOf(reportedFinalState()),
+      })
 
       expect(response.statusCode).toBe(200)
       expect(playersMock).toHaveBeenCalledWith([MATCH_ID])

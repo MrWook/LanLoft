@@ -3,6 +3,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { foodRunParamsSchema } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import {
+  saveBackRestaurantBodySchema,
   saveRestaurantBodySchema,
   saveRestaurantPayloadSchema,
 } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
@@ -82,11 +83,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           "Replace the menu of the run's restaurant with the run's dishes as they are now. Only the host or whoever manages food runs may",
         tags: ['food-runs'],
         params: foodRunParamsSchema,
+        body: saveBackRestaurantBodySchema,
         response: {
           200: emptyResponseTypebox,
           400: { $ref: 'HttpError' },
           403: { $ref: 'HttpError' },
           404: { $ref: 'HttpError' },
+          409: { $ref: 'HttpError' },
         },
       },
       config,
@@ -99,6 +102,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       try {
         await new RestaurantRepository(fastify.db).saveBackFromRun(
           id,
+          request.body.loadedUpdatedAt,
           new Date(),
         )
       } catch (error) {

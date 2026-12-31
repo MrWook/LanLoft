@@ -128,6 +128,12 @@ const versus = (
     ...overrides,
   })
 
+// The result of versus(…, [16, 12]) as the dialog shows it, which an answer and an admin's result send along
+const reportedResult = [
+  { teamId: 1, score: 16, rank: 1 },
+  { teamId: 2, score: 12, rank: 2 },
+]
+
 interface DetailsOptions {
   mode?: TournamentMode
   settings?: TournamentSettings
@@ -227,14 +233,10 @@ const fourWayOptions: DetailsOptions = {
 
 describe('DialogTournamentMatch', () => {
   beforeEach(() => {
-    for (const request of [
-      api.apiReport,
-      api.apiSetResult,
-      api.apiConfirm,
-      api.apiDispute,
-      api.apiSetServer,
-    ]) {
-      request.mockResolvedValue(true)
+    api.apiReport.mockResolvedValue(true)
+    api.apiSetServer.mockResolvedValue(true)
+    for (const request of [api.apiSetResult, api.apiConfirm, api.apiDispute]) {
+      request.mockResolvedValue('saved')
     }
     api.apiListServers.mockResolvedValue(servers)
   })
@@ -651,13 +653,15 @@ describe('DialogTournamentMatch', () => {
       await userEvent.click(getButton(`${t}.confirm`))
       await flushPromises()
 
-      expect(api.apiConfirm).toHaveBeenCalledExactlyOnceWith(7, 5)
+      expect(api.apiConfirm).toHaveBeenCalledExactlyOnceWith(7, 5, {
+        teams: reportedResult,
+      })
       expect(view.emitted('changed')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
 
     it('should stay open when confirming fails', async () => {
-      api.apiConfirm.mockResolvedValue(null)
+      api.apiConfirm.mockResolvedValue('failed')
       const view = await renderDialog(reportedByAlpha(), { ownTeamId: 2 })
 
       await userEvent.click(getButton(`${t}.confirm`))
@@ -665,6 +669,17 @@ describe('DialogTournamentMatch', () => {
 
       expect(view.emitted('changed')).toBeUndefined()
       expect(view.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    it('should tell the page and close when the report changed before the confirmation', async () => {
+      api.apiConfirm.mockResolvedValue('matchChanged')
+      const view = await renderDialog(reportedByAlpha(), { ownTeamId: 2 })
+
+      await userEvent.click(getButton(`${t}.confirm`))
+      await flushPromises()
+
+      expect(view.emitted('changed')).toHaveLength(1)
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
 
     it('should ask before it disputes, then tell the page and close', async () => {
@@ -680,7 +695,9 @@ describe('DialogTournamentMatch', () => {
       await userEvent.click(getButton(`${t}.disputeDialog.confirm`))
       await flushPromises()
 
-      expect(api.apiDispute).toHaveBeenCalledExactlyOnceWith(7, 5)
+      expect(api.apiDispute).toHaveBeenCalledExactlyOnceWith(7, 5, {
+        teams: reportedResult,
+      })
       expect(view.emitted('changed')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
@@ -699,7 +716,7 @@ describe('DialogTournamentMatch', () => {
     })
 
     it('should stay open when disputing fails', async () => {
-      api.apiDispute.mockResolvedValue(null)
+      api.apiDispute.mockResolvedValue('failed')
       const view = await renderDialog(reportedByAlpha(), { ownTeamId: 2 })
       await userEvent.click(getButton(`${t}.dispute`))
       await userEvent.click(
@@ -784,17 +801,22 @@ describe('DialogTournamentMatch', () => {
       await enterScores(['Bravo', '17'])
       await submit('setResult')
 
-      expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(7, 5, [
-        { teamId: 1, score: 16, rank: null },
-        { teamId: 2, score: 17, rank: null },
-      ])
+      expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(
+        7,
+        5,
+        [
+          { teamId: 1, score: 16, rank: null },
+          { teamId: 2, score: 17, rank: null },
+        ],
+        { status: REPORTED, teams: reportedResult },
+      )
       expect(api.apiReport).not.toHaveBeenCalled()
       expect(view.emitted('changed')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
 
     it('should stay open when entering the result fails', async () => {
-      api.apiSetResult.mockResolvedValue(null)
+      api.apiSetResult.mockResolvedValue('failed')
       const view = await renderDialog(versus(READY))
       await enterScores(['Alpha', '2'], ['Bravo', '1'])
 
@@ -802,6 +824,17 @@ describe('DialogTournamentMatch', () => {
 
       expect(view.emitted('changed')).toBeUndefined()
       expect(view.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    it('should tell the page and close when the match changed meanwhile', async () => {
+      api.apiSetResult.mockResolvedValue('matchChanged')
+      const view = await renderDialog(versus(READY))
+      await enterScores(['Alpha', '2'], ['Bravo', '1'])
+
+      await submit('setResult')
+
+      expect(view.emitted('changed')).toHaveLength(1)
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
 
     it.each([READY, REPORTED, DISPUTED, DONE])(
@@ -821,10 +854,15 @@ describe('DialogTournamentMatch', () => {
       await enterScores(['Alpha', '10'], ['Bravo', '12'])
       await submit('setResult')
 
-      expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(7, 5, [
-        { teamId: 1, score: 10, rank: null },
-        { teamId: 2, score: 12, rank: null },
-      ])
+      expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(
+        7,
+        5,
+        [
+          { teamId: 1, score: 10, rank: null },
+          { teamId: 2, score: 12, rank: null },
+        ],
+        { status: DONE, teams: reportedResult },
+      )
     })
 
     it('should not offer the form for a match that has to wait for its teams', async () => {
@@ -928,10 +966,15 @@ describe('DialogTournamentMatch', () => {
         `${t}.confirmTouchedHint ${JSON.stringify({ button: `${t}.setResult` })}`,
       )
       await submit('setResult')
-      expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(7, 5, [
-        { teamId: 1, score: 16, rank: null },
-        { teamId: 2, score: 17, rank: null },
-      ])
+      expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(
+        7,
+        5,
+        [
+          { teamId: 1, score: 16, rank: null },
+          { teamId: 2, score: 17, rank: null },
+        ],
+        { status: REPORTED, teams: reportedResult },
+      )
       expect(api.apiConfirm).not.toHaveBeenCalled()
     })
 
@@ -953,7 +996,9 @@ describe('DialogTournamentMatch', () => {
       ).not.toBeInTheDocument()
       await userEvent.click(getButton(`${t}.confirm`))
       await flushPromises()
-      expect(api.apiConfirm).toHaveBeenCalledExactlyOnceWith(7, 5)
+      expect(api.apiConfirm).toHaveBeenCalledExactlyOnceWith(7, 5, {
+        teams: reportedResult,
+      })
     })
   })
 
@@ -1276,10 +1321,22 @@ describe('DialogTournamentMatch', () => {
         })
         await submit('setResult')
 
-        expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(7, 5, [
-          { teamId: 1, score: 14, rank: null },
-          { teamId: 2, score: 12, rank: null },
-        ])
+        // the untouched form took the correction, and so did the match it sends along
+        expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(
+          7,
+          5,
+          [
+            { teamId: 1, score: 14, rank: null },
+            { teamId: 2, score: 12, rank: null },
+          ],
+          {
+            status: REPORTED,
+            teams: [
+              { teamId: 1, score: 14, rank: 1 },
+              { teamId: 2, score: 12, rank: 2 },
+            ],
+          },
+        )
       })
 
       it('should show the changed report in the form of the team that reported', async () => {
@@ -1354,10 +1411,21 @@ describe('DialogTournamentMatch', () => {
         })
         await submit('setResult')
 
-        expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(7, 8, [
-          { teamId: 1, score: 3, rank: null },
-          { teamId: 2, score: 1, rank: null },
-        ])
+        expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(
+          7,
+          8,
+          [
+            { teamId: 1, score: 3, rank: null },
+            { teamId: 2, score: 1, rank: null },
+          ],
+          {
+            status: REPORTED,
+            teams: [
+              { teamId: 1, score: 3, rank: 1 },
+              { teamId: 2, score: 1, rank: 2 },
+            ],
+          },
+        )
       })
 
       it('should follow the server while only the scores were typed', async () => {

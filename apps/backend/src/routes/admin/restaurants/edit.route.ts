@@ -31,7 +31,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const { name, phone, menu } = request.body
+      const { name, phone, menu, loadedUpdatedAt } = request.body
       // A phone of only spaces is no phone
       const trimmedPhone = phone?.trim() ?? ''
 
@@ -46,6 +46,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               name: dish.name.trim(),
               price: dish.price,
             })),
+            loadedUpdatedAt,
           },
           new Date(),
         )

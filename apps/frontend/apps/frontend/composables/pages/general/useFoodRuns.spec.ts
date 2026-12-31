@@ -148,10 +148,11 @@ describe('useFoodRuns', () => {
       { method: 'put', body: lines },
       `${messages}.lines`,
     )
-    expect(await $foodRuns.setPaid(3, 9, true)).toBe(true)
+    const paid = { paid: true, payment: FoodRunPayment.CASH, share: 1200 }
+    expect(await $foodRuns.setPaid(3, 9, paid)).toBe(true)
     expect(useApiCall).toHaveBeenCalledWith(
       '/general/food-runs/3/participants/9/paid',
-      { method: 'put', body: { paid: true } },
+      { method: 'put', body: paid },
       `${messages}.paid`,
     )
   })

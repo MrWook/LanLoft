@@ -199,9 +199,10 @@ test('an attendee joins a run the host sends and delivers', async ({
   await dialog
     .getByLabel(labels.dialog.deadline, { exact: true })
     .fill('2099-06-01T19:00')
-  await dialog.getByTestId('food-run-menu-add').click()
   const rows = dialog.getByTestId('food-run-menu-row')
+  // the create dialog starts without a dish, since participants may fill the menu
   for (const [index, item] of [pizza, fries].entries()) {
+    await dialog.getByTestId('food-run-menu-add').click()
     await rows
       .nth(index)
       .getByLabel(labels.dialog.itemName, { exact: true })

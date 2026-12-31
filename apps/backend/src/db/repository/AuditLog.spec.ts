@@ -152,6 +152,11 @@ describe('AuditLogRepository', () => {
     expect(entries[0].scope).toBe('staff')
   })
 
+  it('finds the scope of a route', async () => {
+    expect(await repository.findScope('pollVote')).toBe('attendee')
+    expect(await repository.findScope('ordersBalanceEdit')).toBe('staff')
+  })
+
   it('takes an explicit scope over the derived one', async () => {
     await repository.create({
       ...entry,

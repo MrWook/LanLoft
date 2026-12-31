@@ -7,6 +7,7 @@ import type { RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
+import type { UsersTable } from '../../../db/schema/users'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -21,6 +22,18 @@ const setupApp = async ({ isSuper = false } = {}) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
   await registerJwt(app)
+  // the form sends the values it loaded; unless a test sends others, those of the row the repository locks
+  app.addHook('preValidation', async (request) => {
+    const payload = request.body as Record<string, unknown> | undefined
+    if (payload && !('loaded' in payload)) {
+      payload.loaded = {
+        status: lockedUser.status,
+        permissionGroupId: lockedUser.permissionGroupId,
+        mustChangePassword: lockedUser.mustChangePassword,
+        isSuper: lockedUser.isSuper,
+      }
+    }
+  })
   app.addHook('onRequest', async (request) => {
     request.user = {
       userId: 1,
@@ -71,6 +84,27 @@ const existingUser = {
   permissionGroupId: 2,
 }
 
+let lockedUser: UsersTable = existingUser
+
+// Stands in for the update of the repository: it runs the route's check on the row it locked and stores only once the
+// check passed, so the returned mock tells what was stored
+const mockUser = (
+  current: UsersTable,
+  result: UsersTable | null = existingUser,
+) => {
+  lockedUser = current
+  vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(current)
+  const storeMock = vi.fn()
+  vi.spyOn(UsersRepository.prototype, 'update').mockImplementation(
+    async function (this: UsersRepository, id, data, check) {
+      await check?.(current, this)
+      storeMock(id, data)
+      return result
+    },
+  )
+  return storeMock
+}
+
 const body = {
   username: 'user1',
   password: '',
@@ -83,7 +117,9 @@ describe('PUT /admin/users/edit/:id', () => {
   let nameLockMock: ReturnType<typeof mockNameLock>
 
   beforeEach(() => {
+    lockedUser = existingUser
     vi.spyOn(UsersRepository.prototype, 'isNameTaken').mockResolvedValue(false)
+    vi.spyOn(UsersRepository.prototype, 'countSuperUsers').mockResolvedValue(1)
     nameLockMock = mockNameLock()
     vi.spyOn(
       PermissionsRepository.prototype,
@@ -115,12 +151,7 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should hash a new password before storing it', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
+    const updateMock = mockUser(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -133,17 +164,12 @@ describe('PUT /admin/users/edit/:id', () => {
     const [id, storedUser] = updateMock.mock.calls[0]
     expect(id).toBe(3)
     expect(storedUser).toMatchObject({ username: 'renamed' })
-    expect(await bcrypt.compare('new-secret', storedUser.password!)).toBe(true)
+    expect(await bcrypt.compare('new-secret', storedUser.password)).toBe(true)
   })
 
   // whoever knew the old password, e.g. on a computer left logged in, is logged out
   it('should end the sessions of the user with a new password', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
+    const updateMock = mockUser(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -161,14 +187,11 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should keep the session of an admin who sets their own password', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    const updateMock = mockUser({
       ...existingUser,
       id: 1,
       username: 'admin',
     })
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -190,11 +213,7 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should answer userNotFound and tell nobody when the user was deleted since the read', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
-      ...existingUser,
-      status: UserStatus.REGISTERED,
-    })
-    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+    mockUser({ ...existingUser, status: UserStatus.REGISTERED }, null)
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -212,13 +231,10 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should tell a registered user that they were activated', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    mockUser({
       ...existingUser,
       status: UserStatus.REGISTERED,
     })
-    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(
-      existingUser,
-    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -244,13 +260,10 @@ describe('PUT /admin/users/edit/:id', () => {
     ['a registered user is blocked', UserStatus.REGISTERED, UserStatus.BLOCKED],
     ['a blocked user is activated', UserStatus.BLOCKED, UserStatus.ACTIVE],
   ])('should tell nobody when %s', async (_, before, after) => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    mockUser({
       ...existingUser,
       status: before,
     })
-    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(
-      existingUser,
-    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -267,12 +280,7 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should keep the existing password when none is sent', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
+    const updateMock = mockUser(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -287,20 +295,16 @@ describe('PUT /admin/users/edit/:id', () => {
       ...body,
       status: UserStatus.BLOCKED,
       password: 'existing-hash',
-      isSuper: false,
     })
   })
 
   it.each([true, false])(
     'should store the password change flag as %s',
     async (mustChangePassword) => {
-      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      const updateMock = mockUser({
         ...existingUser,
         mustChangePassword: !mustChangePassword,
       })
-      const updateMock = vi
-        .spyOn(UsersRepository.prototype, 'update')
-        .mockResolvedValue(existingUser)
       const app = await setupApp()
 
       const response = await app.inject({
@@ -315,7 +319,7 @@ describe('PUT /admin/users/edit/:id', () => {
   )
 
   it('should reject a request without the password change flag', async () => {
-    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const updateMock = mockUser(existingUser)
     const app = await setupApp()
     const withoutFlag: Partial<typeof body> = { ...body }
     delete withoutFlag.mustChangePassword
@@ -331,8 +335,8 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should fail for an unknown user', async () => {
+    const updateMock = mockUser(existingUser)
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(null)
-    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
     const app = await setupApp()
 
     const response = await app.inject({
@@ -350,11 +354,10 @@ describe('PUT /admin/users/edit/:id', () => {
     ['permission group', { permissionGroupId: 3 }],
     ['status', { status: UserStatus.BLOCKED }],
   ])('should not allow changing the %s of a super user', async (_, change) => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    const updateMock = mockUser({
       ...existingUser,
       isSuper: true,
     })
-    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
     const app = await setupApp({ isSuper: true })
 
     const response = await app.inject({
@@ -377,11 +380,10 @@ describe('PUT /admin/users/edit/:id', () => {
   ])(
     'should not allow a non-super user to edit a super user (%s)',
     async (_, change) => {
-      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      const updateMock = mockUser({
         ...existingUser,
         isSuper: true,
       })
-      const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
       const app = await setupApp({ isSuper: false })
 
       const response = await app.inject({
@@ -399,12 +401,7 @@ describe('PUT /admin/users/edit/:id', () => {
   )
 
   it('should store only the fields of the form', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
+    const updateMock = mockUser(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -423,21 +420,16 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(response.statusCode).toBe(200)
     const [, storedUser] = updateMock.mock.calls[0]
     expect(Object.keys(storedUser).sort()).toEqual([
-      'isSuper',
       'mustChangePassword',
       'password',
       'permissionGroupId',
       'status',
       'username',
     ])
-    expect(storedUser.isSuper).toBe(false)
   })
 
   it('should not let a non-super user make a user a super user', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const updateMock = mockUser(existingUser)
     const app = await setupApp({ isSuper: false })
 
     const response = await app.inject({
@@ -452,12 +444,7 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should let a super user make a user a super user', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
+    const updateMock = mockUser(existingUser)
     const app = await setupApp({ isSuper: true })
 
     const response = await app.inject({
@@ -471,13 +458,10 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should let a super user take the flag and the group of another super user', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    const updateMock = mockUser({
       ...existingUser,
       isSuper: true,
     })
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
     const app = await setupApp({ isSuper: true })
 
     const response = await app.inject({
@@ -494,12 +478,11 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should not let a super user take the flag from themselves', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    const updateMock = mockUser({
       ...existingUser,
       id: 1,
       isSuper: true,
     })
-    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
     const app = await setupApp({ isSuper: true })
 
     const response = await app.inject({
@@ -514,13 +497,10 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should allow a super user to change the credentials of a super user', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    const updateMock = mockUser({
       ...existingUser,
       isSuper: true,
     })
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
     const app = await setupApp({ isSuper: true })
 
     const response = await app.inject({
@@ -532,17 +512,12 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(response.statusCode).toBe(200)
     const [, storedUser] = updateMock.mock.calls[0]
     expect(storedUser).toMatchObject({ username: 'renamed' })
-    expect(await bcrypt.compare('new-secret', storedUser.password!)).toBe(true)
+    expect(await bcrypt.compare('new-secret', storedUser.password)).toBe(true)
   })
 
   // whoever knew the old password, e.g. on a computer left logged in, is logged out
   it('should end the sessions of the user with a new password', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
+    const updateMock = mockUser(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -560,14 +535,11 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should keep the session of an admin who sets their own password', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    const updateMock = mockUser({
       ...existingUser,
       id: 1,
       username: 'admin',
     })
-    const updateMock = vi
-      .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -588,6 +560,85 @@ describe('PUT /admin/users/edit/:id', () => {
     })
   })
 
+  it.each([
+    ['status', { status: UserStatus.BLOCKED }],
+    ['permission group', { permissionGroupId: 1 }],
+    ['password change flag', { mustChangePassword: true }],
+    ['super user flag', { isSuper: true }],
+  ])(
+    'should refuse with userChanged when the %s changed since the form was loaded',
+    async (_, change) => {
+      const updateMock = mockUser({ ...existingUser, ...change })
+      const app = await setupApp({ isSuper: true })
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: {
+          ...body,
+          loaded: {
+            status: UserStatus.ACTIVE,
+            permissionGroupId: 2,
+            mustChangePassword: false,
+            isSuper: false,
+          },
+        },
+      })
+
+      expect(response.statusCode).toBe(409)
+      expect(response.json().code).toBe(ErrorCodes.userChanged)
+      expect(updateMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should run every edit under the name lock', async () => {
+    mockUser(existingUser)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: body,
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(nameLockMock).toHaveBeenCalledOnce()
+  })
+
+  // two super users who take the flag from each other at once would leave none
+  it('should not take the flag from the last super user', async () => {
+    const updateMock = mockUser({ ...existingUser, isSuper: true })
+    const countMock = vi
+      .spyOn(UsersRepository.prototype, 'countSuperUsers')
+      .mockResolvedValue(0)
+    const app = await setupApp({ isSuper: true })
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, isSuper: false },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('superUserChange')
+    expect(countMock).toHaveBeenCalledWith(3)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should keep the flag of a super user when the body leaves it out', async () => {
+    const updateMock = mockUser({ ...existingUser, isSuper: true })
+    const app = await setupApp({ isSuper: true })
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: 'renamed' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateMock.mock.calls[0][1]).not.toHaveProperty('isSuper')
+  })
+
   it('should reject a non-numeric id', async () => {
     const findByIdMock = vi.spyOn(UsersRepository.prototype, 'findById')
     const app = await setupApp()
@@ -604,11 +655,10 @@ describe('PUT /admin/users/edit/:id', () => {
 
   describe('permissions beyond the own group', () => {
     it('should not let the requester edit a user whose group holds more', async () => {
-      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      const updateMock = mockUser({
         ...existingUser,
         permissionGroupId: 3,
       })
-      const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
       const app = await setupApp()
 
       const response = await app.inject({
@@ -623,10 +673,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     it('should not let the requester move a user into a group that holds more', async () => {
-      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-        existingUser,
-      )
-      const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+      const updateMock = mockUser(existingUser)
       const app = await setupApp()
 
       const response = await app.inject({
@@ -641,13 +688,10 @@ describe('PUT /admin/users/edit/:id', () => {
 
     // group 2 holds profileUpdate, whose route isn't registered here
     it('should only count the permissions of existing routes', async () => {
-      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      const updateMock = mockUser({
         ...existingUser,
         permissionGroupId: 1,
       })
-      const updateMock = vi
-        .spyOn(UsersRepository.prototype, 'update')
-        .mockResolvedValue(existingUser)
       const app = await setupApp()
 
       const response = await app.inject({
@@ -661,12 +705,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     it('should let a super user move a user into any group', async () => {
-      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-        existingUser,
-      )
-      vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(
-        existingUser,
-      )
+      mockUser(existingUser)
       const app = await setupApp({ isSuper: true })
 
       const response = await app.inject({
@@ -680,9 +719,7 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should refuse a username another user has', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
+    mockUser(existingUser)
     vi.spyOn(UsersRepository.prototype, 'update').mockRejectedValue(
       Object.assign(new Error("Duplicate entry 'taken' for key 'username'"), {
         code: 'ER_DUP_ENTRY',
@@ -701,13 +738,10 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should refuse a new username another user has as nickname', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
+    const updateMock = mockUser(existingUser)
     const takenMock = vi
       .spyOn(UsersRepository.prototype, 'isNameTaken')
       .mockResolvedValue(true)
-    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
     const app = await setupApp()
 
     const response = await app.inject({
@@ -724,13 +758,8 @@ describe('PUT /admin/users/edit/:id', () => {
   })
 
   it('should not check a username that stays the same', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
+    mockUser(existingUser)
     const takenMock = vi.spyOn(UsersRepository.prototype, 'isNameTaken')
-    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(
-      existingUser,
-    )
     const app = await setupApp()
 
     const response = await app.inject({
@@ -741,7 +770,6 @@ describe('PUT /admin/users/edit/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(takenMock).not.toHaveBeenCalled()
-    expect(nameLockMock).not.toHaveBeenCalled()
   })
 
   it('should refuse a new password shorter than 2 characters', async () => {
