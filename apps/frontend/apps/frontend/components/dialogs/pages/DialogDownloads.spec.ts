@@ -210,6 +210,52 @@ describe('DialogDownloads', () => {
     })
   })
 
+  it('should send no file after switching from an upload to a link', async () => {
+    apiCreate.mockResolvedValue({ id: 7 })
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await screen.findByText('pages.downloads.dialog.header')
+    await userEvent.upload(
+      screen.getByLabelText('pages.downloads.dialog.file'),
+      file,
+    )
+
+    await switchToLink()
+    await fillLinkForm('https://example.com/map.zip')
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledWith({
+      name: 'Game patch',
+      description: '',
+      url: 'https://example.com/map.zip',
+      size: '',
+      checksum: '',
+      image,
+    })
+  })
+
+  it('should send no link after switching back to an upload', async () => {
+    apiCreate.mockResolvedValue({ id: 6 })
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await switchToLink()
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.dialog.url'),
+      'https://example.com/map.zip',
+    )
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.downloads.dialog.sourceFile' }),
+    )
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledWith({
+      name: 'Game patch',
+      description: '',
+      file,
+      image,
+    })
+  })
+
   it('should accept a UNC path and leave size and checksum empty', async () => {
     apiCreate.mockResolvedValue({ id: 7 })
     renderComponent(DialogDownloads, { props: { modelValue: true } })

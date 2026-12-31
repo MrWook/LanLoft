@@ -226,6 +226,8 @@ export default async function seedExampleData(
       },
       { id: 5, name: 'wc3-maps.zip', filePath: '/files/wc3-maps.zip' },
       { id: 6, name: 'wc3.webp', filePath: '/images/eti/wc3.webp' },
+      { id: 7, name: 'minecraft.webp', filePath: '/images/eti/minecraft.webp' },
+      { id: 8, name: 'aoe2.webp', filePath: '/images/eti/aoe2.webp' },
     ])
     .execute()
 
@@ -252,6 +254,25 @@ export default async function seedExampleData(
           'Alle Maps des Turniers. In den Ordner Maps/Download des Spiels entpacken.',
         fileId: 5,
         imageId: 6,
+      },
+      // a link with the size and checksum typed for it, which the card shows without a file
+      {
+        name: 'Minecraft Modpack',
+        description: 'Der Modpack des Servers, direkt vom Anbieter.',
+        fileId: null,
+        imageId: 7,
+        url: 'https://example.com/lanloft-modpack.zip',
+        size: 1610612736,
+        checksum:
+          '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+      },
+      // a network share, which a browser cannot open, so the card shows its path to copy
+      {
+        name: 'Age of Empires II',
+        description: 'Zu groß für den Upload, liegt auf dem NAS.',
+        fileId: null,
+        imageId: 8,
+        url: '\\\\lan-nas\\games\\aoe2',
       },
     ])
     .execute()

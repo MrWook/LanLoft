@@ -177,19 +177,22 @@ describe('createFile plugin', () => {
     await expectNoIncomingFiles()
   })
 
-  it('should accept a file over the old cap of 131 MB', async () => {
+  it('should accept a file of exactly the size limit', async () => {
     vi.spyOn(FilesRepository.prototype, 'create').mockResolvedValue({
       id: 6,
       name: 'big.zip',
       filePath: '',
     })
-    // the limit is a small override, so the spec writes no file of 131 MB
+    // the limit is a small override, so the spec writes no file of several GiB
     const app = await setupApp({ fileSize: 64 })
 
     const response = await upload(app, 'big.zip', 'x'.repeat(64))
 
     expect(response.statusCode).toBe(200)
     expect(response.json().size).toBe(64)
+  })
+
+  it('should allow uploads of 8 GiB, far above the old cap of 131 MB', () => {
     expect(MAX_UPLOAD_BYTES).toBe(8 * 1024 * 1024 * 1024)
     expect(MAX_UPLOAD_BYTES).toBeGreaterThan(131100 * 1000)
   })

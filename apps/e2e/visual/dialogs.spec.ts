@@ -352,6 +352,19 @@ const dialogs: Dialog[] = [
     open: (page) => openDialog(page, page.getByTestId('dialog-open-add')),
   },
   {
+    // switched to a link, which shows the link, size and checksum fields instead of the file
+    name: 'download-add-link',
+    path: '/general/downloads',
+    open: async (page) => {
+      const dialog = await openDialog(page, page.getByTestId('dialog-open-add'))
+      await dialog.getByTestId('source-link').click()
+      await expect(
+        dialog.getByLabel(de.pages.downloads.dialog.checksum),
+      ).toBeVisible()
+      return dialog
+    },
+  },
+  {
     name: 'poll-add',
     path: '/general/poll',
     open: (page) => openDialog(page, page.getByTestId('dialog-open-add')),
