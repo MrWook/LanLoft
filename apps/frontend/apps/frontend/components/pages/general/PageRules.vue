@@ -33,7 +33,7 @@
       </LayoutWidget>
     </VCol>
     <DialogRule
-      v-if="$rules.isAllowedToAdd || $rules.isAllowedToUpdate"
+      v-if="$rules.isAllowedToAdd.value || $rules.isAllowedToUpdate.value"
       v-model="isDialogEditAddOpen"
       :data="editData!"
       @save="refresh"
@@ -102,13 +102,13 @@ const onConfirmRemove = async (event: ListRulesEntry) => {
   .entry-row {
     &:nth-child(even) {
       .entry {
-        color: rgb(var(--v-theme-primary));
+        background-color: rgba(var(--v-theme-primary), 0.1);
       }
     }
 
     &:nth-child(odd) {
       .entry {
-        color: rgb(var(--v-theme-secondary));
+        background-color: rgba(var(--v-theme-secondary), 0.1);
       }
     }
   }

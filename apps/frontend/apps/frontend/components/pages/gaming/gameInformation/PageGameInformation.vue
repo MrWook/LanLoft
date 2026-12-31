@@ -17,8 +17,8 @@
     >
       <LayoutWidget :enable-header="false">
         <template #widget-content>
-          <VRow class="align-center entry">
-            <VCol cols="10" class="clickable" @click="navigateToGame(row.slug)">
+          <VRow class="align-center entry clickable">
+            <VCol cols="10" @click="navigateToGame(row.slug)">
               {{ row.name }}
             </VCol>
             <VCol
@@ -131,13 +131,13 @@ const navigateToGame = (slug: string) => {
   .entry-row {
     &:nth-child(even) {
       .entry {
-        color: rgb(var(--v-theme-primary));
+        background-color: rgba(var(--v-theme-primary), 0.1);
       }
     }
 
     &:nth-child(odd) {
       .entry {
-        color: rgb(var(--v-theme-secondary));
+        background-color: rgba(var(--v-theme-secondary), 0.1);
       }
     }
   }
