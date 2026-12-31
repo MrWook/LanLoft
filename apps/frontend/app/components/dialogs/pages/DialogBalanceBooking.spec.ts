@@ -57,7 +57,36 @@ describe('DialogBalanceBooking', () => {
       expect(
         await screen.findByText(`${counter}.topUp`, { selector: 'h2' }),
       ).toBeInTheDocument()
-      expect(getAmount()).toHaveValue(null)
+      expect(getAmount()).toHaveValue('')
+    })
+
+    it('should show the balance now and what it will be afterwards', async () => {
+      renderDialog()
+      await screen.findByLabelText(`${counter}.amount`)
+
+      expect(screen.getByTestId('balance-booking-now')).toHaveTextContent(
+        `${counter}.balanceNow`,
+      )
+      expect(
+        screen.queryByTestId('balance-booking-after'),
+      ).not.toBeInTheDocument()
+
+      await typeAmount('20')
+
+      expect(screen.getByTestId('balance-booking-after')).toHaveTextContent(
+        `${counter}.balanceAfter`,
+      )
+    })
+
+    // a German keyboard types a comma
+    it('should take a comma as the decimal separator', async () => {
+      renderDialog()
+      await screen.findByLabelText(`${counter}.amount`)
+
+      await typeAmount('12,34')
+      await submit()
+
+      expect(apiBook).toHaveBeenCalledExactlyOnceWith(5, 'topUp', 1234)
     })
 
     it('should offer the presets 5, 10, 20 and 50 €', async () => {
@@ -76,7 +105,7 @@ describe('DialogBalanceBooking', () => {
       await screen.findByLabelText(`${counter}.amount`)
 
       await userEvent.click(screen.getByTestId('balance-booking-preset-1000'))
-      expect(getAmount()).toHaveValue(10)
+      expect(getAmount()).toHaveValue('10.00')
       await submit()
 
       expect(apiBook).toHaveBeenCalledExactlyOnceWith(5, 'topUp', 1000)
@@ -138,25 +167,49 @@ describe('DialogBalanceBooking', () => {
   })
 
   describe('paying out', () => {
-    it('should be titled and start with the whole balance', async () => {
+    // a slip of the save button hands out no more than was typed
+    it('should be titled and start without an amount', async () => {
       renderDialog({ kind: 'payout' })
 
       expect(
         await screen.findByText(`${counter}.payout`, { selector: 'h2' }),
       ).toBeInTheDocument()
-      expect(getAmount()).toHaveValue(12.5)
+      expect(getAmount()).toHaveValue('')
       expect(
         screen.queryByTestId(/^balance-booking-preset-/),
       ).not.toBeInTheDocument()
     })
 
-    it('should pay out the whole balance', async () => {
+    it('should pay out the whole balance with its button', async () => {
       renderDialog({ kind: 'payout' })
       await screen.findByLabelText(`${counter}.amount`)
 
+      await userEvent.click(screen.getByTestId('balance-booking-payout-all'))
+      expect(getAmount()).toHaveValue('12.50')
       await submit('payout')
 
       expect(apiBook).toHaveBeenCalledExactlyOnceWith(5, 'payout', 1250)
+    })
+
+    it('should not offer the whole balance of an empty account', async () => {
+      renderDialog({ kind: 'payout', balance: 0 })
+      await screen.findByLabelText(`${counter}.amount`)
+
+      expect(screen.getByTestId('balance-booking-payout-all')).toBeDisabled()
+    })
+
+    it('should show what is left after the payout', async () => {
+      renderDialog({ kind: 'payout' })
+      await screen.findByLabelText(`${counter}.amount`)
+
+      await typeAmount('2.5')
+      expect(screen.getByTestId('balance-booking-after')).toBeInTheDocument()
+
+      // more than the balance has no after
+      await typeAmount('12.51')
+      expect(
+        screen.queryByTestId('balance-booking-after'),
+      ).not.toBeInTheDocument()
     })
 
     it('should pay out a part of the balance', async () => {
@@ -185,22 +238,24 @@ describe('DialogBalanceBooking', () => {
     })
 
     // more than one booking may take
-    it('should start with at most 500 € of a larger balance', async () => {
+    it('should pay out at most 500 € of a larger balance with the button for the whole balance', async () => {
       renderDialog({ kind: 'payout', balance: 60000 })
       await screen.findByLabelText(`${counter}.amount`)
 
-      expect(getAmount()).toHaveValue(500)
+      await userEvent.click(screen.getByTestId('balance-booking-payout-all'))
+      expect(getAmount()).toHaveValue('500.00')
       await submit('payout')
 
       expect(apiBook).toHaveBeenCalledExactlyOnceWith(5, 'payout', 50000)
     })
 
-    it('should start with the balance it has when the dialog opens', async () => {
+    it('should offer the balance it has when the dialog opens', async () => {
       const view = renderDialog({ kind: 'payout', modelValue: false })
 
       await view.rerender({ modelValue: true, balance: 800 })
+      await userEvent.click(screen.getByTestId('balance-booking-payout-all'))
 
-      expect(getAmount()).toHaveValue(8)
+      expect(getAmount()).toHaveValue('8.00')
     })
   })
 
@@ -215,7 +270,7 @@ describe('DialogBalanceBooking', () => {
     expect(apiBook).toHaveBeenCalledOnce()
     expect(view.emitted('booked')).toBeUndefined()
     expect(view.emitted('update:modelValue')).toBeUndefined()
-    expect(getAmount()).toHaveValue(20)
+    expect(getAmount()).toHaveValue('20')
   })
 
   it('should not book twice while the first request is on its way', async () => {
@@ -250,6 +305,6 @@ describe('DialogBalanceBooking', () => {
     await view.rerender({ modelValue: false })
     await view.rerender({ modelValue: true })
 
-    expect(getAmount()).toHaveValue(null)
+    expect(getAmount()).toHaveValue('')
   })
 })

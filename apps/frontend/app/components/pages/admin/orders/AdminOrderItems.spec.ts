@@ -197,6 +197,18 @@ describe('AdminOrderItems', () => {
       )
     })
 
+    // an item on offer with nothing left reads as on offer otherwise, though nobody can order it
+    it('should show an item on offer with no stock left as sold out', () => {
+      renderTable(createCatalog([cola, { ...chips, isActive: true }]))
+
+      expect(
+        within(getRow('Chips')).getByTestId('item-status'),
+      ).toHaveTextContent('pages.ordersAdmin.items.soldOut')
+      expect(
+        within(getRow('Cola')).getByTestId('item-status'),
+      ).toHaveTextContent('pages.ordersAdmin.items.isActive')
+    })
+
     it('should show no pagination below the few items of a LAN party', () => {
       renderTable()
 

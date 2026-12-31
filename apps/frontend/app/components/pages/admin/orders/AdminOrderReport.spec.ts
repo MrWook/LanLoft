@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/vue'
+import { fireEvent, screen, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
 import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -94,7 +94,7 @@ describe('AdminOrderReport', () => {
         'pages.ordersAdmin.items.name',
         'pages.orders.status.ordered',
         'pages.orders.status.ready',
-        'pages.orders.status.done',
+        'pages.ordersAdmin.report.handedOut',
       ])
     })
 
@@ -270,13 +270,26 @@ describe('AdminOrderReport', () => {
       expect(screen.getAllByTestId('report-revenue-row')).toHaveLength(2)
     })
 
-    it('should show empty tables when the first load fails', async () => {
+    // empty tables would read as a party without sales
+    it('should show the failed load in place of the tables when the first load fails', async () => {
       apiReport.mockResolvedValue(null)
 
       await renderReport()
 
-      expect(screen.queryAllByTestId('report-item')).toEqual([])
-      expect(screen.queryAllByTestId('report-revenue-row')).toEqual([])
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+      expect(screen.queryByTestId('report-quantities')).not.toBeInTheDocument()
+    })
+
+    it('should show the report after a retry', async () => {
+      apiReport.mockResolvedValue(null)
+      await renderReport()
+      apiReport.mockResolvedValue(report)
+
+      await fireEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+      expect(screen.getAllByTestId('report-item')).toHaveLength(3)
     })
   })
 })

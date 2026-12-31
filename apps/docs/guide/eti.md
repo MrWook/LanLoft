@@ -30,14 +30,17 @@ serves that file, so you change it in LanLoft and not in the lan-server.
    (`address=/launcher.lan/<IP of the machine>`).
 2. Open **System → Launcher**. The page lists the entries of the file, with the address the clients read it from, so
    you can check it. Change a value, add an entry of your own with **Add entry**, remove one with the bin, move one with
-   the arrows, and click **Save**.
-3. To use the file somewhere else, for example on a lan-server that serves it itself, click **Copy the launcher.ini**.
-   It copies the saved file, so save your changes first.
+   the arrows, and click **Save**. A launcher reads the saved file at its next start. Until you save, the page marks
+   the form **Unsaved changes**, **Discard changes** goes back to the saved file, and leaving the page asks first.
+   When another admin saved in the meantime, the page says so and keeps your entries: saving again replaces their
+   change, discarding shows it.
+3. To use the file somewhere else, for example on a lan-server that serves it itself, click **Copy the saved
+   launcher.ini**. It copies the saved file, so save your changes first.
 
 Two entries need your attention:
 
 - `lan_url` is the address the launcher opens for the party. It is `http://launcher.lan`, since LanLoft answers there.
-- `stats_url` is where the old ETI client reports the games. It is `http://launcher.lan/api/gaming/playing/eti`, the
+- `stats_url` is where the old ETI launcher reports the games. It is `http://launcher.lan/api/gaming/playing/eti`, the
   address of the [set-up](#set-it-up) above. Change it only if LanLoft runs under another name.
 
 The nine entries that the page starts with (`lan_title`, `lan_id`, `lan_url`, `force_lan_mode`, `force_http_only`,

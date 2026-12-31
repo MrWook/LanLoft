@@ -34,6 +34,26 @@
         />
       </div>
 
+      <!-- a card still finds its attendee, only the pick by name and the link need the list -->
+      <VAlert
+        v-if="isAccountsLoadFailed"
+        type="warning"
+        variant="tonal"
+        class="mb-4"
+        data-testid="counter-accounts-load-failed"
+      >
+        {{ $t('pages.ordersAdmin.counter.accountsLoadFailed') }}
+        <template #append>
+          <VBtn
+            variant="text"
+            data-testid="counter-accounts-retry"
+            @click="refreshAccounts()"
+          >
+            {{ $t('fetch.retry') }}
+          </VBtn>
+        </template>
+      </VAlert>
+
       <!-- an id nobody can hold: there is nothing to look up or link -->
       <VAlert
         v-if="isInvalidCard"
@@ -134,9 +154,11 @@
     >
       <AdminOrderCounterSale
         :card-uid="saleCardUid"
+        :balance="saleCardUid === null ? null : (account?.balance ?? null)"
         @acted="focusCard"
         @selling="onSelling"
         @sold="onSold"
+        @undone="refresh"
       />
     </VCol>
 
@@ -188,12 +210,20 @@ import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import type {
   BalanceAccount,
   BalanceAccountDetails,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
 import { normalizeCardUid } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+
+interface Props {
+  // false while another tab of the page is shown: the counter stays mounted so its cart and card survive a look at it
+  isActive?: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), { isActive: true })
 
 const $counter = useOrderCounter()
 const $i18n = useI18n()
@@ -209,6 +239,8 @@ const { data: accountsData, refresh: refreshAccounts } = await useAsyncData(
 )
 // a failed reload keeps the accounts to pick from
 const accounts = useLastLoaded<BalanceAccount[]>(accountsData, [])
+// a first load that failed leaves the pick by name empty, which would read as nobody having signed up
+const isAccountsLoadFailed = useLoadFailed(accountsData)
 const accountOptions = computed(() =>
   accounts.value.map((entry) => ({
     title: entry.username,
@@ -219,11 +251,24 @@ const accountOptions = computed(() =>
 // The staff scans the next card after every action, so the card field gets the focus back each time
 const cardField = ref<{ focus: () => void } | null>(null)
 const focusCard = () => {
+  // A sale undone or a lookup answered while another tab shows leaves the focus where the staff is now
+  if (!props.isActive) {
+    return
+  }
   void nextTick(() => {
     cardField.value?.focus()
   })
 }
 onMounted(focusCard)
+// back on the tab, the reader types into the card field again
+watch(
+  () => props.isActive,
+  (isActive) => {
+    if (isActive) {
+      focusCard()
+    }
+  },
+)
 
 const cardInput = ref('')
 // The card scanned for this sale, as the reader typed it, and whether nobody holds it or nobody can

@@ -64,7 +64,16 @@ const requests: [string, (counter: Counter) => unknown, unknown[]][] = [
   [
     'sell at the counter',
     (c) => c.apiSell(sale),
-    ['/admin/orders/sales', { method: 'post', body: sale }, `${messages}.save`],
+    ['/admin/orders/sales', { method: 'post', body: sale }, `${messages}.sell`],
+  ],
+  [
+    'undo a sale',
+    (c) => c.apiUndoSale(30),
+    [
+      '/admin/orders/30',
+      { method: 'delete', query: { restock: true } },
+      `${messages}.undoSale`,
+    ],
   ],
 ]
 
@@ -72,6 +81,7 @@ const permissions = [
   ['isAllowedToView', 'ordersBalanceView'],
   ['isAllowedToEdit', 'ordersBalanceEdit'],
   ['isAllowedToSell', 'ordersAdminSell'],
+  ['isAllowedToUndoSale', 'ordersAdminRemove'],
 ] as const
 
 describe('useOrderCounter', () => {
@@ -152,14 +162,26 @@ describe('the counter texts', () => {
     expect([...new Set(messagePaths)].sort()).toEqual([
       `${messages}.delete`,
       `${messages}.save`,
+      `${messages}.sell`,
+      `${messages}.undoSale`,
     ])
     messagePaths.forEach((path) => {
-      expect(textOf(de, `${path}.success`)).toEqual(expect.any(String))
-      expect(textOf(en, `${path}.success`)).toEqual(expect.any(String))
       // an error text would replace e.g. that the card belongs to someone else
       expect(textOf(de, `${path}.error`)).toBeUndefined()
       expect(textOf(en, `${path}.error`)).toBeUndefined()
     })
+  })
+
+  // the counter confirms a sale in its own snackbar with the undo, a toast would cover it
+  it('should confirm every call but the sale with a toast', () => {
+    expect(textOf(de, `${messages}.sell`)).toBeUndefined()
+    expect(textOf(en, `${messages}.sell`)).toBeUndefined()
+    messagePaths
+      .filter((path) => path !== `${messages}.sell`)
+      .forEach((path) => {
+        expect(textOf(de, `${path}.success`)).toEqual(expect.any(String))
+        expect(textOf(en, `${path}.success`)).toEqual(expect.any(String))
+      })
   })
 
   // German and English text of every key of the counter tab
@@ -184,16 +206,19 @@ describe('the counter texts', () => {
       "Unlink {username}'s card?",
     ],
     'counter.sale': ['Verkauf', 'Sale'],
-    'counter.sellWith': ['Bezahlt mit {method}', 'Paid with {method}'],
-    'counter.amount': ['Betrag (€)', 'Amount (€)'],
+    'counter.sellWith': [
+      'Verkaufen · {method} · {total}',
+      'Sell · {method} · {total}',
+    ],
+    'counter.amount': ['Betrag', 'Amount'],
     'validation.amountInvalid': [
       'Gib einen Betrag von {min} bis {max} an, mit höchstens zwei Nachkommastellen.',
       'Enter an amount from {min} to {max} with at most two decimals.',
     ],
     'paymentMethods.kind': ['Art', 'Type'],
     'paymentMethods.kinds.manual': [
-      'Bar o. ä., wird bei Abholung kassiert',
-      'Cash or similar, collected at pickup',
+      'Bar oder was die Kasse sonst annimmt',
+      'Cash or whatever the counter takes',
     ],
     'paymentMethods.kinds.balance': [
       'Guthaben, wird beim Bestellen abgebucht',
@@ -202,8 +227,8 @@ describe('the counter texts', () => {
     'report.balance': ['Guthaben', 'Balance'],
     'report.topUps': ['Aufgeladen', 'Topped up'],
     'report.payouts': ['Ausgezahlt', 'Paid out'],
-    'report.spent': ['Ausgegeben', 'Spent'],
-    'report.outstanding': ['Offen', 'Outstanding'],
+    'report.spent': ['Verbraucht', 'Spent'],
+    'report.outstanding': ['Restguthaben', 'Outstanding'],
     'report.debt': ['Geschuldet', 'Owed'],
   }
 

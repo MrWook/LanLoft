@@ -22,6 +22,12 @@ export const adminOrderListPayloadSchema = Type.Object({
   lockable: Type.Integer(),
 })
 
+// A counter sale undone at once gives its items back to the shelf, which a done order the staff deletes otherwise doesn't:
+// those items were handed out
+export const removeOrderQuerySchema = Type.Object({
+  restock: Type.Optional(Type.Boolean()),
+})
+
 export const updateOrderStatusBodySchema = Type.Object({
   status: Type.Enum(OrderStatus),
 })
@@ -45,3 +51,4 @@ export type UpdateOrderStatusBody = Static<typeof updateOrderStatusBodySchema>
 export type UpdateOrderPaidBody = Static<typeof updateOrderPaidBodySchema>
 export type UpdateOrderLockedBody = Static<typeof updateOrderLockedBodySchema>
 export type LockOpenOrdersPayload = Static<typeof lockOpenOrdersPayloadSchema>
+export type RemoveOrderQuery = Static<typeof removeOrderQuerySchema>

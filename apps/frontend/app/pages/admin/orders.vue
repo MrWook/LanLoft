@@ -10,6 +10,7 @@
     <VCol cols="12">
       <VTabs
         :model-value="activeTab"
+        show-arrows
         data-testid="orders-admin-tabs"
         @update:model-value="selectTab"
       >
@@ -25,8 +26,17 @@
     </VCol>
 
     <VCol cols="12">
+      <!-- The counter stays mounted once opened: a cart half put together survives a look at the queue. -->
+      <AdminOrderCounter
+        v-if="hasOpenedCounter"
+        v-show="activeTab === 'counter'"
+        :is-active="activeTab === 'counter'"
+      />
       <AdminOrderQueue v-if="activeTab === 'queue'" />
-      <AdminOrderCounter v-else-if="activeTab === 'counter'" />
+      <LoadFailed
+        v-else-if="isCatalogTab(activeTab) && isCatalogLoadFailed"
+        :on-retry="refreshCatalog"
+      />
       <AdminOrderItems
         v-else-if="activeTab === 'items'"
         :catalog="catalog"
@@ -49,6 +59,7 @@
 </template>
 
 <script lang="ts" setup>
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import AdminOrderBundles from '~/components/pages/admin/orders/AdminOrderBundles.vue'
 import AdminOrderCounter from '~/components/pages/admin/orders/AdminOrderCounter.vue'
 import AdminOrderItems from '~/components/pages/admin/orders/AdminOrderItems.vue'
@@ -61,6 +72,7 @@ import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useOrdersAdmin from '~/composables/pages/admin/useOrdersAdmin'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useQueryTab from '~/composables/utils/useQueryTab'
 import type { AdminOrderCatalogPayload } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -90,6 +102,8 @@ const catalog = useLastLoaded<AdminOrderCatalogPayload>(catalogData, {
   bundles: [],
   paymentMethods: [],
 })
+// A catalog that never arrived would show as three empty lists, which look like a catalog without entries.
+const isCatalogLoadFailed = useLoadFailed(catalogData)
 
 // The tabs, each with the permission of the route it loads. The queue is the first.
 const tabNames = [
@@ -127,6 +141,16 @@ useLiveUpdates(LiveUpdateTopic.ORDERS, async () => {
     await refreshCatalog()
   }
 })
+const hasOpenedCounter = ref(false)
+watch(
+  activeTab,
+  (tab) => {
+    if (tab === 'counter') {
+      hasOpenedCounter.value = true
+    }
+  },
+  { immediate: true },
+)
 watch(activeTab, (tab, previousTab) => {
   if (isCatalogTab(tab) && !isCatalogTab(previousTab)) {
     void refreshCatalog()

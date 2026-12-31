@@ -1567,6 +1567,34 @@ describe('OrdersRepository', () => {
       },
     )
 
+    // a counter sale undone at once: its items went back on the shelf
+    it('should give the stock of a done order back when asked to restock', async () => {
+      const { id, colaId } = await placeOpenOrder()
+      await updateOrder(id, { status: OrderStatus.DONE })
+
+      expect(await repository.remove(id, nowInSeconds(), staff.id, true)).toBe(
+        true,
+      )
+
+      expect(await repository.findOrder(id)).toBeNull()
+      expect(await catalog.findItemStock(colaId)).toBe(5)
+    })
+
+    // their stock went back when they got their status, so a restock would count it twice
+    it.each([OrderStatus.REJECTED, OrderStatus.CANCELED])(
+      'should leave the stock of an order that is %s when asked to restock',
+      async (status) => {
+        const { id, colaId } = await placeOpenOrder()
+        await updateOrder(id, { status })
+
+        expect(
+          await repository.remove(id, nowInSeconds(), staff.id, true),
+        ).toBe(true)
+
+        expect(await catalog.findItemStock(colaId)).toBe(3)
+      },
+    )
+
     it('should resolve false for an order that does not exist', async () => {
       expect(await repository.remove(999999, nowInSeconds(), staff.id)).toBe(
         false,

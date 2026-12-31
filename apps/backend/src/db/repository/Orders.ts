@@ -440,9 +440,15 @@ class OrdersRepository {
   // Deletes the order with its lines. An order that is still ordered or ready gives its stock back; a done one was
   // handed out, a rejected or canceled one gave its stock back when it got that status. A charge on the balance goes
   // back whatever the status, booked by the staff user, as the order it paid for is gone; a rejected or canceled order
-  // was refunded already. Locks the user's row, the order's and then the items, as a rejection does. False when there
+  // was refunded already. A counter sale the staff undoes at once restocks even as a done order (isRestocked): its items
+  // went back on the shelf. Locks the user's row, the order's and then the items, as a rejection does. False when there
   // is no such order.
-  async remove(id: number, now: Date, staffUserId: number): Promise<boolean> {
+  async remove(
+    id: number,
+    now: Date,
+    staffUserId: number,
+    isRestocked = false,
+  ): Promise<boolean> {
     return await this.db.transaction(
       async (transaction) => {
         const order = await this.lockOrderAndUser(transaction, id)
@@ -450,7 +456,10 @@ class OrdersRepository {
           return false
         }
 
-        if (OPEN_ORDER_STATUSES.includes(order.status)) {
+        const hasStock =
+          OPEN_ORDER_STATUSES.includes(order.status) ||
+          (isRestocked && order.status === OrderStatus.DONE)
+        if (hasStock) {
           await this.returnStock(
             transaction,
             await this.findStoredLines(transaction, id),

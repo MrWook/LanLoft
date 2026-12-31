@@ -173,16 +173,19 @@
             </VBtn>
           </template>
           <VSpacer />
+          <!-- An icon in a neutral colour at the far end, so a hurried tap meant for the red Reject doesn't open it;
+          the confirmation still names the order. -->
           <VBtn
             v-if="$orders.isAllowedToRemove.value"
-            color="error"
+            :icon="mdiDeleteOutline"
+            :aria-label="$t('form.delete')"
+            :title="$t('form.delete')"
             variant="text"
+            size="small"
             :disabled="isOrderBusy(order)"
             data-testid="admin-order-remove"
             @click="askRemove(order)"
-          >
-            {{ $t('form.delete') }}
-          </VBtn>
+          />
         </template>
       </LayoutWidget>
     </LayoutWidgetGrid>
@@ -240,7 +243,12 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiClipboardTextOutline, mdiLockOutline, mdiMagnify } from '@mdi/js'
+import {
+  mdiClipboardTextOutline,
+  mdiDeleteOutline,
+  mdiLockOutline,
+  mdiMagnify,
+} from '@mdi/js'
 import { refDebounced } from '@vueuse/core'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'

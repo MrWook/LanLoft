@@ -6,14 +6,27 @@
         :title="$t('menu.admin.restaurants')"
       />
     </VCol>
-    <VCol cols="12">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else cols="12">
+      <!-- the page only edits restaurants, so an empty one says where they come from -->
+      <VAlert
+        v-if="!restaurants.length"
+        type="info"
+        variant="tonal"
+        class="mb-4"
+        data-testid="restaurants-empty-hint"
+      >
+        {{ $t('pages.restaurants.admin.emptyHint') }}
+      </VAlert>
       <!-- no loading bar: the list reloads after every change, it would flash each time -->
       <DataTableCards
         :headers="headers"
-        :items="data"
+        :items="restaurants"
         item-value="id"
         :items-per-page="itemsPerPage"
-        :hide-default-footer="fitsOnFirstPage(data)"
+        :hide-default-footer="fitsOnFirstPage(restaurants)"
       >
         <template #[`item.phone`]="{ item }">
           {{ item.phone ?? '' }}
@@ -36,6 +49,7 @@
       v-model="isEditDialogOpen"
       :data="editData"
       @edit="refresh"
+      @changed="onChanged"
     />
     <DialogConfirm
       v-model="isConfirmDialogOpen"
@@ -52,13 +66,16 @@
 
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogRestaurant from '~/components/dialogs/pages/DialogRestaurant.vue'
 import useRestaurants from '~/composables/pages/general/useRestaurants'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 import type { DataTableHeader } from '~/types'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -72,13 +89,11 @@ useHead({
 const $restaurants = useRestaurants()
 const { data, refresh } = await useAsyncData(
   'restaurants-admin-list',
-  async () => await $restaurants.list(),
-  {
-    default() {
-      return []
-    },
-  },
+  async () => await $restaurants.listOrNull(),
 )
+// A failed reload, e.g. on a live update during a hiccup, keeps the table as it was instead of emptying it
+const restaurants = useLastLoaded<Restaurant[]>(data, [])
+const isLoadFailed = useLoadFailed(data)
 
 useLiveUpdates([LiveUpdateTopic.FOOD_RUNS], refresh)
 
@@ -105,6 +120,18 @@ const editData = ref<Restaurant | null>(null)
 const openEdit = (restaurant: Restaurant) => {
   editData.value = restaurant
   isEditDialogOpen.value = true
+}
+// An edit refused since the restaurant changed meanwhile: the open dialog gets it as reloaded, so the next save sends
+// its current update time. Only then, so a live update never lets a save overwrite a change unseen. The dialog keeps
+// its form: it fills it only when it opens.
+const onChanged = async () => {
+  await refresh()
+  const editing = editData.value
+  if (editing) {
+    editData.value =
+      restaurants.value.find((restaurant) => restaurant.id === editing.id) ??
+      editing
+  }
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =

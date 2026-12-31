@@ -8,6 +8,15 @@
   >
     <template #default>
       <VRow>
+        <VCol v-if="isChangedMeanwhile" cols="12">
+          <VAlert
+            type="warning"
+            variant="tonal"
+            data-testid="restaurant-changed"
+          >
+            {{ $t('pages.restaurants.admin.changedMeanwhile') }}
+          </VAlert>
+        </VCol>
         <VCol cols="12">
           <VTextField
             v-model="model.name"
@@ -67,6 +76,15 @@
           />
         </VCol>
         <VCol cols="12">
+          <!-- a restaurant without a dish is refused, the menu has no field to say so -->
+          <p
+            v-if="!model.menu.length"
+            class="text-error text-body-2 mb-2"
+            role="alert"
+            data-testid="restaurant-menu-empty"
+          >
+            {{ $t('pages.restaurants.admin.menuRequired') }}
+          </p>
           <VBtn
             :prepend-icon="mdiPlus"
             variant="text"
@@ -119,7 +137,7 @@ interface RestaurantForm {
 }
 
 const props = defineProps<Props>()
-const $emit = defineEmits(['update:modelValue', 'edit'])
+const $emit = defineEmits(['update:modelValue', 'edit', 'changed'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $restaurants = useRestaurants()
 
@@ -138,10 +156,15 @@ const createForm = (): RestaurantForm => ({
 
 const model = ref<RestaurantForm>(createForm())
 
+// Someone saved the restaurant while this form was open: the form keeps what was typed, and the next save, which
+// sends the update time of the restaurant the page reloaded, replaces their change
+const isChangedMeanwhile = ref(false)
+
 // Every opening starts from the saved restaurant, so edits the dialog was closed on are gone.
 watch(isDialogOpen, (isOpen) => {
   if (isOpen) {
     model.value = createForm()
+    isChangedMeanwhile.value = false
   }
 })
 
@@ -160,7 +183,8 @@ const removeItem = (index: number) => {
 }
 
 const onEdit = async () => {
-  if (!props.data) {
+  // the alert under the menu says why, the backend would refuse it as well
+  if (!props.data || !model.value.menu.length) {
     return
   }
   const phone = model.value.phone.trim()
@@ -184,11 +208,16 @@ const onEdit = async () => {
       return false
     },
   )
-  // A restaurant that changed meanwhile can't be saved from this form, so the dialog closes and the page reloads the
-  // list: the next opening starts from the restaurant as it is now.
-  if (isEdited || refusal.isChanged) {
+  if (isEdited) {
     $emit('edit')
     isDialogOpen.value = false
+    return
+  }
+  // A restaurant that changed meanwhile keeps the form open with what was typed: the page reloads the list and hands
+  // the dialog the restaurant as it is now, whose update time the next save sends.
+  if (refusal.isChanged) {
+    isChangedMeanwhile.value = true
+    $emit('changed')
   }
 }
 </script>

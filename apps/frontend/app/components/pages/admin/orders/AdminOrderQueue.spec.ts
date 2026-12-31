@@ -1194,6 +1194,16 @@ describe('AdminOrderQueue', () => {
       expect(screen.getAllByTestId('admin-order-remove')).toHaveLength(4)
     })
 
+    // a red delete with its text next to Reject was taken for the rejection
+    it('should offer the delete as a plain icon named for screen readers', async () => {
+      await renderQueue()
+
+      const remove = order(4).getByTestId('admin-order-remove')
+      expect(remove).toHaveAccessibleName('form.delete')
+      expect(remove).not.toHaveTextContent('form.delete')
+      expect(remove).not.toHaveClass('text-error')
+    })
+
     it('should ask before it deletes an order', async () => {
       await renderQueue()
 

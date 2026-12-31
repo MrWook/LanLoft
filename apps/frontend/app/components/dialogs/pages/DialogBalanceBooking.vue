@@ -8,6 +8,13 @@
     @save="onSave"
   >
     <template #default>
+      <p class="mb-4" data-testid="balance-booking-now">
+        {{
+          $t('pages.ordersAdmin.counter.balanceNow', {
+            balance: $n(balance / 100, 'currency'),
+          })
+        }}
+      </p>
       <div
         v-if="kind === 'topUp'"
         class="balance-booking__presets"
@@ -23,16 +30,44 @@
           {{ $n(cents / 100, 'currency') }}
         </VBtn>
       </div>
+      <!-- a payout no longer starts at the whole balance, so a slip of the save button hands out no more than typed -->
+      <div
+        v-else
+        class="balance-booking__presets"
+        data-testid="balance-booking-presets"
+      >
+        <VBtn
+          variant="tonal"
+          data-testid="balance-booking-payout-all"
+          :disabled="max < 1"
+          @click="amount = formatPriceInput(max)"
+        >
+          {{
+            $t('pages.ordersAdmin.counter.payoutAll', {
+              balance: $n(max / 100, 'currency'),
+            })
+          }}
+        </VBtn>
+      </div>
       <VTextField
         v-model="amount"
         name="amount"
-        type="number"
-        step="0.01"
-        min="0.01"
-        :max="max / 100"
+        inputmode="decimal"
+        suffix="€"
         :label="$t('pages.ordersAdmin.counter.amount')"
         :rules="[ruleAmount]"
       />
+      <p
+        v-if="balanceAfter !== null"
+        class="text-medium-emphasis"
+        data-testid="balance-booking-after"
+      >
+        {{
+          $t('pages.ordersAdmin.counter.balanceAfter', {
+            balance: $n(balanceAfter / 100, 'currency'),
+          })
+        }}
+      </p>
     </template>
   </DialogWrapper>
 </template>
@@ -41,7 +76,7 @@
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
+import { formatPriceInput, parseTypedPrice } from '~/utils/orderPrice'
 import { BALANCE_AMOUNT_MAX } from '@repo/shared/src/api/general/orders/orderTypes'
 
 // The counter takes cash in for the balance of an attendee (top-up) or hands it back (payout)
@@ -73,23 +108,29 @@ const max = computed(() =>
     : BALANCE_AMOUNT_MAX,
 )
 
-// A payout hands back up to the balance, by default all of it, or as much as one booking takes. The text of the
-// number field, in euros.
-const createAmount = () =>
-  props.kind === 'payout' ? formatPriceInput(max.value) : ''
-const amount = ref(createAmount())
+// A payout hands back up to the balance, or as much as one booking takes. The text of the field, in euros, starts
+// empty for both kinds: the whole balance is one tap on its button.
+const amount = ref('')
 
-// The form starts from the balance whenever the dialog opens, not from what was left in it when it closed
+// The form starts empty whenever the dialog opens, not from what was left in it when it closed
 watch(isDialogOpen, (isOpen) => {
   if (isOpen) {
-    amount.value = createAmount()
+    amount.value = ''
   }
 })
-// null for anything the rule refuses
+// null for anything the rule refuses; a text field, so a German keyboard's comma counts as the decimal separator
 const toCents = (value: string): number | null => {
-  const cents = parsePriceInput(value)
+  const cents = parseTypedPrice(value)
   return cents !== null && cents >= 1 && cents <= max.value ? cents : null
 }
+// What the balance will be once the booking went through, null while the amount is refused
+const balanceAfter = computed(() => {
+  const cents = toCents(amount.value)
+  if (cents === null) {
+    return null
+  }
+  return props.kind === 'payout' ? props.balance - cents : props.balance + cents
+})
 const ruleAmount = (value: string) => {
   if (value.trim() === '') {
     return $i18n.t('form.validation.required')

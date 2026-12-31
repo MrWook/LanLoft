@@ -422,5 +422,41 @@ describe('admin orders page', () => {
 
       expect(screen.getByTestId('items-stub-names')).toHaveTextContent('Cola')
     })
+
+    // an empty table would read as a shop with nothing in it
+    it('should show the failed load in place of the tab when the catalog never arrived', async () => {
+      useRoute().query.tab = 'items'
+      apiCatalog.mockResolvedValue(null)
+      await renderPage()
+
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+      expect(screen.queryByTestId('items-stub')).not.toBeInTheDocument()
+
+      apiCatalog.mockResolvedValue(catalog)
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(screen.getByTestId('items-stub-names')).toHaveTextContent('Cola')
+    })
+  })
+
+  describe('the counter', () => {
+    // a cart half put together and the scanned card survive a look at the queue
+    it('should stay mounted, hidden, while another tab shows', async () => {
+      useRoute().query.tab = 'counter'
+      await renderPage()
+
+      await userEvent.click(tabButton('queue'))
+
+      expect(screen.getByTestId('queue-stub')).toBeInTheDocument()
+      expect(screen.getByTestId('counter-stub')).toBeInTheDocument()
+      expect(screen.getByTestId('counter-stub')).not.toBeVisible()
+    })
+
+    it('should not mount the counter before its tab was opened', async () => {
+      await renderPage()
+
+      expect(screen.queryByTestId('counter-stub')).not.toBeInTheDocument()
+    })
   })
 })

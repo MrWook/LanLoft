@@ -35,9 +35,8 @@
           <VTextField
             v-model="model.price"
             name="price"
-            type="number"
-            step="0.01"
-            min="0"
+            inputmode="decimal"
+            suffix="€"
             :label="$t('pages.ordersAdmin.bundles.price')"
             :rules="[rulePrice]"
           />
@@ -138,7 +137,7 @@ import { mdiClose, mdiPlus } from '@mdi/js'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
+import { formatPriceInput, parseTypedPrice } from '~/utils/orderPrice'
 import type {
   AdminOrderBundle,
   AdminOrderItem,
@@ -168,7 +167,7 @@ interface ContentForm {
   quantity: string
 }
 
-// The price is the text of its number field
+// The price is the text of its field
 interface BundleForm {
   name: string
   description: string
@@ -250,8 +249,8 @@ const rulePrice = (value: string) => {
   if (value.trim() === '') {
     return $i18n.t('form.validation.required')
   }
-  const price = parsePriceInput(value)
-  return price !== null && price <= ORDER_PRICE_MAX
+  // a text field, so a German keyboard's comma counts as the decimal separator
+  return parseTypedPrice(value) !== null
     ? true
     : $i18n.t('pages.ordersAdmin.validation.priceInvalid', priceLimits)
 }
@@ -274,7 +273,7 @@ const ruleQuantity = (value: string) =>
 
 // null for a price or a row the rules refuse, and for a bundle without a row, which has no field to refuse it
 const toBody = (): OrderBundleBody | null => {
-  const price = parsePriceInput(model.value.price)
+  const price = parseTypedPrice(model.value.price)
   const contents: OrderBundleBody['contents'] = []
   for (const { itemId, quantity } of model.value.contents) {
     const parsed = parseQuantity(quantity)

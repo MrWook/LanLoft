@@ -671,14 +671,14 @@
       "entries": "Entries",
       "address": "Address of the launcher.ini",
       "copyAddress": "Copy the address",
-      "copyIni": "Copy the launcher.ini",
+      "copyIni": "Copy the saved launcher.ini",
       "add": "Add entry",
       "key": "Key",
       "value": "Value",
       "ownEntry": "Own entry",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "remove": "Remove entry",
+      "moveUp": "Move {key} up",
+      "moveDown": "Move {key} down",
+      "remove": "Remove {key}",
       "duplicateKey": "This key is already in the list.",
       "invalidKey": "Use lower-case letters, digits and underscores only.",
       "invalidValue": "A value must not contain braces or line breaks.",
@@ -691,8 +691,18 @@
         "primary_color": "Accent colour of the launcher",
         "motd": "Greeting shown in the launcher",
         "lan_server": "1 tells the launcher a LAN server runs",
-        "stats_url": "Where the old ETI client reports the games"
-      }
+        "stats_url": "Where the old ETI launcher reports the games"
+      },
+      "messages": {
+        "edit": {
+          "success": "Launcher settings saved. A launcher reads them at its next start."
+        }
+      },
+      "unsaved": "Unsaved changes",
+      "discard": "Discard changes",
+      "leaveConfirm": "You have unsaved changes. Leave the page anyway?",
+      "changedMeanwhile": "Another admin saved the launcher settings meanwhile. Your entries are kept; saving replaces their change.",
+      "newEntry": "new entry"
     },
     "livestream": {
       "header": "Livestream",
@@ -1244,7 +1254,7 @@
     },
     "ordersAdmin": {
       "tabs": {
-        "queue": "Orders",
+        "queue": "Queue",
         "counter": "Counter",
         "items": "Items",
         "bundles": "Bundles",
@@ -1284,8 +1294,20 @@
         "unlinkCard": "Unlink card",
         "unlinkConfirm": "Unlink {username}'s card?",
         "sale": "Sale",
-        "sellWith": "Paid with {method}",
-        "amount": "Amount (€)"
+        "sellWith": "Sell · {method} · {total}",
+        "amount": "Amount",
+        "replace": "Replace",
+        "replaceHint": "The old card stops paying as soon as the new one is linked.",
+        "cartEmpty": "Tap an item below to start the sale.",
+        "balanceNeedsCard": "Scan the customer's card to sell from their balance.",
+        "balanceAvailable": "Balance on the card: {balance}",
+        "balanceShort": "The balance of {balance} doesn't cover {total}.",
+        "sold": "Sale #{id}: {total}",
+        "undo": "Undo",
+        "balanceNow": "Balance now: {balance}",
+        "balanceAfter": "Afterwards: {balance}",
+        "payoutAll": "Whole balance ({balance})",
+        "accountsLoadFailed": "The attendees could not be loaded. A scanned card still finds its attendee."
       },
       "report": {
         "quantities": "Quantities",
@@ -1298,7 +1320,8 @@
         "payouts": "Paid out",
         "spent": "Spent",
         "outstanding": "Outstanding",
-        "debt": "Owed"
+        "debt": "Owed",
+        "handedOut": "Handed out"
       },
       "shoppingList": {
         "item": "Item",
@@ -1324,7 +1347,7 @@
         "unlimited": "Unlimited",
         "name": "Name",
         "description": "Description",
-        "price": "Price (€)",
+        "price": "Price",
         "stock": "Stock",
         "stockHint": "Empty = unlimited, 0 = sold out",
         "isActive": "On offer",
@@ -1333,14 +1356,15 @@
         "removeImage": "Remove image",
         "minStock": "Minimum stock",
         "minStockHint": "Empty = no alert. Below this, the staff gets a push.",
-        "short": "Short"
+        "short": "Short",
+        "soldOut": "Sold out"
       },
       "bundles": {
         "header": "Add bundle",
         "editHeader": "Edit bundle",
         "name": "Name",
         "description": "Description",
-        "price": "Price (€)",
+        "price": "Price",
         "isActive": "On offer",
         "isInactive": "Not on offer",
         "image": "Image",
@@ -1349,7 +1373,8 @@
         "item": "Item",
         "addContent": "Add item",
         "removeContent": "Remove item",
-        "quantity": "Quantity"
+        "quantity": "Quantity",
+        "soldOut": "Sold out"
       },
       "paymentMethods": {
         "header": "Add payment method",
@@ -1359,7 +1384,7 @@
         "isActive": "Active",
         "isInactive": "Inactive",
         "kinds": {
-          "manual": "Cash or similar, collected at pickup",
+          "manual": "Cash or whatever the counter takes",
           "balance": "Balance, charged when ordering"
         }
       },
@@ -1387,6 +1412,9 @@
         },
         "delete": {
           "success": "Deleted."
+        },
+        "undoSale": {
+          "success": "Sale undone, the stock and any balance charge went back."
         }
       }
     },
@@ -2231,7 +2259,10 @@
         "dishCount": "Dishes",
         "updatedAt": "Last saved",
         "actions": "Actions",
-        "removeText": "Remove {name}? Food runs started from it keep their dishes and lose the link."
+        "removeText": "Remove {name}? Food runs started from it keep their dishes and lose the link.",
+        "emptyHint": "Restaurants are saved from a food run with \"Save as restaurant\".",
+        "changedMeanwhile": "Someone changed this restaurant meanwhile. Your entries are kept; saving replaces their change.",
+        "menuRequired": "A restaurant needs at least one dish."
       },
       "messages": {
         "save": {
@@ -2422,7 +2453,7 @@
       "sponsorOrderMismatch": "The order must list every sponsor exactly once.",
       "launcherSettingDuplicateKey": "A key of the launcher settings can be used only once.",
       "launcherSettingBaseKeyMissing": "The launcher settings must keep every base key.",
-      "launcherSettingsChanged": "The launcher settings were changed meanwhile. The page shows the current state, apply your changes again.",
+      "launcherSettingsChanged": "The launcher settings were changed meanwhile.",
       "orderBalanceInsufficient": "Your balance isn't enough.",
       "orderCardInvalid": "This card id is invalid.",
       "orderCardTaken": "This card belongs to someone else.",

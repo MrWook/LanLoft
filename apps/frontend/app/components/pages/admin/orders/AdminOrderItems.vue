@@ -55,18 +55,14 @@
       </template>
       <template #[`item.isActive`]="{ item }">
         <VChip
-          :color="item.isActive ? 'success' : undefined"
-          :prepend-icon="item.isActive ? mdiCheckCircleOutline : undefined"
+          :color="statusColor(statusOf(item))"
+          :prepend-icon="
+            statusOf(item) === 'active' ? mdiCheckCircleOutline : undefined
+          "
           size="small"
           data-testid="item-status"
         >
-          {{
-            $t(
-              item.isActive
-                ? 'pages.ordersAdmin.items.isActive'
-                : 'pages.ordersAdmin.items.isInactive',
-            )
-          }}
+          {{ $t(statusText[statusOf(item)]) }}
         </VChip>
       </template>
       <template #[`item.actions`]="{ item }">
@@ -102,6 +98,11 @@ import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
+import {
+  type CatalogStatus,
+  itemStatus,
+  catalogStatusColor as statusColor,
+} from '~/utils/catalogStatus'
 import type {
   AdminOrderCatalogPayload,
   AdminOrderItem,
@@ -118,6 +119,13 @@ const $emit = defineEmits<{ changed: [] }>()
 const $i18n = useI18n()
 const $config = useRuntimeConfig()
 const $catalog = useOrderCatalogAdmin()
+
+const statusOf = itemStatus
+const statusText: Record<CatalogStatus, string> = {
+  active: 'pages.ordersAdmin.items.isActive',
+  soldOut: 'pages.ordersAdmin.items.soldOut',
+  inactive: 'pages.ordersAdmin.items.isInactive',
+}
 
 const headers = computed<DataTableHeader[]>(() => [
   { title: '', key: 'imagePath', sortable: false, width: 72 },

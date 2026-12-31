@@ -10,14 +10,16 @@ ready. Your counter team sees every order in a queue and can also sell directly.
 All of this is under **Organisation → Orders**.
 
 1. **Payment methods:** add at least one. There are two kinds:
-   - **Cash or similar, collected at pickup:** attendees pay when they pick up.
+   - **Cash or whatever the counter takes:** attendees pay when they pick up.
    - **Balance, charged when ordering:** attendees pay from a prepaid balance (see below).
-2. **Items:** add what you sell, with **Name**, **Price (€)**, an **Image** and the **Stock**. An empty stock means
-   unlimited, 0 means sold out. Switch off **On offer** to hide an item.
+2. **Items:** add what you sell, with **Name**, **Price** (in euros, `2,50` or `2.50`), an **Image** and the **Stock**.
+   An empty stock means unlimited, 0 means sold out. Switch off **On offer** to hide an item. The table marks an item
+   on offer without stock as **Sold out**.
    Choose **Tags** for what an item is or holds: **Diet** (vegetarian, vegan), **Contains** (caffeine, alcohol) and
    the **Allergens**. The shop shows them on the offer. Tag every item: an untagged item counts as free of every
    allergen and content in the shop filter.
-3. **Bundles** (optional): combine items into one offer, e.g. "Pizza + drink".
+3. **Bundles** (optional): combine items into one offer, e.g. "Pizza + drink". A bundle shows as **Sold out** once
+   one of its items has less stock than the bundle needs.
 
 ::: tip Minimum stock
 Give an item a **Minimum stock**. When it drops below it, the `orders` group gets a notification and the item shows up
@@ -49,11 +51,11 @@ carries an allergen, caffeine or alcohol as soon as one item does.
 
 ## At the counter
 
-The **Orders** tab is the queue.
+The **Queue** tab holds the orders.
 
 1. Prepare an order and click **Ready for pickup**. The attendee gets a notification.
 2. When they pick it up, click **Handed out**. Cash orders are marked paid here.
-3. **Reject** an order you can't serve.
+3. **Reject** an order you can't serve. The bin next to it deletes an order for good, e.g. a test order.
 
 **Lock open orders** stops attendees from cancelling, e.g. once you start preparing a batch. Search the queue by number,
 name or note.
@@ -68,9 +70,15 @@ card or wristband, read with a USB reader at the counter. A reader that types th
 In the **Counter** tab:
 
 - **Tap a card or enter its id**. A new card gets **Link**ed to an attendee.
-- **Top up** adds money the attendee hands you, **Pay out** gives it back.
-- **Sale** sells over the counter, paid by card or **Paid with** cash.
-- **Replace card** and **Unlink card** handle a lost card.
+- **Top up** adds money the attendee hands you, **Pay out** gives it back. Both show the balance now and afterwards;
+  a pay out starts empty, and the button with the whole balance fills it in.
+- **Sale** sells over the counter: tap the items, then **Sell** with the payment method and the total on the button.
+  For a balance method it says whether a card is scanned and whether its balance covers the sale.
+- **Undo** in the message after a sale takes it back, e.g. a wrong item or the wrong customer: the stock and any
+  balance charge go back. It needs the permission to delete orders.
+- **Replace card** and **Unlink card** handle a lost card. The old card stops paying as soon as the new one is linked.
+
+The counter tab stays as it was while you look at the queue, so a sale you started is still there when you come back.
 
 ![The counter](../../e2e/visual/__screenshots__/darwin/pages/admin-orders-counter.png)
 

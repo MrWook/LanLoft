@@ -36,5 +36,7 @@ cash.
 ## Restaurants
 
 **Save as restaurant** keeps the menu of a run for next time. **Save back** updates a saved restaurant with the dishes
-of this run. The `orders` group edits and removes them under **Organisation → Restaurants**. Restaurants survive the
-[archive](./after-the-party).
+of this run. The `orders` group edits and removes them under **Organisation → Restaurants**, which only lists the
+saved ones: a new restaurant always starts from a run. A restaurant keeps at least one dish. When someone else saved
+the restaurant while you edit it, the dialog says so and keeps your entries; saving again replaces their change.
+Restaurants survive the [archive](./after-the-party).

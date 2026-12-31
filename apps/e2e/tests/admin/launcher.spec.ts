@@ -50,7 +50,7 @@ const rowOf = async (page: Page, key: string): Promise<Locator> => {
 const save = async (page: Page) => {
   await page.getByRole('button', { name: de.form.save }).click()
   await expect(page.getByTestId('toast')).toContainText(
-    de.server.API_PUT_SUCCEED,
+    de.pages.launcher.messages.edit.success,
   )
 }
 

@@ -671,14 +671,14 @@
       "entries": "Einträge",
       "address": "Adresse der launcher.ini",
       "copyAddress": "Adresse kopieren",
-      "copyIni": "launcher.ini kopieren",
+      "copyIni": "Gespeicherte launcher.ini kopieren",
       "add": "Eintrag hinzufügen",
       "key": "Schlüssel",
       "value": "Wert",
       "ownEntry": "Eigener Eintrag",
-      "moveUp": "Nach oben",
-      "moveDown": "Nach unten",
-      "remove": "Eintrag entfernen",
+      "moveUp": "{key} nach oben",
+      "moveDown": "{key} nach unten",
+      "remove": "{key} entfernen",
       "duplicateKey": "Dieser Schlüssel steht schon in der Liste.",
       "invalidKey": "Nur Kleinbuchstaben, Ziffern und Unterstriche verwenden.",
       "invalidValue": "Ein Wert darf keine Klammern oder Zeilenumbrüche enthalten.",
@@ -691,8 +691,18 @@
         "primary_color": "Akzentfarbe des Launchers",
         "motd": "Begrüßung im Launcher",
         "lan_server": "1 sagt dem Launcher, dass ein LAN-Server läuft",
-        "stats_url": "Wohin der alte ETI-Client die Spiele meldet"
-      }
+        "stats_url": "Wohin der alte ETI-Launcher die Spiele meldet"
+      },
+      "messages": {
+        "edit": {
+          "success": "Launcher-Einstellungen gespeichert. Ein Launcher liest sie beim nächsten Start."
+        }
+      },
+      "unsaved": "Ungespeicherte Änderungen",
+      "discard": "Änderungen verwerfen",
+      "leaveConfirm": "Du hast ungespeicherte Änderungen. Seite trotzdem verlassen?",
+      "changedMeanwhile": "Ein anderer Admin hat die Launcher-Einstellungen inzwischen gespeichert. Deine Eingaben bleiben erhalten; Speichern ersetzt die andere Änderung.",
+      "newEntry": "neuer Eintrag"
     },
     "livestream": {
       "header": "Livestream",
@@ -1176,7 +1186,7 @@
     },
     "ordersAdmin": {
       "tabs": {
-        "queue": "Bestellungen",
+        "queue": "Warteschlange",
         "counter": "Kasse",
         "items": "Artikel",
         "bundles": "Pakete",
@@ -1216,21 +1226,34 @@
         "unlinkCard": "Karte entfernen",
         "unlinkConfirm": "Karte von {username} entfernen?",
         "sale": "Verkauf",
-        "sellWith": "Bezahlt mit {method}",
-        "amount": "Betrag (€)"
+        "sellWith": "Verkaufen · {method} · {total}",
+        "amount": "Betrag",
+        "replace": "Ersetzen",
+        "replaceHint": "Die alte Karte bezahlt nicht mehr, sobald die neue zugeordnet ist.",
+        "cartEmpty": "Tippe unten auf einen Artikel, um den Verkauf zu beginnen.",
+        "balanceNeedsCard": "Karte des Kunden auflegen, um vom Guthaben zu verkaufen.",
+        "balanceAvailable": "Guthaben auf der Karte: {balance}",
+        "balanceShort": "Das Guthaben von {balance} reicht nicht für {total}.",
+        "sold": "Verkauf #{id}: {total}",
+        "undo": "Rückgängig",
+        "balanceNow": "Guthaben jetzt: {balance}",
+        "balanceAfter": "Danach: {balance}",
+        "payoutAll": "Ganzes Guthaben ({balance})",
+        "accountsLoadFailed": "Die Teilnehmer konnten nicht geladen werden. Eine aufgelegte Karte findet ihren Teilnehmer trotzdem."
       },
       "report": {
         "quantities": "Mengen",
         "revenue": "Umsatz",
         "orders": "Bestellungen",
         "total": "Summe",
-        "unpaid": "Davon offen",
+        "unpaid": "Davon unbezahlt",
         "balance": "Guthaben",
         "topUps": "Aufgeladen",
         "payouts": "Ausgezahlt",
-        "spent": "Ausgegeben",
-        "outstanding": "Offen",
-        "debt": "Geschuldet"
+        "spent": "Verbraucht",
+        "outstanding": "Restguthaben",
+        "debt": "Geschuldet",
+        "handedOut": "Ausgegeben"
       },
       "shoppingList": {
         "item": "Artikel",
@@ -1256,7 +1279,7 @@
         "unlimited": "Unbegrenzt",
         "name": "Name",
         "description": "Beschreibung",
-        "price": "Preis (€)",
+        "price": "Preis",
         "stock": "Bestand",
         "stockHint": "Leer = unbegrenzt, 0 = ausverkauft",
         "isActive": "Im Angebot",
@@ -1265,14 +1288,15 @@
         "removeImage": "Bild entfernen",
         "minStock": "Mindestbestand",
         "minStockHint": "Leer = keine Warnung. Darunter bekommt das Team eine Push-Nachricht.",
-        "short": "Knapp"
+        "short": "Knapp",
+        "soldOut": "Ausverkauft"
       },
       "bundles": {
         "header": "Paket hinzufügen",
         "editHeader": "Paket bearbeiten",
         "name": "Name",
         "description": "Beschreibung",
-        "price": "Preis (€)",
+        "price": "Preis",
         "isActive": "Im Angebot",
         "isInactive": "Nicht im Angebot",
         "image": "Bild",
@@ -1281,7 +1305,8 @@
         "item": "Artikel",
         "addContent": "Artikel hinzufügen",
         "removeContent": "Artikel entfernen",
-        "quantity": "Anzahl"
+        "quantity": "Anzahl",
+        "soldOut": "Ausverkauft"
       },
       "paymentMethods": {
         "header": "Zahlungsart hinzufügen",
@@ -1291,7 +1316,7 @@
         "isActive": "Aktiv",
         "isInactive": "Inaktiv",
         "kinds": {
-          "manual": "Bar o. ä., wird bei Abholung kassiert",
+          "manual": "Bar oder was die Kasse sonst annimmt",
           "balance": "Guthaben, wird beim Bestellen abgebucht"
         }
       },
@@ -1319,6 +1344,9 @@
         },
         "delete": {
           "success": "Gelöscht."
+        },
+        "undoSale": {
+          "success": "Verkauf rückgängig gemacht, Bestand und Guthaben sind zurückgebucht."
         }
       }
     },
@@ -2231,7 +2259,10 @@
         "dishCount": "Gerichte",
         "updatedAt": "Zuletzt gespeichert",
         "actions": "Aktionen",
-        "removeText": "{name} entfernen? Sammelbestellungen, die damit gestartet wurden, behalten ihre Gerichte und verlieren die Verknüpfung."
+        "removeText": "{name} entfernen? Sammelbestellungen, die damit gestartet wurden, behalten ihre Gerichte und verlieren die Verknüpfung.",
+        "emptyHint": "Restaurants werden aus einer Sammelbestellung mit „Als Restaurant speichern“ gespeichert.",
+        "changedMeanwhile": "Jemand hat dieses Restaurant inzwischen geändert. Deine Eingaben bleiben erhalten; Speichern ersetzt die andere Änderung.",
+        "menuRequired": "Ein Restaurant braucht mindestens ein Gericht."
       },
       "messages": {
         "save": {
@@ -2422,7 +2453,7 @@
       "sponsorOrderMismatch": "Die Reihenfolge muss jeden Sponsor genau einmal nennen.",
       "launcherSettingDuplicateKey": "Ein Schlüssel der Launcher-Einstellungen darf nur einmal vorkommen.",
       "launcherSettingBaseKeyMissing": "Die Launcher-Einstellungen müssen jeden Basisschlüssel behalten.",
-      "launcherSettingsChanged": "Die Launcher-Einstellungen wurden inzwischen geändert. Die Seite zeigt den aktuellen Stand, übernimm deine Änderungen erneut.",
+      "launcherSettingsChanged": "Die Launcher-Einstellungen wurden inzwischen geändert.",
       "orderBalanceInsufficient": "Dein Guthaben reicht nicht.",
       "orderCardInvalid": "Diese Karten-ID ist ungültig.",
       "orderCardTaken": "Die Karte gehört schon jemand anderem.",

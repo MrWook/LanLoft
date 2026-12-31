@@ -11,9 +11,12 @@ export default function useRestaurants() {
   const messages = 'pages.restaurants.messages'
   const $permissions = usePermissions()
 
+  // null on a failed load, so the admin page tells it from no restaurants and keeps the last list it showed
+  const listOrNull = async () =>
+    await useApiCall<Restaurant[]>(`${foodRunsPath}/restaurants`, {})
+
   // A failed load answers an empty list, so the picker of the run dialog simply stays away.
-  const list = async () =>
-    (await useApiCall<Restaurant[]>(`${foodRunsPath}/restaurants`, {})) ?? []
+  const list = async () => (await listOrNull()) ?? []
 
   // The error handler lets the save dialog show a taken name under its field.
   const saveFromRun = async (
@@ -73,6 +76,7 @@ export default function useRestaurants() {
 
   return {
     list,
+    listOrNull,
     saveFromRun,
     saveBack,
     edit,

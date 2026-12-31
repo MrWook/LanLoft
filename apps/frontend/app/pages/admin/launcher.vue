@@ -3,16 +3,41 @@
     <VCol cols="12">
       <LayoutWidgetPageHeader name="launcher" />
     </VCol>
-    <VCol cols="12">
+    <!-- An empty form after a failed load would save an empty list over the stored one, so it is not shown at all. -->
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else cols="12">
       <LayoutWidgetForm
         :title="$t('pages.launcher.entries')"
-        :btn-secondary-show="false"
+        :btn-secondary-show="isAllowedToEdit && isDirty"
+        :btn-secondary-text="$t('pages.launcher.discard')"
         :btn-primary-show="isAllowedToEdit"
         :enable-content-actions="true"
         :is-loading="isLoading"
         @primary="save"
+        @secondary="discard"
       >
         <VRow>
+          <VCol v-if="isChangedMeanwhile" cols="12">
+            <VAlert
+              type="warning"
+              variant="tonal"
+              data-testid="launcher-changed"
+            >
+              {{ $t('pages.launcher.changedMeanwhile') }}
+            </VAlert>
+          </VCol>
+          <VCol v-if="isAllowedToEdit && isDirty" cols="12">
+            <VChip
+              color="warning"
+              variant="tonal"
+              size="small"
+              data-testid="launcher-unsaved"
+            >
+              {{ $t('pages.launcher.unsaved') }}
+            </VChip>
+          </VCol>
           <VCol cols="12">
             <VTextField
               :model-value="address"
@@ -45,8 +70,7 @@
                 v-model="row.key"
                 class="launcher-field"
                 :label="$t('pages.launcher.key')"
-                :readonly="!row.isNew"
-                :disabled="!isAllowedToEdit || isBaseRow(row)"
+                :readonly="!row.isNew || !isAllowedToEdit"
                 :rules="[keyRule]"
                 :maxlength="LAUNCHER_KEY_MAX_LENGTH"
                 :hint="describe(row.key)"
@@ -56,14 +80,16 @@
                 v-model="row.value"
                 class="launcher-field"
                 :label="$t('pages.launcher.value')"
-                :disabled="!isAllowedToEdit"
+                :readonly="!isAllowedToEdit"
                 :rules="[valueRule]"
                 :maxlength="LAUNCHER_VALUE_MAX_LENGTH"
               />
               <div v-if="isAllowedToEdit" class="launcher-actions">
                 <VBtn
                   :icon="mdiArrowUp"
-                  :aria-label="$t('pages.launcher.moveUp')"
+                  :aria-label="
+                    $t('pages.launcher.moveUp', { key: nameOf(row) })
+                  "
                   :disabled="index === 0"
                   data-testid="launcher-move-up"
                   density="compact"
@@ -72,7 +98,9 @@
                 />
                 <VBtn
                   :icon="mdiArrowDown"
-                  :aria-label="$t('pages.launcher.moveDown')"
+                  :aria-label="
+                    $t('pages.launcher.moveDown', { key: nameOf(row) })
+                  "
                   :disabled="index === rows.length - 1"
                   data-testid="launcher-move-down"
                   density="compact"
@@ -83,7 +111,9 @@
                 <VBtn
                   v-if="!isBaseRow(row)"
                   :icon="mdiDelete"
-                  :aria-label="$t('pages.launcher.remove')"
+                  :aria-label="
+                    $t('pages.launcher.remove', { key: nameOf(row) })
+                  "
                   data-testid="launcher-remove"
                   density="compact"
                   variant="plain"
@@ -138,12 +168,14 @@ import {
 } from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { formatLauncherIni } from '@repo/shared/src/api/admin/launcherSettings/launcherIni'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import useLauncherSettings from '~/composables/pages/admin/useLauncherSettings'
 import usePermissions from '~/composables/usePermissions'
 import useCopy from '~/composables/utils/useCopy'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 interface Row {
@@ -175,6 +207,7 @@ const { data: loaded, refresh } = await useAsyncData(
 // A failed reload keeps the list shown, so a hiccup of the network does not empty the form.
 // The copy of the launcher.ini reads it too, so it holds what the file serves and no unsaved change.
 const stored = useLastLoaded(loaded, [])
+const isLoadFailed = useLoadFailed(loaded)
 
 let nextId = 0
 const toRows = (list: readonly LauncherSetting[]): Row[] =>
@@ -204,6 +237,25 @@ watch(stored, (next, previous) => {
   }
 })
 
+// Set when a save was refused because another admin saved first, until the form is saved or discarded.
+const isChangedMeanwhile = ref(false)
+
+const discard = () => {
+  rows.value = toRows(stored.value)
+  isChangedMeanwhile.value = false
+}
+
+onBeforeRouteLeave(
+  () =>
+    !isDirty.value || window.confirm($i18n.t('pages.launcher.leaveConfirm')),
+)
+// A reload or a closed tab skips the router, so the browser asks with its own text.
+useEventListener('beforeunload', (event: BeforeUnloadEvent) => {
+  if (isDirty.value) {
+    event.preventDefault()
+  }
+})
+
 // A refresh while the form has an unsaved change would only be dropped, and the save is refused if the list changed.
 useLiveUpdates(LiveUpdateTopic.LAUNCHER_SETTINGS, async () => {
   if (!isDirty.value) {
@@ -220,6 +272,10 @@ onMounted(() => {
 // The launcher needs the base keys, so a loaded one can be neither renamed nor deleted.
 const isBaseRow = (row: Row) =>
   !row.isNew && LAUNCHER_BASE_KEYS.includes(row.key)
+
+// The buttons of every row would otherwise read the same to a screen reader.
+const nameOf = (row: Row) =>
+  row.key.trim() || $i18n.t('pages.launcher.newEntry')
 
 const describe = (key: string) => {
   const path = `pages.launcher.keys.${key}`
@@ -269,18 +325,19 @@ const save = async () => {
       stored.value,
       (code) => {
         refusal.isChanged = code === 'launcherSettingsChanged'
-        // The toast still says why the save was refused.
-        return false
+        // The alert above the rows says why the save was refused, so a toast would only repeat it.
+        return refusal.isChanged
       },
     )
     if (refusal.isChanged) {
-      // Another save came first: the form takes the current list, and the changes are applied again on it.
+      // Another save came first: the form keeps what the admin typed and the next save is sent against the current
+      // list, so it replaces the other change only after the alert said so. The watch on the stored list leaves the
+      // edited rows alone.
       await refresh()
-      if (loaded.value) {
-        rows.value = toRows(loaded.value)
-      }
+      isChangedMeanwhile.value = true
     }
     if (response) {
+      isChangedMeanwhile.value = false
       // The rows come from the answer, as a failed refresh keeps the old list and would revert the form.
       rows.value = toRows(response)
       await refresh()

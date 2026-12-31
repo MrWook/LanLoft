@@ -177,6 +177,21 @@ describe('AdminOrderBundles', () => {
       )
     })
 
+    // two colas a menu, so one cola left can't fill it
+    it('should show a bundle on offer as sold out when an item runs short of its quantity', () => {
+      renderTable({
+        ...createCatalog([menu, { ...snack, isActive: true }]),
+        items: [{ ...createItem(1, 'Cola'), stock: 1 }, createItem(2, 'Pizza')],
+      })
+
+      expect(
+        within(getRow('Menü')).getByTestId('bundle-status'),
+      ).toHaveTextContent('pages.ordersAdmin.bundles.soldOut')
+      expect(
+        within(getRow('Snack')).getByTestId('bundle-status'),
+      ).toHaveTextContent('pages.ordersAdmin.bundles.isActive')
+    })
+
     it('should show no pagination below the few bundles of a LAN party', () => {
       renderTable()
 

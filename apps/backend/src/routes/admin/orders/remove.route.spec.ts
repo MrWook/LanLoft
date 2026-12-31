@@ -37,7 +37,33 @@ describe('DELETE /admin/orders/:id', () => {
       4,
       expect.any(Date),
       ATTENDEE.userId,
+      false,
     )
+  })
+
+  it('should give the stock back for an undone counter sale', async () => {
+    const removeMock = vi
+      .spyOn(OrdersRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+
+    const response = await remove('/tournaments/4?restock=true')
+
+    expect(response.statusCode).toBe(200)
+    expect(removeMock).toHaveBeenCalledExactlyOnceWith(
+      4,
+      expect.any(Date),
+      ATTENDEE.userId,
+      true,
+    )
+  })
+
+  it('should reject a restock that is no boolean', async () => {
+    const removeMock = vi.spyOn(OrdersRepository.prototype, 'remove')
+
+    const response = await remove('/tournaments/4?restock=maybe')
+
+    expect(response.statusCode).toBe(400)
+    expect(removeMock).not.toHaveBeenCalled()
   })
 
   it('should answer 404 for an unknown order', async () => {

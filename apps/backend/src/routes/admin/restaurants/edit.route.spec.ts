@@ -124,6 +124,15 @@ describe('PUT /admin/restaurants/:id', () => {
     expect(replaceMock).not.toHaveBeenCalled()
   })
 
+  it('should refuse an empty menu', async () => {
+    const replaceMock = vi.spyOn(RestaurantRepository.prototype, 'replace')
+
+    const response = await edit({ ...body, menu: [] })
+
+    expect(response.statusCode).toBe(400)
+    expect(replaceMock).not.toHaveBeenCalled()
+  })
+
   it('should refuse a host who may only save restaurants', async () => {
     const replaceMock = vi.spyOn(RestaurantRepository.prototype, 'replace')
 

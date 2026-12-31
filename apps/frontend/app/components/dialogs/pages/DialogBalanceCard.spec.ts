@@ -36,7 +36,11 @@ const getUser = () => screen.getByRole('combobox', { name: `${counter}.user` })
 const shownUser = () =>
   getUser().closest('.v-field')?.querySelector('.v-autocomplete__selection')
     ?.textContent
-const getSubmit = () => screen.getByRole('button', { name: `${counter}.link` })
+// the button says replace for a user who has a card already
+const getSubmit = () =>
+  screen.getByRole('button', {
+    name: /^pages\.ordersAdmin\.counter\.(link|replace)$/,
+  })
 const pickUser = async (username: string) => {
   await userEvent.click(getUser())
   await userEvent.click(await screen.findByRole('option', { name: username }))
@@ -124,6 +128,29 @@ describe('DialogBalanceCard', () => {
       ).toBeInTheDocument()
       expect(shownUser()).toBe('anna')
       expect(getUid()).toHaveValue('')
+    })
+
+    // the old card would otherwise be thought to still pay
+    it('should say the old card stops working once replaced', async () => {
+      renderDialog({ userId: 5 })
+
+      expect(
+        await screen.findByRole('button', { name: `${counter}.replace` }),
+      ).toBeInTheDocument()
+      expect(screen.getByTestId('balance-card-replace-hint')).toHaveTextContent(
+        `${counter}.replaceHint`,
+      )
+    })
+
+    it('should not warn of a replaced card for a user without one', async () => {
+      renderDialog({ userId: 6 })
+
+      expect(
+        await screen.findByRole('button', { name: `${counter}.link` }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('balance-card-replace-hint'),
+      ).not.toBeInTheDocument()
     })
 
     it('should be titled to link a card for a user without one', async () => {

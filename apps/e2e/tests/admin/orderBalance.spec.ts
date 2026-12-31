@@ -300,9 +300,8 @@ test('the counter sells to a scanned card from its balance, the attendee sees th
   await offerCard(page, otherItemName).getByTestId('order-offer-add').click()
   await expect(sale.getByTestId('order-cart-row')).toHaveCount(2)
   await sale.getByTestId(`counter-sell-${paymentMethodId}`).click()
-  await expect(page.getByTestId('toast')).toContainText(
-    adminLabels.messages.save.success,
-  )
+  // a sale confirms itself in the snackbar that offers to undo it, not in a toast
+  await expect(page.getByTestId('counter-sale-sold')).toContainText(euros(400))
   await expect(sale.getByTestId('order-cart')).toHaveCount(0)
   await expect(amountOf(page, 'counter-account')).toHaveText(euros(1600))
 

@@ -39,18 +39,14 @@
       </template>
       <template #[`item.isActive`]="{ item }">
         <VChip
-          :color="item.isActive ? 'success' : undefined"
-          :prepend-icon="item.isActive ? mdiCheckCircleOutline : undefined"
+          :color="statusColor(statusOf(item))"
+          :prepend-icon="
+            statusOf(item) === 'active' ? mdiCheckCircleOutline : undefined
+          "
           size="small"
           data-testid="bundle-status"
         >
-          {{
-            $t(
-              item.isActive
-                ? 'pages.ordersAdmin.bundles.isActive'
-                : 'pages.ordersAdmin.bundles.isInactive',
-            )
-          }}
+          {{ $t(statusText[statusOf(item)]) }}
         </VChip>
       </template>
       <template #[`item.actions`]="{ item }">
@@ -87,6 +83,11 @@ import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
+import {
+  type CatalogStatus,
+  bundleStatus,
+  catalogStatusColor as statusColor,
+} from '~/utils/catalogStatus'
 import type {
   AdminOrderBundle,
   AdminOrderCatalogPayload,
@@ -96,13 +97,21 @@ interface Props {
   catalog: AdminOrderCatalogPayload
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 // the parent loads the catalog again
 const $emit = defineEmits<{ changed: [] }>()
 
 const $i18n = useI18n()
 const $config = useRuntimeConfig()
 const $catalog = useOrderCatalogAdmin()
+
+const statusOf = (bundle: AdminOrderBundle) =>
+  bundleStatus(bundle, props.catalog.items)
+const statusText: Record<CatalogStatus, string> = {
+  active: 'pages.ordersAdmin.bundles.isActive',
+  soldOut: 'pages.ordersAdmin.bundles.soldOut',
+  inactive: 'pages.ordersAdmin.bundles.isInactive',
+}
 
 const headers = computed<DataTableHeader[]>(() => [
   { title: '', key: 'imagePath', sortable: false, width: 72 },

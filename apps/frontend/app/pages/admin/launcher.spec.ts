@@ -53,6 +53,7 @@ const save = async () => {
 
 describe('launcher settings page', () => {
   beforeEach(() => {
+    vi.mocked(onBeforeRouteLeave).mockClear()
     apiList.mockReset().mockResolvedValue(settings)
     apiEdit.mockReset().mockResolvedValue(settings)
     vi.mocked(useLauncherSettings).mockReturnValue({ apiList, apiEdit })
@@ -84,12 +85,69 @@ describe('launcher settings page', () => {
     expect(rowOf('my_key').getByTestId('launcher-remove')).toBeVisible()
   })
 
-  it('disables the key field of a base key only', async () => {
+  it('shows a loaded key read-only rather than disabled, so a phone still shows it clearly', async () => {
     await renderPage()
 
-    expect(rowOf('lan_title').getByDisplayValue('lan_title')).toBeDisabled()
-    expect(rowOf('lan_title').getByDisplayValue('My LAN')).toBeEnabled()
-    expect(rowOf('my_key').getByDisplayValue('my_key')).toBeEnabled()
+    const key = rowOf('lan_title').getByDisplayValue('lan_title')
+    expect(key).toBeEnabled()
+    expect(key).toHaveAttribute('readonly')
+    expect(rowOf('lan_title').getByDisplayValue('My LAN')).not.toHaveAttribute(
+      'readonly',
+    )
+  })
+
+  it('names the key in the buttons of a row', async () => {
+    await renderAsyncComponent(LauncherPage, {
+      global: {
+        mocks: {
+          $t: (key: string, params?: { key?: string }) =>
+            params?.key === undefined ? key : `${key} ${params.key}`,
+        },
+      },
+    })
+
+    expect(
+      rowOf('my_key').getByRole('button', {
+        name: 'pages.launcher.remove my_key',
+      }),
+    ).toBeVisible()
+    await userEvent.click(screen.getByTestId('launcher-add'))
+    expect(
+      within(rows()[3]).getByRole('button', {
+        name: 'pages.launcher.moveUp pages.launcher.newEntry',
+      }),
+    ).toBeVisible()
+  })
+
+  it('shows a failed load instead of an empty form that could be saved', async () => {
+    apiList.mockResolvedValue(null)
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'form.save' })).toBeNull()
+
+    apiList.mockResolvedValue(settings)
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.getByDisplayValue('Hello')).toBeVisible()
+  })
+
+  it('marks an unsaved change and discards it', async () => {
+    await renderPage()
+    expect(screen.queryByTestId('launcher-unsaved')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'pages.launcher.discard' }),
+    ).toBeNull()
+
+    await userEvent.type(within(rows()[1]).getAllByRole('textbox')[1], ' mine')
+    expect(screen.getByTestId('launcher-unsaved')).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.launcher.discard' }),
+    )
+
+    expect(screen.getByDisplayValue('Hello')).toBeVisible()
+    expect(screen.queryByTestId('launcher-unsaved')).toBeNull()
   })
 
   it('copies the launcher.ini for a viewer without the edit permission', async () => {
@@ -278,10 +336,11 @@ describe('launcher settings page', () => {
     )
   })
 
-  it('reloads and shows the current list when the save is refused as changed', async () => {
+  it('keeps the typed rows when the save is refused as changed and saves them against the current list', async () => {
     const current = [...settings, { key: 'foo', value: 'by another admin' }]
-    apiEdit.mockImplementation(async (_list, _loaded, onError) => {
-      onError?.('launcherSettingsChanged')
+    const refusal = { isHandled: false }
+    apiEdit.mockImplementationOnce(async (_list, _loaded, onError) => {
+      refusal.isHandled = onError?.('launcherSettingsChanged') ?? false
       return await Promise.resolve(null)
     })
     await renderPage()
@@ -290,9 +349,25 @@ describe('launcher settings page', () => {
 
     await save()
 
+    // the alert says why, so no toast repeats it
+    expect(refusal.isHandled).toBe(true)
     expect(apiList).toHaveBeenCalledTimes(2)
-    expect(screen.getByDisplayValue('by another admin')).toBeVisible()
-    expect(screen.queryByDisplayValue('Hello mine')).toBeNull()
+    expect(screen.getByTestId('launcher-changed')).toBeVisible()
+    expect(screen.getByDisplayValue('Hello mine')).toBeVisible()
+    expect(screen.queryByDisplayValue('by another admin')).toBeNull()
+
+    await save()
+
+    expect(apiEdit).toHaveBeenLastCalledWith(
+      [
+        { key: 'lan_title', value: 'My LAN' },
+        { key: 'motd', value: 'Hello mine' },
+        { key: 'my_key', value: 'mine' },
+      ],
+      current,
+      expect.any(Function),
+    )
+    expect(screen.queryByTestId('launcher-changed')).toBeNull()
   })
 
   it('keeps the edited rows when a refused save cannot reload the list', async () => {
@@ -376,6 +451,29 @@ describe('launcher settings page', () => {
     await flushPromises()
 
     expect(screen.getByDisplayValue('Hello mine')).toBeVisible()
+  })
+
+  it('asks before leaving with an unsaved change, the router and the browser', async () => {
+    await renderPage()
+    const [[guard]] = vi.mocked(onBeforeRouteLeave).mock.calls as [
+      [() => boolean],
+    ]
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+    expect(guard()).toBe(true)
+    const clean = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(clean)
+    expect(clean.defaultPrevented).toBe(false)
+
+    await userEvent.type(within(rows()[1]).getAllByRole('textbox')[1], ' mine')
+
+    expect(guard()).toBe(false)
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      'pages.launcher.leaveConfirm',
+    )
+    const edited = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(edited)
+    expect(edited.defaultPrevented).toBe(true)
   })
 
   it('offers no further entry at the limit', async () => {

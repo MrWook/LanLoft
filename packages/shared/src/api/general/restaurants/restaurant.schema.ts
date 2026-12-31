@@ -51,7 +51,8 @@ export const editRestaurantBodySchema = Type.Object(
         { name: foodRunMenuNameTypebox, price: foodRunPriceTypebox },
         { additionalProperties: false },
       ),
-      { maxItems: FOOD_RUN_MENU_MAX_ITEMS },
+      // a save back refuses an empty menu (restaurantMenuEmpty), so an edit can't store one either
+      { minItems: 1, maxItems: FOOD_RUN_MENU_MAX_ITEMS },
     ),
     // The update time the form was loaded with: a replacement of the whole menu would silently drop what another edit
     // or a save back changed meanwhile, so the server refuses it once the restaurant changed

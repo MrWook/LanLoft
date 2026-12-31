@@ -1,5 +1,6 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
+import type { RemoveOrderQuery } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import type { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import type {
   BalanceAccount,
@@ -69,11 +70,23 @@ export default function useOrderCounter() {
   }
 
   // An order that is done and paid at once, charged to the balance of the card when the method is a balance one
+  // The counter confirms a sale in a snackbar of its own, which offers the undo, so this path has no success text and
+  // the error keeps the message of its code
   const apiSell = async (body: SellBody) => {
     return await useApiCall<SellPayload>(
       '/admin/orders/sales',
       { method: 'post', body },
-      `${messagePath}.save`,
+      `${messagePath}.sell`,
+    )
+  }
+
+  // A sale undone at once is deleted with the remove of an order, its items back on the shelf
+  const apiUndoSale = async (id: number) => {
+    const query: RemoveOrderQuery = { restock: true }
+    return await useApiCall<EmptyPayload>(
+      `/admin/orders/${id}`,
+      { method: 'delete', query },
+      `${messagePath}.undoSale`,
     )
   }
 
@@ -88,6 +101,10 @@ export default function useOrderCounter() {
   const isAllowedToSell = computed(() => {
     return $permissions.checkPermissionByRouteName('ordersAdminSell')
   })
+  // undoing a sale deletes its order
+  const isAllowedToUndoSale = computed(() => {
+    return $permissions.checkPermissionByRouteName('ordersAdminRemove')
+  })
 
   return {
     apiAccounts,
@@ -97,8 +114,10 @@ export default function useOrderCounter() {
     apiUnlinkCard,
     apiBook,
     apiSell,
+    apiUndoSale,
     isAllowedToView,
     isAllowedToEdit,
     isAllowedToSell,
+    isAllowedToUndoSale,
   }
 }

@@ -35,9 +35,8 @@
           <VTextField
             v-model="model.price"
             name="price"
-            type="number"
-            step="0.01"
-            min="0"
+            inputmode="decimal"
+            suffix="€"
             :label="$t('pages.ordersAdmin.items.price')"
             :rules="[rulePrice]"
           />
@@ -113,7 +112,7 @@
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
+import { formatPriceInput, parseTypedPrice } from '~/utils/orderPrice'
 import { ITEM_TAG_KIND_ORDER, tagSelectItems } from '~/utils/itemTags'
 import type {
   AdminOrderItem,
@@ -132,7 +131,7 @@ interface Props {
   data: AdminOrderItem | null
 }
 
-// The price and the stock are the texts of their number fields
+// The price and the stock are the texts of their fields
 interface ItemForm {
   name: string
   description: string
@@ -214,8 +213,8 @@ const rulePrice = (value: string) => {
   if (value.trim() === '') {
     return $i18n.t('form.validation.required')
   }
-  const price = parsePriceInput(value)
-  return price !== null && price <= ORDER_PRICE_MAX
+  // a text field, so a German keyboard's comma counts as the decimal separator
+  return parseTypedPrice(value) !== null
     ? true
     : $i18n.t('pages.ordersAdmin.validation.priceInvalid', priceLimits)
 }
@@ -235,7 +234,7 @@ const ruleStock = (value: string) => {
 
 // null for a price, a stock or a minimum the rules refuse
 const toBody = (): OrderItemBody | null => {
-  const price = parsePriceInput(model.value.price)
+  const price = parseTypedPrice(model.value.price)
   const stockText = model.value.stock.trim()
   // 0 is sold out, which is not what an empty field is
   const stock = stockText === '' ? null : parseStock(stockText)

@@ -121,7 +121,7 @@ describe('DialogOrderBundle', () => {
       expect(await screen.findByText(`${labels}.header`)).toBeInTheDocument()
       expect(getField('name')).toHaveValue('')
       expect(getField('description')).toHaveValue('')
-      expect(getField('price')).toHaveValue(null)
+      expect(getField('price')).toHaveValue('')
       expect(getField('isActive')).toBeChecked()
       expect(getItemSelects()).toHaveLength(1)
       expect(getQuantities().map((field) => field.getAttribute('min'))).toEqual(
@@ -139,12 +139,13 @@ describe('DialogOrderBundle', () => {
       expect(screen.queryByLabelText(/stock/i)).not.toBeInTheDocument()
     })
 
-    it('should take prices to the cent and only the images the shop can show', async () => {
+    // a number field drops a comma, which a German keyboard types for cents
+    it('should take the price as decimal text and only the images the shop can show', async () => {
       renderDialog()
       await screen.findByText(`${labels}.header`)
 
-      expect(getField('price')).toHaveAttribute('step', '0.01')
-      expect(getField('price')).toHaveAttribute('min', '0')
+      expect(getField('price')).not.toHaveAttribute('type', 'number')
+      expect(getField('price')).toHaveAttribute('inputmode', 'decimal')
       expect(getField('image')).toHaveAttribute(
         'accept',
         'image/png,image/jpeg,image/webp',
@@ -259,6 +260,7 @@ describe('DialogOrderBundle', () => {
 
     it.each([
       ['2.5', 250],
+      ['2,5', 250],
       ['0.1', 10],
       ['0', 0],
       ['1000', 100000],
@@ -333,7 +335,7 @@ describe('DialogOrderBundle', () => {
       await view.rerender({ modelValue: true })
 
       expect(getField('name')).toHaveValue('')
-      expect(getField('price')).toHaveValue(null)
+      expect(getField('price')).toHaveValue('')
       expect(getItemSelects()).toHaveLength(1)
       expect(getQuantities()[0]).toHaveValue(1)
     })
@@ -502,7 +504,7 @@ describe('DialogOrderBundle', () => {
       expect(await screen.findByText(`${labels}.editHeader`)).toBeVisible()
       expect(getField('name')).toHaveValue('Menü')
       expect(getField('description')).toHaveValue('Pizza und Cola')
-      expect(getField('price')).toHaveValue(7.5)
+      expect(getField('price')).toHaveValue('7.50')
       expect(getField('isActive')).toBeChecked()
       expect(getItemSelects()).toHaveLength(2)
       expect(

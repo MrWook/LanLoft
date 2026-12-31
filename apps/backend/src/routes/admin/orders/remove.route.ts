@@ -1,6 +1,7 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import { removeOrderQuerySchema } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrdersRepository from '../../../db/repository/Orders'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -10,6 +11,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     description: 'Remove an order of any user with its lines',
     tags: ['orders'],
     params: orderParamsSchema,
+    querystring: removeOrderQuerySchema,
     response: {
       200: emptyResponseTypebox,
       404: { $ref: 'HttpError' },
@@ -33,6 +35,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         request.params.id,
         new Date(),
         user.userId,
+        request.query.restock === true,
       )
       if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'ordersAdminRemove' })

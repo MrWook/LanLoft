@@ -88,7 +88,8 @@ describe('DialogRestaurant', () => {
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
 
-  it('closes and asks for a reload when the restaurant changed meanwhile', async () => {
+  // closing would lose the typed menu, the reloaded restaurant only brings a new update time
+  it('stays open with the typed input and asks for a reload when the restaurant changed meanwhile', async () => {
     edit.mockImplementation(
       async (
         _id: number,
@@ -100,13 +101,72 @@ describe('DialogRestaurant', () => {
       },
     )
     const view = renderDialog()
+    const name = screen.getByLabelText(`${labels}.name`)
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Mario')
 
     await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
 
     await waitFor(() => {
-      expect(view.emitted('edit')).toHaveLength(1)
+      expect(view.emitted('changed')).toHaveLength(1)
     })
-    expect(view.emitted('update:modelValue')).toEqual([[false]])
+    expect(view.emitted('edit')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect(screen.getByLabelText(`${labels}.name`)).toHaveValue('Mario')
+    expect(screen.getByTestId('restaurant-changed')).toHaveTextContent(
+      `${labels}.admin.changedMeanwhile`,
+    )
+  })
+
+  it('sends the update time of the restaurant the page reloaded', async () => {
+    edit.mockImplementationOnce(
+      async (
+        _id: number,
+        _body: unknown,
+        onError: (code: unknown) => boolean,
+      ) => {
+        onError('restaurantChanged')
+        return false
+      },
+    )
+    const view = renderDialog()
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+    await waitFor(() => {
+      expect(view.emitted('changed')).toHaveLength(1)
+    })
+
+    const updatedAt = '2026-11-24T20:00:00.000Z'
+    await view.rerender({ modelValue: true, data: { ...luigi, updatedAt } })
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    await waitFor(() => {
+      expect(edit).toHaveBeenCalledTimes(2)
+    })
+    expect(edit).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ loadedUpdatedAt: updatedAt }),
+      expect.any(Function),
+    )
+    expect(view.emitted('edit')).toHaveLength(1)
+  })
+
+  // the backend refuses a restaurant without a dish
+  it('says a menu needs a dish and does not send an empty one', async () => {
+    renderDialog()
+    expect(
+      screen.queryByTestId('restaurant-menu-empty'),
+    ).not.toBeInTheDocument()
+
+    // the rows move up as they go, so the first one is removed until none is left
+    while (screen.queryAllByTestId('restaurant-menu-remove').length) {
+      await userEvent.click(screen.getAllByTestId('restaurant-menu-remove')[0])
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    expect(screen.getByTestId('restaurant-menu-empty')).toHaveTextContent(
+      `${labels}.admin.menuRequired`,
+    )
+    expect(edit).not.toHaveBeenCalled()
   })
 
   it('does not send a name of only spaces', async () => {

@@ -45,6 +45,15 @@ describe('useRestaurants', () => {
     expect(await useRestaurants().list()).toEqual([])
   })
 
+  // the admin page tells a failed load from no restaurants
+  it('answers null for a failed load when asked for it', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce([restaurant])
+    expect(await useRestaurants().listOrNull()).toEqual([restaurant])
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    expect(await useRestaurants().listOrNull()).toBeNull()
+  })
+
   it('saves a run as a restaurant and back', async () => {
     vi.mocked(useApiCall).mockResolvedValue({ id: 2 })
     const $restaurants = useRestaurants()

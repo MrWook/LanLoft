@@ -16,7 +16,7 @@
               {{ $t('pages.orders.status.ready') }}
             </th>
             <th scope="col" class="text-right">
-              {{ $t('pages.orders.status.done') }}
+              {{ $t('pages.ordersAdmin.report.handedOut') }}
             </th>
           </tr>
         </thead>

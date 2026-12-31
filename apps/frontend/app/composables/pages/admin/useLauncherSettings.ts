@@ -19,7 +19,7 @@ export default function useLauncherSettings() {
     return await useApiCall<LauncherSetting[]>(
       apiBasePath,
       { method: 'put', body: { settings, loaded } },
-      undefined,
+      'pages.launcher.messages.edit',
       onError,
     )
   }

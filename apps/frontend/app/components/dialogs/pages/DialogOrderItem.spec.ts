@@ -80,7 +80,7 @@ describe('DialogOrderItem', () => {
       expect(await screen.findByText(`${labels}.header`)).toBeInTheDocument()
       expect(getField('name')).toHaveValue('')
       expect(getField('description')).toHaveValue('')
-      expect(getField('price')).toHaveValue(null)
+      expect(getField('price')).toHaveValue('')
       expect(getField('stock')).toHaveValue(null)
       expect(getField('isActive')).toBeChecked()
       expect(getSubmit()).toBeVisible()
@@ -92,14 +92,13 @@ describe('DialogOrderItem', () => {
       expect(await screen.findByText(`${labels}.stockHint`)).toBeVisible()
     })
 
-    it('should take prices to the cent and a stock from 0', async () => {
+    // a number field drops a comma, which a German keyboard types for cents
+    it('should take the price as decimal text and a stock from 0', async () => {
       renderDialog()
 
-      expect(await screen.findByLabelText(`${labels}.price`)).toHaveAttribute(
-        'step',
-        '0.01',
-      )
-      expect(getField('price')).toHaveAttribute('min', '0')
+      const price = await screen.findByLabelText(`${labels}.price`)
+      expect(price).not.toHaveAttribute('type', 'number')
+      expect(price).toHaveAttribute('inputmode', 'decimal')
       expect(getField('stock')).toHaveAttribute('min', '0')
     })
 
@@ -161,6 +160,7 @@ describe('DialogOrderItem', () => {
 
     it.each([
       ['2.5', 250],
+      ['2,5', 250],
       ['0.1', 10],
       ['0.29', 29],
       ['1.15', 115],
@@ -271,7 +271,7 @@ describe('DialogOrderItem', () => {
       await view.rerender({ modelValue: true })
 
       expect(getField('name')).toHaveValue('')
-      expect(getField('price')).toHaveValue(null)
+      expect(getField('price')).toHaveValue('')
       expect(getField('isActive')).toBeChecked()
     })
 
@@ -290,7 +290,7 @@ describe('DialogOrderItem', () => {
       expect(view.emitted('saved')).toBeUndefined()
       expect(view.emitted('update:modelValue')).toBeUndefined()
       expect(getField('name')).toHaveValue('Cola')
-      expect(getField('price')).toHaveValue(2.5)
+      expect(getField('price')).toHaveValue('2.5')
     })
 
     it('should report the saved item and close when only the image fails', async () => {
@@ -402,7 +402,7 @@ describe('DialogOrderItem', () => {
       expect(await screen.findByText(`${labels}.editHeader`)).toBeVisible()
       expect(getField('name')).toHaveValue('Cola')
       expect(getField('description')).toHaveValue('0,5 l')
-      expect(getField('price')).toHaveValue(2.5)
+      expect(getField('price')).toHaveValue('2.50')
       expect(getField('stock')).toHaveValue(12)
       expect(getField('isActive')).toBeChecked()
       expect(getSubmit('form.edit')).toBeVisible()
@@ -640,7 +640,7 @@ describe('DialogOrderItem', () => {
       })
 
       expect(getField('name')).toHaveValue('Fanta')
-      expect(getField('price')).toHaveValue(3)
+      expect(getField('price')).toHaveValue('3.00')
     })
 
     it('should add an item from an empty form after editing one', async () => {
@@ -652,7 +652,7 @@ describe('DialogOrderItem', () => {
 
       expect(await screen.findByText(`${labels}.header`)).toBeVisible()
       expect(getField('name')).toHaveValue('')
-      expect(getField('price')).toHaveValue(null)
+      expect(getField('price')).toHaveValue('')
     })
   })
 })

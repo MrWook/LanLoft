@@ -8,7 +8,13 @@
           : 'pages.ordersAdmin.counter.link',
       )
     "
-    :btn-primary-text="$t('pages.ordersAdmin.counter.link')"
+    :btn-primary-text="
+      $t(
+        hasCard
+          ? 'pages.ordersAdmin.counter.replace'
+          : 'pages.ordersAdmin.counter.link',
+      )
+    "
     :is-loading="isLinking"
     :max-width="480"
     @save="onSave"
@@ -38,6 +44,16 @@
             :rules="[ruleUser]"
             auto-select-first
           />
+        </VCol>
+        <VCol v-if="hasCard" cols="12">
+          <VAlert
+            type="warning"
+            variant="tonal"
+            density="compact"
+            data-testid="balance-card-replace-hint"
+          >
+            {{ $t('pages.ordersAdmin.counter.replaceHint') }}
+          </VAlert>
         </VCol>
       </VRow>
     </template>

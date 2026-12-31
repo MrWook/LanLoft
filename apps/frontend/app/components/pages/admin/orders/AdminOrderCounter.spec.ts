@@ -27,6 +27,7 @@ const {
   apiUnlinkCard,
   apiBook,
   apiSell,
+  apiUndoSale,
   apiCatalog,
 } = vi.hoisted(() => ({
   apiAccounts: vi.fn(),
@@ -36,6 +37,7 @@ const {
   apiUnlinkCard: vi.fn(),
   apiBook: vi.fn(),
   apiSell: vi.fn(),
+  apiUndoSale: vi.fn(),
   apiCatalog: vi.fn(),
 }))
 // The requests are mocked, the permissions follow the logged in user like in the app
@@ -54,6 +56,7 @@ vi.mock('~/composables/pages/admin/useOrderCounter', async (importOriginal) => {
       apiUnlinkCard,
       apiBook,
       apiSell,
+      apiUndoSale,
     }),
   }
 })
@@ -161,6 +164,7 @@ describe('AdminOrderCounter', () => {
     apiUnlinkCard.mockReset().mockResolvedValue(true)
     apiBook.mockReset().mockResolvedValue({ balance: 4000 })
     apiSell.mockReset().mockResolvedValue({ id: 30, balance: 1750 })
+    apiUndoSale.mockReset().mockResolvedValue({})
     apiCatalog.mockReset().mockResolvedValue(offer)
   })
 
@@ -438,7 +442,11 @@ describe('AdminOrderCounter', () => {
       )
       await userEvent.click(await screen.findByRole('option', { name: 'ben' }))
       apiCardOwner.mockResolvedValue({ userId: 6 })
-      apiAccount.mockResolvedValue({ ...ben, cardUid: 'FFFF0000' })
+      apiAccount.mockResolvedValue({
+        ...ben,
+        cardUid: 'FFFF0000',
+        balance: 1000,
+      })
       await userEvent.click(
         dialog.getByRole('button', { name: `${counter}.link` }),
       )
@@ -529,12 +537,15 @@ describe('AdminOrderCounter', () => {
         expect(getCardInput()).toHaveFocus()
       })
 
-      it('should pay out the whole balance by default', async () => {
+      // a payout that starts at the whole balance empties the account with one careless tap
+      it('should pay out the whole balance only with its own button', async () => {
         await renderCounter()
         await scan('A1B2C3D4')
 
         await userEvent.click(account().getByTestId('counter-payout'))
         const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getByLabelText(`${counter}.amount`)).toHaveValue('')
+        await userEvent.click(dialog.getByTestId('balance-booking-payout-all'))
         await userEvent.click(
           dialog.getByRole('button', { name: `${counter}.payout` }),
         )
@@ -664,6 +675,153 @@ describe('AdminOrderCounter', () => {
         expect(
           screen.queryByTestId('order-cart-checkout'),
         ).not.toBeInTheDocument()
+      })
+
+      // the cart keeps its place, so the offer doesn't move under the finger with the first item
+      it('should say the cart is empty until the first item and again after a sale', async () => {
+        await renderCounter()
+
+        expect(screen.getByTestId('counter-sale-empty')).toHaveTextContent(
+          `${counter}.cartEmpty`,
+        )
+        await addToSale('Cola')
+        expect(
+          screen.queryByTestId('counter-sale-empty'),
+        ).not.toBeInTheDocument()
+
+        await sellWith(1)
+
+        expect(screen.getByTestId('counter-sale-empty')).toBeInTheDocument()
+      })
+
+      it('should ask for a card to sell from a balance', async () => {
+        await renderCounter()
+
+        expect(
+          screen.getByTestId('counter-sale-balance-hint'),
+        ).toHaveTextContent(`${counter}.balanceNeedsCard`)
+      })
+
+      it('should show the balance of the scanned card', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+        await addToSale('Cola')
+
+        expect(
+          screen.getByTestId('counter-sale-balance-hint'),
+        ).toHaveTextContent(`${counter}.balanceAvailable`)
+        expect(sellButton(3)).toBeEnabled()
+      })
+
+      it('should not let a balance pay a cart it does not cover and say why', async () => {
+        apiAccount.mockResolvedValue({ ...anna, balance: 200 })
+        await renderCounter()
+        await scan('A1B2C3D4')
+        await addToSale('Cola')
+
+        expect(
+          screen.getByTestId('counter-sale-balance-hint'),
+        ).toHaveTextContent(`${counter}.balanceShort`)
+        expect(sellButton(3)).toBeDisabled()
+        expect(sellButton(1)).toBeEnabled()
+      })
+
+      it('should show no balance hint without a balance method', async () => {
+        apiCatalog.mockResolvedValue({
+          ...offer,
+          paymentMethods: [offer.paymentMethods[0]],
+        })
+
+        await renderCounter()
+
+        expect(
+          screen.queryByTestId('counter-sale-balance-hint'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should show the failed load in place of an empty offer', async () => {
+        apiCatalog.mockResolvedValue(null)
+        await renderCounter()
+
+        expect(
+          screen.getByTestId('counter-sale-load-failed'),
+        ).toBeInTheDocument()
+        expect(screen.queryByTestId('order-offer-card')).not.toBeInTheDocument()
+
+        apiCatalog.mockResolvedValue(offer)
+        await userEvent.click(screen.getByTestId('load-failed-retry'))
+        await flushPromises()
+
+        expect(screen.getAllByTestId('order-offer-card')).toHaveLength(2)
+      })
+
+      describe('undoing a sale', () => {
+        const sellCola = async () => {
+          await renderCounter()
+          await scan('A1B2C3D4')
+          await addToSale('Cola')
+          await sellWith(3)
+        }
+
+        it('should confirm the sale with an undo for whoever may delete orders', async () => {
+          grantPermissions(...canSell, 'ordersAdminRemove')
+          await sellCola()
+
+          expect(
+            await screen.findByTestId('counter-sale-sold'),
+          ).toHaveTextContent(`${counter}.sold`)
+          expect(screen.getByTestId('counter-sale-undo')).toBeInTheDocument()
+        })
+
+        it('should offer no undo without the permission to delete orders', async () => {
+          await sellCola()
+
+          expect(
+            await screen.findByTestId('counter-sale-sold'),
+          ).toBeInTheDocument()
+          expect(
+            screen.queryByTestId('counter-sale-undo'),
+          ).not.toBeInTheDocument()
+        })
+
+        it('should delete the sale, bring its cart back and show the account again', async () => {
+          grantPermissions(...canSell, 'ordersAdminRemove')
+          await sellCola()
+
+          await userEvent.click(await screen.findByTestId('counter-sale-undo'))
+          await flushPromises()
+
+          expect(apiUndoSale).toHaveBeenCalledExactlyOnceWith(30)
+          expect(screen.getAllByTestId('order-cart-row')).toHaveLength(1)
+          // for the scan, after the sale and after the sale was undone
+          expect(apiAccount).toHaveBeenCalledTimes(3)
+          expect(getCardInput()).toHaveFocus()
+        })
+
+        it('should keep a cart begun for the next customer', async () => {
+          grantPermissions(...canSell, 'ordersAdminRemove')
+          await sellCola()
+          await addToSale('Chips')
+
+          await userEvent.click(await screen.findByTestId('counter-sale-undo'))
+          await flushPromises()
+
+          expect(screen.getAllByTestId('order-cart-row')).toHaveLength(1)
+          expect(screen.getByTestId('order-cart-row')).toHaveTextContent(
+            'Chips',
+          )
+        })
+
+        it('should keep the cart empty when the undo fails', async () => {
+          grantPermissions(...canSell, 'ordersAdminRemove')
+          apiUndoSale.mockResolvedValue(null)
+          await sellCola()
+
+          await userEvent.click(await screen.findByTestId('counter-sale-undo'))
+          await flushPromises()
+
+          expect(screen.getByTestId('counter-sale-empty')).toBeInTheDocument()
+        })
       })
 
       it('should offer a button per payment method', async () => {
@@ -874,7 +1032,11 @@ describe('AdminOrderCounter', () => {
 
         // the next customer shows their card before the sale has answered
         apiCardOwner.mockResolvedValue({ userId: 6 })
-        apiAccount.mockResolvedValue({ ...ben, cardUid: 'B0B0B0B0' })
+        apiAccount.mockResolvedValue({
+          ...ben,
+          cardUid: 'B0B0B0B0',
+          balance: 1000,
+        })
         await scan('B0B0B0B0')
         answer({ id: 30, balance: 1750 })
         await flushPromises()
@@ -920,6 +1082,54 @@ describe('AdminOrderCounter', () => {
         await sellWith(1)
         expect(apiSell).toHaveBeenCalledOnce()
       })
+    })
+  })
+
+  describe('the attendees', () => {
+    // a scanned card still finds its attendee, so the counter keeps working
+    it('should say when the attendees could not be loaded and load them again on retry', async () => {
+      grantPermissions(...canView)
+      apiAccounts.mockResolvedValueOnce(null)
+      await renderCounter()
+
+      expect(
+        screen.getByTestId('counter-accounts-load-failed'),
+      ).toHaveTextContent(`${counter}.accountsLoadFailed`)
+
+      await userEvent.click(screen.getByTestId('counter-accounts-retry'))
+      await flushPromises()
+
+      expect(apiAccounts).toHaveBeenCalledTimes(2)
+      expect(
+        screen.queryByTestId('counter-accounts-load-failed'),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('another tab', () => {
+    it('should give the card field the focus back when its tab shows again', async () => {
+      grantPermissions(...canView)
+      const view = await renderAsyncComponent(AdminOrderCounter, {
+        props: { isActive: true },
+      })
+      getCardInput().blur()
+
+      await view.rerender({ isActive: false })
+      expect(getCardInput()).not.toHaveFocus()
+      await view.rerender({ isActive: true })
+      await flushPromises()
+
+      expect(getCardInput()).toHaveFocus()
+    })
+
+    it('should leave the focus alone while its tab is hidden', async () => {
+      grantPermissions(...canView)
+      await renderAsyncComponent(AdminOrderCounter, {
+        props: { isActive: false },
+      })
+      await flushPromises()
+
+      expect(getCardInput()).not.toHaveFocus()
     })
   })
 

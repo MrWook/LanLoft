@@ -35,7 +35,7 @@ describe('useLauncherSettings', () => {
     expect(useApiCall).toHaveBeenCalledWith(
       base,
       { method: 'put', body: { settings, loaded } },
-      undefined,
+      'pages.launcher.messages.edit',
       onError,
     )
   })
