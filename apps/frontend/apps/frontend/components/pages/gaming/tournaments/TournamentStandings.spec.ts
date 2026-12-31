@@ -9,6 +9,7 @@ import {
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
+import { cellTexts, tableRows } from '~~/tests/utils/tournamentTable'
 import {
   createDetails,
   createStandingRow,
@@ -46,12 +47,6 @@ const renderStandings = (
       }),
     },
   })
-
-const rows = () => screen.getAllByTestId('tournament-table-row')
-const cellsOf = (row: HTMLElement) =>
-  within(row)
-    .getAllByRole('cell')
-    .map((cell) => cell.textContent.replace(/\s+/g, ' ').trim())
 
 // Eight teams that went out of an elimination tournament: two shared the 5th place
 const finalStandings = () =>
@@ -100,7 +95,7 @@ describe('TournamentStandings', () => {
         'pages.tournaments.table.place',
         'pages.tournaments.table.team',
       ])
-      expect(rows().map(cellsOf)).toEqual([
+      expect(tableRows().map(cellTexts)).toEqual([
         ['1', 'Team 1'],
         ['2', 'Team 2'],
         ['3', 'Team 3'],
@@ -125,18 +120,11 @@ describe('TournamentStandings', () => {
     it('should mark the own team and tell it in words', () => {
       renderStandings(mode, { standings: finalStandings(), ownTeamId: 4 })
 
-      expect(rows().map((row) => row.getAttribute('aria-current'))).toEqual([
-        null,
-        null,
-        null,
-        'true',
-        null,
-        null,
-        null,
-        null,
-      ])
       expect(
-        within(rows()[3]).getByText('pages.tournaments.teams.ownTeam'),
+        tableRows().map((row) => row.getAttribute('aria-current')),
+      ).toEqual([null, null, null, 'true', null, null, null, null])
+      expect(
+        within(tableRows()[3]).getByText('pages.tournaments.teams.ownTeam'),
       ).toBeInTheDocument()
     })
 
@@ -145,7 +133,9 @@ describe('TournamentStandings', () => {
         standings: [createStandingRow(99, { place: 1 })],
       })
 
-      expect(cellsOf(rows()[0])[1]).toBe('pages.tournaments.match.unknownTeam')
+      expect(cellTexts(tableRows()[0])[1]).toBe(
+        'pages.tournaments.match.unknownTeam',
+      )
     })
   })
 
@@ -180,7 +170,7 @@ describe('TournamentStandings', () => {
       })
 
       expect(screen.getAllByRole('columnheader')).toHaveLength(9)
-      expect(rows().map((row) => cellsOf(row).slice(0, 2))).toEqual([
+      expect(tableRows().map((row) => cellTexts(row).slice(0, 2))).toEqual([
         ['1', 'Team 2'],
         ['2', 'Team 1'],
         ['–', 'Team 3'],
@@ -230,7 +220,7 @@ describe('TournamentStandings', () => {
       )
 
       expect(screen.getAllByRole('columnheader')).toHaveLength(5)
-      expect(rows().map(cellsOf)).toEqual([
+      expect(tableRows().map(cellTexts)).toEqual([
         ['1', 'Team 2', '8', '–', '8'],
         ['2', 'Team 1', '5', '–', '5'],
       ])

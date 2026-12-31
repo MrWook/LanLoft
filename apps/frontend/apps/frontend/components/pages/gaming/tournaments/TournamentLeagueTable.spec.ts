@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
+import { cellTexts, tableRows } from '~~/tests/utils/tournamentTable'
 import { createStandingRow, createTeam } from '~~/tests/utils/tournamentDetails'
 import TournamentLeagueTable from './TournamentLeagueTable.vue'
 
@@ -56,12 +57,6 @@ const standings = () => [
   }),
 ]
 
-const rows = () => screen.getAllByTestId('tournament-table-row')
-const cellsOf = (row: HTMLElement) =>
-  within(row)
-    .getAllByRole('cell')
-    .map((cell) => cell.textContent.replace(/\s+/g, ' ').trim())
-
 describe('TournamentLeagueTable', () => {
   it('should head the columns with the place, team, matches, results, score, difference and points', () => {
     renderTable(standings())
@@ -83,10 +78,21 @@ describe('TournamentLeagueTable', () => {
     ])
   })
 
+  it.each(['played', 'wins', 'draws', 'losses', 'difference', 'points'])(
+    'should spell the abbreviated heading %s out in a title',
+    (column) => {
+      renderTable(standings())
+
+      expect(
+        screen.getByTitle(`pages.tournaments.table.${column}Full`),
+      ).toHaveTextContent(`pages.tournaments.table.${column}`)
+    },
+  )
+
   it('should show a row per team in the order of the rows', () => {
     renderTable(standings())
 
-    expect(rows().map(cellsOf)).toEqual([
+    expect(tableRows().map(cellTexts)).toEqual([
       ['1', 'Team 1', '2', '2', '0', '0', '5:2', '+3', '6'],
       ['2', 'Team 2', '2', '1', '0', '1', '3:3', '0', '3'],
       ['3', 'Team 3', '2', '0', '1', '1', '1:2', '-1', '1'],
@@ -97,14 +103,16 @@ describe('TournamentLeagueTable', () => {
   it('should show a dash for a team without a place and a missing number of points', () => {
     renderTable([createStandingRow(1), createStandingRow(2)])
 
-    expect(cellsOf(rows()[0]).slice(0, 2)).toEqual(['–', 'Team 1'])
-    expect(cellsOf(rows()[0]).at(-1)).toBe('–')
+    expect(cellTexts(tableRows()[0]).slice(0, 2)).toEqual(['–', 'Team 1'])
+    expect(cellTexts(tableRows()[0]).at(-1)).toBe('–')
   })
 
   it('should tell a team the list does not know', () => {
     renderTable([createStandingRow(99, { place: 1, points: 0 })])
 
-    expect(cellsOf(rows()[0])[1]).toBe('pages.tournaments.match.unknownTeam')
+    expect(cellTexts(tableRows()[0])[1]).toBe(
+      'pages.tournaments.match.unknownTeam',
+    )
   })
 
   it('should keep equal places equal', () => {
@@ -115,12 +123,17 @@ describe('TournamentLeagueTable', () => {
       createStandingRow(4, { place: 4, points: 0 }),
     ])
 
-    expect(rows().map((row) => cellsOf(row)[0])).toEqual(['1', '2', '2', '4'])
+    expect(tableRows().map((row) => cellTexts(row)[0])).toEqual([
+      '1',
+      '2',
+      '2',
+      '4',
+    ])
   })
 
   describe('the teams that go through', () => {
     const advancing = () =>
-      rows().map(
+      tableRows().map(
         (row) =>
           within(row).queryAllByTestId('tournament-table-advancing').length > 0,
       )
@@ -147,10 +160,12 @@ describe('TournamentLeagueTable', () => {
       renderTable(standings(), { advanceCount: 1 })
 
       expect(
-        within(rows()[0]).getByText('pages.tournaments.table.goesThrough'),
+        within(tableRows()[0]).getByText('pages.tournaments.table.goesThrough'),
       ).toBeInTheDocument()
       expect(
-        within(rows()[1]).queryByText('pages.tournaments.table.goesThrough'),
+        within(tableRows()[1]).queryByText(
+          'pages.tournaments.table.goesThrough',
+        ),
       ).not.toBeInTheDocument()
     })
   })
@@ -159,14 +174,11 @@ describe('TournamentLeagueTable', () => {
     it('should mark the row of the team and tell it in words', () => {
       renderTable(standings(), { ownTeamId: 3 })
 
-      expect(rows().map((row) => row.getAttribute('aria-current'))).toEqual([
-        null,
-        null,
-        'true',
-        null,
-      ])
       expect(
-        within(rows()[2]).getByText('pages.tournaments.teams.ownTeam'),
+        tableRows().map((row) => row.getAttribute('aria-current')),
+      ).toEqual([null, null, 'true', null])
+      expect(
+        within(tableRows()[2]).getByText('pages.tournaments.teams.ownTeam'),
       ).toBeInTheDocument()
       expect(
         screen.getAllByText('pages.tournaments.teams.ownTeam'),
@@ -177,7 +189,7 @@ describe('TournamentLeagueTable', () => {
       renderTable(standings(), { ownTeamId: null })
 
       expect(
-        rows().filter((row) => row.hasAttribute('aria-current')),
+        tableRows().filter((row) => row.hasAttribute('aria-current')),
       ).toHaveLength(0)
     })
   })

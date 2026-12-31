@@ -100,6 +100,15 @@ const movingOnRank = computed(() =>
   props.match.nextMatchId === null ? 1 : props.advanceCount,
 )
 
+// A finished match whose teams all share the first place is a draw, which nobody won. Some of the teams of a heat
+// sharing it is not: they all moved on.
+const isDraw = computed(
+  () =>
+    props.match.status === TournamentMatchStatus.DONE &&
+    props.match.teams.length > 1 &&
+    props.match.teams.every((team) => team.rank === 1),
+)
+
 // A team sits in the row of its slot, the other rows wait for their team. A team the list doesn't know has no name to
 // show, which is not the same as a free slot.
 const rows = computed(() =>
@@ -128,6 +137,7 @@ const rows = computed(() =>
         : (entry.score ?? (entry.rank === null ? null : `${entry.rank}.`)),
       isWinner:
         props.match.status === TournamentMatchStatus.DONE &&
+        !isDraw.value &&
         entry.rank !== null &&
         entry.rank <= movingOnRank.value,
       isOwn: entry.teamId === props.ownTeamId,

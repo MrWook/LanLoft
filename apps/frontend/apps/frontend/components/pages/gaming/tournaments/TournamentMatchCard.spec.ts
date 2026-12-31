@@ -286,6 +286,59 @@ describe('TournamentMatchCard', () => {
       expect(loser).not.toHaveClass('match-card__team--winner')
     })
 
+    it('should mark nobody in a drawn match', () => {
+      renderCard(
+        doneMatch({
+          teams: [
+            createMatchTeam(1, 0, { score: 1, rank: 1 }),
+            createMatchTeam(2, 1, { score: 1, rank: 1 }),
+          ],
+        }),
+      )
+
+      rows().forEach((row) => {
+        expect(row).not.toHaveClass('match-card__team--winner')
+        expect(row).not.toHaveTextContent('pages.tournaments.match.winner')
+      })
+    })
+
+    it('should mark every team that shares the first place with others of a match that has more teams', () => {
+      renderCard(
+        createMatch(10, {
+          status: DONE,
+          nextMatchId: 20,
+          teams: [
+            createMatchTeam(1, 0, { rank: 1 }),
+            createMatchTeam(2, 1, { rank: 1 }),
+            createMatchTeam(3, 2, { rank: 3 }),
+            createMatchTeam(4, 3, { rank: 4 }),
+          ],
+        }),
+        { matchSize: 4 },
+      )
+
+      expect(
+        rows().map((row) => row.classList.contains('match-card__team--winner')),
+      ).toEqual([true, true, false, false])
+    })
+
+    it('should mark nobody when all teams of a match with more than two share the first place', () => {
+      renderCard(
+        createMatch(10, {
+          status: DONE,
+          nextMatchId: 20,
+          teams: [1, 2, 3].map((teamId, slot) =>
+            createMatchTeam(teamId, slot, { rank: 1 }),
+          ),
+        }),
+        { matchSize: 3 },
+      )
+
+      rows().forEach((row) => {
+        expect(row).not.toHaveClass('match-card__team--winner')
+      })
+    })
+
     it('should mark the team of a bye', () => {
       renderCard(
         createMatch(10, {

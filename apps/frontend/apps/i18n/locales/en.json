@@ -273,7 +273,13 @@
         "points": "Pts",
         "total": "Total",
         "round": "Round {n}",
-        "goesThrough": "Goes through"
+        "goesThrough": "Goes through",
+        "playedFull": "Played",
+        "winsFull": "Wins",
+        "drawsFull": "Draws",
+        "lossesFull": "Losses",
+        "differenceFull": "Difference",
+        "pointsFull": "Points"
       },
       "leaderboard": {
         "header": "Leaderboard"

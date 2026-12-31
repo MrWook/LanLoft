@@ -268,12 +268,18 @@
         "wins": "S",
         "draws": "U",
         "losses": "N",
-        "score": "Punktzahl",
+        "score": "Ergebnis",
         "difference": "Diff.",
         "points": "Pkt.",
         "total": "Gesamt",
         "round": "Runde {n}",
-        "goesThrough": "Kommt weiter"
+        "goesThrough": "Kommt weiter",
+        "playedFull": "Gespielt",
+        "winsFull": "Siege",
+        "drawsFull": "Unentschieden",
+        "lossesFull": "Niederlagen",
+        "differenceFull": "Differenz",
+        "pointsFull": "Punkte"
       },
       "leaderboard": {
         "header": "Rangliste"

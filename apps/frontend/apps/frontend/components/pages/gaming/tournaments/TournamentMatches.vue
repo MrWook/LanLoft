@@ -22,6 +22,7 @@
             : undefined
         "
         :match-size="bracket.matchSize"
+        :show-round-labels="bracket.showRoundLabels"
         @select="$emit('select', $event)"
       />
       <TournamentLeagueTable
@@ -78,6 +79,8 @@ interface BracketView {
   advanceCount: number
   matchSize: number
   title?: TournamentLabel
+  // false for a single match, whose column heading would repeat the heading of its section
+  showRoundLabels: boolean
 }
 
 // A part of the tab under a level 2 heading: brackets, a table and the matches that go with it
@@ -114,6 +117,9 @@ const {
   ROUND,
 } = TournamentMatchStage
 
+// The stages of a single match, named by the heading of their section
+const SINGLE_MATCH_STAGES = [GRAND_FINAL, THIRD_PLACE]
+
 const stageKey = 'pages.tournaments.stages'
 const bracketKey = 'pages.tournaments.brackets'
 
@@ -143,6 +149,7 @@ const bracketOf = (
     title,
     advanceCount: isSettingsBracket ? settings.value.advancePerMatch : 1,
     matchSize: isSettingsBracket ? (settings.value.matchSize ?? 2) : 2,
+    showRoundLabels: !SINGLE_MATCH_STAGES.includes(stage),
   }
 }
 
@@ -205,9 +212,12 @@ const groupSections = (): MatchSection[] =>
         `${GROUP}-${group}`,
         { key: `${stageKey}.group`, params: { name: groupName(group) } },
         {
+          // Before the first result the table is in the order of the seeds, which says nothing about who goes through
           leagueTable: {
             rows: standings,
-            advanceCount: settings.value.advancePerGroup,
+            advanceCount: standings.some(({ played }) => played > 0)
+              ? settings.value.advancePerGroup
+              : 0,
           },
           list: {
             matches: props.details.matches.filter(

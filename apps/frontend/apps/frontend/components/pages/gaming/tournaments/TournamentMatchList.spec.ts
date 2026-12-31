@@ -8,6 +8,7 @@ import {
   TournamentMatchStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import {
   createMatch,
   createMatchTeam,
@@ -26,13 +27,7 @@ const renderList = (
   renderComponent(TournamentMatchList, {
     props: { matches, teams, ownTeamId: null, ...props },
     global: {
-      mocks: {
-        // with the parameters, so the specs see the number of the round
-        $t: (key: string, params: Record<string, unknown> = {}) =>
-          Object.keys(params).length > 0
-            ? `${key} ${JSON.stringify(params)}`
-            : key,
-      },
+      mocks: { $t: translateWithParams },
     },
   })
 
@@ -160,6 +155,25 @@ describe('TournamentMatchList', () => {
 
     expect(winner).toHaveClass('match-card__team--winner')
     expect(loser).not.toHaveClass('match-card__team--winner')
+  })
+
+  it('should mark no team of a drawn match as the winner', () => {
+    renderList([
+      duel(1, 1, 0, 1, 2, {
+        status: TournamentMatchStatus.DONE,
+        teams: [
+          createMatchTeam(1, 0, { score: 1, rank: 1 }),
+          createMatchTeam(2, 1, { score: 1, rank: 1 }),
+        ],
+      }),
+    ])
+
+    screen.getAllByTestId('tournament-match-team').forEach((row) => {
+      expect(row).not.toHaveClass('match-card__team--winner')
+    })
+    expect(
+      screen.queryByText('pages.tournaments.match.winner'),
+    ).not.toBeInTheDocument()
   })
 
   describe('the teams of a card', () => {

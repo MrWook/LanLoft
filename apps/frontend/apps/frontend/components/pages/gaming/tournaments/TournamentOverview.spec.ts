@@ -4,6 +4,7 @@ import { screen, within } from '@testing-library/vue'
 import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import { createDetails } from '~~/tests/utils/tournamentDetails'
 import TournamentOverview from './TournamentOverview.vue'
 
@@ -11,13 +12,7 @@ const renderOverview = (details: TournamentDetails = createDetails()) => {
   return renderComponent(TournamentOverview, {
     props: { details },
     global: {
-      mocks: {
-        // with the parameters, so the specs see what the settings put into the texts
-        $t: (key: string, params: Record<string, unknown> = {}) =>
-          Object.keys(params).length > 0
-            ? `${key} ${JSON.stringify(params)}`
-            : key,
-      },
+      mocks: { $t: translateWithParams },
     },
   })
 }

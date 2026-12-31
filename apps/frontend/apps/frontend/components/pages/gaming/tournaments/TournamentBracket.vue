@@ -20,6 +20,7 @@
         >
           <component
             :is="columnHeading"
+            v-if="showRoundLabels"
             class="tournament-bracket__round-label"
             data-testid="tournament-bracket-round-label"
           >
@@ -103,11 +104,14 @@ interface Props {
   title?: string
   // how many teams a match of the bracket has
   matchSize?: number
+  // The heading of a column, e.g. "Final". A bracket of a single match under a heading of the same name leaves it out.
+  showRoundLabels?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   title: undefined,
   matchSize: 2,
+  showRoundLabels: true,
 })
 defineEmits<{
   select: [match: TournamentDetailsMatch]

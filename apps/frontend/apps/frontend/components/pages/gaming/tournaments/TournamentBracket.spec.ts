@@ -8,6 +8,7 @@ import {
   TournamentMatchStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import {
   createMatch,
   createMatchTeam,
@@ -28,13 +29,7 @@ const renderBracket = (
   renderComponent(TournamentBracket, {
     props: { matches, teams, advanceCount: 1, ownTeamId: null, ...props },
     global: {
-      mocks: {
-        // with the parameters, so the specs see what the headings put into the texts
-        $t: (key: string, params: Record<string, unknown> = {}) =>
-          Object.keys(params).length > 0
-            ? `${key} ${JSON.stringify(params)}`
-            : key,
-      },
+      mocks: { $t: translateWithParams },
     },
   })
 
@@ -229,6 +224,34 @@ describe('TournamentBracket', () => {
         .forEach((label) => {
           expect(label.tagName).toBe('H4')
         })
+    })
+
+    it('should leave out the headings of the columns when told to, keeping the columns', () => {
+      renderBracket(eliminationMatches(2), { showRoundLabels: false })
+
+      expect(
+        screen.queryAllByTestId('tournament-bracket-round-label'),
+      ).toHaveLength(0)
+      expect(columns()).toHaveLength(2)
+      expect(screen.getAllByTestId('tournament-match')).toHaveLength(3)
+    })
+
+    it('should leave out the headings of the columns under a title as well', () => {
+      renderBracket(eliminationMatches(2), {
+        title: 'Places 5-8',
+        showRoundLabels: false,
+      })
+
+      expect(screen.getByTestId('tournament-bracket-title')).toBeInTheDocument()
+      expect(
+        screen.queryAllByTestId('tournament-bracket-round-label'),
+      ).toHaveLength(0)
+    })
+
+    it('should show the headings of the columns by default', () => {
+      renderBracket(eliminationMatches(2))
+
+      expect(labels()).toHaveLength(2)
     })
 
     it('should show no title unless there is one', () => {

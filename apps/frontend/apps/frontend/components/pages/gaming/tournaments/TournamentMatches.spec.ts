@@ -15,6 +15,8 @@ import {
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
+import { cellTexts } from '~~/tests/utils/tournamentTable'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import {
   createDetails,
   createMatch,
@@ -65,13 +67,7 @@ const renderMatches = (details: TournamentDetails) =>
   renderComponent(TournamentMatches, {
     props: { details },
     global: {
-      mocks: {
-        // with the parameters, so the specs see the places and the names of the groups
-        $t: (key: string, params: Record<string, unknown> = {}) =>
-          Object.keys(params).length > 0
-            ? `${key} ${JSON.stringify(params)}`
-            : key,
-      },
+      mocks: { $t: translateWithParams },
     },
   })
 
@@ -110,6 +106,10 @@ const bracketTitlesOf = (section: HTMLElement) =>
   within(section)
     .queryAllByTestId('tournament-bracket-title')
     .map((title) => title.textContent.trim())
+const roundLabelsOf = (section: HTMLElement) =>
+  within(section)
+    .queryAllByTestId('tournament-bracket-round-label')
+    .map((label) => label.textContent.trim())
 const teamsOfCard = (card: HTMLElement) =>
   within(card)
     .getAllByTestId('tournament-match-team')
@@ -205,6 +205,27 @@ describe('TournamentMatches', () => {
       expect(
         rows.map((row) => row.classList.contains('match-card__team--winner')),
       ).toEqual([true, true, false, false])
+    })
+
+    it('should name the rounds of the bracket but not the single third place match twice', () => {
+      renderMatches(
+        detailsOf(
+          SINGLE_ELIMINATION,
+          { thirdPlaceMatch: true },
+          {
+            matches: [
+              match(4, THIRD_PLACE, [], { round: 2, position: 1 }),
+              ...bracket(),
+            ],
+          },
+        ),
+      )
+
+      expect(roundLabelsOf(sectionOf(main))).toEqual([
+        'pages.tournaments.stages.semiFinal',
+        'pages.tournaments.stages.final',
+      ])
+      expect(roundLabelsOf(sectionOf(thirdPlace))).toEqual([])
     })
 
     it('should select the match of the card that is clicked', async () => {
@@ -400,6 +421,23 @@ describe('TournamentMatches', () => {
       ])
     })
 
+    it('should name the rounds of the winners and the losers bracket but not the single grand final twice', () => {
+      renderMatches(detailsOf(DOUBLE_ELIMINATION, {}, { matches: matches() }))
+
+      expect(
+        roundLabelsOf(sectionOf('pages.tournaments.brackets.winners')),
+      ).toEqual([
+        'pages.tournaments.stages.semiFinal',
+        'pages.tournaments.stages.final',
+      ])
+      expect(
+        roundLabelsOf(sectionOf('pages.tournaments.brackets.losers')),
+      ).toHaveLength(2)
+      expect(
+        roundLabelsOf(sectionOf('pages.tournaments.stages.grandFinal')),
+      ).toEqual([])
+    })
+
     it('should put the matches of each stage under its heading', () => {
       renderMatches(detailsOf(DOUBLE_ELIMINATION, {}, { matches: matches() }))
 
@@ -408,14 +446,13 @@ describe('TournamentMatches', () => {
       ])
     })
 
-    it('should follow the match size and the advancing teams of the settings in the bracket stage only', () => {
-      // 1v1 whatever the settings say, the engine does the same
+    it('should draw the losers bracket 1v1 with one team moving on, whatever the settings say', () => {
+      // the engine counts the same for every stage but the bracket and the placement brackets
       const details = detailsOf(
         DOUBLE_ELIMINATION,
         {},
         {
           matches: [
-            match(1, BRACKET, [], { round: 1 }),
             createMatch(2, {
               stage: LOSERS,
               round: 1,
@@ -446,11 +483,6 @@ describe('TournamentMatches', () => {
       expect(
         rows.map((row) => row.classList.contains('match-card__team--winner')),
       ).toEqual([true, false])
-      expect(
-        within(
-          cardsOf(sectionOf('pages.tournaments.brackets.winners'))[0],
-        ).getAllByTestId('tournament-match-team'),
-      ).toHaveLength(4)
     })
 
     it('should show no heading for a stage without matches', () => {
@@ -531,16 +563,12 @@ describe('TournamentMatches', () => {
       )
 
       expect(screen.getAllByRole('table')).toHaveLength(2)
-      expect(
-        rowsOf(sectionOf(groupA)).map((row) =>
-          within(row).getAllByRole('cell')[1].textContent.trim(),
-        ),
-      ).toEqual(['Team 1', 'Team 2', 'Team 3'])
-      expect(
-        rowsOf(sectionOf(groupB)).map((row) =>
-          within(row).getAllByRole('cell')[1].textContent.trim(),
-        ),
-      ).toEqual(['Team 4', 'Team 5', 'Team 6'])
+      expect(rowsOf(sectionOf(groupA)).map((row) => cellTexts(row)[1])).toEqual(
+        ['Team 1', 'Team 2', 'Team 3'],
+      )
+      expect(rowsOf(sectionOf(groupB)).map((row) => cellTexts(row)[1])).toEqual(
+        ['Team 4', 'Team 5', 'Team 6'],
+      )
     })
 
     it('should mark the first two rows of each table as going through', () => {
@@ -566,6 +594,56 @@ describe('TournamentMatches', () => {
       )
 
       expect(advancingOf(sectionOf(groupA))).toEqual([true, false, false])
+    })
+
+    it('should mark no row of a group before it has a result, the order is the seeds then', () => {
+      renderMatches(
+        detailsOf(
+          GROUPS_PLAYOFFS,
+          {},
+          {
+            matches: groupMatches(),
+            groups: groups().map(({ group, standings }) => ({
+              group,
+              standings: standings.map((row) => ({
+                ...row,
+                played: 0,
+                points: 0,
+              })),
+            })),
+          },
+        ),
+      )
+
+      expect(advancingOf(sectionOf(groupA))).toEqual([false, false, false])
+      expect(advancingOf(sectionOf(groupB))).toEqual([false, false, false])
+    })
+
+    it('should mark the rows of a group once one of its teams has played', () => {
+      renderMatches(
+        detailsOf(
+          GROUPS_PLAYOFFS,
+          {},
+          {
+            matches: groupMatches(),
+            groups: [
+              {
+                group: 1,
+                standings: [1, 2, 3].map((teamId, index) =>
+                  createStandingRow(teamId, {
+                    place: index + 1,
+                    played: index === 2 ? 1 : 0,
+                    points: 0,
+                  }),
+                ),
+              },
+              { group: 2, standings: groups()[1].standings },
+            ],
+          },
+        ),
+      )
+
+      expect(advancingOf(sectionOf(groupA))).toEqual([true, true, false])
     })
 
     it('should list the matches of a group by round under its table', () => {
@@ -622,6 +700,27 @@ describe('TournamentMatches', () => {
         cardsOf(sectionOf('pages.tournaments.stages.playoffs')),
       ).toHaveLength(3)
       expect(cardsOf(sectionOf(thirdPlace))).toHaveLength(1)
+    })
+
+    it('should name the rounds of the playoffs but not the single third place match twice', () => {
+      renderMatches(
+        detailsOf(
+          GROUPS_PLAYOFFS,
+          { thirdPlaceMatch: true },
+          {
+            matches: [...playoffMatches(), ...groupMatches()],
+            groups: groups(),
+          },
+        ),
+      )
+
+      expect(
+        roundLabelsOf(sectionOf('pages.tournaments.stages.playoffs')),
+      ).toEqual([
+        'pages.tournaments.stages.semiFinal',
+        'pages.tournaments.stages.final',
+      ])
+      expect(roundLabelsOf(sectionOf(thirdPlace))).toEqual([])
     })
 
     it('should show the playoffs without a third place match', () => {
@@ -812,13 +911,7 @@ describe('TournamentMatches', () => {
       const section = sectionOf('pages.tournaments.leaderboard.header')
 
       expect(within(section).getAllByRole('columnheader')).toHaveLength(6)
-      expect(
-        rowsOf(section).map((row) =>
-          within(row)
-            .getAllByRole('cell')
-            .map((cell) => cell.textContent.trim()),
-        ),
-      ).toEqual([
+      expect(rowsOf(section).map((row) => cellTexts(row))).toEqual([
         ['1', 'Team 1', '10', '–', '–', '10'],
         ['2', 'Team 3', '10', '–', '–', '10'],
         ['3', 'Team 2', '8', '–', '–', '8'],
