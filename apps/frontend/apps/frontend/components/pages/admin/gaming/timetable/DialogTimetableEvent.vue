@@ -49,9 +49,8 @@ import { ruleRequire } from '~/utils/formRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useSettings from '@lan-loft/frontend/apps/frontend/composables/useSettings'
-
-import type { TimetableEntry } from '@repo/shared/src/db/schema/independent/timetable'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 
 const { settings } = useSettings()
 
@@ -96,7 +95,7 @@ const resetForm = () => {
 const $timetable = useTimetable()
 // add
 const onSave = async () => {
-  const event = await $timetable.addEvent(model.value)
+  const event = await $timetable.apiCreate(model.value)
   if (event) {
     $emit('save', {
       ...model.value,
@@ -121,7 +120,7 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await $timetable.updateEvent(props.data!.id, model.value)
+  const success = await $timetable.apiUpdate(props.data!.id, model.value)
 
   if (success) {
     $emit('edit', {

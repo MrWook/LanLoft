@@ -1,9 +1,16 @@
 import useApiCall from '~/composables/utils/useApiCall'
-import { UserStatus } from '@repo/shared/src/db/schema/users'
-import type { TypeListPayload } from '@repo/shared/src/api/typeList.schema'
+import {
+  type TypeListPayloadSchema,
+  UserStatus,
+} from '@repo/shared/src/api/typeList.schema'
+
+export interface TypeList {
+  permissionGroups: TypeListPayloadSchema['permissionGroups']
+  userStatus: UserStatus[]
+}
 
 export default () => {
-  const types = useState<TypeListPayload>('types', () => {
+  const types = useState<TypeList>('types', () => {
     return {
       permissionGroups: [],
       userStatus: Object.values(UserStatus),
@@ -15,7 +22,7 @@ export default () => {
       method: 'get' as const,
     }
 
-    const response = await useApiCall<TypeListPayload>(apiConfig.route, {
+    const response = await useApiCall<TypeListPayloadSchema>(apiConfig.route, {
       method: apiConfig.method,
     })
     if (response) {

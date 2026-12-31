@@ -43,13 +43,10 @@ import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTim
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useSettings from '~/composables/useSettings'
 import DialogTimetableEvent from '~/components/pages/admin/gaming/timetable/DialogTimetableEvent.vue'
-import type {
-  TimetableEntry,
-  TimetablePayload,
-} from '@repo/shared/src/db/schema/independent/timetable'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
+import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 
 const $i18n = useI18n()
 useHead({
@@ -79,9 +76,7 @@ const setEventColor = (eventStart: Date, eventEnd: Date) => {
   return color
 }
 
-const parseBackendEventToVueCal = (
-  entry: TimetablePayload[0],
-): TimetableEvent => {
+const parseBackendEventToVueCal = (entry: TimetableEntry): TimetableEvent => {
   const eventStart = new Date(entry.start)
   const eventEnd = new Date(entry.end)
   return {
@@ -113,7 +108,7 @@ watch(
 const { openEditAddDialog, openAdd, isDialogEditAddOpen, editData } =
   useEditAddDialog<TimetableEntry>()
 
-const onAdded = (newEvent: TimetablePayload[0]) => {
+const onAdded = (newEvent: TimetableEntry) => {
   events.value.push(parseBackendEventToVueCal(newEvent))
 }
 

@@ -5,14 +5,6 @@ export enum Language {
   EN = 'en',
 }
 
-export interface ApiAddResponse {
-  id: number
-  fileId: number
-}
-export interface ApiFileResponse {
-  id: number
-}
-
 export declare type WithId<TSchema> = TSchema & {
   id: number
 }

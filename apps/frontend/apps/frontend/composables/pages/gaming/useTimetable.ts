@@ -1,8 +1,12 @@
 import useApiCall from '~/composables/utils/useApiCall'
-import { type ApiAddResponse } from '~/types'
-import type { TimetableEntry } from '@repo/shared/src/db/schema/independent/timetable'
 import usePermissions from '~/composables/usePermissions'
-import { type ListTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import {
+  type ListTimetablePayloadSchema,
+  type TimetableEntry,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
+import { EditTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/editTimetable.schema'
+import { RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/timetable/removeTimetable.schema'
 
 export default function useTimetable() {
   const apiBasePath = '/gaming/timetable'
@@ -12,22 +16,28 @@ export default function useTimetable() {
   }
 
   const apiCreate = async (body: Omit<TimetableEntry, 'id'>) => {
-    return await useApiCall<ApiAddResponse>(apiBasePath, {
+    return await useApiCall<CreateTimetablePayloadSchema>(apiBasePath, {
       method: 'post',
       body,
     })
   }
 
   const apiUpdate = async (id: number, body: Omit<TimetableEntry, 'id'>) => {
-    return await useApiCall(`${apiBasePath}/${id}`, {
-      method: 'put',
-      body,
-    })
+    return await useApiCall<EditTimetablePayloadSchema>(
+      `${apiBasePath}/${id}`,
+      {
+        method: 'put',
+        body,
+      },
+    )
   }
   const apiDelete = async (id: number) => {
-    return await useApiCall(`${apiBasePath}/${id}`, {
-      method: 'delete',
-    })
+    return await useApiCall<RemoveTimetableParamsSchema>(
+      `${apiBasePath}/${id}`,
+      {
+        method: 'delete',
+      },
+    )
   }
 
   const $permissions = usePermissions()

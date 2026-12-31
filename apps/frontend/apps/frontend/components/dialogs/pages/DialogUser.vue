@@ -60,10 +60,8 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useTypes from '~/composables/useTypes'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useUsers from '~/composables/pages/admin/useUsers'
-import {
-  type ListUserEntry,
-  UserStatus,
-} from '@repo/shared/src/db/schema/users'
+import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 
 export type ModelEdit = Omit<ListUserEntry, 'isSuper'>
 
@@ -98,7 +96,7 @@ const resetForm = () => {
     username: '',
     password: '',
     permissionGroupId: 1,
-    status: $types.types.value.userStatus?.[0].id,
+    status: UserStatus.REGISTERED,
   }
 }
 
@@ -158,6 +156,6 @@ const permissionGroups = computed(() => {
 })
 
 const statusOptions = computed(() => {
-  return $types.types.value.userStatus || []
+  return $types.types.userStatus || []
 })
 </script>

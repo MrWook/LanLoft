@@ -19,14 +19,14 @@
 
 <script lang="ts" setup>
 import useApiCall from '~/composables/utils/useApiCall'
-import type { ListFeedbackPayload } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
+import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 
 const $i18n = useI18n()
 useHead({
   title: $i18n.t('menu.admin.feedback'),
 })
 const { data } = await useAsyncData('feedback-list', async () => {
-  return await useApiCall<ListFeedbackPayload>('/admin/feedback', {
+  return await useApiCall<ListFeedbackPayloadSchema>('/admin/feedback', {
     method: 'get',
   })
 })

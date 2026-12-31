@@ -1,7 +1,9 @@
-import type { Static } from '@fastify/type-provider-typebox'
-import { timetablePayload } from '../../../db/schema/independent/timetable'
+import { Static, Type } from '@fastify/type-provider-typebox'
+import { timetableEntry } from '../../../db/schema/independent/timetable'
 
-export const listTimetablePayloadSchema = timetablePayload
+export type TimetableEntry = Static<typeof timetableEntry>
+
+export const listTimetablePayloadSchema = Type.Array(timetableEntry)
 
 export type ListTimetablePayloadSchema = Static<
   typeof listTimetablePayloadSchema

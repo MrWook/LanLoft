@@ -10,6 +10,7 @@ node_modules
 # testing
 coverage
 .eslintcache
+specs/reports
 
 # next.js
 .next/

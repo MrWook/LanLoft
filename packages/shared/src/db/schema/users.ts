@@ -13,17 +13,12 @@ import {
   createSelectSchema,
   createUpdateSchema,
 } from 'drizzle-typebox'
-import { type Static, Type } from '@fastify/type-provider-typebox'
+import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import permissionGroupsTable from './permissionGroups'
 import gameSearchUsersTable from './gameSearchUsers'
+import { UserStatus } from '../../api/typeList.schema'
 
-export enum UserStatus {
-  REGISTERED = 'registered',
-  ACTIVE = 'active',
-  BLOCKED = 'blocked',
-  DELETED = 'deleted',
-}
 // this is needed so it has the correct type
 const statusArray = Object.values(UserStatus) as [string, ...string[]]
 const usersTable = mysqlTable(
@@ -69,11 +64,6 @@ export const insertUsersSchema = createInsertSchema(usersTable)
 // Schema for updating a user - can be used to validate API responses
 export const updateUsersSchema = createUpdateSchema(usersTable)
 // Schema for selecting a user - can be used to validate API responses
-const userSelectEntry = createSelectSchema(usersTable, {
+export const userSelectEntry = createSelectSchema(usersTable, {
   status: Type.Enum(UserStatus),
 })
-
-export const listUserEntry = Type.Omit(userSelectEntry, ['password'])
-export type ListUserEntry = Static<typeof listUserEntry>
-export const listUsersPayload = Type.Array(listUserEntry)
-export type ListUsersPayload = Static<typeof listUsersPayload>

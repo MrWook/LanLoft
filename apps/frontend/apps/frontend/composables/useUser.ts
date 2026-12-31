@@ -38,7 +38,7 @@ export default () => {
     user.value.permissions = []
   }
 
-  const checkExpiration = (date: string | null) => {
+  const checkExpiration = (date?: string | null) => {
     if (!date) {
       return false
     }

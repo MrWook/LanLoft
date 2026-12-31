@@ -49,7 +49,6 @@
 
 <script lang="ts" setup>
 import type { DataTableHeader } from '~/types'
-import type { ListUserEntry } from '@repo/shared/src/db/schema/users'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useUsers from '~/composables/pages/admin/useUsers'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
@@ -57,6 +56,7 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import useTypes from '~/composables/useTypes'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
+import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 
 const $types = useTypes()
 const getPermissionGroup = (item: ListUserEntry) => {

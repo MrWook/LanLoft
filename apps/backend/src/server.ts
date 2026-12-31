@@ -33,7 +33,7 @@ const createServer = async () => {
 
   await fastify.register(pluginRegister)
 
-  await fastify.decorate(
+  fastify.decorate(
     'playingService',
     new PlayingService(new PlayingRepository(fastify.db)),
   )
