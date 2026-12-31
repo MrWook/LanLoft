@@ -20,16 +20,19 @@
 <script lang="ts" setup>
 import useApiCall from '~/composables/utils/useApiCall'
 import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
+import pollInterval from '~/utils/pollInterval'
 
 const $i18n = useI18n()
 useHead({
   title: $i18n.t('menu.admin.feedback'),
 })
-const { data } = await useAsyncData('feedback-list', async () => {
+const { data, refresh } = await useAsyncData('feedback-list', async () => {
   return await useApiCall<ListFeedbackPayloadSchema>('/admin/feedback', {
     method: 'get',
   })
 })
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
 </script>
 
 <style lang="scss" scoped>

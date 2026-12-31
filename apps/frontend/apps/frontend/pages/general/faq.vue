@@ -29,6 +29,7 @@ import useMarkup from '~/composables/pages/general/useMarkup'
 import MarkdownView from '~/components/common/MarkdownView.vue'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
 import useSettings from '~/composables/useSettings'
+import pollInterval from '~/utils/pollInterval'
 
 const $i18n = useI18n()
 useHead({
@@ -36,9 +37,11 @@ useHead({
 })
 const markupName = 'faq'
 const $markup = useMarkup()
-const { data } = await useAsyncData('faq-details', async () => {
+const { data, refresh } = await useAsyncData('faq-details', async () => {
   return await $markup.apiDetail(markupName)
 })
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
 
 const viewSize = computed(() => {
   return $markup.isAllowedToUpdate.value ? 6 : 12

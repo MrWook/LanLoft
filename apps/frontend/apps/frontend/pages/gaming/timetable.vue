@@ -47,6 +47,7 @@ import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import pollInterval from '~/utils/pollInterval'
 
 const $i18n = useI18n()
 useHead({
@@ -94,6 +95,8 @@ const parseBackendEventToVueCal = (entry: TimetableEntry): TimetableEvent => {
 const { data } = await useAsyncData('timetable', async () => {
   return await $timetable.apiList()
 })
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
 watch(
   data,
   (newData) => {

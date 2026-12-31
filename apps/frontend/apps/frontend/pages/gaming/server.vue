@@ -127,6 +127,7 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import pollInterval from '~/utils/pollInterval'
 
 // Page setup
 const $i18n = useI18n()
@@ -144,6 +145,8 @@ const { data: servers, refresh } = await useAsyncData(
     return await $gameServers.apiList()
   },
 )
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListGameServerEntry>()
@@ -153,15 +156,4 @@ const onConfirmRemove = async (server: ListGameServerEntry) => {
     await refresh()
   }
 }
-
-const pollingInterval = ref<NodeJS.Timeout | null>(null)
-onMounted(() => {
-  pollingInterval.value = setInterval(refresh, 5000)
-})
-
-onUnmounted(() => {
-  if (pollingInterval.value) {
-    clearInterval(pollingInterval.value)
-  }
-})
 </script>

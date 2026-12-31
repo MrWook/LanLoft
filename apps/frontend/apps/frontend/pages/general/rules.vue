@@ -54,6 +54,7 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
+import pollInterval from '~/utils/pollInterval'
 
 const $i18n = useI18n()
 useHead({
@@ -63,6 +64,8 @@ const $rules = useRules()
 const { data, refresh } = await useAsyncData('rules-list', async () => {
   return await $rules.apiList()
 })
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
 
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListRulesEntry>()

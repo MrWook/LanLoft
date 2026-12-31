@@ -89,6 +89,7 @@ import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import pollInterval from '~/utils/pollInterval'
 
 // Page setup
 const $i18n = useI18n()
@@ -99,18 +100,8 @@ const $playing = usePlaying()
 const { data: playing, refresh } = await useAsyncData('user-list', async () => {
   return await $playing.apiList()
 })
-
-const pollingInterval = ref<NodeJS.Timeout | null>(null)
-onMounted(() => {
-  pollingInterval.value = setInterval(refresh, 5000)
-})
-
-onUnmounted(() => {
-  if (pollingInterval.value) {
-    clearInterval(pollingInterval.value)
-    pollingInterval.value = null
-  }
-})
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
 
 // Reactive data
 const $config = useRuntimeConfig()

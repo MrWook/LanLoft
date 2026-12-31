@@ -99,6 +99,7 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import { type ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import pollInterval from '~/utils/pollInterval'
 
 // Page setup
 const $i18n = useI18n()
@@ -116,6 +117,8 @@ const { data: downloads, refresh } = await useAsyncData(
     return await $downloads.apiList()
   },
 )
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListDownloadsEntry>()
@@ -125,15 +128,4 @@ const onConfirmRemove = async (download: ListDownloadsEntry) => {
     await refresh()
   }
 }
-
-const pollingInterval = ref<NodeJS.Timeout | null>(null)
-onMounted(() => {
-  pollingInterval.value = setInterval(refresh, 5000)
-})
-
-onUnmounted(() => {
-  if (pollingInterval.value) {
-    clearInterval(pollingInterval.value)
-  }
-})
 </script>

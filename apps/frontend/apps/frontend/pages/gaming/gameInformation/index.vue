@@ -70,6 +70,7 @@ import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { type ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
+import pollInterval from '~/utils/pollInterval'
 
 const $i18n = useI18n()
 useHead({
@@ -82,6 +83,8 @@ const { settings } = useSettings()
 const { data, refresh } = await useAsyncData('games-list', async () => {
   return await $gameInformation.apiList(settings.value.config.language)
 })
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
 
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListGameInformationPayloadSchema>()
