@@ -102,6 +102,22 @@ const createServer = async ({
     : null
   fastify.decorate('gameServerPoll', gamedigGameServerPoll)
 
+  // The copy of the lan-server's players, decorated before the routes so the archive can pause it.
+  const lanServerDbPath = fastify.config.APP_LAN_SERVER_DB_PATH
+  const lanServerSync =
+    syncLanServer && lanServerDbPath
+      ? new LanServerSync(lanServerDbPath, {
+          players: new EtiPlayersRepository(fastify.db),
+          sessions: new EtiGameSessionsRepository(fastify.db),
+          parties: new PartiesRepository(fastify.db),
+          log: fastify.log,
+          onChanged: () => {
+            fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
+          },
+        })
+      : null
+  fastify.decorate('lanServerSync', lanServerSync)
+
   await fastify.register(pluginAutoload, {
     dir: path.join(__dirname, 'routes'),
     matchFilter: /.*.route.ts/,
@@ -134,17 +150,7 @@ const createServer = async ({
     })
   }
 
-  const lanServerDbPath = fastify.config.APP_LAN_SERVER_DB_PATH
-  if (syncLanServer && lanServerDbPath) {
-    const lanServerSync = new LanServerSync(lanServerDbPath, {
-      players: new EtiPlayersRepository(fastify.db),
-      sessions: new EtiGameSessionsRepository(fastify.db),
-      parties: new PartiesRepository(fastify.db),
-      log: fastify.log,
-      onChanged: () => {
-        fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
-      },
-    })
+  if (lanServerSync) {
     fastify.addHook('onListen', async () => {
       // copies what the lan-server stored while the app was down, not awaited as nothing waits for it
       void lanServerSync.syncNow()

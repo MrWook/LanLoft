@@ -5,6 +5,7 @@ import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
 import PlayingService from '../src/services/Playing'
 import type GamedigGameServerPoll from '../src/helper/GamedigGameServerPoll'
+import type LanServerSync from '../src/helper/LanServerSync'
 import LiveUpdatesService from '../src/services/LiveUpdates'
 import Notifier from '../src/services/notifications/Notifier'
 import type { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -23,6 +24,9 @@ declare module 'fastify' {
     playingService: PlayingService
     // the poll of the game servers, null where createServer does not poll them (the tests)
     gameServerPoll: GamedigGameServerPoll | null
+    // the copy of the lan-server's players, null without APP_LAN_SERVER_DB_PATH and where createServer does not
+    // sync (the tests); the archive pauses it
+    lanServerSync: LanServerSync | null
     liveUpdates: LiveUpdatesService
     notifier: Notifier
     // the public VAPID key of a working push setup, null while push is off, see plugins/notifications.ts

@@ -103,6 +103,82 @@ describe('readLanServerDb', () => {
     ])
   })
 
+  it('should give an open session the start of the session that follows it in time, whatever the id order', () => {
+    const path = create({
+      sessions: [
+        { id: 1, uid: 'a', startedAt: '2026-11-26 08:00:00' },
+        {
+          id: 2,
+          uid: 'a',
+          startedAt: '2026-11-26 08:40:00',
+          endedAt: '2026-11-26 08:50:00',
+        },
+        {
+          id: 3,
+          uid: 'a',
+          startedAt: '2026-11-26 08:20:00',
+          endedAt: '2026-11-26 08:30:00',
+        },
+        {
+          id: 4,
+          uid: 'b',
+          startedAt: '2026-11-26 09:30:00',
+          endedAt: '2026-11-26 09:40:00',
+        },
+        { id: 5, uid: 'b', startedAt: '2026-11-26 09:00:00' },
+        { id: 6, uid: 'c', startedAt: '2026-11-26 10:00:00' },
+        {
+          id: 7,
+          uid: 'c',
+          startedAt: '2026-11-26 09:50:00',
+          endedAt: '2026-11-26 09:55:00',
+        },
+      ],
+    })
+
+    const result = readLanServerDb(path, {
+      afterSessionId: 0,
+      openSessionIds: [],
+    })
+
+    const nextOf = (id: number) =>
+      result.sessions.find((session) => session.id === id)?.nextStartedAt
+    expect(nextOf(1)).toEqual(new Date('2026-11-26T08:20:00Z'))
+    expect(nextOf(5)).toEqual(new Date('2026-11-26T09:30:00Z'))
+    expect(nextOf(6)).toBeNull()
+  })
+
+  it('should give an open session a next session with the same start only when its id is higher', () => {
+    const path = create({
+      sessions: [
+        {
+          id: 1,
+          uid: 'a',
+          startedAt: '2026-11-26 08:00:00',
+          endedAt: '2026-11-26 08:10:00',
+        },
+        { id: 2, uid: 'a', startedAt: '2026-11-26 08:00:00' },
+        { id: 3, uid: 'b', startedAt: '2026-11-26 09:00:00' },
+        {
+          id: 4,
+          uid: 'b',
+          startedAt: '2026-11-26 09:00:00',
+          endedAt: '2026-11-26 09:10:00',
+        },
+      ],
+    })
+
+    const result = readLanServerDb(path, {
+      afterSessionId: 0,
+      openSessionIds: [],
+    })
+
+    const nextOf = (id: number) =>
+      result.sessions.find((session) => session.id === id)?.nextStartedAt
+    expect(nextOf(2)).toBeNull()
+    expect(nextOf(3)).toEqual(new Date('2026-11-26T09:00:00Z'))
+  })
+
   it('should report the highest session id', () => {
     const path = create({ sessions })
 

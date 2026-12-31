@@ -416,6 +416,124 @@ describe('LanServerSync', () => {
     expect((await findSession(1)).etiGameId).toBe('x'.repeat(191))
   })
 
+  it('should skip a player whose uid is longer than its column, with its sessions, and warn once', async () => {
+    const path = fixture({
+      players: [{ uid: 'u'.repeat(300) }, { uid: 'uid-1', nickname: 'Anna' }],
+      sessions: [
+        { id: 1, uid: 'u'.repeat(300), gameId: 'WC3' },
+        { id: 2, uid: 'uid-1', gameId: 'ROCKET' },
+      ],
+    })
+    const sync = createSync(path)
+
+    await sync.syncNow()
+    await sync.syncNow()
+
+    const summary = await sessions.findOpenSummary()
+    expect(summary).toHaveLength(1)
+    expect(summary[0]).toMatchObject({ player: 'Anna', etiGameId: 'ROCKET' })
+    expect(await allSessions()).toHaveLength(1)
+    expect(log.warn).toHaveBeenCalledTimes(1)
+    expect(log.info).not.toHaveBeenCalled()
+  })
+
+  it('should keep an open session open when a session with a higher id started before it', async () => {
+    const path = fixture({
+      players: [{ uid: 'uid-1' }],
+      sessions: [
+        {
+          id: 1,
+          uid: 'uid-1',
+          gameId: 'ROCKET',
+          startedAt: '2026-11-26 08:30:00',
+        },
+        {
+          id: 2,
+          uid: 'uid-1',
+          gameId: 'WC3',
+          startedAt: '2026-11-26 08:00:00',
+          endedAt: '2026-11-26 08:10:00',
+          durationSeconds: 600,
+        },
+      ],
+    })
+
+    await createSync(path).syncNow()
+
+    const rocket = await findSession(1)
+    expect(rocket.endedAt).toBeNull()
+    expect(await sessions.findOpenSummary()).toHaveLength(1)
+  })
+
+  describe('pause', () => {
+    const endedSessionFixture = () =>
+      fixture({
+        players: [{ uid: 'uid-1', lastSeen: '2026-11-26 09:00:00' }],
+        sessions: [
+          {
+            id: 1,
+            uid: 'uid-1',
+            gameId: 'WC3',
+            startedAt: '2026-11-26 08:00:00',
+            endedAt: '2026-11-26 08:50:00',
+            durationSeconds: 3000,
+          },
+        ],
+      })
+
+    // What the archive does to the sync's tables: it empties them and moves the cutoff past their sessions.
+    const wipe = async () => {
+      await sessions.deleteAll()
+      await players.deleteAll()
+      cutoff = new Date('2026-11-26T10:00:00Z')
+    }
+
+    it('should not let a tick started during the paused work bring wiped rows back', async () => {
+      const sync = createSync(endedSessionFixture())
+      let tick: Promise<void> | undefined
+
+      await sync.pause(async () => {
+        tick = sync.syncNow()
+        await wipe()
+      })
+      await tick
+
+      expect(await allSessions()).toEqual([])
+      expect(
+        await players.findBySourceKey(EtiPlayerSource.LAN_SERVER, 'uid-1'),
+      ).toBeUndefined()
+    })
+
+    it('should wait for a running tick before the paused work starts', async () => {
+      const sync = createSync(endedSessionFixture())
+
+      const tick = sync.syncNow()
+      const result = await sync.pause(async () => {
+        await wipe()
+        return 'archived'
+      })
+      await tick
+      await sync.syncNow()
+
+      expect(result).toBe('archived')
+      expect(await allSessions()).toEqual([])
+      expect(
+        await players.findBySourceKey(EtiPlayerSource.LAN_SERVER, 'uid-1'),
+      ).toBeUndefined()
+    })
+
+    it('should sync again after the paused work failed', async () => {
+      const sync = createSync(endedSessionFixture())
+
+      await expect(
+        sync.pause(() => Promise.reject(new Error('archive failed'))),
+      ).rejects.toThrow('archive failed')
+      await sync.syncNow()
+
+      expect(await allSessions()).toHaveLength(1)
+    })
+  })
+
   it('should warn once for a missing file and sync once it exists', async () => {
     const path = fixture({
       players: [{ uid: 'uid-1' }],

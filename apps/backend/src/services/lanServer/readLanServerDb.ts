@@ -30,7 +30,7 @@ export interface LanServerSession {
   startedAt: Date
   endedAt: Date | null
   durationSeconds: number
-  // the start of the player's next session by id, read for an open session only, null when there is none
+  // the start of the player's next session by start time, read for an open session only, null when there is none
   nextStartedAt: Date | null
 }
 
@@ -83,6 +83,52 @@ function assertSchema(db: DatabaseSync) {
         `Table ${table} lacks the column(s) ${missing.join(', ')}`,
       )
     }
+  }
+}
+
+// The lan-server leaves a session open for good when it misses its end, so the start of the player's next session
+// tells the sync when an open one ended. The next session is the one that starts next, ties broken by id: the ids
+// need not follow the starts, and an end taken from a session that started earlier would come before the start.
+function addNextStarts(db: DatabaseSync, sessions: LanServerSession[]) {
+  const open = sessions.filter((session) => session.endedAt === null)
+  if (open.length === 0) {
+    return
+  }
+  const uids = [...new Set(open.map((session) => session.uid))]
+  const rows = db
+    .prepare(
+      `SELECT id, uid, started_at FROM game_sessions WHERE uid IN (${uids.map(() => '?').join(', ')})`,
+    )
+    .all(...uids) as Row[]
+  const startsByUid = new Map<string, { id: number; startedAt: Date }[]>()
+  for (const row of rows) {
+    const startedAt = parseLanServerTime(row.started_at as string | null)
+    // An unreadable start only leaves no end for the session before it, its own row counts as skipped.
+    if (!(startedAt instanceof Date)) {
+      continue
+    }
+    const uid = text(row.uid)
+    const starts = startsByUid.get(uid) ?? []
+    starts.push({ id: Number(row.id), startedAt })
+    startsByUid.set(uid, starts)
+  }
+  for (const session of open) {
+    let next: { id: number; startedAt: Date } | undefined
+    for (const candidate of startsByUid.get(session.uid) ?? []) {
+      const isAfter =
+        candidate.startedAt > session.startedAt ||
+        (candidate.startedAt.getTime() === session.startedAt.getTime() &&
+          candidate.id > session.id)
+      const isEarlier =
+        next === undefined ||
+        candidate.startedAt < next.startedAt ||
+        (candidate.startedAt.getTime() === next.startedAt.getTime() &&
+          candidate.id < next.id)
+      if (isAfter && isEarlier) {
+        next = candidate
+      }
+    }
+    session.nextStartedAt = next?.startedAt ?? null
   }
 }
 
@@ -140,15 +186,7 @@ export default function readLanServerDb(
         : 'id > ?'
     const sessionRows = db
       .prepare(
-        // The lan-server leaves a session open for good when it misses its end, so the start of the player's next
-        // session tells the sync when an open one ended. The ids grow with the time, so the next id is the next session.
-        `SELECT id, uid, game_id, started_at, ended_at, duration_s,
-          CASE WHEN ended_at IS NULL THEN (
-            SELECT next.started_at FROM game_sessions AS next
-            WHERE next.uid = game_sessions.uid AND next.id > game_sessions.id
-            ORDER BY next.id LIMIT 1
-          ) END AS next_started_at
-        FROM game_sessions WHERE ${where} ORDER BY id`,
+        `SELECT id, uid, game_id, started_at, ended_at, duration_s FROM game_sessions WHERE ${where} ORDER BY id`,
       )
       .all(query.afterSessionId, ...query.openSessionIds) as Row[]
     const sessions: LanServerSession[] = []
@@ -159,10 +197,6 @@ export default function readLanServerDb(
         skippedRows += 1
         continue
       }
-      // An unreadable next start only leaves the session open, it is the next session's own row that counts as skipped.
-      const nextStartedAt = parseLanServerTime(
-        row.next_started_at as string | null,
-      )
       sessions.push({
         id: Number(row.id),
         uid: text(row.uid),
@@ -170,9 +204,10 @@ export default function readLanServerDb(
         startedAt,
         endedAt,
         durationSeconds: numberOrZero(row.duration_s),
-        nextStartedAt: nextStartedAt instanceof Date ? nextStartedAt : null,
+        nextStartedAt: null,
       })
     }
+    addNextStarts(db, sessions)
 
     const maxRow = db
       .prepare('SELECT MAX(id) AS maxId FROM game_sessions')

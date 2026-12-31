@@ -5,6 +5,7 @@ import archiveParty from '../../../services/parties/archiveParty'
 import PartyArchiveError from '../../../services/parties/PartyArchiveError'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
+import type LanServerSync from '../../../helper/LanServerSync'
 import archiveRoute from './archive.route'
 
 vi.mock('../../../services/parties/archiveParty', () => ({ default: vi.fn() }))
@@ -16,8 +17,12 @@ const NEXT_PARTY = {
   acceptOpenMoney: false,
 }
 
-const archive = async (payload: object) => {
+const archive = async (
+  payload: object,
+  lanServerSync: Pick<LanServerSync, 'pause'> | null = null,
+) => {
   const app = await setupFastify()
+  app.decorate('lanServerSync', lanServerSync as LanServerSync | null)
   app.register(archiveRoute, { prefix: '/parties' })
   return await app.inject({ method: 'POST', url: '/parties/archive', payload })
 }
@@ -62,6 +67,27 @@ describe('POST /admin/parties/archive', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: 4 })
     expect(archiveParty).toHaveBeenCalledWith(expect.anything(), NEXT_PARTY)
+  })
+
+  // A tick of the lan-server sync that overlapped the wipe would copy the wiped players and sessions back.
+  it('archives while the lan-server sync is paused', async () => {
+    const events: string[] = []
+    const pause = async <T>(work: () => Promise<T>) => {
+      events.push('paused')
+      const result = await work()
+      events.push('resumed')
+      return result
+    }
+    vi.mocked(archiveParty).mockImplementation(() => {
+      events.push('archived')
+      return Promise.resolve(6)
+    })
+
+    const response = await archive(NEXT_PARTY, { pause })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 6 })
+    expect(events).toEqual(['paused', 'archived', 'resumed'])
   })
 
   it('rejects start after end', async () => {

@@ -58,8 +58,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.paramsInvalid({ origin: 'partiesArchive' })
       }
 
+      // A tick of the lan-server sync that read the cutoff before the wipe would copy the wiped players and sessions
+      // back after it, so the archive runs while the sync is paused.
+      const run = () => archiveParty(fastify.db, request.body)
       try {
-        return { id: await archiveParty(fastify.db, request.body) }
+        const id = fastify.lanServerSync
+          ? await fastify.lanServerSync.pause(run)
+          : await run()
+        return { id }
       } catch (error) {
         if (error instanceof PartyArchiveError) {
           throw fastify.customErrors[error.code]({ origin: 'partiesArchive' })

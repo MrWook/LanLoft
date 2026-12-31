@@ -51,16 +51,18 @@ const toPlayer = (player: LanServerPlayer) => ({
 
 // The lan-server leaves a session open for good when it misses its end, so an open one that the player's next
 // session follows ends at that one's start. It happens before the archive check, so such a session of an archived
-// party is not copied as open again.
+// party is not copied as open again. The reader picks the next session by its start, the guard keeps an end before
+// the start out of the table should that ever change.
 const withEnd = (session: LanServerSession) => {
-  if (session.endedAt !== null || session.nextStartedAt === null) {
+  if (
+    session.endedAt !== null ||
+    session.nextStartedAt === null ||
+    session.nextStartedAt < session.startedAt
+  ) {
     return session
   }
-  const durationSeconds = Math.max(
-    0,
-    Math.round(
-      (session.nextStartedAt.getTime() - session.startedAt.getTime()) / 1000,
-    ),
+  const durationSeconds = Math.round(
+    (session.nextStartedAt.getTime() - session.startedAt.getTime()) / 1000,
   )
   return { ...session, endedAt: session.nextStartedAt, durationSeconds }
 }
@@ -84,6 +86,11 @@ export default class LanServerSync {
   private isFailing = false
 
   private isResetWarned = false
+
+  private warnedLongUids = new Set<string>()
+
+  // While above 0 no tick starts, see pause.
+  private pauses = 0
 
   private read: typeof readLanServerDb
 
@@ -142,6 +149,18 @@ export default class LanServerSync {
       if (cutoff && player.lastSeen < cutoff && !keptUids.has(player.uid)) {
         continue
       }
+      // Strict MariaDB rejects a key longer than its column, which would stop every tick. A cut key could merge two
+      // players, so such a player is skipped, and its sessions with it as they find no player id.
+      if (player.uid.length > ETI_TEXT_LENGTH) {
+        if (!this.warnedLongUids.has(player.uid)) {
+          this.warnedLongUids.add(player.uid)
+          log.warn(
+            { uid: cut(player.uid, 50), length: player.uid.length },
+            'Skipped a lan-server player whose uid is longer than its column',
+          )
+        }
+        continue
+      }
       const id = await players.upsert(toPlayer(player))
       playerIds.set(player.uid, id)
     }
@@ -191,12 +210,29 @@ export default class LanServerSync {
     }
   }
 
-  // never rejects; a sync that is still running is awaited instead of started a second time
+  // never rejects; a sync that is still running is awaited instead of started a second time, and none starts while
+  // paused, the next tick after the pause catches up
   public async syncNow() {
+    if (this.pauses > 0) {
+      return
+    }
     this.syncing ??= this.run().finally(() => {
       this.syncing = undefined
     })
     await this.syncing
+  }
+
+  // Runs work while no tick runs: it waits for a running tick and keeps new ones from starting until work settled.
+  // The archive needs it, as a tick that read the cutoff before the wipe would copy the wiped players and sessions
+  // back after it.
+  public async pause<T>(work: () => Promise<T>): Promise<T> {
+    this.pauses += 1
+    try {
+      await this.syncing
+      return await work()
+    } finally {
+      this.pauses -= 1
+    }
   }
 
   public start() {
