@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
@@ -10,6 +11,9 @@ import {
   type EditUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
 import { type RemoveUserPayloadSchema } from '@repo/shared/src/api/admin/users/removeUser.schema'
+
+import { type ApproveUsersPayloadSchema } from '@repo/shared/src/api/admin/users/approveUsers.schema'
+import { type UserStatus } from '@repo/shared/src/api/typeList.schema'
 
 export default function useUsers() {
   const apiBasePath = '/admin/users'
@@ -41,6 +45,19 @@ export default function useUsers() {
     })
   }
 
+  const approve = async (ids: number[]) => {
+    if (ids.length === 0) {
+      return
+    }
+    await useApiCall<ApproveUsersPayloadSchema>(`${apiBasePath}/approve`, {
+      method: 'post',
+      body: { userIds: ids },
+    })
+  }
+
+  // lives in the composable so the chip of the page and its table agree
+  const statusFilter = ref<UserStatus | null>(null)
+
   const $permissions = usePermissions()
   const isAllowedToList = computed(() => {
     return $permissions.checkPermissionByRouteName('usersList')
@@ -51,6 +68,9 @@ export default function useUsers() {
   const isAllowedToDelete = computed(() => {
     return $permissions.checkPermissionByRouteName('usersDelete')
   })
+  const isAllowedToApprove = computed(() => {
+    return $permissions.checkPermissionByRouteName('usersApprove')
+  })
   const isAllowedToAdd = computed(() => {
     return $permissions.checkPermissionByRouteName('usersCreate')
   })
@@ -60,9 +80,12 @@ export default function useUsers() {
     apiCreate,
     apiUpdate,
     apiDelete,
+    approve,
+    statusFilter,
     isAllowedToList,
     isAllowedToUpdate,
     isAllowedToDelete,
     isAllowedToAdd,
+    isAllowedToApprove,
   }
 }

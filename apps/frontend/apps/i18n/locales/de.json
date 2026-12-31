@@ -612,6 +612,10 @@
       "openScreenHint": "Über http kann der Browser den Bildschirm nicht wachhalten: Schalte den Ruhezustand des Anzeigegeräts im Betriebssystem oder Kiosk-Browser aus. Mit https oder localhost bleibt der Bildschirm von selbst an."
     },
     "users": {
+      "pending": "warten auf Freigabe",
+      "approve": "Freigeben",
+      "reject": "Ablehnen",
+      "approveSelected": "Ausgewählte freigeben",
       "header": "Benutzer",
       "table": {
         "username": "Benutzername",

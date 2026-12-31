@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h } from 'vue'
+import { computed, defineComponent, h, ref } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
@@ -46,6 +46,7 @@ interface Permissions {
   isAllowedToAdd?: boolean
   isAllowedToUpdate?: boolean
   isAllowedToDelete?: boolean
+  isAllowedToApprove?: boolean
 }
 
 const mockUsers = (permissions: Permissions = {}) => {
@@ -69,6 +70,9 @@ const mockUsers = (permissions: Permissions = {}) => {
     apiCreate: vi.fn(),
     apiUpdate: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),
+    approve: vi.fn().mockResolvedValue(undefined),
+    statusFilter: ref<UserStatus | null>(null),
+    isAllowedToApprove: computed(() => permissions.isAllowedToApprove ?? false),
     isAllowedToList: computed(() => true),
     isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
     isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
@@ -286,5 +290,113 @@ describe('users page', () => {
 
     expect($users.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
     expect($users.apiList).toHaveBeenCalledOnce()
+  })
+
+  describe('sign-up approval', () => {
+    const mockWithSignUp = (permissions: Permissions) => {
+      const $users = mockUsers(permissions)
+      $users.apiList.mockResolvedValue([
+        {
+          id: 2,
+          username: 'gamer',
+          status: UserStatus.ACTIVE,
+          isSuper: false,
+          permissionGroupId: 2,
+        },
+        {
+          id: 3,
+          username: 'newbie',
+          status: UserStatus.REGISTERED,
+          isSuper: false,
+          permissionGroupId: 2,
+        },
+        {
+          id: 4,
+          username: 'newer',
+          status: UserStatus.REGISTERED,
+          isSuper: false,
+          permissionGroupId: 2,
+        },
+      ])
+      return $users
+    }
+
+    it('shows approve and reject on registered rows only', async () => {
+      mockWithSignUp({ isAllowedToApprove: true, isAllowedToDelete: true })
+
+      await renderPage()
+
+      expect(
+        within(getRow('newbie')).getByTestId('button-approve'),
+      ).toBeVisible()
+      expect(
+        within(getRow('newbie')).getByTestId('button-reject'),
+      ).toBeVisible()
+      expect(
+        within(getRow('gamer')).queryByTestId('button-approve'),
+      ).not.toBeInTheDocument()
+      expect(
+        within(getRow('gamer')).queryByTestId('button-reject'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('approve sends the row id', async () => {
+      const $users = mockWithSignUp({ isAllowedToApprove: true })
+      await renderPage()
+
+      await userEvent.click(
+        within(getRow('newbie')).getByTestId('button-approve'),
+      )
+
+      expect($users.approve).toHaveBeenCalledExactlyOnceWith([3])
+      expect($users.apiList).toHaveBeenCalledTimes(2)
+    })
+
+    it('bulk approve sends the selected registered ids and is disabled with none selected', async () => {
+      const $users = mockWithSignUp({ isAllowedToApprove: true })
+      await renderPage()
+      const bulk = screen.getByTestId('users-approve-selected')
+      expect(bulk).toBeDisabled()
+
+      await userEvent.click(within(getRow('gamer')).getByRole('checkbox'))
+      await userEvent.click(within(getRow('newbie')).getByRole('checkbox'))
+      await userEvent.click(bulk)
+
+      expect($users.approve).toHaveBeenCalledExactlyOnceWith([3])
+    })
+
+    it('reject asks for confirmation, then deletes', async () => {
+      const $users = mockWithSignUp({
+        isAllowedToApprove: true,
+        isAllowedToDelete: true,
+      })
+      await renderPage()
+
+      await userEvent.click(
+        within(getRow('newbie')).getByTestId('button-reject'),
+      )
+      expect($users.apiDelete).not.toHaveBeenCalled()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'form.delete' }),
+      )
+
+      expect($users.apiDelete).toHaveBeenCalledExactlyOnceWith(3)
+    })
+
+    it('the pending chip filters to registered', async () => {
+      const $users = mockWithSignUp({ isAllowedToApprove: true })
+      await renderPage()
+      expect(screen.getByTestId('users-pending-chip')).toHaveTextContent(
+        '2 pages.users.pending',
+      )
+
+      await userEvent.click(screen.getByTestId('users-pending-chip'))
+
+      expect($users.statusFilter.value).toBe(UserStatus.REGISTERED)
+      expect(
+        screen.queryByRole('cell', { name: 'gamer' }),
+      ).not.toBeInTheDocument()
+      expect(getRow('newbie')).toBeInTheDocument()
+    })
   })
 })

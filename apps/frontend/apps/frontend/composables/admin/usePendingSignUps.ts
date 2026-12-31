@@ -1,0 +1,39 @@
+import { readonly, ref, watch } from 'vue'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { type PendingCountPayloadSchema } from '@repo/shared/src/api/admin/users/pendingCount.schema'
+import useApiCall from '~/composables/utils/useApiCall'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import usePermissions from '~/composables/usePermissions'
+
+// The number of sign-ups waiting for approval, for the badge of the users entry. Only a user who may count them
+// asks, since the route answers nobody else.
+export default function usePendingSignUps() {
+  const $permissions = usePermissions()
+  const count = ref(0)
+
+  const refresh = async () => {
+    if (!$permissions.checkPermissionByRouteName('usersPendingCount')) {
+      return
+    }
+    const response = await useApiCall<PendingCountPayloadSchema>(
+      '/admin/users/pending-count',
+      {},
+    )
+    // a failed request keeps the last count instead of claiming that nothing is waiting
+    if (response) {
+      count.value = response.count
+    }
+  }
+
+  // the permissions arrive after the layout is set up on a fresh login
+  watch(
+    () => $permissions.checkPermissionByRouteName('usersPendingCount'),
+    () => {
+      void refresh()
+    },
+    { immediate: true },
+  )
+  useLiveUpdates(LiveUpdateTopic.USERS, refresh)
+
+  return { count: readonly(count) }
+}

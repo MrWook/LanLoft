@@ -663,6 +663,10 @@
       "openScreenHint": "Over plain http the browser cannot keep the screen awake: turn off the sleep of the display in the operating system or the kiosk browser. With https or localhost the screen stays awake on its own."
     },
     "users": {
+      "pending": "waiting for approval",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveSelected": "Approve selected",
       "header": "Users",
       "table": {
         "username": "Username",

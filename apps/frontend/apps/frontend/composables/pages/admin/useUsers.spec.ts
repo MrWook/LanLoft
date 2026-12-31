@@ -57,11 +57,36 @@ describe('useUsers', () => {
     expect(useApiCall).toHaveBeenCalledWith(url, options)
   })
 
+  it('should approve users in one request', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ approved: [3, 4] })
+
+    await useUsers().approve([3, 4])
+
+    expect(useApiCall).toHaveBeenCalledWith('/admin/users/approve', {
+      method: 'post',
+      body: { userIds: [3, 4] },
+    })
+  })
+
+  it('should send nothing when no user is to be approved', async () => {
+    vi.mocked(useApiCall).mockClear()
+
+    await useUsers().approve([])
+
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should filter by status, unfiltered at first', () => {
+    const users = useUsers()
+    expect(users.statusFilter.value).toBeNull()
+  })
+
   it.each([
     ['isAllowedToList', 'usersList'],
     ['isAllowedToAdd', 'usersCreate'],
     ['isAllowedToUpdate', 'usersEdit'],
     ['isAllowedToDelete', 'usersDelete'],
+    ['isAllowedToApprove', 'usersApprove'],
   ] as const)('should grant %s with %s', (permission, routeName) => {
     const users = useUsers()
 

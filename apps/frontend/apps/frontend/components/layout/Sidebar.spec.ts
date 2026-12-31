@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { h, type Plugin } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { h, nextTick, ref, type Plugin } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -8,7 +8,12 @@ import { VLayout } from 'vuetify/components'
 import pkg from '~~/package.json'
 import renderComponent from '~~/tests/utils/renderComponent'
 import type { MenuRoutes } from '~/composables/useSettings'
+import usePendingSignUps from '~/composables/admin/usePendingSignUps'
 import Sidebar from './Sidebar.vue'
+
+vi.mock('~/composables/admin/usePendingSignUps', () => ({ default: vi.fn() }))
+
+const pending = ref(0)
 
 const menu: MenuRoutes[] = [
   {
@@ -54,8 +59,54 @@ const renderSidebar = (
 }
 
 describe('Sidebar', () => {
+  beforeEach(() => {
+    pending.value = 0
+    vi.mocked(usePendingSignUps).mockReturnValue({ count: pending })
+  })
+
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('should show the badge with the count on the users entry and hide it at 0', async () => {
+    const usersMenu: MenuRoutes[] = [
+      {
+        id: 18,
+        key: 'admin',
+        title: 'Admin',
+        children: [
+          {
+            id: 19,
+            key: 'users',
+            title: 'Users',
+            props: { to: '/admin/users' },
+          },
+          {
+            id: 20,
+            key: 'games',
+            title: 'Games',
+            props: { to: '/admin/games' },
+          },
+        ],
+      },
+    ]
+    pending.value = 3
+
+    renderSidebar({ menu: usersMenu })
+
+    const badge = screen.getByTestId('sidebar-pending-badge')
+    expect(badge).toHaveTextContent('3')
+    expect(screen.getByText('Users').closest('.v-list-item')).toContainElement(
+      badge,
+    )
+    expect(screen.getAllByTestId('sidebar-pending-badge')).toHaveLength(1)
+
+    pending.value = 0
+    await nextTick()
+
+    expect(
+      screen.queryByTestId('sidebar-pending-badge'),
+    ).not.toBeInTheDocument()
   })
 
   it('should show every page at once, under the heading of its group', () => {

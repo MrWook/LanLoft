@@ -9,13 +9,37 @@
     </VCol>
     <VCol cols="12" class="entry-row">
       <DataTableCards
+        v-model="selectedIds"
         :headers="headers"
-        :items="data"
+        :items="visibleUsers"
         item-value="id"
+        :show-select="$users.isAllowedToApprove.value"
         :items-per-page="itemsPerPage"
         :hide-default-footer="fitsOnFirstPage(data)"
         :loading="status === 'pending'"
       >
+        <template v-if="$users.isAllowedToApprove.value" #top>
+          <div class="approval-bar" data-testid="users-approval-bar">
+            <VChip
+              v-if="pendingCount > 0 || isFilteredToPending"
+              :color="isFilteredToPending ? 'amber' : undefined"
+              :variant="isFilteredToPending ? 'flat' : 'outlined'"
+              data-testid="users-pending-chip"
+              @click="togglePendingFilter"
+            >
+              {{ pendingCount }} {{ $t('pages.users.pending') }}
+            </VChip>
+            <VSpacer />
+            <VBtn
+              color="primary"
+              :disabled="selectedPendingIds.length === 0"
+              data-testid="users-approve-selected"
+              @click="onApprove(selectedPendingIds)"
+            >
+              {{ $t('pages.users.approveSelected') }}
+            </VBtn>
+          </div>
+        </template>
         <template #[`item.status`]="{ item }">
           <VChip
             :color="statusColors[item.status]"
@@ -29,12 +53,33 @@
           {{ getPermissionGroup(item) }}
         </template>
         <template #[`item.actions`]="{ item }">
+          <VBtn
+            v-if="isPending(item) && $users.isAllowedToApprove.value"
+            :icon="mdiCheck"
+            :aria-label="$t('pages.users.approve')"
+            color="success"
+            data-testid="button-approve"
+            density="compact"
+            variant="plain"
+            @click.stop="onApprove([item.id])"
+          />
           <ButtonEdit
             v-if="$users.isAllowedToUpdate.value"
             @click.stop="openEdit(item)"
           />
+          <!-- rejecting a sign-up deletes the account, so it asks like a delete -->
+          <VBtn
+            v-if="isPending(item) && $users.isAllowedToDelete.value"
+            :icon="mdiClose"
+            :aria-label="$t('pages.users.reject')"
+            color="error"
+            data-testid="button-reject"
+            density="compact"
+            variant="plain"
+            @click.stop="onDelete(item)"
+          />
           <ButtonDelete
-            v-if="$users.isAllowedToDelete.value && !item.isSuper"
+            v-else-if="$users.isAllowedToDelete.value && !item.isSuper"
             @click.stop="onDelete(item)"
           />
         </template>
@@ -69,6 +114,7 @@ import useTypes from '~/composables/useTypes'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { mdiCheck, mdiClose } from '@mdi/js'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const statusColors: Record<UserStatus, string> = {
@@ -97,6 +143,38 @@ const { data, refresh, status } = await useAsyncData(
     },
   },
 )
+
+const isPending = (item: ListUserEntry) => item.status === UserStatus.REGISTERED
+const pendingCount = computed(
+  () => data.value.filter((user) => isPending(user)).length,
+)
+const isFilteredToPending = computed(
+  () => $users.statusFilter.value === UserStatus.REGISTERED,
+)
+const togglePendingFilter = () => {
+  $users.statusFilter.value = isFilteredToPending.value
+    ? null
+    : UserStatus.REGISTERED
+}
+const visibleUsers = computed(() => {
+  const filter = $users.statusFilter.value
+  return filter
+    ? data.value.filter((user) => user.status === filter)
+    : data.value
+})
+
+const selectedIds = ref<number[]>([])
+// a selected user may have been approved or blocked meanwhile, only sign-ups are sent
+const selectedPendingIds = computed(() =>
+  data.value
+    .filter((user) => isPending(user) && selectedIds.value.includes(user.id))
+    .map((user) => user.id),
+)
+const onApprove = async (ids: number[]) => {
+  await $users.approve(ids)
+  selectedIds.value = []
+  await refresh()
+}
 
 const $i18n = useI18n()
 useHead({
@@ -133,3 +211,13 @@ const onConfirmRemove = async (event: ListUserEntry) => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.approval-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+}
+</style>
