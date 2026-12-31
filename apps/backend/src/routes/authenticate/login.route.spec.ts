@@ -58,11 +58,9 @@ describe('POST /authenticate/login', () => {
     const findByUsernameMock = vi
       .spyOn(UsersRepository.prototype, 'findByUsername')
       .mockResolvedValue(createUser())
-    const findByGroupIdMock = vi
-      .spyOn(PermissionsRepository.prototype, 'findByGroupId')
-      .mockResolvedValue([
-        { id: 1, routeName: 'protectedRoute', permissionGroupId: 2 },
-      ])
+    const findHeldRouteNamesMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findHeldRouteNames')
+      .mockResolvedValue(['protectedRoute'])
     const app = await setupApp()
 
     const response = await app.inject({
@@ -73,7 +71,7 @@ describe('POST /authenticate/login', () => {
 
     expect(response.statusCode).toBe(200)
     expect(findByUsernameMock).toHaveBeenCalledWith('user1')
-    expect(findByGroupIdMock).toHaveBeenCalledWith(2)
+    expect(findHeldRouteNamesMock).toHaveBeenCalledWith(2)
 
     const payload = response.json()
     expect(payload.username).toBe('user1')
@@ -128,7 +126,7 @@ describe('POST /authenticate/login', () => {
     })
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     ).mockResolvedValue([])
     const app = await setupApp()
 
@@ -154,7 +152,7 @@ describe('POST /authenticate/login', () => {
     })
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     ).mockResolvedValue([])
     const app = await setupApp()
 
@@ -174,7 +172,7 @@ describe('POST /authenticate/login', () => {
     )
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     ).mockResolvedValue([])
     const app = await setupApp({ frontend: 'https://lan.example' })
 
@@ -302,7 +300,7 @@ describe('POST /authenticate/login', () => {
       )
       vi.spyOn(
         PermissionsRepository.prototype,
-        'findByGroupId',
+        'findHeldRouteNames',
       ).mockResolvedValue([])
       const app = await setupApp()
       for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -321,7 +319,7 @@ describe('POST /authenticate/login', () => {
       )
       vi.spyOn(
         PermissionsRepository.prototype,
-        'findByGroupId',
+        'findHeldRouteNames',
       ).mockResolvedValue([])
       const app = await setupApp()
       for (let attempt = 0; attempt < 15; attempt += 1) {

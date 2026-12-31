@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import PermissionsTestRepository from '~/tests/db/repositories/PermissionsTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import permissionGroupsTable from '../schema/permissionGroups'
+import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import { eq } from 'drizzle-orm'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
 describe('PermissionsRepository', () => {
@@ -72,6 +75,68 @@ describe('PermissionsRepository', () => {
     expect(
       await repository.findRoutePermission(orga.id, seeded.routeName),
     ).not.toBeNull()
+  })
+
+  describe('the attendee group as the base of every group', () => {
+    // the spec database is migrated but not seeded, so the group is created once
+    const findOrSeedUserGroup = async () => {
+      const [existing] = await drizzleSetup.db
+        .select()
+        .from(permissionGroupsTable)
+        .where(eq(permissionGroupsTable.name, ATTENDEE_PERMISSION_GROUP_NAME))
+      return (
+        existing ??
+        (await permissionGroupsRepository.seedEntry({
+          name: ATTENDEE_PERMISSION_GROUP_NAME,
+        }))
+      )
+    }
+
+    it('should find a permission of the attendee group for any group', async () => {
+      const user = await findOrSeedUserGroup()
+      const staff = await permissionGroupsRepository.seedEntry()
+      const seeded = await repository.seedEntry({ permissionGroupId: user.id })
+
+      const permission = await repository.findRoutePermission(
+        staff.id,
+        seeded.routeName,
+      )
+      expect(permission?.routeName).toBe(seeded.routeName)
+      // the group's own rows stay its own
+      expect(await repository.findByGroupId(staff.id)).toBeNull()
+    })
+
+    it('should follow the attendee group when it loses a permission', async () => {
+      const user = await findOrSeedUserGroup()
+      const staff = await permissionGroupsRepository.seedEntry()
+      const seeded = await repository.seedEntry({ permissionGroupId: user.id })
+
+      await repository.deleteEntry(user.id, seeded.routeName)
+
+      expect(
+        await repository.findRoutePermission(staff.id, seeded.routeName),
+      ).toBeNull()
+    })
+
+    it('should list the held names once, also when both groups hold one', async () => {
+      const user = await findOrSeedUserGroup()
+      const staff = await permissionGroupsRepository.seedEntry()
+      const shared = await repository.seedEntry({ permissionGroupId: user.id })
+      await repository.seedEntry({
+        permissionGroupId: staff.id,
+        routeName: shared.routeName,
+      })
+      const own = await repository.seedEntry({
+        permissionGroupId: staff.id,
+        routeName: `a-${shared.routeName}`,
+      })
+
+      const names = await repository.findHeldRouteNames(staff.id)
+
+      expect(names.filter((name) => name === shared.routeName)).toHaveLength(1)
+      expect(names).toContain(own.routeName)
+      expect(names).toEqual([...names].sort())
+    })
   })
 
   it('should not let one group hold a permission twice', async () => {

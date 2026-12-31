@@ -3,10 +3,8 @@ import PermissionsRepository from '../../../../db/repository/Permissions'
 import requireRequestUser from '../../../gaming/tournaments/helper/requireRequestUser'
 import getGrantablePermissions from './getGrantablePermissions'
 
-const findRouteNames = async (fastify: FastifyInstance, groupId: number) =>
-  (
-    (await new PermissionsRepository(fastify.db).findByGroupId(groupId)) ?? []
-  ).map((permission) => permission.routeName)
+const findRouteNames = (fastify: FastifyInstance, groupId: number) =>
+  new PermissionsRepository(fastify.db).findHeldRouteNames(groupId)
 
 // Unless super, the requester can only hand out the permissions their own group holds. Granting a group more, or
 // putting a user (themselves included) into a group that holds more, would let a member of a group with a few admin

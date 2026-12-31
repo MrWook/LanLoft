@@ -28,11 +28,9 @@ const routes: FlatRouteConfig = [publicRoute, createRoute, deleteRoute]
 
 describe('getPermissionsPerRoute', () => {
   it('should return public routes and routes the group has a permission for', async () => {
-    const findByGroupIdMock = vi
-      .spyOn(PermissionsRepository.prototype, 'findByGroupId')
-      .mockResolvedValue([
-        { id: 1, routeName: 'rulesCreate', permissionGroupId: 2 },
-      ])
+    const findHeldRouteNamesMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findHeldRouteNames')
+      .mockResolvedValue(['rulesCreate'])
 
     const result = await getPermissionsPerRoute(db, routes, {
       permissionGroupId: 2,
@@ -40,14 +38,14 @@ describe('getPermissionsPerRoute', () => {
     })
 
     expect(result).toEqual([publicRoute, createRoute])
-    expect(findByGroupIdMock).toHaveBeenCalledWith(2)
+    expect(findHeldRouteNamesMock).toHaveBeenCalledWith(2)
   })
 
   it('should return only public routes when the group has no permissions', async () => {
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
-    ).mockResolvedValue(null)
+      'findHeldRouteNames',
+    ).mockResolvedValue([])
 
     const result = await getPermissionsPerRoute(db, routes, {
       permissionGroupId: 3,
@@ -60,8 +58,8 @@ describe('getPermissionsPerRoute', () => {
   it('should return every route for a super user', async () => {
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
-    ).mockResolvedValue(null)
+      'findHeldRouteNames',
+    ).mockResolvedValue([])
 
     const result = await getPermissionsPerRoute(db, routes, {
       permissionGroupId: 3,

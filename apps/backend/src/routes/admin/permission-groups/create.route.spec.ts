@@ -167,10 +167,8 @@ describe('POST /admin/permission-groups', () => {
     const injectAsMember = async (routeNames: string[]) => {
       vi.spyOn(
         PermissionsRepository.prototype,
-        'findByGroupId',
-      ).mockResolvedValue([
-        { id: 1, routeName: 'permissionGroupsCreate', permissionGroupId: 1 },
-      ])
+        'findHeldRouteNames',
+      ).mockResolvedValue(['permissionGroupsCreate'])
       vi.spyOn(
         PermissionGroupsRepository.prototype,
         'findByName',

@@ -168,7 +168,7 @@ describe('POST /authenticate/register', () => {
     const createMock = mockCreate()
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     ).mockResolvedValue([])
     const app = await setupApp()
 

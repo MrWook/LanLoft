@@ -46,11 +46,9 @@ describe('PUT /admin/permission-groups/:id', () => {
   beforeEach(() => {
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     ).mockImplementation(async (groupId) =>
-      groupId === 5
-        ? [{ id: 1, routeName: 'timetableCreate', permissionGroupId: 5 }]
-        : null,
+      groupId === 5 ? ['timetableCreate'] : [],
     )
   })
 

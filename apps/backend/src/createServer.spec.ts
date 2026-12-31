@@ -6,6 +6,8 @@ import { and, eq } from 'drizzle-orm'
 import permissionsTable from './db/schema/permissions'
 import createServer from './createServer'
 import usersTable from './db/schema/users'
+import gamesTable from './db/schema/independent/games'
+import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
@@ -358,6 +360,88 @@ describe('routes', () => {
           heldBy(permissionGroups, name).filter((n) => user.has(n)),
         ).toEqual([])
       }
+    })
+
+    const groupIdOf = async (name: string) => {
+      const { permissionGroups } = await listPermissionGroups()
+      return permissionGroups.find((group) => group.name === name)!.id
+    }
+
+    it('should let a tournaments member create a tournament and keep the attendee permissions', async () => {
+      const gameName = `Game ${Date.now()}`
+      await app.db.insert(gamesTable).values({ name: gameName }).execute()
+      const tournament = {
+        name: 'LAN Cup',
+        gameName,
+        mode: TournamentMode.SINGLE_ELIMINATION,
+        startsAt: '2030-11-22T14:00:00.000Z',
+        teamSize: 1,
+        minTeamSize: 1,
+        maxTeams: 16,
+        description: '',
+        rules: '',
+        settings: { bestOf: 3 },
+      }
+      const create = async (permissionGroupId: number) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/gaming/tournaments',
+          cookies: await attendeeCookie(permissionGroupId),
+          payload: tournament,
+        })
+
+      const liveUpdate = nextLiveUpdate()
+      const asMember = await create(await groupIdOf('tournaments'))
+      const asAttendee = await create(2)
+      const board = await app.inject({
+        method: 'GET',
+        url: '/api/general/board',
+        cookies: await attendeeCookie(await groupIdOf('tournaments')),
+      })
+
+      expect(asMember.statusCode).toBe(200)
+      expect(asAttendee.statusCode).toBe(403)
+      expect(board.statusCode).toBe(200)
+      expect(await liveUpdate).toEqual({ topics: ['tournaments'] })
+    })
+
+    it('should let the entrance desk approve users but not create them', async () => {
+      const entrance = await groupIdOf('entrance')
+      const pending = await app.db
+        .insert(usersTable)
+        .values({
+          username: `pending-${Date.now()}`,
+          password: 'somePassword',
+          status: UserStatus.REGISTERED,
+          isSuper: false,
+          permissionGroupId: 2,
+        })
+        .execute()
+
+      const liveUpdate = nextLiveUpdate()
+      const approve = await app.inject({
+        method: 'POST',
+        url: '/api/admin/users/approve',
+        cookies: await attendeeCookie(entrance),
+        payload: { userIds: [pending[0].insertId] },
+      })
+      const create = await app.inject({
+        method: 'POST',
+        url: '/api/admin/users',
+        cookies: await attendeeCookie(entrance),
+        payload: {
+          username: `new-${Date.now()}`,
+          password: 'secret-password',
+          status: UserStatus.ACTIVE,
+          permissionGroupId: 2,
+          mustChangePassword: true,
+        },
+      })
+
+      expect(approve.statusCode).toBe(200)
+      expect(approve.json()).toEqual({ approved: [pending[0].insertId] })
+      expect(create.statusCode).toBe(403)
+      expect(await liveUpdate).toEqual({ topics: ['attendees', 'users'] })
     })
 
     // boardModerate names no route, the board routes list it as a permission their handlers check

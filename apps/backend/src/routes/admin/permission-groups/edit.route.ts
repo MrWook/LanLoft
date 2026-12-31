@@ -68,10 +68,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
       // only what the group gets, so a group with more permissions can still be renamed or lose some
-      const heldRouteNames = (
-        (await new PermissionsRepository(fastify.db).findByGroupId(group.id)) ??
-        []
-      ).map((permission) => permission.routeName)
+      const heldRouteNames = await new PermissionsRepository(
+        fastify.db,
+      ).findHeldRouteNames(group.id)
       await requireHeldPermissions(
         fastify,
         request,

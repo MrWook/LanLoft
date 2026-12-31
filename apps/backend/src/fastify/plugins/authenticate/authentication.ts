@@ -30,6 +30,7 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
         return
       }
 
+      // the group's own permissions and those of the user group
       const permissionsRepository = new PermissionsRepository(fastify.db)
 
       const foundPermission = await permissionsRepository.findRoutePermission(

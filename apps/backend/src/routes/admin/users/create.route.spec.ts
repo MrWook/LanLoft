@@ -248,11 +248,9 @@ describe('POST /admin/users/create', () => {
   it('should not let the requester create a user of a group that holds more than their own', async () => {
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     ).mockImplementation(async (groupId) =>
-      (groupId === 1 ? ['usersCreate'] : ['usersCreate', 'usersEdit']).map(
-        (routeName, id) => ({ id, routeName, permissionGroupId: groupId }),
-      ),
+      groupId === 1 ? ['usersCreate'] : ['usersCreate', 'usersEdit'],
     )
     const createMock = vi.spyOn(UsersRepository.prototype, 'create')
     const app = await setupApp({ isSuper: false })

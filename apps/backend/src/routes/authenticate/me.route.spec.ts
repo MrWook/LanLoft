@@ -43,9 +43,9 @@ describe('POST /authenticate/me', () => {
   })
 
   it('should report a missing cookie as not logged in', async () => {
-    const findByGroupIdMock = vi.spyOn(
+    const findHeldRouteNamesMock = vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     )
     const app = await setupApp()
 
@@ -56,15 +56,13 @@ describe('POST /authenticate/me', () => {
       status: 'notLoggedIn',
       permissions: [],
     })
-    expect(findByGroupIdMock).not.toHaveBeenCalled()
+    expect(findHeldRouteNamesMock).not.toHaveBeenCalled()
   })
 
   it('should return the user and the permitted routes for a valid token', async () => {
-    const findByGroupIdMock = vi
-      .spyOn(PermissionsRepository.prototype, 'findByGroupId')
-      .mockResolvedValue([
-        { id: 1, routeName: 'protectedRoute', permissionGroupId: 2 },
-      ])
+    const findHeldRouteNamesMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findHeldRouteNames')
+      .mockResolvedValue(['protectedRoute'])
     const app = await setupApp()
 
     const response = await app.inject({
@@ -95,7 +93,7 @@ describe('POST /authenticate/me', () => {
         },
       ]),
     )
-    expect(findByGroupIdMock).toHaveBeenCalledWith(2)
+    expect(findHeldRouteNamesMock).toHaveBeenCalledWith(2)
   })
 
   it('should report a token from before the last password change as invalid', async () => {
@@ -130,7 +128,7 @@ describe('POST /authenticate/me', () => {
     })
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     ).mockResolvedValue([])
     const app = await setupApp()
 
@@ -151,7 +149,7 @@ describe('POST /authenticate/me', () => {
   it('should return the token expiry as an ISO date like the login route', async () => {
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     ).mockResolvedValue([])
     const app = await setupApp()
     // JWT expiry is in seconds since epoch
@@ -199,8 +197,8 @@ describe('POST /authenticate/me', () => {
       mustChangePassword: false,
       passwordChangedAt: null,
     })
-    const findByGroupIdMock = vi
-      .spyOn(PermissionsRepository.prototype, 'findByGroupId')
+    const findHeldRouteNamesMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findHeldRouteNames')
       .mockResolvedValue([])
     const app = await setupApp()
 
@@ -212,7 +210,7 @@ describe('POST /authenticate/me', () => {
       },
     })
 
-    expect(findByGroupIdMock).toHaveBeenCalledWith(7)
+    expect(findHeldRouteNamesMock).toHaveBeenCalledWith(7)
   })
 
   it('should report an expired token as invalid', async () => {
@@ -245,9 +243,9 @@ describe('POST /authenticate/me', () => {
   })
 
   it('should report a token signed with another secret as invalid', async () => {
-    const findByGroupIdMock = vi.spyOn(
+    const findHeldRouteNamesMock = vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
+      'findHeldRouteNames',
     )
     const app = await setupApp()
     const attackerApp = Fastify()
@@ -270,7 +268,7 @@ describe('POST /authenticate/me', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ status: 'invalid', permissions: [] })
-    expect(findByGroupIdMock).not.toHaveBeenCalled()
+    expect(findHeldRouteNamesMock).not.toHaveBeenCalled()
   })
 
   it('should report a token without expiry as invalid', async () => {

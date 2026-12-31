@@ -13,19 +13,15 @@ const getPermissionsPerRoute = async (
   { permissionGroupId, isSuper }: getPermissionsPerRouteUser,
 ) => {
   const permissionsRepository = new PermissionsRepository(db)
-  const userPermissions =
-    (await permissionsRepository.findByGroupId(permissionGroupId)) ?? []
+  const heldRouteNames = new Set(
+    await permissionsRepository.findHeldRouteNames(permissionGroupId),
+  )
 
   if (isSuper) {
     return flatRouteConfigs
   }
   return flatRouteConfigs.filter((route) => {
-    return (
-      !route.isPermissionNeeded ||
-      userPermissions.find((userPermission) => {
-        return userPermission.routeName === route.name
-      })
-    )
+    return !route.isPermissionNeeded || heldRouteNames.has(route.name)
   })
 }
 

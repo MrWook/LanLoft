@@ -81,14 +81,8 @@ describe('PUT /admin/users/edit/:id', () => {
     nameLockMock = mockNameLock()
     vi.spyOn(
       PermissionsRepository.prototype,
-      'findByGroupId',
-    ).mockImplementation(async (groupId) =>
-      groupPermissions[groupId].map((routeName, id) => ({
-        id,
-        routeName,
-        permissionGroupId: groupId,
-      })),
-    )
+      'findHeldRouteNames',
+    ).mockImplementation(async (groupId) => groupPermissions[groupId])
   })
 
   it('should publish the attendees topic', async () => {
