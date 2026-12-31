@@ -711,7 +711,8 @@
         "database": "Datenbank",
         "maintenance": "Wartung",
         "archive": "Party abschließen",
-        "simulation": "Party-Simulation"
+        "simulation": "Party-Simulation",
+        "unsaved": "Ungespeicherte Änderungen"
       },
       "lanPartyStart": "Start der LAN-Party",
       "lanPartyEnd": "Ende der LAN-Party",

@@ -21,6 +21,19 @@ export const activeMenuIds = (routes: readonly MenuRoutes[]): number[] =>
     ...activeMenuIds(route.children ?? []),
   ])
 
+// The selection differs from the stored menu, whatever the order of its keys.
+export const isMenuSelectionChanged = (
+  selectedKeys: readonly string[],
+  routes: readonly MenuRoutes[],
+): boolean => {
+  const stored = new Set(activeMenuKeys(routes))
+  const selected = new Set(selectedKeys)
+  return (
+    stored.size !== selected.size ||
+    [...selected].some((key) => !stored.has(key))
+  )
+}
+
 const hasSelectedChild = (
   selectedKeys: readonly string[],
   routes: readonly MenuRoutes[],

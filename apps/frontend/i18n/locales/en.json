@@ -769,7 +769,8 @@
         "database": "Database",
         "maintenance": "Maintenance",
         "archive": "Close party",
-        "simulation": "Party simulation"
+        "simulation": "Party simulation",
+        "unsaved": "Unsaved changes"
       },
       "lanPartyStart": "LAN party start",
       "lanPartyEnd": "LAN party end",

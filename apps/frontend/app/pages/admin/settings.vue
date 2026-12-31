@@ -16,6 +16,17 @@
           :data-testid="`settings-tab-${tab}`"
         >
           {{ $t(`pages.settings.tabs.${tab}`) }}
+          <!-- each form has its own save, so an edit left on the other tab would be lost without a sign -->
+          <VBadge
+            v-if="isUnsaved(tab)"
+            dot
+            inline
+            color="primary"
+            class="ms-1"
+            :aria-label="$t('pages.settings.tabs.unsaved')"
+            :title="$t('pages.settings.tabs.unsaved')"
+            :data-testid="`settings-tab-unsaved-${tab}`"
+          />
         </VTab>
       </VTabs>
     </VCol>
@@ -335,7 +346,12 @@ import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.v
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
-import { activeMenuIds, menuIdsToSave } from '~/utils/menuSelection'
+import {
+  activeMenuIds,
+  activeMenuKeys,
+  isMenuSelectionChanged,
+  menuIdsToSave,
+} from '~/utils/menuSelection'
 import { loadSimulationStatus } from '~/composables/pages/admin/usePartySimulation'
 import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
@@ -526,7 +542,44 @@ const copyToken = async () => {
     toast.error($i18n.t('pages.settings.gameServerPollAgentTokenCopyFailed'))
   }
 }
-const selectedMenuEntries = ref<string[]>([])
+// The tree fills it on mount as well; starting from the stored menu keeps the menu tab from showing as unsaved before.
+const selectedMenuEntries = ref<string[]>(activeMenuKeys(menu.value))
+
+// Whether a value differs, compared as JSON, since the form holds plain values and arrays.
+const isSameRecord = (record: object, other: object) => {
+  const otherValues = new Map(Object.entries(other))
+  const entries = Object.entries(record)
+  return (
+    entries.length === otherValues.size &&
+    entries.every(
+      ([key, value]) =>
+        JSON.stringify(value) === JSON.stringify(otherValues.get(key)),
+    )
+  )
+}
+const isGeneralUnsaved = computed(
+  () => !isSameRecord(form.value, copySettings()),
+)
+const isMenuUnsaved = computed(() =>
+  isMenuSelectionChanged(selectedMenuEntries.value, menu.value),
+)
+const isUnsaved = (tab: TabName) => {
+  switch (tab) {
+    case 'general':
+      return isGeneralUnsaved.value
+    case 'menu':
+      return isMenuUnsaved.value
+    case 'database':
+    case 'maintenance':
+    case 'archive':
+    case 'simulation':
+      return false
+    default: {
+      const unknownTab: never = tab
+      return unknownTab
+    }
+  }
+}
 const { exportDatabase, isLoading: isExportLoading } = useDatabaseExport()
 const isArchiveDialogOpen = ref(false)
 

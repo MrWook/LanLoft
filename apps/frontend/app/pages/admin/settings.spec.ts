@@ -67,9 +67,12 @@ const save = async () => {
   })
 }
 
+// A tab with unsaved edits adds the label of its marker to its name.
 const openTab = async (key: string) => {
   await userEvent.click(
-    screen.getByRole('tab', { name: `pages.settings.tabs.${key}` }),
+    screen.getByRole('tab', {
+      name: new RegExp(`^pages\\.settings\\.tabs\\.${key}`),
+    }),
   )
 }
 
@@ -93,6 +96,14 @@ const answerSimulation = (status: SimulationStatusPayload) => {
     return Promise.resolve(url === '/admin/simulation/' ? status : null)
   })
   return urls
+}
+
+const toggleMenuEntry = async (name: string) => {
+  await userEvent.click(
+    within(screen.getByRole('treeitem', { name })).getByRole('checkbox', {
+      hidden: true,
+    }),
+  )
 }
 
 const tabNames = () =>
@@ -681,6 +692,142 @@ describe('settings page', () => {
     })
   })
 
+  describe('unsaved marker', () => {
+    const storedSettings = (name: string) => ({
+      settings: {
+        lanPartyStart: '2026-10-16',
+        lanPartyEnd: '2026-10-18',
+        language: Language.EN,
+        name,
+        livestreamUrl: 'http://stream.lan/live/lanloft.flv',
+        timeZone: 'Europe/Berlin',
+        selfRegistration: 'false',
+        selfRegistrationApproval: 'true',
+        screenPanels: 'nowNext,playing',
+        screenInterval: '20',
+        quietHoursStart: '01:00',
+        quietHoursEnd: '09:00',
+        gameServerPollAgentToken: '',
+      },
+      menu: ['home'],
+    })
+    const menu: MenuRoutes[] = [
+      { id: 1, key: 'home', isActive: true },
+      { id: 2, key: 'faq', isActive: false },
+    ]
+
+    it('should mark no tab without an edit', async () => {
+      await renderPage(menu)
+
+      expect(
+        screen.queryByTestId('settings-tab-unsaved-general'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('settings-tab-unsaved-menu'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should mark the general tab after an edit, with a label', async () => {
+      await renderPage(menu)
+
+      await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+
+      expect(
+        screen.getByTestId('settings-tab-unsaved-general'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('tab', { name: /pages\.settings\.tabs\.general/ }),
+      ).toHaveAccessibleName(
+        'pages.settings.tabs.general pages.settings.tabs.unsaved',
+      )
+      expect(
+        screen.getByTitle('pages.settings.tabs.unsaved'),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('settings-tab-unsaved-menu'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should unmark the general tab once the edit is reverted', async () => {
+      await renderPage(menu)
+
+      await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+      await userEvent.type(
+        screen.getByLabelText('pages.settings.name'),
+        '{Backspace}',
+      )
+
+      expect(
+        screen.queryByTestId('settings-tab-unsaved-general'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should unmark the general tab after a save', async () => {
+      await renderPage(menu)
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(storedSettings('LanLoft!'))
+
+      await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+      await save()
+
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId('settings-tab-unsaved-general'),
+        ).not.toBeInTheDocument()
+      })
+      expect(screen.getByLabelText('pages.settings.name')).toHaveValue(
+        'LanLoft!',
+      )
+    })
+
+    it('should mark the menu tab after an edit', async () => {
+      await renderPage(menu)
+      await openTab('menu')
+
+      await toggleMenuEntry('menu.faq')
+
+      expect(
+        screen.getByTestId('settings-tab-unsaved-menu'),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('settings-tab-unsaved-general'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should unmark the menu tab once the edit is reverted', async () => {
+      await renderPage(menu)
+      await openTab('menu')
+
+      await toggleMenuEntry('menu.faq')
+      await toggleMenuEntry('menu.faq')
+
+      expect(
+        screen.queryByTestId('settings-tab-unsaved-menu'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should unmark the menu tab after a save', async () => {
+      await renderPage(menu)
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce({
+          ...storedSettings('LanLoft'),
+          menu: ['home', 'faq'],
+        })
+      await openTab('menu')
+
+      await toggleMenuEntry('menu.faq')
+      await save()
+
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId('settings-tab-unsaved-menu'),
+        ).not.toBeInTheDocument()
+      })
+    })
+  })
+
   describe('update notice', () => {
     const upToDate: VersionPayloadSchema = {
       current: '1.4.0',
@@ -776,12 +923,7 @@ describe('settings page', () => {
     ])
 
     await openTab('menu')
-    await userEvent.click(
-      within(screen.getByRole('treeitem', { name: 'menu.faq' })).getByRole(
-        'checkbox',
-        { hidden: true },
-      ),
-    )
+    await toggleMenuEntry('menu.faq')
     await save()
 
     expect(useApiCall).toHaveBeenCalledExactlyOnceWith('/admin/settings', {
@@ -797,12 +939,7 @@ describe('settings page', () => {
     ])
 
     await openTab('menu')
-    await userEvent.click(
-      within(screen.getByRole('treeitem', { name: 'menu.faq' })).getByRole(
-        'checkbox',
-        { hidden: true },
-      ),
-    )
+    await toggleMenuEntry('menu.faq')
     await openTab('general')
     await save()
 

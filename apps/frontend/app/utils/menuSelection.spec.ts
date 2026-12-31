@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { MenuRoutes } from '~/composables/useSettings'
-import { activeMenuIds, activeMenuKeys, menuIdsToSave } from './menuSelection'
+import {
+  activeMenuIds,
+  activeMenuKeys,
+  isMenuSelectionChanged,
+  menuIdsToSave,
+} from './menuSelection'
 
 const menu: MenuRoutes[] = [
   {
@@ -60,5 +65,23 @@ describe('activeMenuIds', () => {
 
   it('returns nothing for an empty tree', () => {
     expect(activeMenuIds([])).toEqual([])
+  })
+})
+
+describe('isMenuSelectionChanged', () => {
+  it('is unchanged with the stored leaves in any order', () => {
+    expect(isMenuSelectionChanged(['home', 'faq'], menu)).toBe(false)
+  })
+
+  it('is changed with a leaf added', () => {
+    expect(isMenuSelectionChanged(['faq', 'home', 'rules'], menu)).toBe(true)
+  })
+
+  it('is changed with a leaf removed', () => {
+    expect(isMenuSelectionChanged(['faq'], menu)).toBe(true)
+  })
+
+  it('is changed with a leaf swapped for another', () => {
+    expect(isMenuSelectionChanged(['faq', 'rules'], menu)).toBe(true)
   })
 })
