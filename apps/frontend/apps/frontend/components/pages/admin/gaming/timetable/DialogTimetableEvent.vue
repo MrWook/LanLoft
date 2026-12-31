@@ -46,24 +46,23 @@
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import FormDayTimePicker from '~/components/common/form/FormDayTimePicker.vue'
 import { ruleRequire } from '~/utils/formRules'
-import useApiCall from '~/composables/utils/useApiCall'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import type { ModelEdit } from '~/components/common/form/formTimetable/formTimetable.props'
-import type { ApiAddResponse } from '~/types'
 import useSettings from '@lan-loft/frontend/apps/frontend/composables/useSettings'
+
+import type { TimetableEntry } from '@repo/db/src/schema/independent/timetable'
+import useTimetable from '~/composables/pages/gaming/useTimetable'
 
 const { settings } = useSettings()
 
 interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
-  data?: ModelEdit
+  data?: TimetableEntry
 }
 
 const props = defineProps<Props>()
 const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 const isDialogOpen = useModelWrapper<boolean>(props)
-
 const start = computed(() => {
   return settings.value.config.lanPartyStart!
 })
@@ -78,7 +77,7 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const model = ref<Omit<ModelEdit, 'id'>>({
+const model = ref<Omit<TimetableEntry, 'id'>>({
   title: '',
   details: '',
   start: '',
@@ -94,12 +93,10 @@ const resetForm = () => {
   }
 }
 
+const $timetable = useTimetable()
 // add
 const onSave = async () => {
-  const event = await useApiCall<ApiAddResponse>('/gaming/timetable', {
-    method: 'post',
-    body: model.value,
-  })
+  const event = await $timetable.addEvent(model.value)
   if (event) {
     $emit('save', {
       ...model.value,
@@ -113,7 +110,7 @@ const onSave = async () => {
 // Edit
 watch(
   () => props.data!,
-  (newModelData: ModelEdit) => {
+  (newModelData: TimetableEntry) => {
     if (newModelData) {
       model.value = newModelData
     } else {
@@ -124,10 +121,8 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await useApiCall(`/gaming/timetable/${props.data!.id}`, {
-    method: 'put',
-    body: model.value,
-  })
+  const success = await $timetable.updateEvent(props.data!.id, model.value)
+
   if (success) {
     $emit('edit', {
       ...model.value,

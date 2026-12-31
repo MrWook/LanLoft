@@ -9,11 +9,3 @@ export interface TimetableEvent {
   editable?: boolean
   class?: string
 }
-
-export interface ModelEdit {
-  id: number
-  title: string
-  details: string
-  start: string
-  end: string
-}

@@ -5,7 +5,7 @@ const env = (process.env.APP_ENV ?? 'local') as ENVS
 const envConfig = config[env]
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  compatibilityDate: '2025-01-26',
+  compatibilityDate: '2025-04-07',
   telemetry: false,
   devtools: { enabled: false },
   build: {

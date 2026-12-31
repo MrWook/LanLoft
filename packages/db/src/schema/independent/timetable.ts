@@ -27,10 +27,11 @@ export const insertTimetableTableSchema = createInsertSchema(timetableTable, {
   end: Type.String({ format: 'date-time' }),
 })
 // Schema for selecting a user - can be used to validate API responses
-export const selectTimetableTableSchema = Type.Array(
-  createSelectSchema(timetableTable, {
-    start: Type.String({ format: 'date-time' }),
-    end: Type.String({ format: 'date-time' }),
-  }),
-)
-export type TimeTablePayload = Static<typeof selectTimetableTableSchema>
+export const timetableEntry = createSelectSchema(timetableTable, {
+  start: Type.String({ format: 'date-time' }),
+  end: Type.String({ format: 'date-time' }),
+})
+export type TimetableEntry = Static<typeof timetableEntry>
+
+export const timetablePayload = Type.Array(timetableEntry)
+export type TimetablePayload = Static<typeof timetablePayload>

@@ -1,12 +1,12 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { selectTimetableTableSchema } from '@repo/db/src/schema/independent/timetable'
+import { timetablePayload } from '@repo/db/src/schema/independent/timetable'
 import TimetableRepository from '../../../db/repository/Timetable'
 
 const schema = {
   description: 'List timetable',
   tags: ['timetable'],
   response: {
-    200: selectTimetableTableSchema,
+    200: timetablePayload,
     404: { $ref: 'HttpError' },
   },
 }

@@ -64,9 +64,14 @@ export default usersTable
 export type UsersTable = typeof usersTable.$inferSelect
 export type UsersTableNew = typeof usersTable.$inferInsert
 
+// Schema for inserting a user - can be used to validate API requests
+export const insertUsersSchema = createInsertSchema(usersTable)
+// Schema for updating a user - can be used to validate API responses
+export const updateUsersSchema = createUpdateSchema(usersTable)
 // Schema for selecting a user - can be used to validate API responses
 const userSelectEntry = createSelectSchema(usersTable)
 
 export const listUserEntry = Type.Omit(userSelectEntry, ['password'])
+export type ListUserEntry = Static<typeof listUserEntry>
 export const listUsersPayload = Type.Array(listUserEntry)
 export type ListUsersPayload = Static<typeof listUsersPayload>

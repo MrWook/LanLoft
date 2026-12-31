@@ -2,7 +2,7 @@
   <VRow>
     <VCol cols="12">
       <LayoutWidget :title="$t('menu.gaming.timetable')">
-        <template v-if="isAllowedToAdd" #widget-header-action>
+        <template v-if="$timetable.isAllowedToAdd" #widget-header-action>
           <VBtn data-testid="dialog-open-add" @click="openAdd">
             <VIcon>mdi-plus</VIcon>
             <span>{{ $t('add') }}</span>
@@ -14,14 +14,14 @@
             :end="end"
             :events="events"
             @edit="onEditEvent"
-            @delete="onDeleteEvent"
+            @delete="onDelete"
           />
         </template>
       </LayoutWidget>
     </VCol>
     <DialogTimetableEvent
-      v-if="isAllowedToAdd || isAllowedToUpdate"
-      v-model="isDialogTimetableEventOpen"
+      v-if="$timetable.isAllowedToAdd || $timetable.isAllowedToUpdate"
+      v-model="isDialogEditAddOpen"
       :data="editData!"
       @save="onAdded"
       @edit="onEdited"
@@ -36,19 +36,20 @@
 
 <script lang="ts" setup>
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
-import FormTimetable from '~/components/common/form/formTimetable/FormTimetable.vue'
+import FormTimetable from '~/components/pages/gaming/timetable/formTimetable/FormTimetable.vue'
 import { useI18n } from 'vue-i18n'
-import useApiCall from '~/composables/utils/useApiCall'
 import { isAfter, isBefore } from 'date-fns'
-import type {
-  ModelEdit,
-  TimetableEvent,
-} from '~/components/common/form/formTimetable/formTimetable.props'
+import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useSettings from '~/composables/useSettings'
-import usePermissions from '~/composables/usePermissions'
 import DialogTimetableEvent from '~/components/pages/admin/gaming/timetable/DialogTimetableEvent.vue'
-import type { TimeTablePayload } from '@repo/db/src/schema/independent/timetable'
+import type {
+  TimetableEntry,
+  TimetablePayload,
+} from '@repo/db/src/schema/independent/timetable'
+import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 
 const $i18n = useI18n()
 useHead({
@@ -63,17 +64,7 @@ const start = computed(() => {
 const end = computed(() => {
   return settings.value.config.lanPartyEnd
 })
-
-const $permissions = usePermissions()
-const isAllowedToUpdate = computed(() => {
-  return $permissions.checkRoutePermission('/api/gaming/timetable', 'put')
-})
-const isAllowedToDelete = computed(() => {
-  return $permissions.checkRoutePermission('/api/gaming/timetable', 'delete')
-})
-const isAllowedToAdd = computed(() => {
-  return $permissions.checkRoutePermission('/api/gaming/timetable', 'post')
-})
+const $timetable = useTimetable()
 
 const events = ref<TimetableEvent[]>([])
 const setEventColor = (eventStart: Date, eventEnd: Date) => {
@@ -89,7 +80,7 @@ const setEventColor = (eventStart: Date, eventEnd: Date) => {
 }
 
 const parseBackendEventToVueCal = (
-  entry: TimeTablePayload[0],
+  entry: TimetablePayload[0],
 ): TimetableEvent => {
   const eventStart = new Date(entry.start)
   const eventEnd = new Date(entry.end)
@@ -99,14 +90,14 @@ const parseBackendEventToVueCal = (
     end: eventEnd,
     title: entry.title,
     content: entry.details ?? '',
-    deletable: isAllowedToDelete.value,
-    editable: isAllowedToUpdate.value,
+    deletable: $timetable.isAllowedToDelete.value,
+    editable: $timetable.isAllowedToUpdate.value,
     class: setEventColor(eventStart, eventEnd),
   }
 }
 
 const { data } = await useAsyncData('timetable', async () => {
-  return useApiCall<TimeTablePayload>('/gaming/timetable', {})
+  return await $timetable.apiList()
 })
 watch(
   data,
@@ -119,27 +110,20 @@ watch(
   { immediate: true, deep: true },
 )
 
-const isDialogTimetableEventOpen = ref(false)
-const openDialogEvent = () => {
-  isDialogTimetableEventOpen.value = true
-}
+const { openEditAddDialog, openAdd, isDialogEditAddOpen, editData } =
+  useEditAddDialog<TimetableEntry>()
 
-const editData = ref<ModelEdit>()
-const openAdd = () => {
-  editData.value = undefined
-  openDialogEvent()
-}
-const onAdded = (newEvent: TimeTablePayload[0]) => {
+const onAdded = (newEvent: TimetablePayload[0]) => {
   events.value.push(parseBackendEventToVueCal(newEvent))
 }
 
-const onEdited = (event: ModelEdit) => {
+const onEdited = (event: TimetableEntry) => {
   const foundEventIndex = events.value.findIndex((entry) => {
     return entry.id === event.id
   })
   if (foundEventIndex !== -1) {
     events.value[foundEventIndex].title = event.title
-    events.value[foundEventIndex].content = event.details
+    events.value[foundEventIndex].content = event.details ?? ''
     events.value[foundEventIndex].start = new Date(event.start)
     events.value[foundEventIndex].end = new Date(event.end)
   }
@@ -152,20 +136,13 @@ const onEditEvent = (event: TimetableEvent) => {
     start: event.start.toISOString(),
     end: event.end.toISOString(),
   }
-  openDialogEvent()
+  openEditAddDialog()
 }
 
-const isConfirmDialogOpen = ref(false)
-const confirmDialogData = ref()
-const onDeleteEvent = (event: TimetableEvent) => {
-  isConfirmDialogOpen.value = true
-  confirmDialogData.value = event
-}
-
+const { isConfirmDialogOpen, confirmDialogData, onDelete } =
+  useConfirmationDialog<TimetableEvent>()
 const onConfirmRemove = async (event: TimetableEvent) => {
-  const success = await useApiCall(`/gaming/timetable/${event.id}`, {
-    method: 'delete',
-  })
+  const success = await $timetable.apiDelete(event.id)
   if (success) {
     events.value = events.value.filter((entry) => {
       return entry.id !== event.id
