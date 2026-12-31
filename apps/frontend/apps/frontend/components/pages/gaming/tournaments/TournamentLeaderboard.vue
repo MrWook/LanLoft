@@ -10,7 +10,7 @@
 
 <script lang="ts" setup>
 import TournamentTable from '~/components/pages/gaming/tournaments/TournamentTable.vue'
-import { type TournamentTableColumn } from '~/components/pages/gaming/tournaments/tournamentTable'
+import { type TournamentTableColumn } from '~/components/pages/gaming/tournaments/tournamentTableColumn'
 import { type TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 

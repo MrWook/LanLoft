@@ -7,7 +7,7 @@ import { cellTexts, tableRows } from '~~/tests/utils/tournamentTable'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import { createStandingRow, createTeam } from '~~/tests/utils/tournamentDetails'
 import TournamentTable from './TournamentTable.vue'
-import { type TournamentTableColumn } from './tournamentTable'
+import { type TournamentTableColumn } from './tournamentTableColumn'
 
 const teams = [1, 2, 3].map((id) => createTeam(id))
 
