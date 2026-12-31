@@ -177,7 +177,7 @@ describe('TournamentMatchCard', () => {
       ).toEqual(['2', '1'])
     })
 
-    it('should show the rank as a place where there is no score', () => {
+    it('should show the rank as a place where there is no score, the best place first once the match is done', () => {
       renderCard(
         createMatch(10, {
           status: DONE,
@@ -192,11 +192,96 @@ describe('TournamentMatchCard', () => {
         { matchSize: 4 },
       )
 
+      expect(rows().map((row) => row.textContent)).toEqual([
+        expect.stringContaining('Team 2'),
+        expect.stringContaining('Team 1'),
+        expect.stringContaining('Team 3'),
+        expect.stringContaining('Team 4'),
+      ])
       expect(
         rows().map((row) =>
           within(row).getByTestId('tournament-match-score').textContent?.trim(),
         ),
-      ).toEqual(['2.', '1.', '3.', '4.'])
+      ).toEqual(['1.', '2.', '3.', '4.'])
+    })
+
+    it('should list the teams that share a place of a done match by their slots', () => {
+      renderCard(
+        createMatch(10, {
+          status: DONE,
+          nextMatchId: 20,
+          teams: [
+            createMatchTeam(1, 0, { rank: 3 }),
+            createMatchTeam(2, 1, { rank: 1 }),
+            createMatchTeam(3, 2, { rank: 1 }),
+            createMatchTeam(4, 3, { rank: 3 }),
+          ],
+        }),
+        { matchSize: 4 },
+      )
+
+      expect(rows().map((row) => row.textContent)).toEqual([
+        expect.stringContaining('Team 2'),
+        expect.stringContaining('Team 3'),
+        expect.stringContaining('Team 1'),
+        expect.stringContaining('Team 4'),
+      ])
+    })
+
+    it('should put the winner of a done match of two on top', () => {
+      renderCard(
+        doneMatch({
+          teams: [
+            createMatchTeam(1, 0, { score: 0, rank: 2 }),
+            createMatchTeam(2, 1, { score: 3, rank: 1 }),
+          ],
+        }),
+      )
+
+      expect(rows().map((row) => row.textContent)).toEqual([
+        expect.stringContaining('Team 2'),
+        expect.stringContaining('Team 1'),
+      ])
+    })
+
+    it.each([REPORTED, DISPUTED])(
+      'should keep the teams of a %s match in their slots, where the matches that feed it put them',
+      (status) => {
+        renderCard(
+          createMatch(10, {
+            status,
+            nextMatchId: 20,
+            teams: [
+              createMatchTeam(1, 0, { rank: 2 }),
+              createMatchTeam(2, 1, { rank: 1 }),
+              createMatchTeam(3, 2, { rank: 3 }),
+            ],
+          }),
+          { matchSize: 3 },
+        )
+
+        expect(rows().map((row) => row.textContent)).toEqual([
+          expect.stringContaining('Team 1'),
+          expect.stringContaining('Team 2'),
+          expect.stringContaining('Team 3'),
+        ])
+      },
+    )
+
+    it('should keep the slots of a bye, which has no result', () => {
+      renderCard(
+        createMatch(10, {
+          status: DONE,
+          isBye: true,
+          nextMatchId: 20,
+          teams: [createMatchTeam(3, 1, { rank: 1 })],
+        }),
+      )
+
+      expect(rows().map((row) => row.textContent?.trim())).toEqual([
+        'pages.tournaments.match.bye',
+        expect.stringContaining('Team 3'),
+      ])
     })
 
     it('should show a score of zero', () => {
@@ -209,8 +294,10 @@ describe('TournamentMatchCard', () => {
         }),
       )
 
+      // the loser comes second
+      expect(rows()[1]).toHaveTextContent('Team 1')
       expect(
-        within(rows()[0]).getByTestId('tournament-match-score').textContent,
+        within(rows()[1]).getByTestId('tournament-match-score').textContent,
       ).toBe('0')
     })
 
@@ -271,9 +358,11 @@ describe('TournamentMatchCard', () => {
         { matchSize: 4, advanceCount: 2 },
       )
 
+      // listed by place: team 2, team 4, team 1, team 3
       expect(
         rows().map((row) => row.classList.contains('match-card__team--winner')),
-      ).toEqual([false, true, false, true])
+      ).toEqual([true, true, false, false])
+      expect(rows()[1]).toHaveTextContent('Team 4')
     })
 
     it('should mark only the first place in a match without a next match', () => {

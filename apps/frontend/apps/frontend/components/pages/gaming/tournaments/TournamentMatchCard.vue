@@ -111,7 +111,7 @@ const isDraw = computed(
 
 // A team sits in the row of its slot, the other rows wait for their team. A team the list doesn't know has no name to
 // show, which is not the same as a free slot.
-const rows = computed(() =>
+const slotRows = computed(() =>
   Array.from({ length: rowCount.value }, (_, slot) => {
     const entry = props.match.teams.find((team) => team.slot === slot)
     if (!entry) {
@@ -141,9 +141,28 @@ const rows = computed(() =>
         entry.rank !== null &&
         entry.rank <= movingOnRank.value,
       isOwn: entry.teamId === props.ownTeamId,
+      rank: entry.rank,
     }
   }),
 )
+
+// Once a match is done its teams are listed by their places, the ones sharing a place by slot. Until then the slots
+// show where the matches that feed it put them, and a bye has no result to order by.
+const rows = computed(() => {
+  const isRanked =
+    props.match.status === TournamentMatchStatus.DONE &&
+    !props.match.isBye &&
+    props.match.teams.some(({ rank }) => rank !== null)
+  if (!isRanked) {
+    return slotRows.value
+  }
+  const rankOf = (row: { rank?: number | null }) =>
+    row.rank ?? Number.POSITIVE_INFINITY
+  return [...slotRows.value].sort(
+    (first, second) =>
+      rankOf(first) - rankOf(second) || first.slot - second.slot,
+  )
+})
 </script>
 
 <style lang="scss" scoped>
