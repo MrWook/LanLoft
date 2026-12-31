@@ -47,6 +47,8 @@ const usersTable = mysqlTable(
     // when the entrance desk took the money and when the user arrived (null while not)
     paidAt: datetime('paidAt', { mode: 'date' }),
     checkedInAt: datetime('checkedInAt', { mode: 'date' }),
+    // marks the fake users of the party simulation, so the archive and the user lists can tell them from real ones
+    isSimulated: boolean('isSimulated').notNull().default(false),
     permissionGroupId: int('permissionGroupId')
       .notNull()
       .references(() => permissionGroupsTable.id, {

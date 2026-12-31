@@ -66,6 +66,7 @@ describe('PUT /profile', () => {
       isSuper: false,
       mustChangePassword: false,
       passwordChangedAt: null,
+      isSimulated: false,
       permissionGroupId: 2,
       nickname: 'Nick',
       clanTag: null,

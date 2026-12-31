@@ -23,4 +23,10 @@ describe('seedSettings', () => {
       screenInterval: '20',
     })
   })
+
+  it('should seed simulationAvailable as false', async () => {
+    expect(await seededSettings()).toMatchObject({
+      simulationAvailable: 'false',
+    })
+  })
 })

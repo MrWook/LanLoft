@@ -16,6 +16,7 @@ const updatedUser = {
   isSuper: false,
   mustChangePassword: false,
   passwordChangedAt: null,
+  isSimulated: false,
   nickname: null,
   clanTag: null,
   steam: null,

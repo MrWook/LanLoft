@@ -51,6 +51,11 @@ export default async function seedSettings(db: MySql2Database) {
         name: 'screenInterval',
         value: '20',
       },
+      {
+        // whether the party simulation may run; only the database changes it, no route or page does
+        name: 'simulationAvailable',
+        value: 'false',
+      },
     ])
     .execute()
 }

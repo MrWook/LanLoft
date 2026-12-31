@@ -13,6 +13,7 @@ const user = (id: number, paidAt: Date | null, checkedInAt: Date | null) => ({
   isSuper: false,
   mustChangePassword: false,
   passwordChangedAt: null,
+  isSimulated: false,
   nickname: null,
   clanTag: null,
   steam: null,

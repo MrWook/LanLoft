@@ -50,6 +50,7 @@ const mockCreate = () =>
       isSuper: data.isSuper,
       mustChangePassword: data.mustChangePassword ?? false,
       passwordChangedAt: null,
+      isSimulated: false,
       nickname: null,
       clanTag: null,
       steam: null,

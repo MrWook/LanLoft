@@ -40,6 +40,7 @@ const storedUser = () => ({
   isSuper: false,
   mustChangePassword: true,
   passwordChangedAt: null,
+  isSimulated: false,
   nickname: null,
   clanTag: null,
   steam: null,
