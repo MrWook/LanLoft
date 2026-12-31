@@ -17,6 +17,7 @@ import pluginCustomErrors from './customErrors'
 import pluginEnv from './env'
 import pluginDrizzle from './drizzle'
 import pluginAuthentication from './authenticate/authentication'
+import pluginAuditLog from './auditLog'
 import pluginCreateFile from './createFile'
 import pluginLiveUpdates from './liveUpdates'
 import pluginNotifications from './notifications'
@@ -64,6 +65,7 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     secret: fastify.config.APP_JWT_SECRET,
   })
   await fastify.register(pluginAuthentication)
+  await fastify.register(pluginAuditLog)
   await fastify.register(pluginWebsocket, {
     // the clients of the live updates only ever send a ping
     options: { maxPayload: 1024 },

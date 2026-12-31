@@ -40,6 +40,8 @@ declare module 'fastify' {
     // the permissions the handler checks by name, which no route carries, so a group can be granted them, see
     // getGrantablePermissions.ts
     checkedPermissions?: string[]
+    // overrides whether the route is audited: false opts a write out, true audits a read, see plugins/auditLog.ts
+    audit?: boolean
   }
 }
 declare global {
