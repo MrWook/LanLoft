@@ -36,6 +36,9 @@ const latestSocket = () => FakeWebSocket.instances.at(-1)!
 
 let scope: EffectScope
 
+// the listeners run after a random wait of up to a second
+const waitForRefresh = () => vi.advanceTimersByTimeAsync(1000)
+
 const create = (apiUrl = 'http://localhost:3000') => {
   return scope.run(() => createLiveUpdates(apiUrl))!
 }
@@ -75,7 +78,7 @@ describe('createLiveUpdates', () => {
     expect(isConnected.value).toBe(false)
   })
 
-  it('should call the listeners of the topics of a message', () => {
+  it('should call the listeners of the topics of a message', async () => {
     const liveUpdates = create()
     const onPlaying = vi.fn()
     const onTimetable = vi.fn()
@@ -86,13 +89,14 @@ describe('createLiveUpdates', () => {
     latestSocket().open()
 
     latestSocket().receive(JSON.stringify({ topics: ['playing', 'timetable'] }))
+    await waitForRefresh()
 
     expect(onPlaying).toHaveBeenCalledOnce()
     expect(onTimetable).toHaveBeenCalledOnce()
     expect(onRules).not.toHaveBeenCalled()
   })
 
-  it('should call every listener of a topic', () => {
+  it('should call every listener of a topic', async () => {
     const liveUpdates = create()
     const listenerA = vi.fn()
     const listenerB = vi.fn()
@@ -101,12 +105,13 @@ describe('createLiveUpdates', () => {
     latestSocket().open()
 
     latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    await waitForRefresh()
 
     expect(listenerA).toHaveBeenCalledOnce()
     expect(listenerB).toHaveBeenCalledOnce()
   })
 
-  it('should call a listener of several topics once per message', () => {
+  it('should call a listener of several topics once per message', async () => {
     const liveUpdates = create()
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
@@ -114,11 +119,70 @@ describe('createLiveUpdates', () => {
     latestSocket().open()
 
     latestSocket().receive(JSON.stringify({ topics: ['playing', 'timetable'] }))
+    await waitForRefresh()
 
     expect(listener).toHaveBeenCalledOnce()
   })
 
-  it('should no longer call an unsubscribed listener', () => {
+  it('should wait a random time of up to a second before calling the listeners', async () => {
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.4)
+    const liveUpdates = create()
+    const listener = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+    latestSocket().open()
+
+    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    await vi.advanceTimersByTimeAsync(399)
+    expect(listener).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(listener).toHaveBeenCalledOnce()
+  })
+
+  it('should call the listeners once for the messages that arrive during the wait', async () => {
+    const liveUpdates = create()
+    const onPlaying = vi.fn()
+    const onTimetable = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onPlaying)
+    liveUpdates.subscribe(LiveUpdateTopic.TIMETABLE, onTimetable)
+    latestSocket().open()
+
+    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    latestSocket().receive(JSON.stringify({ topics: ['playing', 'timetable'] }))
+    await waitForRefresh()
+
+    expect(onPlaying).toHaveBeenCalledOnce()
+    expect(onTimetable).toHaveBeenCalledOnce()
+  })
+
+  it('should call the listeners again for a message after the wait', async () => {
+    const liveUpdates = create()
+    const listener = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+    latestSocket().open()
+
+    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    await waitForRefresh()
+    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    await waitForRefresh()
+
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not call the listeners once its scope is stopped during the wait', async () => {
+    const liveUpdates = create()
+    const listener = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+    latestSocket().open()
+
+    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    scope.stop()
+    await waitForRefresh()
+
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('should no longer call an unsubscribed listener', async () => {
     const liveUpdates = create()
     const listener = vi.fn()
     const unsubscribe = liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
@@ -126,13 +190,14 @@ describe('createLiveUpdates', () => {
 
     unsubscribe()
     latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    await waitForRefresh()
 
     expect(listener).not.toHaveBeenCalled()
   })
 
   it.each(['not json', 'null', '{}', '{"topics":"playing"}'])(
     'should ignore the message %s',
-    (data) => {
+    async (data) => {
       const liveUpdates = create()
       const listener = vi.fn()
       liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
@@ -141,16 +206,18 @@ describe('createLiveUpdates', () => {
       expect(() => {
         latestSocket().receive(data)
       }).not.toThrow()
+      await waitForRefresh()
       expect(listener).not.toHaveBeenCalled()
     },
   )
 
-  it('should not call the listeners on the first connect, the pages just loaded their data', () => {
+  it('should not call the listeners on the first connect, the pages just loaded their data', async () => {
     const liveUpdates = create()
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
 
     latestSocket().open()
+    await waitForRefresh()
 
     expect(listener).not.toHaveBeenCalled()
   })
@@ -168,6 +235,7 @@ describe('createLiveUpdates', () => {
     expect(FakeWebSocket.instances).toHaveLength(2)
     expect(onPlaying).not.toHaveBeenCalled()
     latestSocket().open()
+    await waitForRefresh()
 
     expect(liveUpdates.isConnected.value).toBe(true)
     expect(onPlaying).toHaveBeenCalledOnce()
@@ -184,6 +252,7 @@ describe('createLiveUpdates', () => {
     latestSocket().drop()
     await vi.advanceTimersByTimeAsync(1000)
     latestSocket().open()
+    await waitForRefresh()
 
     expect(listener).toHaveBeenCalledOnce()
   })
@@ -196,6 +265,7 @@ describe('createLiveUpdates', () => {
     latestSocket().drop()
     await vi.advanceTimersByTimeAsync(1000)
     latestSocket().open()
+    await waitForRefresh()
 
     expect(listener).toHaveBeenCalledOnce()
   })
@@ -240,13 +310,14 @@ describe('createLiveUpdates', () => {
     expect(FakeWebSocket.instances).toHaveLength(2)
   })
 
-  it('should not pass the pong on to the listeners', () => {
+  it('should not pass the pong on to the listeners', async () => {
     const liveUpdates = create()
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
     latestSocket().open()
 
     latestSocket().receive('pong')
+    await waitForRefresh()
 
     expect(listener).not.toHaveBeenCalled()
   })

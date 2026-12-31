@@ -1,5 +1,5 @@
 import { computed, type Ref } from 'vue'
-import { useIntervalFn, useWebSocket } from '@vueuse/core'
+import { useIntervalFn, useTimeoutFn, useWebSocket } from '@vueuse/core'
 import {
   LIVE_UPDATES_PING,
   LIVE_UPDATES_PONG,
@@ -24,6 +24,9 @@ const pongTimeout = 10000
 const reconnectDelay = (attempt: number) => {
   return Math.min(1000 * 2 ** (attempt - 1), 30000)
 }
+// The backend sends a message to every browser at the same moment, so with 100+ attendees a busy topic (ORDERS,
+// PLAYING) would bring all their refetches in the same instant. A random wait of up to this long spreads them out.
+const maxRefreshDelay = 1000
 
 // The api url is absolute, or relative to the page when the backend is served by the same host
 const getUrl = (apiUrl: string) => {
@@ -62,6 +65,26 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
     })
   }
 
+  // The topics of the messages that arrive during the wait join its one refresh
+  const pendingTopics = new Set<LiveUpdateTopic>()
+  const { isPending, start } = useTimeoutFn(
+    () => {
+      const topics = [...pendingTopics]
+      pendingTopics.clear()
+      notify(topics)
+    },
+    () => Math.random() * maxRefreshDelay,
+    { immediate: false },
+  )
+  const notifyLater = (topics: LiveUpdateTopic[]) => {
+    topics.forEach((topic) => {
+      pendingTopics.add(topic)
+    })
+    if (pendingTopics.size > 0 && !isPending.value) {
+      start()
+    }
+  }
+
   const { status } = useWebSocket(getUrl(apiUrl), {
     autoReconnect: { delay: reconnectDelay },
     heartbeat: {
@@ -74,14 +97,14 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
     onConnected() {
       if (hasMissedUpdates) {
         hasMissedUpdates = false
-        notify([...listeners.keys()])
+        notifyLater([...listeners.keys()])
       }
     },
     onDisconnected() {
       hasMissedUpdates = true
     },
     onMessage(_ws, event) {
-      notify(getTopics(event.data))
+      notifyLater(getTopics(event.data))
     },
   })
 
