@@ -243,6 +243,16 @@ class OrdersRepository {
         )
   }
 
+  // The user who placed the order, null for an order without one or one that does not exist
+  async findOwner(id: number): Promise<number | null> {
+    const orders = await this.db
+      .select({ userId: ordersTable.userId })
+      .from(ordersTable)
+      .where(eq(ordersTable.id, id))
+      .execute()
+    return orders[0]?.userId ?? null
+  }
+
   // The counter moves the order to a status isOrderStatusChangeAllowed permits; a rejected order gives its stock back
   // and its charge on the balance, booked by the staff user. Locks the order's row before the items, as the cancel
   // does, so the attendee's cancel and the counter's change of the same order happen one after the other; a rejection

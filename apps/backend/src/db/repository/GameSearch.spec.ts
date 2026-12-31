@@ -547,7 +547,17 @@ describe('GameSearchRepository', () => {
 
       const closed = await repository.closeStale(now)
 
-      expect(closed).toBeGreaterThanOrEqual(2)
+      expect(closed).toEqual(
+        expect.arrayContaining([
+          { id: staleOpenId, game: 'Counter-Strike 2', userIds: [creator.id] },
+          {
+            id: staleRunningId,
+            game: 'Counter-Strike 2',
+            userIds: [creator.id],
+          },
+        ]),
+      )
+      expect(closed.map((search) => search.id)).not.toContain(openId)
       const stateOf = async (id: number) => {
         const search = await repository.findSearch(id)
         return {
@@ -578,6 +588,31 @@ describe('GameSearchRepository', () => {
       expect(await stateOf(doneId)).toEqual({
         status: GameSearchStatus.DONE,
         statusChangedAt: minutesBefore(now, 7 * 60),
+      })
+    })
+  })
+
+  describe('closeStale members', () => {
+    it('should list every player of a closed search, the creator first', async () => {
+      const now = nowInSeconds()
+      const creator = await seedUser()
+      const player = await seedUser()
+      const id = await seedSearch(
+        creator.id,
+        {
+          gameName: 'Rocket League',
+          statusChangedAt: secondsBefore(now, 3 * 60 * 60),
+          createdAt: secondsBefore(now, 3 * 60 * 60),
+        },
+        [player.id],
+      )
+
+      const closed = await repository.closeStale(now)
+
+      expect(closed.find((search) => search.id === id)).toEqual({
+        id,
+        game: 'Rocket League',
+        userIds: [creator.id, player.id],
       })
     })
   })
@@ -818,7 +853,7 @@ describe('GameSearchRepository', () => {
       })
       // the closer's own connection, so its thread can be watched
       const connection = await pool.getConnection()
-      let closing: Promise<number> | undefined
+      let closing: Promise<unknown> | undefined
 
       try {
         await poolDb.transaction(
@@ -842,7 +877,7 @@ describe('GameSearchRepository', () => {
           { isolationLevel: 'read committed' },
         )
 
-        await expect(closing).resolves.toEqual(expect.any(Number))
+        await expect(closing).resolves.toEqual(expect.any(Array))
       } finally {
         // the closer may still run when the test failed before the reopen ended
         await closing?.catch(() => undefined)

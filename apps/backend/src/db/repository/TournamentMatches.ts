@@ -9,7 +9,10 @@ import tournamentMatchesTable, {
 import tournamentMatchTeamsTable from '../schema/tournament/tournamentMatchTeams'
 import gameServersTable from '../schema/gameServers'
 import TournamentError from '../../services/tournament/TournamentError'
-import { diffMatches } from '../../services/tournament/diffMatches'
+import {
+  diffMatches,
+  newlyReadyKeys,
+} from '../../services/tournament/diffMatches'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import type {
   EngineMatch,
@@ -226,12 +229,13 @@ class TournamentMatchesRepository {
   // the difference is stored, so two changes at the same moment (two confirmations, a confirmation and an admin's
   // result) run one after the other and the second one sees what the first stored. Read committed lets it see that,
   // and a change that throws, a TournamentError of the engine included, rolls everything back and is rethrown as it is.
+  // Resolves the ids of the matches the change made ready, which the caller tells the players of.
   async applyChange(
     tournamentId: number,
     change: (state: TournamentState) => StateChange,
     now: Date,
-  ): Promise<void> {
-    await this.db.transaction(
+  ): Promise<number[]> {
+    return await this.db.transaction(
       async (transaction) => {
         const tournaments = await transaction
           .select({
@@ -259,7 +263,7 @@ class TournamentMatchesRepository {
 
         // The change gets a copy: the state itself is what the difference is taken from, so a change that mutates what
         // it gets can't hide its own writes
-        await this.store(
+        return await this.store(
           transaction,
           tournamentId,
           state,
@@ -299,7 +303,7 @@ class TournamentMatchesRepository {
     stored: StoredMatch[],
     change: StateChange,
     now: Date,
-  ): Promise<void> {
+  ): Promise<number[]> {
     if (change.status !== undefined && change.status !== state.status) {
       await transaction
         .update(tournamentsTable)
@@ -326,16 +330,18 @@ class TournamentMatchesRepository {
         .execute()
     }
 
-    if (change.matches !== undefined) {
-      await this.storeMatches(
-        transaction,
-        tournamentId,
-        state.matches,
-        stored,
-        change.matches,
-        now,
-      )
+    if (change.matches === undefined) {
+      return []
     }
+
+    return await this.storeMatches(
+      transaction,
+      tournamentId,
+      state.matches,
+      stored,
+      change.matches,
+      now,
+    )
   }
 
   private async storeMatches(
@@ -345,7 +351,7 @@ class TournamentMatchesRepository {
     stored: StoredMatch[],
     after: EngineMatch[],
     now: Date,
-  ): Promise<void> {
+  ): Promise<number[]> {
     const { created, updated, removedKeys } = diffMatches(before, after)
     const storedByKey = new Map(stored.map((match) => [match.key, match]))
 
@@ -518,6 +524,8 @@ class TournamentMatchesRepository {
         .values(batch)
         .execute()
     }
+
+    return newlyReadyKeys(before, after).map(idOf)
   }
 }
 

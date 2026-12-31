@@ -5,6 +5,8 @@ import { tournamentMatchParamsSchema } from '@repo/shared/src/api/gaming/tournam
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import { confirmResult } from '../../../services/tournament/stateChanges'
 import requireRequestUser from './helper/requireRequestUser'
+import notifyMatchPlayers from './helper/notifyMatchPlayers'
+import { NotificationKey } from '../../../services/notifications/messages'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -37,11 +39,24 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const matchesRepository = new TournamentMatchesRepository(fastify.db)
 
       try {
-        await matchesRepository.applyChange(
+        const readyIds = await matchesRepository.applyChange(
           request.params.id,
           (state) =>
             confirmResult(state, String(request.params.matchId), user.userId),
           new Date(),
+        )
+        await notifyMatchPlayers(
+          fastify,
+          request.params.id,
+          [request.params.matchId],
+          NotificationKey.RESULT_SETTLED,
+          user.userId,
+        )
+        await notifyMatchPlayers(
+          fastify,
+          request.params.id,
+          readyIds,
+          NotificationKey.MATCH_READY,
         )
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentConfirmResult')

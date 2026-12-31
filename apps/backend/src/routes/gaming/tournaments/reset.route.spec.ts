@@ -24,6 +24,7 @@ const runChangeOn = (state: TournamentState) => {
     .spyOn(TournamentMatchesRepository.prototype, 'applyChange')
     .mockImplementation(async (_id, change) => {
       changes.push(change(structuredClone(state)))
+      return []
     })
 
   return { applyChangeMock, changes }

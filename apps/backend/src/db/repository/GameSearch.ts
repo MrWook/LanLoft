@@ -25,6 +25,12 @@ type LockedSearch = Pick<
   'status' | 'maxPlayers' | 'creatorUserId'
 >
 
+export interface ClosedGameSearch {
+  id: number
+  game: string
+  userIds: number[]
+}
+
 // The searches that are listed; a done one stays in the database only
 const ACTIVE_STATUSES = [GameSearchStatus.OPEN, GameSearchStatus.RUNNING]
 
@@ -223,8 +229,8 @@ class GameSearchRepository {
   }
 
   // Sets the open searches whose status last changed more than GAME_SEARCH_OPEN_HOURS ago, and the running ones more
-  // than GAME_SEARCH_RUNNING_HOURS ago, to done; resolves how many it closed
-  async closeStale(now: Date): Promise<number> {
+  // than GAME_SEARCH_RUNNING_HOURS ago, to done; resolves the searches it closed with their game and players
+  async closeStale(now: Date): Promise<ClosedGameSearch[]> {
     const isStale = or(
       and(
         eq(gameSearchTable.status, GameSearchStatus.OPEN),
@@ -252,10 +258,10 @@ class GameSearchRepository {
       .where(isStale)
       .execute()
     if (!staleSearches.length) {
-      return 0
+      return []
     }
 
-    const result = await this.db
+    await this.db
       .update(gameSearchTable)
       .set({ status: GameSearchStatus.DONE, statusChangedAt: now })
       .where(
@@ -268,7 +274,47 @@ class GameSearchRepository {
         ),
       )
       .execute()
-    return result[0].affectedRows
+
+    // a search another request closed or reopened in between is not in the list, as the update skipped it
+    const staleIds = staleSearches.map((search) => search.id)
+    const closed = await this.db
+      .select({ id: gameSearchTable.id, game: gameSearchTable.gameName })
+      .from(gameSearchTable)
+      .where(
+        and(
+          inArray(gameSearchTable.id, staleIds),
+          eq(gameSearchTable.status, GameSearchStatus.DONE),
+          eq(gameSearchTable.statusChangedAt, now),
+        ),
+      )
+      .execute()
+    if (!closed.length) {
+      return []
+    }
+
+    const players = await this.db
+      .select({
+        gameSearchId: gameSearchUsersTable.gameSearchId,
+        userId: gameSearchUsersTable.userId,
+      })
+      .from(gameSearchUsersTable)
+      .where(
+        inArray(
+          gameSearchUsersTable.gameSearchId,
+          closed.map((search) => search.id),
+        ),
+      )
+      .orderBy(
+        asc(gameSearchUsersTable.joinedAt),
+        asc(gameSearchUsersTable.userId),
+      )
+      .execute()
+    return closed.map((search) => ({
+      ...search,
+      userIds: players
+        .filter((player) => player.gameSearchId === search.id)
+        .map((player) => player.userId),
+    }))
   }
 
   // Its players go with it

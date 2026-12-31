@@ -9,12 +9,13 @@ import {
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import TournamentError from '../../../services/tournament/TournamentError'
-import type {
-  StateChange,
-  TournamentState,
-} from '../../../services/tournament/types'
+import type { TournamentState } from '../../../services/tournament/types'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { stateOf, tournamentOf } from '../../../../tests/tournament/engine'
+import { runChangeOn } from '../../../../tests/tournament/matchState'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
+import TournamentRepository from '../../../db/repository/Tournament'
 import startRoute from './start.route'
 
 // Four teams that signed up and wait for the start
@@ -34,18 +35,6 @@ const openState = (
       seed: null,
     })),
   }
-}
-
-// applyChange runs the change on the stored state, which is what the repository does inside its transaction
-const runChangeOn = (state: TournamentState) => {
-  const changes: StateChange[] = []
-  const applyChangeMock = vi
-    .spyOn(TournamentMatchesRepository.prototype, 'applyChange')
-    .mockImplementation(async (_id, change) => {
-      changes.push(change(structuredClone(state)))
-    })
-
-  return { applyChangeMock, changes }
 }
 
 const inject = async (url = '/tournaments/3/start') => {
@@ -176,5 +165,78 @@ describe('POST /gaming/tournaments/:id/start', () => {
 
     expect(response.statusCode).toBe(400)
     expect(applyChangeMock).not.toHaveBeenCalled()
+  })
+  describe('notifications', () => {
+    const mockPlayers = (userIds: number[]) => {
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+      vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+        name: 'Spring Cup',
+      } as never)
+      const playersMock = vi
+        .spyOn(TournamentRepository.prototype, 'findMatchUserIds')
+        .mockResolvedValue(userIds)
+      return { notifyMock, playersMock }
+    }
+
+    it('should tell the players of the matches that became ready', async () => {
+      const { notifyMock, playersMock } = mockPlayers([5, 6, 7, 8])
+      vi.spyOn(
+        TournamentMatchesRepository.prototype,
+        'applyChange',
+      ).mockResolvedValue([11, 12])
+
+      const response = await inject()
+
+      expect(response.statusCode).toBe(200)
+      expect(playersMock).toHaveBeenCalledExactlyOnceWith([11, 12])
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [5, 6, 7, 8],
+        NotificationKey.MATCH_READY,
+        { tournament: 'Spring Cup' },
+        undefined,
+      )
+    })
+
+    it('should tell nobody when no match became ready', async () => {
+      const { notifyMock } = mockPlayers([5])
+      vi.spyOn(
+        TournamentMatchesRepository.prototype,
+        'applyChange',
+      ).mockResolvedValue([])
+
+      await inject()
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it('should tell nobody when the start fails', async () => {
+      const { notifyMock } = mockPlayers([5])
+      vi.spyOn(
+        TournamentMatchesRepository.prototype,
+        'applyChange',
+      ).mockRejectedValue(new TournamentError(ErrorCodes.tournamentNotOpen))
+
+      await inject()
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it('should still answer 200 when looking up the players fails', async () => {
+      mockPlayers([5])
+      vi.spyOn(
+        TournamentMatchesRepository.prototype,
+        'applyChange',
+      ).mockResolvedValue([11])
+      vi.spyOn(
+        TournamentRepository.prototype,
+        'findMatchUserIds',
+      ).mockRejectedValue(new Error('connection lost'))
+
+      const response = await inject()
+
+      expect(response.statusCode).toBe(200)
+    })
   })
 })

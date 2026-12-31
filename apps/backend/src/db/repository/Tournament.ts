@@ -1,10 +1,20 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, count, eq, getColumns, inArray, ne } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  eq,
+  getColumns,
+  inArray,
+  isNotNull,
+  ne,
+} from 'drizzle-orm'
 import tournamentsTable, {
   TournamentsTable,
   TournamentsTableNew,
 } from '../schema/tournament/tournaments'
 import tournamentTeamsTable from '../schema/tournament/tournamentTeams'
+import tournamentMatchTeamsTable from '../schema/tournament/tournamentMatchTeams'
 import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembers'
 import gamesTable from '../schema/independent/games'
 import TournamentError from '../../services/tournament/TournamentError'
@@ -91,6 +101,29 @@ class TournamentRepository {
       .where(eq(tournamentsTable.id, id))
       .execute()
     return result[0] ?? null
+  }
+
+  // The users in the teams of the matches, without the guests, who have no account to notify; each user once
+  async findMatchUserIds(matchIds: number[]): Promise<number[]> {
+    if (!matchIds.length) {
+      return []
+    }
+
+    const members = await this.db
+      .selectDistinct({ userId: tournamentTeamMembersTable.userId })
+      .from(tournamentMatchTeamsTable)
+      .innerJoin(
+        tournamentTeamMembersTable,
+        eq(tournamentTeamMembersTable.teamId, tournamentMatchTeamsTable.teamId),
+      )
+      .where(
+        and(
+          inArray(tournamentMatchTeamsTable.matchId, matchIds),
+          isNotNull(tournamentTeamMembersTable.userId),
+        ),
+      )
+      .execute()
+    return members.flatMap(({ userId }) => (userId === null ? [] : [userId]))
   }
 
   async create(entry: TournamentsTableNew): Promise<{ id: number }> {

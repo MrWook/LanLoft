@@ -289,7 +289,9 @@ describe('closing stale game searches', () => {
   })
 
   it('should tell the clients when it closed searches', async () => {
-    vi.spyOn(GameSearchRepository.prototype, 'closeStale').mockResolvedValue(2)
+    vi.spyOn(GameSearchRepository.prototype, 'closeStale').mockResolvedValue([
+      { id: 1, game: 'Quake', userIds: [] },
+    ])
     const app = await createServer({ closeStaleGameSearches: true })
     try {
       // connected before the close on listening, whose message arrives about a second later
@@ -310,11 +312,11 @@ describe('closing stale game searches', () => {
   })
 
   it('should finish a running close before closing the database', async () => {
-    let finishClose: ((closed: number) => void) | undefined
+    let finishClose: ((closed: []) => void) | undefined
     const closeStale = vi
       .spyOn(GameSearchRepository.prototype, 'closeStale')
       .mockReturnValue(
-        new Promise<number>((resolve) => {
+        new Promise<[]>((resolve) => {
           finishClose = resolve
         }),
       )
@@ -333,7 +335,7 @@ describe('closing stale game searches', () => {
     })
     expect(isClosed).toBe(false)
 
-    finishClose?.(0)
+    finishClose?.([])
     await closing
     expect(isClosed).toBe(true)
   })

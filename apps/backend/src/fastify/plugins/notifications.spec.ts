@@ -20,7 +20,7 @@ const keys = {
 }
 
 const setupApp = async (overrides: Partial<Config> = {}) => {
-  const app = await setupFastify()
+  const app = await setupFastify({ hasNotifier: false })
   app.decorate('config', { ...createTestConfig(), ...overrides })
   await app.register(pluginLiveUpdates)
   await app.register(pluginNotifications)

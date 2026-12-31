@@ -1,3 +1,4 @@
+import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import type { EngineMatch, EngineMatchTeam } from './types'
 
 const byTeamId = (a: EngineMatchTeam, b: EngineMatchTeam) => a.teamId - b.teamId
@@ -57,4 +58,26 @@ export const diffMatches = (
       .filter((match) => !keptKeys.has(match.key))
       .map((match) => match.key),
   }
+}
+
+// The keys of the matches that are ready now and were not before, new ones included; a bye is ready without anyone
+// having to play it, so it is left out
+export const newlyReadyKeys = (
+  before: EngineMatch[],
+  after: EngineMatch[],
+): string[] => {
+  const wasReady = new Set(
+    before
+      .filter((match) => match.status === TournamentMatchStatus.READY)
+      .map((match) => match.key),
+  )
+
+  return after
+    .filter(
+      (match) =>
+        match.status === TournamentMatchStatus.READY &&
+        !match.isBye &&
+        !wasReady.has(match.key),
+    )
+    .map((match) => match.key)
 }

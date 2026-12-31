@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import GameSearchCloser from './GameSearchCloser'
+import GameSearchCloser, { type ClosedSearch } from './GameSearchCloser'
 
-const closeStaleMock = vi.fn<(now: Date) => Promise<number>>()
-const onClosed = vi.fn<() => void>()
+const closedSearch: ClosedSearch = { id: 4, game: 'Quake', userIds: [5, 6] }
+
+const closeStaleMock = vi.fn<(now: Date) => Promise<ClosedSearch[]>>()
+const onClosed = vi.fn<(closed: ClosedSearch[]) => void | Promise<void>>()
 const onError = vi.fn<(error: unknown) => void>()
 
 const createCloser = (now?: () => Date) =>
@@ -15,7 +17,7 @@ const createCloser = (now?: () => Date) =>
 describe('GameSearchCloser', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    closeStaleMock.mockReset().mockResolvedValue(0)
+    closeStaleMock.mockReset().mockResolvedValue([])
     onClosed.mockReset()
     onError.mockReset()
   })
@@ -50,7 +52,7 @@ describe('GameSearchCloser', () => {
       closeStaleMock.mockImplementation(async () => {
         await Promise.resolve()
         calls.push('closed')
-        return 2
+        return [closedSearch]
       })
       onClosed.mockImplementation(() => {
         calls.push('onClosed')
@@ -63,7 +65,7 @@ describe('GameSearchCloser', () => {
     })
 
     it('should not report when no search was closed', async () => {
-      closeStaleMock.mockResolvedValue(0)
+      closeStaleMock.mockResolvedValue([])
 
       await createCloser().closeNow()
 
@@ -80,10 +82,28 @@ describe('GameSearchCloser', () => {
       expect(onClosed).not.toHaveBeenCalled()
     })
 
+    it('should hand the closed searches to the callback', async () => {
+      closeStaleMock.mockResolvedValue([closedSearch])
+
+      await createCloser().closeNow()
+
+      expect(onClosed).toHaveBeenCalledExactlyOnceWith([closedSearch])
+    })
+
+    it('should report a failing callback as an error', async () => {
+      const error = new Error('notifying failed')
+      closeStaleMock.mockResolvedValue([closedSearch])
+      onClosed.mockRejectedValue(error)
+
+      await createCloser().closeNow()
+
+      expect(onError).toHaveBeenCalledExactlyOnceWith(error)
+    })
+
     it('should not close twice at once', async () => {
-      let resolveClose: (closed: number) => void = () => undefined
+      let resolveClose: (closed: ClosedSearch[]) => void = () => undefined
       closeStaleMock.mockReturnValue(
-        new Promise<number>((resolve) => {
+        new Promise<ClosedSearch[]>((resolve) => {
           resolveClose = resolve
         }),
       )
@@ -91,7 +111,7 @@ describe('GameSearchCloser', () => {
 
       const first = closer.closeNow()
       const second = closer.closeNow()
-      resolveClose(1)
+      resolveClose([closedSearch])
       await Promise.all([first, second])
 
       expect(closeStaleMock).toHaveBeenCalledOnce()
@@ -136,7 +156,7 @@ describe('GameSearchCloser', () => {
     })
 
     it('should report the closed searches of a tick', async () => {
-      closeStaleMock.mockResolvedValue(3)
+      closeStaleMock.mockResolvedValue([closedSearch])
       createCloser().start()
 
       await vi.advanceTimersByTimeAsync(60_000)
@@ -146,7 +166,7 @@ describe('GameSearchCloser', () => {
 
     it('should keep closing after a failed close', async () => {
       const error = new Error('Database error')
-      closeStaleMock.mockRejectedValueOnce(error).mockResolvedValue(0)
+      closeStaleMock.mockRejectedValueOnce(error).mockResolvedValue([])
       createCloser().start()
 
       await vi.advanceTimersByTimeAsync(120_000)
@@ -169,9 +189,9 @@ describe('GameSearchCloser', () => {
     })
 
     it('should wait for a running close', async () => {
-      let resolveClose: (closed: number) => void = () => undefined
+      let resolveClose: (closed: ClosedSearch[]) => void = () => undefined
       closeStaleMock.mockReturnValue(
-        new Promise<number>((resolve) => {
+        new Promise<ClosedSearch[]>((resolve) => {
           resolveClose = resolve
         }),
       )
@@ -186,16 +206,16 @@ describe('GameSearchCloser', () => {
       await vi.advanceTimersByTimeAsync(1)
       expect(isStopped).toBe(false)
 
-      resolveClose(1)
+      resolveClose([closedSearch])
       await stopped
       expect(isStopped).toBe(true)
       expect(onClosed).toHaveBeenCalledOnce()
     })
 
     it('should wait for a close started by closeNow', async () => {
-      let resolveClose: (closed: number) => void = () => undefined
+      let resolveClose: (closed: ClosedSearch[]) => void = () => undefined
       closeStaleMock.mockReturnValue(
-        new Promise<number>((resolve) => {
+        new Promise<ClosedSearch[]>((resolve) => {
           resolveClose = resolve
         }),
       )
@@ -209,7 +229,7 @@ describe('GameSearchCloser', () => {
       await vi.advanceTimersByTimeAsync(1)
       expect(isStopped).toBe(false)
 
-      resolveClose(0)
+      resolveClose([])
       await stopped
       expect(isStopped).toBe(true)
     })

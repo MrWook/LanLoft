@@ -3,9 +3,19 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { updateOrderStatusBodySchema } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
+import { NotificationKey } from '../../../services/notifications/messages'
 import OrdersRepository from '../../../db/repository/Orders'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
+
+// The statuses the owner is told about; moving an order to another status needs no message
+const ORDER_STATUS_NOTIFICATIONS: Partial<
+  Record<OrderStatus, NotificationKey>
+> = {
+  [OrderStatus.READY]: NotificationKey.ORDER_READY,
+  [OrderStatus.REJECTED]: NotificationKey.ORDER_REJECTED,
+}
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -32,8 +42,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // a rejection's refund is booked by the staff user
       const user = requireRequestUser(fastify, request, 'ordersAdminUpdate')
 
+      const ordersRepository = new OrdersRepository(fastify.db)
+
       try {
-        await new OrdersRepository(fastify.db).updateStatus(
+        await ordersRepository.updateStatus(
           request.params.id,
           request.body.status,
           new Date(),
@@ -42,6 +54,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       } catch (error) {
         rethrowOrderError(fastify, error, 'ordersAdminUpdate')
       }
+
+      const key = ORDER_STATUS_NOTIFICATIONS[request.body.status]
+      if (key === undefined) {
+        return
+      }
+      const ownerId = await ordersRepository.findOwner(request.params.id)
+      await fastify.notifier.notify(
+        [ownerId],
+        key,
+        { order: String(request.params.id) },
+        user.userId,
+      )
     },
   )
 }

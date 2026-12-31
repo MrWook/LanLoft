@@ -16,6 +16,8 @@ import {
   reportedFinalState,
   runChangeOn,
 } from '../../../../tests/tournament/matchState'
+import Notifier from '../../../services/notifications/Notifier'
+import TournamentRepository from '../../../db/repository/Tournament'
 import disputeRoute from './dispute.route'
 
 const USER_6 = { ...ATTENDEE, userId: 6, username: 'user2' }
@@ -135,5 +137,29 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/dispute', () => {
 
     expect(response.statusCode).toBe(400)
     expect(applyChangeMock).not.toHaveBeenCalled()
+  })
+  describe('notifications', () => {
+    const mockPlayers = (userIds: number[]) => {
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+      vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+        name: 'Spring Cup',
+      } as never)
+      const playersMock = vi
+        .spyOn(TournamentRepository.prototype, 'findMatchUserIds')
+        .mockResolvedValue(userIds)
+      return { notifyMock, playersMock }
+    }
+
+    it('should tell nobody, the organizers see the dispute in the admin area', async () => {
+      const { notifyMock } = mockPlayers([5, 6])
+      runChangeOn(reportedFinalState())
+
+      const response = await dispute()
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
   })
 })

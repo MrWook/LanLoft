@@ -19,6 +19,11 @@ import {
   reportedFinalState,
   runChangeOn,
 } from '../../../../tests/tournament/matchState'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import TournamentError from '../../../services/tournament/TournamentError'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
+import TournamentRepository from '../../../db/repository/Tournament'
 import setResultRoute from './setResult.route'
 
 // The admin route needs no user of the match: the permission hook lets an admin through
@@ -187,5 +192,66 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
 
     expect(response.statusCode).toBe(400)
     expect(applyChangeMock).not.toHaveBeenCalled()
+  })
+  describe('notifications', () => {
+    const mockPlayers = (userIds: number[]) => {
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+      vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+        name: 'Spring Cup',
+      } as never)
+      const playersMock = vi
+        .spyOn(TournamentRepository.prototype, 'findMatchUserIds')
+        .mockResolvedValue(userIds)
+      return { notifyMock, playersMock }
+    }
+
+    it('should tell the players the result is settled, except the acting user', async () => {
+      const { notifyMock, playersMock } = mockPlayers([5, 6])
+      runChangeOn(reportedFinalState())
+
+      const response = await setResult(resultOfUser5)
+
+      expect(response.statusCode).toBe(200)
+      expect(playersMock).toHaveBeenCalledWith([MATCH_ID])
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [5, 6],
+        NotificationKey.RESULT_SETTLED,
+        { tournament: 'Spring Cup' },
+        undefined,
+      )
+    })
+
+    it('should tell the players of newly ready matches that they can play', async () => {
+      const { notifyMock, playersMock } = mockPlayers([7, 8])
+      vi.spyOn(
+        TournamentMatchesRepository.prototype,
+        'applyChange',
+      ).mockResolvedValue([MATCH_ID + 1])
+
+      const response = await setResult(resultOfUser5)
+
+      expect(response.statusCode).toBe(200)
+      expect(playersMock).toHaveBeenCalledWith([MATCH_ID + 1])
+      expect(notifyMock).toHaveBeenCalledWith(
+        [7, 8],
+        NotificationKey.MATCH_READY,
+        { tournament: 'Spring Cup' },
+        undefined,
+      )
+    })
+
+    it('should tell nobody when the change is refused', async () => {
+      const { notifyMock } = mockPlayers([5, 6])
+      vi.spyOn(
+        TournamentMatchesRepository.prototype,
+        'applyChange',
+      ).mockRejectedValue(new TournamentError(ErrorCodes.notFound))
+
+      await setResult(resultOfUser5)
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
   })
 })

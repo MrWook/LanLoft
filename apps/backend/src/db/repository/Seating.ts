@@ -336,15 +336,19 @@ class SeatingRepository {
 
   // The desk: sits the user on a free seat of the active plan, moving them from their seat, or clears the seat
   // (`userId` null). Refuses a seat someone else holds rather than replacing them, since the desk's view may be stale.
-  async assignSeat(seatId: number, userId: number | null): Promise<void> {
-    await this.withLockedActivePlan(async (transaction, planId) => {
-      await this.requireSeatOnPlan(transaction, planId, seatId)
+  // Resolves the label of the seat the user got, null when the seat was cleared.
+  async assignSeat(
+    seatId: number,
+    userId: number | null,
+  ): Promise<string | null> {
+    return await this.withLockedActivePlan(async (transaction, planId) => {
+      const label = await this.requireSeatOnPlan(transaction, planId, seatId)
       if (userId === null) {
         await transaction
           .delete(seatingOccupantsTable)
           .where(eq(seatingOccupantsTable.seatId, seatId))
           .execute()
-        return
+        return null
       }
 
       const users = await transaction
@@ -356,6 +360,7 @@ class SeatingRepository {
         throw new SeatingError(ErrorCodes.userNotFound)
       }
       await this.seat(transaction, seatId, userId)
+      return label
     })
   }
 
@@ -382,12 +387,12 @@ class SeatingRepository {
     transaction: Transaction,
     planId: number | null,
     seatId: number,
-  ) {
+  ): Promise<string> {
     if (planId === null) {
       throw new SeatingError(ErrorCodes.seatingSeatNotActive)
     }
     const seats = await transaction
-      .select({ id: seatingSeatsTable.id })
+      .select({ label: seatingSeatsTable.label })
       .from(seatingSeatsTable)
       .innerJoin(
         seatingElementsTable,
@@ -403,6 +408,7 @@ class SeatingRepository {
     if (!seats.length) {
       throw new SeatingError(ErrorCodes.seatingSeatNotActive)
     }
+    return seats[0].label
   }
 
   // Frees the user's seat and takes the new one. The primary key on the seat is the check that it is free: a duplicate

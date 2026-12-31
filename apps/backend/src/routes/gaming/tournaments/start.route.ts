@@ -4,6 +4,8 @@ import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { tournamentParamsSchema } from '@repo/shared/src/api/gaming/tournaments/tournamentParams.schema'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import { startTournament } from '../../../services/tournament/stateChanges'
+import notifyMatchPlayers from './helper/notifyMatchPlayers'
+import { NotificationKey } from '../../../services/notifications/messages'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -31,10 +33,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const matchesRepository = new TournamentMatchesRepository(fastify.db)
 
       try {
-        await matchesRepository.applyChange(
+        const readyIds = await matchesRepository.applyChange(
           request.params.id,
           (state) => startTournament(state, Math.random),
           new Date(),
+        )
+        await notifyMatchPlayers(
+          fastify,
+          request.params.id,
+          readyIds,
+          NotificationKey.MATCH_READY,
         )
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentStart')

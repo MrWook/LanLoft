@@ -413,6 +413,117 @@ describe('TournamentMatchesRepository', () => {
     })
   })
 
+  describe('applyChange resolving the matches that became ready', () => {
+    it('should resolve the ids of the matches a start made ready, and none for a report', async () => {
+      const { tournament, teams } = await seedTeams(4)
+
+      const readyOnStart = await repository.applyChange(
+        tournament.id,
+        (state) => startTournament(state, never),
+        START,
+      )
+
+      const matches = await repository.findByTournament(tournament.id)
+      const semis = matches.filter((match) => match.round === 1)
+      expect(readyOnStart.sort((a, b) => a - b)).toEqual(
+        semis.map((semi) => semi.id).sort((a, b) => a - b),
+      )
+      expect(
+        await reportFirstWins(teams, semis[0], REPORT, tournament.id),
+      ).toEqual([])
+    })
+
+    it('should resolve the id of the final once both semi finals are confirmed', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const [firstSemi, secondSemi, final] = await repository.findByTournament(
+        tournament.id,
+      )
+      const confirmSecondTeam = async (semi: StoredMatch) => {
+        await reportFirstWins(teams, semi, REPORT, tournament.id)
+        const [, second] = bySlot(semi)
+
+        return await repository.applyChange(
+          tournament.id,
+          (state) =>
+            confirmResult(state, semi.key, userOf(teams, second.teamId)),
+          CONFIRM,
+        )
+      }
+
+      expect(await confirmSecondTeam(firstSemi)).toEqual([])
+      expect(await confirmSecondTeam(secondSemi)).toEqual([final.id])
+    })
+  })
+
+  describe('findMatchUserIds', () => {
+    it('should resolve the users of both teams of a match', async () => {
+      const { tournament, teams } = await seedRunning(4, 2)
+      const [semi] = await repository.findByTournament(tournament.id)
+
+      const userIds = await tournamentRepository.findMatchUserIds([semi.id])
+
+      expect(userIds.sort((a, b) => a - b)).toEqual(
+        semi.teams
+          .flatMap(
+            (team) => teams.find(({ id }) => id === team.teamId)!.userIds,
+          )
+          .sort((a, b) => a - b),
+      )
+      expect(userIds).toHaveLength(4)
+    })
+
+    it('should skip the guests, who have no account', async () => {
+      const tournament = await seedTournament({ teamSize: 2, minTeamSize: 1 })
+      const user = await seedUser()
+      const other = await seedUser()
+      const team = await tournamentRepository.seedTeam(
+        tournament.id,
+        { name: 'with a guest', seed: 1 },
+        [{ userId: user.id }, { guestName: 'Guest' }],
+      )
+      const otherTeam = await tournamentRepository.seedTeam(
+        tournament.id,
+        { name: 'without a guest', seed: 2 },
+        [{ userId: other.id }],
+      )
+      await repository.applyChange(
+        tournament.id,
+        (state) => startTournament(state, never),
+        START,
+      )
+      const [match] = await repository.findByTournament(tournament.id)
+      expect(match.teams.map((entry) => entry.teamId).sort()).toEqual(
+        [team.id, otherTeam.id].sort(),
+      )
+
+      const userIds = await tournamentRepository.findMatchUserIds([match.id])
+
+      expect(userIds.sort((a, b) => a - b)).toEqual(
+        [user.id, other.id].sort((a, b) => a - b),
+      )
+    })
+
+    it('should resolve the users of several matches, each once', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const semis = (await repository.findByTournament(tournament.id)).filter(
+        (match) => match.round === 1,
+      )
+
+      const userIds = await tournamentRepository.findMatchUserIds([
+        ...semis.map((semi) => semi.id),
+        semis[0].id,
+      ])
+
+      expect(userIds.sort((a, b) => a - b)).toEqual(
+        teams.flatMap((team) => team.userIds).sort((a, b) => a - b),
+      )
+    })
+
+    it('should resolve nothing for no matches', async () => {
+      expect(await tournamentRepository.findMatchUserIds([])).toEqual([])
+    })
+  })
+
   describe('applyChange', () => {
     it('should store a started single elimination tournament with its links, seeds and status', async () => {
       const { tournament, teams } = await seedTeams(4)

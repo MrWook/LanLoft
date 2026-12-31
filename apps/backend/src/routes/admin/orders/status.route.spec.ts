@@ -3,6 +3,8 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
 import OrdersRepository from '../../../db/repository/Orders'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import OrderError from '../../../services/orders/OrderError'
 import {
   ATTENDEE,
@@ -39,6 +41,8 @@ describe('PUT /admin/orders/:id/status', () => {
     const updateStatusMock = vi
       .spyOn(OrdersRepository.prototype, 'updateStatus')
       .mockResolvedValue()
+    vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
+    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
 
     const response = await setStatus(OrderStatus.READY)
 
@@ -117,5 +121,69 @@ describe('PUT /admin/orders/:id/status', () => {
 
     expect(response.statusCode).toBe(401)
     expect(updateStatusMock).not.toHaveBeenCalled()
+  })
+  describe('notifications', () => {
+    const mockOrder = () => {
+      vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockResolvedValue()
+      vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
+      return vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+    }
+
+    it.each([
+      [OrderStatus.READY, NotificationKey.ORDER_READY],
+      [OrderStatus.REJECTED, NotificationKey.ORDER_REJECTED],
+    ])(
+      'should tell the owner of the order about the status %s',
+      async (status, key) => {
+        const notifyMock = mockOrder()
+
+        const response = await setStatus(status)
+
+        expect(response.statusCode).toBe(200)
+        expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+          [9],
+          key,
+          { order: '4' },
+          ATTENDEE.userId,
+        )
+      },
+    )
+
+    it.each([OrderStatus.DONE, OrderStatus.CANCELED, OrderStatus.ORDERED])(
+      'should tell nobody about the status %s',
+      async (status) => {
+        const notifyMock = mockOrder()
+
+        await setStatus(status)
+
+        expect(notifyMock).not.toHaveBeenCalled()
+      },
+    )
+
+    it('should tell nobody when the status is refused', async () => {
+      const notifyMock = mockOrder()
+      vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockRejectedValue(
+        new OrderError(ErrorCodes.orderStatusInvalid),
+      )
+
+      await setStatus(OrderStatus.READY)
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it('should reach nobody for an order without an owner', async () => {
+      const notifyMock = mockOrder()
+      vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(null)
+
+      const response = await setStatus(OrderStatus.READY)
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [null],
+        NotificationKey.ORDER_READY,
+        { order: '4' },
+        ATTENDEE.userId,
+      )
+    })
   })
 })

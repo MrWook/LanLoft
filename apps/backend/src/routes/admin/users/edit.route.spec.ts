@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
 import pluginRoutes from '@fastify/routes'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -477,5 +479,77 @@ describe('PUT /admin/users/edit/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(findByIdMock).not.toHaveBeenCalled()
+  })
+  describe('notifications', () => {
+    const editStatus = async (before: UserStatus, after: UserStatus) => {
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+        ...existingUser,
+        status: before,
+      })
+      vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: { ...body, status: after },
+      })
+
+      expect(response.statusCode).toBe(200)
+      return notifyMock
+    }
+
+    it('should tell the user that the sign-up was approved, except the admin', async () => {
+      const notifyMock = await editStatus(
+        UserStatus.REGISTERED,
+        UserStatus.ACTIVE,
+      )
+
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [3],
+        NotificationKey.SIGN_UP_APPROVED,
+        {},
+        1,
+      )
+    })
+
+    it.each([
+      [UserStatus.ACTIVE, UserStatus.ACTIVE],
+      [UserStatus.ACTIVE, UserStatus.REGISTERED],
+      [UserStatus.REGISTERED, UserStatus.REGISTERED],
+    ])(
+      'should tell nobody when the status goes from %s to %s',
+      async (before, after) => {
+        const notifyMock = await editStatus(before, after)
+
+        expect(notifyMock).not.toHaveBeenCalled()
+      },
+    )
+
+    it('should tell nobody when the update is refused', async () => {
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+        ...existingUser,
+        status: UserStatus.REGISTERED,
+      })
+      vi.spyOn(UsersRepository.prototype, 'update').mockRejectedValue(
+        new Error('connection lost'),
+      )
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: body,
+      })
+
+      expect(response.statusCode).toBe(500)
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
   })
 })

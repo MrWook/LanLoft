@@ -1,5 +1,9 @@
 import type GameSearchRepository from '../db/repository/GameSearch'
 
+export type ClosedSearch = Awaited<
+  ReturnType<GameSearchRepository['closeStale']>
+>[number]
+
 export const GAME_SEARCH_CLOSE_INTERVAL_MS = 60_000
 
 export default class GameSearchCloser {
@@ -10,8 +14,8 @@ export default class GameSearchCloser {
   constructor(
     private gameSearchRepository: Pick<GameSearchRepository, 'closeStale'>,
     private callbacks: {
-      // called when a close set at least one search to done
-      onClosed: () => void
+      // called when a close set at least one search to done, with those searches; a rejection goes to onError
+      onClosed: (closed: ClosedSearch[]) => void | Promise<void>
       onError: (error: unknown) => void
     },
     private now: () => Date = () => new Date(),
@@ -20,8 +24,8 @@ export default class GameSearchCloser {
   private async close() {
     try {
       const closed = await this.gameSearchRepository.closeStale(this.now())
-      if (closed > 0) {
-        this.callbacks.onClosed()
+      if (closed.length > 0) {
+        await this.callbacks.onClosed(closed)
       }
     } catch (error) {
       this.callbacks.onError(error)

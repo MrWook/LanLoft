@@ -24,6 +24,9 @@ import {
   runChangeOn,
 } from '../../../../tests/tournament/matchState'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
+import TournamentRepository from '../../../db/repository/Tournament'
 import reportRoute from './report.route'
 
 const report = async (
@@ -345,6 +348,45 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
 
       expect(response.statusCode).toBe(400)
       expect(applyChangeMock).not.toHaveBeenCalled()
+    })
+  })
+  describe('notifications', () => {
+    const mockPlayers = (userIds: number[]) => {
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+      vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+        name: 'Spring Cup',
+      } as never)
+      const playersMock = vi
+        .spyOn(TournamentRepository.prototype, 'findMatchUserIds')
+        .mockResolvedValue(userIds)
+      return { notifyMock, playersMock }
+    }
+
+    it('should tell the players of the match about the result, except the reporter', async () => {
+      const { notifyMock, playersMock } = mockPlayers([5, 6])
+      runChangeOn(finalState())
+
+      const response = await report(reportOfUser5)
+
+      expect(response.statusCode).toBe(200)
+      expect(playersMock).toHaveBeenCalledExactlyOnceWith([MATCH_ID])
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [5, 6],
+        NotificationKey.RESULT_REPORTED,
+        { tournament: 'Spring Cup' },
+        5,
+      )
+    })
+
+    it('should tell nobody when the report is refused', async () => {
+      const { notifyMock } = mockPlayers([5, 6])
+      runChangeOn(finalState({ status: TournamentStatus.DONE }))
+
+      await report(reportOfUser5)
+
+      expect(notifyMock).not.toHaveBeenCalled()
     })
   })
 })

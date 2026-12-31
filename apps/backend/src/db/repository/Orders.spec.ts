@@ -878,6 +878,29 @@ describe('OrdersRepository', () => {
     })
   })
 
+  describe('findOwner', () => {
+    it('should resolve the user who placed the order', async () => {
+      const { id, user } = await placeOpenOrder()
+
+      expect(await repository.findOwner(id)).toBe(user.id)
+    })
+
+    it('should resolve null for an order that does not exist', async () => {
+      expect(await repository.findOwner(999999)).toBeNull()
+    })
+
+    it('should resolve null for an order of nobody', async () => {
+      const { id, user } = await placeOpenOrder()
+      await drizzleSetup.db
+        .update(ordersTable)
+        .set({ userId: null })
+        .where(eq(ordersTable.id, id))
+      expect(user.id).toBeGreaterThan(0)
+
+      expect(await repository.findOwner(id)).toBeNull()
+    })
+  })
+
   describe('updateStatus', () => {
     it('should store the status and when it changed, from ordered to ready to done and back to ready', async () => {
       const now = nowInSeconds()

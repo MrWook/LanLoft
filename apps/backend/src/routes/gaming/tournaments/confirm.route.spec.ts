@@ -18,6 +18,9 @@ import {
   reportedFinalState,
   runChangeOn,
 } from '../../../../tests/tournament/matchState'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
+import TournamentRepository from '../../../db/repository/Tournament'
 import confirmRoute from './confirm.route'
 
 const USER_6 = { ...ATTENDEE, userId: 6, username: 'user2' }
@@ -152,5 +155,63 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
 
     expect(response.statusCode).toBe(400)
     expect(applyChangeMock).not.toHaveBeenCalled()
+  })
+  describe('notifications', () => {
+    const mockPlayers = (userIds: number[]) => {
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+      vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+        name: 'Spring Cup',
+      } as never)
+      const playersMock = vi
+        .spyOn(TournamentRepository.prototype, 'findMatchUserIds')
+        .mockResolvedValue(userIds)
+      return { notifyMock, playersMock }
+    }
+
+    it('should tell the players the result is settled, except the acting user', async () => {
+      const { notifyMock, playersMock } = mockPlayers([5, 6])
+      runChangeOn(reportedFinalState())
+
+      const response = await confirm()
+
+      expect(response.statusCode).toBe(200)
+      expect(playersMock).toHaveBeenCalledWith([MATCH_ID])
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [5, 6],
+        NotificationKey.RESULT_SETTLED,
+        { tournament: 'Spring Cup' },
+        6,
+      )
+    })
+
+    it('should tell the players of newly ready matches that they can play', async () => {
+      const { notifyMock, playersMock } = mockPlayers([7, 8])
+      vi.spyOn(
+        TournamentMatchesRepository.prototype,
+        'applyChange',
+      ).mockResolvedValue([MATCH_ID + 1])
+
+      const response = await confirm()
+
+      expect(response.statusCode).toBe(200)
+      expect(playersMock).toHaveBeenCalledWith([MATCH_ID + 1])
+      expect(notifyMock).toHaveBeenCalledWith(
+        [7, 8],
+        NotificationKey.MATCH_READY,
+        { tournament: 'Spring Cup' },
+        undefined,
+      )
+    })
+
+    it('should tell nobody when the change is refused', async () => {
+      const { notifyMock } = mockPlayers([5, 6])
+      runChangeOn(reportedFinalState({ status: TournamentStatus.DONE }))
+
+      await confirm()
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
   })
 })

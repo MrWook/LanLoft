@@ -10,6 +10,7 @@ import type {
   StateChange,
   TournamentState,
 } from '../../src/services/tournament/types'
+import { newlyReadyKeys } from '../../src/services/tournament/diffMatches'
 import { stateOf, tournamentOf } from './engine'
 
 // The match routes take the id of the match, which the stored matches use as their key
@@ -70,13 +71,28 @@ export const WIN_FOR_USER_5 = [
 ]
 
 // applyChange runs the change on the given state, which is what the repository does inside its transaction, and
-// records what the change returns. A change that throws makes applyChange reject with the same error.
+// records what the change returns. A change that throws makes applyChange reject with the same error. It resolves the
+// ids of the matches that became ready like the repository does: the number in a stored key, and for a match the
+// engine created the number after the matches that exist.
 export const runChangeOn = (state: TournamentState) => {
   const changes: StateChange[] = []
   const applyChangeMock = vi
     .spyOn(TournamentMatchesRepository.prototype, 'applyChange')
     .mockImplementation(async (_id, change) => {
-      changes.push(change(structuredClone(state)))
+      const stateChange = change(structuredClone(state))
+      changes.push(stateChange)
+
+      const created = new Map(
+        (stateChange.matches ?? [])
+          .filter(
+            (match) => !state.matches.some(({ key }) => key === match.key),
+          )
+          .map((match, index) => [match.key, 1000 + index]),
+      )
+      return newlyReadyKeys(
+        state.matches,
+        stateChange.matches ?? state.matches,
+      ).map((key) => created.get(key) ?? Number(key))
     })
 
   return { applyChangeMock, changes }

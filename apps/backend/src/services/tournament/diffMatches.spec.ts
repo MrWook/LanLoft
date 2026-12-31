@@ -3,7 +3,7 @@ import {
   TournamentMatchStage,
   TournamentMatchStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import { diffMatches } from './diffMatches'
+import { diffMatches, newlyReadyKeys } from './diffMatches'
 import { createMatch } from './matchKey'
 import type { EngineMatch } from './types'
 
@@ -142,5 +142,36 @@ describe('diffMatches', () => {
       updated: [reported],
       removedKeys: [dropped.key],
     })
+  })
+})
+
+describe('newlyReadyKeys', () => {
+  const { PENDING, READY, DONE } = TournamentMatchStatus
+
+  it('finds the created matches that are ready', () => {
+    const created = matchAt(1)
+    const pending = matchAt(2, { status: PENDING })
+
+    expect(newlyReadyKeys([], [created, pending])).toEqual([created.key])
+  })
+
+  it('finds a match that was not ready before', () => {
+    const before = matchAt(0, { status: PENDING })
+    const after = { ...before, status: READY }
+
+    expect(newlyReadyKeys([before], [after])).toEqual([before.key])
+  })
+
+  it('leaves out a match that was ready already', () => {
+    const match = matchAt(0)
+
+    expect(newlyReadyKeys([match], structuredClone([match]))).toEqual([])
+  })
+
+  it('leaves out a match that is not ready now and a bye', () => {
+    const done = matchAt(0, { status: DONE })
+    const bye = matchAt(1, { isBye: true })
+
+    expect(newlyReadyKeys([], [done, bye])).toEqual([])
   })
 })

@@ -12,6 +12,7 @@ import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
 import trustProxy from './helper/trustProxy'
+import { NotificationKey } from './services/notifications/messages'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 interface CreateServerOptions {
@@ -114,8 +115,15 @@ const createServer = async ({
     const gameSearchCloser = new GameSearchCloser(
       new GameSearchRepository(fastify.db),
       {
-        onClosed: () => {
+        onClosed: async (closed) => {
           fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SEARCH])
+          for (const search of closed) {
+            await fastify.notifier.notify(
+              search.userIds,
+              NotificationKey.GAME_SEARCH_CLOSED,
+              { game: search.game },
+            )
+          }
         },
         onError: (error) => {
           fastify.log.error(

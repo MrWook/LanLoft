@@ -6,6 +6,7 @@ import {
   assignSeatParamsSchema,
 } from '@repo/shared/src/api/general/seating/assignSeat.schema'
 import SeatingRepository from '../../../db/repository/Seating'
+import { NotificationKey } from '../../../services/notifications/messages'
 import rethrowSeatingError from '../../../services/seating/rethrowSeatingError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -34,10 +35,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const seatingRepository = new SeatingRepository(fastify.db)
 
       try {
-        await seatingRepository.assignSeat(
+        const seat = await seatingRepository.assignSeat(
           request.params.seatId,
           request.body.userId,
         )
+        if (seat !== null) {
+          await fastify.notifier.notify(
+            [request.body.userId],
+            NotificationKey.SEAT_ASSIGNED,
+            { seat },
+            request.user?.userId,
+          )
+        }
       } catch (error) {
         rethrowSeatingError(fastify, error, 'seatingAssign')
       }

@@ -5,6 +5,8 @@ import { tournamentMatchParamsSchema } from '@repo/shared/src/api/gaming/tournam
 import { reportResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import { setResult } from '../../../services/tournament/stateChanges'
+import notifyMatchPlayers from './helper/notifyMatchPlayers'
+import { NotificationKey } from '../../../services/notifications/messages'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -33,7 +35,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const matchesRepository = new TournamentMatchesRepository(fastify.db)
 
       try {
-        await matchesRepository.applyChange(
+        const readyIds = await matchesRepository.applyChange(
           request.params.id,
           (state) =>
             setResult(
@@ -42,6 +44,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               request.body.teams,
             ),
           new Date(),
+        )
+        await notifyMatchPlayers(
+          fastify,
+          request.params.id,
+          [request.params.matchId],
+          NotificationKey.RESULT_SETTLED,
+          request.user?.userId,
+        )
+        await notifyMatchPlayers(
+          fastify,
+          request.params.id,
+          readyIds,
+          NotificationKey.MATCH_READY,
         )
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentSetResult')

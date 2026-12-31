@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { type InjectOptions, type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import SeatingRepository from '../../../db/repository/Seating'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import SeatingError from '../../../services/seating/SeatingError'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import { ATTENDEE } from '../../../../tests/tournament/routeHarness'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import assignSeatRoute from './assign.route'
 
@@ -12,6 +15,10 @@ const putOccupant = async (
   payload: InjectOptions['payload'],
 ) => {
   const app = await setupFastify()
+  // stands in for the jwtVerify of the authentication hook: the desk's user
+  app.addHook('onRequest', async (request) => {
+    request.user = ATTENDEE
+  })
   app.register(assignSeatRoute, { prefix: '/seating' })
   return await app.inject({
     method: 'PUT',
@@ -44,7 +51,7 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
   it('should seat the user', async () => {
     const assignMock = vi
       .spyOn(SeatingRepository.prototype, 'assignSeat')
-      .mockResolvedValue()
+      .mockResolvedValue('7')
 
     const response = await putOccupant(5, { userId: 3 })
 
@@ -55,7 +62,7 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
   it('should clear the seat', async () => {
     const assignMock = vi
       .spyOn(SeatingRepository.prototype, 'assignSeat')
-      .mockResolvedValue()
+      .mockResolvedValue(null)
 
     const response = await putOccupant(5, { userId: null })
 
@@ -88,5 +95,49 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
 
     expect(response.statusCode).toBe(400)
     expect(assignMock).not.toHaveBeenCalled()
+  })
+  describe('notifications', () => {
+    it('should tell the user which seat they got, except the admin who placed them', async () => {
+      vi.spyOn(SeatingRepository.prototype, 'assignSeat').mockResolvedValue('7')
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+
+      const response = await putOccupant(5, { userId: 3 })
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [3],
+        NotificationKey.SEAT_ASSIGNED,
+        { seat: '7' },
+        ATTENDEE.userId,
+      )
+    })
+
+    it('should tell nobody when the seat is cleared', async () => {
+      vi.spyOn(SeatingRepository.prototype, 'assignSeat').mockResolvedValue(
+        null,
+      )
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+
+      await putOccupant(5, { userId: null })
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it('should tell nobody when the seat is refused', async () => {
+      vi.spyOn(SeatingRepository.prototype, 'assignSeat').mockRejectedValue(
+        new SeatingError(ErrorCodes.seatingSeatTaken),
+      )
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+
+      await putOccupant(5, { userId: 3 })
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
   })
 })

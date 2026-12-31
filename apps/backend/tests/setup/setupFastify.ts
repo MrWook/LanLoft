@@ -2,10 +2,15 @@ import Fastify, { type FastifyServerOptions } from 'fastify'
 import { ajvFilePlugin } from '@fastify/multipart'
 import pluginSensible from '@fastify/sensible'
 import pluginCustomErrors from '../../src/fastify/plugins/customErrors'
+import Notifier from '../../src/services/notifications/Notifier'
 
-export default async function setupFastify(
-  options: Pick<FastifyServerOptions, 'trustProxy'> = {},
-) {
+export default async function setupFastify({
+  hasNotifier = true,
+  ...options
+}: Pick<FastifyServerOptions, 'trustProxy'> & {
+  // false for the specs that register the notifications plugin, which decorates the notifier itself
+  hasNotifier?: boolean
+} = {}) {
   const fastify = Fastify({
     ...options,
     ajv: {
@@ -23,5 +28,19 @@ export default async function setupFastify(
   })
   await fastify.register(pluginCustomErrors)
   fastify.decorate('db', {} as any)
+  if (hasNotifier) {
+    // The routes tell users about what concerns them. The specs spy on notify; where they don't, a notifier that has
+    // nobody to reach keeps the routes from touching a database.
+    fastify.decorate(
+      'notifier',
+      new Notifier({
+        announcements: { create: async () => ({ id: 1 }) },
+        settings: { findValue: async () => null },
+        publish: () => undefined,
+        push: null,
+        log: fastify.log,
+      }),
+    )
+  }
   return fastify
 }

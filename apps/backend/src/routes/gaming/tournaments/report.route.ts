@@ -6,6 +6,8 @@ import { reportResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import { reportResult } from '../../../services/tournament/stateChanges'
 import requireRequestUser from './helper/requireRequestUser'
+import notifyMatchPlayers from './helper/notifyMatchPlayers'
+import { NotificationKey } from '../../../services/notifications/messages'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -49,6 +51,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               request.body.teams,
             ),
           new Date(),
+        )
+        await notifyMatchPlayers(
+          fastify,
+          request.params.id,
+          [request.params.matchId],
+          NotificationKey.RESULT_REPORTED,
+          user.userId,
         )
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentUpdateWinner')
