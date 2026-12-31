@@ -29,6 +29,9 @@ export default function useAttendance() {
   const search = ref('')
   // tells the empty list of the first load from a list nobody is on
   const isLoaded = ref(false)
+  // The page keys its switches by it. A failed toggle leaves the list as it was, so the reload changes nothing and the
+  // switch the user flipped would stay flipped without it.
+  const switchVersion = ref(0)
 
   const load = async () => {
     const payload = await useApiCall<ListAttendancePayloadSchema>(
@@ -55,11 +58,14 @@ export default function useAttendance() {
 
   // only the changed key is sent, so a second desk toggling the other one is not overwritten
   const update = async (id: number, body: UpdateAttendanceBodySchema) => {
-    await useApiCall<UpdateAttendancePayloadSchema>(
+    const result = await useApiCall<UpdateAttendancePayloadSchema>(
       `${apiBasePath}/${id}`,
       { method: 'put', body },
       'pages.checkIn',
     )
+    if (!result) {
+      switchVersion.value += 1
+    }
     // the counts change with every toggle, so the whole list is loaded again
     await load()
   }
@@ -78,6 +84,7 @@ export default function useAttendance() {
     entries,
     counts,
     isLoaded,
+    switchVersion,
     search,
     filtered,
     setPaid,

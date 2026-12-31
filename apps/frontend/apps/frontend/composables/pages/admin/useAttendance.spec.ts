@@ -114,6 +114,30 @@ describe('useAttendance', () => {
     expect($attendance.counts.value.paid).toBe(1)
   })
 
+  it('should tell the page to redraw its switches after a failed toggle', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+    const before = $attendance.switchVersion.value
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    await $attendance.setPaid(2, true)
+
+    expect($attendance.switchVersion.value).toBeGreaterThan(before)
+    expect($attendance.entries.value).toEqual(payload.users)
+  })
+
+  it('should keep the switches when a toggle succeeds', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+    const $attendance = useAttendance()
+    const before = $attendance.switchVersion.value
+
+    await $attendance.setPaid(2, true)
+
+    expect($attendance.switchVersion.value).toBe(before)
+  })
+
   it('should tell whether the user may list the attendance', () => {
     expect(useAttendance().isAllowedToList.value).toBe(false)
 

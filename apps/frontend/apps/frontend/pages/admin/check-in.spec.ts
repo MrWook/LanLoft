@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { screen, within } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
 import userEvent from '@testing-library/user-event'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -39,6 +40,7 @@ const mockAttendance = (
     entries,
     counts: ref(counts),
     isLoaded: ref(true),
+    switchVersion: ref(0),
     search: ref(''),
     filtered: computed(() => entries.value),
     setPaid: vi.fn().mockResolvedValue(undefined),
@@ -131,6 +133,26 @@ describe('check-in page', () => {
     )
 
     expect($attendance.setCheckedIn).toHaveBeenCalledWith(4, false)
+  })
+
+  it('should snap a switch back when its toggle failed', async () => {
+    const $attendance = mockAttendance([entry(4, 'anna')])
+    // the request failed, the list is unchanged and only the version tells the page to redraw
+    $attendance.setPaid.mockImplementation(() => {
+      $attendance.switchVersion.value += 1
+      return undefined
+    })
+
+    await renderAsyncComponent(CheckIn)
+    const input = within(screen.getByTestId('check-in-paid')).getByRole(
+      'checkbox',
+    )
+    await userEvent.click(input)
+    await flushPromises()
+
+    expect(
+      within(screen.getByTestId('check-in-paid')).getByRole('checkbox'),
+    ).not.toBeChecked()
   })
 
   it('should tell when nobody matches', async () => {

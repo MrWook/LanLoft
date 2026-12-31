@@ -38,7 +38,7 @@
             <!-- what is still open comes first, so the usual next tap is on top -->
             <VSwitch
               v-for="toggle in getToggles(entry)"
-              :key="toggle.key"
+              :key="`${toggle.key}-${switchVersion}`"
               :model-value="toggle.isOn"
               :label="$t(`pages.checkIn.${toggle.key}`)"
               :data-testid="toggle.testId"
@@ -77,8 +77,16 @@ useHead({
   title: $i18n.t('menu.admin.checkIn'),
 })
 
-const { load, counts, isLoaded, search, filtered, setPaid, setCheckedIn } =
-  useAttendance()
+const {
+  load,
+  counts,
+  isLoaded,
+  switchVersion,
+  search,
+  filtered,
+  setPaid,
+  setCheckedIn,
+} = useAttendance()
 
 const getToggles = (entry: AttendanceEntry) => {
   const paid = {
@@ -105,7 +113,8 @@ useLiveUpdates(LiveUpdateTopic.USERS, load)
 <style scoped>
 .check-in-sticky {
   position: sticky;
-  top: 0;
+  /* below the fixed app bar of the layout, which would cover the block */
+  top: var(--v-layout-top, 64px);
   z-index: 2;
   background: rgb(var(--v-theme-background));
 }
