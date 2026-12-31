@@ -48,8 +48,11 @@ const connect = async () => {
   vi.clearAllMocks()
 }
 
+// the plugin connects once the first page is hydrated
 const create = (apiUrl = 'http://localhost:3000') => {
-  return scope.run(() => createLiveUpdates(apiUrl))!
+  const liveUpdates = scope.run(() => createLiveUpdates(apiUrl))!
+  liveUpdates.connect()
+  return liveUpdates
 }
 
 describe('createLiveUpdates', () => {
@@ -75,6 +78,12 @@ describe('createLiveUpdates', () => {
 
     expect(FakeWebSocket.instances).toHaveLength(1)
     expect(latestSocket().url).toBe(url)
+  })
+
+  it('should open no socket before connect()', () => {
+    scope.run(() => createLiveUpdates('http://localhost:3000'))
+
+    expect(FakeWebSocket.instances).toHaveLength(0)
   })
 
   it('should be connected only while the socket is open', () => {

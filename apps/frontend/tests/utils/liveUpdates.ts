@@ -12,6 +12,7 @@ interface FakeLiveUpdates extends LiveUpdates {
   publishChat: (event: ChatEvent) => void
   publishReconnect: () => void
   publishSessionEnded: () => void
+  connect: Mock<() => void>
   reconnect: Mock<() => void>
   sendPresence: Mock<LiveUpdates['sendPresence']>
 }
@@ -51,6 +52,7 @@ export const createFakeLiveUpdates = (): FakeLiveUpdates => {
         sessionEndedListeners.delete(listener)
       }
     },
+    connect: vi.fn(),
     reconnect: vi.fn(),
     sendPresence: vi.fn(),
     publishChat(event) {

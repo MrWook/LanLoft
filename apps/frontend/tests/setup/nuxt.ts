@@ -167,6 +167,8 @@ beforeEach(() => {
     }),
   )
   vi.stubGlobal('reloadNuxtApp', vi.fn())
+  // a spec runs the callback it registered: vi.mocked(onNuxtReady).mock.calls
+  vi.stubGlobal('onNuxtReady', vi.fn())
   vi.stubGlobal('refreshNuxtData', vi.fn())
   vi.stubGlobal(
     'createError',

@@ -25,6 +25,9 @@ export interface LiveUpdates {
   onSessionEnded: (listener: Listener) => () => void
   // tells the backend whether a tab of the user is in use; a message sent while the socket is closed waits in the buffer and goes out on the next open
   sendPresence: (state: PresenceClientMessage['state']) => void
+  // Opens the socket for the first time. The plugin waits with it until the first page is hydrated, see
+  // liveUpdates.client.ts.
+  connect: () => void
   // Closes the socket and opens a new one, so it carries the cookie of the session that just began or ended
   reconnect: () => void
 }
@@ -134,6 +137,7 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
   }
 
   const { status, open, send } = useWebSocket(getUrl(apiUrl), {
+    immediate: false,
     autoReconnect: { delay: reconnectDelay },
     heartbeat: {
       message: LIVE_UPDATES_PING,
@@ -217,6 +221,7 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
       const message: PresenceClientMessage = { type: 'presence', state }
       send(JSON.stringify(message))
     },
+    connect: open,
     // open() closes the current socket first and starts the backoff over
     reconnect: open,
   }
