@@ -1368,6 +1368,7 @@ describe('sending scheduled announcements', () => {
           id: 4,
           message: 'Doors close',
           targets: [],
+          takeoverSeconds: 90,
           dueBy: expect.any(Date) as Date,
         },
         90,
