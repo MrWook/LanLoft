@@ -210,7 +210,8 @@ test.describe.serial('seating plan', () => {
     )
   })
 
-  test('an attendee of a group without self check-in only looks', async ({
+  // every group holds the permissions of the attendee group, self check-in included
+  test('an attendee of a group without own permissions checks in through the attendee permissions', async ({
     browser,
   }) => {
     const groupName = `${base}-group`
@@ -235,7 +236,7 @@ test.describe.serial('seating plan', () => {
     ).toBeVisible()
     await expect(
       attendee.getByRole('button', { name: labels.sitHere }),
-    ).toHaveCount(0)
+    ).toBeVisible()
   })
 
   test('the editor adds a table with chairs that the plan shows', async ({
