@@ -4,6 +4,7 @@ import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permi
 import permissionsTable from '../schema/permissions'
 import permissionGroupsTable from '../schema/permissionGroups'
 import usersTable from '../schema/users'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 
 class PermissionsRepository {
   constructor(protected db: MySql2Database) {
@@ -91,6 +92,19 @@ class PermissionsRepository {
         (user) => user.isSuper || holdingGroupIds.has(user.permissionGroupId),
       )
       .map((user) => user.id)
+  }
+
+  // The active users who hold the permission, with the same rules as findHolderIds
+  async findActiveHolderIds(routeName: string): Promise<number[]> {
+    const active = await this.db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.status, UserStatus.ACTIVE))
+      .execute()
+    return await this.findHolderIds(
+      active.map((user) => user.id),
+      routeName,
+    )
   }
 }
 

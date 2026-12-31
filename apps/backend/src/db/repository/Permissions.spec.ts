@@ -4,12 +4,15 @@ import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGr
 import permissionGroupsTable from '../schema/permissionGroups'
 import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import { eq } from 'drizzle-orm'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
 describe('PermissionsRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: PermissionsTestRepository
   let permissionGroupsRepository: PermissionGroupsTestRepository
+  let usersRepository: UsersTestRepository
 
   beforeAll(async () => {
     drizzleSetup = await getDrizzleClient()
@@ -17,6 +20,7 @@ describe('PermissionsRepository', () => {
     permissionGroupsRepository = new PermissionGroupsTestRepository(
       drizzleSetup.db,
     )
+    usersRepository = new UsersTestRepository(drizzleSetup.db)
   })
 
   afterAll(async () => {
@@ -75,6 +79,50 @@ describe('PermissionsRepository', () => {
     expect(
       await repository.findRoutePermission(orga.id, seeded.routeName),
     ).not.toBeNull()
+  })
+
+  describe('findActiveHolderIds', () => {
+    it('should return the active holders and leave out inactive users and groups without the permission', async () => {
+      const holding = await permissionGroupsRepository.seedEntry()
+      const other = await permissionGroupsRepository.seedEntry()
+      const seeded = await repository.seedEntry({
+        permissionGroupId: holding.id,
+      })
+      const holder = await usersRepository.seedEntry({
+        permissionGroupId: holding.id,
+      })
+      const blocked = await usersRepository.seedEntry({
+        permissionGroupId: holding.id,
+        status: UserStatus.BLOCKED,
+      })
+      const outsider = await usersRepository.seedEntry({
+        permissionGroupId: other.id,
+      })
+
+      const ids = await repository.findActiveHolderIds(seeded.routeName)
+
+      expect(ids).toContain(holder.id)
+      expect(ids).not.toContain(blocked.id)
+      expect(ids).not.toContain(outsider.id)
+    })
+
+    it('should count an active super user without the permission as a holder', async () => {
+      const other = await permissionGroupsRepository.seedEntry()
+      const superUser = await usersRepository.seedEntry({
+        permissionGroupId: other.id,
+        isSuper: true,
+      })
+      const inactiveSuper = await usersRepository.seedEntry({
+        permissionGroupId: other.id,
+        isSuper: true,
+        status: UserStatus.BLOCKED,
+      })
+
+      const ids = await repository.findActiveHolderIds(`none-${superUser.id}`)
+
+      expect(ids).toContain(superUser.id)
+      expect(ids).not.toContain(inactiveSuper.id)
+    })
   })
 
   describe('the attendee group as the base of every group', () => {

@@ -29,6 +29,7 @@ import ShopReopener from './helper/ShopReopener'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
 import UsersRepository from './db/repository/Users'
+import PermissionsRepository from './db/repository/Permissions'
 import {
   ADMIN_PERMISSION_GROUP_NAME,
   ORGA_PERMISSION_GROUP_NAME,
@@ -157,7 +158,7 @@ const createServer = async ({
   const shopReopener = new ShopReopener({
     settings: new SettingsRepository(fastify.db),
     findRecipientIds: async () =>
-      await new UsersRepository(fastify.db).findActiveIdsByRoutePermission(
+      await new PermissionsRepository(fastify.db).findActiveHolderIds(
         'ordersCreate',
       ),
     notifier: {
