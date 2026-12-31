@@ -39,7 +39,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
 
         // the item lets go of the image first, since it references the row
-        await catalogRepository.setImage(kind, id, null)
+        if (!(await catalogRepository.setImage(kind, id, null))) {
+          // deleted meanwhile, which deletes the image with it
+          throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })
+        }
         await removeCatalogImage(fastify, image)
         return { imagePath: null }
       } catch (error) {

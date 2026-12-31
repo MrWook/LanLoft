@@ -9,7 +9,7 @@ import FilesRepository from '../../db/repository/Files'
 export type CreateFile = (
   part: MultipartFile,
   isFile?: boolean,
-) => Promise<{ id: number; filename: string }>
+) => Promise<{ id: number; filename: string; filePath: string }>
 
 // Stored file paths are relative to the public folder, e.g. "/files/foo.png",
 // so they double as the URL path below the public static route
@@ -54,6 +54,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
       return {
         id: result.id,
         filename,
+        filePath: storedPath,
       }
     } catch (error) {
       removeFile(storedPath)

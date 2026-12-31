@@ -331,17 +331,19 @@ class OrderCatalogRepository {
     return await this.findImageOf(this.db, kind, id)
   }
 
+  // false when there is no such item or bundle, which can be deleted between findImage and here
   async setImage(
     kind: CatalogImageKind,
     id: number,
     imageId: number | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const table = catalogTables[kind]
-    await this.db
+    const result = await this.db
       .update(table)
       .set({ imageId })
       .where(eq(table.id, id))
       .execute()
+    return result[0].affectedRows > 0
   }
 
   private async findImageOf(

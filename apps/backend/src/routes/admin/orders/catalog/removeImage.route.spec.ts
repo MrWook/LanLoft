@@ -39,7 +39,7 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
       .mockResolvedValue({ imageId: 7, imagePath: '/images/cola.png' })
     const setImageMock = vi
       .spyOn(OrderCatalogRepository.prototype, 'setImage')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const removeRowMock = vi
       .spyOn(FilesRepository.prototype, 'remove')
       .mockResolvedValue(true)
@@ -65,7 +65,7 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
     })
     const setImageMock = vi
       .spyOn(OrderCatalogRepository.prototype, 'setImage')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     vi.spyOn(FilesRepository.prototype, 'remove').mockResolvedValue(true)
 
     const response = await remove('/admin/orders/catalog/bundles/4/image')
@@ -80,7 +80,9 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
       imageId: null,
       imagePath: null,
     })
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue()
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
+      true,
+    )
     const removeRowMock = vi.spyOn(FilesRepository.prototype, 'remove')
 
     const response = await remove()
@@ -102,6 +104,23 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
     expect(response.statusCode).toBe(404)
     expect(setImageMock).not.toHaveBeenCalled()
     expect(removeFile).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 and leave the image to the request that deleted the item meanwhile', async () => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue({
+      imageId: 7,
+      imagePath: '/images/cola.png',
+    })
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
+      false,
+    )
+    const removeRowMock = vi.spyOn(FilesRepository.prototype, 'remove')
+
+    const response = await remove()
+
+    expect(response.statusCode).toBe(404)
+    expect(removeFile).not.toHaveBeenCalled()
+    expect(removeRowMock).not.toHaveBeenCalled()
   })
 
   it.each([

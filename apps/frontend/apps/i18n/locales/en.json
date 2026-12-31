@@ -1104,7 +1104,8 @@
       "orderNotCancelable": "The order can't be canceled anymore.",
       "orderStatusInvalid": "The order can't change to this status.",
       "orderItemInBundle": "The item is still part of a bundle.",
-      "orderPaymentMethodInUse": "Orders use this payment method."
+      "orderPaymentMethodInUse": "Orders use this payment method.",
+      "orderImageType": "The image must be a PNG, JPEG or WebP file."
     }
   },
   "server": {

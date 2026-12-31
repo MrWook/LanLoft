@@ -64,6 +64,7 @@ export enum ErrorCodes {
   orderStatusInvalid = 'orderStatusInvalid',
   orderItemInBundle = 'orderItemInBundle',
   orderPaymentMethodInUse = 'orderPaymentMethodInUse',
+  orderImageType = 'orderImageType',
 }
 
 interface ErrorDefinition {
@@ -268,6 +269,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.orderPaymentMethodInUse]: {
     message: 'Orders use the payment method',
+  },
+  [ErrorCodes.orderImageType]: {
+    message: 'The image must be a PNG, JPEG or WebP file',
   },
 }
 

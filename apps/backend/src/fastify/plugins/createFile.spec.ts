@@ -43,7 +43,11 @@ describe('createFile plugin', () => {
 
     const result = await app.createFile(createPart('Map Pack.zip', 'zip'))
 
-    expect(result).toEqual({ id: 4, filename: 'Map-Pack.zip' })
+    expect(result).toEqual({
+      id: 4,
+      filename: 'Map-Pack.zip',
+      filePath: '/files/Map-Pack.zip',
+    })
     expect(createMock).toHaveBeenCalledWith({
       name: 'Map-Pack.zip',
       filePath: '/files/Map-Pack.zip',

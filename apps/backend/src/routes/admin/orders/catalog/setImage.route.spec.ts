@@ -12,21 +12,23 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
 import FilesRepository from '../../../../db/repository/Files'
 import { ErrorCodes } from '../../../../fastify/errors/customErrors'
+import OrderError from '../../../../services/orders/OrderError'
 import setupFastify from '../../../../../tests/setup/setupFastify'
 import registerMultipart from '../../../../../tests/setup/registerMultipart'
 import { routeConfigsOf } from '../../../../../tests/tournament/routeHarness'
 import setImageRoute from './setImage.route'
 
 const oldImage = { imageId: 7, imagePath: '/images/old.png' }
-const newFile = {
+// What createFile resolves for the stored image
+const storedImage = {
   id: 21,
-  name: 'cola.png',
+  filename: 'cola.png',
   filePath: '/images/cola.png',
 }
 
-const imageForm = () => {
+const imageForm = (filename = 'cola.png', type = 'image/png') => {
   const form = new FormData()
-  form.append('image', new Blob(['png-bytes']), 'cola.png')
+  form.append('image', new Blob(['png-bytes'], { type }), filename)
   return form
 }
 
@@ -77,13 +79,10 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     const findImageMock = vi
       .spyOn(OrderCatalogRepository.prototype, 'findImage')
       .mockResolvedValue(oldImage)
-    createFile.mockResolvedValue({ id: 21, filename: 'cola.png' })
-    const findFileMock = vi
-      .spyOn(FilesRepository.prototype, 'findById')
-      .mockResolvedValue(newFile)
+    createFile.mockResolvedValue(storedImage)
     const setImageMock = vi
       .spyOn(OrderCatalogRepository.prototype, 'setImage')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const removeRowMock = vi
       .spyOn(FilesRepository.prototype, 'remove')
       .mockResolvedValue(true)
@@ -100,7 +99,6 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     )
     const [imagePart] = createFile.mock.calls[0]
     expect((await imagePart.toBuffer()).toString()).toBe('png-bytes')
-    expect(findFileMock).toHaveBeenCalledWith(21)
     expect(setImageMock).toHaveBeenCalledWith('items', 5, 21)
     expect(removeFile).toHaveBeenCalledExactlyOnceWith('/images/old.png')
     expect(removeRowMock).toHaveBeenCalledExactlyOnceWith(7)
@@ -115,11 +113,10 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       imageId: null,
       imagePath: null,
     })
-    createFile.mockResolvedValue({ id: 21, filename: 'cola.png' })
-    vi.spyOn(FilesRepository.prototype, 'findById').mockResolvedValue(newFile)
+    createFile.mockResolvedValue(storedImage)
     const setImageMock = vi
       .spyOn(OrderCatalogRepository.prototype, 'setImage')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await putImage('/admin/orders/catalog/bundles/4/image')
 
@@ -132,9 +129,10 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       imageId: null,
       imagePath: null,
     })
-    createFile.mockResolvedValue({ id: 21, filename: 'cola.png' })
-    vi.spyOn(FilesRepository.prototype, 'findById').mockResolvedValue(newFile)
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue()
+    createFile.mockResolvedValue(storedImage)
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
+      true,
+    )
     const removeRowMock = vi.spyOn(FilesRepository.prototype, 'remove')
 
     const response = await putImage()
@@ -148,8 +146,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue(
       oldImage,
     )
-    createFile.mockResolvedValue({ id: 21, filename: 'cola.png' })
-    vi.spyOn(FilesRepository.prototype, 'findById').mockResolvedValue(newFile)
+    createFile.mockResolvedValue(storedImage)
     vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockRejectedValue(
       new Error('database down'),
     )
@@ -164,19 +161,60 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     expect(removeRowMock).toHaveBeenCalledExactlyOnceWith(21)
   })
 
-  it('should answer 404 and keep the old image when the stored file is not found', async () => {
+  it('should keep the original error when deleting the new image fails too', async () => {
     vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue(
       oldImage,
     )
-    createFile.mockResolvedValue({ id: 21, filename: 'cola.png' })
-    vi.spyOn(FilesRepository.prototype, 'findById').mockResolvedValue(null)
-    const setImageMock = vi.spyOn(OrderCatalogRepository.prototype, 'setImage')
+    createFile.mockResolvedValue(storedImage)
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockRejectedValue(
+      new OrderError(ErrorCodes.notFound),
+    )
+    const removeRowMock = vi
+      .spyOn(FilesRepository.prototype, 'remove')
+      .mockRejectedValue(new Error('database down'))
+
+    const response = await putImage()
+
+    // not the 500 of the failed cleanup
+    expect(response.statusCode).toBe(404)
+    expect(removeRowMock).toHaveBeenCalledWith(21)
+  })
+
+  it('should delete the new file and row and answer 404 when the item was deleted meanwhile', async () => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue(
+      oldImage,
+    )
+    createFile.mockResolvedValue(storedImage)
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
+      false,
+    )
+    const removeRowMock = vi
+      .spyOn(FilesRepository.prototype, 'remove')
+      .mockResolvedValue(true)
 
     const response = await putImage()
 
     expect(response.statusCode).toBe(404)
-    expect(setImageMock).not.toHaveBeenCalled()
-    expect(removeFile).not.toHaveBeenCalled()
+    // the new image, not the old one, which the deleted item's own request cleans up
+    expect(removeFile).toHaveBeenCalledExactlyOnceWith('/images/cola.png')
+    expect(removeRowMock).toHaveBeenCalledExactlyOnceWith(21)
+  })
+
+  it('should answer 404 even when deleting the new image fails after the item was deleted', async () => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue(
+      oldImage,
+    )
+    createFile.mockResolvedValue(storedImage)
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
+      false,
+    )
+    vi.spyOn(FilesRepository.prototype, 'remove').mockRejectedValue(
+      new Error('database down'),
+    )
+
+    const response = await putImage()
+
+    expect(response.statusCode).toBe(404)
   })
 
   it('should answer 404 for an unknown item and store nothing', async () => {
@@ -229,6 +267,67 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     expect(response.statusCode).toBe(400)
     expect(findImageMock).not.toHaveBeenCalled()
     expect(createFile).not.toHaveBeenCalled()
+  })
+
+  // An uploaded file is served from the public folder, so an svg or html page would run its script on our origin
+  it.each([
+    ['an svg', 'logo.svg', 'image/svg+xml'],
+    ['an html page', 'page.html', 'text/html'],
+    ['a png name sent as html', 'cola.png', 'text/html'],
+    ['a png name sent as an svg', 'cola.png', 'image/svg+xml'],
+    ['an html page sent as a png', 'page.html', 'image/png'],
+    ['an html page behind a png name', 'cola.png.html', 'image/png'],
+    ['a gif', 'cola.gif', 'image/gif'],
+    ['a name without an extension', 'cola', 'image/png'],
+  ])(
+    'should refuse %s before storing anything',
+    async (_name, filename, type) => {
+      const findImageMock = vi.spyOn(
+        OrderCatalogRepository.prototype,
+        'findImage',
+      )
+      const setImageMock = vi.spyOn(
+        OrderCatalogRepository.prototype,
+        'setImage',
+      )
+
+      const response = await putImage(
+        '/admin/orders/catalog/items/5/image',
+        imageForm(filename, type),
+      )
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe(ErrorCodes.orderImageType)
+      expect(createFile).not.toHaveBeenCalled()
+      expect(findImageMock).not.toHaveBeenCalled()
+      expect(setImageMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['cola.png', 'image/png'],
+    ['cola.jpg', 'image/jpeg'],
+    ['cola.jpeg', 'image/jpeg'],
+    ['cola.webp', 'image/webp'],
+    ['COLA.JPG', 'image/jpeg'],
+    ['cola.WebP', 'image/webp'],
+  ])('should accept %s sent as %s', async (filename, type) => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue({
+      imageId: null,
+      imagePath: null,
+    })
+    createFile.mockResolvedValue(storedImage)
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
+      true,
+    )
+
+    const response = await putImage(
+      '/admin/orders/catalog/items/5/image',
+      imageForm(filename, type),
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(createFile).toHaveBeenCalledOnce()
   })
 
   it('should reject a request without an image', async () => {

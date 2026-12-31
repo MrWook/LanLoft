@@ -682,5 +682,29 @@ describe('OrderCatalogRepository', () => {
       expect(await repository.findImage('items', 999999)).toBeNull()
       expect(await repository.findImage('bundles', 999999)).toBeNull()
     })
+
+    it('should resolve whether an item or bundle matched, even when the image stays as it was', async () => {
+      const file = await seedFile()
+      const itemId = await seedItem()
+      const bundleId = await seedBundle([{ itemId, quantity: 1 }])
+
+      expect(await repository.setImage('items', itemId, file.id)).toBe(true)
+      expect(await repository.setImage('items', itemId, file.id)).toBe(true)
+      expect(await repository.setImage('items', itemId, null)).toBe(true)
+      expect(await repository.setImage('items', itemId, null)).toBe(true)
+      expect(await repository.setImage('bundles', bundleId, file.id)).toBe(true)
+    })
+
+    it('should resolve false for an item or bundle that does not exist, and set nothing', async () => {
+      const file = await seedFile()
+      const itemId = await seedItem()
+
+      expect(await repository.setImage('items', 999999, file.id)).toBe(false)
+      expect(await repository.setImage('bundles', 999999, file.id)).toBe(false)
+      expect(await repository.findImage('items', itemId)).toEqual({
+        imageId: null,
+        imagePath: null,
+      })
+    })
   })
 })

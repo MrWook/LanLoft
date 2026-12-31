@@ -6,9 +6,9 @@ import {
   catalogImageParamsSchema,
   catalogImagePayloadSchema,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
-import FilesRepository from '../../../../db/repository/Files'
 import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
 import rethrowOrderError from '../../../../services/orders/rethrowOrderError'
+import isCatalogImage from './helper/isCatalogImage'
 import removeCatalogImage from './helper/removeCatalogImage'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -35,36 +35,45 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { kind, id } = request.params
+      const image = request.body.image as MultipartFile
+      if (!isCatalogImage(image)) {
+        throw fastify.customErrors.orderImageType({
+          origin: 'ordersCatalogEdit',
+        })
+      }
       const catalogRepository = new OrderCatalogRepository(fastify.db)
-      const filesRepository = new FilesRepository(fastify.db)
 
       const oldImage = await catalogRepository.findImage(kind, id)
       if (!oldImage) {
         throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })
       }
 
-      const { id: imageId } = await fastify.createFile(
-        request.body.image as MultipartFile,
-        false,
-      )
-      const newFile = await filesRepository.findById(imageId)
-      if (!newFile) {
-        throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })
+      const { id: imageId, filePath } = await fastify.createFile(image, false)
+      // A failed cleanup is logged and leaves the file behind, it must not hide the error that made it necessary
+      const discardNewImage = async () => {
+        try {
+          await removeCatalogImage(fastify, { imageId, imagePath: filePath })
+        } catch (error) {
+          request.log.error({ err: error }, 'Could not delete the new image')
+        }
       }
 
+      let isSet: boolean
       try {
-        await catalogRepository.setImage(kind, id, imageId)
+        isSet = await catalogRepository.setImage(kind, id, imageId)
       } catch (error) {
-        await removeCatalogImage(fastify, {
-          imageId,
-          imagePath: newFile.filePath,
-        })
+        await discardNewImage()
         return rethrowOrderError(fastify, error, 'ordersCatalogEdit')
+      }
+      if (!isSet) {
+        // the item or bundle was deleted meanwhile
+        await discardNewImage()
+        throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })
       }
       // the item let go of its old image, so that can go now
       await removeCatalogImage(fastify, oldImage)
 
-      return { imagePath: newFile.filePath }
+      return { imagePath: filePath }
     },
   )
 }
