@@ -38,5 +38,8 @@
   "dependencies": {},
   "lint-staged": {
     "{apps/*,packages/shared}/**/*.{js,mjs,cjs,ts,mts,vue}": "eslint --fix --no-warn-ignored"
+  },
+  "resolutions": {
+    "**/fast-xml-parser": "5.12.1"
   }
 }
