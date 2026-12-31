@@ -484,7 +484,6 @@
           "range": "The value must be between {min} and {max}.",
           "minTeamSize": "The minimum cannot be larger than the team size.",
           "advanceInvalid": "Fewer teams must move on than play in the match, and the teams per match must split evenly among those moving on.",
-          "thirdPlaceInvalid": "The third place match only exists in single elimination with 1v1 matches and in groups with playoffs.",
           "groupsInvalid": "The number of groups times the teams moving on per group must be at least 2.",
           "pointsPerRankInvalid": "Enter numbers from 0 to 1000, separated by commas."
         }

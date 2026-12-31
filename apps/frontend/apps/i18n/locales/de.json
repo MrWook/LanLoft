@@ -484,7 +484,6 @@
           "range": "Der Wert muss zwischen {min} und {max} liegen.",
           "minTeamSize": "Die Mindestzahl darf nicht größer sein als die Teamgröße.",
           "advanceInvalid": "Es müssen weniger Teams weiterkommen, als im Match spielen, und die Teams pro Match müssen sich gleichmäßig auf die Weiterkommenden aufteilen lassen.",
-          "thirdPlaceInvalid": "Das Spiel um Platz 3 gibt es nur im K.-o.-System mit 1:1-Matches und in der Gruppenphase mit Playoffs.",
           "groupsInvalid": "Die Anzahl der Gruppen mal die Weiterkommenden pro Gruppe muss mindestens 2 ergeben.",
           "pointsPerRankInvalid": "Gib Zahlen von 0 bis 1000 an, durch Kommas getrennt."
         }
