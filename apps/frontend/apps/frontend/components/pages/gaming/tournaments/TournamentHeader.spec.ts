@@ -242,9 +242,16 @@ describe('TournamentHeader', () => {
       },
     )
 
-    it('should not offer to leave without a team or the permission', () => {
+    it('should not offer to leave without the permission', () => {
       grantPermissions('tournamentJoin')
       renderHeader(withOwnTeam(REGISTRATION))
+
+      expect(screen.queryByTestId('tournament-leave')).not.toBeInTheDocument()
+    })
+
+    it('should not offer to leave without a team', () => {
+      grantPermissions(...attendeePermissions)
+      renderHeader(createDetails({ tournament: { status: REGISTRATION } }))
 
       expect(screen.queryByTestId('tournament-leave')).not.toBeInTheDocument()
     })
@@ -289,7 +296,7 @@ describe('TournamentHeader', () => {
       },
     )
 
-    it('should not offer to check in without a team or the permission', () => {
+    it('should not offer to check in without the permission', () => {
       grantPermissions('tournamentJoin', 'tournamentLeave')
       renderHeader(withOwnTeam(CHECK_IN))
 

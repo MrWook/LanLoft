@@ -53,6 +53,10 @@ const crowd = createTeam(3, {
   members: [createMember(30, { isCaptain: true }), createMember(31)],
 })
 
+// A button that runs the handler: the stubs emit what the real component emits when a test clicks it
+const button = (label: string, onClick: () => void) =>
+  h('button', { onClick }, label)
+
 // Shows that the page hands the details down and lets a test emit what the header emits
 const TournamentHeader = defineComponent({
   props: {
@@ -77,78 +81,30 @@ const TournamentHeader = defineComponent({
           { 'data-testid': 'header-name' },
           props.details.tournament.name,
         ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('edit')
-            },
-          },
-          'header edit',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('delete')
-            },
-          },
-          'header delete',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('status', CHECK_IN)
-            },
-          },
-          'header status',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('start')
-            },
-          },
-          'header start',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('reset')
-            },
-          },
-          'header reset',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('signUp')
-            },
-          },
-          'header sign up',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('leave')
-            },
-          },
-          'header leave',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('checkIn', true)
-            },
-          },
-          'header check in',
-        ),
+        button('header edit', () => {
+          emit('edit')
+        }),
+        button('header delete', () => {
+          emit('delete')
+        }),
+        button('header status', () => {
+          emit('status', CHECK_IN)
+        }),
+        button('header start', () => {
+          emit('start')
+        }),
+        button('header reset', () => {
+          emit('reset')
+        }),
+        button('header sign up', () => {
+          emit('signUp')
+        }),
+        button('header leave', () => {
+          emit('leave')
+        }),
+        button('header check in', () => {
+          emit('checkIn', true)
+        }),
       ]),
 })
 
@@ -187,96 +143,36 @@ const TournamentTeams = defineComponent({
           { 'data-testid': 'teams-names' },
           props.details.teams.map((t) => t.name).join(),
         ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('join', team)
-            },
-          },
-          'teams join',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('leave')
-            },
-          },
-          'teams leave',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('rename', team)
-            },
-          },
-          'teams rename',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('kick', team, team.members[1])
-            },
-          },
-          'teams kick',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('addTeam')
-            },
-          },
-          'teams add team',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('editSeeds')
-            },
-          },
-          'teams edit seeds',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('removeMember', team, team.members[0])
-            },
-          },
-          'teams remove member',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('removeTeam', team)
-            },
-          },
-          'teams remove team',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('addMember', team)
-            },
-          },
-          'teams add member',
-        ),
-        h(
-          'button',
-          {
-            onClick: () => {
-              emit('adminCheckIn', team, true)
-            },
-          },
-          'teams admin check in',
-        ),
+        button('teams join', () => {
+          emit('join', team)
+        }),
+        button('teams leave', () => {
+          emit('leave')
+        }),
+        button('teams rename', () => {
+          emit('rename', team)
+        }),
+        button('teams kick', () => {
+          emit('kick', team, team.members[1])
+        }),
+        button('teams add team', () => {
+          emit('addTeam')
+        }),
+        button('teams edit seeds', () => {
+          emit('editSeeds')
+        }),
+        button('teams remove member', () => {
+          emit('removeMember', team, team.members[0])
+        }),
+        button('teams remove team', () => {
+          emit('removeTeam', team)
+        }),
+        button('teams add member', () => {
+          emit('addMember', team)
+        }),
+        button('teams admin check in', () => {
+          emit('adminCheckIn', team, true)
+        }),
       ])
     },
 })
@@ -301,15 +197,9 @@ const DialogTournament = defineComponent({
               { 'data-testid': 'dialog-tournament-name' },
               props.data?.name,
             ),
-            h(
-              'button',
-              {
-                onClick: () => {
-                  emit('edit', { id: 7 })
-                },
-              },
-              'dialog tournament edit',
-            ),
+            button('dialog tournament edit', () => {
+              emit('edit', { id: 7 })
+            }),
           ])
         : null,
 })
@@ -340,15 +230,9 @@ const DialogTournamentTeam = defineComponent({
               'data-team': props.team?.name ?? '',
             },
             [
-              h(
-                'button',
-                {
-                  onClick: () => {
-                    emit('save')
-                  },
-                },
-                'dialog team save',
-              ),
+              button('dialog team save', () => {
+                emit('save')
+              }),
             ],
           )
         : null,
@@ -373,15 +257,9 @@ const DialogTournamentMember = defineComponent({
               'data-team-id': props.teamId,
             },
             [
-              h(
-                'button',
-                {
-                  onClick: () => {
-                    emit('save')
-                  },
-                },
-                'dialog member save',
-              ),
+              button('dialog member save', () => {
+                emit('save')
+              }),
             ],
           )
         : null,
@@ -410,15 +288,9 @@ const DialogTournamentSeeds = defineComponent({
                 { 'data-testid': 'dialog-seeds-teams' },
                 props.teams.map((team) => team.name).join(),
               ),
-              h(
-                'button',
-                {
-                  onClick: () => {
-                    emit('save')
-                  },
-                },
-                'dialog seeds save',
-              ),
+              button('dialog seeds save', () => {
+                emit('save')
+              }),
             ],
           )
         : null,
@@ -1021,7 +893,7 @@ describe('tournament page', () => {
       )
     })
 
-    it('should add a team as an admin, without the name of a team', async () => {
+    it('should add a team as an admin, the team renamed before does not leak into the dialog', async () => {
       await withTeams()
 
       await click('teams rename')

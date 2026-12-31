@@ -34,6 +34,12 @@ const crowdedTeam = (overrides: Partial<TournamentDetailsTeam> = {}) =>
     ...overrides,
   })
 
+// The team of a single player: the captain is its only member
+const soloTeam = createTeam(3, {
+  name: 'Solo',
+  members: [createMember(30, { isCaptain: true })],
+})
+
 const logInAs = (userId: number | null, ...permissions: string[]) => {
   grantPermissions(...permissions)
   useUser().user.value.userId = userId
@@ -275,7 +281,9 @@ describe('TournamentTeams', () => {
       [
         'is not logged in',
         () => {
-          logInAs(null)
+          // the permission stays granted, so it is the login that keeps the button away
+          logInAs(null, 'tournamentTeamJoin')
+          useUser().user.value.isLoggedIn = false
         },
         REGISTRATION,
       ],
@@ -455,6 +463,19 @@ describe('TournamentTeams', () => {
 
       expect(view.emitted('rename')).toEqual([[team]])
     })
+
+    it('should not be able to rename the team of a single player, it is named after them', () => {
+      logInAs(30, ...captainPermissions)
+      renderTeams(
+        createDetails({
+          tournament: { teamSize: 1, minTeamSize: 1 },
+          teams: [soloTeam],
+          ownTeamId: 3,
+        }),
+      )
+
+      expect(screen.queryByTestId('team-rename')).not.toBeInTheDocument()
+    })
   })
 
   describe('the admin', () => {
@@ -614,6 +635,20 @@ describe('TournamentTeams', () => {
       await userEvent.click(within(cardOf('Crowd')).getByTestId('team-rename'))
 
       expect(view.emitted('rename')).toEqual([[team]])
+    })
+
+    it('should be able to rename the team of a single player', async () => {
+      logInAs(1, ...adminPermissions)
+      const view = renderTeams(
+        createDetails({
+          tournament: { teamSize: 1, minTeamSize: 1 },
+          teams: [soloTeam],
+        }),
+      )
+
+      await userEvent.click(within(cardOf('Solo')).getByTestId('team-rename'))
+
+      expect(view.emitted('rename')).toEqual([[soloTeam]])
     })
 
     it.each([

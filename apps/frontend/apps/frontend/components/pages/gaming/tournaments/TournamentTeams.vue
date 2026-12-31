@@ -392,10 +392,12 @@ const canLeave = (team: TournamentDetailsTeam) =>
   team.id === props.details.ownTeamId &&
   $tournaments.isAllowedToLeave.value
 
-// An admin renames a team in every status, its captain until the start
+// An admin renames a team in every status, its captain until the start. A single player has no team name to pick, it
+// is their own.
 const canRename = (team: TournamentDetailsTeam) =>
   $tournaments.isAllowedToEditTeam.value ||
   (isOpen.value &&
+    teamSize.value > 1 &&
     isCaptainOf(team) &&
     $tournaments.isAllowedToRenameTeam.value)
 
