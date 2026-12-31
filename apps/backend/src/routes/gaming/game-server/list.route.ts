@@ -79,7 +79,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           return b.info.players.length - a.info.players.length
         })
 
-      console.log(apiResponseGameServers)
       return apiResponseGameServers
     },
   )

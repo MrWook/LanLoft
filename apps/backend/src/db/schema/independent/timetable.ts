@@ -18,8 +18,8 @@ export const timetableTable = mysqlTable('timetable', {
 
 export default timetableTable
 
-export type TimetableTableTable = typeof timetableTable.$inferSelect // return type when queried
-export type TimetableTableTableNew = typeof timetableTable.$inferInsert // insert type
+export type TimetableTable = typeof timetableTable.$inferSelect // return type when queried
+export type TimetableTableNew = typeof timetableTable.$inferInsert // insert type
 
 // Schema for inserting a user - can be used to validate API requests
 export const insertTimetableTableSchema = createInsertSchema(timetableTable, {

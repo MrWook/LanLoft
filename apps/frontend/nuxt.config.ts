@@ -1,0 +1,51 @@
+import { ENVS } from './config/env/common'
+import config from './config/env/application'
+import getMenu from './config/getMenu'
+
+const env = (process.env.APP_ENV ?? 'local') as ENVS
+const envConfig = config[env]
+// https://nuxt.com/docs/api/configuration/nuxt-config
+export default defineNuxtConfig({
+  compatibilityDate: '2025-01-26',
+  telemetry: false,
+  devtools: { enabled: true },
+  build: {
+    transpile: [
+      'vuetify', // We need to import some components directly for dynamic components, those have to be transpiled when importing them like that
+    ],
+  },
+
+  // buildDir: 'nuxt',
+  srcDir: 'apps/frontend/',
+  serverDir: 'apps/server',
+
+  css: [
+    'vuetify/lib/styles/main.sass',
+    // TODO change google fonts to something open source inside this repo
+    '@mdi/font/css/materialdesignicons.min.css',
+  ],
+
+  modules: [
+    '@vueuse/nuxt',
+    [
+      '@nuxtjs/i18n',
+      {
+        restructureDir: 'apps/i18n',
+      },
+    ],
+    '~/modules/vuetify.ts',
+  ],
+
+  runtimeConfig: {
+    public: {
+      ...envConfig,
+      staticUrl: `${envConfig.apiUrl}/public/files`,
+      imageUrl: `${envConfig.apiUrl}/public/images`,
+      filesUrl: `${envConfig.apiUrl}/api/files`,
+      i18n: {
+        baseUrl: envConfig.baseUrl,
+      },
+      menu: getMenu(),
+    },
+  },
+})

@@ -1,8 +1,7 @@
 import { GameDig, QueryOptions } from 'gamedig'
-import GameServersRepository, {
-  GameServerInfo,
-} from '../db/repository/GameServers'
+import GameServersRepository from '../db/repository/GameServers'
 import { GameServersTable } from '../db/schema/gameServers'
+import { GameServersInfoTable } from '../db/schema/gameServersInfo'
 
 export default class GamedigGameServerPoll {
   private isPolling = false
@@ -14,12 +13,12 @@ export default class GamedigGameServerPoll {
   constructor(private gameServersRepository: GameServersRepository) {}
 
   private fetchServersToPoll() {
-    return this.gameServersRepository.findAll()
+    return this.gameServersRepository.findAllWithInfo()
   }
 
   // eslint-disable-next-line class-methods-use-this
   private async fetchGameServerData(gameServer: GameServersTable) {
-    let info: GameServerInfo = {
+    let info: GameServersInfoTable = {
       serverName: '',
       map: '',
       maxPlayers: 0,

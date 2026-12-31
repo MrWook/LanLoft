@@ -1,0 +1,212 @@
+{
+  "home": "home",
+  "form": {
+    "cancel": "Cancel",
+    "save": "save",
+    "submit": "submit",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close"
+  },
+  "pages": {
+    "markdown": {
+      "update": "Update entry"
+    },
+    "timetable": {
+      "dialog": {
+        "header": "Add event",
+        "title": "Event name",
+        "details": "Details",
+        "startDay": "Start day",
+        "startTime": "Start time",
+        "endDay": "End day",
+        "endTime": "End time"
+      }
+    },
+    "downloads": {
+      "header": "Downloads",
+      "download": "Download",
+      "dialog": {
+        "header": "Add download",
+        "name": "Name",
+        "file": "File",
+        "image": "Image"
+      }
+    },
+    "rules": {
+      "header": "Rules",
+      "dialog": {
+        "header": "Add rule",
+        "name": "Rules"
+      }
+    },
+    "games": {
+      "header": "Game informationen",
+      "text": "Here you can find additional information about the games to play them successfully on the LAN. If you have a game that requires additional effort, please contact one of the organisers.",
+      "dialog": {
+        "header": "Add Game",
+        "name": "Game name",
+        "content": "Content"
+      }
+    },
+    "server": {
+      "header": "Available Server",
+      "dialog": {
+        "header": "Add Server",
+        "name": "Type servername",
+        "nameSelect": "Select servername",
+        "ip": "IP-address",
+        "port": "Port",
+        "customServer": "Game not in list"
+      },
+      "nameView": "Servername",
+      "player": "Player",
+      "map": "Map",
+      "serverOffline": "Server information could not be fetched.",
+      "serverInfoMissing": "There are no more server information."
+    },
+    "poll": {
+      "header": "Poll",
+      "dialog": {
+        "header": "Add poll",
+        "title": "Title",
+        "description": "Description",
+        "item": "Select",
+        "multiSelect": "Multiselect"
+      },
+      "expiresDay": "Expiry day",
+      "expiresTime": "Expiry time",
+      "vote": "Vote",
+      "voting": "Voting",
+      "evaluation": "Evaluation",
+      "errors": {
+        "minItems": "At least two choices must be available."
+      }
+    },
+    "playing": {
+      "header": "Currently played",
+      "list": "Player:"
+    },
+    "feedback": {
+      "header": "Feedback"
+    },
+    "settings": {
+      "header": "Settings",
+      "lanPartyStart": "Lan-party start",
+      "lanPartyEnd": "Lan-party end",
+      "language": "Language",
+      "name": "Name",
+      "menuSelection": "Menu selection",
+      "exportDatabase": "Export database"
+    },
+    "users": {
+      "header": "User",
+      "table": {
+        "username": "Username",
+        "status": "Status",
+        "permissionGroup": "Permission group",
+        "actions": "Actions"
+      },
+      "dialog": {
+        "header": "Add user",
+        "username": "Username",
+        "status": "Status",
+        "permissionGroupId": "Permission group",
+        "password": "Password"
+      }
+    }
+  },
+  "feedback": {
+    "feedback": "feedback",
+    "username": "nickname (optional)",
+    "title": "Submit Feedback",
+    "success": "",
+    "error": ""
+  },
+  "login": {
+    "title": "Login",
+    "login": "Log in",
+    "logout": "Logout",
+    "username": "Nickname",
+    "password": "Password",
+    "error": "login failed",
+    "success": "login was successful"
+  },
+  "logout": {
+    "logout": "Logout",
+    "error": "Logout failed",
+    "success": "Logout was successful"
+  },
+  "menu": {
+    "general": {
+      "title": "General",
+      "rules": "rules",
+      "faq": "FAQ",
+      "merchandise": "Merchandise",
+      "poll": "Polls",
+      "downloads": "Downloads",
+      "seating": "seating plan"
+    },
+    "gaming": {
+      "title": "Gaming",
+      "games": "Game information",
+      "server": "Server",
+      "gameSearch": "Search for players",
+      "playing": "Currently playing",
+      "livestream": "Livestream",
+      "tournaments": "Tournaments",
+      "timetable": "timetable"
+    },
+    "admin": {
+      "title": "Admin",
+      "users": "user",
+      "logs": "Logs",
+      "settings": "settings",
+      "feedback": "Feedback"
+    },
+    "orderSystem": "Order",
+    "logout": "Logout",
+    "food": "Food",
+    "technic": "technique",
+    "game": "{currentGame} Informationen"
+  },
+  "fetch": {
+    "errors": {
+      "headline": "An error has occurred",
+      "authenticationNeeded": "You must be logged in to use this.",
+      "accessDenied": "You are not allowed to use this.",
+      "notFound": "The requested route was not found",
+      "serverError": "An internal error has occurred please try again later",
+      "paramsInvalid": "Data is missing.",
+      "userBlocked": "The user is blocked.",
+      "userDisabled": "The user is disabled.",
+      "pollAlreadyVoted": "You have already voted.",
+      "gameDoesNotExists": "The game does not exist.",
+      "loginInvalid": "User or password incorrect.",
+      "passwordChangeInvalid": "The passwords do not match.",
+      "passwordToWeak": "The password is too weak.",
+      "superUserDelete": "You cannot delete the superuser.",
+      "superUserChange": "You cannot change certain data of the superuser."
+    }
+  },
+  "server": {
+    "API_POST_SUCCEED": "The add was successful.",
+    "API_DELETE_SUCCEED": "The deletion was successful.",
+    "API_PUT_SUCCEED": "The edit was successful",
+    "API_FAILED": "An error occurred"
+  },
+  "languages": {
+    "de": "German",
+    "en": "English"
+  },
+  "descriptionMissing": "Description missing",
+  "showMore": "Show more",
+  "add": "Add",
+  "remove": "remove",
+  "dialog": {
+    "confirm": {
+      "header": "Delete",
+      "text": "Are you sure that you want to delete this entry?"
+    }
+  }
+}

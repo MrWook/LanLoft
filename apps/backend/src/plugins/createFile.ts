@@ -5,7 +5,10 @@ import path from 'path'
 import fs from 'fs'
 import FilesRepository from '../db/repository/Files'
 
-export type CreateFile = (part: MultipartFile) => Promise<number>
+export type CreateFile = (
+  part: MultipartFile,
+  isFile?: boolean,
+) => Promise<number>
 
 const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
   const createFile: CreateFile = async (part: MultipartFile, isFile = true) => {

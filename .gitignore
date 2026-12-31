@@ -9,11 +9,15 @@ node_modules
 
 # testing
 coverage
+.eslintcache
 
 # next.js
 .next/
 out/
 build
+.nuxt
+.cache
+.output
 
 # other
 dist/

@@ -1,0 +1,74 @@
+<template>
+  <DialogWrapper
+    v-model="isDialogOpen"
+    :title="$t('login.title')"
+    :btn-primary-text="$t('form.submit')"
+    @save="save"
+  >
+    <template #activator="props">
+      <VBtn v-if="showLoginBtn" color="green" v-bind="props">
+        <span class="mr-3">
+          {{ $t('login.login') }}
+        </span>
+        <VIcon>mdi-login</VIcon>
+      </VBtn>
+    </template>
+    <template #default>
+      <VRow>
+        <VCol cols="12">
+          <VTextField
+            v-model="model.username"
+            name="username"
+            :label="$t('login.username')"
+            :rules="[ruleRequire]"
+          />
+        </VCol>
+        <VCol cols="12">
+          <VTextField
+            v-model="model.password"
+            name="feedback"
+            type="password"
+            :label="$t('login.password')"
+            :rules="[ruleRequire]"
+          />
+        </VCol>
+      </VRow>
+    </template>
+  </DialogWrapper>
+</template>
+
+<script lang="ts" setup>
+import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
+import { ruleRequire } from '~/utils/formRules'
+import useUser from '~/composables/useUser'
+
+const isDialogOpen = ref(false)
+const dialogClose = () => {
+  isDialogOpen.value = false
+}
+
+const model = ref({
+  username: '',
+  password: '',
+})
+
+const resetForm = () => {
+  model.value = {
+    username: '',
+    password: '',
+  }
+}
+
+const $user = useUser()
+
+const showLoginBtn = computed(() => {
+  return !$user.isLoggedIn.value
+})
+const save = async () => {
+  const success = await $user.login(model.value)
+  if (success) {
+    resetForm()
+    dialogClose()
+  }
+}
+</script>

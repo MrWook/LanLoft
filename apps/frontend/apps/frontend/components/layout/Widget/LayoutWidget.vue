@@ -1,0 +1,75 @@
+<template>
+  <VCard
+    :to="to"
+    :elevation="elevation"
+    class="widget"
+    data-testid="layout-widget"
+    min-width="300"
+  >
+    <VImg v-if="Boolean(image)" :src="image" data-testid="widget-image" />
+    <VToolbar
+      v-if="enableHeader"
+      color="transparent"
+      flat
+      dense
+      data-testid="widget-header"
+    >
+      <slot name="widget-header-text">
+        <VToolbarTitle data-testid="widget-header-text">
+          <h4>{{ title }}</h4>
+        </VToolbarTitle>
+      </slot>
+      <slot name="widget-header-action" />
+    </VToolbar>
+    <VDivider
+      v-if="enableHeader && enableContent"
+      data-testid="widget-divider"
+    />
+    <VCardText v-if="enableContent" data-testid="widget-content">
+      <slot name="widget-content" />
+    </VCardText>
+
+    <VDivider
+      v-if="enableContent && enableContentActions"
+      data-testid="widget-divider-actions"
+    />
+    <VCardActions
+      v-if="enableContentActions"
+      data-testid="widget-content-action"
+    >
+      <slot name="widget-content-action" />
+    </VCardActions>
+  </VCard>
+</template>
+
+<script lang="ts" setup>
+interface Props {
+  title?: string
+  image?: string
+  to?: string
+  enableHeader?: boolean
+  enableContent?: boolean
+  enableContentActions?: boolean
+  elevation?: number
+}
+
+withDefaults(defineProps<Props>(), {
+  title: '',
+  image: '',
+  to: '',
+  enableHeader: true,
+  enableContent: true,
+  enableContentActions: false,
+  elevation: 2,
+})
+</script>
+
+<style lang="scss">
+.widget {
+  height: 100%;
+
+  .v-card {
+    height: 100%;
+  }
+}
+</style>

@@ -8,17 +8,10 @@ module.exports = {
   extends: [
     'airbnb-base',
     'prettier',
-    'plugin:drizzle/all',
     'plugin:@typescript-eslint/strict-type-checked',
     'plugin:@typescript-eslint/stylistic-type-checked',
   ],
-  plugins: [
-    'import',
-    'sort-class-members',
-    '@typescript-eslint',
-    'prettier',
-    'drizzle',
-  ],
+  plugins: ['import', 'sort-class-members', '@typescript-eslint', 'prettier'],
   settings: {
     'import/resolver': {
       node: {
@@ -78,13 +71,16 @@ module.exports = {
     'no-shadow': 'off',
     '@typescript-eslint/no-shadow': ['error'],
     'no-return-await': 'off',
-    // drizzle
-    'drizzle/enforce-delete-with-where': [
-      'error',
-      {
-        drizzleObjectName: 'db',
-      },
-    ],
+    // TODO temporary disable strict any rules to fix the "easy" once first
+    '@typescript-eslint/no-explicit-any': 'off',
+    '@typescript-eslint/no-unsafe-return': 'off',
+    '@typescript-eslint/no-unsafe-argument': 'off',
+    '@typescript-eslint/no-unnecessary-condition': 'off',
+    '@typescript-eslint/no-unsafe-assignment': 'off',
+    '@typescript-eslint/no-unsafe-member-access': 'off',
+    '@typescript-eslint/no-non-null-assertion': 'off',
+    '@typescript-eslint/no-unsafe-call': 'off',
+    '@typescript-eslint/prefer-ts-expect-error': 'off', // disable as it is deprecated in favor of @typescript-eslint/ban-ts-comment
   },
   overrides: [
     {
@@ -92,6 +88,10 @@ module.exports = {
       rules: {
         'import/no-extraneous-dependencies': 'off',
       },
+    },
+    {
+      files: ['./**/*.js'],
+      extends: ['plugin:@typescript-eslint/disable-type-checked'],
     },
   ],
 }

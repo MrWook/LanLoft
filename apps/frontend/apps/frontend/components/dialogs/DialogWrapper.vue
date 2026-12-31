@@ -1,0 +1,53 @@
+<template>
+  <VDialog
+    v-model="isOpen"
+    :persistent="persistent"
+    data-testid="dialog-wrapper"
+  >
+    <template #activator="{ props }">
+      <slot name="activator" v-bind="props" />
+    </template>
+
+    <LayoutWidgetForm
+      :title="title"
+      :enable-content-actions="true"
+      :btn-primary-text="btnPrimaryText"
+      :btn-primary-show="btnPrimaryShow"
+      :btn-secondary-show="btnSecondaryShow"
+      :btn-secondary-text="btnSecondaryText"
+      :is-loading="isLoading"
+      @primary="save"
+      @secondary="close"
+    >
+      <template #default>
+        <slot />
+      </template>
+    </LayoutWidgetForm>
+  </VDialog>
+</template>
+
+<script lang="ts" setup>
+import useModelWrapper from '~/composables/utils/useModelWrapper'
+import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
+import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
+
+interface Props extends LayoutWidgetFormProps {
+  modelValue: boolean
+  persistent?: boolean
+}
+
+const emit = defineEmits(['update:modelValue', 'save'])
+const componentProps = withDefaults(defineProps<Props>(), {
+  btnPrimaryShow: true,
+  btnSecondaryShow: true,
+})
+const isOpen = useModelWrapper<boolean>(componentProps)
+
+const save = async () => {
+  emit('save')
+}
+
+const close = () => {
+  isOpen.value = false
+}
+</script>

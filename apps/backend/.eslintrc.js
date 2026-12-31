@@ -1,15 +1,19 @@
 /** @type {import("eslint").Linter.Config} */
 module.exports = {
   root: true,
-  extends: ['@repo/eslint-config/base.cjs'],
+  extends: ['@repo/eslint-config/base.cjs', 'plugin:drizzle/all'],
+  plugins: ['drizzle'],
   parserOptions: {
     project: true,
     __tsconfigRootDir: __dirname,
   },
-  overrides: [
-    {
-      extends: ['plugin:@typescript-eslint/disable-type-checked'],
-      files: ['./**/*.js'],
-    },
-  ],
+  rules: {
+    // drizzle
+    'drizzle/enforce-delete-with-where': [
+      'error',
+      {
+        drizzleObjectName: 'db',
+      },
+    ],
+  },
 }

@@ -1,0 +1,9 @@
+node_modules
+.nuxt
+.output
+dist
+goal
+coverage
+test/reports
+apps/frontend/public/vendor/
+apps/frontend/public/sw.js

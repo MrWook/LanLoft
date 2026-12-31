@@ -1,0 +1,284 @@
+{
+  "home": "Zuhause",
+  "form": {
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "submit": "abschicken",
+    "delete": "Löschen",
+    "edit": "Anpassen",
+    "close": "Schließen"
+  },
+  "table": {
+    "filter": "Filter"
+  },
+  "pages": {
+    "markdown": {
+      "update": "Eintrag aktualisieren"
+    },
+    "timetable": {
+      "dialog": {
+        "header": "Event hinzufügen",
+        "title": "Event name",
+        "details": "Details",
+        "startDay": "Starttag",
+        "startTime": "Startzeitpunkt",
+        "endDay": "Endtag",
+        "endTime": "Endzeitpunk"
+      }
+    },
+    "downloads": {
+      "header": "Downloads",
+      "download": "Download",
+      "dialog": {
+        "header": "Download hinzufügen",
+        "name": "Name",
+        "file": "Datei",
+        "image": "Bild"
+      }
+    },
+    "rules": {
+      "header": "Regeln",
+      "dialog": {
+        "header": "Regel hinzufügen",
+        "name": "Regeln"
+      }
+    },
+    "games": {
+      "header": "Spiele Informationen",
+      "text": "Hier stehen zusätzliche Informationen zu den Spielen um diese erfolgreich im LAN zu spielen. Wenn du ein Spiel hast was zusätzlichen aufwand benötigt, bitte melde dich bei einem der Veranstalter.",
+      "dialog": {
+        "header": "Spiel hinzufügen",
+        "name": "Spielname",
+        "content": "Inhalt"
+      }
+    },
+    "server": {
+      "header": "Vorhandene Server",
+      "dialog": {
+        "header": "Server hinzufügen",
+        "name": "Servername eingeben",
+        "nameSelect": "Servername auswählen",
+        "ip": "IP-Adresse",
+        "port": "Port",
+        "customServer": "Spiel nicht in der Liste."
+      },
+      "nameView": "Servername",
+      "player": "Spieler",
+      "map": "Map",
+      "serverOffline": "Server Informationen konnten nicht abgerufen werden.",
+      "serverInfoMissing": "Keine weiteren Server Informationen vorhanden."
+    },
+    "poll": {
+      "header": "Abstimmungen",
+      "dialog": {
+        "header": "Abstimmung hinzufügen",
+        "title": "Title",
+        "description": "Beschreibung",
+        "item": "Auswahl",
+        "multiSelect": "Mehrfachauswahl"
+      },
+      "expiresDay": "Ablauftag",
+      "expiresTime": "Ablaufzeitpunkt",
+      "vote": "Abstimmen",
+      "voting": "Abstimmung",
+      "evaluation": "Auswertung",
+      "errors": {
+        "minItems": "Es müssen mindestens zwei Auswahlmöglichkeiten bereit stehen."
+      }
+    },
+    "playing": {
+      "header": "Wird momentan gespielt",
+      "list": "Spieler:"
+    },
+    "feedback": {
+      "header": "Feedback"
+    },
+    "settings": {
+      "header": "Einstellungen",
+      "lanPartyStart": "Start der Lan-party",
+      "lanPartyEnd": "Ende der Lan-party",
+      "language": "Sprache",
+      "name": "Name",
+      "menuSelection": "Menü auswahl",
+      "exportDatabase": "Datenbank exportieren"
+    },
+    "users": {
+      "header": "Benutzer",
+      "table": {
+        "username": "Benutzername",
+        "status": "Status",
+        "permissionGroup": "Berechtigungsgruppe",
+        "actions": "Aktionen"
+      },
+      "dialog": {
+        "header": "Benutzer hinzufügen",
+        "username": "Benutzername",
+        "status": "Status",
+        "permissionGroupId": "Berechtigungsgruppe",
+        "password": "Passwort"
+      }
+    },
+    "ordersAdmin": {
+      "header": "Bestellungen"
+    },
+    "orders": {
+      "headers": {
+        "order": "Bestellen",
+        "orders": "Bestellen",
+        "overview": "Übersicht",
+        "items": "Bestellartikel",
+        "itemGroups": "Bestellgruppen"
+      },
+      "order": "Bestellen",
+      "overview": "Übersicht",
+      "ordersOverview": "Bestellungen",
+      "items": "Bestellartikel",
+      "itemGroups": "Bestellgruppen",
+      "header": "Bestellen",
+      "table": {
+        "createdAt": "Erstellt am",
+        "price": "Preis",
+        "status": "Status",
+        "description": "Beschreibung",
+        "paymentMethod": "Bezahlart",
+        "actions": "Aktionen",
+        "username": "Spieler",
+        "quantity": "Verfügbar",
+        "itemGroups": "Gruppen",
+        "items": "Artikel"
+      },
+      "unlimited": "unbegrenzt",
+      "nameQuantity": "{name} ({quantity} Verfügbar)",
+      "cart": "Warenkorb",
+      "pay": "Bezahlen ({price})",
+      "dialog": {
+        "headerPay": "Bezahlen",
+        "paymentMethod": "Zahlen mit",
+        "sure": "Sind sie sicher das die folgende Einträge für {price} Zahlungspflichtig bestellen möchten?",
+        "paymentMethods": {
+          "cash": "Barzahlung"
+        },
+        "description": "Bemerkung",
+        "headerOverview": "Bestellung {id} mit {price}",
+        "items": {
+          "header": "Artikel hinzufügen",
+          "name": "Artikelname",
+          "description": "Beschreibung",
+          "quantity": "Verfügbarkeit",
+          "price": "Preis",
+          "isGroup": "Ist eine Gruppe",
+          "itemGroups": "Artikelbündel",
+          "items": "Artikel",
+          "image": "Bild",
+          "quantityHint": "Wie viel von diesem Artikel gibt es? Wenn es leer gelassen wird, dann ist es unbegrenzt",
+          "priceHint": "Preis in cent"
+        },
+        "itemGroups": {
+          "header": "Artikelgruppe hinzufügen"
+        }
+      },
+      "status": {
+        "ordered": "Bestellt",
+        "ready": "Abholbereit",
+        "done": "Fertig",
+        "rejected": "Abgelehnt",
+        "canceled": "Abgebrochen"
+      }
+    }
+  },
+  "feedback": {
+    "feedback": "Feedback",
+    "username": "Nickname (Optional)",
+    "title": "Feedback einreichen",
+    "success": "",
+    "error": ""
+  },
+  "login": {
+    "title": "Anmeldung",
+    "login": "Anmelden",
+    "logout": "Abmelden",
+    "username": "Nickname",
+    "password": "Passwort",
+    "error": "Anmelden fehlgeschlagen",
+    "success": "Anmelden war erfolgreich"
+  },
+  "logout": {
+    "logout": "Abmelden",
+    "error": "Abmelden fehlgeschlagen",
+    "success": "Abmelden war erfolgreich"
+  },
+  "menu": {
+    "general": {
+      "title": "Allgemeines",
+      "rules": "Regeln",
+      "faq": "FAQ",
+      "merchandise": "Merchandise",
+      "poll": "Abstimmungen",
+      "downloads": "Downloads",
+      "seating": "Sitzplan",
+      "orders": "Bestellen"
+    },
+    "gaming": {
+      "title": "Gaming",
+      "games": "Spiele Informationen",
+      "server": "Server",
+      "gameSearch": "Mitspieler suche",
+      "playing": "Momentan gespielt",
+      "livestream": "Livestream",
+      "tournaments": "Turniere",
+      "timetable": "Zeitplan"
+    },
+    "admin": {
+      "title": "Admin",
+      "users": "Benutzer",
+      "logs": "Logs",
+      "settings": "Einstellungen",
+      "feedback": "Feedback",
+      "orders": "Bestellungen"
+    },
+    "orderSystem": "Wampen pflege",
+    "logout": "Abmelden",
+    "food": "Essen",
+    "technic": "Technik",
+    "game": "{currentGame} Informationen"
+  },
+  "fetch": {
+    "errors": {
+      "headline": "Es ist ein Fehler aufgetreten",
+      "authenticationNeeded": "Sie müssen hierfür angemeldet sein.",
+      "accessDenied": "Es ist Ihnen nicht erlaubt dies zu benutzen.",
+      "notFound": "Die angefragte Route wurde nicht gefunden.",
+      "serverError": "Es ist einer interner Fehler aufgetreten bitte versuchen Sie es später erneut.",
+      "paramsInvalid": "Es fehlen Daten.",
+      "userBlocked": "Der Benutzer ist blockiert.",
+      "userDisabled": "Der Benutzer ist deaktiviert.",
+      "pollAlreadyVoted": "Sie haben bereits gewählt.",
+      "gameDoesNotExists": "Das Spiel existiert nicht.",
+      "loginInvalid": "Benutzer oder Passwort falsch.",
+      "passwordChangeInvalid": "Die passwörter stimmen nicht überein.",
+      "passwordToWeak": "Das Passwort ist zu schwach.",
+      "superUserDelete": "Sie können den superuser nicht löschen.",
+      "superUserChange": "Sie können bestimmte Daten des superusers nicht ändern."
+    }
+  },
+  "server": {
+    "API_POST_SUCCEED": "Das Hinzufügen war erfolgreich.",
+    "API_DELETE_SUCCEED": "Das Löschen war erfolgreich.",
+    "API_PUT_SUCCEED": "Das Bearbeiten war erfolgreich.",
+    "API_FAILED": "Es ist ein Fehler aufgetreten"
+  },
+  "languages": {
+    "de": "Deutsch",
+    "en": "Englisch"
+  },
+  "descriptionMissing": "Beschreibung fehlt",
+  "showMore": "Mehr",
+  "add": "Hinzufügen",
+  "remove": "Entfernen",
+  "dialog": {
+    "confirm": {
+      "header": "Löschen",
+      "text": "Sind Sie sicher das Sie diesen Eintrag löschen möchten?"
+    }
+  }
+}

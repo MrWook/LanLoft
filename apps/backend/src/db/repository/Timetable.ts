@@ -1,8 +1,8 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
 import timetableTable, {
-  TimetableTableTable,
-  TimetableTableTableNew,
+  TimetableTable,
+  TimetableTableNew,
 } from '../schema/independent/timetable'
 
 class TimetableRepository {
@@ -10,11 +10,11 @@ class TimetableRepository {
     this.db = db
   }
 
-  async findAll(): Promise<TimetableTableTable[]> {
+  async findAll(): Promise<TimetableTable[]> {
     return await this.db.select().from(timetableTable).execute()
   }
 
-  async find(): Promise<TimetableTableTable[]> {
+  async find(): Promise<TimetableTable[]> {
     return await this.db.select().from(timetableTable).execute()
   }
 
@@ -25,7 +25,7 @@ class TimetableRepository {
       .execute()
   }
 
-  async create(listEntry: TimetableTableTableNew) {
+  async create(listEntry: TimetableTableNew) {
     const result = await this.db
       .insert(timetableTable)
       .values(listEntry)
@@ -33,7 +33,7 @@ class TimetableRepository {
     return result[0]
   }
 
-  async update(id: number, listEntry: TimetableTableTableNew) {
+  async update(id: number, listEntry: TimetableTableNew) {
     await this.db
       .update(timetableTable)
       .set(listEntry)

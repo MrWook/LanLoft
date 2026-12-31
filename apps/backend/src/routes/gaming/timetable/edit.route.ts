@@ -24,7 +24,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const timetableRepository = new TimetableRepository(fastify.db)
 
-      await timetableRepository.update(request.params.id, request.body)
+      await timetableRepository.update(request.params.id, {
+        ...request.body,
+        start: new Date(request.body.start),
+        end: new Date(request.body.end),
+      })
     },
   )
 }

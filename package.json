@@ -25,16 +25,10 @@
     "test": "turbo run test"
   },
   "prettier": "@repo/eslint-config/prettier.cjs",
-  "dependencies": {
-    "drizzle-orm": "0.36.0"
-  },
   "devDependencies": {
     "@commitlint/cli": "19.5.0",
     "bun-types": "1.1.33",
-    "eslint": "8.57.0",
     "husky": "9.1.6",
-    "prettier": "3.3.3",
-    "turbo": "2.2.3",
-    "typescript": "5.6.3"
+    "turbo": "2.2.3"
   }
 }

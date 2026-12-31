@@ -1,6 +1,4 @@
-// eslint-disable-next-line import/no-extraneous-dependencies
 import 'dotenv/config' // make sure to install dotenv package
-// eslint-disable-next-line import/no-extraneous-dependencies
 import { defineConfig } from 'drizzle-kit'
 
 export default defineConfig({
