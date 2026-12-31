@@ -95,6 +95,10 @@ export default function readLanServerDb(
 } {
   const db = new DatabaseSync(path, { readOnly: true })
   try {
+    // The lan-server writes in WAL mode while we read. One read transaction
+    // gives all queries one snapshot, so maxSessionId never lies ahead of the
+    // sessions that were read.
+    db.exec('BEGIN')
     assertSchema(db)
     let skippedRows = 0
 
@@ -158,6 +162,7 @@ export default function readLanServerDb(
     const maxRow = db
       .prepare('SELECT MAX(id) AS maxId FROM game_sessions')
       .get() as Row | undefined
+    db.exec('COMMIT')
     return {
       players,
       sessions,
