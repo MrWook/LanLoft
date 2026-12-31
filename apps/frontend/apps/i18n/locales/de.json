@@ -720,7 +720,7 @@
         "running": "LanLoft {version}",
         "updateAvailable": "{version} ist verfügbar",
         "releaseNotes": "Versionshinweise",
-        "updateHint": "Führe einen dieser Befehle im LanLoft-Ordner auf dem Server aus, um zu aktualisieren. Mach vorher ein Backup.",
+        "updateHint": "Führe einen dieser Befehle im LanLoft-Ordner auf dem Server aus, um zu aktualisieren. Das Skript macht vorher ein Backup.",
         "commandUnix": "Linux und macOS",
         "commandWindows": "Windows (PowerShell)",
         "copy": "Befehl kopieren",

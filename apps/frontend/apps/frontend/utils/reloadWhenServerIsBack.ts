@@ -7,10 +7,13 @@ const isServerBack = (error: unknown) => {
   return typeof statusCode === 'number' && statusCode < 500
 }
 
+// The tab that started the restore hears of it twice, from its own request and from the live update, and polls once.
+let waiting: Promise<void> | null = null
+
 // After a restore the backend answers for a moment before it exits, so the first check waits one interval. The
 // settings are public, so a guest's tab can ask for them too. Plain $fetch, since useApiCall would toast every
 // attempt while the server is down.
-export default async function reloadWhenServerIsBack() {
+const waitAndReload = async () => {
   const { apiUrl } = useRuntimeConfig().public
   let isBack = false
   while (!isBack) {
@@ -26,4 +29,9 @@ export default async function reloadWhenServerIsBack() {
     }
   }
   window.location.reload()
+}
+
+export default function reloadWhenServerIsBack() {
+  waiting ??= waitAndReload()
+  return waiting
 }

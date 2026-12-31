@@ -778,7 +778,7 @@
         "running": "LanLoft {version}",
         "updateAvailable": "{version} is available",
         "releaseNotes": "Release notes",
-        "updateHint": "Run one of these commands in the LanLoft folder on the server to update. Make a backup first.",
+        "updateHint": "Run one of these commands in the LanLoft folder on the server to update. The script makes a backup first.",
         "commandUnix": "Linux and macOS",
         "commandWindows": "Windows (PowerShell)",
         "copy": "Copy command",
