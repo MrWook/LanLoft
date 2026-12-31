@@ -1569,6 +1569,7 @@
         "items": "Items",
         "bundles": "Bundles",
         "paymentMethods": "Payment methods",
+        "discounts": "Discounts",
         "report": "Report",
         "shoppingList": "Shopping list"
       },
@@ -1640,7 +1641,13 @@
         "spent": "Spent",
         "outstanding": "Outstanding",
         "debt": "Owed",
-        "handedOut": "Handed out"
+        "handedOut": "Handed out",
+        "discount": "Discount given",
+        "discounts": "Discounts",
+        "deletedDiscount": "Deleted discount",
+        "units": "Units",
+        "given": "Given",
+        "totalGiven": "Total given"
       },
       "shoppingList": {
         "item": "Item",
@@ -1705,6 +1712,42 @@
         "kinds": {
           "manual": "Cash or whatever the counter takes",
           "balance": "Balance, charged when ordering"
+        }
+      },
+      "discounts": {
+        "header": "Add discount",
+        "editHeader": "Edit discount",
+        "name": "Name",
+        "nameHint": "Shown next to the price, e.g. Happy hour",
+        "kind": "Type",
+        "kinds": {
+          "percent": "Percent off",
+          "fixedPrice": "Fixed price"
+        },
+        "value": "Value",
+        "startsAt": "Starts",
+        "endsAt": "Ends",
+        "dailyFrom": "Daily from",
+        "dailyUntil": "Daily until",
+        "dailyHint": "Optional: only at these times of each day",
+        "items": "Items",
+        "bundles": "Bundles",
+        "tags": "Tags",
+        "isActive": "Active",
+        "active": "Active",
+        "inactive": "Inactive",
+        "targets": "Applies to",
+        "window": "When",
+        "daily": "daily {from}–{until}",
+        "percentValue": "−{value} %",
+        "announce": "Announce",
+        "announcePercent": "{name}: {items} −{value} % until {time}",
+        "announceFixedPrice": "{name}: {items} for {price} until {time}",
+        "validation": {
+          "percentInvalid": "Enter a whole percentage from {min} to {max}.",
+          "endBeforeStart": "The end must be after the start.",
+          "dailyPaired": "Enter both daily times or neither.",
+          "targetsRequired": "Pick at least one item, bundle or tag."
         }
       },
       "messages": {
@@ -1843,7 +1886,8 @@
         "reason": "{reason}",
         "reopensAt": "Expected to open again {time}.",
         "nextWindow": "Closed for now, it opens again {time}."
-      }
+      },
+      "listPrice": "List price {price}"
     },
     "checkIn": {
       "header": "Check-in",

@@ -15,6 +15,17 @@
         >
           <div class="order-cart__name">
             <span data-testid="order-cart-name">{{ row.name }}</span>
+            <VChip
+              v-if="row.discount"
+              color="primary"
+              :prepend-icon="mdiTagOutline"
+              size="x-small"
+              variant="tonal"
+              class="order-cart__discount"
+              data-testid="order-cart-discount"
+            >
+              {{ row.discount.name }}
+            </VChip>
             <span
               v-if="row.problem"
               class="text-error text-body-2"
@@ -48,8 +59,30 @@
               @click="$emit('quantity', row.kind, row.id, row.quantity + 1)"
             />
           </div>
-          <span class="order-cart__price" data-testid="order-cart-price">
-            {{ $n((row.price * row.quantity) / 100, 'currency') }}
+          <span class="order-cart__price">
+            <s
+              v-if="row.discount"
+              class="order-cart__list-price"
+              :aria-label="
+                $t('pages.orders.listPrice', {
+                  price: $n(
+                    (row.discount.listPrice * row.quantity) / 100,
+                    'currency',
+                  ),
+                })
+              "
+              data-testid="order-cart-list-price"
+            >
+              {{
+                $n((row.discount.listPrice * row.quantity) / 100, 'currency')
+              }}
+            </s>
+            <span
+              :class="{ 'text-primary': row.discount }"
+              data-testid="order-cart-price"
+            >
+              {{ $n((row.price * row.quantity) / 100, 'currency') }}
+            </span>
           </span>
           <ButtonDelete
             :label="row.name"
@@ -82,7 +115,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiMinus, mdiPlus } from '@mdi/js'
+import { mdiMinus, mdiPlus, mdiTagOutline } from '@mdi/js'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import { type CartRow, cartTotal, maxCartQuantity } from '~/utils/orderCart'
 import type { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
@@ -151,8 +184,20 @@ const isAtLimit = (row: CartRow) =>
 }
 
 .order-cart__price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   min-width: 6ch;
   text-align: right;
+}
+
+.order-cart__discount {
+  align-self: flex-start;
+}
+
+.order-cart__list-price {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
 .order-cart__total {

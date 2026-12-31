@@ -66,6 +66,7 @@
           :key="`bundle-${bundle.id}`"
           :entry="bundle"
           :kind="OrderLineKind.BUNDLE"
+          :discount="discountOf(catalog, bundle)"
           :can-order="canOrder"
           @add="onAdd(OrderLineKind.BUNDLE, bundle)"
         />
@@ -74,6 +75,7 @@
           :key="`item-${item.id}`"
           :entry="item"
           :kind="OrderLineKind.ITEM"
+          :discount="discountOf(catalog, item)"
           :can-order="canOrder"
           @add="onAdd(OrderLineKind.ITEM, item)"
         />
@@ -163,6 +165,7 @@ import OrderCart from '~/components/pages/general/orders/OrderCart.vue'
 import OrderCartBar from '~/components/pages/general/orders/OrderCartBar.vue'
 import OrderOfferCard from '~/components/pages/general/orders/OrderOfferCard.vue'
 import OrderTagFilter from '~/components/pages/general/orders/OrderTagFilter.vue'
+import useCurrentOffer from '~/composables/pages/general/useCurrentOffer'
 import useOrders from '~/composables/pages/general/useOrders'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
@@ -181,6 +184,7 @@ import {
   cartRows,
   setCartQuantity,
 } from '~/utils/orderCart'
+import { discountOf } from '~/utils/orderDiscounts'
 import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
 import type {
   OfferBundle,
@@ -257,12 +261,14 @@ const refresh = async () => {
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
 // the active bundles, then the active items, each by name, as the route sends them
-const catalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
+const loadedCatalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
   items: [],
   bundles: [],
   paymentMethods: [],
   discounts: [],
 })
+// The prices of this minute, so a discount starts and ends on the cards and in the cart without a reload
+const catalog = useCurrentOffer(loadedCatalog)
 // the newest first
 const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])
 // The open orders are what the attendee waits for, so they come before the offer; the done, rejected and canceled ones

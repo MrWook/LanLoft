@@ -53,9 +53,37 @@
         </li>
       </ul>
       <div class="order-offer-card__facts">
-        <strong class="text-h6" data-testid="order-offer-price">
-          {{ $n(entry.price / 100, 'currency') }}
-        </strong>
+        <div class="order-offer-card__price">
+          <strong
+            :class="['text-h6', { 'text-primary': discount }]"
+            data-testid="order-offer-price"
+          >
+            {{ $n(entry.price / 100, 'currency') }}
+          </strong>
+          <!-- the list price reads as struck out to a screen reader too, not as a second price -->
+          <s
+            v-if="discount"
+            class="order-offer-card__list-price"
+            :aria-label="
+              $t('pages.orders.listPrice', {
+                price: $n(discount.listPrice / 100, 'currency'),
+              })
+            "
+            data-testid="order-offer-list-price"
+          >
+            {{ $n(discount.listPrice / 100, 'currency') }}
+          </s>
+          <VChip
+            v-if="discount"
+            color="primary"
+            :prepend-icon="mdiTagOutline"
+            size="small"
+            variant="tonal"
+            data-testid="order-offer-discount"
+          >
+            {{ discount.name }}
+          </VChip>
+        </div>
         <VChip
           v-if="available !== null"
           :color="isSoldOut ? 'error' : undefined"
@@ -88,7 +116,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiCartPlus, mdiLeaf, mdiSprout } from '@mdi/js'
+import { mdiCartPlus, mdiLeaf, mdiSprout, mdiTagOutline } from '@mdi/js'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import type {
   OfferBundle,
@@ -97,10 +125,13 @@ import type {
 import { ItemTagKind } from '@repo/shared/src/api/general/orders/itemTags'
 import { type DietTagKey, shownTags } from '~/utils/itemTags'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import type { EntryDiscount } from '~/utils/orderDiscounts'
 
 interface Props {
   entry: OfferItem | OfferBundle
   kind: OrderLineKind
+  // the discount that lowers the price now, null at the list price
+  discount?: EntryDiscount | null
   // the viewer may put it in the cart
   canOrder: boolean
   // it can't be added for now, e.g. while the counter sells its cart
@@ -112,6 +143,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  discount: null,
   disabled: false,
   showImagePlaceholder: true,
   showTags: true,
@@ -174,6 +206,17 @@ const contents = computed(() =>
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 8px;
+}
+
+.order-offer-card__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-offer-card__list-price {
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
 .order-offer-card__contents {

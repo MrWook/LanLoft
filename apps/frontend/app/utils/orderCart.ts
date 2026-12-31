@@ -12,6 +12,7 @@ import {
   expectedPriceKey,
   type RequestedOrderLine,
 } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import { discountOf, type EntryDiscount } from '~/utils/orderDiscounts'
 
 // A line of the cart: what the attendee put in it, with the name and the price of the moment
 export interface CartLine {
@@ -23,10 +24,11 @@ export interface CartLine {
 }
 
 // A line as the catalog has it now: unavailable when the catalog no longer lists the entry, stock when the quantity
-// passes how many of it there are
+// passes how many of it there are; the discount that lowers its price, if any
 export interface CartRow extends CartLine {
   available: number | null
   problem: 'unavailable' | 'stock' | null
+  discount: EntryDiscount | null
 }
 
 const isLine = (line: CartLine, kind: OrderLineKind, id: number) =>
@@ -102,7 +104,12 @@ export const cartRows = (
     const entry = entries.find((current) => current.id === line.id)
 
     if (!entry) {
-      return { ...line, available: null, problem: 'unavailable' }
+      return {
+        ...line,
+        available: null,
+        problem: 'unavailable',
+        discount: null,
+      }
     }
     const available = availableOf(entry)
     return {
@@ -111,6 +118,7 @@ export const cartRows = (
       price: entry.price,
       available,
       problem: available !== null && line.quantity > available ? 'stock' : null,
+      discount: discountOf(catalog, entry),
     }
   })
 

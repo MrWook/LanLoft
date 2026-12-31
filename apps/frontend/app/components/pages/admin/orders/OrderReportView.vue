@@ -55,6 +55,9 @@
             <th scope="col" class="text-right">
               {{ $t('pages.ordersAdmin.report.unpaid') }}
             </th>
+            <th scope="col" class="text-right">
+              {{ $t('pages.ordersAdmin.report.discount') }}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -71,6 +74,9 @@
             <td class="text-right">
               {{ $n(revenue.unpaidTotal / 100, 'currency') }}
             </td>
+            <td class="text-right">
+              {{ $n(revenue.discountGiven / 100, 'currency') }}
+            </td>
           </tr>
         </tbody>
         <tfoot>
@@ -80,6 +86,60 @@
             <td class="text-right">{{ $n(sum.total / 100, 'currency') }}</td>
             <td class="text-right">
               {{ $n(sum.unpaidTotal / 100, 'currency') }}
+            </td>
+            <td class="text-right">
+              {{ $n(sum.discountGiven / 100, 'currency') }}
+            </td>
+          </tr>
+        </tfoot>
+      </VTable>
+    </section>
+
+    <!-- what each discount took off the list prices, so the organizers see what a happy hour cost -->
+    <section v-if="report.discounts.length > 0" class="mb-8">
+      <h2 class="text-h6 mb-2" data-testid="report-discounts-title">
+        {{ $t('pages.ordersAdmin.report.discounts') }}
+      </h2>
+      <VTable data-testid="report-discounts">
+        <thead>
+          <tr>
+            <th scope="col">
+              {{ $t('pages.ordersAdmin.discounts.name') }}
+            </th>
+            <th scope="col" class="text-right">
+              {{ $t('pages.ordersAdmin.report.units') }}
+            </th>
+            <th scope="col" class="text-right">
+              {{ $t('pages.ordersAdmin.report.given') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- the discounts deleted since share one row without an id, which comes last -->
+          <tr
+            v-for="discount in report.discounts"
+            :key="discount.id ?? 'deleted'"
+            data-testid="report-discount-row"
+          >
+            <td>
+              {{
+                discount.id === null
+                  ? $t('pages.ordersAdmin.report.deletedDiscount')
+                  : discount.name
+              }}
+            </td>
+            <td class="text-right">{{ discount.count }}</td>
+            <td class="text-right">
+              {{ $n(discount.given / 100, 'currency') }}
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="font-weight-bold" data-testid="report-discounts-total">
+            <td>{{ $t('pages.ordersAdmin.report.totalGiven') }}</td>
+            <td class="text-right">{{ discountUnits }}</td>
+            <td class="text-right">
+              {{ $n(report.totalGiven / 100, 'currency') }}
             </td>
           </tr>
         </tfoot>
@@ -134,8 +194,13 @@ const sum = computed(() =>
       orders: totals.orders + revenue.orders,
       total: totals.total + revenue.total,
       unpaidTotal: totals.unpaidTotal + revenue.unpaidTotal,
+      discountGiven: totals.discountGiven + revenue.discountGiven,
     }),
-    { orders: 0, total: 0, unpaidTotal: 0 },
+    { orders: 0, total: 0, unpaidTotal: 0, discountGiven: 0 },
   ),
+)
+
+const discountUnits = computed(() =>
+  props.report.discounts.reduce((units, discount) => units + discount.count, 0),
 )
 </script>

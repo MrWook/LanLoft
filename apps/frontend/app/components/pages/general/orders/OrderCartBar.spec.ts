@@ -16,6 +16,7 @@ const cola: CartRow = {
   quantity: 2,
   available: null,
   problem: null,
+  discount: null,
 }
 const menu: CartRow = {
   kind: OrderLineKind.BUNDLE,
@@ -25,6 +26,7 @@ const menu: CartRow = {
   quantity: 1,
   available: 3,
   problem: null,
+  discount: null,
 }
 
 const renderBar = (rows: readonly CartRow[] = [cola, menu]) =>

@@ -61,6 +61,7 @@
           :key="`bundle-${bundle.id}`"
           :entry="bundle"
           :kind="OrderLineKind.BUNDLE"
+          :discount="discountOf(offer, bundle)"
           :can-order="true"
           :disabled="isSelling"
           :show-image-placeholder="false"
@@ -72,6 +73,7 @@
           :key="`item-${item.id}`"
           :entry="item"
           :kind="OrderLineKind.ITEM"
+          :discount="discountOf(offer, item)"
           :can-order="true"
           :disabled="isSelling"
           :show-image-placeholder="false"
@@ -117,6 +119,7 @@ import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import OrderCart from '~/components/pages/general/orders/OrderCart.vue'
 import OrderOfferCard from '~/components/pages/general/orders/OrderOfferCard.vue'
 import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
+import useCurrentOffer from '~/composables/pages/general/useCurrentOffer'
 import useOrders from '~/composables/pages/general/useOrders'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
@@ -130,6 +133,7 @@ import {
   toExpectedPrices,
   toRequestLines,
 } from '~/utils/orderCart'
+import { discountOf } from '~/utils/orderDiscounts'
 import type {
   OfferBundle,
   OfferItem,
@@ -177,12 +181,14 @@ const { data, refresh } = await useAsyncData(
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
 // a failed reload keeps the offer shown
-const offer = useLastLoaded<OrderCatalogPayload>(data, {
+const loadedOffer = useLastLoaded<OrderCatalogPayload>(data, {
   items: [],
   bundles: [],
   paymentMethods: [],
   discounts: [],
 })
+// The prices of this minute, so the counter sells at the price the shop shows when a discount starts or ends
+const offer = useCurrentOffer(loadedOffer)
 // An offer that never arrived would look like a shop that sells nothing
 const isOfferLoadFailed = useLoadFailed(data)
 

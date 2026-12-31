@@ -16,6 +16,11 @@ import {
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  type Discount,
+  DiscountKind,
+  DiscountTargetKind,
+} from '@repo/shared/src/api/admin/orders/discounts.schema'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -271,6 +276,7 @@ describe('orders page', () => {
         items: [],
         bundles: [],
         paymentMethods: [],
+        discounts: [],
       })
 
       await renderPage()
@@ -1211,6 +1217,125 @@ describe('orders page', () => {
     })
   })
 
+  describe('the discount', () => {
+    const config = () => useSettings().settings.value.config
+    const happyHour: Discount = {
+      id: 5,
+      name: 'Happy hour',
+      kind: DiscountKind.PERCENT,
+      value: 20,
+      startsAt: '2019-11-22T10:00:00.000Z',
+      endsAt: '2019-11-22T12:00:00.000Z',
+      dailyFrom: null,
+      dailyUntil: null,
+      isActive: true,
+      targets: [{ kind: DiscountTargetKind.ITEM, targetId: 1 }],
+    }
+    // the offer as the server sends it while the happy hour runs
+    const duringHappyHour: OrderCatalogPayload = {
+      ...catalog,
+      items: catalog.items.map((item) =>
+        item.id === 1 ? { ...item, price: 200, discountId: 5 } : item,
+      ),
+      discounts: [happyHour],
+    }
+    beforeEach(() => {
+      grantPermissions('ordersCreate')
+      config().timeZone = 'UTC'
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      vi.setSystemTime(new Date('2019-11-22T11:59:58.000Z'))
+      apiCatalog.mockResolvedValue(duringHappyHour)
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('shows the list price struck out during a discount', async () => {
+      await renderPage()
+      await addToCart('Cola')
+
+      const cola = offerCard('Cola')
+      expect(cola.getByTestId('order-offer-price')).toHaveTextContent(
+        'currency 2',
+      )
+      expect(cola.getByTestId('order-offer-list-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      expect(cola.getByTestId('order-offer-discount')).toHaveTextContent(
+        'Happy hour',
+      )
+      const chips = offerCard('Chips')
+      expect(
+        chips.queryByTestId('order-offer-list-price'),
+      ).not.toBeInTheDocument()
+      expect(
+        chips.queryByTestId('order-offer-discount'),
+      ).not.toBeInTheDocument()
+      const row = within(screen.getByTestId('order-cart-row'))
+      expect(row.getByTestId('order-cart-price')).toHaveTextContent(
+        'currency 2',
+      )
+      expect(row.getByTestId('order-cart-list-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      expect(row.getByTestId('order-cart-discount')).toHaveTextContent(
+        'Happy hour',
+      )
+    })
+
+    it('flips back at the end of the window without a reload', async () => {
+      await renderPage()
+      await addToCart('Cola')
+
+      await vi.advanceTimersByTimeAsync(5000)
+
+      const cola = offerCard('Cola')
+      expect(cola.getByTestId('order-offer-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      expect(
+        cola.queryByTestId('order-offer-list-price'),
+      ).not.toBeInTheDocument()
+      expect(cola.queryByTestId('order-offer-discount')).not.toBeInTheDocument()
+      expect(screen.getByTestId('order-cart-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      expect(apiCatalog).toHaveBeenCalledOnce()
+    })
+
+    it('reloads the items on 409 and keeps the cart', async () => {
+      apiPlace.mockImplementation(
+        async (_body: object, onError: (code: unknown) => boolean) => {
+          onError('orderPriceChanged')
+          return null
+        },
+      )
+      await renderPage()
+      await addToCart('Cola')
+      const dialog = await openCheckout()
+      // the happy hour ended on the server meanwhile
+      apiCatalog.mockResolvedValue(catalog)
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(apiPlace).toHaveBeenCalledWith(
+        expect.objectContaining({ expectedPrices: { 'item:1': 200 } }),
+        expect.any(Function) as (code: unknown) => boolean,
+      )
+      expect(apiCatalog).toHaveBeenCalledTimes(2)
+      const row = within(screen.getByTestId('order-cart-row'))
+      expect(row.getByTestId('order-cart-name')).toHaveTextContent('Cola')
+      expect(row.getByTestId('order-cart-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      // the dialog stays open, so the attendee sends again at the new price
+      expect(screen.getByRole('dialog')).toBeVisible()
+    })
+  })
+
   describe('the filter', () => {
     // the bundle is vegan, the chips carry milk and the rest has no tag
     const tagged: OrderCatalogPayload = {
@@ -1321,6 +1446,7 @@ describe('orders page', () => {
         items: [],
         bundles: [],
         paymentMethods: [],
+        discounts: [],
       })
 
       await renderPage()

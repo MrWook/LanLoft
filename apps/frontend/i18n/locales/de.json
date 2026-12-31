@@ -1501,6 +1501,7 @@
         "items": "Artikel",
         "bundles": "Pakete",
         "paymentMethods": "Zahlungsarten",
+        "discounts": "Rabatte",
         "report": "Auswertung",
         "shoppingList": "Einkaufsliste"
       },
@@ -1572,7 +1573,13 @@
         "spent": "Verbraucht",
         "outstanding": "Restguthaben",
         "debt": "Geschuldet",
-        "handedOut": "Ausgegeben"
+        "handedOut": "Ausgegeben",
+        "discount": "Rabatt gewährt",
+        "discounts": "Rabatte",
+        "deletedDiscount": "Gelöschter Rabatt",
+        "units": "Stück",
+        "given": "Gewährt",
+        "totalGiven": "Insgesamt gewährt"
       },
       "shoppingList": {
         "item": "Artikel",
@@ -1637,6 +1644,42 @@
         "kinds": {
           "manual": "Bar oder was die Kasse sonst annimmt",
           "balance": "Guthaben, wird beim Bestellen abgebucht"
+        }
+      },
+      "discounts": {
+        "header": "Rabatt hinzufügen",
+        "editHeader": "Rabatt bearbeiten",
+        "name": "Name",
+        "nameHint": "Steht neben dem Preis, z. B. Happy Hour",
+        "kind": "Art",
+        "kinds": {
+          "percent": "Prozent weniger",
+          "fixedPrice": "Festpreis"
+        },
+        "value": "Wert",
+        "startsAt": "Beginn",
+        "endsAt": "Ende",
+        "dailyFrom": "Täglich ab",
+        "dailyUntil": "Täglich bis",
+        "dailyHint": "Optional: nur zu diesen Uhrzeiten an jedem Tag",
+        "items": "Artikel",
+        "bundles": "Pakete",
+        "tags": "Tags",
+        "isActive": "Aktiv",
+        "active": "Aktiv",
+        "inactive": "Inaktiv",
+        "targets": "Gilt für",
+        "window": "Wann",
+        "daily": "täglich {from}–{until}",
+        "percentValue": "−{value} %",
+        "announce": "Ankündigen",
+        "announcePercent": "{name}: {items} −{value} % bis {time}",
+        "announceFixedPrice": "{name}: {items} für {price} bis {time}",
+        "validation": {
+          "percentInvalid": "Gib einen ganzen Prozentsatz von {min} bis {max} ein.",
+          "endBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+          "dailyPaired": "Gib beide täglichen Uhrzeiten an oder keine.",
+          "targetsRequired": "Wähle mindestens einen Artikel, ein Paket oder einen Tag."
         }
       },
       "messages": {
@@ -1775,7 +1818,8 @@
         "reason": "{reason}",
         "reopensAt": "Voraussichtlich wieder geöffnet {time}.",
         "nextWindow": "Vorerst geschlossen, er öffnet wieder {time}."
-      }
+      },
+      "listPrice": "Listenpreis {price}"
     },
     "gaming": {
       "playing": {

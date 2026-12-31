@@ -7,6 +7,10 @@ import type {
   BalanceAccount,
   BalanceAccountDetails,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import {
+  DiscountKind,
+  DiscountTargetKind,
+} from '@repo/shared/src/api/admin/orders/discounts.schema'
 import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   BalanceTransactionKind,
@@ -695,6 +699,39 @@ describe('AdminOrderCounter', () => {
           `${counter}.sale`,
         )
         expect(screen.getAllByTestId('order-offer-card')).toHaveLength(2)
+      })
+
+      it('should mark a discounted item as the shop does', async () => {
+        apiCatalog.mockResolvedValue({
+          ...offer,
+          items: [{ ...offer.items[0], price: 200, discountId: 4 }],
+          discounts: [
+            {
+              id: 4,
+              name: 'Happy hour',
+              kind: DiscountKind.PERCENT,
+              value: 20,
+              startsAt: '2000-01-01T00:00:00.000Z',
+              endsAt: '2100-01-01T00:00:00.000Z',
+              dailyFrom: null,
+              dailyUntil: null,
+              isActive: true,
+              targets: [{ kind: DiscountTargetKind.ITEM, targetId: 1 }],
+            },
+          ],
+        })
+
+        await renderCounter()
+
+        expect(screen.getByTestId('order-offer-price')).toHaveTextContent(
+          'currency 2',
+        )
+        expect(screen.getByTestId('order-offer-list-price')).toHaveTextContent(
+          'currency 2.5',
+        )
+        expect(screen.getByTestId('order-offer-discount')).toHaveTextContent(
+          'Happy hour',
+        )
       })
 
       it('should show no tags on the cards of the counter', async () => {

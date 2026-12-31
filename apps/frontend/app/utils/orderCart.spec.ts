@@ -221,8 +221,8 @@ describe('cartRows', () => {
     const rows = cartRows([colaLine, { ...menuLine, quantity: 2 }], catalog)
 
     expect(rows).toEqual([
-      { ...colaLine, available: null, problem: null },
-      { ...menuLine, quantity: 2, available: 3, problem: null },
+      { ...colaLine, available: null, problem: null, discount: null },
+      { ...menuLine, quantity: 2, available: 3, problem: null, discount: null },
     ])
   })
 
@@ -239,6 +239,7 @@ describe('cartRows', () => {
         price: 275,
         available: null,
         problem: null,
+        discount: null,
       },
     ])
   })
@@ -247,7 +248,7 @@ describe('cartRows', () => {
     const withoutCola: OrderCatalogPayload = { ...catalog, items: [chips] }
 
     expect(cartRows([colaLine], withoutCola)).toEqual([
-      { ...colaLine, available: null, problem: 'unavailable' },
+      { ...colaLine, available: null, problem: 'unavailable', discount: null },
     ])
   })
 
@@ -255,7 +256,7 @@ describe('cartRows', () => {
     const withoutBundles: OrderCatalogPayload = { ...catalog, bundles: [] }
 
     expect(cartRows([menuLine], withoutBundles)).toEqual([
-      { ...menuLine, available: null, problem: 'unavailable' },
+      { ...menuLine, available: null, problem: 'unavailable', discount: null },
     ])
   })
 
@@ -263,7 +264,13 @@ describe('cartRows', () => {
     const rows = cartRows([{ ...menuLine, quantity: 4 }], catalog)
 
     expect(rows).toEqual([
-      { ...menuLine, quantity: 4, available: 3, problem: 'stock' },
+      {
+        ...menuLine,
+        quantity: 4,
+        available: 3,
+        problem: 'stock',
+        discount: null,
+      },
     ])
   })
 
@@ -280,7 +287,7 @@ describe('cartRows', () => {
     }
 
     expect(cartRows([colaLine], soldOut)).toEqual([
-      { ...colaLine, available: 0, problem: 'stock' },
+      { ...colaLine, available: 0, problem: 'stock', discount: null },
     ])
   })
 })

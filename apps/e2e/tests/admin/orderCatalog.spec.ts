@@ -137,13 +137,14 @@ test('the report counts a bundle as its items and follows the status and the pay
   await expect(quantities).toHaveText([itemName, '0', '5', '0'])
   await setStatus(request, orderId, OrderStatus.DONE)
   await expect(quantities).toHaveText([itemName, '0', '0', '5'])
-  // The cells: payment method, orders, total, unpaid
+  // The cells: payment method, orders, total, unpaid, discount given
   const revenue = revenueRow.getByRole('cell')
   await expect(revenue).toHaveText([
     paymentMethodName,
     '1',
     euros(900),
     euros(900),
+    euros(0),
   ])
   const paid = await request.put(apiUrl(`${ordersAdminPath}/${orderId}/paid`), {
     data: { isPaid: true },
@@ -153,6 +154,7 @@ test('the report counts a bundle as its items and follows the status and the pay
     paymentMethodName,
     '1',
     euros(900),
+    euros(0),
     euros(0),
   ])
 })

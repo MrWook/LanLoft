@@ -95,6 +95,7 @@ const stubs = {
     'payment-methods-stub',
     'paymentMethods',
   ),
+  AdminOrderDiscounts: catalogTab('discounts-stub', 'items'),
 }
 
 const everything = [
@@ -238,6 +239,23 @@ describe('admin orders page', () => {
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
       ])
+    })
+
+    it('should show the discounts after the payment methods to whoever may edit the catalog', async () => {
+      grantPermissions('ordersCatalogList', 'ordersCatalogEdit')
+      useRoute().query.tab = 'discounts'
+
+      await renderPage()
+
+      expect(tabNames()).toEqual([
+        'pages.ordersAdmin.tabs.items',
+        'pages.ordersAdmin.tabs.bundles',
+        'pages.ordersAdmin.tabs.paymentMethods',
+        'pages.ordersAdmin.tabs.discounts',
+      ])
+      expect(screen.getByTestId('discounts-stub-names')).toHaveTextContent(
+        'Cola',
+      )
     })
 
     it.each([['ordersBalanceView'], ['ordersAdminSell']])(
