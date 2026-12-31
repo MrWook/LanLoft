@@ -61,6 +61,7 @@ import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useOrdersAdmin from '~/composables/pages/admin/useOrdersAdmin'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useQueryTab from '~/composables/utils/useQueryTab'
 import type { AdminOrderCatalogPayload } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
@@ -69,7 +70,6 @@ useHead({
   title: $i18n.t('menu.admin.ordersAdmin'),
 })
 
-const route = useRoute()
 const $orders = useOrdersAdmin()
 const $catalog = useOrderCatalogAdmin()
 const $counter = useOrderCounter()
@@ -118,28 +118,7 @@ const isAllowed = (tab: TabName) => {
       return $catalog.isAllowedToList.value
   }
 }
-const tabs = computed(() => tabNames.filter(isAllowed))
-
-const toTabName = (value: unknown): TabName | null => {
-  const text: unknown = Array.isArray(value) ? value[0] : value
-  return tabNames.find((name) => name === text) ?? null
-}
-
-// The tab of the address or of the click. Without one, or with one the viewer may not open, the first tab of the viewer
-// opens.
-const requestedTab = ref(toTabName(route.query.tab))
-watch(
-  () => route.query.tab,
-  (tab) => {
-    requestedTab.value = toTabName(tab)
-  },
-)
-const activeTab = computed<TabName | null>(() => {
-  if (requestedTab.value && isAllowed(requestedTab.value)) {
-    return requestedTab.value
-  }
-  return tabs.value[0] ?? null
-})
+const { tabs, activeTab, selectTab } = useQueryTab(tabNames, isAllowed)
 // Only the tabs of the catalog show it: a live update elsewhere doesn't load it, opening one of them loads it again
 const isCatalogTab = (tab: TabName | null) =>
   tab === 'items' || tab === 'bundles' || tab === 'paymentMethods'
@@ -153,14 +132,4 @@ watch(activeTab, (tab, previousTab) => {
     void refreshCatalog()
   }
 })
-
-const selectTab = (value: unknown) => {
-  const tab = toTabName(value)
-  if (!tab) {
-    return
-  }
-  requestedTab.value = tab
-  // no history entry per tab, the way back leaves the page
-  void navigateTo({ query: { ...route.query, tab } }, { replace: true })
-}
 </script>
