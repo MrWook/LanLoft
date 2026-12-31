@@ -196,6 +196,14 @@ describe('MyWeekendSection', () => {
     )
   })
 
+  it('should name only the seat at a table without a name', async () => {
+    mockWeekend({ seat: { seatLabel: '4', elementLabel: '' } })
+
+    await renderSection()
+
+    expect(row('seat')).toHaveTextContent('pages.weekend.seatOnly {"seat":"4"}')
+  })
+
   describe('match row', () => {
     it('should show the match with its server', async () => {
       mockWeekend({ matches: [{ ...match, server: '10.0.0.5:27015' }] })

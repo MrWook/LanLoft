@@ -155,11 +155,14 @@
         <li v-if="seat" data-testid="weekend-seat" class="weekend-row">
           <VIcon :icon="mdiSeatOutline" class="weekend-row__icon" />
           <NuxtLink to="/general/seating" class="weekend-link">
+            <!-- a table needs no name, a seat at one without it names only the seat -->
             {{
-              $t('pages.weekend.seat', {
-                seat: seat.seatLabel,
-                element: seat.elementLabel,
-              })
+              seat.elementLabel
+                ? $t('pages.weekend.seat', {
+                    seat: seat.seatLabel,
+                    element: seat.elementLabel,
+                  })
+                : $t('pages.weekend.seatOnly', { seat: seat.seatLabel })
             }}
           </NuxtLink>
         </li>

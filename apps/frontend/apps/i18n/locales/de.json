@@ -40,7 +40,8 @@
       "shiftNow": "Deine Schicht läuft gerade",
       "borrowed": "Du hast {title} von {name} geliehen",
       "lent": "Du hast {title} an {name} verliehen",
-      "seat": "Dein Platz: {seat} an {element}"
+      "seat": "Dein Platz: {seat} an {element}",
+      "seatOnly": "Dein Platz: {seat}"
     },
     "markdown": {
       "update": "Eintrag aktualisieren"

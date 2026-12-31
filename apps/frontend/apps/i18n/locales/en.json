@@ -40,7 +40,8 @@
       "shiftNow": "Your shift is on now",
       "borrowed": "You borrowed {title} from {name}",
       "lent": "You lent {title} to {name}",
-      "seat": "Your seat: {seat} at {element}"
+      "seat": "Your seat: {seat} at {element}",
+      "seatOnly": "Your seat: {seat}"
     },
     "markdown": {
       "update": "Update entry"
