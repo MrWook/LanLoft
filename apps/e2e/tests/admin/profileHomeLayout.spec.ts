@@ -144,7 +144,7 @@ test('a guest sees the default order of the home page', async ({
   browser,
   request,
 }) => {
-  const { context, attendee, username } = await loginAsAttendee(
+  const { context, attendee } = await loginAsAttendee(
     browser,
     request,
     '/profile',
@@ -154,6 +154,7 @@ test('a guest sees the default order of the home page', async ({
     storageState: { cookies: [], origins: [] },
   })
   try {
+    await waitForHydration(attendee)
     await attendee.getByTestId('home-section-faq-toggle').waitFor()
     const hidden = waitForLayoutSaved(attendee)
     await attendee
@@ -161,7 +162,6 @@ test('a guest sees the default order of the home page', async ({
       .getByRole('checkbox')
       .click()
     await hidden
-    expect(username).toContain(base)
 
     // the layout of a player never reaches a visitor who is not logged in
     const guest = await guestContext.newPage()
@@ -174,7 +174,7 @@ test('a guest sees the default order of the home page', async ({
     const layoutResponse = await guest.request.get(
       apiUrl('/profile/home-layout'),
     )
-    expect(layoutResponse.status()).not.toBe(200)
+    expect([401, 403]).toContain(layoutResponse.status())
   } finally {
     await guestContext.close()
     await context.close()

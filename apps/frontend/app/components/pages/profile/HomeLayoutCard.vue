@@ -11,14 +11,16 @@
         :sections="listed"
         :hidden="layout.hiddenSections"
         is-togglable
+        :is-disabled="isSaving || !canEdit"
         @move="move"
         @toggle="toggle"
       />
       <VBtn
         variant="text"
         class="mt-2"
+        :disabled="isSaving || !canEdit"
         data-testid="home-layout-reset"
-        @click="reset"
+        @click="resetOnce"
       >
         {{ $t('pages.home.layout.reset') }}
       </VBtn>
@@ -36,7 +38,10 @@ import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import { homeSectionPages } from '~/utils/homeSectionPages'
 
 const { settings } = useSettings()
-const { userMenu } = usePermissions()
+const { userMenu, checkPermissionByRouteName } = usePermissions()
+const canEdit = computed(() =>
+  checkPermissionByRouteName('profileHomeLayoutEdit'),
+)
 
 const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>
   menu.flatMap((entry) => (entry.children ? flatten(entry.children) : [entry]))
@@ -58,8 +63,27 @@ const isOffered = (section: HomeSection) => {
   )
 }
 
-// Last, as the context of the composables above is gone after the await.
 const { layout, save, reset } = await useHomeLayout()
+
+// A second click that builds its body from the layout before the first save has answered would undo the first, so the
+// list waits for the answer.
+const isSaving = ref(false)
+const saveOnce = async (next: Parameters<typeof save>[0]) => {
+  isSaving.value = true
+  try {
+    await save(next)
+  } finally {
+    isSaving.value = false
+  }
+}
+const resetOnce = async () => {
+  isSaving.value = true
+  try {
+    await reset()
+  } finally {
+    isSaving.value = false
+  }
+}
 
 const listed = computed(() => fullOrder(layout.value.order).filter(isOffered))
 
@@ -73,14 +97,14 @@ const move = async (section: HomeSection, direction: -1 | 1) => {
   const to = order.indexOf(neighbour)
   order[from] = neighbour
   order[to] = section
-  await save({ order, hiddenSections: layout.value.hiddenSections })
+  await saveOnce({ order, hiddenSections: layout.value.hiddenSections })
 }
 
 const toggle = async (section: HomeSection, isShown: boolean) => {
   const others = layout.value.hiddenSections.filter(
     (hidden) => hidden !== section,
   )
-  await save({
+  await saveOnce({
     order: layout.value.order,
     hiddenSections: isShown ? others : [...others, section],
   })

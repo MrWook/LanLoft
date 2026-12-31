@@ -1,7 +1,7 @@
 <template>
-  <!-- separated by space only, each section starts with its own header -->
+  <!-- Separated by space only, each section starts with its own header. -->
   <div class="home-sections">
-    <!-- the sections head themselves, the page needs its own title for screen readers -->
+    <!-- The sections head themselves, the page needs its own title for screen readers. -->
     <h1 class="d-sr-only" data-testid="home-title">
       {{ $settings.settings.value.config.name }}
     </h1>
@@ -65,9 +65,9 @@ interface HomeElement {
   props: Record<string, unknown>
 }
 
-// the viewer's order only moves these, the announcements and the sponsors keep their places
+// The viewer's order only moves these, the announcements and the sponsors keep their places.
 const movableElements: Record<HomeSection, HomeElement> = {
-  // what is happening right now, the question the home page answers
+  // This is what is happening right now, the question the home page answers.
   nowNext: {
     component: TimetableNowNext,
     props: {
@@ -75,12 +75,12 @@ const movableElements: Record<HomeSection, HomeElement> = {
       maxEntries: 3,
     },
   },
-  // the viewer's own part of the weekend, which hides itself without any
+  // This is the viewer's own part of the weekend, which hides itself without any.
   weekend: {
     component: MyWeekendSection,
     props: {},
   },
-  // where to start for a guest who just arrived, until they hide it
+  // This is where to start for a guest who just arrived, until they hide it.
   firstSteps: {
     component: FirstStepsSection,
     props: {},
@@ -151,7 +151,7 @@ const activeElements = computed(() => [
   },
   ...sections.value
     .map((name) => ({ name, ...movableElements[name] }))
-    // a section whose page is switched off stays away whatever the layout says
+    // A section whose page is switched off stays away whatever the layout says.
     .filter((element) => {
       const path = homeSectionPages[element.name]
       return !path || checkIsPageActive(path)
@@ -161,13 +161,13 @@ const activeElements = computed(() => [
 </script>
 
 <style lang="scss" scoped>
-// a gap instead of margins, which would collapse with the negative margins of the rows in the sections
+// A gap instead of margins, which would collapse with the negative margins of the rows in the sections.
 .home-sections {
   display: flex;
   flex-direction: column;
   gap: 32px;
 
-  // a section that renders nothing, e.g. the announcements without any, leaves no gap
+  // A section that renders nothing, e.g. the announcements without any, leaves no gap.
   > section:empty {
     display: none;
   }

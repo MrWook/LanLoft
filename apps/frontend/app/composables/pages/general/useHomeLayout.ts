@@ -5,6 +5,7 @@ import {
   type HomeLayout,
 } from '@repo/shared/src/homeSections/resolveHomeSections'
 import useApiCall from '~/composables/utils/useApiCall'
+import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import { defaultHomeLayout, useHomeLayoutState } from '~/utils/homeLayoutState'
@@ -14,10 +15,11 @@ const MESSAGE_PATH = 'pages.home.layout'
 
 // The viewer's own order and hidden sections of the home page. It loads once per user, and awaiting it in the page's
 // setup lets the server render the page with the layout. A guest and a user who has to change the password get the
-// party's order and request nothing.
+// party's order and request nothing, and so does a user whose group may not read the layout.
 export default async function useHomeLayout() {
   const { user } = useUser()
   const { settings } = useSettings()
+  const { checkPermissionByRouteName } = usePermissions()
   const { layout, loadedFor } = useHomeLayoutState()
 
   const load = async () => {
@@ -32,12 +34,18 @@ export default async function useHomeLayout() {
     }
     // the previous user's layout must not show while this one loads
     layout.value = defaultHomeLayout()
+    // A request the backend refuses would only toast a 403 on every visit to the home page.
+    if (!checkPermissionByRouteName('profileHomeLayoutDetail')) {
+      loadedFor.value = userId
+      return
+    }
     const response = await useApiCall<HomeLayoutPayload>(PATH, {})
-    // a failed request keeps the default and is asked again by the next call
+    // A failed request keeps the default. The attempt counts for this user all the same, so the other callers of the
+    // same page don't ask again and toast the failure a second time.
     if (response) {
       layout.value = response
-      loadedFor.value = userId
     }
+    loadedFor.value = userId
   }
 
   const sections = computed(() =>

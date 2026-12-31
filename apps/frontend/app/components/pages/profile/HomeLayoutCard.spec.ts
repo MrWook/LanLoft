@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import setMenu from '~~/tests/utils/setMenu'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
@@ -37,6 +38,7 @@ describe('HomeLayoutCard', () => {
       hide: vi.fn(),
       reset,
     })
+    grantPermissions('profileHomeLayoutEdit')
     useUser().user.value.userId = 1
     useSettings().settings.value.config.homeSections = [
       'nowNext',
@@ -148,5 +150,37 @@ describe('HomeLayoutCard', () => {
     await userEvent.click(screen.getByTestId('home-layout-reset'))
 
     expect(reset).toHaveBeenCalledOnce()
+  })
+
+  it('should disable every control without the permission to edit', async () => {
+    grantPermissions()
+    await renderAsyncComponent(HomeLayoutCard)
+
+    expect(screen.getByTestId('home-layout-reset')).toBeDisabled()
+    expect(screen.getByTestId('home-section-faq-up')).toBeDisabled()
+    expect(screen.getByTestId('home-section-faq-down')).toBeDisabled()
+    expect(
+      screen.getByRole('checkbox', { name: 'pages.home.sections.faq' }),
+    ).toBeDisabled()
+  })
+
+  it('should disable the list until a save has answered', async () => {
+    let answer: () => void = () => undefined
+    save.mockReturnValue(
+      new Promise<void>((resolve) => {
+        answer = resolve
+      }),
+    )
+    await renderAsyncComponent(HomeLayoutCard)
+
+    await userEvent.click(screen.getByTestId('home-section-faq-up'))
+
+    expect(screen.getByTestId('home-section-rules-up')).toBeDisabled()
+    expect(screen.getByTestId('home-layout-reset')).toBeDisabled()
+
+    answer()
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('home-layout-reset')).toBeEnabled(),
+    )
   })
 })

@@ -24,6 +24,7 @@
         color="primary"
         density="compact"
         hide-details
+        :disabled="isDisabled"
         class="home-section-list__name"
         :data-testid="`home-section-${section}-toggle`"
         @update:model-value="emit('toggle', section, Boolean($event))"
@@ -38,7 +39,7 @@
             section: $t(`pages.home.sections.${section}`),
           })
         "
-        :disabled="index === 0"
+        :disabled="isDisabled || index === 0"
         size="small"
         variant="text"
         :data-testid="`home-section-${section}-up`"
@@ -51,7 +52,7 @@
             section: $t(`pages.home.sections.${section}`),
           })
         "
-        :disabled="index === sections.length - 1"
+        :disabled="isDisabled || index === sections.length - 1"
         size="small"
         variant="text"
         :data-testid="`home-section-${section}-down`"
@@ -76,11 +77,13 @@
 import { mdiArrowDown, mdiArrowUp, mdiLock } from '@mdi/js'
 import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
 
-const { hidden = [] } = defineProps<{
+const { hidden = [], isDisabled } = defineProps<{
   sections: readonly HomeSection[]
   hidden?: readonly HomeSection[]
   // Without it the list only orders, e.g. where the sections can't be hidden.
   isTogglable: boolean
+  // While a save is in flight or the viewer may not edit.
+  isDisabled?: boolean
 }>()
 
 const emit = defineEmits<{

@@ -340,6 +340,7 @@ describe('home page', () => {
       user.value.userId = 5
       user.value.isLoggedIn = true
       user.value.mustChangePassword = false
+      user.value.permissions = ['profileHomeLayoutDetail']
       const { layout, loadedFor } = useHomeLayoutState()
       layout.value = { order: null, hiddenSections: [] }
       loadedFor.value = null

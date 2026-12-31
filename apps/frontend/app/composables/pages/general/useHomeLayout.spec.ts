@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
@@ -7,7 +8,12 @@ import useHomeLayout from './useHomeLayout'
 
 vi.mock('~/composables/utils/useApiCall')
 
-const logIn = (userId: number, mustChangePassword = false) => {
+const logIn = (
+  userId: number,
+  mustChangePassword = false,
+  permissions: readonly string[] = ['profileHomeLayoutDetail'],
+) => {
+  grantPermissions(...permissions)
   const { user } = useUser()
   user.value.userId = userId
   user.value.isLoggedIn = true
@@ -33,6 +39,25 @@ describe('useHomeLayout', () => {
 
     expect(sections.value).toEqual(HOME_SECTIONS)
     expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should keep the default and request nothing without the permission to read the layout', async () => {
+    logIn(5, false, [])
+
+    const { sections } = await useHomeLayout()
+
+    expect(sections.value).toEqual(HOME_SECTIONS)
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should not ask again after a failed request', async () => {
+    logIn(5)
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    await useHomeLayout()
+    await useHomeLayout()
+
+    expect(useApiCall).toHaveBeenCalledTimes(1)
   })
 
   it('should load the layout once across two calls', async () => {

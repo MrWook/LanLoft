@@ -9,6 +9,7 @@
       >
         <template #actions>
           <VBtn
+            v-if="canEdit"
             :icon="mdiClose"
             :aria-label="$t('pages.firstSteps.dismiss')"
             size="small"
@@ -67,7 +68,10 @@ const allSteps = [
 ]
 
 const { user } = useUser()
-const { userMenu } = usePermissions()
+const { userMenu, checkPermissionByRouteName } = usePermissions()
+const canEdit = computed(() =>
+  checkPermissionByRouteName('profileHomeLayoutEdit'),
+)
 
 const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>
   menu.flatMap((entry) => (entry.children ? flatten(entry.children) : [entry]))
@@ -83,7 +87,7 @@ const isShown = computed(
   () => Boolean(user.value.userId) && steps.value.length > 0,
 )
 
-// Last, as the context of the composables above is gone after the await. The page has loaded the layout already.
+// The page has loaded the layout already.
 const { hide } = await useHomeLayout()
 </script>
 
