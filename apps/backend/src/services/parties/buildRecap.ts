@@ -1,0 +1,244 @@
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import {
+  and,
+  asc,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  type SQL,
+} from 'drizzle-orm'
+import {
+  PARTY_RECAP_VERSION,
+  type PartyRecap,
+} from '@repo/shared/src/api/general/parties/partyRecap.schema'
+import {
+  TournamentStatus,
+  TournamentTeamStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import playingTable from '../../db/schema/independent/playing'
+import gamesTable from '../../db/schema/independent/games'
+import tournamentsTable from '../../db/schema/tournament/tournaments'
+import tournamentTeamsTable from '../../db/schema/tournament/tournamentTeams'
+import tournamentMatchesTable from '../../db/schema/tournament/tournamentMatches'
+import tournamentMatchTeamsTable from '../../db/schema/tournament/tournamentMatchTeams'
+import pollTable from '../../db/schema/poll/poll'
+import pollItemsTable from '../../db/schema/poll/pollItems'
+import pollVotesTable from '../../db/schema/poll/pollVotes'
+import ordersTable from '../../db/schema/orders/orders'
+import usersTable from '../../db/schema/users'
+import OrdersRepository from '../../db/repository/Orders'
+import BalanceRepository from '../../db/repository/Balance'
+import { computeStandings } from '../tournament/standings'
+import type {
+  EngineMatch,
+  EngineMatchTeam,
+  EngineTournament,
+} from '../tournament/types'
+
+type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+const TOP_GAMES = 10
+const TOP_ITEMS = 5
+const PODIUM_PLACES = 3
+
+const readTopGames = async (db: MySql2Database | Transaction) =>
+  await db
+    .select({
+      name: gamesTable.name,
+      players: countDistinct(playingTable.player),
+    })
+    .from(playingTable)
+    .innerJoin(gamesTable, eq(gamesTable.etiId, playingTable.etiGameId))
+    .groupBy(gamesTable.name)
+    .orderBy(desc(countDistinct(playingTable.player)), asc(gamesTable.name))
+    .limit(TOP_GAMES)
+    .execute()
+
+// The standings of the engine give every mode its places, and a tie (the two losers of the semi finals) shares one, so a
+// podium can hold more than three names. Names come from the teams, so guests and deleted users still read correctly.
+const readTournaments = async (
+  db: MySql2Database | Transaction,
+): Promise<PartyRecap['tournaments']> => {
+  const finished = await db
+    .select()
+    .from(tournamentsTable)
+    .where(eq(tournamentsTable.status, TournamentStatus.DONE))
+    .orderBy(asc(tournamentsTable.startsAt), asc(tournamentsTable.id))
+    .execute()
+  if (!finished.length) {
+    return []
+  }
+  const ids = finished.map((tournament) => tournament.id)
+
+  const teams = await db
+    .select()
+    .from(tournamentTeamsTable)
+    .where(
+      and(
+        inArray(tournamentTeamsTable.tournamentId, ids),
+        eq(tournamentTeamsTable.status, TournamentTeamStatus.PLAYING),
+      ),
+    )
+    .orderBy(asc(tournamentTeamsTable.seed), asc(tournamentTeamsTable.id))
+    .execute()
+  const matches = await db
+    .select()
+    .from(tournamentMatchesTable)
+    .where(inArray(tournamentMatchesTable.tournamentId, ids))
+    .execute()
+  const matchTeams = await db
+    .select({
+      matchId: tournamentMatchTeamsTable.matchId,
+      teamId: tournamentMatchTeamsTable.teamId,
+      slot: tournamentMatchTeamsTable.slot,
+      score: tournamentMatchTeamsTable.score,
+      rank: tournamentMatchTeamsTable.rank,
+    })
+    .from(tournamentMatchTeamsTable)
+    .innerJoin(
+      tournamentMatchesTable,
+      eq(tournamentMatchesTable.id, tournamentMatchTeamsTable.matchId),
+    )
+    .where(inArray(tournamentMatchesTable.tournamentId, ids))
+    .orderBy(
+      asc(tournamentMatchTeamsTable.slot),
+      asc(tournamentMatchTeamsTable.teamId),
+    )
+    .execute()
+
+  const teamsOfMatch = new Map<number, EngineMatchTeam[]>()
+  for (const { matchId, ...team } of matchTeams) {
+    teamsOfMatch.set(matchId, [...(teamsOfMatch.get(matchId) ?? []), team])
+  }
+  const keyOf = (id: number | null) => (id === null ? null : String(id))
+
+  return finished.map((tournament) => {
+    const ownTeams = teams.filter((team) => team.tournamentId === tournament.id)
+    const engine: EngineTournament = {
+      mode: tournament.mode,
+      settings: resolveTournamentSettings(tournament.mode, tournament.settings),
+      teams: ownTeams.map((team) => ({ id: team.id, seed: team.seed! })),
+      matches: matches
+        .filter((match) => match.tournamentId === tournament.id)
+        .map((match): EngineMatch => ({
+          key: String(match.id),
+          stage: match.stage,
+          group: match.group,
+          round: match.round,
+          position: match.position,
+          status: match.status,
+          isBye: match.isBye,
+          nextKey: keyOf(match.nextMatchId),
+          nextSlot: match.nextSlot,
+          loserNextKey: keyOf(match.loserNextMatchId),
+          loserNextSlot: match.loserNextSlot,
+          placeFrom: match.placeFrom,
+          reportedByTeamId: match.reportedByTeamId,
+          teams: teamsOfMatch.get(match.id) ?? [],
+        })),
+    }
+    const nameOf = new Map(ownTeams.map((team) => [team.id, team.name]))
+    const podium = computeStandings(engine)
+      .filter((row) => row.place !== null && row.place <= PODIUM_PLACES)
+      .map((row) => nameOf.get(row.teamId)!)
+
+    return { name: tournament.name, game: tournament.gameName, podium }
+  })
+}
+
+const readPolls = async (
+  db: MySql2Database | Transaction,
+): Promise<PartyRecap['polls']> => {
+  const rows = await db
+    .select({
+      pollId: pollTable.id,
+      question: pollTable.title,
+      label: pollItemsTable.name,
+      votes: count(pollVotesTable.id),
+    })
+    .from(pollTable)
+    .innerJoin(pollItemsTable, eq(pollItemsTable.pollId, pollTable.id))
+    .leftJoin(pollVotesTable, eq(pollVotesTable.itemId, pollItemsTable.id))
+    .groupBy(
+      pollTable.id,
+      pollTable.title,
+      pollItemsTable.id,
+      pollItemsTable.name,
+    )
+    .orderBy(
+      asc(pollTable.createdAt),
+      asc(pollTable.id),
+      asc(pollItemsTable.id),
+    )
+    .execute()
+
+  const polls = new Map<number, PartyRecap['polls'][number]>()
+  for (const { pollId, question, label, votes } of rows) {
+    const poll = polls.get(pollId) ?? { question, options: [] }
+    poll.options.push({ label, votes })
+    polls.set(pollId, poll)
+  }
+  return [...polls.values()]
+}
+
+const countUsers = async (
+  db: MySql2Database | Transaction,
+  where: SQL | undefined,
+) => {
+  const [row] = await db
+    .select({ total: count() })
+    .from(usersTable)
+    .where(where)
+    .execute()
+  return row.total
+}
+
+// One query per section, so the builder is cheap enough for a live preview. It takes a transaction as well, so the
+// archive builds the recap from exactly the data it then wipes.
+const buildRecap = async (
+  db: MySql2Database | Transaction,
+): Promise<PartyRecap> => {
+  const money = {
+    ...(await new OrdersRepository(db).report()),
+    balance: await new BalanceRepository(db).totals(),
+  }
+  const [{ total: doneOrders }] = await db
+    .select({ total: count() })
+    .from(ordersTable)
+    .where(eq(ordersTable.status, OrderStatus.DONE))
+    .execute()
+  // The report expands bundles into their items, so the top items are counted the same way as the item totals
+  const topItems = money.itemTotals
+    .filter((item) => item.done > 0)
+    .sort((a, b) => b.done - a.done || a.name.localeCompare(b.name))
+    .slice(0, TOP_ITEMS)
+    .map((item) => ({ name: item.name, amount: item.done }))
+
+  // Registered means an active user, the ones the attendee list shows: a user with the status registered still waits for
+  // the approval
+  const active = eq(usersTable.status, UserStatus.ACTIVE)
+
+  return {
+    version: PARTY_RECAP_VERSION,
+    topGames: await readTopGames(db),
+    tournaments: await readTournaments(db),
+    polls: await readPolls(db),
+    orders: { count: doneOrders, topItems },
+    money,
+    attendees: {
+      registered: await countUsers(db, active),
+      checkedIn: await countUsers(
+        db,
+        and(active, isNotNull(usersTable.checkedInAt)),
+      ),
+    },
+  }
+}
+
+export default buildRecap

@@ -1,0 +1,463 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { eq, sql } from 'drizzle-orm'
+import {
+  OrderLineKind,
+  OrderStatus,
+  BalanceTransactionKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  TournamentMatchStatus,
+  TournamentStatus,
+  TournamentTeamStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { PARTY_RECAP_VERSION } from '@repo/shared/src/api/general/parties/partyRecap.schema'
+import buildRecap from './buildRecap'
+import BalanceRepository from '~/src/db/repository/Balance'
+import OrdersRepository from '~/src/db/repository/Orders'
+import itemsTable from '~/src/db/schema/orders/items'
+import ordersTable from '~/src/db/schema/orders/orders'
+import pollVotesTable from '~/src/db/schema/poll/pollVotes'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
+import GamesTestRepository from '~/tests/db/repositories/GamesTest'
+import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import PollTestRepository from '~/tests/db/repositories/PollTest'
+import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
+import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
+import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
+import createIsolatedDatabase, {
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+
+const NOW = new Date('2026-05-01T12:00:00.000Z')
+
+// A database of its own: the recap counts whole tables, which the specs on the shared one would disturb
+describe('buildRecap', () => {
+  let isolated: IsolatedDatabase
+  let users: UsersTestRepository
+  let games: GamesTestRepository
+  let playing: PlayingTestRepository
+  let tournaments: TournamentTestRepository
+  let polls: PollTestRepository
+  let catalog: OrderCatalogTestRepository
+  let orders: OrdersTestRepository
+  let balances: BalanceTestRepository
+  let permissionGroupId: number
+
+  const seedUser = async (
+    overwrite?: Parameters<UsersTestRepository['seedEntry']>[0],
+  ) => await users.seedEntry({ permissionGroupId, ...overwrite })
+
+  // Empties the tables the recap reads, so every test starts from an empty party
+  const wipe = async () => {
+    await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 0`)
+    for (const table of [
+      'playing',
+      'games',
+      'tournamentMatchTeams',
+      'tournamentMatches',
+      'tournamentTeamMembers',
+      'tournamentTeams',
+      'tournaments',
+      'balanceCards',
+      'pollVotes',
+      'pollItems',
+      'poll',
+      'balanceTransactions',
+      'orderItems',
+      'orders',
+      'itemGroupAssociations',
+      'itemGroups',
+      'items',
+      'paymentMethods',
+      'users',
+    ]) {
+      await isolated.db.execute(sql.raw(`DELETE FROM \`${table}\``))
+    }
+    await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 1`)
+  }
+
+  const seedOrder = async (
+    userId: number,
+    paymentMethodId: number,
+    lines: { itemId: number; quantity: number }[],
+    status: OrderStatus,
+    isPaid = true,
+  ) => {
+    const { id } = await orders.place(
+      userId,
+      {
+        paymentMethodId,
+        note: '',
+        lines: lines.map((line) => ({
+          kind: OrderLineKind.ITEM,
+          id: line.itemId,
+          quantity: line.quantity,
+        })),
+      },
+      NOW,
+    )
+    await isolated.db
+      .update(ordersTable)
+      .set({ status, isPaid })
+      .where(eq(ordersTable.id, id))
+      .execute()
+    return id
+  }
+
+  // A finished single elimination of four teams: final 1 vs 2 and the two semi finals, which the losers leave on place 3
+  const seedFinishedCup = async (
+    name: string,
+    teamNames: [string, string, string, string],
+    status = TournamentStatus.DONE,
+    gameName: string | null = null,
+  ) => {
+    const tournament = await tournaments.seedEntry({
+      name,
+      status,
+      gameName,
+      teamSize: 1,
+    })
+    const [first, second, third, fourth] = await Promise.all(
+      teamNames.map((teamName, index) =>
+        tournaments.seedTeam(
+          tournament.id,
+          {
+            name: teamName,
+            seed: index + 1,
+            status: TournamentTeamStatus.PLAYING,
+          },
+          [{ guestName: `guest of ${teamName}` }],
+        ),
+      ),
+    )
+    const final = await tournaments.seedMatch(
+      tournament.id,
+      {
+        round: 2,
+        status: TournamentMatchStatus.DONE,
+        placeFrom: 1,
+      },
+      [
+        { teamId: first.id, rank: 1 },
+        { teamId: second.id, rank: 2 },
+      ],
+    )
+    await tournaments.seedMatch(
+      tournament.id,
+      {
+        round: 1,
+        position: 0,
+        status: TournamentMatchStatus.DONE,
+        nextMatchId: final.id,
+        nextSlot: 0,
+        placeFrom: 3,
+      },
+      [
+        { teamId: first.id, rank: 1 },
+        { teamId: third.id, rank: 2 },
+      ],
+    )
+    await tournaments.seedMatch(
+      tournament.id,
+      {
+        round: 1,
+        position: 1,
+        status: TournamentMatchStatus.DONE,
+        nextMatchId: final.id,
+        nextSlot: 1,
+        placeFrom: 3,
+      },
+      [
+        { teamId: second.id, rank: 1 },
+        { teamId: fourth.id, rank: 2 },
+      ],
+    )
+    return tournament
+  }
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    const { db } = isolated
+    users = new UsersTestRepository(db)
+    games = new GamesTestRepository(db)
+    playing = new PlayingTestRepository(db)
+    tournaments = new TournamentTestRepository(db)
+    polls = new PollTestRepository(db)
+    catalog = new OrderCatalogTestRepository(db)
+    orders = new OrdersTestRepository(db)
+    balances = new BalanceTestRepository(db)
+    permissionGroupId = (
+      await new PermissionGroupsTestRepository(db).seedEntry()
+    ).id
+  })
+
+  beforeEach(wipe)
+
+  afterAll(async () => {
+    await isolated.stop()
+  })
+
+  it('builds an empty recap', async () => {
+    expect(await buildRecap(isolated.db)).toEqual({
+      version: PARTY_RECAP_VERSION,
+      topGames: [],
+      tournaments: [],
+      polls: [],
+      orders: { count: 0, topItems: [] },
+      money: {
+        itemTotals: [],
+        revenue: [],
+        balance: { topUps: 0, payouts: 0, spent: 0, outstanding: 0 },
+      },
+      attendees: { registered: 0, checkedIn: 0 },
+    })
+  })
+
+  it('counts distinct ETI players per game', async () => {
+    await games.seedEntry({ name: 'Quake', etiId: 'quake' })
+    await games.seedEntry({ name: 'Doom', etiId: 'doom' })
+    await playing.seedEntry({ etiGameId: 'quake', player: 'anna' })
+    await playing.seedEntry({ etiGameId: 'quake', player: 'ben' })
+    // a second machine of the same player does not count twice
+    await playing.seedEntry({ etiGameId: 'quake', player: 'ben' })
+    await playing.seedEntry({ etiGameId: 'doom', player: 'anna' })
+    // a game ETI reported that nobody added is no game of the recap
+    await playing.seedEntry({ etiGameId: 'unknown', player: 'anna' })
+
+    expect((await buildRecap(isolated.db)).topGames).toEqual([
+      { name: 'Quake', players: 2 },
+      { name: 'Doom', players: 1 },
+    ])
+  })
+
+  it('keeps the ten most played games', async () => {
+    for (let index = 0; index < 12; index += 1) {
+      await games.seedEntry({ name: `Game ${index}`, etiId: `game${index}` })
+      for (let player = 0; player <= index; player += 1) {
+        await playing.seedEntry({
+          etiGameId: `game${index}`,
+          player: `player${player}`,
+        })
+      }
+    }
+
+    const { topGames } = await buildRecap(isolated.db)
+
+    expect(topGames).toHaveLength(10)
+    expect(topGames[0]).toEqual({ name: 'Game 11', players: 12 })
+    expect(topGames[9]).toEqual({ name: 'Game 2', players: 3 })
+  })
+
+  it('podium of finished tournaments only, in place order', async () => {
+    await games.seedEntry({ name: 'Quake', etiId: 'quake' })
+    await seedFinishedCup(
+      'Quake Cup',
+      ['Winners', 'Runners-up', 'Semi A', 'Semi B'],
+      TournamentStatus.DONE,
+      'Quake',
+    )
+    await seedFinishedCup(
+      'Still running',
+      ['W2', 'R2', 'S2a', 'S2b'],
+      TournamentStatus.RUNNING,
+    )
+
+    const { tournaments: recapTournaments } = await buildRecap(isolated.db)
+
+    expect(recapTournaments).toEqual([
+      {
+        name: 'Quake Cup',
+        game: 'Quake',
+        // the two losers of the semi finals share the third place
+        podium: ['Winners', 'Runners-up', 'Semi A', 'Semi B'],
+      },
+    ])
+  })
+
+  it('keeps team names of guests', async () => {
+    await seedFinishedCup('Guest Cup', [
+      'Guests United',
+      'Other',
+      'Third',
+      'Fourth',
+    ])
+    expect((await buildRecap(isolated.db)).tournaments[0].podium[0]).toBe(
+      'Guests United',
+    )
+  })
+
+  it('counts poll votes per option', async () => {
+    const poll = await polls.seedEntry({ title: 'Best snack?' }, [
+      'Pizza',
+      'Chips',
+      'Nothing',
+    ])
+    const [pizza, chips] = poll.items
+    const voters = await Promise.all([seedUser(), seedUser(), seedUser()])
+    await isolated.db
+      .insert(pollVotesTable)
+      .values([
+        { pollId: poll.id, itemId: pizza.id, userId: voters[0].id },
+        { pollId: poll.id, itemId: pizza.id, userId: voters[1].id },
+        { pollId: poll.id, itemId: chips.id, userId: voters[2].id },
+      ])
+      .execute()
+
+    expect((await buildRecap(isolated.db)).polls).toEqual([
+      {
+        question: 'Best snack?',
+        options: [
+          { label: 'Pizza', votes: 2 },
+          { label: 'Chips', votes: 1 },
+          { label: 'Nothing', votes: 0 },
+        ],
+      },
+    ])
+  })
+
+  it('counts done orders only and the top items', async () => {
+    const user = await seedUser()
+    const method = await catalog.seedPaymentMethod({ name: 'Cash' })
+    const cola = await catalog.seedItem({ name: 'Cola' })
+    const chips = await catalog.seedItem({ name: 'Chips' })
+    const names = [] as string[]
+    for (let index = 0; index < 6; index += 1) {
+      const name = `Extra ${index}`
+      names.push(name)
+      const itemId = await catalog.seedItem({ name })
+      await seedOrder(
+        user.id,
+        method,
+        [{ itemId, quantity: 1 }],
+        OrderStatus.DONE,
+      )
+    }
+    await seedOrder(
+      user.id,
+      method,
+      [{ itemId: cola, quantity: 3 }],
+      OrderStatus.DONE,
+    )
+    await seedOrder(
+      user.id,
+      method,
+      [{ itemId: cola, quantity: 2 }],
+      OrderStatus.DONE,
+    )
+    await seedOrder(
+      user.id,
+      method,
+      [{ itemId: chips, quantity: 4 }],
+      OrderStatus.DONE,
+    )
+    // none of these is done
+    await seedOrder(
+      user.id,
+      method,
+      [{ itemId: chips, quantity: 9 }],
+      OrderStatus.ORDERED,
+    )
+    await seedOrder(
+      user.id,
+      method,
+      [{ itemId: chips, quantity: 9 }],
+      OrderStatus.CANCELED,
+    )
+
+    const recap = await buildRecap(isolated.db)
+
+    expect(recap.orders.count).toBe(9)
+    expect(recap.orders.topItems).toEqual([
+      { name: 'Cola', amount: 5 },
+      { name: 'Chips', amount: 4 },
+      { name: 'Extra 0', amount: 1 },
+      { name: 'Extra 1', amount: 1 },
+      { name: 'Extra 2', amount: 1 },
+    ])
+  })
+
+  it('stores the orders report as money', async () => {
+    const user = await seedUser()
+    const cash = await catalog.seedPaymentMethod({ name: 'Cash' })
+    const item = await catalog.seedItem({ name: 'Cola', price: 250 })
+    await seedOrder(
+      user.id,
+      cash,
+      [{ itemId: item, quantity: 2 }],
+      OrderStatus.DONE,
+      false,
+    )
+    await seedOrder(
+      user.id,
+      cash,
+      [{ itemId: item, quantity: 1 }],
+      OrderStatus.DONE,
+    )
+    await balances.seedTransaction(user.id, 2000, BalanceTransactionKind.TOP_UP)
+    await balances.seedTransaction(user.id, -500, BalanceTransactionKind.PAYOUT)
+
+    const { money } = await buildRecap(isolated.db)
+
+    expect(money).toEqual({
+      ...(await new OrdersRepository(isolated.db).report()),
+      balance: await new BalanceRepository(isolated.db).totals(),
+    })
+    expect(money?.revenue).toEqual([
+      {
+        paymentMethodId: cash,
+        name: 'Cash',
+        orders: 2,
+        total: 750,
+        unpaidTotal: 500,
+      },
+    ])
+    expect(money?.balance.topUps).toBe(2000)
+  })
+
+  it('keeps the price at order time', async () => {
+    const user = await seedUser()
+    const method = await catalog.seedPaymentMethod({ name: 'Cash' })
+    const item = await catalog.seedItem({ name: 'Cola', price: 250 })
+    await seedOrder(
+      user.id,
+      method,
+      [{ itemId: item, quantity: 2 }],
+      OrderStatus.DONE,
+    )
+
+    await isolated.db
+      .update(itemsTable)
+      .set({ price: 999 })
+      .where(eq(itemsTable.id, item))
+      .execute()
+
+    expect((await buildRecap(isolated.db)).money?.revenue[0].total).toBe(500)
+  })
+
+  it('counts the active users and the ones that checked in', async () => {
+    await seedUser()
+    await seedUser({ checkedInAt: NOW })
+    await seedUser({ checkedInAt: NOW })
+    // not signed up yet, and not allowed in
+    await seedUser({ status: UserStatus.REGISTERED })
+    await seedUser({ status: UserStatus.BLOCKED, checkedInAt: NOW })
+
+    expect((await buildRecap(isolated.db)).attendees).toEqual({
+      registered: 3,
+      checkedIn: 2,
+    })
+  })
+
+  it('reads inside a transaction', async () => {
+    await seedUser()
+
+    const recap = await isolated.db.transaction(
+      async (transaction) => await buildRecap(transaction),
+    )
+
+    expect(recap.attendees.registered).toBe(1)
+  })
+})

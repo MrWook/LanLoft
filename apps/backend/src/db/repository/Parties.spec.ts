@@ -1,0 +1,107 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import PartiesTestRepository, {
+  emptyRecap,
+} from '~/tests/db/repositories/PartiesTest'
+import createIsolatedDatabase, {
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+
+describe('PartiesRepository', () => {
+  let isolated: IsolatedDatabase
+  let repository: PartiesTestRepository
+  let ids: number[] = []
+
+  const insert = async (name: string, start: string, end: string) => {
+    const id = await repository.insert({
+      name,
+      start: new Date(start),
+      end: new Date(end),
+      recap: emptyRecap(),
+    })
+    ids.push(id)
+    return id
+  }
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    repository = new PartiesTestRepository(isolated.db)
+  })
+
+  afterEach(async () => {
+    for (const id of ids) {
+      await repository.deleteEntry(id)
+    }
+    ids = []
+  })
+
+  afterAll(async () => {
+    await isolated.stop()
+  })
+
+  it('lists newest first', async () => {
+    const old = await insert(
+      'Old',
+      '2024-05-01T10:00:00Z',
+      '2024-05-03T10:00:00Z',
+    )
+    const recent = await insert(
+      'Recent',
+      '2025-05-01T10:00:00Z',
+      '2025-05-03T10:00:00Z',
+    )
+
+    expect(await repository.findAll()).toEqual([
+      {
+        id: recent,
+        name: 'Recent',
+        start: new Date('2025-05-01T10:00:00Z'),
+        end: new Date('2025-05-03T10:00:00Z'),
+      },
+      {
+        id: old,
+        name: 'Old',
+        start: new Date('2024-05-01T10:00:00Z'),
+        end: new Date('2024-05-03T10:00:00Z'),
+      },
+    ])
+  })
+
+  it('stores and reads the recap JSON', async () => {
+    const recap = {
+      ...emptyRecap(),
+      topGames: [{ name: randomUUID(), players: 4 }],
+      tournaments: [{ name: 'Cup', game: null, podium: ['A', 'B', 'C'] }],
+    }
+    const id = await repository.insert({
+      name: 'With recap',
+      start: new Date('2025-05-01T10:00:00Z'),
+      end: new Date('2025-05-03T10:00:00Z'),
+      recap,
+    })
+    ids.push(id)
+
+    const row = await repository.findById(id)
+
+    expect(row?.recap).toEqual(recap)
+    expect(row?.name).toBe('With recap')
+    expect(row?.createdAt).toBeInstanceOf(Date)
+  })
+
+  it('finds no party that does not exist', async () => {
+    expect(await repository.findById(999_999)).toBeNull()
+  })
+
+  it('finds when the latest party was stored', async () => {
+    expect(await repository.findLatestCreatedAt()).toBeNull()
+
+    const id = await insert(
+      'Party',
+      '2025-05-01T10:00:00Z',
+      '2025-05-03T10:00:00Z',
+    )
+    const row = await repository.findById(id)
+
+    expect(await repository.findLatestCreatedAt()).toEqual(row?.createdAt)
+  })
+})
