@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
 import { randomUUID } from 'node:crypto'
 
 describe('FeedbackRepository', () => {
@@ -48,22 +52,6 @@ describe('FeedbackRepository', () => {
     expect(entry?.feedback).toBe('new')
   })
 
-  it('should average per scale and skip the nulls', async () => {
-    await repository.clear()
-    await repository.seedEntry({ ratingFood: 5, ratingOverall: 4 })
-    await repository.seedEntry({ ratingFood: 2, ratingNetwork: 3 })
-    await repository.seedEntry({ feedback: null })
-
-    const summary = await repository.summary()
-
-    expect(summary).toEqual({
-      food: { average: 3.5, count: 2 },
-      network: { average: 3, count: 1 },
-      organisation: { average: null, count: 0 },
-      overall: { average: 4, count: 1 },
-    })
-  })
-
   it('should store a feedback with ratings only', async () => {
     const entry = await repository.create({
       ip: '1.1.1.1',
@@ -83,5 +71,35 @@ describe('FeedbackRepository', () => {
     expect(removed).toBe(true)
     const entry = await repository.findById(seeded.id)
     expect(entry).toBeNull()
+  })
+})
+
+// The summary reads every row, so its spec gets a database of its own: the repository specs share the first one and run in parallel
+describe('FeedbackRepository summary', () => {
+  let isolated: IsolatedDatabase
+  let summaryRepository: FeedbackTestRepository
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    summaryRepository = new FeedbackTestRepository(isolated.db)
+  }, ISOLATED_DATABASE_TIMEOUT)
+
+  afterAll(async () => {
+    await isolated.stop()
+  })
+
+  it('should average per scale and skip the nulls', async () => {
+    await summaryRepository.seedEntry({ ratingFood: 5, ratingOverall: 4 })
+    await summaryRepository.seedEntry({ ratingFood: 2, ratingNetwork: 3 })
+    await summaryRepository.seedEntry({ feedback: null })
+
+    const summary = await summaryRepository.summary()
+
+    expect(summary).toEqual({
+      food: { average: 3.5, count: 2 },
+      network: { average: 3, count: 1 },
+      organisation: { average: null, count: 0 },
+      overall: { average: 4, count: 1 },
+    })
   })
 })

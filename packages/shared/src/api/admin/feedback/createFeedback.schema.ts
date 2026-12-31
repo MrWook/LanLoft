@@ -22,10 +22,8 @@ const ratingTypebox = Type.Integer({
 })
 
 export const createFeedbackBodySchema = Type.Object({
-  // A text or at least one rating is needed, which the route checks: the text alone may be left out
-  feedback: Type.Optional(
-    Type.String({ minLength: 1, maxLength: FEEDBACK_MAX_LENGTH }),
-  ),
+  // A text or at least one rating is needed, which the route checks after trimming, so an empty and a blank text fail the same way
+  feedback: Type.Optional(Type.String({ maxLength: FEEDBACK_MAX_LENGTH })),
   // the scales an attendee left unrated are missing
   ratings: Type.Optional(
     Type.Object(

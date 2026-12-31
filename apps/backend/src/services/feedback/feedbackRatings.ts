@@ -1,4 +1,5 @@
 import type { CreateFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
+import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import type { FeedbackTable } from '../../db/schema/independent/feedback'
 
 type RatingColumns = Pick<
@@ -16,7 +17,9 @@ export const toRatings = (
 })
 
 // The payload shape of a stored feedback: the ratings of the four columns grouped, the dates as strings
-export const toFeedbackEntry = (row: FeedbackTable) => ({
+export const toFeedbackEntry = (
+  row: FeedbackTable,
+): ListFeedbackPayloadSchema['entries'][number] => ({
   id: row.id,
   ip: row.ip,
   username: row.username,

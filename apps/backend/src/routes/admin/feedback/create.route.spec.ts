@@ -140,7 +140,7 @@ describe('POST /admin/feedback/create', () => {
     ['a rating of 6', { ratings: { food: 6 }, username: '' }],
     ['a rating of 0', { ratings: { food: 0 }, username: '' }],
     ['a fractional rating', { ratings: { food: 3.5 }, username: '' }],
-    ['an unknown scale', { ratings: { music: 3 }, username: '' }],
+    ['only an unknown scale', { ratings: { music: 3 }, username: '' }],
     [
       'a feedback above its limit',
       { feedback: 'a'.repeat(5001), username: '' },
