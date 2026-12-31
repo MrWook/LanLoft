@@ -290,6 +290,82 @@ describe('ScheduledAnnouncementsRepository', () => {
     })
   })
 
+  describe('findPending with tables, areas and games', () => {
+    const seats = (labels: string[]) =>
+      labels.map((label, position) => ({
+        side: SeatingSide.TOP,
+        position,
+        label,
+      }))
+
+    it('should name a table without a label by its seats', async () => {
+      const plan = await seating.seedPlan()
+      const table = await seating.seedTable(plan.id, {
+        seats: seats(['C8', 'C1', 'C2']),
+      })
+      const labelled = await seating.seedTable(plan.id, {
+        label: 'Head',
+        seats: seats(['D1']),
+      })
+      const area = await seating.seedTable(plan.id, {
+        kind: SeatingElementKind.AREA,
+        label: '',
+        x: 0,
+        y: 0,
+        widthCm: 500,
+        depthCm: 500,
+      })
+      const game = await games.seedEntry({ name: randomUUID() })
+      const entry = await repository.create(
+        {
+          message: 'named',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: (await users.seedEntry({ permissionGroupId: groupId })).id,
+        },
+        [
+          { kind: SEATING_TABLE, id: table.elementId },
+          { kind: SEATING_TABLE, id: labelled.elementId },
+          { kind: SEATING_AREA, id: area.elementId },
+          { kind: GAME, id: game.id },
+        ],
+      )
+
+      const [pending] = own(await repository.findPending(), [entry.id])
+
+      expect(pending.targets).toHaveLength(4)
+      expect(pending.targets).toEqual(
+        expect.arrayContaining([
+          { kind: SEATING_TABLE, id: table.elementId, name: 'C1–C8' },
+          { kind: SEATING_TABLE, id: labelled.elementId, name: 'Head' },
+          // Both tables have their centre, (140, 290), inside the area.
+          { kind: SEATING_AREA, id: area.elementId, name: 'C1–D1' },
+          { kind: GAME, id: game.id, name: game.name },
+        ]),
+      )
+    })
+
+    it('should leave out a table that is gone from the names of a pending entry', async () => {
+      const plan = await seating.seedPlan()
+      const table = await seating.seedTable(plan.id)
+      const entry = await repository.create(
+        {
+          message: 'gone',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: (await users.seedEntry({ permissionGroupId: groupId })).id,
+        },
+        [{ kind: SEATING_TABLE, id: table.elementId }],
+      )
+      await seating.deletePlan(plan.id)
+
+      const [pending] = own(await repository.findPending(), [entry.id])
+
+      expect(pending.isTargeted).toBe(true)
+      expect(pending.targets).toEqual([])
+    })
+  })
+
   describe('findPending without any target left', () => {
     it('should tell an entry whose targets are all gone from one for everyone', async () => {
       const targeted = await repository.create(
@@ -736,6 +812,35 @@ describe('ScheduledAnnouncementsRepository', () => {
         { kind: SEATING_PLAN, id: 99999 },
       ])
     })
+
+    it('should count an element of another kind as missing', async () => {
+      const plan = await seating.seedPlan()
+      const table = await seating.seedTable(plan.id)
+      const area = await seating.seedTable(plan.id, {
+        kind: SeatingElementKind.AREA,
+      })
+      const wall = await seating.seedTable(plan.id, {
+        kind: SeatingElementKind.WALL,
+      })
+
+      const missing = await repository.findMissingTargets([
+        { kind: SEATING_TABLE, id: table.elementId },
+        { kind: SEATING_AREA, id: area.elementId },
+        { kind: SEATING_TABLE, id: area.elementId },
+        { kind: SEATING_AREA, id: table.elementId },
+        { kind: SEATING_TABLE, id: wall.elementId },
+        { kind: SEATING_AREA, id: wall.elementId },
+        { kind: GAME, id: 99999 },
+      ])
+
+      expect(missing).toEqual([
+        { kind: SEATING_TABLE, id: area.elementId },
+        { kind: SEATING_AREA, id: table.elementId },
+        { kind: SEATING_TABLE, id: wall.elementId },
+        { kind: SEATING_AREA, id: wall.elementId },
+        { kind: GAME, id: 99999 },
+      ])
+    })
   })
 
   describe('findTargetOptions', () => {
@@ -758,5 +863,39 @@ describe('ScheduledAnnouncementsRepository', () => {
         name: expect.any(String) as string,
       })
     })
+  })
+
+  it('should list the tables and areas of the active plan and the games with an ETI id', async () => {
+    const active = await seating.seedPlan({ isActive: true })
+    const inactive = await seating.seedPlan({ isActive: false })
+    const table = await seating.seedTable(active.id, {
+      seats: [{ side: SeatingSide.TOP, position: 0, label: 'Z1' }],
+    })
+    const area = await seating.seedTable(active.id, {
+      kind: SeatingElementKind.AREA,
+      label: 'Stage',
+    })
+    const otherTable = await seating.seedTable(inactive.id)
+    const game = await games.seedEntry({ name: 'Zzz game' })
+    const withoutEtiId = await games.seedEntry({ etiId: null })
+
+    const options = await repository.findTargetOptions()
+
+    expect(options.seatingTables).toContainEqual({
+      id: table.elementId,
+      name: 'Z1',
+    })
+    expect(options.seatingAreas).toContainEqual({
+      id: area.elementId,
+      name: 'Stage',
+    })
+    expect(options.seatingTables.map(({ id }) => id)).not.toContain(
+      otherTable.elementId,
+    )
+    expect(options.seatingTables.map(({ id }) => id)).not.toContain(
+      area.elementId,
+    )
+    expect(options.games).toContainEqual({ id: game.id, name: game.name })
+    expect(options.games.map(({ id }) => id)).not.toContain(withoutEtiId.id)
   })
 })

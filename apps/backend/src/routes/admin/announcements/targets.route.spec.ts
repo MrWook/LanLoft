@@ -19,6 +19,9 @@ describe('GET /admin/announcements/targets', () => {
       tournaments: [{ id: 1, name: 'CS2' }],
       permissionGroups: [{ id: 2, name: 'orga' }],
       seatingPlans: [{ id: 3, name: 'Hall' }],
+      seatingTables: [{ id: 4, name: 'C1–C8' }],
+      seatingAreas: [{ id: 5, name: 'Front' }],
+      games: [{ id: 6, name: 'Quake' }],
     }
     vi.spyOn(
       ScheduledAnnouncementsRepository.prototype,

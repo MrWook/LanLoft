@@ -10,6 +10,7 @@ import {
   isNull,
   lte,
   sql,
+  type SQL,
 } from 'drizzle-orm'
 import {
   AnnouncementTargetKind,
@@ -32,6 +33,7 @@ import gamesTable from '../schema/independent/games'
 import etiGameSessionsTable from '../schema/independent/etiGameSessions'
 import etiPlayersTable from '../schema/independent/etiPlayers'
 import etiPlayerLinksTable from '../schema/independent/etiPlayerLinks'
+import { elementTargetName } from '../../services/announcements/seatRangeName'
 import lockUnchangedScheduledAnnouncement, {
   settleScheduledAnnouncement,
   type ScheduledAnnouncementClaim,
@@ -84,6 +86,29 @@ const toDue = (entry: {
           sendAt: entry.sendAt,
         },
 })
+
+// One row per element and seat label (a seat-less element has one without label), as named options, by name.
+const nameElements = (
+  rows: readonly { id: number; label: string; seatLabel: string | null }[],
+) => {
+  const elements = new Map<number, { label: string; seatLabels: string[] }>()
+  for (const row of rows) {
+    const element = elements.get(row.id) ?? {
+      label: row.label,
+      seatLabels: [],
+    }
+    if (row.seatLabel !== null) {
+      element.seatLabels.push(row.seatLabel)
+    }
+    elements.set(row.id, element)
+  }
+  return [...elements.entries()]
+    .map(([id, { label, seatLabels }]) => ({
+      id,
+      name: elementTargetName({ id, label }, seatLabels),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
+}
 
 class ScheduledAnnouncementsRepository {
   constructor(protected db: MySql2Database) {
@@ -469,13 +494,31 @@ class ScheduledAnnouncementsRepository {
     return targets.filter((target) => !names.has(`${target.kind}:${target.id}`))
   }
 
-  // The tournaments, permission groups and seating plans an announcement can be aimed at, by name.
+  // The tournaments, permission groups, seating plans, the tables and areas of the active plan and the games with an ETI id
+  // an announcement can be aimed at, by name.
   async findTargetOptions(): Promise<{
     tournaments: { id: number; name: string }[]
     permissionGroups: { id: number; name: string }[]
     seatingPlans: { id: number; name: string }[]
+    seatingTables: { id: number; name: string }[]
+    seatingAreas: { id: number; name: string }[]
+    games: { id: number; name: string }[]
   }> {
-    const [tournaments, permissionGroups, seatingPlans] = await Promise.all([
+    const activePlanElements = inArray(
+      seatingElementsTable.planId,
+      this.db
+        .select({ id: seatingPlansTable.id })
+        .from(seatingPlansTable)
+        .where(eq(seatingPlansTable.isActive, true)),
+    )
+    const [
+      tournaments,
+      permissionGroups,
+      seatingPlans,
+      seatingTables,
+      seatingAreas,
+      games,
+    ] = await Promise.all([
       this.db
         .select({ id: tournamentsTable.id, name: tournamentsTable.name })
         .from(tournamentsTable)
@@ -494,8 +537,19 @@ class ScheduledAnnouncementsRepository {
         .from(seatingPlansTable)
         .orderBy(asc(seatingPlansTable.name), asc(seatingPlansTable.id))
         .execute(),
+      this.findTableNames(activePlanElements),
+      this.findAreaNames(activePlanElements),
+      // A game without an ETI id could never reach anybody.
+      this.findGameNames(isNotNull(gamesTable.etiId)),
     ])
-    return { tournaments, permissionGroups, seatingPlans }
+    return {
+      tournaments,
+      permissionGroups,
+      seatingPlans,
+      seatingTables,
+      seatingAreas,
+      games,
+    }
   }
 
   private async findTargets(ids: number[]) {
@@ -590,6 +644,27 @@ class ScheduledAnnouncementsRepository {
           .execute(),
       })
     }
+    const tableIds = idsOfKind(targets, AnnouncementTargetKind.SEATING_TABLE)
+    if (tableIds.length > 0) {
+      lookups.push({
+        kind: AnnouncementTargetKind.SEATING_TABLE,
+        rows: this.findTableNames(inArray(seatingElementsTable.id, tableIds)),
+      })
+    }
+    const areaIds = idsOfKind(targets, AnnouncementTargetKind.SEATING_AREA)
+    if (areaIds.length > 0) {
+      lookups.push({
+        kind: AnnouncementTargetKind.SEATING_AREA,
+        rows: this.findAreaNames(inArray(seatingElementsTable.id, areaIds)),
+      })
+    }
+    const gameIds = idsOfKind(targets, AnnouncementTargetKind.GAME)
+    if (gameIds.length > 0) {
+      lookups.push({
+        kind: AnnouncementTargetKind.GAME,
+        rows: this.findGameNames(inArray(gamesTable.id, gameIds)),
+      })
+    }
 
     // Awaited together, as the lookups are already running: one that fails while an earlier one is still pending
     // would otherwise be an unhandled rejection.
@@ -600,6 +675,77 @@ class ScheduledAnnouncementsRepository {
       }
     }
     return names
+  }
+
+  private async findGameNames(
+    condition: SQL | undefined,
+  ): Promise<{ id: number; name: string }[]> {
+    return await this.db
+      .select({ id: gamesTable.id, name: gamesTable.name })
+      .from(gamesTable)
+      .where(condition)
+      .orderBy(asc(gamesTable.name), asc(gamesTable.id))
+      .execute()
+  }
+
+  // The tables the condition (on `seatingElements`) picks, named by their label or their seats.
+  private async findTableNames(
+    condition: SQL | undefined,
+  ): Promise<{ id: number; name: string }[]> {
+    const rows = await this.db
+      .select({
+        id: seatingElementsTable.id,
+        label: seatingElementsTable.label,
+        seatLabel: seatingSeatsTable.label,
+      })
+      .from(seatingElementsTable)
+      .leftJoin(
+        seatingSeatsTable,
+        eq(seatingSeatsTable.elementId, seatingElementsTable.id),
+      )
+      .where(
+        and(eq(seatingElementsTable.kind, SeatingElementKind.TABLE), condition),
+      )
+      .execute()
+    return nameElements(rows)
+  }
+
+  // The areas the condition (on `seatingElements`) picks, named by their label or by the seats of the tables whose
+  // centre lies inside, the rule `resolveRecipients` reaches them by.
+  private async findAreaNames(
+    condition: SQL | undefined,
+  ): Promise<{ id: number; name: string }[]> {
+    const table = alias(seatingElementsTable, 'tableInArea')
+    const rows = await this.db
+      .select({
+        id: seatingElementsTable.id,
+        label: seatingElementsTable.label,
+        seatLabel: seatingSeatsTable.label,
+      })
+      .from(seatingElementsTable)
+      .leftJoin(
+        table,
+        and(
+          eq(table.planId, seatingElementsTable.planId),
+          eq(table.kind, SeatingElementKind.TABLE),
+          between(
+            sql`${table.x} * 2 + ${table.widthCm}`,
+            sql`${seatingElementsTable.x} * 2`,
+            sql`(${seatingElementsTable.x} + ${seatingElementsTable.widthCm}) * 2`,
+          ),
+          between(
+            sql`${table.y} * 2 + ${table.depthCm}`,
+            sql`${seatingElementsTable.y} * 2`,
+            sql`(${seatingElementsTable.y} + ${seatingElementsTable.depthCm}) * 2`,
+          ),
+        ),
+      )
+      .leftJoin(seatingSeatsTable, eq(seatingSeatsTable.elementId, table.id))
+      .where(
+        and(eq(seatingElementsTable.kind, SeatingElementKind.AREA), condition),
+      )
+      .execute()
+    return nameElements(rows)
   }
 }
 

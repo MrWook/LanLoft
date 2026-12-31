@@ -49,6 +49,9 @@ export const announcementTargetOptionsPayloadSchema = Type.Object({
   tournaments: Type.Array(namedEntry),
   permissionGroups: Type.Array(namedEntry),
   seatingPlans: Type.Array(namedEntry),
+  seatingTables: Type.Array(namedEntry),
+  seatingAreas: Type.Array(namedEntry),
+  games: Type.Array(namedEntry),
 })
 export type AnnouncementTargetOptionsPayloadSchema = Static<
   typeof announcementTargetOptionsPayloadSchema
