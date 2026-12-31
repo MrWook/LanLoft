@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
@@ -7,6 +7,7 @@ import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSea
 import type { GameSearchAction } from '~/utils/gameSearchActions'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
+import useUser from '~/composables/useUser'
 import GameSearchCard from './GameSearchCard.vue'
 
 const search: GameSearchEntry = {
@@ -21,8 +22,8 @@ const search: GameSearchEntry = {
   createdAt: '2019-11-22T12:40:00.000Z',
   statusChangedAt: '2019-11-22T12:40:00.000Z',
   players: [
-    { id: 1, username: 'anna' },
-    { id: 2, username: 'ben' },
+    { id: 1, displayName: 'anna' },
+    { id: 2, displayName: 'ben' },
   ],
 }
 
@@ -43,6 +44,10 @@ const renderCard = (
 }
 
 describe('GameSearchCard', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('should show the game and the note', () => {
     renderCard()
 
@@ -81,9 +86,9 @@ describe('GameSearchCard', () => {
   it('should list the players in the order they joined and mark the creator', () => {
     renderCard({
       players: [
-        { id: 1, username: 'anna' },
-        { id: 7, username: 'carl' },
-        { id: 2, username: 'ben' },
+        { id: 1, displayName: 'anna' },
+        { id: 7, displayName: 'carl' },
+        { id: 2, displayName: 'ben' },
       ],
       maxPlayers: 4,
     })
@@ -101,6 +106,8 @@ describe('GameSearchCard', () => {
   })
 
   it('should show when the search was posted', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2019-11-22T20:00:00.000Z'))
     renderCard()
 
     expect(screen.getByTestId('game-search-since')).toHaveTextContent(
@@ -109,6 +116,8 @@ describe('GameSearchCard', () => {
   })
 
   it('should show the time in the time zone of the LAN party', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2019-11-22T20:00:00.000Z'))
     useSettings().settings.value.config.timeZone = 'America/New_York'
 
     renderCard()
@@ -116,6 +125,46 @@ describe('GameSearchCard', () => {
     expect(screen.getByTestId('game-search-since')).toHaveTextContent(
       'pages.gameSearch.since {"time":"07:40"}',
     )
+  })
+
+  // a search left open since yesterday must not look like one of tonight
+  it('should name the day of a search posted before today', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2019-11-23T10:00:00.000Z'))
+
+    renderCard()
+
+    expect(screen.getByTestId('game-search-since')).toHaveTextContent(
+      'pages.gameSearch.since {"time":"weekDayShort 2019-11-22T12:40:00.000Z 13:40"}',
+    )
+  })
+
+  describe('the own search', () => {
+    it('should mark the card and the name of a viewer who plays in it', () => {
+      useUser().user.value.userId = 2
+
+      renderCard()
+
+      expect(screen.getByTestId('game-search-card')).toHaveClass(
+        'game-search-card--own',
+      )
+      const you = screen.getByTestId('game-search-you')
+      expect(you).toHaveTextContent('pages.gameSearch.you')
+      expect(screen.getAllByTestId('game-search-player')[1]).toContainElement(
+        you,
+      )
+    })
+
+    it('should not mark the search of others', () => {
+      useUser().user.value.userId = 9
+
+      renderCard()
+
+      expect(screen.getByTestId('game-search-card')).not.toHaveClass(
+        'game-search-card--own',
+      )
+      expect(screen.queryByTestId('game-search-you')).not.toBeInTheDocument()
+    })
   })
 
   describe('full', () => {

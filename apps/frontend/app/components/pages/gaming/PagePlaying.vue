@@ -22,6 +22,18 @@
         />
       </VCol>
 
+      <!-- the claim hides in the chip's menu, so a user who may claim and has no player yet is told where it is -->
+      <VCol v-if="isClaimHintShown" cols="12">
+        <VAlert
+          type="info"
+          variant="tonal"
+          density="compact"
+          data-testid="playing-claim-hint"
+        >
+          {{ $t('pages.gaming.playing.claimHint') }}
+        </VAlert>
+      </VCol>
+
       <VCol v-if="playingFiltered.length > 0" cols="12">
         <LayoutWidgetGrid>
           <LayoutWidget
@@ -29,10 +41,19 @@
             :key="game.etiGameId"
             :title="game?.gameName"
           >
+            <!-- a stop, not a trash can: only the sessions end, the game stays and a running launcher reports it again -->
             <template #widget-header-action>
-              <ButtonDelete
+              <VBtn
                 v-if="$playing.isAllowedToDelete.value"
-                :label="game.gameName"
+                :icon="mdiStopCircleOutline"
+                :aria-label="
+                  $t('pages.gaming.playing.endSessionsOf', {
+                    game: shortName(game.gameName),
+                  })
+                "
+                data-testid="playing-end-sessions"
+                density="compact"
+                variant="plain"
                 @click.stop="onDelete(game)"
               />
             </template>
@@ -65,24 +86,48 @@
                         <!-- the chip would hide itself on its close button; Vuetify keeps a model-value only with an
                              update listener, so only the list removes it and a canceled confirmation or a failed
                              request leaves the player listed -->
+                        <!-- the viewer's own player is filled, so they find themselves among the others -->
                         <VChip
                           v-for="player in game.players"
                           :key="player.id"
                           :model-value="true"
                           size="small"
-                          variant="outlined"
+                          :variant="isOwn(player) ? 'flat' : 'outlined'"
                           color="primary"
                           class="ma-1"
+                          :data-own="isOwn(player) || undefined"
+                          data-testid="playing-player"
                           :closable="$playing.isAllowedToDeleteMachine.value"
+                          :close-icon="mdiStopCircleOutline"
                           :close-label="
-                            $t('pages.gaming.playing.removeMachine', {
+                            $t('pages.gaming.playing.endSessionOf', {
                               name: player.name,
                             })
                           "
                           @update:model-value="() => {}"
                           @click:close="onDeleteMachine(player)"
                         >
-                          {{ player.name }}
+                          <span>{{ player.name }}</span>
+                          <!-- the start, so an entry a crashed PC left hours ago doesn't look current -->
+                          <time
+                            :datetime="player.startedAt"
+                            class="playing-since"
+                            data-testid="playing-since"
+                          >
+                            {{
+                              $t('pages.gaming.playing.since', {
+                                time: startedAt(player),
+                              })
+                            }}
+                          </time>
+                          <!-- a chip with a menu shows that it opens one, a plain tag doesn't say so -->
+                          <VIcon
+                            v-if="hasPlayerMenu(player)"
+                            :icon="mdiMenuDown"
+                            end
+                            size="small"
+                            data-testid="playing-player-menu-icon"
+                          />
                           <!-- the chip opens its menu only when the viewer can act on that machine, so a user without
                                a permission, or one looking at a machine someone else claimed, sees a plain chip -->
                           <VMenu
@@ -154,6 +199,9 @@
           </LayoutWidget>
         </LayoutWidgetGrid>
       </VCol>
+      <VCol v-else-if="isLoadFailed" cols="12">
+        <LoadFailed :on-retry="refresh" />
+      </VCol>
       <VCol v-else cols="12">
         <LayoutWidget :enable-header="false">
           <template #widget-content>
@@ -177,18 +225,34 @@
       </VCol>
     </VRow>
 
+    <!-- ending a session deletes nothing and a running launcher brings it back, so the dialogs neither speak of
+         deleting nor warn that it can't be undone -->
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
-      :item-name="confirmDialogData?.gameName"
+      :title="$t('pages.gaming.playing.endSessions')"
+      :text="endSessionsText"
+      :confirm-text="$t('pages.gaming.playing.endSessions')"
+      confirm-color="warning"
       @confirm="onConfirmRemove"
-    />
+    >
+      <p class="text-medium-emphasis mt-2">
+        {{ $t('pages.gaming.playing.endHint') }}
+      </p>
+    </DialogConfirm>
     <DialogConfirm
       v-model="isMachineConfirmDialogOpen"
       :data="machineConfirmDialogData"
-      :item-name="machineConfirmDialogData?.name"
+      :title="$t('pages.gaming.playing.endSession')"
+      :text="endSessionText"
+      :confirm-text="$t('pages.gaming.playing.endSession')"
+      confirm-color="warning"
       @confirm="onConfirmRemoveMachine"
-    />
+    >
+      <p class="text-medium-emphasis mt-2">
+        {{ $t('pages.gaming.playing.endHint') }}
+      </p>
+    </DialogConfirm>
   </div>
 </template>
 
@@ -200,6 +264,8 @@ import {
   mdiGamepadVariantOutline,
   mdiLinkOff,
   mdiMagnify,
+  mdiMenuDown,
+  mdiStopCircleOutline,
 } from '@mdi/js'
 import type {
   GamesListPayloadSchema,
@@ -209,13 +275,18 @@ import type {
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
-import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import getGameImage from '~/utils/getGameImage'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import useTimeZone from '~/composables/useTimeZone'
+import formatDayTime from '~/utils/formatDayTime'
+import pollInterval from '~/utils/pollInterval'
+import shortName from '~/utils/shortName'
 import useUser from '~/composables/useUser'
 import type { LinkCandidatesPayloadSchema } from '@repo/shared/src/api/gaming/playing/playerLink.schema'
 
@@ -237,7 +308,23 @@ const { data, refresh } = await useAsyncData('playing-list', async () => {
 })
 // a failed reload keeps the games shown, and a remove takes its entry out of them
 const playing = useLastLoaded(data, [] as GamesListPayloadSchema)
+// a first load that failed is no empty party
+const isLoadFailed = useLoadFailed(data)
 useLiveUpdates(LiveUpdateTopic.PLAYING, refresh)
+
+// A start of another day gets its weekday, and the clock moves it there after midnight without a reload
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
+const { inTimeZone } = useTimeZone()
+const $i18n = useI18n()
+const startedAt = (player: GamesListPlayer) =>
+  formatDayTime({
+    date: player.startedAt,
+    now: now.value,
+    inTimeZone: inTimeZone.value,
+    weekday: (date) => $i18n.d(date, 'weekDayShort'),
+  })
 
 // matches the game or one of its players, as someone looks either for a game to join or for a friend
 const filter = ref<string | null>('')
@@ -264,6 +351,17 @@ const getCover = (etiGameId: string): string => {
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<GamesListPayloadEntry>()
+const endSessionsText = computed(() => {
+  const game = confirmDialogData.value
+  if (!game) {
+    return ''
+  }
+  return $i18n.t(
+    'pages.gaming.playing.endSessionsText',
+    { game: shortName(game.gameName), n: game.playerAmount },
+    game.playerAmount,
+  )
+})
 const onConfirmRemove = async (entry: GamesListPayloadEntry) => {
   const success = await $playing.apiDelete(entry.etiGameId)
   if (success) {
@@ -273,13 +371,22 @@ const onConfirmRemove = async (entry: GamesListPayloadEntry) => {
   }
 }
 
-// A machine that was switched off without its client noticing. An ETI machine is listed again with its next report, a
-// lan-server player only with a newer session on the lan-server.
+// The session of a player whose PC was switched off without its launcher noticing. An ETI player is listed again with
+// its next report, a lan-server player only with a newer session on the lan-server.
 const {
   isConfirmDialogOpen: isMachineConfirmDialogOpen,
   confirmDialogData: machineConfirmDialogData,
   onDelete: onDeleteMachine,
 } = useConfirmationDialog<GamesListPlayer>()
+const endSessionText = computed(() => {
+  const player = machineConfirmDialogData.value
+  if (!player) {
+    return ''
+  }
+  return $i18n.t('pages.gaming.playing.endSessionText', {
+    name: shortName(player.name),
+  })
+})
 const onConfirmRemoveMachine = async (player: GamesListPlayer) => {
   const success = await $playing.apiDeleteMachine(player.id)
   if (success) {
@@ -320,6 +427,17 @@ const hasPlayerMenu = (player: GamesListPlayer) => {
     canClaim(player) || canUnclaim(player) || $playing.isAllowedToEditLink.value
   )
 }
+const isOwn = (player: GamesListPlayer) => {
+  return player.userId !== null && player.userId === user.value.userId
+}
+// Not in the preview of the home page, and gone once the user has a player of their own
+const isClaimHintShown = computed(() => {
+  if (props.maxEntries) {
+    return false
+  }
+  const players = playing.value.flatMap((game) => game.players)
+  return !players.some(isOwn) && players.some(canClaim)
+})
 
 // one menu is open at a time, and a write closes it
 const openMenuPlayerId = ref<number | null>(null)
@@ -354,6 +472,11 @@ const onSetLink = async (player: GamesListPlayer, userId: number | null) => {
 </script>
 
 <style scoped>
+.playing-since {
+  margin-inline-start: 6px;
+  opacity: 0.7;
+}
+
 .player-chips-container {
   max-height: 150px;
   overflow-y: auto;

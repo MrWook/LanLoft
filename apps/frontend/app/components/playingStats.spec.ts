@@ -13,6 +13,9 @@ import PlayingStats from './playingStats.vue'
 
 vi.mock('~/composables/pages/gaming/usePlaying', () => ({ default: vi.fn() }))
 
+// the start of the sessions, which the stats don't read
+const startedAt = '2026-12-15T18:30:00.000Z'
+
 const playing: GamesListPayloadSchema = [
   {
     gameName: 'Counter-Strike 2',
@@ -20,9 +23,9 @@ const playing: GamesListPayloadSchema = [
     etiGameId: 'cs2',
     playerAmount: 3,
     players: [
-      { name: 'Alice', id: 1, userId: null, isLinked: false },
-      { name: 'Bob', id: 2, userId: null, isLinked: false },
-      { name: 'Carol', id: 3, userId: null, isLinked: false },
+      { name: 'Alice', id: 1, userId: null, isLinked: false, startedAt },
+      { name: 'Bob', id: 2, userId: null, isLinked: false, startedAt },
+      { name: 'Carol', id: 3, userId: null, isLinked: false, startedAt },
     ],
   },
   {
@@ -30,7 +33,9 @@ const playing: GamesListPayloadSchema = [
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: [{ name: 'Dave', id: 4, userId: null, isLinked: false }],
+    players: [
+      { name: 'Dave', id: 4, userId: null, isLinked: false, startedAt },
+    ],
   },
 ]
 
@@ -230,15 +235,17 @@ describe('playingStats', () => {
       {
         ...playing[0],
         playerAmount: 1,
-        players: [{ name: 'Alice', id: 1, userId: null, isLinked: false }],
+        players: [
+          { name: 'Alice', id: 1, userId: null, isLinked: false, startedAt },
+        ],
       },
       {
         ...playing[1],
         playerAmount: 3,
         players: [
-          { name: 'Bob', id: 2, userId: null, isLinked: false },
-          { name: 'Carol', id: 3, userId: null, isLinked: false },
-          { name: 'Dave', id: 4, userId: null, isLinked: false },
+          { name: 'Bob', id: 2, userId: null, isLinked: false, startedAt },
+          { name: 'Carol', id: 3, userId: null, isLinked: false, startedAt },
+          { name: 'Dave', id: 4, userId: null, isLinked: false, startedAt },
         ],
       },
     ])
@@ -264,15 +271,17 @@ describe('playingStats', () => {
       {
         ...playing[0],
         playerAmount: 1,
-        players: [{ name: 'Alice', id: 1, userId: null, isLinked: false }],
+        players: [
+          { name: 'Alice', id: 1, userId: null, isLinked: false, startedAt },
+        ],
       },
       {
         ...playing[1],
         playerAmount: 3,
         players: [
-          { name: 'Bob', id: 2, userId: null, isLinked: false },
-          { name: 'Carol', id: 3, userId: null, isLinked: false },
-          { name: 'Dave', id: 4, userId: null, isLinked: false },
+          { name: 'Bob', id: 2, userId: null, isLinked: false, startedAt },
+          { name: 'Carol', id: 3, userId: null, isLinked: false, startedAt },
+          { name: 'Dave', id: 4, userId: null, isLinked: false, startedAt },
         ],
       },
     ])

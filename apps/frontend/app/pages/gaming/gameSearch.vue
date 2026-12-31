@@ -14,6 +14,14 @@
             <VIcon :icon="mdiPlus" />
             <span>{{ $t('pages.gameSearch.post') }}</span>
           </VBtn>
+          <!-- says why the button is gone, a creator would look for it in vain -->
+          <span
+            v-else-if="$gameSearch.isAllowedToCreate.value"
+            class="text-body-2 text-medium-emphasis"
+            data-testid="game-search-own-hint"
+          >
+            {{ $t('pages.gameSearch.ownSearchHint') }}
+          </span>
         </template>
       </LayoutWidgetPageHeader>
     </VCol>

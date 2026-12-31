@@ -35,6 +35,7 @@ import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useUser from '~/composables/useUser'
+import shortName from '~/utils/shortName'
 import gameSearchActions, {
   type GameSearchAction,
 } from '~/utils/gameSearchActions'
@@ -84,7 +85,7 @@ const serversOf = (search: GameSearchEntry) =>
       (server) =>
         server.gameName === search.gameName && server.info.online === true,
     )
-    .map((server) => `${server.ip}:${server.port}`)
+    .map((server) => server.info.socketAddress)
 
 // A second click while a call is on its way would send the same change again, which the backend refuses with an error
 // after the success of the first. The card shows which of its buttons is on its way.
@@ -124,9 +125,20 @@ const confirmLabel = computed(() => {
   const action = confirmDialogData.value?.action
   return action && $i18n.t(`pages.gameSearch.actions.${action}`)
 })
+// The question names the game and who posted it, so an organizer deleting among many cards sees which one goes
 const confirmText = computed(() => {
-  const action = confirmDialogData.value?.action
-  return action && $i18n.t(confirmTexts[action])
+  const confirmation = confirmDialogData.value
+  if (!confirmation) {
+    return undefined
+  }
+  const { search, action } = confirmation
+  const creator = search.players.find(
+    (player) => player.id === search.creatorUserId,
+  )
+  return $i18n.t(confirmTexts[action], {
+    game: shortName(search.gameName),
+    creator: creator?.displayName ?? '',
+  })
 })
 
 const isConfirmed = (action: GameSearchAction): action is ConfirmedAction =>

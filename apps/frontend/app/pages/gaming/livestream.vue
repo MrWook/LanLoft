@@ -20,6 +20,17 @@
             <div class="text-h6 text-grey-lighten-1">
               {{ $t('pages.livestream.noLivestream') }}
             </div>
+            <!-- the stream's address is a setting, so the one who can set it gets the way there -->
+            <VBtn
+              v-if="isAllowedToEditSettings"
+              to="/admin/settings?tab=general"
+              :prepend-icon="mdiCog"
+              variant="tonal"
+              class="mt-4"
+              data-testid="livestream-settings-link"
+            >
+              {{ $t('pages.livestream.setUp') }}
+            </VBtn>
           </div>
         </template>
       </LayoutWidget>
@@ -28,8 +39,9 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiVideoOff } from '@mdi/js'
+import { mdiCog, mdiVideoOff } from '@mdi/js'
 import LivestreamPlayer from '~/components/pages/gaming/livestream/LivestreamPlayer.vue'
+import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
 
 const $i18n = useI18n()
@@ -39,4 +51,8 @@ useHead({
 
 // the stream is a setting of /admin/settings
 const { settings } = useSettings()
+const { checkPermissionByRouteName } = usePermissions()
+const isAllowedToEditSettings = computed(() =>
+  checkPermissionByRouteName('settingsEdit'),
+)
 </script>

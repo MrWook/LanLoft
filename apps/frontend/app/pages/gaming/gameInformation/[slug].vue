@@ -7,31 +7,54 @@
         </template>
       </LayoutWidgetPageHeader>
     </VCol>
-    <VCol cols="12" :lg="viewSize">
-      <LayoutWidget :enable-header="false" variant="text">
-        <template #widget-content>
-          <!-- the name is the title of the page, the "# name" new entries start with is not repeated below it -->
-          <MarkdownView v-model="content" :title="data?.name" />
-        </template>
-      </LayoutWidget>
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="retryLoad" />
     </VCol>
-    <VCol
-      v-if="$gameInformation.isAllowedToUpdate.value"
-      cols="12"
-      :lg="viewSize"
-      data-testid="template-markdown-update"
-    >
-      <LayoutWidgetForm
-        :title="$t(`pages.markdown.update`)"
-        :btn-secondary-show="false"
-        :enable-content-actions="true"
-        :is-loading="isSaving"
-        @primary="onSave"
+    <template v-else>
+      <!-- on a phone the editor comes first, so an editor does not scroll past the whole preview to reach it -->
+      <VCol cols="12" :lg="viewSize" class="order-2 order-lg-0">
+        <LayoutWidget :enable-header="false" variant="text">
+          <template #widget-content>
+            <!-- the name is the title of the page, the "# name" new entries start with is not repeated below it -->
+            <MarkdownView
+              v-if="hasGuideText"
+              v-model="content"
+              :title="data?.name"
+            />
+            <p
+              v-else
+              class="text-medium-emphasis"
+              data-testid="game-guide-empty"
+            >
+              {{ $t('pages.games.guide.empty') }}
+            </p>
+          </template>
+        </LayoutWidget>
+      </VCol>
+      <VCol
+        v-if="$gameInformation.isAllowedToUpdate.value"
+        cols="12"
+        :lg="viewSize"
+        class="order-1 order-lg-0"
+        data-testid="template-markdown-update"
       >
-        <!-- as tall as its content, so it does not scroll inside itself next to the long preview -->
-        <FormTextArea v-model="content" auto-grow />
-      </LayoutWidgetForm>
-    </VCol>
+        <LayoutWidgetForm
+          :title="$t('pages.games.guide.edit')"
+          :btn-secondary-show="false"
+          :enable-content-actions="true"
+          :is-loading="isSaving"
+          @primary="onSave"
+        >
+          <!-- as tall as its content, so it does not scroll inside itself next to the long preview -->
+          <FormTextArea
+            v-model="content"
+            auto-grow
+            :hint="$t('pages.games.guide.titleHint', { name: data?.name })"
+            persistent-hint
+          />
+        </LayoutWidgetForm>
+      </VCol>
+    </template>
   </VRow>
 </template>
 
@@ -43,6 +66,10 @@ import ButtonBack from '~/components/common/buttons/ButtonBack.vue'
 import useSettings from '~/composables/useSettings'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
+import markdownFactory from '~/utils/markdownFactory'
+import { withoutTitle } from '~/utils/markdownHeadings'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
@@ -52,12 +79,32 @@ const slug = route.params.slug as string
 const $gameInformation = useGameInformation()
 const { settings } = useSettings()
 
-const { data } = await useAsyncData(`game-details-${slug}`, async () => {
-  return await $gameInformation.apiDetail(slug, settings.value.config.language)
-})
-// e.g. the old url of a renamed game, fatal so it shows the error page on client side navigation as well
-if (!data.value) {
+// Only a game the server doesn't know is a 404 (e.g. the old url of a renamed game). Any other failure, e.g. the server
+// not reachable, shows the failed load with a retry, not a "page not found" that would send the attendee elsewhere.
+const firstLoad = { isGone: false }
+const { data, refresh } = await useAsyncData(
+  `game-details-${slug}`,
+  async () => {
+    return await $gameInformation.apiDetail(
+      slug,
+      settings.value.config.language,
+      (code) => {
+        firstLoad.isGone = code === 'notFound'
+        return firstLoad.isGone
+      },
+    )
+  },
+)
+// fatal, so it shows the error page on client side navigation as well
+if (!data.value && firstLoad.isGone) {
   throw createError({ status: 404, fatal: true })
+}
+const isLoadFailed = useLoadFailed(data)
+const retryLoad = async () => {
+  await refresh()
+  if (!data.value && firstLoad.isGone) {
+    showError(createError({ status: 404, fatal: true }))
+  }
 }
 
 // A game removed or renamed meanwhile answers 404 and shows the error page, while any other failure keeps the last
@@ -112,6 +159,8 @@ const viewSize = computed(() => {
 })
 
 const content = ref('')
+// the content as the server has it, to tell whether the editor holds changes that leaving would lose
+const savedContent = ref('')
 const id = ref<number | null>(null)
 // the version the editor's text is based on; the server refuses a save over a content that changed since
 const version = ref(0)
@@ -121,6 +170,7 @@ watch(
   (newValue) => {
     if (newValue) {
       content.value = newValue.content
+      savedContent.value = newValue.content
       id.value = newValue.id
       version.value = newValue.version
     }
@@ -137,16 +187,47 @@ const onSave = async () => {
     return
   }
   isSaving.value = true
+  // what was sent is saved, the editor may have typed on meanwhile
+  const sentContent = content.value
   try {
     const saved = await $gameInformation.apiUpdateContent(id.value, {
-      content: content.value,
+      content: sentContent,
       version: version.value,
     })
     if (saved) {
       version.value = saved.version
+      savedContent.value = sentContent
     }
   } finally {
     isSaving.value = false
   }
 }
+
+// A guide of only its "# name" line, the start of a new one, renders to nothing below the header, so attendees get a
+// line that there is no guide yet instead of an empty card. The preview shows it too, as it is what they will see.
+const $config = useRuntimeConfig()
+const markdownParser = computed(() => markdownFactory($config.public.apiUrl))
+const hasGuideText = computed(() => {
+  const html = markdownParser.value(content.value)
+  const body = data.value?.name ? withoutTitle(html, data.value.name) : html
+  return body.trim() !== ''
+})
+
+// Leaving with unsaved edits asks first. A reload or a closed tab skips the router, so the browser asks with its own
+// text there.
+const hasUnsavedEdits = computed(
+  () =>
+    $gameInformation.isAllowedToUpdate.value &&
+    content.value !== savedContent.value,
+)
+onBeforeRouteLeave(
+  () =>
+    !hasUnsavedEdits.value ||
+    window.confirm($i18n.t('pages.games.guide.leaveConfirm')),
+)
+useEventListener('beforeunload', (event: BeforeUnloadEvent) => {
+  if (hasUnsavedEdits.value) {
+    event.preventDefault()
+  }
+})
 </script>

@@ -129,6 +129,26 @@ describe('DialogServer', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  it('should not take a typed game that is not in the list', async () => {
+    const { result } = renderDialog()
+    await result
+
+    await userEvent.type(
+      screen.getByLabelText('pages.gaming.server.dialog.game'),
+      'myowngame',
+    )
+    await userEvent.type(
+      screen.getByLabelText('pages.gaming.server.dialog.ip'),
+      '10.0.0.5',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(
+      await screen.findByText('form.validation.gameRequired'),
+    ).toBeInTheDocument()
+    expect(apiCreate).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['ip', '999.1.1.1', 'form.validation.ipInvalid'],
     ['port', '70000', 'form.validation.portRange'],

@@ -24,6 +24,8 @@ export interface OpenSessionWithGameInfo extends OpenSessionSummary {
   isLinked: boolean
   gameName: string
   gamedigId: string | null
+  // the start of the open session, so a player whose PC crashed hours ago doesn't look current
+  startedAt: Date
 }
 
 // An update assigns left to right, so durationSeconds reads the endedAt set just before it. Passing the date again
@@ -125,6 +127,7 @@ class EtiGameSessionsRepository {
         etiGameId: etiGameSessionsTable.etiGameId,
         gameName: gamesTable.name,
         gamedigId: gamesTable.gamedigId,
+        startedAt: etiGameSessionsTable.startedAt,
       })
       .from(etiGameSessionsTable)
       .innerJoin(

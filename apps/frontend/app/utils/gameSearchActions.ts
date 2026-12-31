@@ -24,6 +24,8 @@ export default function gameSearchActions(
   const actions: GameSearchAction[] = []
   const { userId } = viewer
   const isLive = search.status !== GameSearchStatus.DONE
+  // the creator who can end their search doesn't need the organizer's delete next to it
+  let endsOwnSearch = false
 
   if (userId !== null && isLive) {
     const isCreator = search.creatorUserId === userId
@@ -43,6 +45,7 @@ export default function gameSearchActions(
     }
 
     if (isCreator && viewer.canUpdateStatus) {
+      endsOwnSearch = true
       actions.push(
         ...(search.status === GameSearchStatus.OPEN
           ? (['start', 'cancel'] as const)
@@ -51,7 +54,7 @@ export default function gameSearchActions(
     }
   }
 
-  if (viewer.canRemove) {
+  if (viewer.canRemove && !endsOwnSearch) {
     actions.push('remove')
   }
   return actions

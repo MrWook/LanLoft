@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, desc, eq, inArray, lt, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import { subHours } from 'date-fns'
 import gameSearchTable, { type GameSearchTable } from '../schema/gameSearch'
 import gameSearchUsersTable from '../schema/gameSearchUsers'
@@ -69,7 +69,8 @@ class GameSearchRepository {
       .select({
         gameSearchId: gameSearchUsersTable.gameSearchId,
         id: usersTable.id,
-        username: usersTable.username,
+        // the nickname a user chose, as the other pages show it, else their username
+        displayName: sql<string>`coalesce(${usersTable.nickname}, ${usersTable.username})`,
       })
       .from(gameSearchUsersTable)
       .innerJoin(usersTable, eq(usersTable.id, gameSearchUsersTable.userId))

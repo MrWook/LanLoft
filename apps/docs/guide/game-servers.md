@@ -1,18 +1,18 @@
 # Game servers
 
-The page **Play → Servers & IPs** lists the game servers of the LAN with their address. For most games LanLoft asks the
+The page **Play → Game servers** lists the game servers of the LAN with their address. For most games LanLoft asks the
 server for its map and its players, so attendees see where a game is running.
 
 **Who can do it:** the `servers` group (and `admin`).
 
 ## Add a server
 
-1. Open **Play → Servers & IPs** and click **Add**.
+1. Open **Play → Game servers** and click **Add**.
 2. Pick the **Game**.
-3. Enter the **IP Address or Hostname** and the **Port**.
-4. Save. The **Server Preview** shows whether LanLoft reaches it.
+3. Enter the **IP address or hostname** and the **Port**.
+4. Save. The **Server preview** shows whether LanLoft reaches it.
 
-For a game LanLoft can't ask, switch on **Custom Server**. The server then only shows its address.
+For a game LanLoft can't ask, switch on **Custom server**. The server then only shows its address.
 
 Each server shows how it did over the last 24 hours. When a server goes down, the `servers` group and the `admin` get a
 notification.
@@ -21,6 +21,8 @@ notification.
 
 ::: details "Not checked yet"
 LanLoft asks every server every 30 seconds. A server that was just added shows "Not checked yet" until the next round.
+While the poll agent of a LanLoft hosted online doesn't report, every server shows "Not checked yet" too, and the page
+says that the agent is missing.
 :::
 
 ## A LanLoft hosted online

@@ -3,7 +3,7 @@ import { GameSearchStatus } from './gameSearchTypes'
 
 export const gameSearchPlayerTypebox = Type.Object({
   id: Type.Number(),
-  username: Type.String(),
+  displayName: Type.String(),
 })
 export type GameSearchPlayer = Static<typeof gameSearchPlayerTypebox>
 

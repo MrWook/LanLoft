@@ -19,8 +19,8 @@ const entry: GameSearchEntry = {
   createdAt: '2019-11-22T13:00:00.000Z',
   statusChangedAt: '2019-11-22T13:30:00.000Z',
   players: [
-    { id: 5, username: 'user1' },
-    { id: 6, username: 'user2' },
+    { id: 5, displayName: 'user1' },
+    { id: 6, displayName: 'user2' },
   ],
 }
 

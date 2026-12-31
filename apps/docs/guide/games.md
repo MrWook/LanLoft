@@ -26,10 +26,12 @@ Usually you don't need to change anything here. Two buttons help when something 
 
 **Who can do it:** the `content` group (and `admin`). The page is **Play → Game guides**.
 
-1. Click **Add**, pick the **Game** and enter a **Game name**. The list shows the game's box art.
-2. Open the new guide and write the text in **Update entry**, in [Markdown](https://commonmark.org/help/). Images can
-   be pasted into the text.
-3. Save.
+1. Click **Add**, pick the **Game** and enter a **Game name**. Only the games with an ETI ID are listed, and the list
+   shows the game's box art.
+2. Open the new guide and write the text in **Edit guide**, in [Markdown](https://commonmark.org/help/). Images can
+   be pasted into the text. The first line `# <name>` is the title of the page, the preview leaves it out. On a phone
+   the editor comes before the preview.
+3. Save. Leaving the page with unsaved changes asks first.
 
 Like the rules, a guide belongs to one language.
 

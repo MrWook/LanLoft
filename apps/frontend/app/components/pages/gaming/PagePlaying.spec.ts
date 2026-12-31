@@ -15,6 +15,9 @@ import PagePlaying from './PagePlaying.vue'
 
 vi.mock('~/composables/pages/gaming/usePlaying', () => ({ default: vi.fn() }))
 
+// a start of today in the faked clock of the specs that read it
+const startedAt = '2026-12-15T18:30:00.000Z'
+
 const playing: GamesListPayloadSchema = [
   {
     gameName: 'Counter-Strike 2',
@@ -22,8 +25,8 @@ const playing: GamesListPayloadSchema = [
     etiGameId: 'cs2',
     playerAmount: 2,
     players: [
-      { name: 'Alice', id: 1, userId: 5, isLinked: true },
-      { name: 'Bob', id: 2, userId: null, isLinked: false },
+      { name: 'Alice', id: 1, userId: 5, isLinked: true, startedAt },
+      { name: 'Bob', id: 2, userId: null, isLinked: false, startedAt },
     ],
   },
   {
@@ -31,7 +34,7 @@ const playing: GamesListPayloadSchema = [
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: [{ name: 'Carol', id: 3, userId: 9, isLinked: true }],
+    players: [{ name: 'Carol', id: 3, userId: 9, isLinked: true, startedAt }],
   },
   {
     gameName: 'Factorio',
@@ -82,15 +85,15 @@ const renderPage = (props: InstanceType<typeof PagePlaying>['$props'] = {}) => {
     props,
     global: {
       stubs: { ImageWithFallback },
-      // shows the number a pluralized translation is chosen by and the name of a named one
+      // shows the number a pluralized translation is chosen by and the values of a named one
       mocks: {
-        $t: (key: string, argument?: number | { name: string }) => {
+        $t: (key: string, argument?: number | Record<string, string>) => {
           if (argument === undefined) {
             return key
           }
           return typeof argument === 'number'
             ? `${key}(${argument})`
-            : `${key}(${argument.name})`
+            : `${key}(${Object.values(argument).join(',')})`
         },
       },
     },
@@ -152,19 +155,35 @@ describe('PagePlaying', () => {
     expect(screen.queryByText('Factorio')).not.toBeInTheDocument()
   })
 
-  it.each([[[]], [null]])(
-    'should render a hint when the game list is %j',
-    async (list) => {
-      const $playing = mockPlaying()
-      $playing.apiList.mockResolvedValue(list)
+  it('should render a hint when no game is played', async () => {
+    const $playing = mockPlaying()
+    $playing.apiList.mockResolvedValue([])
 
-      await renderPage()
+    await renderPage()
 
-      expect(
-        screen.getByText('pages.gaming.playing.noGames'),
-      ).toBeInTheDocument()
-    },
-  )
+    expect(screen.getByText('pages.gaming.playing.noGames')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
+  // a failed first load is no empty party
+  it('should offer a retry in place of the hint when the first load fails', async () => {
+    const $playing = mockPlaying()
+    $playing.apiList.mockResolvedValue(null)
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.gaming.playing.noGames'),
+    ).not.toBeInTheDocument()
+
+    $playing.apiList.mockResolvedValue(playing)
+    await userEvent.click(
+      within(screen.getByTestId('load-failed')).getByRole('button'),
+    )
+    await flushPromises()
+
+    expect(screen.getByText('Minecraft')).toBeInTheDocument()
+  })
 
   it('should not render the hint while games are played', async () => {
     mockPlaying()
@@ -244,7 +263,9 @@ describe('PagePlaying', () => {
         gamedigId: null,
         etiGameId: 'terraria',
         playerAmount: 1,
-        players: [{ name: 'Dave', id: 4 }],
+        players: [
+          { name: 'Dave', id: 4, userId: null, isLinked: false, startedAt },
+        ],
       },
     ])
 
@@ -264,7 +285,9 @@ describe('PagePlaying', () => {
         gamedigId: null,
         etiGameId: 'terraria',
         playerAmount: 1,
-        players: [{ name: 'Dave', id: 4 }],
+        players: [
+          { name: 'Dave', id: 4, userId: null, isLinked: false, startedAt },
+        ],
       },
     ])
 
@@ -310,30 +333,57 @@ describe('PagePlaying', () => {
     [false, 0],
     [true, 3],
   ])(
-    'should render a delete button per game when allowed to delete is %s',
+    'should render an end button per game when allowed to delete is %s',
     async (isAllowedToDelete, amount) => {
       mockPlaying(isAllowedToDelete)
 
       await renderPage()
 
-      expect(screen.queryAllByTestId('button-delete')).toHaveLength(amount)
+      expect(screen.queryAllByTestId('playing-end-sessions')).toHaveLength(
+        amount,
+      )
+      expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
     },
   )
 
-  it('should name the game in the delete confirmation', async () => {
+  it('should name the game on its end button', async () => {
+    mockPlaying(true)
+    await renderPage()
+
+    expect(
+      within(getGameWidget('Minecraft')).getByTestId('playing-end-sessions'),
+    ).toHaveAccessibleName('pages.gaming.playing.endSessionsOf(Minecraft)')
+  })
+
+  // ending sessions deletes nothing and a running launcher brings them back, so the dialog says that
+  it('should ask to end the sessions of the game, not to delete it', async () => {
     mockPlaying(true)
     await renderPage()
 
     await userEvent.click(
-      within(getGameWidget('Minecraft')).getByTestId('button-delete'),
+      within(getGameWidget('Counter-Strike 2')).getByTestId(
+        'playing-end-sessions',
+      ),
     )
 
     expect(
-      await screen.findByText('dialog.confirm.textNamed'),
+      await screen.findByText('pages.gaming.playing.endSessionsText'),
     ).toBeInTheDocument()
-    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
-      name: 'Minecraft',
-    })
+    expect(useI18n().t).toHaveBeenCalledWith(
+      'pages.gaming.playing.endSessionsText',
+      { game: 'Counter-Strike 2', n: 2 },
+      2,
+    )
+    expect(screen.getByText('pages.gaming.playing.endHint')).toBeInTheDocument()
+    expect(
+      screen.queryByTestId('dialog-confirm-irreversible'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'pages.gaming.playing.endSessions' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'form.delete' }),
+    ).not.toBeInTheDocument()
   })
 
   it('should remove a game after confirming without reloading the list', async () => {
@@ -341,10 +391,12 @@ describe('PagePlaying', () => {
     await renderPage()
 
     await userEvent.click(
-      within(getGameWidget('Minecraft')).getByTestId('button-delete'),
+      within(getGameWidget('Minecraft')).getByTestId('playing-end-sessions'),
     )
     await userEvent.click(
-      await screen.findByRole('button', { name: 'form.delete' }),
+      await screen.findByRole('button', {
+        name: 'pages.gaming.playing.endSessions',
+      }),
     )
 
     expect($playing.apiDelete).toHaveBeenCalledExactlyOnceWith('minecraft')
@@ -359,10 +411,12 @@ describe('PagePlaying', () => {
     await renderPage()
 
     await userEvent.click(
-      within(getGameWidget('Minecraft')).getByTestId('button-delete'),
+      within(getGameWidget('Minecraft')).getByTestId('playing-end-sessions'),
     )
     await userEvent.click(
-      await screen.findByRole('button', { name: 'form.delete' }),
+      await screen.findByRole('button', {
+        name: 'pages.gaming.playing.endSessions',
+      }),
     )
 
     expect($playing.apiDelete).toHaveBeenCalledExactlyOnceWith('minecraft')
@@ -373,7 +427,7 @@ describe('PagePlaying', () => {
     [false, 0],
     [true, 3],
   ])(
-    'should render a remove button per player when allowed to remove a machine is %s',
+    'should render an end button per player when allowed to remove a machine is %s',
     async (isAllowedToDeleteMachine, amount) => {
       mockPlaying(false, isAllowedToDeleteMachine)
 
@@ -381,7 +435,7 @@ describe('PagePlaying', () => {
 
       expect(
         screen.queryAllByRole('button', {
-          name: /^pages\.gaming\.playing\.removeMachine/,
+          name: /^pages\.gaming\.playing\.endSessionOf/,
         }),
       ).toHaveLength(amount)
     },
@@ -393,14 +447,20 @@ describe('PagePlaying', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'pages.gaming.playing.removeMachine(Alice)',
+        name: 'pages.gaming.playing.endSessionOf(Alice)',
       }),
     )
-    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
-      name: 'Alice',
-    })
+    expect(
+      await screen.findByText('pages.gaming.playing.endSessionText'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith(
+      'pages.gaming.playing.endSessionText',
+      { name: 'Alice' },
+    )
     await userEvent.click(
-      await screen.findByRole('button', { name: 'form.delete' }),
+      await screen.findByRole('button', {
+        name: 'pages.gaming.playing.endSession',
+      }),
     )
 
     expect($playing.apiDeleteMachine).toHaveBeenCalledExactlyOnceWith(1)
@@ -418,11 +478,13 @@ describe('PagePlaying', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'pages.gaming.playing.removeMachine(Carol)',
+        name: 'pages.gaming.playing.endSessionOf(Carol)',
       }),
     )
     await userEvent.click(
-      await screen.findByRole('button', { name: 'form.delete' }),
+      await screen.findByRole('button', {
+        name: 'pages.gaming.playing.endSession',
+      }),
     )
 
     expect($playing.apiDeleteMachine).toHaveBeenCalledExactlyOnceWith(3)
@@ -436,11 +498,13 @@ describe('PagePlaying', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'pages.gaming.playing.removeMachine(Alice)',
+        name: 'pages.gaming.playing.endSessionOf(Alice)',
       }),
     )
     await userEvent.click(
-      await screen.findByRole('button', { name: 'form.delete' }),
+      await screen.findByRole('button', {
+        name: 'pages.gaming.playing.endSession',
+      }),
     )
 
     expect($playing.apiDeleteMachine).toHaveBeenCalledOnce()
@@ -455,7 +519,7 @@ describe('PagePlaying', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'pages.gaming.playing.removeMachine(Alice)',
+        name: 'pages.gaming.playing.endSessionOf(Alice)',
       }),
     )
     await userEvent.click(
@@ -586,7 +650,9 @@ describe('PagePlaying', () => {
     $playing.apiList.mockResolvedValue([
       {
         ...playing[0],
-        players: [{ name: 'Bob', id: 2, userId: null, isLinked: true }],
+        players: [
+          { name: 'Bob', id: 2, userId: null, isLinked: true, startedAt },
+        ],
       },
     ])
     await renderPage()
@@ -609,4 +675,85 @@ describe('PagePlaying', () => {
     expect($playing.apiSetLink).toHaveBeenCalledExactlyOnceWith(3, null)
     expect($playing.apiList).toHaveBeenCalledTimes(2)
   })
+
+  it("should show since when each player plays, in the party's time zone", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T20:00:00.000Z'))
+    mockPlaying()
+    await renderPage()
+
+    const since = within(getGameWidget('Minecraft')).getByTestId(
+      'playing-since',
+    )
+    expect(since).toHaveTextContent('pages.gaming.playing.since(19:30)')
+    expect(since).toHaveAttribute('datetime', startedAt)
+  })
+
+  // a session a crashed PC left open yesterday must not look like one of tonight
+  it('should name the day of a start that is not today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-17T10:00:00.000Z'))
+    mockPlaying()
+    await renderPage()
+
+    expect(
+      within(getGameWidget('Minecraft')).getByTestId('playing-since'),
+    ).toHaveTextContent(
+      /^pages\.gaming\.playing\.since\(weekDayShort 2026-12-15T18:30:00\.000Z 19:30\)$/,
+    )
+  })
+
+  it("should fill the chip of the user's own player only", async () => {
+    mockPlaying()
+    useUser().user.value.userId = 5
+    await renderPage()
+
+    const chips = screen.getAllByTestId('playing-player')
+    const own = chips.filter((chip) => chip.hasAttribute('data-own'))
+    expect(own).toHaveLength(1)
+    expect(own[0]).toHaveTextContent('Alice')
+    expect(own[0]).toHaveClass('v-chip--variant-flat')
+  })
+
+  it.each([
+    [{ isAllowedToClaim: true }, 1],
+    [{}, 0],
+  ])(
+    'should mark the chips that open a menu with %j',
+    async (permissions, amount) => {
+      mockPlaying(false, false, permissions)
+      useUser().user.value.userId = 5
+      await renderPage()
+
+      // with the claim, Bob's chip (unlinked) and Alice's (the own one) open a menu, Carol's doesn't
+      expect(screen.queryAllByTestId('playing-player-menu-icon')).toHaveLength(
+        amount * 2,
+      )
+    },
+  )
+
+  it('should point a user who may claim and has no player to the claim', async () => {
+    mockPlaying(false, false, { isAllowedToClaim: true })
+    useUser().user.value.userId = 7
+    await renderPage()
+
+    expect(screen.getByTestId('playing-claim-hint')).toHaveTextContent(
+      'pages.gaming.playing.claimHint',
+    )
+  })
+
+  it.each([
+    ['who has a player', { isAllowedToClaim: true }, 5, undefined],
+    ['who may not claim', {}, 7, undefined],
+    ['in the preview of the home page', { isAllowedToClaim: true }, 7, 2],
+  ])(
+    'should give no claim hint to a user %s',
+    async (_case, permissions, userId, maxEntries) => {
+      mockPlaying(false, false, permissions)
+      useUser().user.value.userId = userId
+      await renderPage({ maxEntries })
+
+      expect(screen.queryByTestId('playing-claim-hint')).not.toBeInTheDocument()
+    },
+  )
 })

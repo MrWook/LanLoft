@@ -206,14 +206,17 @@ test('the creator cannot leave their search, posts no second one and cancels it'
   await expect(card.getByTestId('game-search-creator')).toBeVisible()
   await expect(card.getByTestId('game-search-leave')).toHaveCount(0)
 
-  // the backend would refuse a second search, so the page offers none
+  // the backend would refuse a second search, so the page offers none and says why
   await expect(attendee.getByTestId('dialog-open-add')).toHaveCount(0)
+  await expect(attendee.getByTestId('game-search-own-hint')).toHaveText(
+    labels.ownSearchHint,
+  )
 
   // cancelling ends the search for the others as well, so it asks first
   await card.getByTestId('game-search-cancel').click()
   const confirm = attendee.getByRole('dialog')
   await expect(confirm.getByTestId('dialog-confirm-text')).toHaveText(
-    labels.confirmCancel,
+    labels.confirmCancel.replace('{game}', game),
   )
   await confirm
     .getByRole('button', { name: labels.actions.cancel, exact: true })
@@ -234,8 +237,11 @@ test("the admin removes an attendee's search", async ({ browser, page }) => {
   const card = gameSearchCard(page, note)
   await card.getByTestId('game-search-remove').click()
   const confirm = page.getByRole('dialog')
+  // the question names whose search for which game goes, the attendee has no nickname
   await expect(confirm.getByTestId('dialog-confirm-text')).toHaveText(
-    labels.confirmRemove,
+    labels.confirmRemove
+      .replace('{creator}', `${base}-a`)
+      .replace('{game}', game),
   )
   await confirm
     .getByRole('button', { name: labels.actions.remove, exact: true })

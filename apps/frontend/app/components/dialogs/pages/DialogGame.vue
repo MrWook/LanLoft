@@ -4,6 +4,7 @@
     :title="$t('pages.games.dialog.header')"
     :edit-title="$t('pages.games.dialog.editHeader')"
     :is-edit="isEdit"
+    :is-primary-disabled="detailsState !== 'ready'"
     @save="onSave"
     @edit="onEdit"
   >
@@ -18,6 +19,8 @@
             :maxlength="GAME_INFORMATION_NAME_MAX_LENGTH"
             autocomplete="new-text"
             :rules="[ruleRequire]"
+            :loading="detailsState === 'loading'"
+            :disabled="detailsState !== 'ready'"
             type="text"
           />
         </VCol>
@@ -31,7 +34,8 @@
             item-value="etiId"
             :label="$t('pages.games.dialog.game')"
             :hint="$t('pages.games.dialog.gameHint')"
-            :loading="isLoadingGames"
+            :loading="isLoadingGames || detailsState === 'loading'"
+            :disabled="detailsState !== 'ready'"
             persistent-hint
             clearable
           />
@@ -129,25 +133,38 @@ const onSave = async () => {
   }
 }
 
-// Edit
+// Edit: the list knows only the name and slug, the dialog loads the rest. Until it arrived the form is disabled, so
+// nothing is typed into a form that the answer would overwrite, and nothing empty is saved. Only the answer of the
+// newest fill counts, since the dialog may open another game or "add" meanwhile. A failed load keeps it disabled:
+// a save would write the empty form onto the game.
+const detailsState = ref<'ready' | 'loading' | 'failed'>('ready')
+let newestFill = 0
 useFillOnOpen(props, async (newModelData) => {
-  if (newModelData) {
-    // For edit, we need to get the full game details to get the ID
-    // Since we only have name and slug in the list, we'll need to handle this differently
-    const gameDetails = await $gameInformation.apiDetail(
-      newModelData.slug,
-      settings.value.config.language,
-    )
-    if (gameDetails) {
-      const newModel: CreateGameInformationBodySchema = {
-        language: settings.value.config.language,
-        name: gameDetails.name,
-        etiId: gameDetails.etiId,
-      }
-      model.value = newModel
-    }
-  } else {
-    resetForm()
+  newestFill += 1
+  const fill = newestFill
+  // The fields of a game opened before never show, nor are saved, under this one's title.
+  resetForm()
+  if (!newModelData) {
+    detailsState.value = 'ready'
+    return
+  }
+  detailsState.value = 'loading'
+  const gameDetails = await $gameInformation.apiDetail(
+    newModelData.slug,
+    settings.value.config.language,
+  )
+  if (fill !== newestFill) {
+    return
+  }
+  if (!gameDetails) {
+    detailsState.value = 'failed'
+    return
+  }
+  detailsState.value = 'ready'
+  model.value = {
+    language: settings.value.config.language,
+    name: gameDetails.name,
+    etiId: gameDetails.etiId,
   }
 })
 

@@ -4,6 +4,9 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import playingGamesListRoute from './playingGamesList.route'
 import type { GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 
+// every open session started at the same time, apart from where a test says otherwise
+const startedAt = new Date('2026-12-14T18:30:00.000Z')
+
 describe('GET /gaming/playing/games', () => {
   it('should return currently played games successfully', async () => {
     const mockPlaying = [
@@ -15,6 +18,7 @@ describe('GET /gaming/playing/games', () => {
         etiGameId: 'game1',
         gameName: 'Game 1',
         gamedigId: 'g1',
+        startedAt,
       },
       {
         playerId: 2,
@@ -24,6 +28,7 @@ describe('GET /gaming/playing/games', () => {
         etiGameId: 'game1',
         gameName: 'Game 1',
         gamedigId: 'g1',
+        startedAt,
       },
     ]
 
@@ -44,9 +49,21 @@ describe('GET /gaming/playing/games', () => {
     expect(payload[0].gameName).toBe('Game 1')
     expect(payload[0].playerAmount).toBe(2)
     expect(payload[0].players).toEqual([
-      { name: 'Player1', id: 1, userId: 21, isLinked: true },
+      {
+        name: 'Player1',
+        id: 1,
+        userId: 21,
+        isLinked: true,
+        startedAt: '2026-12-14T18:30:00.000Z',
+      },
       // linked to a user who is not active
-      { name: 'Player2', id: 2, userId: null, isLinked: true },
+      {
+        name: 'Player2',
+        id: 2,
+        userId: null,
+        isLinked: true,
+        startedAt: '2026-12-14T18:30:00.000Z',
+      },
     ])
     expect(findOpenWithGameInfoMock).toHaveBeenCalledTimes(1)
   })
@@ -60,6 +77,7 @@ describe('GET /gaming/playing/games', () => {
       etiGameId,
       gameName,
       gamedigId: etiGameId,
+      startedAt,
     })
     vi.spyOn(
       EtiGameSessionsRepository.prototype,
@@ -88,6 +106,7 @@ describe('GET /gaming/playing/games', () => {
           id: Number(name.slice(6)),
           userId: null,
           isLinked: false,
+          startedAt: '2026-12-14T18:30:00.000Z',
         })),
       },
       {
@@ -100,6 +119,7 @@ describe('GET /gaming/playing/games', () => {
           id: Number(name.slice(6)),
           userId: null,
           isLinked: false,
+          startedAt: '2026-12-14T18:30:00.000Z',
         })),
       },
       {
@@ -107,7 +127,15 @@ describe('GET /gaming/playing/games', () => {
         gamedigId: 'mc',
         etiGameId: 'mc',
         playerAmount: 1,
-        players: [{ name: 'Player1', id: 1, userId: null, isLinked: false }],
+        players: [
+          {
+            name: 'Player1',
+            id: 1,
+            userId: null,
+            isLinked: false,
+            startedAt: '2026-12-14T18:30:00.000Z',
+          },
+        ],
       },
     ])
   })
@@ -121,6 +149,7 @@ describe('GET /gaming/playing/games', () => {
       etiGameId: gameName,
       gameName,
       gamedigId: null,
+      startedAt,
     })
     vi.spyOn(
       EtiGameSessionsRepository.prototype,
@@ -156,6 +185,7 @@ describe('GET /gaming/playing/games', () => {
         etiGameId: 'stardew',
         gameName: 'Stardew Valley',
         gamedigId: null,
+        startedAt,
       },
     ])
 
@@ -170,7 +200,15 @@ describe('GET /gaming/playing/games', () => {
         gamedigId: null,
         etiGameId: 'stardew',
         playerAmount: 1,
-        players: [{ name: 'PlayerOne', id: 9, userId: null, isLinked: false }],
+        players: [
+          {
+            name: 'PlayerOne',
+            id: 9,
+            userId: null,
+            isLinked: false,
+            startedAt: '2026-12-14T18:30:00.000Z',
+          },
+        ],
       },
     ])
   })

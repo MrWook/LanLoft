@@ -10,7 +10,8 @@
       <VForm ref="formRef" v-model="isFormValid">
         <VRow>
           <VCol cols="12">
-            <VCombobox
+            <!-- a pick from the list only: the list of servers joins the games on this id, so a typed one would hide the server -->
+            <VAutocomplete
               v-model="model.gamedigId"
               :items="gameOptions"
               item-title="name"

@@ -117,7 +117,8 @@ describe('EtiGameSessionsRepository', () => {
   it('should list open sessions joined with games case-insensitively', async () => {
     const game = await games.seedEntry({ etiId: 'csgo' })
     const player = await players.seedEntry({ name: 'Anna' })
-    await sessions.open(player.id, 'CSGO', new Date())
+    const startedAt = new Date('2026-12-14T18:30:00.000Z')
+    await sessions.open(player.id, 'CSGO', startedAt)
 
     const open = await sessions.findOpenWithGameInfo()
 
@@ -130,6 +131,7 @@ describe('EtiGameSessionsRepository', () => {
       etiGameId: 'CSGO',
       gameName: game.name,
       gamedigId: game.gamedigId,
+      startedAt,
     })
   })
 

@@ -23,10 +23,10 @@ test('admin removes a game from the currently played games', async ({
   await expect(
     playedGame.getByText(machine.player_name, { exact: true }),
   ).toBeVisible()
-  await playedGame.getByTestId('button-delete').click()
+  await playedGame.getByTestId('playing-end-sessions').click()
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: de.form.delete })
+    .getByRole('button', { name: de.pages.gaming.playing.endSessions })
     .click()
 
   await expect(page.getByTestId('toast')).toContainText(
@@ -52,7 +52,7 @@ test('admin removes one machine and keeps the other players of its game', async 
   const playedGame = widgetByTitle(page, machineGame.name)
   await playedGame
     .getByRole('button', {
-      name: de.pages.gaming.playing.removeMachine.replace(
+      name: de.pages.gaming.playing.endSessionOf.replace(
         '{name}',
         removed.player_name,
       ),
@@ -60,7 +60,7 @@ test('admin removes one machine and keeps the other players of its game', async 
     .click()
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: de.form.delete })
+    .getByRole('button', { name: de.pages.gaming.playing.endSession })
     .click()
 
   await expect(page.getByTestId('toast')).toContainText(

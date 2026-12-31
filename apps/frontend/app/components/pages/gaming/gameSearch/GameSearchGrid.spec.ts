@@ -30,8 +30,8 @@ vi.mock('~/composables/pages/gaming/useGameSearch', async (importOriginal) => {
   }
 })
 
-const creator = { id: 1, username: 'anna' }
-const player = { id: 2, username: 'ben' }
+const creator = { id: 1, displayName: 'anna' }
+const player = { id: 2, displayName: 'ben' }
 
 const open: GameSearchEntry = {
   id: 5,
@@ -248,6 +248,10 @@ describe('GameSearchGrid', () => {
       expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
         'pages.gameSearch.confirmCancel',
       )
+      expect(useI18n().t).toHaveBeenCalledWith(
+        'pages.gameSearch.confirmCancel',
+        { game: 'Counter-Strike 2', creator: 'anna' },
+      )
       expect(apiAction).not.toHaveBeenCalled()
 
       await userEvent.click(
@@ -316,6 +320,11 @@ describe('GameSearchGrid', () => {
       const cards = screen.getAllByTestId('game-search-card')
       await userEvent.click(within(cards[1]).getByTestId('game-search-remove'))
       const dialog = await confirmDialog()
+      // the question names the search of the pressed card
+      expect(useI18n().t).toHaveBeenCalledWith(
+        'pages.gameSearch.confirmRemove',
+        { game: 'Rocket League', creator: 'anna' },
+      )
       await userEvent.click(
         dialog.getByRole('button', { name: 'pages.gameSearch.actions.remove' }),
       )
@@ -325,15 +334,17 @@ describe('GameSearchGrid', () => {
   })
 
   describe('servers', () => {
+    // the backend builds the address, without a port for a server on the GameDig default
     const server = (
       id: number,
       gameName: string,
       online: boolean | null,
+      port = String(27014 + id),
     ): ListGameServerEntry => ({
       id,
       gamedigId: 'counterstrike2',
       ip: '10.0.0.5',
-      port: String(27014 + id),
+      port,
       customServer: online === null,
       gameName,
       info: {
@@ -341,7 +352,7 @@ describe('GameSearchGrid', () => {
         map: null,
         maxPlayers: null,
         serverName: null,
-        socketAddress: '',
+        socketAddress: port === '' ? '10.0.0.5' : `10.0.0.5:${port}`,
         players: [],
         bots: [],
         agentOffline: false,
@@ -368,6 +379,16 @@ describe('GameSearchGrid', () => {
       expect(
         within(rlCard).getByTestId('game-search-server'),
       ).toHaveTextContent('10.0.0.5:27018')
+    })
+
+    it('should show a server without a port by its address alone', async () => {
+      apiServers.mockResolvedValue([server(1, 'Counter-Strike 2', true, '')])
+
+      renderGrid()
+
+      const shown = await screen.findByTestId('game-search-server')
+      expect(shown).toHaveTextContent('10.0.0.5')
+      expect(shown).not.toHaveTextContent('10.0.0.5:')
     })
 
     it('should reload the servers on their live update', async () => {

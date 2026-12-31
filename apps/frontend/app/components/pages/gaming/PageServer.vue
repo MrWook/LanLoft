@@ -26,10 +26,10 @@
             :class="{ 'server--offline': isOffline(server) }"
           >
             <template v-if="!server.customServer" #widget-title-prepend>
+              <!-- the colour is for a glance, the state is named in words below -->
               <span
                 :class="stripColors[stateOf(server)]"
-                :aria-label="$t(`pages.gaming.server.info.${stateOf(server)}`)"
-                role="img"
+                aria-hidden="true"
                 class="server-status"
                 data-testid="server-status"
               />
@@ -49,6 +49,14 @@
 
             <template #widget-content>
               <div v-if="server.info">
+                <div
+                  v-if="!server.customServer"
+                  :class="stateTextColors[stateOf(server)]"
+                  class="text-body-2 font-weight-medium mb-2"
+                  data-testid="server-state"
+                >
+                  {{ $t(`pages.gaming.server.info.${stateOf(server)}`) }}
+                </div>
                 <div class="text-caption text-medium-emphasis">
                   {{ $t('pages.gaming.server.info.ipAddress') }}
                 </div>
@@ -81,7 +89,14 @@
                   v-else-if="isOnline(server) === null"
                   class="text-medium-emphasis"
                 >
-                  {{ $t('pages.gaming.server.info.unknownHint') }}
+                  <!-- without the poll agent no check comes, so "about to be checked" would never come true -->
+                  {{
+                    $t(
+                      server.info.agentOffline
+                        ? 'pages.gaming.server.info.agentUnknownHint'
+                        : 'pages.gaming.server.info.unknownHint',
+                    )
+                  }}
                 </div>
 
                 <template v-else>
@@ -107,12 +122,28 @@
                     data-testid="server-players"
                   >
                     <VChip
-                      v-for="(name, index) in playerNamesOf(server)"
+                      v-for="(name, index) in playerNamesOf(server).slice(
+                        0,
+                        MAX_PLAYER_CHIPS,
+                      )"
                       :key="index"
                       size="x-small"
                       variant="tonal"
                     >
                       {{ name }}
+                    </VChip>
+                    <!-- a full server would make a card far taller than the others, the count above names them all -->
+                    <VChip
+                      v-if="playerNamesOf(server).length > MAX_PLAYER_CHIPS"
+                      size="x-small"
+                      variant="text"
+                      data-testid="server-players-more"
+                    >
+                      {{
+                        $t('pages.gaming.server.info.morePlayers', {
+                          n: playerNamesOf(server).length - MAX_PLAYER_CHIPS,
+                        })
+                      }}
                     </VChip>
                   </div>
                   <div v-if="server.info.map">
@@ -156,7 +187,10 @@
         </LayoutWidgetGrid>
       </VCol>
 
-      <VCol v-if="!servers || servers.length === 0" cols="12">
+      <VCol v-if="isLoadFailed" cols="12">
+        <LoadFailed :on-retry="refresh" />
+      </VCol>
+      <VCol v-else-if="servers.length === 0" cols="12">
         <LayoutWidget :enable-header="false">
           <template #widget-content>
             <VRow class="align-center">
@@ -226,6 +260,8 @@ import type { GameServerHistoryPayloadSchema } from '@repo/shared/src/api/gaming
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 
 // Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
 const DialogServer = defineAsyncComponent(
@@ -253,6 +289,8 @@ const { data, refresh } = await useAsyncData('server-list', async () => {
 })
 // a failed reload keeps the servers shown
 const servers = useLastLoaded(data, [])
+// a first load that failed is no empty party
+const isLoadFailed = useLoadFailed(data)
 useLiveUpdates(LiveUpdateTopic.GAME_SERVERS, refresh)
 
 // A server can answer without a name, so the route tells whether it answered. Null until its first poll, and always
@@ -261,6 +299,7 @@ const isOnline = (server: ListGameServerEntry) => {
   return server.info.online
 }
 // GameDig names a player only where the game's query tells it, so an unnamed one counts but shows no chip
+const MAX_PLAYER_CHIPS = 8
 const playerNamesOf = (server: ListGameServerEntry) =>
   server.info.players.flatMap((player) => (player.name ? [player.name] : []))
 // The flag is the same on every entry, so one is enough to show the hint once above the list
@@ -353,6 +392,12 @@ const stripColors = {
   offline: 'bg-error',
   // before the first logged state nothing is known
   unknown: 'bg-grey-lighten-1',
+} as const
+
+const stateTextColors = {
+  online: 'text-success',
+  offline: 'text-error',
+  unknown: 'text-medium-emphasis',
 } as const
 
 const stripOf = (serverId: number) => {

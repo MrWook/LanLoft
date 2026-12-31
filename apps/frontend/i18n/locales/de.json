@@ -46,9 +46,6 @@
     "faq": {
       "edit": "FAQ bearbeiten"
     },
-    "markdown": {
-      "update": "Eintrag aktualisieren"
-    },
     "timetable": {
       "today": "Heute",
       "dialog": {
@@ -208,7 +205,13 @@
         "editHeader": "Spiel bearbeiten",
         "name": "Spielname",
         "game": "Spiel",
-        "gameHint": "Das Cover dieses Spiels wird in der Liste gezeigt"
+        "gameHint": "Nur Spiele mit einer ETI-ID stehen zur Auswahl. Das Cover dieses Spiels wird in der Liste gezeigt."
+      },
+      "guide": {
+        "edit": "Anleitung bearbeiten",
+        "titleHint": "Die erste Zeile \"# {name}\" ist der Titel der Seite, die Vorschau lässt sie weg.",
+        "empty": "Für dieses Spiel gibt es noch keine Anleitung.",
+        "leaveConfirm": "Deine Änderungen an der Anleitung sind noch nicht gespeichert. Willst du die Seite trotzdem verlassen?"
       }
     },
     "gamesAdmin": {
@@ -696,7 +699,8 @@
       "noLivestream": "Es gibt bisher keinen Livestream.",
       "offline": "Der Livestream ist gerade nicht erreichbar.",
       "notSupported": "Dein Browser kann den Livestream nicht abspielen.",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "setUp": "Stream in den Einstellungen eintragen"
     },
     "feedback": {
       "header": "Feedback",
@@ -1428,11 +1432,19 @@
         "players": "{n} Spieler",
         "share": "{percent} % aller Spieler",
         "sharePercent": "{percent} %",
-        "removeMachine": "Rechner von {name} entfernen",
         "claim": "Das bin ich",
         "unclaim": "Das bin ich nicht",
         "linkUser": "Mit Benutzer verknüpfen",
-        "clearLink": "Verknüpfung entfernen"
+        "clearLink": "Verknüpfung entfernen",
+        "endSessions": "Sitzungen beenden",
+        "endSessionsOf": "Sitzungen von {game} beenden",
+        "endSessionsText": "Die Sitzung des einen Spielers von {game} beenden? | Die Sitzungen der {n} Spieler von {game} beenden?",
+        "endSession": "Sitzung beenden",
+        "endSessionOf": "Sitzung von {name} beenden",
+        "endSessionText": "Die Sitzung von {name} beenden?",
+        "endHint": "Ein Launcher, der noch läuft, meldet das Spiel mit seiner nächsten Meldung wieder.",
+        "since": "seit {time}",
+        "claimHint": "Ist einer dieser Spieler du? Tippe ihn an und wähle „Das bin ich“, damit die Teilnehmerliste zeigt, was du spielst."
       },
       "server": {
         "noServers": "Noch keine Game-Server eingetragen",
@@ -1444,7 +1456,7 @@
           "ip": "IP-Adresse oder Hostname",
           "port": "Port",
           "customServer": "Benutzerdefinierter Server",
-          "customServerHint": "GameDig-Polling für diesen Server deaktivieren",
+          "customServerHint": "Wird angezeigt wie eingetragen, LanLoft prüft nicht, ob er online ist",
           "preview": "Server-Vorschau",
           "address": "Adresse",
           "type": "Typ",
@@ -1465,7 +1477,9 @@
           "offlineHint": "Der Server antwortet gerade nicht",
           "unknown": "Noch nicht abgefragt",
           "unknownHint": "Der Server wird gleich zum ersten Mal abgefragt",
-          "noFurtherInformation": "Keine weiteren Serverinformationen verfügbar"
+          "noFurtherInformation": "Keine weiteren Serverinformationen verfügbar",
+          "agentUnknownHint": "Der Poll-Agent meldet sich nicht, daher ist der Zustand des Servers unbekannt",
+          "morePlayers": "+{n} weitere"
         },
         "history": {
           "header": "Letzte 24 Stunden",
@@ -1475,7 +1489,7 @@
         }
       },
       "games": {
-        "noGames": "Es gibt noch keine Spielinformationen."
+        "noGames": "Es gibt noch keine Spielanleitungen."
       }
     },
     "checkIn": {
@@ -1668,8 +1682,8 @@
         "finish": "Beenden",
         "remove": "Löschen"
       },
-      "confirmCancel": "Suche absagen? Sie endet auch für die anderen.",
-      "confirmRemove": "Suche löschen?",
+      "confirmCancel": "Suche für {game} absagen? Sie endet auch für die anderen.",
+      "confirmRemove": "Die Suche von {creator} für {game} löschen? Sie endet für alle, die mitspielen.",
       "dialog": {
         "title": "Mitspieler suchen",
         "game": "Spiel",
@@ -1709,7 +1723,9 @@
       "home": {
         "header": "Mitspieler finden"
       },
-      "copyServer": "Adresse {address} kopieren"
+      "copyServer": "Adresse {address} kopieren",
+      "you": "Du",
+      "ownSearchHint": "Du hast schon eine Suche. Sag sie ab oder beende sie, um eine neue zu erstellen."
     },
     "profile": {
       "header": "Profil",
@@ -2285,9 +2301,9 @@
       "playing": "Wer spielt was",
       "gameSearch": "Mitspieler finden",
       "tournaments": "Turniere",
-      "server": "Server & IPs",
+      "server": "Game-Server",
       "gameInformation": "Spielanleitungen",
-      "livestream": "Livestream ansehen"
+      "livestream": "Livestream"
     },
     "party": {
       "title": "Party",

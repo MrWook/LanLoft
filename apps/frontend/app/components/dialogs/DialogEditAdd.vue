@@ -4,6 +4,7 @@
     :title="isEdit && editTitle ? editTitle : title"
     :btn-primary-text="primaryBtnText"
     :is-loading="isLoading"
+    :is-primary-disabled="isPrimaryDisabled"
     :persistent="isLoading"
     @save="save"
   >
@@ -27,6 +28,8 @@ interface Props {
   isEdit?: boolean
   // the text of the save button when "Submit" doesn't say what it does, e.g. "Lend"
   primaryText?: string
+  // e.g. while the entry to edit is still loading, so a save can't send the empty form
+  isPrimaryDisabled?: boolean
   // Props, not emits: the dialog awaits them and keeps the save button disabled meanwhile, so a double click or a
   // click during a slow upload sends one request. A parent's @save and @edit bind to them.
   onSave?: () => unknown

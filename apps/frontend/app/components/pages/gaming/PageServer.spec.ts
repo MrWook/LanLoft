@@ -18,7 +18,10 @@ vi.mock('~/composables/pages/gaming/useGameServers', () => ({
 }))
 
 const createServer = (
-  server: Partial<ListGameServerEntry> & Pick<ListGameServerEntry, 'id'>,
+  server: Partial<Omit<ListGameServerEntry, 'info'>> &
+    Pick<ListGameServerEntry, 'id'> & {
+      info?: Partial<ListGameServerEntry['info']>
+    },
 ): ListGameServerEntry => {
   return {
     gamedigId: 'counterstrike2',
@@ -217,11 +220,12 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Counter-Strike 2')
-    expect(
-      within(widget).getByRole('img', {
-        name: 'pages.gaming.server.info.online',
-      }),
-    ).toHaveClass('bg-success')
+    expect(within(widget).getByTestId('server-status')).toHaveClass(
+      'bg-success',
+    )
+    expect(within(widget).getByTestId('server-state')).toHaveTextContent(
+      'pages.gaming.server.info.online',
+    )
     expect(widget).not.toHaveClass('server--offline')
   })
 
@@ -231,11 +235,12 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Minecraft')
-    expect(
-      within(widget).getByRole('img', {
-        name: 'pages.gaming.server.info.unknown',
-      }),
-    ).toHaveClass('bg-grey-lighten-1')
+    expect(within(widget).getByTestId('server-status')).toHaveClass(
+      'bg-grey-lighten-1',
+    )
+    expect(within(widget).getByTestId('server-state')).toHaveTextContent(
+      'pages.gaming.server.info.unknown',
+    )
     expect(widget).not.toHaveClass('server--offline')
     expect(within(widget).getByTestId('server-address')).toHaveTextContent(
       '10.0.0.2:25565',
@@ -269,11 +274,10 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Quake 3')
-    expect(
-      within(widget).getByRole('img', {
-        name: 'pages.gaming.server.info.offline',
-      }),
-    ).toHaveClass('bg-error')
+    expect(within(widget).getByTestId('server-status')).toHaveClass('bg-error')
+    expect(within(widget).getByTestId('server-state')).toHaveTextContent(
+      'pages.gaming.server.info.offline',
+    )
     expect(widget).toHaveClass('server--offline')
     expect(widget).toHaveTextContent('pages.gaming.server.info.offlineHint')
   })
@@ -281,7 +285,7 @@ describe('PageServer', () => {
   it('should render a server that answers without a name as online', async () => {
     const $gameServers = mockGameServers()
     $gameServers.apiList.mockResolvedValue([
-      createServer({ id: 4, info: { serverName: '' } as never }),
+      createServer({ id: 4, info: { serverName: '' } }),
     ])
 
     await renderPage()
@@ -330,19 +334,87 @@ describe('PageServer', () => {
     expect(screen.queryByText('Terraria')).not.toBeInTheDocument()
   })
 
-  it.each([[[]], [null]])(
-    'should render a hint when the server list is %j',
-    async (list) => {
-      const $gameServers = mockGameServers()
-      $gameServers.apiList.mockResolvedValue(list)
+  it('should render a hint when there are no servers', async () => {
+    const $gameServers = mockGameServers()
+    $gameServers.apiList.mockResolvedValue([])
 
-      await renderPage()
+    await renderPage()
 
-      expect(
-        screen.getByText('pages.gaming.server.noServers'),
-      ).toBeInTheDocument()
-    },
-  )
+    expect(
+      screen.getByText('pages.gaming.server.noServers'),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
+  it('should offer a retry in place of the hint when the first load failed', async () => {
+    const $gameServers = mockGameServers()
+    $gameServers.apiList.mockResolvedValue(null)
+    await renderPage()
+
+    expect(
+      screen.queryByText('pages.gaming.server.noServers'),
+    ).not.toBeInTheDocument()
+    $gameServers.apiList.mockResolvedValue(servers)
+    await userEvent.click(
+      within(screen.getByTestId('load-failed')).getByRole('button'),
+    )
+    await flushPromises()
+
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    expect(screen.getByText('Counter-Strike 2')).toBeInTheDocument()
+  })
+
+  it('should say that the poll agent is missing, not that a check comes, while it does not report', async () => {
+    const $gameServers = mockGameServers()
+    $gameServers.apiList.mockResolvedValue([
+      createServer({
+        id: 1,
+        info: {
+          online: null,
+          map: null,
+          maxPlayers: null,
+          serverName: null,
+          socketAddress: '10.0.0.1:27015',
+          players: [],
+          bots: [],
+          agentOffline: true,
+        },
+      }),
+    ])
+
+    await renderPage()
+
+    const widget = getServerWidget('Counter-Strike 2')
+    expect(widget).toHaveTextContent(
+      'pages.gaming.server.info.agentUnknownHint',
+    )
+    expect(widget).not.toHaveTextContent('pages.gaming.server.info.unknownHint')
+  })
+
+  it('should name the first eight players of a full server and count the rest', async () => {
+    const $gameServers = mockGameServers()
+    $gameServers.apiList.mockResolvedValue([
+      createServer({
+        id: 1,
+        info: {
+          players: Array.from({ length: 12 }, (_, index) => ({
+            name: `Player ${index + 1}`,
+          })),
+        },
+      }),
+    ])
+
+    await renderPage()
+
+    const players = within(getServerWidget('Counter-Strike 2')).getByTestId(
+      'server-players',
+    )
+    expect(players).toHaveTextContent('Player 8')
+    expect(players).not.toHaveTextContent('Player 9')
+    expect(
+      within(players).getByTestId('server-players-more'),
+    ).toHaveTextContent('pages.gaming.server.info.morePlayers')
+  })
 
   it('should not render the hint while servers exist', async () => {
     mockGameServers()
@@ -654,7 +726,7 @@ describe('PageServer', () => {
 
     // server 1 with the answer of the last poll changed
     const offlineServers = () => [
-      createServer({ id: 1, info: { online: false } as never }),
+      createServer({ id: 1, info: { online: false } }),
       servers[1],
       servers[2],
     ]
@@ -666,7 +738,7 @@ describe('PageServer', () => {
       expect($gameServers.apiHistory).toHaveBeenCalledTimes(2)
 
       $gameServers.apiList.mockResolvedValue([
-        createServer({ id: 1, info: { players: [] } as never }),
+        createServer({ id: 1, info: { players: [] } }),
         servers[1],
         servers[2],
       ])

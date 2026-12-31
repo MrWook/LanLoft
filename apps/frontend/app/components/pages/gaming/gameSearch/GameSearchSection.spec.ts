@@ -32,8 +32,8 @@ vi.mock('~/composables/pages/gaming/useGameSearch', async (importOriginal) => {
   }
 })
 
-const creator = { id: 1, username: 'anna' }
-const player = { id: 2, username: 'ben' }
+const creator = { id: 1, displayName: 'anna' }
+const player = { id: 2, displayName: 'ben' }
 
 // An open search with one of its 4 places taken, by the creator
 const createSearch = (

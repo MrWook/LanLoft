@@ -46,9 +46,6 @@
     "faq": {
       "edit": "Edit FAQ"
     },
-    "markdown": {
-      "update": "Update entry"
-    },
     "timetable": {
       "today": "Today",
       "dialog": {
@@ -208,7 +205,13 @@
         "editHeader": "Edit game",
         "name": "Game name",
         "game": "Game",
-        "gameHint": "The list shows the box art of this game"
+        "gameHint": "Only the games with an ETI ID are listed. The list shows the box art of this game."
+      },
+      "guide": {
+        "edit": "Edit guide",
+        "titleHint": "The first line \"# {name}\" is the title of the page, the preview leaves it out.",
+        "empty": "There is no guide for this game yet.",
+        "leaveConfirm": "Your changes to the guide aren't saved yet. Leave the page anyway?"
       }
     },
     "gamesAdmin": {
@@ -696,7 +699,8 @@
       "noLivestream": "There is no livestream yet.",
       "offline": "The livestream is not available right now.",
       "notSupported": "Your browser cannot play the livestream.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "setUp": "Set the stream in the settings"
     },
     "gaming": {
       "playing": {
@@ -706,24 +710,32 @@
         "players": "{n} player | {n} players",
         "share": "{percent}% of all players",
         "sharePercent": "{percent}%",
-        "removeMachine": "Remove the machine of {name}",
         "claim": "That's me",
         "unclaim": "That's not me",
         "linkUser": "Link to user",
-        "clearLink": "Remove the link"
+        "clearLink": "Remove the link",
+        "endSessions": "End sessions",
+        "endSessionsOf": "End the sessions of {game}",
+        "endSessionsText": "End the session of the one player of {game}? | End the sessions of the {n} players of {game}?",
+        "endSession": "End session",
+        "endSessionOf": "End the session of {name}",
+        "endSessionText": "End the session of {name}?",
+        "endHint": "A launcher that is still running lists the game again with its next report.",
+        "since": "since {time}",
+        "claimHint": "Is one of these players you? Tap it and choose \"That's me\", so the attendee list shows what you play."
       },
       "server": {
         "noServers": "No game servers added yet",
         "noServersSubtext": "Add the first game server with “Add”.",
         "dialog": {
-          "addTitle": "Add Game Server",
-          "editTitle": "Edit Game Server",
+          "addTitle": "Add game server",
+          "editTitle": "Edit game server",
           "game": "Game",
-          "ip": "IP Address or Hostname",
+          "ip": "IP address or hostname",
           "port": "Port",
-          "customServer": "Custom Server",
-          "customServerHint": "Disable GameDig polling for this server",
-          "preview": "Server Preview",
+          "customServer": "Custom server",
+          "customServerHint": "Shown as entered, LanLoft doesn't check whether it is online",
+          "preview": "Server preview",
           "address": "Address",
           "type": "Type",
           "custom": "Custom",
@@ -734,8 +746,8 @@
         },
         "agentOffline": "The poll agent does not report, the state of the servers is unknown.",
         "info": {
-          "ipAddress": "IP Address",
-          "serverName": "Server Name",
+          "ipAddress": "IP address",
+          "serverName": "Server name",
           "online": "Online",
           "offline": "Offline",
           "players": "Players",
@@ -743,7 +755,9 @@
           "offlineHint": "The server is not responding right now",
           "unknown": "Not checked yet",
           "unknownHint": "The server is about to be checked for the first time",
-          "noFurtherInformation": "No further server information available"
+          "noFurtherInformation": "No further server information available",
+          "agentUnknownHint": "The poll agent does not report, so the state of the server is unknown",
+          "morePlayers": "+{n} more"
         },
         "history": {
           "header": "Last 24 hours",
@@ -753,7 +767,7 @@
         }
       },
       "games": {
-        "noGames": "There is no game information yet."
+        "noGames": "There are no game guides yet."
       }
     },
     "feedback": {
@@ -1668,8 +1682,8 @@
         "finish": "Finish",
         "remove": "Delete"
       },
-      "confirmCancel": "Call off the search? It ends for the others too.",
-      "confirmRemove": "Delete the search?",
+      "confirmCancel": "Call off the search for {game}? It ends for the others too.",
+      "confirmRemove": "Delete {creator}'s search for {game}? It ends for everyone in it.",
       "dialog": {
         "title": "Find players",
         "game": "Game",
@@ -1709,7 +1723,9 @@
       "home": {
         "header": "Find teammates"
       },
-      "copyServer": "Copy the address {address}"
+      "copyServer": "Copy the address {address}",
+      "you": "You",
+      "ownSearchHint": "You already have a search. Call it off or finish it to post another."
     },
     "profile": {
       "header": "Profile",
@@ -2285,9 +2301,9 @@
       "playing": "Who's playing what",
       "gameSearch": "Find teammates",
       "tournaments": "Tournaments",
-      "server": "Servers & IPs",
+      "server": "Game servers",
       "gameInformation": "Game guides",
-      "livestream": "Watch the stream"
+      "livestream": "Livestream"
     },
     "party": {
       "title": "Party",

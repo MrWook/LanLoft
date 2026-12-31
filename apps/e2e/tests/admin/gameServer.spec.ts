@@ -143,7 +143,7 @@ test('a polled server shows its status history once it was polled', async ({
     await expect(server.getByTestId('server-history')).toBeVisible()
   }).toPass({ timeout: firstPollMs })
 
-  await expect(server.getByTestId('server-status')).toHaveAccessibleName(
+  await expect(server.getByTestId('server-state')).toHaveText(
     de.pages.gaming.server.info.offline,
   )
   await expect(

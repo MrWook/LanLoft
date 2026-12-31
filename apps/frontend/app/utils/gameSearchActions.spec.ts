@@ -7,8 +7,8 @@ import gameSearchActions, {
   type GameSearchViewer,
 } from './gameSearchActions'
 
-const creator = { id: 1, username: 'anna' }
-const player = { id: 2, username: 'ben' }
+const creator = { id: 1, displayName: 'anna' }
+const player = { id: 2, displayName: 'ben' }
 
 const search: GameSearchEntry = {
   id: 5,
@@ -127,13 +127,30 @@ describe('gameSearchActions', () => {
     it.each([
       ['a stranger', 3, ['join', 'remove']],
       ['a player', player.id, ['leave', 'remove']],
-      ['the creator', creator.id, ['start', 'cancel', 'remove']],
     ])(
       'should be added for %s with the permission',
       (_name, userId, expected) => {
         expect(actions(open, userId, { canRemove: true })).toEqual(expected)
       },
     )
+
+    it.each([
+      [GameSearchStatus.OPEN, ['start', 'cancel']],
+      [GameSearchStatus.RUNNING, ['reopen', 'finish']],
+    ])(
+      'should not be added to the %s search of a creator who can end it',
+      (status, expected) => {
+        expect(
+          actions({ ...open, status }, creator.id, { canRemove: true }),
+        ).toEqual(expected)
+      },
+    )
+
+    it('should be added for a creator who can not change the status', () => {
+      expect(
+        actions(open, creator.id, { canUpdateStatus: false, canRemove: true }),
+      ).toEqual(['remove'])
+    })
 
     it('should be the only action of an organizer without the other permissions', () => {
       expect(

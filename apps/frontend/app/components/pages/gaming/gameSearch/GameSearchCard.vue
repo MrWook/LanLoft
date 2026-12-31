@@ -3,6 +3,7 @@
     :title="search.gameName"
     :enable-content-actions="actions.length > 0"
     wrap-title
+    :class="{ 'game-search-card--own': isOwn }"
     class="game-search-card"
     data-testid="game-search-card"
   >
@@ -79,7 +80,21 @@
           class="game-search-card__player"
           data-testid="game-search-player"
         >
-          <span>{{ player.username }}</span>
+          <span
+            :class="{ 'font-weight-bold': player.id === user.userId }"
+            data-testid="game-search-player-name"
+          >
+            {{ player.displayName }}
+          </span>
+          <VChip
+            v-if="player.id === user.userId"
+            color="primary"
+            size="x-small"
+            variant="flat"
+            data-testid="game-search-you"
+          >
+            {{ $t('pages.gameSearch.you') }}
+          </VChip>
           <VChip
             v-if="player.id === search.creatorUserId"
             :prepend-icon="mdiCrownOutline"
@@ -111,7 +126,6 @@
 </template>
 
 <script lang="ts" setup>
-import { format } from 'date-fns'
 import {
   mdiAccountGroupOutline,
   mdiClockOutline,
@@ -121,6 +135,9 @@ import {
 import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import useTimeZone from '~/composables/useTimeZone'
+import useUser from '~/composables/useUser'
+import formatDayTime from '~/utils/formatDayTime'
+import pollInterval from '~/utils/pollInterval'
 import getGameImage from '~/utils/getGameImage'
 import { freeSlots, type GameSearchAction } from '~/utils/gameSearchActions'
 import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
@@ -134,7 +151,7 @@ interface Props {
   pendingAction?: GameSearchAction | null
   // a call of any card is on its way, the grid takes no second one meanwhile
   isBusy?: boolean
-  // the addresses (ip:port) of the game's servers that are online
+  // the addresses of the game's servers that are online, as the poll knows them (ip:port, or the ip alone)
   servers?: string[]
 }
 
@@ -148,7 +165,14 @@ defineEmits<{
 }>()
 
 const $config = useRuntimeConfig()
+const $i18n = useI18n()
 const { inTimeZone } = useTimeZone()
+const { user } = useUser()
+
+// The viewer plays in this search, so their card stands out among the others
+const isOwn = computed(() =>
+  props.search.players.some((player) => player.id === user.value.userId),
+)
 
 // A running search has started with the players it has, only an open one is waiting for more
 const isFull = computed(
@@ -157,9 +181,18 @@ const isFull = computed(
     freeSlots(props.search) === 0,
 )
 
-// the time of day like the timetable and the announcements show it, no clock that ticks
+// The time of day like the timetable shows it, with the weekday once it is no longer today's; the clock only moves it
+// there after midnight, it doesn't tick as "x minutes ago"
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
 const postedAt = computed(() =>
-  format(new Date(props.search.createdAt), 'HH:mm', { in: inTimeZone.value }),
+  formatDayTime({
+    date: props.search.createdAt,
+    now: now.value,
+    inTimeZone: inTimeZone.value,
+    weekday: (date) => $i18n.d(date, 'weekDayShort'),
+  }),
 )
 
 // the actions that bring the search forward stand out, the ones that end it or take someone out of it are red or plain
@@ -186,6 +219,12 @@ const buttonStyles: Record<
   :deep(.v-card-text) {
     flex-grow: 1;
   }
+}
+
+.game-search-card--own {
+  // a frame, as a tint alone would vanish behind the box art
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: -2px;
 }
 
 .game-search-card__line {

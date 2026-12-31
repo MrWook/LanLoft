@@ -33,8 +33,8 @@ vi.mock('~/composables/pages/gaming/useGameSearch', async (importOriginal) => {
   }
 })
 
-const creator = { id: 1, username: 'anna' }
-const player = { id: 2, username: 'ben' }
+const creator = { id: 1, displayName: 'anna' }
+const player = { id: 2, displayName: 'ben' }
 
 const createSearch = (
   id: number,
@@ -222,6 +222,9 @@ describe('game search page', () => {
         expect(
           screen.queryByRole('button', { name: 'pages.gameSearch.post' }),
         ).not.toBeInTheDocument()
+        expect(screen.getByTestId('game-search-own-hint')).toHaveTextContent(
+          'pages.gameSearch.ownSearchHint',
+        )
       },
     )
 
@@ -234,6 +237,9 @@ describe('game search page', () => {
       expect(
         screen.getByRole('button', { name: 'pages.gameSearch.post' }),
       ).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('game-search-own-hint'),
+      ).not.toBeInTheDocument()
     })
 
     it('should open the dialog', async () => {
@@ -308,7 +314,7 @@ describe('game search page', () => {
       })
       const full = {
         ...almostFull,
-        players: [creator, { id: 3, username: 'cem' }],
+        players: [creator, { id: 3, displayName: 'cem' }],
       }
       apiList.mockResolvedValue([almostFull])
       apiAction.mockResolvedValue(null)

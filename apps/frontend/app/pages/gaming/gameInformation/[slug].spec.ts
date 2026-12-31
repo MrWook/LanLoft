@@ -67,6 +67,7 @@ describe('game information details page', () => {
     expect($gameInformation.apiDetail).toHaveBeenCalledExactlyOnceWith(
       'doom',
       Language.EN,
+      expect.any(Function),
     )
   })
 
@@ -123,7 +124,14 @@ describe('game information details page', () => {
   })
 
   it('should throw a fatal not found error for an unknown slug', async () => {
-    mockGameInformation(false, null)
+    const $gameInformation = mockGameInformation(false, null)
+    $gameInformation.apiDetail.mockImplementation(
+      async (
+        _slug: string,
+        _language: string,
+        onError: (code: unknown) => boolean,
+      ) => (onError('notFound') ? null : details),
+    )
     const errorHandler = vi.fn()
 
     await renderAsyncComponent(GameInformationDetails, {
@@ -344,5 +352,150 @@ describe('game information details page', () => {
 
     expect($gameInformation.apiDetail).toHaveBeenCalledOnce()
     expect(screen.getByRole('textbox')).toHaveValue('Rip and tear and rip')
+  })
+
+  // Any other failure is no missing page: the server may only be out of reach for a moment.
+  it('should show the failed load with a retry instead of not found when the load fails otherwise', async () => {
+    const $gameInformation = mockGameInformation(false, null)
+    await renderAsyncComponent(GameInformationDetails)
+
+    expect(createError).not.toHaveBeenCalled()
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('markdown-view')).not.toBeInTheDocument()
+
+    $gameInformation.apiDetail.mockResolvedValue(details)
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    expect(screen.getByTestId('markdown-view')).toHaveTextContent(
+      'Rip and tear',
+    )
+  })
+
+  it('should show the not found page when the retry finds the game gone', async () => {
+    const showError = vi.fn()
+    vi.stubGlobal('showError', showError)
+    const $gameInformation = mockGameInformation(false, null)
+    await renderAsyncComponent(GameInformationDetails)
+    $gameInformation.apiDetail.mockImplementation(
+      async (
+        _slug: string,
+        _language: string,
+        onError: (code: unknown) => boolean,
+      ) => (onError('notFound') ? null : details),
+    )
+
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(showError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ status: 404, fatal: true }),
+    )
+  })
+
+  it('should tell attendees that there is no guide yet when it holds only its title', async () => {
+    mockGameInformation(false, { ...details, content: '# Doom\n' })
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    expect(screen.getByTestId('game-guide-empty')).toHaveTextContent(
+      'pages.games.guide.empty',
+    )
+    expect(screen.queryByTestId('markdown-view')).not.toBeInTheDocument()
+  })
+
+  it('should show the guide once the editor writes more than the title', async () => {
+    mockGameInformation(true, { ...details, content: '# Doom\n' })
+    await renderAsyncComponent(GameInformationDetails)
+    expect(screen.getByTestId('game-guide-empty')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByRole('textbox'), 'Rip and tear')
+
+    expect(screen.queryByTestId('game-guide-empty')).not.toBeInTheDocument()
+    expect(screen.getByTestId('markdown-view')).toHaveTextContent(
+      'Rip and tear',
+    )
+  })
+
+  it('should title the editor and tell that the preview leaves out the first line', async () => {
+    mockGameInformation(true)
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    const editor = screen.getByTestId('template-markdown-update')
+    expect(editor).toHaveTextContent('pages.games.guide.edit')
+    expect(editor).toHaveTextContent('pages.games.guide.titleHint')
+  })
+
+  // On a phone the columns stack, and the editor would sit below the whole preview.
+  it('should put the editor before the preview on a small screen only', async () => {
+    mockGameInformation(true)
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    expect(screen.getByTestId('template-markdown-update')).toHaveClass(
+      'order-1',
+      'order-lg-0',
+    )
+    expect(screen.getByTestId('markdown-view').closest('.v-col')).toHaveClass(
+      'order-2',
+      'order-lg-0',
+    )
+  })
+
+  describe('leaving the page', () => {
+    const leaveGuard = () => {
+      const [[guard]] = vi.mocked(onBeforeRouteLeave).mock.calls as [
+        [() => boolean],
+      ]
+      return guard
+    }
+
+    it('should leave without asking when nothing is unsaved', async () => {
+      mockGameInformation(true)
+      await renderAsyncComponent(GameInformationDetails)
+      const confirm = vi.spyOn(window, 'confirm')
+
+      expect(leaveGuard()()).toBe(true)
+      expect(confirm).not.toHaveBeenCalled()
+    })
+
+    it('should ask before leaving with unsaved edits', async () => {
+      mockGameInformation(true)
+      await renderAsyncComponent(GameInformationDetails)
+      await userEvent.type(screen.getByRole('textbox'), ' now')
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+      expect(leaveGuard()()).toBe(false)
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        'pages.games.guide.leaveConfirm',
+      )
+    })
+
+    it('should leave without asking once the edits are saved', async () => {
+      mockGameInformation(true)
+      await renderAsyncComponent(GameInformationDetails)
+      await userEvent.type(screen.getByRole('textbox'), ' now')
+      await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+      await flushPromises()
+      const confirm = vi.spyOn(window, 'confirm')
+
+      expect(leaveGuard()()).toBe(true)
+      expect(confirm).not.toHaveBeenCalled()
+    })
+
+    it('should still ask when the save was refused', async () => {
+      const $gameInformation = mockGameInformation(true)
+      $gameInformation.apiUpdateContent.mockResolvedValue(null)
+      await renderAsyncComponent(GameInformationDetails)
+      await userEvent.type(screen.getByRole('textbox'), ' now')
+      await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+      await flushPromises()
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+      expect(leaveGuard()()).toBe(true)
+      expect(confirm).toHaveBeenCalledOnce()
+    })
   })
 })

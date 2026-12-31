@@ -170,9 +170,9 @@ describe('GameSearchRepository', () => {
         createdAt: minutesBefore(now, 3).toISOString(),
         statusChangedAt: minutesBefore(now, 2).toISOString(),
         players: [
-          { id: creator.id, username: creator.username },
-          { id: secondPlayer.id, username: secondPlayer.username },
-          { id: firstPlayer.id, username: firstPlayer.username },
+          { id: creator.id, displayName: creator.username },
+          { id: secondPlayer.id, displayName: secondPlayer.username },
+          { id: firstPlayer.id, displayName: firstPlayer.username },
         ],
       })
       expect(searches[0]).toMatchObject({
@@ -180,12 +180,27 @@ describe('GameSearchRepository', () => {
         gameEtiId: null,
         note: '',
         status: GameSearchStatus.OPEN,
-        players: [{ id: firstPlayer.id, username: firstPlayer.username }],
+        players: [{ id: firstPlayer.id, displayName: firstPlayer.username }],
       })
       expect(searches[2]).toMatchObject({
         status: GameSearchStatus.RUNNING,
-        players: [{ id: secondPlayer.id, username: secondPlayer.username }],
+        players: [{ id: secondPlayer.id, displayName: secondPlayer.username }],
       })
+    })
+
+    it('should name a player by their nickname when they have one', async () => {
+      const creator = await usersRepository.seedEntry({
+        permissionGroupId,
+        nickname: 'Fragger',
+      })
+      createdUserIds.push(creator.id)
+      await seedSearch(creator.id)
+
+      const [search] = await findOwnActive()
+
+      expect(search.players).toEqual([
+        { id: creator.id, displayName: 'Fragger' },
+      ])
     })
   })
 
@@ -660,7 +675,7 @@ describe('GameSearchRepository', () => {
       expect(await repository.findPlayerIds(id)).toEqual([creator.id])
       const [search] = await findOwnActive()
       expect(search.players).toEqual([
-        { id: creator.id, username: creator.username },
+        { id: creator.id, displayName: creator.username },
       ])
 
       await usersRepository.deleteEntry(creator.id)

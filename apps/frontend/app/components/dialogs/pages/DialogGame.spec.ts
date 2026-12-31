@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
@@ -262,11 +263,15 @@ describe('DialogGame', () => {
       props: { modelValue: true, data: listEntry },
     })
     const nameField = await screen.findByLabelText('pages.games.dialog.name')
-    await userEvent.type(nameField, 'Counter-Strike 2')
+    await flushPromises()
 
-    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+    // The form stays disabled, so nothing is typed into it and the save can't be pressed.
+    expect(nameField).toBeDisabled()
+    const saveButton = screen.getByRole('button', { name: 'form.edit' })
+    expect(saveButton).toBeDisabled()
+    await userEvent.click(saveButton, { pointerEventsCheck: 0 })
 
-    expect(apiDetail).toHaveBeenCalledTimes(2)
+    expect(apiDetail).toHaveBeenCalledOnce()
     expect(apiUpdate).not.toHaveBeenCalled()
     expect(view.emitted('edit')).toBeUndefined()
   })
@@ -309,5 +314,79 @@ describe('DialogGame', () => {
         await screen.findByLabelText('pages.games.dialog.name'),
       ).toHaveValue('Counter-Strike')
     })
+  })
+
+  it('should keep the form disabled until the details of the game arrived', async () => {
+    const answers: ((value: typeof details) => void)[] = []
+    apiDetail.mockImplementation(
+      async () =>
+        await new Promise((resolve) => {
+          answers.push(resolve)
+        }),
+    )
+    renderComponent(DialogGame, {
+      props: { modelValue: true, data: listEntry },
+    })
+
+    const nameField = await screen.findByLabelText('pages.games.dialog.name')
+    expect(nameField).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'form.edit' })).toBeDisabled()
+
+    answers[0](details)
+    await waitFor(() => {
+      expect(nameField).toBeEnabled()
+    })
+    expect(nameField).toHaveValue('Counter-Strike')
+    expect(screen.getByRole('button', { name: 'form.edit' })).toBeEnabled()
+  })
+
+  it('should not fill the form with the details of a game opened before', async () => {
+    const answers: ((value: typeof details) => void)[] = []
+    apiDetail.mockImplementation(
+      async () =>
+        await new Promise((resolve) => {
+          answers.push(resolve)
+        }),
+    )
+    const view = renderComponent(DialogGame, {
+      props: { modelValue: true, data: listEntry },
+    })
+    await waitFor(() => {
+      expect(answers).toHaveLength(1)
+    })
+
+    await view.rerender({ modelValue: true, data: undefined })
+    answers[0](details)
+    await flushPromises()
+
+    const nameField = screen.getByLabelText('pages.games.dialog.name')
+    expect(nameField).toHaveValue('')
+    expect(nameField).toBeEnabled()
+  })
+
+  it('should keep the save disabled when the details of the game fail to load', async () => {
+    apiDetail.mockResolvedValueOnce(details).mockResolvedValueOnce(null)
+    const view = renderComponent(DialogGame, {
+      props: { modelValue: true, data: listEntry },
+    })
+    const nameField = await screen.findByLabelText('pages.games.dialog.name')
+    await waitFor(() => {
+      expect(nameField).toHaveValue('Counter-Strike')
+    })
+
+    // The dialog is closed with a cancel, then opened again for a game whose details don't arrive.
+    await view.rerender({ modelValue: false, data: listEntry })
+    await view.rerender({
+      modelValue: true,
+      data: { ...listEntry, slug: 'other-game', name: 'Other game' },
+    })
+    await flushPromises()
+
+    // The fields of the game before would otherwise be saved onto this one.
+    expect(apiDetail).toHaveBeenCalledTimes(2)
+    const reopenedField = screen.getByLabelText('pages.games.dialog.name')
+    expect(reopenedField).toHaveValue('')
+    expect(reopenedField).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'form.edit' })).toBeDisabled()
   })
 })

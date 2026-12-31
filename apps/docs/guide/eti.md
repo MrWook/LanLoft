@@ -175,8 +175,10 @@ Keep in mind:
 
 - An attendee clicks **That's me** on their PC, so their name shows instead of the PC's name.
 - The `orga` group can **Link to user** a PC whose owner forgot.
-- ETI only reports when a game starts and when it closes. A PC that crashed mid-game stays listed: remove it with the
-  close button on its chip.
+- ETI only reports when a game starts and when it closes. A PC that crashed mid-game stays listed, and its chip shows
+  since when: end its session with the stop button on its chip (**End session**). The stop button in the game's header
+  ends the sessions of all its players. Only the sessions end, and a launcher that is still running reports its game
+  again.
 
 ::: details The newer ETI launcher and its lan-server
 The newer ETI launcher reports to the ETI lan-server instead of LanLoft. The setup can run the lan-server next to

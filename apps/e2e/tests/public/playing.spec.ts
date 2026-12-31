@@ -23,7 +23,7 @@ test('a machine reporting a game through ETI is listed with its player', async (
     game.getByText(machine.player_name, { exact: true }),
   ).toBeVisible()
   // only users with the deletePlaying permission may clear a game
-  await expect(game.getByTestId('button-delete')).toBeHidden()
+  await expect(game.getByTestId('playing-end-sessions')).toBeHidden()
 
   await reportPlaying(request, machine)
 })
