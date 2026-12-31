@@ -261,6 +261,7 @@ const catalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
   items: [],
   bundles: [],
   paymentMethods: [],
+  discounts: [],
 })
 // the newest first
 const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])

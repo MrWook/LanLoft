@@ -17,6 +17,7 @@ const body: PlaceOrderBody = {
   paymentMethodId: 1,
   note: 'ohne Zwiebeln',
   lines: [{ kind: OrderLineKind.ITEM, id: 3, quantity: 2 }],
+  expectedPrices: { 'item:3': 250 },
 }
 
 // Every call with the request it sends, the message path is the third argument

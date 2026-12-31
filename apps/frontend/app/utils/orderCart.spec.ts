@@ -15,6 +15,7 @@ import {
   cartTotal,
   maxCartQuantity,
   setCartQuantity,
+  toExpectedPrices,
   toRequestLines,
 } from './orderCart'
 
@@ -23,6 +24,8 @@ const cola: OfferItem = {
   name: 'Cola',
   description: '0,5 l',
   price: 250,
+  listPrice: 250,
+  discountId: null,
   stock: null,
   imagePath: null,
   tagIds: [],
@@ -33,6 +36,8 @@ const chips: OfferItem = {
   name: 'Chips',
   description: 'Paprika',
   price: 300,
+  listPrice: 300,
+  discountId: null,
   stock: 3,
   imagePath: '/files/chips.png',
   tagIds: [],
@@ -43,6 +48,8 @@ const menu: OfferBundle = {
   name: 'Menü',
   description: 'Cola und Chips',
   price: 500,
+  listPrice: 500,
+  discountId: null,
   available: 3,
   imagePath: null,
   tagIds: [],
@@ -56,6 +63,7 @@ const catalog: OrderCatalogPayload = {
   items: [cola, chips],
   bundles: [menu],
   paymentMethods: [{ id: 1, name: 'Bar', kind: PaymentMethodKind.MANUAL }],
+  discounts: [],
 }
 
 const colaLine: CartLine = {
@@ -301,5 +309,19 @@ describe('toRequestLines', () => {
       { kind: 'item', id: 1, quantity: 1 },
       { kind: 'bundle', id: 1, quantity: 2 },
     ])
+  })
+})
+
+describe('toExpectedPrices', () => {
+  it('should name the unit price the cart shows for each item and bundle', () => {
+    const rows = cartRows([colaLine, { ...menuLine, quantity: 2 }], {
+      ...catalog,
+      items: [{ ...cola, price: 200, discountId: 3 }, chips],
+    })
+
+    expect(toExpectedPrices(rows)).toEqual({
+      'item:1': 200,
+      'itemGroup:1': 500,
+    })
   })
 })

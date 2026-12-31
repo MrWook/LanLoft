@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import OrdersRepository from '../../../db/repository/Orders'
@@ -18,7 +18,11 @@ import saleRoute from './sale.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const line = { kind: OrderLineKind.ITEM, id: 3, quantity: 2 }
-const payload = { paymentMethodId: 1, lines: [line] }
+const payload = {
+  paymentMethodId: 1,
+  lines: [line],
+  expectedPrices: { 'item:3': 250 },
+}
 
 const sell = async (
   body: object = payload,
@@ -33,6 +37,10 @@ const sell = async (
   )
 
 describe('POST /admin/orders/sales', () => {
+  beforeEach(() => {
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+  })
+
   it('should need a permission and publish the orders topic', async () => {
     expect(await routeConfigsOf(saleRoute)).toEqual([
       {
@@ -65,9 +73,11 @@ describe('POST /admin/orders/sales', () => {
       {
         paymentMethodId: 1,
         lines: [{ kind: 'item', id: 3, quantity: 2 }],
+        expectedPrices: { 'item:3': 250 },
         cardUid: 'a1:b2:c3:d4',
       },
       expect.any(Date),
+      'Europe/Berlin',
     )
   })
 
@@ -183,6 +193,7 @@ describe('POST /admin/orders/sales', () => {
     ['a quantity of 0', { ...payload, lines: [{ ...line, quantity: 0 }] }],
     ['no payment method', { ...payload, paymentMethodId: undefined }],
     ['an empty card uid', { ...payload, cardUid: '' }],
+    ['no expected prices', { ...payload, expectedPrices: undefined }],
   ])('should reject %s', async (_name, body) => {
     const sellMock = vi.spyOn(OrdersRepository.prototype, 'sell')
 
@@ -213,21 +224,35 @@ describe('POST /admin/orders/sales', () => {
     },
   )
 
-  it('sells while closed', async () => {
-    const findAllMock = vi
-      .spyOn(SettingsRepository.prototype, 'findAll')
-      .mockResolvedValue([{ name: 'shopClosed', value: 'true' }])
-    vi.spyOn(OrdersRepository.prototype, 'sell').mockResolvedValue({
-      id: 12,
-      balance: null,
-      isCharged: false,
-      lowStock: [],
-    })
+  it('refuses a sale with a changed price with 409', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'sell').mockRejectedValue(
+      new OrderError(ErrorCodes.orderPriceChanged),
+    )
+
+    const response = await sell()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.orderPriceChanged)
+  })
+
+  it('sells while closed, in the time zone of the party', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([
+      { name: 'shopClosed', value: 'true' },
+      { name: 'timeZone', value: 'America/New_York' },
+    ])
+    const sellMock = vi
+      .spyOn(OrdersRepository.prototype, 'sell')
+      .mockResolvedValue({
+        id: 12,
+        balance: null,
+        isCharged: false,
+        lowStock: [],
+      })
 
     const response = await sell()
 
     expect(response.statusCode).toBe(200)
-    expect(findAllMock).not.toHaveBeenCalled()
+    expect(sellMock.mock.calls[0][3]).toBe('America/New_York')
   })
 
   it('should answer 401 without a user', async () => {

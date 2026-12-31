@@ -20,6 +20,11 @@ import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest
 import FoodRunsTestRepository from '~/tests/db/repositories/FoodRunsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import DiscountsTestRepository from '~/tests/db/repositories/DiscountsTest'
+import {
+  DiscountKind,
+  DiscountTargetKind,
+} from '@repo/shared/src/api/admin/orders/discounts.schema'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
@@ -42,7 +47,10 @@ import {
   PaymentMethodKind,
   ORDER_STOCK_MAX,
 } from '@repo/shared/src/api/general/orders/orderTypes'
-import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import {
+  expectedPriceKey,
+  type RequestedOrderLine,
+} from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import { ADMIN_ORDERS_PAGE_SIZE } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import { FoodRunPayment } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
@@ -108,6 +116,8 @@ describe('OrdersRepository', () => {
   let paymentMethodIds: number[] = []
   let userIds: number[] = []
   let transactionIds: number[] = []
+  let discountIds: number[] = []
+  let discounts: DiscountsTestRepository
 
   const uniqueName = (prefix: string) => `${prefix} ${randomUUID()}`
 
@@ -146,6 +156,21 @@ describe('OrdersRepository', () => {
   ) => {
     const id = await catalog.seedPaymentMethod(...args)
     paymentMethodIds.push(id)
+    return id
+  }
+
+  // A discount that runs from an hour ago to an hour from now, 20 percent off unless the overrides say otherwise
+  const seedDiscount = async (
+    overrides: Parameters<DiscountsTestRepository['seedEntry']>[0] = {},
+  ) => {
+    const now = nowInSeconds()
+    const id = await discounts.seedEntry({
+      name: uniqueName('Happy Hour'),
+      startsAt: secondsBefore(now, 3600),
+      endsAt: secondsBefore(now, -3600),
+      ...overrides,
+    })
+    discountIds.push(id)
     return id
   }
 
@@ -246,6 +271,7 @@ describe('OrdersRepository', () => {
     repository = new OrdersTestRepository(drizzleSetup.db)
     catalog = new OrderCatalogTestRepository(drizzleSetup.db)
     balances = new BalanceTestRepository(drizzleSetup.db)
+    discounts = new DiscountsTestRepository(drizzleSetup.db)
     usersRepository = new UsersTestRepository(drizzleSetup.db)
     permissionGroupsRepository = new PermissionGroupsTestRepository(
       drizzleSetup.db,
@@ -262,6 +288,9 @@ describe('OrdersRepository', () => {
     await catalog.deleteItems(itemIds)
     await catalog.deletePaymentMethods(paymentMethodIds)
     await balances.deleteCardsOf(userIds)
+    for (const id of discountIds) {
+      await discounts.remove(id)
+    }
     for (const id of userIds) {
       await usersRepository.deleteEntry(id)
     }
@@ -271,6 +300,7 @@ describe('OrdersRepository', () => {
     paymentMethodIds = []
     userIds = []
     transactionIds = []
+    discountIds = []
   })
 
   afterAll(async () => {
@@ -343,8 +373,20 @@ describe('OrdersRepository', () => {
         ],
       }
       expect(await repository.findLines(id)).toEqual([
-        { id: expect.any(Number) as number, orderId: id, ...colaLine },
-        { id: expect.any(Number) as number, orderId: id, ...menuLine },
+        {
+          id: expect.any(Number) as number,
+          orderId: id,
+          ...colaLine,
+          listPrice: 250,
+          discountId: null,
+        },
+        {
+          id: expect.any(Number) as number,
+          orderId: id,
+          ...menuLine,
+          listPrice: 1000,
+          discountId: null,
+        },
       ])
       expect(await repository.findByUser(user.id)).toEqual([
         {
@@ -475,6 +517,155 @@ describe('OrdersRepository', () => {
 
       expect(await repository.findByUser(user.id)).toEqual([])
       expect(await catalog.findItemStock(colaId)).toBe(5)
+    })
+
+    describe('discounts', () => {
+      it('stores the list price and the price paid', async () => {
+        const user = await seedUser()
+        const paymentMethodId = await seedPaymentMethod()
+        const colaId = await seedItem({ price: 250, stock: 10 })
+        const pizzaId = await seedItem({ price: 800 })
+        const menuId = await seedBundle([{ itemId: pizzaId, quantity: 1 }], {
+          price: 1000,
+        })
+        const colaDiscountId = await seedDiscount({
+          targets: [{ kind: DiscountTargetKind.ITEM, targetId: colaId }],
+        })
+        const menuDiscountId = await seedDiscount({
+          kind: DiscountKind.FIXED_PRICE,
+          value: 900,
+          targets: [{ kind: DiscountTargetKind.ITEM_GROUP, targetId: menuId }],
+        })
+
+        const { id } = await place(
+          user.id,
+          {
+            paymentMethodId,
+            note: '',
+            lines: [item(colaId, 2), bundle(menuId, 1), item(pizzaId, 1)],
+            expectedPrices: {
+              [expectedPriceKey(OrderLineKind.ITEM, colaId)]: 200,
+              [expectedPriceKey(OrderLineKind.BUNDLE, menuId)]: 900,
+              [expectedPriceKey(OrderLineKind.ITEM, pizzaId)]: 800,
+            },
+          },
+          nowInSeconds(),
+        )
+
+        expect(
+          (await repository.findLines(id)).map(
+            ({ itemId, itemGroupId, price, listPrice, discountId }) => ({
+              itemId,
+              itemGroupId,
+              price,
+              listPrice,
+              discountId,
+            }),
+          ),
+        ).toEqual([
+          {
+            itemId: colaId,
+            itemGroupId: null,
+            price: 200,
+            listPrice: 250,
+            discountId: colaDiscountId,
+          },
+          {
+            itemId: null,
+            itemGroupId: menuId,
+            price: 900,
+            listPrice: 1000,
+            discountId: menuDiscountId,
+          },
+          {
+            itemId: pizzaId,
+            itemGroupId: null,
+            price: 800,
+            listPrice: 800,
+            discountId: null,
+          },
+        ])
+      })
+
+      it('charges the same for balance and cash', async () => {
+        const now = nowInSeconds()
+        const user = await seedUser()
+        await balances.seedTransaction(user.id, 1000)
+        const balanceMethodId = await seedPaymentMethod({
+          kind: PaymentMethodKind.BALANCE,
+        })
+        const cashMethodId = await seedPaymentMethod()
+        const colaId = await seedItem({ price: 300, stock: 10 })
+        await seedDiscount({
+          targets: [{ kind: DiscountTargetKind.ITEM, targetId: colaId }],
+        })
+        const expectedPrices = {
+          [expectedPriceKey(OrderLineKind.ITEM, colaId)]: 240,
+        }
+
+        const fromBalance = await place(
+          user.id,
+          {
+            paymentMethodId: balanceMethodId,
+            note: '',
+            lines: [item(colaId, 2)],
+            expectedPrices,
+          },
+          now,
+        )
+        const inCash = await place(
+          user.id,
+          {
+            paymentMethodId: cashMethodId,
+            note: '',
+            lines: [item(colaId, 2)],
+            expectedPrices,
+          },
+          now,
+        )
+
+        const totals = (await repository.findByUser(user.id))
+          .map(({ id, total }) => ({ id, total }))
+          .sort((first, second) => first.id - second.id)
+        expect(totals).toEqual([
+          { id: fromBalance.id, total: 480 },
+          { id: inCash.id, total: 480 },
+        ])
+        expect(await balances.balanceOf(user.id)).toBe(1000 - 480)
+      })
+
+      it('refuses an order with a changed price with 409 and changes nothing', async () => {
+        const user = await seedUser()
+        await balances.seedTransaction(user.id, 1000)
+        const paymentMethodId = await seedPaymentMethod({
+          kind: PaymentMethodKind.BALANCE,
+        })
+        const colaId = await seedItem({ price: 300, stock: 5 })
+        await seedDiscount({
+          targets: [{ kind: DiscountTargetKind.ITEM, targetId: colaId }],
+        })
+
+        // The shop still showed the list price, the discount started since
+        await expectOrderError(
+          place(
+            user.id,
+            {
+              paymentMethodId,
+              note: '',
+              lines: [item(colaId, 2)],
+              expectedPrices: {
+                [expectedPriceKey(OrderLineKind.ITEM, colaId)]: 300,
+              },
+            },
+            nowInSeconds(),
+          ),
+          ErrorCodes.orderPriceChanged,
+        )
+
+        expect(await repository.findByUser(user.id)).toEqual([])
+        expect(await catalog.findItemStock(colaId)).toBe(5)
+        expect(await balances.balanceOf(user.id)).toBe(1000)
+      })
     })
 
     describe('from the balance', () => {
@@ -1659,6 +1850,35 @@ describe('OrdersRepository', () => {
   })
 
   describe('sell', () => {
+    it('charges the discounted price at the counter', async () => {
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem({ price: 250, stock: 5 })
+      const discountId = await seedDiscount({
+        targets: [{ kind: DiscountTargetKind.ITEM, targetId: colaId }],
+      })
+
+      const { id } = await sell(
+        staff.id,
+        {
+          paymentMethodId,
+          lines: [item(colaId, 2)],
+          expectedPrices: {
+            [expectedPriceKey(OrderLineKind.ITEM, colaId)]: 200,
+          },
+        },
+        nowInSeconds(),
+      )
+
+      expect(await repository.findLines(id)).toEqual([
+        expect.objectContaining({
+          itemId: colaId,
+          price: 200,
+          listPrice: 250,
+          discountId,
+        }) as unknown,
+      ])
+    })
+
     it('should store a done, paid and locked order without a user for a manual method without a card', async () => {
       const now = nowInSeconds()
       const paymentMethodId = await seedPaymentMethod()
@@ -1692,6 +1912,8 @@ describe('OrdersRepository', () => {
           itemGroupId: null,
           name: colaName,
           price: 250,
+          listPrice: 250,
+          discountId: null,
           quantity: 2,
           contents: null,
         },
@@ -1974,6 +2196,7 @@ describe('OrdersRepository', () => {
           orders: 2,
           total: 2 * 250 + 250 + 2 * 400,
           unpaidTotal: 250 + 2 * 400,
+          discountGiven: 0,
         },
         {
           paymentMethodId: cardId,
@@ -1981,7 +2204,109 @@ describe('OrdersRepository', () => {
           orders: 1,
           total: 400,
           unpaidTotal: 0,
+          discountGiven: 0,
         },
+      ])
+    })
+  })
+
+  describe('report discounts', () => {
+    // A done order of 2 colas at 200 instead of 250 and 1 menu at 900 instead of 1000 under two discounts, and an open
+    // order that gives nothing yet
+    const sellDiscounted = async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem({ price: 250, stock: 10 })
+      const menuId = await seedBundle([{ itemId: colaId, quantity: 1 }], {
+        price: 1000,
+      })
+      const colaDiscountId = await seedDiscount({
+        targets: [{ kind: DiscountTargetKind.ITEM, targetId: colaId }],
+      })
+      const menuDiscountId = await seedDiscount({
+        kind: DiscountKind.FIXED_PRICE,
+        value: 900,
+        targets: [{ kind: DiscountTargetKind.ITEM_GROUP, targetId: menuId }],
+      })
+      const { id } = await place(
+        user.id,
+        {
+          paymentMethodId,
+          note: '',
+          lines: [item(colaId, 2), bundle(menuId, 1)],
+        },
+        nowInSeconds(),
+      )
+      await updateOrder(id, { status: OrderStatus.DONE })
+      await place(
+        user.id,
+        { paymentMethodId, note: '', lines: [item(colaId, 1)] },
+        nowInSeconds(),
+      )
+      return { id, paymentMethodId, colaDiscountId, menuDiscountId }
+    }
+
+    it('shows the discount given per discount and in total', async () => {
+      const { paymentMethodId, colaDiscountId, menuDiscountId } =
+        await sellDiscounted()
+
+      const report = await repository.report()
+
+      const own = report.discounts.filter(
+        ({ id }) => id === colaDiscountId || id === menuDiscountId,
+      )
+      expect(own).toHaveLength(2)
+      expect(own).toEqual(
+        expect.arrayContaining([
+          {
+            id: colaDiscountId,
+            name: expect.any(String) as string,
+            count: 2,
+            given: 100,
+          },
+          {
+            id: menuDiscountId,
+            name: expect.any(String) as string,
+            count: 1,
+            given: 100,
+          },
+        ]) as unknown,
+      )
+      expect(report.totalGiven).toBe(
+        report.discounts.reduce((sum, { given }) => sum + given, 0),
+      )
+      expect(
+        report.revenue.find((row) => row.paymentMethodId === paymentMethodId),
+      ).toMatchObject({ total: 2 * 200 + 900, discountGiven: 200 })
+    })
+
+    it('keeps the discount given after the discount was deleted', async () => {
+      const { id, colaDiscountId, menuDiscountId } = await sellDiscounted()
+
+      await discounts.remove(colaDiscountId)
+      await discounts.remove(menuDiscountId)
+
+      const report = await repository.report()
+      expect(
+        report.discounts.filter(
+          ({ id: discountId }) =>
+            discountId === colaDiscountId || discountId === menuDiscountId,
+        ),
+      ).toEqual([])
+      // Other spec files may sell under deleted discounts at the same time, so the row holds at least these lines
+      const deleted = report.discounts.at(-1)
+      expect(deleted).toMatchObject({ id: null, name: '' })
+      expect(deleted?.given).toBeGreaterThanOrEqual(200)
+      const lines = (await repository.findLines(id)).map(
+        ({ price, listPrice, discountId }) => ({
+          price,
+          listPrice,
+          discountId,
+        }),
+      )
+      expect(lines).toEqual([
+        { price: 200, listPrice: 250, discountId: null },
+        { price: 900, listPrice: 1000, discountId: null },
       ])
     })
   })

@@ -7,7 +7,11 @@ import type {
   OfferItem,
   OrderCatalogPayload,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
-import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import {
+  type ExpectedPrices,
+  expectedPriceKey,
+  type RequestedOrderLine,
+} from '@repo/shared/src/api/general/orders/placeOrder.schema'
 
 // A line of the cart: what the attendee put in it, with the name and the price of the moment
 export interface CartLine {
@@ -119,3 +123,10 @@ export const toRequestLines = (
   cart: readonly CartLine[],
 ): RequestedOrderLine[] =>
   cart.map(({ kind, id, quantity }) => ({ kind, id, quantity }))
+
+// The unit prices the cart shows, which the server compares with its own: a discount that started or ended meanwhile
+// refuses the order instead of charging a price nobody saw
+export const toExpectedPrices = (rows: readonly CartRow[]): ExpectedPrices =>
+  Object.fromEntries(
+    rows.map(({ kind, id, price }) => [expectedPriceKey(kind, id), price]),
+  )

@@ -127,6 +127,7 @@ import {
   cartRows,
   cartTotal,
   setCartQuantity,
+  toExpectedPrices,
   toRequestLines,
 } from '~/utils/orderCart'
 import type {
@@ -180,6 +181,7 @@ const offer = useLastLoaded<OrderCatalogPayload>(data, {
   items: [],
   bundles: [],
   paymentMethods: [],
+  discounts: [],
 })
 // An offer that never arrived would look like a shop that sells nothing
 const isOfferLoadFailed = useLoadFailed(data)
@@ -269,6 +271,7 @@ const onSell = async (method: OfferPaymentMethod) => {
     const response = await $counter.apiSell({
       paymentMethodId: method.id,
       lines: toRequestLines(cart.value),
+      expectedPrices: toExpectedPrices(rows.value),
       ...(props.cardUid !== null && { cardUid: props.cardUid }),
     })
     if (response) {

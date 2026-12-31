@@ -3,6 +3,7 @@ import {
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import { expectedPriceKey } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import {
   pick,
   presentAttendees,
@@ -57,6 +58,13 @@ const order: SimulationAction = {
               ? randomInt(context.random, 1, 2)
               : 1,
         })),
+        // the prices the catalog showed, as the shop sends them
+        expectedPrices: Object.fromEntries(
+          items.map((item) => [
+            expectedPriceKey(OrderLineKind.ITEM, item.id),
+            item.price,
+          ]),
+        ),
       },
     })
   },

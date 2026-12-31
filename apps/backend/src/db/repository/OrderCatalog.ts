@@ -13,6 +13,11 @@ import {
   bundleTags,
 } from '../../services/orders/orderLines'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
+import DiscountsRepository, { type CurrentDiscount } from './Discounts'
+import effectivePrice, {
+  type PricedEntry,
+} from '@repo/shared/src/api/general/orders/effectivePrice'
+import { DiscountTargetKind } from '@repo/shared/src/api/admin/orders/discounts.schema'
 import type {
   OrderCatalogPayload,
   OrderLineContent,
@@ -40,6 +45,28 @@ export interface CatalogImage {
 type BundleContent = OrderLineContent & { stock: number | null }
 
 const catalogTables = { items: itemsTable, bundles: itemGroupsTable }
+
+// Whether the discount names an entry of the offer: an item or a bundle by its id, or one of their tags
+const targetsAnyOf = (
+  discount: CurrentDiscount,
+  entries: readonly PricedEntry[],
+): boolean =>
+  discount.targets.some(({ kind, targetId }) =>
+    entries.some((entry) => {
+      switch (kind) {
+        case DiscountTargetKind.ITEM:
+          return entry.kind === 'item' && entry.id === targetId
+        case DiscountTargetKind.ITEM_GROUP:
+          return entry.kind === 'itemGroup' && entry.id === targetId
+        case DiscountTargetKind.ITEM_TAG:
+          return entry.tagIds.includes(targetId)
+        default: {
+          const unknownKind: never = kind
+          return unknownKind
+        }
+      }
+    }),
+  )
 
 const itemColumns = {
   id: itemsTable.id,
@@ -108,7 +135,9 @@ class OrderCatalogRepository {
 
   // What attendees can order: the active items, the active bundles, whatever their items are switched to, with how
   // many of them the current stock of their items allows, and the active payment methods; each sorted by name
-  async findOffer(): Promise<OrderCatalogPayload> {
+  // Prices the offer at `now`, the daily windows of the discounts read in `timeZone`, the party's zone. The discounts
+  // that run later come along, so the shop can work the prices out again when one starts or ends.
+  async findOffer(now: Date, timeZone: string): Promise<OrderCatalogPayload> {
     const items = await this.db
       .select(itemColumns)
       .from(itemsTable)
@@ -139,26 +168,56 @@ class OrderCatalogRepository {
       .where(eq(paymentMethodsTable.isActive, true))
       .orderBy(asc(paymentMethodsTable.name), asc(paymentMethodsTable.id))
       .execute()
+    const current = await new DiscountsRepository(this.db).findCurrent(now)
+
+    const entries: PricedEntry[] = []
+    const priced = (entry: PricedEntry) => {
+      entries.push(entry)
+      return {
+        ...effectivePrice(entry, now, current, timeZone),
+        listPrice: entry.listPrice,
+      }
+    }
+
+    const offeredItems = items.map((item) => {
+      const tagIds = tagIdsByItem.get(item.id) ?? []
+      return {
+        ...item,
+        ...priced({ kind: 'item', id: item.id, listPrice: item.price, tagIds }),
+        tagIds,
+      }
+    })
+    const offeredBundles = bundles.map((bundle) => {
+      const bundleContents = contents.get(bundle.id) ?? []
+      const tagIds = bundleTags(
+        bundleContents.map((content) => tagIdsByItem.get(content.itemId) ?? []),
+      )
+      return {
+        ...bundle,
+        ...priced({
+          kind: 'itemGroup',
+          id: bundle.id,
+          listPrice: bundle.price,
+          tagIds,
+        }),
+        available: bundleAvailability(bundleContents),
+        contents: bundleContents.map(toLineContent),
+        tagIds,
+      }
+    })
 
     return {
-      items: items.map((item) => ({
-        ...item,
-        tagIds: tagIdsByItem.get(item.id) ?? [],
-      })),
-      bundles: bundles.map((bundle) => {
-        const bundleContents = contents.get(bundle.id) ?? []
-        return {
-          ...bundle,
-          available: bundleAvailability(bundleContents),
-          contents: bundleContents.map(toLineContent),
-          tagIds: bundleTags(
-            bundleContents.map(
-              (content) => tagIdsByItem.get(content.itemId) ?? [],
-            ),
-          ),
-        }
-      }),
+      items: offeredItems,
+      bundles: offeredBundles,
       paymentMethods,
+      discounts: current
+        .filter((discount) => targetsAnyOf(discount, entries))
+        .map(({ startsAt, endsAt, ...discount }) => ({
+          ...discount,
+          targets: [...discount.targets],
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+        })),
     }
   }
 

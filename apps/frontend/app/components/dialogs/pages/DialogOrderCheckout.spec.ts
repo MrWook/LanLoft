@@ -381,6 +381,7 @@ describe('DialogOrderCheckout', () => {
             { kind: OrderLineKind.ITEM, id: 1, quantity: 2 },
             { kind: OrderLineKind.BUNDLE, id: 4, quantity: 1 },
           ],
+          expectedPrices: { 'item:1': 250, 'itemGroup:4': 500 },
         },
         expect.any(Function) as (code: unknown) => boolean,
       )

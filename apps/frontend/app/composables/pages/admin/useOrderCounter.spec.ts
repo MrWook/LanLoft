@@ -17,6 +17,7 @@ const base = '/admin/orders/balance'
 const sale: SellBody = {
   paymentMethodId: 3,
   lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 2 }],
+  expectedPrices: { 'item:1': 250 },
   cardUid: 'A1B2C3D4',
 }
 

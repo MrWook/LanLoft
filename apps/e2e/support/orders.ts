@@ -22,10 +22,15 @@ import type {
 import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   BALANCE_AMOUNT_MAX,
+  OrderLineKind,
   OrderScope,
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
-import type { PlaceOrderBody } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import {
+  type PlaceOrderBody,
+  expectedPriceKey,
+} from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import { apiUrl, removeLeftovers } from './api'
 
 export const ordersPath = '/general/orders'
@@ -93,11 +98,28 @@ export const createPaymentMethod = async (
     }),
   )
 
-// An order of whoever the request is logged in as, e.g. an attendee's `context.request`
+// An order of whoever the request is logged in as, e.g. an attendee's `context.request`. The prices it expects are the
+// ones the offer shows at this moment, as the shop sends them.
 export const placeOrder = async (
   request: APIRequestContext,
-  body: PlaceOrderBody,
-) => await idOf(await request.post(apiUrl(ordersPath), { data: body }))
+  body: Omit<PlaceOrderBody, 'expectedPrices'>,
+) => {
+  const offerResponse = await request.get(apiUrl(`${ordersPath}/catalog`))
+  expect(offerResponse.status()).toBe(200)
+  const offer = (await offerResponse.json()) as OrderCatalogPayload
+  const expectedPrices = Object.fromEntries(
+    body.lines.map(({ kind, id }) => {
+      const entries = kind === OrderLineKind.ITEM ? offer.items : offer.bundles
+      const price = entries.find((entry) => entry.id === id)?.price ?? 0
+      return [expectedPriceKey(kind, id), price]
+    }),
+  )
+  return await idOf(
+    await request.post(apiUrl(ordersPath), {
+      data: { ...body, expectedPrices },
+    }),
+  )
+}
 
 // Deletes the orders whose note starts with `note`, open and closed ones, even when their user is deleted already, and
 // the ones paid with a payment method of `paymentMethodNames`: the counter's sales have no note. Deleting an order

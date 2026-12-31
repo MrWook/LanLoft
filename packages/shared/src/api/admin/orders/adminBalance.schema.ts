@@ -1,6 +1,9 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 import { balanceTransactionTypebox } from '../../general/orders/balance.schema'
-import { requestedOrderLineTypebox } from '../../general/orders/placeOrder.schema'
+import {
+  expectedPricesTypebox,
+  requestedOrderLineTypebox,
+} from '../../general/orders/placeOrder.schema'
 import {
   BALANCE_AMOUNT_MAX,
   ORDER_MAX_LINES,
@@ -56,6 +59,7 @@ export const sellBodySchema = Type.Object({
     minItems: 1,
     maxItems: ORDER_MAX_LINES,
   }),
+  expectedPrices: expectedPricesTypebox,
   cardUid: Type.Optional(cardUidTypebox),
 })
 

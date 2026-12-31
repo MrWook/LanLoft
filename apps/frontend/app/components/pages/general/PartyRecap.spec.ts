@@ -74,8 +74,11 @@ const money: PartyRecap['money'] = {
       orders: 4,
       total: 1050,
       unpaidTotal: 250,
+      discountGiven: 0,
     },
   ],
+  discounts: [],
+  totalGiven: 0,
   balance: {
     topUps: 5000,
     payouts: 1000,

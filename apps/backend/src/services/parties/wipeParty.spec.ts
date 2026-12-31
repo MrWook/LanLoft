@@ -24,6 +24,10 @@ import etiGameSessionsTable from '~/src/db/schema/independent/etiGameSessions'
 import etiPlayerLinksTable from '~/src/db/schema/independent/etiPlayerLinks'
 import ordersTable from '~/src/db/schema/orders/orders'
 import orderItemsTable from '~/src/db/schema/orders/orderItems'
+import discountsTable from '~/src/db/schema/orders/discounts'
+import discountTargetsTable from '~/src/db/schema/orders/discountTargets'
+import DiscountsTestRepository from '~/tests/db/repositories/DiscountsTest'
+import { DiscountTargetKind } from '@repo/shared/src/api/admin/orders/discounts.schema'
 import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
 import seatingOccupantsTable from '~/src/db/schema/seating/seatingOccupants'
 import tournamentsTable from '~/src/db/schema/tournament/tournaments'
@@ -115,6 +119,8 @@ const WIPED: Record<string, MySqlTable> = {
   etiPlayers: etiPlayersTable,
   orders: ordersTable,
   orderItems: orderItemsTable,
+  discounts: discountsTable,
+  discountTargets: discountTargetsTable,
   balanceTransactions: balanceTransactionsTable,
   seatingOccupants: seatingOccupantsTable,
   tournaments: tournamentsTable,
@@ -309,6 +315,9 @@ describe('wipeParty', () => {
     const catalog = new OrderCatalogTestRepository(db)
     const itemId = await catalog.seedItem({ restockAlertedAt: NOW })
     const paymentMethodId = await catalog.seedPaymentMethod()
+    await new DiscountsTestRepository(db).seedEntry({
+      targets: [{ kind: DiscountTargetKind.ITEM, targetId: itemId }],
+    })
     const { id: orderId } = await new OrdersTestRepository(db).place(
       userId,
       {
@@ -523,6 +532,11 @@ describe('wipeParty', () => {
 
   it('deletes the series', async () => {
     expect(await countRows(dutyShiftSeriesTable)).toBe(0)
+  })
+
+  it('deletes the discounts', async () => {
+    expect(await countRows(discountsTable)).toBe(0)
+    expect(await countRows(discountTargetsTable)).toBe(0)
   })
 
   it('deletes the availabilities and preferences', async () => {

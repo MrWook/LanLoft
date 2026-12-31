@@ -84,6 +84,9 @@ export enum ErrorCodes {
   settingsAnnouncementsRoomInvalid = 'settingsAnnouncementsRoomInvalid',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
+  orderPriceChanged = 'orderPriceChanged',
+  discountNotFound = 'discountNotFound',
+  discountInvalid = 'discountInvalid',
   orderStockTooHigh = 'orderStockTooHigh',
   orderLineTooLarge = 'orderLineTooLarge',
   orderBundleContentTooLarge = 'orderBundleContentTooLarge',
@@ -464,6 +467,18 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.orderOutOfStock]: {
     message: 'Not enough in stock',
+  },
+  [ErrorCodes.orderPriceChanged]: {
+    message: 'A price of the order changed since it was shown',
+    httpCode: 409,
+  },
+  [ErrorCodes.discountNotFound]: {
+    message: 'Discount not found',
+    httpCode: 404,
+  },
+  [ErrorCodes.discountInvalid]: {
+    message:
+      'The discount needs an end after its start, a percentage of 1 to 100 and a daily window with both ends or none',
   },
   [ErrorCodes.orderStockTooHigh]: {
     message: 'The stock would exceed its maximum',

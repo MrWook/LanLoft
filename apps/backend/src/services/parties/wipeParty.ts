@@ -10,6 +10,8 @@ import etiPlayersTable from '../../db/schema/independent/etiPlayers'
 import etiGameSessionsTable from '../../db/schema/independent/etiGameSessions'
 import ordersTable from '../../db/schema/orders/orders'
 import orderItemsTable from '../../db/schema/orders/orderItems'
+import discountsTable from '../../db/schema/orders/discounts'
+import discountTargetsTable from '../../db/schema/orders/discountTargets'
 import balanceTransactionsTable from '../../db/schema/orders/balanceTransactions'
 import seatingOccupantsTable from '../../db/schema/seating/seatingOccupants'
 import tournamentsTable from '../../db/schema/tournament/tournaments'
@@ -68,6 +70,8 @@ const WIPED_TABLES = [
   foodRunsTable,
   orderItemsTable,
   ordersTable,
+  discountTargetsTable,
+  discountsTable,
   pollVotesTable,
   pollItemsTable,
   pollTable,
@@ -100,7 +104,7 @@ const WIPED_TABLES = [
 ]
 
 // Empties what belongs to one party and keeps what the next one reuses: users and groups, games, seating plans, the
-// catalog, the cards and the settings. A card's balance is the sum of its user's transactions, so it is 0 afterwards. The custom
+// catalog, the cards and the settings. The discounts go: they name the dates of this party. A card's balance is the sum of its user's transactions, so it is 0 afterwards. The custom
 // panels of the big screen belong to the party, so they go and the screenPanels setting loses their entries. It resolves
 // with the stored paths of the help desk pictures and the panels' images
 const wipeParty = async (tx: Transaction): Promise<string[]> => {

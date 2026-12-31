@@ -38,6 +38,7 @@ const report: OrderReportPayload = {
       orders: 4,
       total: 1050,
       unpaidTotal: 250,
+      discountGiven: 0,
     },
     {
       paymentMethodId: 2,
@@ -45,8 +46,11 @@ const report: OrderReportPayload = {
       orders: 2,
       total: 600,
       unpaidTotal: 600,
+      discountGiven: 0,
     },
   ],
+  discounts: [],
+  totalGiven: 0,
   balance: {
     topUps: 5000,
     payouts: 1000,

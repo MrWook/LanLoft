@@ -20,9 +20,13 @@ import itemsTable from '../schema/orders/items'
 import itemGroupsTable from '../schema/orders/itemGroups'
 import itemGroupAssociationsTable from '../schema/orders/itemGroupAssociations'
 import paymentMethodsTable from '../schema/orders/paymentMethods'
+import itemTagAssociationsTable from '../schema/orders/itemTagAssociations'
+import discountsTable from '../schema/orders/discounts'
 import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import usersTable from '../schema/users'
 import BalanceRepository, { centsOf } from './Balance'
+import DiscountsRepository from './Discounts'
+import { DEFAULT_TIME_ZONE } from './Settings'
 import isMissingReference from '../isMissingReference'
 import toLikePattern from '../../services/search/likePattern'
 import OrderError from '../../services/orders/OrderError'
@@ -34,6 +38,7 @@ import {
   groupLinesByOrder,
   isNewShortage,
   itemTotals,
+  type OrderPricing,
   priceOrder,
   searchedOrderId,
   stockToReturn,
@@ -55,8 +60,14 @@ import {
   orderTotal,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
-import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
-import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
+import type {
+  ExpectedPrices,
+  RequestedOrderLine,
+} from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import type {
+  DiscountGiven,
+  OrderReportPayload,
+} from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import {
   ADMIN_ORDERS_PAGE_SIZE,
   type AdminOrderListPayload,
@@ -108,8 +119,12 @@ class OrdersRepository {
       paymentMethodId: number
       note: string
       lines: RequestedOrderLine[]
+      // the prices the client showed; left out, they are not checked
+      expectedPrices?: ExpectedPrices
     },
     now: Date,
+    // the party's zone, which the daily windows of the discounts are read in
+    timeZone: string = DEFAULT_TIME_ZONE,
   ): Promise<{ id: number; lowStock: LowStockItem[] }> {
     return await this.db.transaction(
       async (transaction) => {
@@ -131,7 +146,7 @@ class OrdersRepository {
             note: order.note,
             lines: order.lines,
           },
-          now,
+          { now, timeZone, expectedPrices: order.expectedPrices },
         )
         if (isCharged) {
           await this.chargeBalance(
@@ -156,8 +171,12 @@ class OrdersRepository {
       paymentMethodId: number
       lines: RequestedOrderLine[]
       cardUid?: string
+      // the prices the counter showed; left out, they are not checked
+      expectedPrices?: ExpectedPrices
     },
     now: Date,
+    // the party's zone, which the daily windows of the discounts are read in
+    timeZone: string = DEFAULT_TIME_ZONE,
   ): Promise<{
     id: number
     balance: number | null
@@ -208,7 +227,7 @@ class OrdersRepository {
             note: '',
             lines: sale.lines,
           },
-          now,
+          { now, timeZone, expectedPrices: sale.expectedPrices },
         )
         if (userId === null) {
           return { id, balance: null, isCharged: false, lowStock }
@@ -558,6 +577,7 @@ class OrdersRepository {
     const itemLines = bundleLinesAsItems(lines, existingItemIds)
 
     const lineTotal = sql`${orderItemsTable.price} * ${orderItemsTable.quantity}`
+    const lineGiven = sql`(${orderItemsTable.listPrice} - ${orderItemsTable.price}) * ${orderItemsTable.quantity}`
     // the database sums into a decimal, which the driver hands over as a string
     const revenue = await this.db
       .select({
@@ -569,6 +589,7 @@ class OrdersRepository {
           sql<number>`sum(case when ${ordersTable.isPaid} then 0 else ${lineTotal} end)`.mapWith(
             Number,
           ),
+        discountGiven: sql<number>`sum(${lineGiven})`.mapWith(Number),
       })
       .from(ordersTable)
       .innerJoin(
@@ -581,7 +602,50 @@ class OrdersRepository {
       .orderBy(asc(paymentMethodsTable.name), asc(paymentMethodsTable.id))
       .execute()
 
-    return { itemTotals: itemTotals(itemLines), revenue }
+    const discounts = await this.discountsGiven(lineGiven)
+
+    return {
+      itemTotals: itemTotals(itemLines),
+      revenue,
+      discounts,
+      totalGiven: discounts.reduce((sum, { given }) => sum + given, 0),
+    }
+  }
+
+  // What each discount took off the list prices of the done orders, by the discount's name of today, and the lines of
+  // the deleted discounts in one row with the id null and an empty name, last. A line was discounted when it costs
+  // less than its list price; its discount's id turned null when the discount was deleted.
+  private async discountsGiven(lineGiven: SQL): Promise<DiscountGiven[]> {
+    const rows = await this.db
+      .select({
+        id: discountsTable.id,
+        name: discountsTable.name,
+        count: sql<number>`sum(${orderItemsTable.quantity})`.mapWith(Number),
+        given: sql<number>`sum(${lineGiven})`.mapWith(Number),
+      })
+      .from(orderItemsTable)
+      .innerJoin(ordersTable, eq(ordersTable.id, orderItemsTable.orderId))
+      .leftJoin(
+        discountsTable,
+        eq(discountsTable.id, orderItemsTable.discountId),
+      )
+      .where(
+        and(
+          eq(ordersTable.status, OrderStatus.DONE),
+          sql`${orderItemsTable.listPrice} > ${orderItemsTable.price}`,
+        ),
+      )
+      .groupBy(discountsTable.id, discountsTable.name)
+      .execute()
+
+    return rows
+      .map(({ id, name, ...given }) => ({ id, name: name ?? '', ...given }))
+      .sort((a, b) => {
+        if (a.id === null || b.id === null) {
+          return a.id === null ? 1 : -1
+        }
+        return a.name.localeCompare(b.name, 'de') || a.id - b.id
+      })
   }
 
   // Locks the order's row, so the changes of one order happen one after the other; undefined when there is no such
@@ -674,8 +738,9 @@ class OrdersRepository {
       note: string
       lines: RequestedOrderLine[]
     },
-    now: Date,
+    pricing: Omit<OrderPricing, 'discounts'>,
   ): Promise<{ id: number; total: number; lowStock: LowStockItem[] }> {
+    const { now } = pricing
     const bundles = await this.lockBundles(
       transaction,
       uniqueAscending(
@@ -710,7 +775,31 @@ class OrdersRepository {
           .execute()
       : []
 
-    const { lines, demand } = priceOrder(order.lines, items, bundles)
+    // The tags and the discounts are read in the transaction without a lock: a discount changed at the same moment
+    // prices the order as it was or as it is, and the prices the client showed catch the difference.
+    const tags = itemIds.length
+      ? await transaction
+          .select({
+            itemId: itemTagAssociationsTable.itemId,
+            itemTagId: itemTagAssociationsTable.itemTagId,
+          })
+          .from(itemTagAssociationsTable)
+          .where(inArray(itemTagAssociationsTable.itemId, itemIds))
+          .execute()
+      : []
+    const tagIdsOf = (itemId: number) =>
+      tags.filter((tag) => tag.itemId === itemId).map((tag) => tag.itemTagId)
+    const discounts = await new DiscountsRepository(this.db).findCurrent(
+      now,
+      transaction,
+    )
+
+    const { lines, demand } = priceOrder(
+      order.lines,
+      items.map((item) => ({ ...item, tagIds: tagIdsOf(item.id) })),
+      bundles,
+      { ...pricing, discounts },
+    )
 
     const lowStock: LowStockItem[] = []
     for (const item of items) {
@@ -749,6 +838,8 @@ class OrdersRepository {
           itemGroupId: line.itemGroupId,
           name: line.name,
           price: line.price,
+          listPrice: line.listPrice,
+          discountId: line.discountId,
           quantity: line.quantity,
           contents: line.contents,
         })),

@@ -5,6 +5,7 @@ import type { OrderLineContent } from '@repo/shared/src/api/general/orders/order
 import orderTable from './orders'
 import itemsTable from './items'
 import itemGroupsTable from './itemGroups'
+import discountsTable from './discounts'
 
 // The lines of an order: an item or a bundle with its name, price and, for a bundle, its contents as they were when it
 // was ordered, so the order stays the same when the item or bundle is changed or deleted. A line names an item or a
@@ -30,8 +31,15 @@ export const orderItemsTable = mysqlTable(
     }),
     name: varchar('name', { length: 191 }).notNull(),
     quantity: int('quantity').notNull(),
-    // cents per unit
+    // cents per unit, what was paid
     price: int('price').notNull(),
+    // cents per unit before a discount; the same as the price without one
+    listPrice: int('listPrice').notNull(),
+    // the discount that set the price, null without one or once the discount is deleted, which leaves the prices
+    discountId: int('discountId').references(() => discountsTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'cascade',
+    }),
     // a bundle's items, null for an item
     contents: json('contents').$type<OrderLineContent[]>(),
   },
@@ -39,6 +47,7 @@ export const orderItemsTable = mysqlTable(
     index('orderId').on(table.orderId),
     index('itemId').on(table.itemId),
     index('itemGroupId').on(table.itemGroupId),
+    index('discountId').on(table.discountId),
   ],
 )
 

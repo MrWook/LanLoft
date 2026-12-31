@@ -1616,6 +1616,8 @@ const seedOrders = async (
             itemGroupId: 'itemGroupId' in line ? line.itemGroupId : null,
             name: line.name,
             price: line.price,
+            // the example knows no discount
+            listPrice: line.price,
             quantity: line.quantity,
             contents: 'contents' in line ? line.contents : null,
           })),

@@ -241,6 +241,8 @@ describe('buildRecap', () => {
       money: {
         itemTotals: [],
         revenue: [],
+        discounts: [],
+        totalGiven: 0,
         balance: { topUps: 0, payouts: 0, spent: 0, outstanding: 0, debt: 0 },
       },
       attendees: { registered: 0, checkedIn: 0 },
@@ -526,6 +528,7 @@ describe('buildRecap', () => {
         orders: 2,
         total: 750,
         unpaidTotal: 500,
+        discountGiven: 0,
       },
     ])
     expect(money.balance.topUps).toBe(2000)

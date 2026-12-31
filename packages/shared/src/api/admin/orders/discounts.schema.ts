@@ -1,6 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
-import { ORDER_PRICE_MAX } from '../../general/orders/orderTypes'
-import { nameTypebox } from './orderCatalogAdmin.schema'
+import { ORDER_PRICE_MAX, nameTypebox } from '../../general/orders/orderTypes'
 
 // A percentage off the list price, or a fixed price in cents that replaces it
 export enum DiscountKind {
@@ -88,3 +87,5 @@ export const isDiscountValueValid = (
     }
   }
 }
+
+export const discountsPayloadSchema = Type.Array(discountTypebox)

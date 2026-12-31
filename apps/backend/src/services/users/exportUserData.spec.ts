@@ -74,6 +74,7 @@ describe('exportUserData', () => {
       name: `${label} fries`,
       quantity: 2,
       price: 350,
+      listPrice: 350,
     })
     await balance.seedTransaction(userId, 500, BalanceTransactionKind.TOP_UP)
     await posts.seedEntry(userId, { title: `${label} post` })

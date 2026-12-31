@@ -13,6 +13,8 @@ export const emptyRecap = (): PartyRecap => ({
   money: {
     itemTotals: [],
     revenue: [],
+    discounts: [],
+    totalGiven: 0,
     balance: { topUps: 0, payouts: 0, spent: 0, outstanding: 0, debt: 0 },
   },
   attendees: { registered: 0, checkedIn: 0 },

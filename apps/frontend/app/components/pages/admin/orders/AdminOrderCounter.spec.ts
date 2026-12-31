@@ -97,6 +97,8 @@ const offer: OrderCatalogPayload = {
       name: 'Cola',
       description: '',
       price: 250,
+      listPrice: 250,
+      discountId: null,
       stock: null,
       imagePath: null,
       tagIds: [],
@@ -106,6 +108,8 @@ const offer: OrderCatalogPayload = {
       name: 'Chips',
       description: '',
       price: 300,
+      listPrice: 300,
+      discountId: null,
       stock: 5,
       imagePath: null,
       tagIds: [],
@@ -116,6 +120,7 @@ const offer: OrderCatalogPayload = {
     { id: 1, name: 'Bar', kind: PaymentMethodKind.MANUAL },
     { id: 3, name: 'Guthaben', kind: PaymentMethodKind.BALANCE },
   ],
+  discounts: [],
 }
 
 const counter = 'pages.ordersAdmin.counter'
@@ -928,6 +933,7 @@ describe('AdminOrderCounter', () => {
         expect(apiSell).toHaveBeenCalledExactlyOnceWith({
           paymentMethodId: 3,
           lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          expectedPrices: { 'item:1': 250 },
           cardUid: 'A1B2C3D4',
         })
       })
@@ -957,6 +963,7 @@ describe('AdminOrderCounter', () => {
         expect(apiSell).toHaveBeenCalledExactlyOnceWith({
           paymentMethodId: 1,
           lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          expectedPrices: { 'item:1': 250 },
         })
       })
 
@@ -980,6 +987,7 @@ describe('AdminOrderCounter', () => {
         expect(apiSell).toHaveBeenCalledExactlyOnceWith({
           paymentMethodId: 1,
           lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          expectedPrices: { 'item:1': 250 },
           cardUid: 'A1B2C3D4',
         })
       })
@@ -1128,6 +1136,7 @@ describe('AdminOrderCounter', () => {
         expect(apiSell.mock.calls[1][0]).toEqual({
           paymentMethodId: 3,
           lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          expectedPrices: { 'item:1': 250 },
           cardUid: 'B0B0B0B0',
         })
       })
