@@ -9,7 +9,13 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import { setLiveUpdatesConnected } from '~~/tests/utils/liveUpdates'
 import useUser from '~/composables/useUser'
+import useTypes from '~/composables/useTypes'
+import useApiCall from '~/composables/utils/useApiCall'
+import { MeStatus } from '@repo/shared/src/api/authenticate/meTypes'
 import Header from './Header.vue'
+import HeaderViewAs from './HeaderViewAs.vue'
+
+vi.mock('~/composables/utils/useApiCall')
 
 type HeaderProps = InstanceType<typeof Header>['$props']
 
@@ -22,6 +28,8 @@ const renderHeader = (props: Partial<HeaderProps> = {}) => {
         h(Header, { title: 'LanLoft', showLogoutButton: false, ...props }),
     },
     global: {
+      // Nuxt registers it, a spec does
+      components: { LayoutHeaderViewAs: HeaderViewAs },
       // the profile button is a router link, which has no href without a router
       plugins: [
         createRouter({
@@ -221,6 +229,61 @@ describe('Header', () => {
       await vi.advanceTimersByTimeAsync(5000)
 
       expect(screen.queryByTestId('header-offline')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('view as', () => {
+    const grantViewAs = () => {
+      grantPermissions('viewAsGroup')
+      useTypes().types.value.permissionGroups = [
+        { id: 1, name: 'admin' },
+        { id: 3, name: 'Helpers' },
+      ]
+    }
+
+    it('should start a view from the user menu', async () => {
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce({
+          status: MeStatus.LOGGED_IN,
+          viewAs: { permissionGroupId: 3, name: 'Helpers' },
+          permissions: [],
+        })
+      grantViewAs()
+      renderHeader()
+
+      await userEvent.click(screen.getByTestId('header-view-as'))
+      // the admin group would show nothing new
+      expect(screen.queryByText('admin')).not.toBeInTheDocument()
+      await userEvent.click(await screen.findByText('Helpers'))
+
+      expect(useApiCall).toHaveBeenNthCalledWith(
+        1,
+        '/authenticate/view-as',
+        { method: 'put', body: { permissionGroupId: 3 } },
+        'viewAs',
+      )
+      expect(useUser().user.value.viewAs).toEqual({
+        permissionGroupId: 3,
+        name: 'Helpers',
+      })
+    })
+
+    it('should hide View as without the permission', () => {
+      grantPermissions('profileUpdate')
+
+      renderHeader()
+
+      expect(screen.queryByTestId('header-view-as')).not.toBeInTheDocument()
+    })
+
+    it('should hide View as while a view is running', () => {
+      grantViewAs()
+      useUser().user.value.viewAs = { permissionGroupId: 3, name: 'Helpers' }
+
+      renderHeader()
+
+      expect(screen.queryByTestId('header-view-as')).not.toBeInTheDocument()
     })
   })
 })

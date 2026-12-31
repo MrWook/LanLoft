@@ -12,6 +12,8 @@ export type ViewAsBodySchema = Static<typeof viewAsBodySchema>
 
 export const viewAsPayloadSchema = emptyResponseTypebox
 
+export type ViewAsPayloadSchema = typeof viewAsPayloadSchema
+
 // The group an admin views the app as, as `me` reports it
 export const viewAsGroupSchema = Type.Object({
   permissionGroupId: Type.Integer(),

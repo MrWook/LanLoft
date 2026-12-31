@@ -1110,6 +1110,7 @@
       "rejectConfirm": "Reject the sign-up of “{name}”? The account is deleted."
     },
     "permissionGroups": {
+      "viewAs": "View as {name}",
       "header": "Permission groups",
       "description": "A group may use what its permissions allow. Super users may do everything, whatever their group.",
       "predefined": {
@@ -2440,6 +2441,7 @@
         "targetId": "Target",
         "change": "Change"
       },
+      "viewAs": "as",
       "attendeeChip": "Attendee",
       "reload": "Reload",
       "loadMore": "Load more"
@@ -2773,6 +2775,12 @@
   "toTop": "Back to top",
   "copyToClipboard": "Copy to clipboard",
   "layout": {
+    "viewAs": {
+      "bar": "Viewing as",
+      "exit": "Exit",
+      "menu": "View as a group",
+      "pick": "View the app as"
+    },
     "account": "Account",
     "offline": "Live updates are down, the page refreshes every few seconds",
     "skipToContent": "Skip to content",

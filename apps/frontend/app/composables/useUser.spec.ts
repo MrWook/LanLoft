@@ -23,6 +23,7 @@ const loggedInUser = {
   isLoggedIn: true,
   mustChangePassword: false,
   isSuper: false,
+  viewAs: null,
   permissions,
 }
 const loggedOutUser = {
@@ -32,6 +33,7 @@ const loggedOutUser = {
   isLoggedIn: false,
   mustChangePassword: false,
   isSuper: false,
+  viewAs: null,
   permissions: [],
 }
 
@@ -326,6 +328,79 @@ describe('useUser', () => {
       await logout()
 
       expect(user.value).toEqual(loggedOutUser)
+    })
+  })
+
+  describe('view as', () => {
+    const viewedGroup = { permissionGroupId: 3, name: 'Helpers' }
+
+    it('should reload me and reconnect after the view changes', async () => {
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce({
+          status: MeStatus.LOGGED_IN,
+          username: 'admin',
+          userId: 1,
+          exp: '2026-10-16T12:00:00.000Z',
+          isSuper: false,
+          viewAs: viewedGroup,
+          permissions: ['pollVote'],
+        })
+      const { user, startViewAs } = useUser()
+
+      expect(await startViewAs(3)).toBe(true)
+
+      expect(useApiCall).toHaveBeenNthCalledWith(
+        1,
+        '/authenticate/view-as',
+        { method: 'put', body: { permissionGroupId: 3 } },
+        'viewAs',
+      )
+      expect(useApiCall).toHaveBeenNthCalledWith(
+        2,
+        '/authenticate/me',
+        expect.objectContaining({ method: 'post' }),
+        'authenticate.me',
+      )
+      expect(user.value.viewAs).toEqual(viewedGroup)
+      expect(user.value.permissions).toEqual(['pollVote'])
+      expect(getReconnectSpy()).toHaveBeenCalledOnce()
+    })
+
+    it('should end the view and reload me', async () => {
+      vi.mocked(useApiCall).mockResolvedValueOnce(true).mockResolvedValueOnce({
+        status: MeStatus.LOGGED_IN,
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-16T12:00:00.000Z',
+        isSuper: false,
+        viewAs: null,
+        permissions,
+      })
+      const { user, endViewAs } = useUser()
+      user.value.viewAs = viewedGroup
+
+      expect(await endViewAs()).toBe(true)
+
+      expect(useApiCall).toHaveBeenNthCalledWith(
+        1,
+        '/authenticate/view-as',
+        { method: 'delete' },
+        'viewAs',
+      )
+      expect(user.value.viewAs).toBeNull()
+      expect(getReconnectSpy()).toHaveBeenCalledOnce()
+    })
+
+    it('should keep the state and the socket when the view is refused', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      const { user, startViewAs } = useUser()
+
+      expect(await startViewAs(1)).toBe(false)
+
+      expect(useApiCall).toHaveBeenCalledOnce()
+      expect(user.value.viewAs).toBeNull()
+      expect(getReconnectSpy()).not.toHaveBeenCalled()
     })
   })
 

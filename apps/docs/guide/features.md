@@ -75,8 +75,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 
 ## System
 
-- **[Users and permission groups](./accounts):** one group per account, eight groups ready to use, and groups of your
-  own.
+- **[Users and permission groups](./accounts):** one group per account, eight groups ready to use, groups of your
+  own, and a view of the app as any group.
 - **[Settings](./settings):** the party's name, dates, time zone and language, the menu, the quiet hours, the big
   screen and the integrations. Changes of another admin merge into yours.
 - **[Launcher](./eti#the-launcher-ini):** the `launcher.ini` the ETI clients read.

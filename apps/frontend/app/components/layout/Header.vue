@@ -53,6 +53,8 @@
     </ClientOnly>
     <AnnouncementSoundButton />
     <DialogFeedback />
+    <!-- an admin's way into the view of a permission group -->
+    <LayoutHeaderViewAs />
     <!-- login and logout in the same place, at the end -->
     <DialogLogin />
     <!-- On a phone the profile and the logout share one icon, which leaves the party's name room in the bar -->

@@ -6,6 +6,7 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import reloadWhenServerIsBack from '~/utils/reloadWhenServerIsBack'
+import useUser from '~/composables/useUser'
 import useWakeLock from '~/composables/utils/useWakeLock'
 import ScreenLayout from './screen.vue'
 
@@ -49,5 +50,13 @@ describe('screen layout', () => {
     publishLiveUpdate(LiveUpdateTopic.SERVER_RESTART)
 
     expect(reloadWhenServerIsBack).toHaveBeenCalledOnce()
+  })
+
+  it('should show no view as bar', () => {
+    useUser().user.value.viewAs = { permissionGroupId: 3, name: 'Helpers' }
+
+    renderLayout()
+
+    expect(screen.queryByTestId('view-as-bar')).not.toBeInTheDocument()
   })
 })

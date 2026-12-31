@@ -19,6 +19,8 @@ const entry = (id: number): AuditLogEntry => ({
   scope: 'staff',
   targetId: id,
   change: null,
+  viewAsGroupId: null,
+  viewAsGroupName: null,
 })
 
 const payload = (

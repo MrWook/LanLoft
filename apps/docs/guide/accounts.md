@@ -57,6 +57,15 @@ groups that need it.
 
 ![The permission groups](../../e2e/visual/__screenshots__/darwin/pages/admin-permission-groups.png)
 
+## See the app as a group
+
+To check what a group sees, view the app as that group: open **System → Permission groups** and click the eye icon of
+a group, or use the eye icon in the header. A bar at the top of every page says **Viewing as** and the group; **Exit**
+ends the view. You get what the group holds, but never more than your own account holds, and what you change is
+saved under your own name. The view has no time limit and stays until you exit it. The `admin` group can't be viewed.
+
+**Who can do it:** the `admin`, who holds the permission **View as a group**.
+
 ## During the party
 
 - **Forgotten password:** edit the user, type a new password and tick **Has to choose a new password at the next

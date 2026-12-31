@@ -213,4 +213,14 @@ describe('default layout', () => {
       screen.queryByRole('button', { name: /login\.logout/ }),
     ).not.toBeInTheDocument()
   })
+
+  it('should show the view as bar on every page', () => {
+    useUser().user.value.viewAs = { permissionGroupId: 3, name: 'Helpers' }
+
+    renderLayout()
+
+    expect(screen.getByTestId('view-as-bar')).toHaveTextContent(
+      'layout.viewAs.bar',
+    )
+  })
 })

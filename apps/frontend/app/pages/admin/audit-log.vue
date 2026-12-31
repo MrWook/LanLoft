@@ -89,6 +89,16 @@
           >
             {{ $t('pages.auditLog.attendeeChip') }}
           </VChip>
+          <!-- an entry made while the admin viewed the app as a group -->
+          <VChip
+            v-if="item.viewAsGroupName"
+            size="x-small"
+            color="warning"
+            class="ml-2"
+            data-testid="audit-log-view-as-chip"
+          >
+            {{ $t('pages.auditLog.viewAs') }} {{ item.viewAsGroupName }}
+          </VChip>
         </template>
         <template #[`item.change`]="{ item }">
           <span v-if="item.change" class="audit-log-change">

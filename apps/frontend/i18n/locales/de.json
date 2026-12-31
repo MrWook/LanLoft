@@ -1042,6 +1042,7 @@
       "rejectConfirm": "Die Registrierung von „{name}“ ablehnen? Das Konto wird gelöscht."
     },
     "permissionGroups": {
+      "viewAs": "Als {name} ansehen",
       "header": "Berechtigungsgruppen",
       "description": "Eine Gruppe darf, was ihre Berechtigungen erlauben. Superuser dürfen alles, egal in welcher Gruppe sie sind.",
       "predefined": {
@@ -2440,6 +2441,7 @@
         "targetId": "Ziel",
         "change": "Änderung"
       },
+      "viewAs": "als",
       "attendeeChip": "Teilnehmer",
       "reload": "Neu laden",
       "loadMore": "Mehr laden"
@@ -2773,6 +2775,12 @@
   "toTop": "Nach oben",
   "copyToClipboard": "In die Zwischenablage kopieren",
   "layout": {
+    "viewAs": {
+      "bar": "Ansicht als",
+      "exit": "Beenden",
+      "menu": "Als Gruppe ansehen",
+      "pick": "Die App ansehen als"
+    },
     "account": "Konto",
     "offline": "Live-Updates unterbrochen, die Seite aktualisiert sich alle paar Sekunden",
     "skipToContent": "Zum Inhalt springen",

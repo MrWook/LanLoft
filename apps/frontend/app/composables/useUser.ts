@@ -12,6 +12,11 @@ import type { LogoutPayloadSchema } from '@repo/shared/src/api/authenticate/logo
 import type { MePayloadSchema } from '@repo/shared/src/api/authenticate/me.schema'
 import { MeStatus } from '@repo/shared/src/api/authenticate/meTypes'
 import type {
+  ViewAsBodySchema,
+  ViewAsGroup,
+  ViewAsPayloadSchema,
+} from '@repo/shared/src/api/authenticate/viewAs.schema'
+import type {
   RegisterBodySchema,
   RegisterPayloadSchema,
 } from '@repo/shared/src/api/authenticate/register.schema'
@@ -30,6 +35,8 @@ export interface User {
   mustChangePassword: boolean
   // only a super user may make another user one
   isSuper: boolean
+  // the group an admin views the app as, null without a view
+  viewAs: ViewAsGroup | null
   permissions: PermissionsTypebox
 }
 
@@ -42,6 +49,7 @@ export default () => {
       isLoggedIn: false,
       mustChangePassword: false,
       isSuper: false,
+      viewAs: null,
       permissions: [],
     }
   })
@@ -53,6 +61,7 @@ export default () => {
     user.value.isLoggedIn = false
     user.value.mustChangePassword = false
     user.value.isSuper = false
+    user.value.viewAs = null
     user.value.permissions = []
   }
 
@@ -148,9 +157,39 @@ export default () => {
     user.value.permissions = response.permissions
     user.value.mustChangePassword = response.mustChangePassword ?? false
     user.value.isSuper = response.isSuper ?? false
+    user.value.viewAs = response.viewAs ?? null
     user.value.isLoggedIn = true
 
     return true
+  }
+
+  // A view changes what the session may do, so `me` is read again (the permissions, and the bar follow it) and the
+  // socket opens again to carry the cookie with the new view. Resolves false when the change was refused.
+  const changeViewAs = async (
+    method: 'put' | 'delete',
+    body?: ViewAsBodySchema,
+  ) => {
+    // grab the app before the first await, on the server the Nuxt context is gone after it
+    const nuxtApp = useNuxtApp()
+    const response = await useApiCall<ViewAsPayloadSchema>(
+      '/authenticate/view-as',
+      { method, ...(body && { body }) },
+      'viewAs',
+    )
+    if (!response) {
+      return false
+    }
+    await nuxtApp.runWithContext(() => checkUser())
+    renewSocket()
+    return true
+  }
+
+  const startViewAs = async (permissionGroupId: number) => {
+    return await changeViewAs('put', { permissionGroupId })
+  }
+
+  const endViewAs = async () => {
+    return await changeViewAs('delete')
   }
 
   // A subscription in the browser before a login belongs to a session that ended without a logout, e.g. one that
@@ -163,6 +202,7 @@ export default () => {
     user.value.permissions = session.permissions
     user.value.mustChangePassword = session.mustChangePassword
     user.value.isSuper = session.isSuper
+    user.value.viewAs = null
     user.value.isLoggedIn = true
     renewSocket()
   }
@@ -248,6 +288,8 @@ export default () => {
     logout,
     forgetAccount,
     checkUser,
+    startViewAs,
+    endViewAs,
     changePassword,
     isExpired,
   }

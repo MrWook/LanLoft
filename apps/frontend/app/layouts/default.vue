@@ -4,6 +4,8 @@
     <a href="#main-content" class="skip-link" data-testid="skip-link">
       {{ $t('layout.skipToContent') }}
     </a>
+    <!-- on every page but the big screen, until the view ends -->
+    <LayoutViewAsBar />
     <LayoutSidebar v-model="isDrawerOpen" :menu="userMenu" />
     <LayoutHeader
       :title="settings.config.name"
@@ -25,6 +27,7 @@ import { useDisplay } from 'vuetify'
 import LayoutContent from '~/components/layout/Content.vue'
 import LayoutHeader from '~/components/layout/Header.vue'
 import LayoutSidebar from '~/components/layout/Sidebar.vue'
+import LayoutViewAsBar from '~/components/layout/ViewAsBar.vue'
 import Toast from '~/components/layout/Toast.vue'
 import ButtonToTop from '~/components/common/buttons/ButtonToTop.vue'
 import useSettings from '~/composables/useSettings'

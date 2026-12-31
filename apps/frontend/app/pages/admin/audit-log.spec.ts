@@ -26,6 +26,8 @@ const entry = (
   scope: 'staff',
   targetId: 12,
   change: null,
+  viewAsGroupId: null,
+  viewAsGroupName: null,
   ...overrides,
 })
 
@@ -117,6 +119,19 @@ describe('audit log page', () => {
     await render()
 
     expect(table().getAllByText('pages.auditLog.attendeeChip')).toHaveLength(1)
+  })
+
+  it('shows an entry made in a view with the group', async () => {
+    mockAuditLog([
+      entry(2, { viewAsGroupId: 3, viewAsGroupName: 'Helpers' }),
+      entry(1),
+    ])
+
+    await render()
+
+    const chips = table().getAllByTestId('audit-log-view-as-chip')
+    expect(chips).toHaveLength(1)
+    expect(chips[0]).toHaveTextContent('pages.auditLog.viewAs Helpers')
   })
 
   it('shows the change as text and the target id', async () => {

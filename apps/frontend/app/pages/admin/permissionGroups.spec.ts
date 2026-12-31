@@ -7,8 +7,12 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import userEvent from '@testing-library/user-event'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import useApiCall from '~/composables/utils/useApiCall'
 import usePermissionGroups from '~/composables/pages/admin/usePermissionGroups'
 import PermissionGroups from './permissionGroups.vue'
+
+vi.mock('~/composables/utils/useApiCall')
 
 const { apiList, apiDelete } = vi.hoisted(() => ({
   apiList: vi.fn(),
@@ -201,6 +205,45 @@ describe('permission groups page', () => {
     expect(
       screen.queryByText('permission group dialog mounted'),
     ).not.toBeInTheDocument()
+  })
+
+  describe('view as', () => {
+    it('should start a view from a group', async () => {
+      mockPermissionGroups()
+      grantPermissions('viewAsGroup')
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      await renderPage()
+
+      await userEvent.click(
+        within(getRow('Helpers')).getByTestId('button-view-as'),
+      )
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/authenticate/view-as',
+        { method: 'put', body: { permissionGroupId: 3 } },
+        'viewAs',
+      )
+    })
+
+    it('should offer no view of the admin group', async () => {
+      mockPermissionGroups()
+      grantPermissions('viewAsGroup')
+
+      await renderPage()
+
+      expect(
+        within(getRow('admin')).queryByTestId('button-view-as'),
+      ).not.toBeInTheDocument()
+      expect(table().getAllByTestId('button-view-as')).toHaveLength(4)
+    })
+
+    it('should offer no view without the permission', async () => {
+      mockPermissionGroups()
+
+      await renderPage()
+
+      expect(screen.queryByTestId('button-view-as')).not.toBeInTheDocument()
+    })
   })
 
   it('should show the edit buttons with permission', async () => {

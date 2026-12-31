@@ -34,6 +34,19 @@
           {{ countGrantable(item) }} / {{ data.grantablePermissions.length }}
         </template>
         <template #[`item.actions`]="{ item }">
+          <VBtn
+            v-if="isViewAsAllowed(item)"
+            :icon="mdiEyeOutline"
+            :aria-label="
+              $t('pages.permissionGroups.viewAs', {
+                name: shortName(item.name),
+              })
+            "
+            density="compact"
+            variant="plain"
+            data-testid="button-view-as"
+            @click.stop="startViewAs(item.id)"
+          />
           <ButtonEdit
             v-if="$permissionGroups.isAllowedToUpdate.value"
             :label="item.name"
@@ -103,8 +116,15 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import LoadFailed from '~/components/common/LoadFailed.vue'
-import { mdiLockOutline } from '@mdi/js'
-import { isUnremovablePermissionGroup } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import shortName from '~/utils/shortName'
+import usePermissions from '~/composables/usePermissions'
+import useUser from '~/composables/useUser'
+import { mdiEyeOutline, mdiLockOutline } from '@mdi/js'
+import { VIEW_AS_PERMISSION } from '@repo/shared/src/api/authenticate/viewAs.schema'
+import {
+  ADMIN_PERMISSION_GROUP_NAME,
+  isUnremovablePermissionGroup,
+} from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import type { ListPermissionGroupsEntry } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -124,6 +144,17 @@ const data = useLastLoaded(loaded, {
   grantablePermissions: [],
 })
 const isLoadFailed = useLoadFailed(loaded)
+
+// The admin group would show nothing new, so the backend refuses it, and a view in progress ends first.
+const { user, startViewAs } = useUser()
+const { checkPermissionByRouteName } = usePermissions()
+const isViewAsAllowed = (group: ListPermissionGroupsEntry) => {
+  return (
+    !user.value.viewAs &&
+    group.name !== ADMIN_PERMISSION_GROUP_NAME &&
+    checkPermissionByRouteName(VIEW_AS_PERMISSION)
+  )
+}
 
 const $i18n = useI18n()
 useHead({
