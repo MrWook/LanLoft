@@ -1,5 +1,5 @@
 import { type APIRequestContext, type Browser, expect } from '@playwright/test'
-import { apiUrl, uniqueName } from './api'
+import { apiUrl } from './api'
 import de from './i18n'
 import { submitLogin } from './login'
 import { waitForHydration } from './nuxt'
@@ -12,13 +12,14 @@ export const attendeePassword = 'E2e-Password-1234!'
 
 // An attendee in the user group, who may take part (vote, sign up, report) but not manage anything. The request needs
 // the admin session, the attendee logs in through the page in a browser context of their own, which the caller closes.
-// A test removes the user afterwards, so it names it (`username`) in a way its cleanup finds, even when the login
-// fails: the user exists as soon as the request returned, the context is closed here when the login throws.
+// A test removes the user afterwards, so it names it (`username`, e.g. by `uniqueName()`) in a way its cleanup finds,
+// even when the login fails: the user exists as soon as the request returned, the context is closed here when the login
+// throws.
 export const loginAsAttendee = async (
   browser: Browser,
   request: APIRequestContext,
   path: string,
-  username = uniqueName('attendee'),
+  username: string,
 ) => {
   const typesResponse = await request.get(apiUrl('/types'))
   expect(typesResponse.status()).toBe(200)
