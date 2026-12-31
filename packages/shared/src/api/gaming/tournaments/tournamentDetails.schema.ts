@@ -118,5 +118,7 @@ export const tournamentDetailsPayloadSchema = Type.Object({
   ),
   // the team of the logged in user, null when they are in none
   ownTeamId: Type.Union([Type.Number(), Type.Null()]),
+  // the match marked as on stream, null while the overlay follows the running match
+  streamMatchId: Type.Union([Type.Number(), Type.Null()]),
 })
 export type TournamentDetails = Static<typeof tournamentDetailsPayloadSchema>

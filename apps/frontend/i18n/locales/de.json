@@ -1180,6 +1180,7 @@
         "tournamentTemplateRemove": "Turniervorlagen entfernen",
         "tournamentSetResult": "Ergebnisse eintragen",
         "tournamentMatchServer": "Den Server eines Matches festlegen",
+        "tournamentStreamMatch": "Ein Match auf den Stream legen",
         "tournamentJoin": "Teilnehmen",
         "tournamentTeamJoin": "Einem Team beitreten",
         "tournamentLeave": "Aus einem Turnier austreten",

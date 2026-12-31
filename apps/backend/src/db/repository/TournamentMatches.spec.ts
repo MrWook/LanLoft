@@ -1308,6 +1308,70 @@ describe('TournamentMatchesRepository', () => {
     })
   })
 
+  describe('setStreamMatch', () => {
+    it('should mark a match of the tournament and clear the mark', async () => {
+      const tournament = await seedTournament()
+      const match = await tournamentRepository.seedMatch(tournament.id)
+
+      expect(await repository.setStreamMatch(tournament.id, match.id)).toBe(
+        true,
+      )
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        streamMatchId: match.id,
+      })
+      // Marking the same match again still finds the tournament
+      expect(await repository.setStreamMatch(tournament.id, match.id)).toBe(
+        true,
+      )
+
+      expect(await repository.setStreamMatch(tournament.id, null)).toBe(true)
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        streamMatchId: null,
+      })
+    })
+
+    it('should refuse a match of another tournament', async () => {
+      const tournament = await seedTournament()
+      const other = await seedTournament()
+      const foreign = await tournamentRepository.seedMatch(other.id)
+
+      expect(await repository.setStreamMatch(tournament.id, foreign.id)).toBe(
+        false,
+      )
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        streamMatchId: null,
+      })
+    })
+
+    it('should return false for a tournament that does not exist', async () => {
+      const tournament = await seedTournament()
+      await tournamentRepository.deleteEntry(tournament.id)
+
+      expect(await repository.setStreamMatch(tournament.id, null)).toBe(false)
+    })
+
+    it('should clear the stream match when the tournament is reset', async () => {
+      const { tournament } = await seedRunning(4)
+      const [first] = await repository.findByTournament(tournament.id)
+      await repository.setStreamMatch(tournament.id, first.id)
+
+      await repository.applyChange(tournament.id, resetTournament, CONFIRM)
+
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        streamMatchId: null,
+      })
+    })
+
+    it('should remove a tournament whose match is marked', async () => {
+      const tournament = await seedTournament()
+      const match = await tournamentRepository.seedMatch(tournament.id)
+      await repository.setStreamMatch(tournament.id, match.id)
+
+      expect(await tournamentRepository.remove(tournament.id)).toBe(true)
+      expect(await tournamentRepository.findById(tournament.id)).toBeNull()
+    })
+  })
+
   describe('removing a tournament', () => {
     it('should leave nothing of its teams, members, matches and match teams', async () => {
       const tournament = await seedTournament()

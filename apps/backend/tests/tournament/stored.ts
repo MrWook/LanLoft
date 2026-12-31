@@ -29,6 +29,7 @@ export const storedTournament = (
   rules: 'Be nice',
   settings: {} satisfies TournamentSettings,
   createdAt: CREATED_AT,
+  streamMatchId: null,
   ...overrides,
 })
 

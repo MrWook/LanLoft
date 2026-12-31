@@ -295,6 +295,39 @@ class TournamentMatchesRepository {
     return result[0].affectedRows > 0
   }
 
+  // False when the match is not one of the tournament's; null takes the mark away
+  async setStreamMatch(
+    tournamentId: number,
+    matchId: number | null,
+  ): Promise<boolean> {
+    return await this.db.transaction(async (transaction) => {
+      if (matchId !== null) {
+        const matches = await transaction
+          .select({ id: tournamentMatchesTable.id })
+          .from(tournamentMatchesTable)
+          .where(
+            and(
+              eq(tournamentMatchesTable.id, matchId),
+              eq(tournamentMatchesTable.tournamentId, tournamentId),
+            ),
+          )
+          .for('update')
+          .execute()
+        if (!matches.length) {
+          return false
+        }
+      }
+
+      const result = await transaction
+        .update(tournamentsTable)
+        .set({ streamMatchId: matchId })
+        .where(eq(tournamentsTable.id, tournamentId))
+        .execute()
+      // MariaDB counts the rows found, so marking the same match again still finds the tournament
+      return result[0].affectedRows > 0
+    })
+  }
+
   // Writes what the change differs from the loaded state in
   private async store(
     transaction: Transaction,

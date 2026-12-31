@@ -35,6 +35,7 @@ class TournamentTestRepository extends TournamentRepository {
       rules: 'someRules',
       settings: {},
       createdAt: new Date('2025-10-10T10:00:00.000Z'),
+      streamMatchId: null,
       ...overwriteEntry,
     }
     const result = await this.db

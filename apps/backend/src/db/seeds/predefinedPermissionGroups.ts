@@ -78,6 +78,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'tournamentSetResult',
     'tournamentSeedsEdit',
     'tournamentMatchServer',
+    'tournamentStreamMatch',
     'tournamentTeamAdd',
     'tournamentTeamEdit',
     'tournamentTeamRemove',

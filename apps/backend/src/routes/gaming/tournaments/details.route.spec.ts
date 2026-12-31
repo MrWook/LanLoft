@@ -225,6 +225,16 @@ describe('GET /gaming/tournaments/:id', () => {
     })
     expect(details.groups).toEqual([])
     expect(details.ownTeamId).toBeNull()
+    expect(details.streamMatchId).toBeNull()
+  })
+
+  it('should send the match marked as on stream', async () => {
+    mockTournament({ streamMatchId: 2 })
+    const app = await setupApp()
+
+    const response = await app.inject({ method: 'GET', url: '/tournaments/3' })
+
+    expect(response.json<TournamentDetails>().streamMatchId).toBe(2)
   })
 
   it('should send the seat of the captain of each team and null for the others', async () => {

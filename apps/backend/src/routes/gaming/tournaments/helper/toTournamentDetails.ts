@@ -142,6 +142,7 @@ const toTournamentDetails = (
           }))
         : [],
     ownTeamId: ownTeam?.id ?? null,
+    streamMatchId: tournament.streamMatchId,
   }
 }
 

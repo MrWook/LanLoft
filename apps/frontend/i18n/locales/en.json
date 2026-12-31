@@ -1248,6 +1248,7 @@
         "tournamentTemplateRemove": "Remove tournament templates",
         "tournamentSetResult": "Enter results",
         "tournamentMatchServer": "Pick the server of a match",
+        "tournamentStreamMatch": "Put a match on stream",
         "tournamentJoin": "Take part",
         "tournamentTeamJoin": "Join a team",
         "tournamentLeave": "Leave a tournament",

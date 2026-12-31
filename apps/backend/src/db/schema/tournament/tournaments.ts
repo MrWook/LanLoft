@@ -7,8 +7,10 @@ import {
   mysqlEnum,
   index,
   customType,
+  type AnyMySqlColumn,
 } from 'drizzle-orm/mysql-core'
 import gamesTable from '../independent/games'
+import tournamentMatchesTable from './tournamentMatches'
 import {
   TournamentMode,
   TournamentStatus,
@@ -52,6 +54,11 @@ export const tournamentsTable = mysqlTable(
     rules: text('rules').notNull(),
     settings: settingsColumn('settings').notNull(),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+    // the match the stream overlay shows, cleared when the match is deleted (a reset or a reseed)
+    streamMatchId: int('streamMatchId').references(
+      (): AnyMySqlColumn => tournamentMatchesTable.id,
+      { onDelete: 'set null', onUpdate: 'restrict' },
+    ),
   },
   (table) => [index('tournaments_status_idx').on(table.status)],
 )
