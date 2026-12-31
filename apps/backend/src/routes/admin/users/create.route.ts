@@ -1,5 +1,6 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import bcrypt from 'bcrypt'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   createUserBodySchema,
   createUserPayloadSchema,
@@ -24,7 +25,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.post(
     '',
-    { schema, config: { isPermissionNeeded: true, name: 'usersCreate' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'usersCreate',
+        // an active user shows up in the attendee list
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+      },
+    },
     async (request) => {
       await requireHeldGroup(
         fastify,
@@ -37,6 +46,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         request.body.password,
         fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
       )
+      // the username index doesn't know the nicknames
+      if (await usersRepository.isNameTaken(request.body.username)) {
+        throw fastify.customErrors.usernameTaken({ origin: 'usersCreate' })
+      }
       try {
         // the response schema leaves out the password hash
         return await usersRepository.create({

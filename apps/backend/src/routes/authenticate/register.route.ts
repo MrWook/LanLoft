@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import bcrypt from 'bcrypt'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import {
   registerBodySchema,
@@ -36,6 +37,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         name: 'register',
         // every sign-up hashes a password and adds an account, so one visitor can't flood the users
         rateLimit: { max: 5, timeWindow: '15 minutes' },
+        // an active attendee shows up in the attendee list
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
       },
     },
     async (request, reply) => {
@@ -64,6 +67,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const status =
         needsApproval === 'false' ? UserStatus.ACTIVE : UserStatus.REGISTERED
       const usersRepository = new UsersRepository(fastify.db)
+      // the username index doesn't know the nicknames
+      if (await usersRepository.isNameTaken(request.body.username)) {
+        throw fastify.customErrors.usernameTaken({ origin: 'register' })
+      }
       let user
       try {
         user = await usersRepository.create({

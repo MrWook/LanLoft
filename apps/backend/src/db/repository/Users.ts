@@ -75,6 +75,31 @@ class UsersRepository {
     return await this.findById(id)
   }
 
+  // A username and a nickname share one namespace, so that no one can pass for another user in the lists. The
+  // comparison ignores the case, like the collation of the username index.
+  async isNameTaken(
+    name: string,
+    exceptUserId?: number,
+    executor: Pick<MySql2Database, 'select'> = this.db,
+  ): Promise<boolean> {
+    const lowered = name.toLowerCase()
+    const matches = or(
+      sql`LOWER(${usersTable.nickname}) = ${lowered}`,
+      sql`LOWER(${usersTable.username}) = ${lowered}`,
+    )
+    const taken = await executor
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(
+        exceptUserId === undefined
+          ? matches
+          : and(ne(usersTable.id, exceptUserId), matches),
+      )
+      .limit(1)
+      .execute()
+    return taken.length > 0
+  }
+
   // The nickname must differ from every other nickname and username, whatever the case. A lock on the matching rows
   // would only lock rows that exist, so two claims of a free nickname would both find none and both succeed. Locking
   // every user row first makes the claims of a nickname run one after the other.
@@ -99,21 +124,8 @@ class UsersRepository {
             .from(usersTable)
             .for('update')
             .execute()
-          const lowered = values.nickname.toLowerCase()
-          const taken = await transaction
-            .select({ id: usersTable.id })
-            .from(usersTable)
-            .where(
-              and(
-                ne(usersTable.id, id),
-                or(
-                  sql`LOWER(${usersTable.nickname}) = ${lowered}`,
-                  sql`LOWER(${usersTable.username}) = ${lowered}`,
-                ),
-              ),
-            )
-            .execute()
-          if (taken.length) {
+          const taken = await this.isNameTaken(values.nickname, id, transaction)
+          if (taken) {
             return 'nicknameTaken'
           }
         }

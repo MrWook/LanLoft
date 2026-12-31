@@ -166,6 +166,36 @@ describe('UsersRepository', () => {
     expect(user).toBeNull()
   })
 
+  describe('isNameTaken', () => {
+    it("should match another user's nickname in any case", async () => {
+      const name = `Taken${randomUUID().slice(0, 8)}`
+      const owner = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      await usersRepository.update(owner.id, { nickname: name })
+
+      expect(await usersRepository.isNameTaken(name.toUpperCase())).toBe(true)
+      expect(await usersRepository.isNameTaken(name, owner.id)).toBe(false)
+    })
+
+    it("should match another user's username in any case", async () => {
+      const owner = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+
+      expect(
+        await usersRepository.isNameTaken(owner.username.toUpperCase()),
+      ).toBe(true)
+      expect(await usersRepository.isNameTaken(owner.username, owner.id)).toBe(
+        false,
+      )
+    })
+
+    it('should find a free name free', async () => {
+      expect(await usersRepository.isNameTaken(randomUUID())).toBe(false)
+    })
+  })
+
   describe('updateProfile', () => {
     const emptyFields = {
       nickname: null,

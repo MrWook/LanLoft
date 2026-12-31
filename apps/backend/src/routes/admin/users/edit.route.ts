@@ -82,6 +82,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         )
       }
 
+      // the username index doesn't know the nicknames, and the user may keep their own
+      if (
+        request.body.username !== userData.username &&
+        (await usersRepository.isNameTaken(request.body.username, userData.id))
+      ) {
+        throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
+      }
+
       // the user is logged out everywhere, whoever knew the old password
       const passwordChangedAt = request.body.password
         ? passwordChangedNow()

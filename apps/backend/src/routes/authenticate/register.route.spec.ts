@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
 import pluginRoutes from '@fastify/routes'
+import type { RouteOptions } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../db/repository/Users'
 import SettingsRepository from '../../db/repository/Settings'
@@ -62,6 +64,46 @@ const register = async (
 ) => await app.inject({ method: 'POST', url: '/register', payload })
 
 describe('POST /authenticate/register', () => {
+  beforeEach(() => {
+    vi.spyOn(UsersRepository.prototype, 'isNameTaken').mockResolvedValue(false)
+  })
+
+  it('should publish the attendees topic', async () => {
+    const app = await setupFastify()
+    const configs: RouteOptions['config'][] = []
+    app.addHook('onRoute', ({ config }) => {
+      configs.push(config)
+    })
+    await app.register(registerRoute)
+
+    expect(configs).toEqual([
+      expect.objectContaining({
+        name: 'register',
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+      }),
+    ])
+  })
+
+  it('should refuse a username another user has as nickname, whatever the case', async () => {
+    mockSettings({ selfRegistration: 'true' })
+    mockGroup()
+    const takenMock = vi
+      .spyOn(UsersRepository.prototype, 'isNameTaken')
+      .mockResolvedValue(true)
+    const createMock = mockCreate()
+    const app = await setupApp()
+
+    const response = await register(app, {
+      username: 'NICK',
+      password: 'secret',
+    })
+
+    expect(takenMock).toHaveBeenCalledWith('NICK')
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('usernameTaken')
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
   it.each([['false'], [null]])(
     'should refuse while signing up is turned off (%s)',
     async (selfRegistration) => {

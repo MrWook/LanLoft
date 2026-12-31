@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
 import pluginRoutes from '@fastify/routes'
+import type { RouteOptions } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
@@ -41,6 +43,46 @@ const newUser = {
 }
 
 describe('POST /admin/users/create', () => {
+  beforeEach(() => {
+    vi.spyOn(UsersRepository.prototype, 'isNameTaken').mockResolvedValue(false)
+  })
+
+  it('should publish the attendees topic', async () => {
+    const app = await setupFastify()
+    const configs: RouteOptions['config'][] = []
+    app.addHook('onRoute', ({ config }) => {
+      configs.push(config)
+    })
+    await app.register(createUserRoute, { prefix: '/create' })
+
+    expect(configs).toEqual([
+      {
+        name: 'usersCreate',
+        isPermissionNeeded: true,
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+      },
+    ])
+  })
+
+  it('should refuse a username another user has as nickname', async () => {
+    const takenMock = vi
+      .spyOn(UsersRepository.prototype, 'isNameTaken')
+      .mockResolvedValue(true)
+    const createMock = vi.spyOn(UsersRepository.prototype, 'create')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: newUser,
+    })
+
+    expect(takenMock).toHaveBeenCalledWith('newUser')
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('usernameTaken')
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
   it('should store a hashed password and never a super user', async () => {
     const createMock = vi
       .spyOn(UsersRepository.prototype, 'create')

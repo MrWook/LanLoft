@@ -68,6 +68,7 @@ const body = {
 
 describe('PUT /admin/users/edit/:id', () => {
   beforeEach(() => {
+    vi.spyOn(UsersRepository.prototype, 'isNameTaken').mockResolvedValue(false)
     vi.spyOn(
       PermissionsRepository.prototype,
       'findByGroupId',
@@ -469,6 +470,48 @@ describe('PUT /admin/users/edit/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('usernameTaken')
+  })
+
+  it('should refuse a new username another user has as nickname', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    const takenMock = vi
+      .spyOn(UsersRepository.prototype, 'isNameTaken')
+      .mockResolvedValue(true)
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: 'Nick' },
+    })
+
+    expect(takenMock).toHaveBeenCalledWith('Nick', 3)
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('usernameTaken')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should not check a username that stays the same', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    const takenMock = vi.spyOn(UsersRepository.prototype, 'isNameTaken')
+    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(
+      existingUser,
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: body,
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(takenMock).not.toHaveBeenCalled()
   })
 
   it('should refuse a new password shorter than 2 characters', async () => {

@@ -58,11 +58,37 @@ describe('PUT /profile', () => {
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'updateProfile')
       .mockResolvedValue('ok')
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      id: 5,
+      username: 'user1',
+      password: 'hash',
+      status: null,
+      isSuper: false,
+      mustChangePassword: false,
+      passwordChangedAt: null,
+      permissionGroupId: 2,
+      nickname: 'Nick',
+      clanTag: null,
+      steam: 'steamid',
+      discord: null,
+      battleNet: null,
+      epic: null,
+    })
     const app = await setupApp()
 
     const response = await app.inject({ method: 'PUT', url: '/', payload })
 
     expect(response.statusCode).toBe(200)
+    // the stored profile, as GET /profile answers it, never the password hash
+    expect(response.json()).toEqual({
+      username: 'user1',
+      nickname: 'Nick',
+      clanTag: null,
+      steam: 'steamid',
+      discord: null,
+      battleNet: null,
+      epic: null,
+    })
     // AJV coerces a null of the union to an empty string, which the repository stores as null
     expect(updateMock).toHaveBeenCalledWith(5, {
       nickname: 'Nick',
@@ -82,7 +108,7 @@ describe('PUT /profile', () => {
 
     const response = await app.inject({ method: 'PUT', url: '/', payload })
 
-    expect(response.statusCode).toBeGreaterThanOrEqual(400)
+    expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('nicknameTaken')
   })
 

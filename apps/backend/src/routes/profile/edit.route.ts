@@ -1,7 +1,9 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { profileEditBodySchema } from '@repo/shared/src/api/profile/profile.schema'
-import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import {
+  profileDetailPayloadSchema,
+  profileEditBodySchema,
+} from '@repo/shared/src/api/profile/profile.schema'
 import UsersRepository from '../../db/repository/Users'
 import requireRequestUser from '../gaming/tournaments/helper/requireRequestUser'
 
@@ -13,7 +15,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     tags: ['Profile'],
     body: profileEditBodySchema,
     response: {
-      200: emptyResponseTypebox,
+      200: profileDetailPayloadSchema,
     },
   }
 
@@ -29,12 +31,25 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { userId } = requireRequestUser(fastify, request, ROUTE_NAME)
-      const result = await new UsersRepository(fastify.db).updateProfile(
-        userId,
-        request.body,
-      )
+      const usersRepository = new UsersRepository(fastify.db)
+      const result = await usersRepository.updateProfile(userId, request.body)
       if (result === 'nicknameTaken') {
         throw fastify.customErrors.nicknameTaken({ origin: ROUTE_NAME })
+      }
+
+      // the stored values, as the repository trims them and turns blanks into null
+      const user = await usersRepository.findById(userId)
+      if (!user) {
+        throw fastify.customErrors.userNotFound({ origin: ROUTE_NAME })
+      }
+      return {
+        username: user.username,
+        nickname: user.nickname,
+        clanTag: user.clanTag,
+        steam: user.steam,
+        discord: user.discord,
+        battleNet: user.battleNet,
+        epic: user.epic,
       }
     },
   )
