@@ -8,11 +8,14 @@ const publicPages = [
   '/general/faq',
   '/general/downloads',
   '/general/poll',
+  '/general/seating',
   '/gaming/gameInformation',
   '/gaming/server',
   '/gaming/playing',
   '/gaming/timetable',
   '/gaming/tournaments',
+  '/gaming/gameSearch',
+  '/gaming/livestream',
 ]
 
 test('home page renders the layout', async ({ page }) => {

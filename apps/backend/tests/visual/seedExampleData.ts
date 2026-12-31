@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, inArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import bcrypt from 'bcrypt'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import usersTable from '../../src/db/schema/users'
@@ -27,7 +27,6 @@ import TournamentMatchesRepository from '../../src/db/repository/TournamentMatch
 import BalanceRepository from '../../src/db/repository/Balance'
 import OrdersRepository from '../../src/db/repository/Orders'
 import auditLogTable from '../../src/db/schema/auditLog'
-import menuTable from '../../src/db/schema/independent/menu'
 import partiesTable from '../../src/db/schema/independent/parties'
 import gameSearchTable from '../../src/db/schema/gameSearch'
 import gameSearchUsersTable from '../../src/db/schema/gameSearchUsers'
@@ -1126,12 +1125,6 @@ const seedSeating = async (
       { seatId: 40, userId: userId('troll') },
     ])
     .execute()
-
-  await db
-    .update(menuTable)
-    .set({ isActive: true })
-    .where(eq(menuTable.id, 6))
-    .execute()
 }
 
 // Three searches before the fixed clock of the screenshots (14:00 Europe/Berlin, the instants are UTC): an open one with
@@ -1207,12 +1200,6 @@ const seedGameSearches = async (
         })),
       ),
     )
-    .execute()
-
-  await db
-    .update(menuTable)
-    .set({ isActive: true })
-    .where(eq(menuTable.id, 11))
     .execute()
 }
 
@@ -1490,12 +1477,6 @@ const seedOrders = async (
         )
         .map((line, index) => ({ id: index + 1, ...line })),
     )
-    .execute()
-
-  await db
-    .update(menuTable)
-    .set({ isActive: true })
-    .where(inArray(menuTable.id, [7, 23]))
     .execute()
 }
 
