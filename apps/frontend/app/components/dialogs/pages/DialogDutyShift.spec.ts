@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fireEvent } from '@testing-library/vue'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
@@ -232,6 +232,102 @@ describe('DialogDutyShift', () => {
       expect(
         screen.queryByText('pages.duty.dialog.endAfterStart'),
       ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('picker by availability', () => {
+    // the shift runs 10:00 to 12:00 UTC
+    const range = (start: string, end: string) => ({
+      start: `2019-11-22T${start}:00.000Z`,
+      end: `2019-11-22T${end}:00.000Z`,
+      note: null,
+    })
+    const availability = [
+      {
+        userId: 4,
+        displayName: 'Cara',
+        ranges: [range('11:00', '14:00')],
+        preferences: 'rather mornings',
+      },
+      {
+        userId: 3,
+        displayName: 'Barney',
+        ranges: [range('09:00', '13:00')],
+        preferences: '',
+      },
+    ]
+    const otherShift: DutyShiftEntry = {
+      ...shift,
+      id: 9,
+      user: { id: 3, displayName: 'Barney' },
+      start: '2019-11-22T11:00:00.000Z',
+      end: '2019-11-22T13:00:00.000Z',
+    }
+
+    const openPicker = async () => {
+      apiUsers.mockResolvedValue([
+        { id: 2, displayName: 'Alyx' },
+        { id: 3, displayName: 'Barney' },
+        { id: 4, displayName: 'Cara' },
+      ])
+      renderComponent(DialogDutyShift, {
+        props: {
+          modelValue: true,
+          data: shift,
+          availability,
+          shifts: [shift, otherShift],
+        },
+      })
+      await waitFor(() => {
+        expect(apiUsers).toHaveBeenCalled()
+      })
+      await userEvent.click(screen.getByLabelText('pages.duty.dialog.user'))
+      await screen.findAllByRole('option')
+    }
+
+    it('sorts the holder picker by availability', async () => {
+      await openPicker()
+
+      expect(
+        Array.from(document.querySelectorAll('.v-list-subheader')).map(
+          (header) => header.textContent,
+        ),
+      ).toEqual([
+        'pages.duty.picker.available',
+        'pages.duty.picker.partial',
+        'pages.duty.picker.others',
+      ])
+      const options = screen.getAllByRole('option')
+      expect(options.map((option) => option.textContent)).toEqual([
+        expect.stringContaining('Barney') as unknown,
+        expect.stringContaining('Cara') as unknown,
+        expect.stringContaining('Alyx') as unknown,
+      ])
+      expect(options[1]).toHaveTextContent('rather mornings')
+    })
+
+    it('warns about a helper holding an overlapping shift', async () => {
+      await openPicker()
+
+      const [barney, cara, alyx] = screen.getAllByRole('option')
+      expect(within(barney).getByTestId('duty-picker-overlap')).toBeTruthy()
+      expect(within(cara).queryByTestId('duty-picker-overlap')).toBeNull()
+      // the shift being edited is no overlap with itself
+      expect(within(alyx).queryByTestId('duty-picker-overlap')).toBeNull()
+    })
+
+    it('shows no subheaders while nobody entered a time', async () => {
+      apiUsers.mockResolvedValue([{ id: 3, displayName: 'Barney' }])
+      renderComponent(DialogDutyShift, {
+        props: { modelValue: true, data: shift },
+      })
+      await waitFor(() => {
+        expect(apiUsers).toHaveBeenCalled()
+      })
+      await userEvent.click(screen.getByLabelText('pages.duty.dialog.user'))
+      await screen.findAllByRole('option')
+
+      expect(document.querySelectorAll('.v-list-subheader')).toHaveLength(0)
     })
   })
 })

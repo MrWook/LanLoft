@@ -2288,6 +2288,34 @@
       "open": "Nobody assigned",
       "running": "Running now",
       "ended": "Ended",
+      "tabs": {
+        "roster": "Roster",
+        "availability": "Availability"
+      },
+      "availability": {
+        "header": "When I can help",
+        "hint": "Enter the times you can help. The planners see them when they pick who holds a shift. Times you leave out count as unknown.",
+        "day": "Day",
+        "from": "From",
+        "to": "To",
+        "note": "Note",
+        "add": "Add a time",
+        "remove": "Remove the time",
+        "maxRanges": "That is the most times you can enter.",
+        "endAfterStart": "The end must be after the start.",
+        "preferences": "What I prefer",
+        "preferencesHint": "E.g. \"rather mornings\" or \"not at the entrance\"",
+        "save": "Save",
+        "overview": "Who can help when",
+        "noneEntered": "Nobody has entered a time yet.",
+        "noRanges": "No times entered"
+      },
+      "picker": {
+        "available": "Available",
+        "partial": "Partly available",
+        "others": "Others",
+        "overlapShift": "Holds another shift at the same time"
+      },
       "dialog": {
         "header": "New shift",
         "editHeader": "Edit shift",

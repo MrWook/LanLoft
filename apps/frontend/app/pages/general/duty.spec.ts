@@ -7,6 +7,8 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import DutyPage from './duty.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -29,9 +31,22 @@ const shift = (
   ...overrides,
 })
 
+// What the routes around the roster answer when a spec cares for the shifts only
+const answerOthers = (url: string) => {
+  switch (url) {
+    case '/general/duty/availability/all':
+    case '/admin/users':
+      return []
+    case '/general/duty/availability':
+      return { ranges: [], preferences: '' }
+    default:
+      return undefined
+  }
+}
+
 const mockList = (shifts: DutyShiftEntry[]) => {
-  vi.mocked(useApiCall).mockImplementation(async (url) =>
-    url === '/admin/users' ? [] : { shifts },
+  vi.mocked(useApiCall).mockImplementation(
+    async (url) => answerOthers(url) ?? { shifts },
   )
 }
 
@@ -65,8 +80,8 @@ describe('duty page', () => {
   })
 
   it('says that the first load failed and loads again on retry', async () => {
-    vi.mocked(useApiCall).mockImplementation(async (url) =>
-      url === '/admin/users' ? [] : null,
+    vi.mocked(useApiCall).mockImplementation(
+      async (url) => answerOthers(url) ?? null,
     )
     await renderAsyncComponent(DutyPage)
     await flushPromises()
@@ -223,6 +238,54 @@ describe('duty page', () => {
     })
   })
 
+  describe('availability', () => {
+    const upcoming = [
+      '2019-11-22T16:00:00.000Z',
+      '2019-11-22T18:00:00.000Z',
+    ] as const
+
+    it('hides the card without dutyAvailabilityEdit', async () => {
+      mockList([shift(1, ...upcoming)])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 1')
+
+      expect(screen.queryByTestId('duty-availability-card')).toBeNull()
+    })
+
+    it('shows the card with dutyAvailabilityEdit and the overview on its own tab', async () => {
+      grantPermissions('dutyList', 'dutyAvailabilityEdit')
+      mockList([shift(1, ...upcoming)])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 1')
+
+      expect(screen.getByTestId('duty-availability-card')).toBeTruthy()
+      expect(screen.queryByTestId('duty-availability-overview')).toBeNull()
+
+      await fireEvent.click(screen.getByTestId('duty-tab-availability'))
+
+      expect(
+        await screen.findByTestId('duty-availability-overview'),
+      ).toBeTruthy()
+      expect(screen.queryByTestId('duty-availability-card')).toBeNull()
+      expect(screen.queryByText('Shift 1')).toBeNull()
+    })
+
+    it('follows the duty topic', async () => {
+      mockList([shift(1, ...upcoming)])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 1')
+      vi.mocked(useApiCall).mockClear()
+
+      publishLiveUpdate(LiveUpdateTopic.DUTY)
+
+      await vi.waitFor(() => {
+        const urls = vi.mocked(useApiCall).mock.calls.map(([url]) => url)
+        expect(urls).toContain('/general/duty')
+        expect(urls).toContain('/general/duty/availability/all')
+      })
+    })
+  })
+
   describe('swapping', () => {
     const upcoming = [
       '2019-11-22T16:00:00.000Z',
@@ -257,7 +320,7 @@ describe('duty page', () => {
             answerOffer = resolve
           })
         }
-        return { shifts: list }
+        return answerOthers(url) ?? { shifts: list }
       })
       await renderAsyncComponent(DutyPage)
       const button = await screen.findByTestId('duty-offer')
@@ -347,7 +410,9 @@ describe('duty page', () => {
     it('reloads after a refused take', async () => {
       const list = [shift(3, ...upcoming, { user: null })]
       vi.mocked(useApiCall).mockImplementation(async (url) =>
-        url === '/general/duty/3/take' ? null : { shifts: list },
+        url === '/general/duty/3/take'
+          ? null
+          : (answerOthers(url) ?? { shifts: list }),
       )
       await renderAsyncComponent(DutyPage)
       await fireEvent.click(await screen.findByTestId('duty-take'))

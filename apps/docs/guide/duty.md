@@ -16,6 +16,20 @@ open ones.
 
 ![The duty rota](../../e2e/visual/__screenshots__/darwin/pages/duty.png)
 
+## Availability
+
+Helpers enter when they can help, so the holder of a shift is easier to find.
+
+- On the tab **Roster**, the card **Availability** (for everyone who may enter it, see `dutyAvailabilityEdit`) takes a
+  day, a start and an end per time, in steps of 30 minutes in the zone of the party, with an optional note of up to 100
+  characters. **Add time** adds a row, up to 50. A free text of up to 300 characters says what you prefer. **Save**
+  replaces everything you entered before; saving an empty list clears it.
+- Times that abut are saved as one. Times that overlap or lie outside the party are refused with a message.
+- The tab **Availability** shows, per helper, their times as chips and, on a wide screen, as bars over the days.
+- In the dialog of a shift, the list of holders is grouped into **Available** (the helper is free for the whole shift),
+  **Partly available** and **Others**. The preferences of a helper are shown below the name, and a warning icon marks a
+  helper who already holds a shift that overlaps this one.
+
 ## During the party
 
 - **Only my shifts** shows a helper their own.

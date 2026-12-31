@@ -2288,6 +2288,34 @@
       "open": "Niemand eingeteilt",
       "running": "Läuft gerade",
       "ended": "Vorbei",
+      "tabs": {
+        "roster": "Dienstplan",
+        "availability": "Verfügbarkeit"
+      },
+      "availability": {
+        "header": "Wann ich helfen kann",
+        "hint": "Trag ein, wann du helfen kannst. Die Planer sehen es, wenn sie die Zuständigen für eine Schicht auswählen. Zeiten, die du auslässt, gelten als unbekannt.",
+        "day": "Tag",
+        "from": "Von",
+        "to": "Bis",
+        "note": "Notiz",
+        "add": "Zeit hinzufügen",
+        "remove": "Zeit entfernen",
+        "maxRanges": "Mehr Zeiten kannst du nicht eintragen.",
+        "endAfterStart": "Das Ende muss nach dem Beginn liegen.",
+        "preferences": "Was ich bevorzuge",
+        "preferencesHint": "Z. B. \"lieber vormittags\" oder \"nicht am Eingang\"",
+        "save": "Speichern",
+        "overview": "Wer wann helfen kann",
+        "noneEntered": "Noch niemand hat Zeiten eingetragen.",
+        "noRanges": "Keine Zeiten eingetragen"
+      },
+      "picker": {
+        "available": "Verfügbar",
+        "partial": "Teilweise verfügbar",
+        "others": "Andere",
+        "overlapShift": "Hat zur gleichen Zeit eine andere Schicht"
+      },
       "dialog": {
         "header": "Neue Schicht",
         "editHeader": "Schicht bearbeiten",
