@@ -598,7 +598,7 @@ const dialogs: Dialog[] = [
   {
     // the open money of seedExampleData.ts's orders and its two loans of the board, once both requests answered
     name: 'archive-party',
-    path: '/admin/settings',
+    path: '/admin/settings?tab=archive',
     open: async (page) => {
       const dialog = await openDialogLoading(
         page,

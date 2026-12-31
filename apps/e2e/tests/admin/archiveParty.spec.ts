@@ -115,7 +115,7 @@ test('admin archives the party in the dialog, which lists the open loans and ask
     await route.fulfill({ json: { id: archivedId } })
   })
 
-  await page.goto('/admin/settings')
+  await page.goto('/admin/settings?tab=archive')
   await waitForHydration(page)
   await page
     .getByTestId('settings-archive-party')

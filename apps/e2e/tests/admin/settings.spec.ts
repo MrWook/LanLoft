@@ -183,7 +183,7 @@ test('the big screen shows a running shift once the duty panel is chosen', async
 })
 
 test('admin exports the database as an SQL dump', async ({ page }) => {
-  await page.goto('/admin/settings')
+  await page.goto('/admin/settings?tab=database')
   await waitForHydration(page)
   const download = page.waitForEvent('download')
 
