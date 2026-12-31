@@ -5,14 +5,23 @@ import {
   type Page,
   test,
 } from '@playwright/test'
-import { apiUrl, uniqueName } from '../../support/api'
+import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
 import de from '../../support/i18n'
 import { serveLivestream, waitForPlayback } from '../../support/livestream'
 import { waitForHydration } from '../../support/nuxt'
 
 interface SettingsEntry {
-  settings: { name: string; livestreamUrl: string }
+  settings: { name: string; livestreamUrl: string; screenPanels: string }
   menu: string[]
+}
+
+interface DutyShiftEntry {
+  id: number
+  title: string
+}
+
+interface DutyNowEntry {
+  running: { title: string }[]
 }
 
 // The form saves every setting at once, so these tests run one after the other: otherwise one would save the setting
@@ -86,6 +95,79 @@ test('admin sets the livestream, which the livestream page plays', async ({
   )
   const saved = await getSettings(request)
   expect(saved.settings.livestreamUrl).toBe(original.settings.livestreamUrl)
+})
+
+// The select keeps the panels in the order they were clicked, so every chosen panel is taken out first and the wanted
+// ones are clicked in their order
+const savePanels = async (page: Page, panels: string[]) => {
+  await page.goto('/admin/settings')
+  await waitForHydration(page)
+  await page
+    .getByRole('combobox', { name: de.pages.settings.screenPanels })
+    .press('Enter')
+  const chosen = page.getByRole('option', { selected: true })
+  while ((await chosen.count()) > 0) {
+    await chosen.first().click()
+  }
+  const labels = de.pages.settings.screenPanel as Record<string, string>
+  for (const panel of panels) {
+    await page
+      .getByRole('option')
+      .getByText(labels[panel] ?? panel, { exact: true })
+      .click()
+  }
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: de.form.save }).click()
+  await expect(page.getByTestId('toast')).toContainText(
+    de.server.API_PUT_SUCCEED,
+  )
+}
+
+// The panels are changed back at the end like the name above. The duty panel is in no default rotation, so the screen
+// shows it only after an admin chose it.
+test('the big screen shows a running shift once the duty panel is chosen', async ({
+  page,
+  request,
+}) => {
+  const original = await getSettings(request)
+  const title = uniqueName('screen-duty')
+  const hour = 60 * 60 * 1000
+  const now = Date.now()
+  try {
+    const response = await request.post(apiUrl('/general/duty'), {
+      data: {
+        title,
+        userId: null,
+        start: new Date(now - hour).toISOString(),
+        end: new Date(now + hour).toISOString(),
+        note: '',
+      },
+    })
+    expect(response.status()).toBe(200)
+    await savePanels(page, ['duty'])
+
+    await page.goto('/screen')
+    await waitForHydration(page)
+
+    // other tests plan running shifts at the same time and the panel lists the first few only, so the shift of this
+    // test is looked for in the answer the panel shows
+    await expect(page.getByTestId('screen-duty-running').first()).toBeVisible()
+    const dutyNow = await request.get(apiUrl('/general/duty/now'))
+    expect(dutyNow.status()).toBe(200)
+    const { running } = (await dutyNow.json()) as DutyNowEntry
+    expect(running.map((shift) => shift.title)).toContain(title)
+  } finally {
+    await savePanels(page, original.settings.screenPanels.split(','))
+    await removeLeftovers<DutyShiftEntry>(
+      request,
+      '/general/duty',
+      (shift) => shift.title === title,
+      (shift) => `/general/duty/${shift.id}`,
+      (body) => (body as { shifts: DutyShiftEntry[] }).shifts,
+    )
+  }
+  const saved = await getSettings(request)
+  expect(saved.settings.screenPanels).toBe(original.settings.screenPanels)
 })
 
 test('admin exports the database as an SQL dump', async ({ page }) => {

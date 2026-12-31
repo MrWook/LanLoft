@@ -119,3 +119,34 @@ test('the home page previews the first game servers and links to all of them', a
     ).toBeVisible()
   }
 })
+
+// A polled server gets its first status event from the next poll, which marks an unreachable address as offline. The
+// backend polls every 30 s (GAME_SERVER_POLL_INTERVAL_MS) and gives up on an address after 10 s.
+const firstPollMs = 30_000 + 15_000
+
+test('a polled server shows its status history once it was polled', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(firstPollMs + 30_000)
+  // no server answers on the address of this test, so the poll records it as offline
+  const response = await request.post(apiUrl('/gaming/game-server'), {
+    data: { gamedigId, ip, port: '27015', customServer: false },
+  })
+  expect(response.status()).toBe(200)
+  const server = serverCards(page).filter({ hasText: `${ip}:27015` })
+
+  // the page loads the history once the server has a status, so it is reloaded until the poll ran
+  await expect(async () => {
+    await page.goto('/gaming/server')
+    await waitForHydration(page)
+    await expect(server.getByTestId('server-history')).toBeVisible()
+  }).toPass({ timeout: firstPollMs })
+
+  await expect(server.getByTestId('server-status')).toHaveAccessibleName(
+    de.pages.gaming.server.info.offline,
+  )
+  await expect(
+    server.getByTestId('server-history-segment').first(),
+  ).toBeVisible()
+})
