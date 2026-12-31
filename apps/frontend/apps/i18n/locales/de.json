@@ -750,6 +750,7 @@
       },
       "permissions": {
         "feedbackList": "Feedback ansehen",
+        "auditLogList": "Das Änderungsprotokoll ansehen",
         "gamesList": "Spiele ansehen",
         "gamesMerge": "Spiele zusammenführen",
         "gamesUpdateData": "Spieldaten aktualisieren",
@@ -866,7 +867,6 @@
         "boardBorrowRequest": "Anfragen, etwas auszuleihen",
         "boardModerate": "Alle Posts bearbeiten, löschen und verleihen",
         "dutyList": "Den Dienstplan ansehen",
-        "auditLogList": "Das Änderungsprotokoll ansehen",
         "dutyCreate": "Eine Schicht einplanen",
         "dutyEdit": "Eine Schicht bearbeiten",
         "dutyDelete": "Eine Schicht löschen",
@@ -1618,7 +1618,7 @@
       }
     },
     "auditLog": {
-      "header": "Audit-Log",
+      "header": "Änderungsprotokoll",
       "filter": {
         "scope": "Wer",
         "username": "Benutzer",
@@ -1639,8 +1639,7 @@
       },
       "attendeeChip": "Teilnehmer",
       "reload": "Neu laden",
-      "loadMore": "Mehr laden",
-      "noEntries": "Keine Einträge."
+      "loadMore": "Mehr laden"
     }
   },
   "feedback": {
@@ -1719,7 +1718,7 @@
       "announcementsAdmin": "Ansagen",
       "seatingAdmin": "Sitzpläne",
       "checkIn": "Einlass",
-      "auditLog": "Audit-Log"
+      "auditLog": "Änderungsprotokoll"
     },
     "orderSystem": "Wampenpflege",
     "logout": "Abmelden",

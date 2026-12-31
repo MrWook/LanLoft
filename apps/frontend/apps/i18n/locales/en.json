@@ -807,6 +807,7 @@
       },
       "permissions": {
         "feedbackList": "See the feedback",
+        "auditLogList": "View the audit log",
         "gamesList": "See the games",
         "gamesMerge": "Merge games",
         "gamesUpdateData": "Update the game data",
@@ -923,7 +924,6 @@
         "boardBorrowRequest": "Ask to borrow something",
         "boardModerate": "Edit, delete and lend any board post",
         "dutyList": "View the duty rota",
-        "auditLogList": "View the audit log",
         "dutyCreate": "Plan a duty shift",
         "dutyEdit": "Edit a duty shift",
         "dutyDelete": "Delete a duty shift",
@@ -1639,8 +1639,7 @@
       },
       "attendeeChip": "Attendee",
       "reload": "Reload",
-      "loadMore": "Load more",
-      "noEntries": "No entries."
+      "loadMore": "Load more"
     }
   },
   "feedback": {

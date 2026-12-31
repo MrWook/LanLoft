@@ -13,7 +13,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     querystring: listAuditLogQuerystringSchema,
     response: {
       200: listAuditLogPayloadSchema,
-      404: { $ref: 'HttpError' },
     },
   }
 
