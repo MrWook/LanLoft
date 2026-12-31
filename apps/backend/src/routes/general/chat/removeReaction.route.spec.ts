@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
 import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
 import {
@@ -110,6 +111,20 @@ describe('DELETE /general/chat/:id/messages/:messageId/reactions/:emoji', () => 
     const response = await react(removeReactionRoute, 'DELETE', '😀'.repeat(9))
 
     expect(response.statusCode).toBe(400)
+    expect(removeMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a reaction in a direct message with a block', async () => {
+    const { removeMock } = setup()
+    mockReadable(conversationRow(ChatConversationKind.DIRECT, 7))
+    vi.spyOn(
+      ChatBlocksRepository.prototype,
+      'isBlockedEitherWay',
+    ).mockResolvedValue(true)
+
+    const response = await react(removeReactionRoute, 'DELETE')
+
+    expect(response.statusCode).toBe(404)
     expect(removeMock).not.toHaveBeenCalled()
   })
 })

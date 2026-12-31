@@ -3,6 +3,7 @@ import { and, eq, inArray, or } from 'drizzle-orm'
 import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import permissionsTable from '../schema/permissions'
 import permissionGroupsTable from '../schema/permissionGroups'
+import usersTable from '../schema/users'
 
 class PermissionsRepository {
   constructor(protected db: MySql2Database) {
@@ -56,6 +57,40 @@ class PermissionsRepository {
       .limit(1)
       .execute()
     return result.length ? result[0] : null
+  }
+
+  // The users among the given ones who hold the permission, a super user always. The groups are few, so each one is
+  // asked once instead of joining the users to the permissions.
+  async findHolderIds(
+    userIds: readonly number[],
+    routeName: string,
+  ): Promise<number[]> {
+    if (!userIds.length) {
+      return []
+    }
+
+    const users = await this.db
+      .select({
+        id: usersTable.id,
+        isSuper: usersTable.isSuper,
+        permissionGroupId: usersTable.permissionGroupId,
+      })
+      .from(usersTable)
+      .where(inArray(usersTable.id, [...userIds]))
+      .execute()
+    const groupIds = [...new Set(users.map((user) => user.permissionGroupId))]
+    const holdingGroupIds = new Set<number>()
+    for (const groupId of groupIds) {
+      const permission = await this.findRoutePermission(groupId, routeName)
+      if (permission) {
+        holdingGroupIds.add(groupId)
+      }
+    }
+    return users
+      .filter(
+        (user) => user.isSuper || holdingGroupIds.has(user.permissionGroupId),
+      )
+      .map((user) => user.id)
   }
 }
 

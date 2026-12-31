@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
@@ -85,6 +86,20 @@ describe('PATCH /general/chat/:id/messages/:messageId', () => {
     const { editMock } = setup(
       messageRow({ conversationId: 7, body: '', deletedAt: new Date() }),
     )
+
+    const response = await edit()
+
+    expect(response.statusCode).toBe(404)
+    expect(editMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses an edit in a direct message with a block', async () => {
+    const { editMock } = setup()
+    mockReadable(conversationRow(ChatConversationKind.DIRECT, 7))
+    vi.spyOn(
+      ChatBlocksRepository.prototype,
+      'isBlockedEitherWay',
+    ).mockResolvedValue(true)
 
     const response = await edit()
 

@@ -8,6 +8,7 @@ import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
 import isChatActive from '../../../services/chat/isChatActive'
 import publishChatEvent from '../../../services/chat/publishChatEvent'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
+import assertNoDirectBlock from './helper/assertNoDirectBlock'
 import loadConversationMessage from './helper/loadConversationMessage'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -56,6 +57,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (message.deletedAt) {
         throw fastify.customErrors.notFound({ origin: 'chatWrite' })
       }
+      await assertNoDirectBlock(fastify, conversation, userId)
 
       const messages = new ChatMessagesRepository(fastify.db)
       await messages.edit(message.id, body)

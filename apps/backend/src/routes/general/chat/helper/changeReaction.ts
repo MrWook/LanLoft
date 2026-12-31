@@ -3,6 +3,7 @@ import { CHAT_EMOJI_MAX_BYTES } from '@repo/shared/src/api/general/chat/chat.sch
 import ChatMessagesRepository from '../../../../db/repository/chat/ChatMessages'
 import isChatActive from '../../../../services/chat/isChatActive'
 import publishChatEvent from '../../../../services/chat/publishChatEvent'
+import assertNoDirectBlock from './assertNoDirectBlock'
 import loadConversationMessage from './loadConversationMessage'
 
 interface ReactionTarget {
@@ -40,6 +41,8 @@ const changeReaction = async (
   if (message.deletedAt) {
     throw fastify.customErrors.notFound({ origin: 'chatWrite' })
   }
+
+  await assertNoDirectBlock(fastify, conversation, userId)
 
   const messages = new ChatMessagesRepository(fastify.db)
   const result = await change(messages)

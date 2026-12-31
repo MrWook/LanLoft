@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import type { FastifyInstance } from 'fastify'
 import AttendeesRepository from '../../../db/repository/Attendees'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
@@ -54,6 +55,9 @@ const setup = (
     ChatBlocksRepository.prototype,
     'isBlockedEitherWay',
   ).mockResolvedValue(false)
+  vi.spyOn(PermissionsRepository.prototype, 'findHolderIds').mockImplementation(
+    async (ids) => await Promise.resolve([...ids]),
+  )
   const createMock = vi
     .spyOn(ChatMessagesRepository.prototype, 'create')
     .mockResolvedValue(9)
@@ -197,6 +201,20 @@ describe('POST /general/chat/:id/messages', () => {
 
     expect(createMock).toHaveBeenCalledWith(
       expect.objectContaining({ conversationId: 3, mentionedUserIds: [8] }),
+    )
+  })
+
+  it('stores no mention for an attendee without chatList in a chat room', async () => {
+    const { createMock } = setup(ChatConversationKind.ROOM, [])
+    const holdersMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findHolderIds')
+      .mockResolvedValue([5, 6, 7])
+
+    await send({ body: '<@6> <@8>' }, 3)
+
+    expect(holdersMock).toHaveBeenCalledWith([5, 6, 7, 8], 'chatList')
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ mentionedUserIds: [6] }),
     )
   })
 

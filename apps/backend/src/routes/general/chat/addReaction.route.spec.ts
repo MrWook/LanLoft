@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
@@ -128,6 +129,20 @@ describe('PUT /general/chat/:id/messages/:messageId/reactions/:emoji', () => {
   it('answers notFound while the chat menu entry is inactive', async () => {
     const { addMock } = setup()
     mockChatActive(false)
+
+    const response = await react(addReactionRoute, 'PUT')
+
+    expect(response.statusCode).toBe(404)
+    expect(addMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a reaction in a direct message with a block', async () => {
+    const { addMock } = setup()
+    mockReadable(conversationRow(ChatConversationKind.DIRECT, 7))
+    vi.spyOn(
+      ChatBlocksRepository.prototype,
+      'isBlockedEitherWay',
+    ).mockResolvedValue(true)
 
     const response = await react(addReactionRoute, 'PUT')
 

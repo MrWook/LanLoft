@@ -8,12 +8,14 @@ import {
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import AttendeesRepository from '../../../db/repository/Attendees'
 import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
 import isChatActive from '../../../services/chat/isChatActive'
 import pingChatMessage from '../../../services/chat/pingChatMessage'
 import publishChatEvent from '../../../services/chat/publishChatEvent'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
+import assertNoDirectBlock from './helper/assertNoDirectBlock'
 import loadReadableConversation from './helper/loadReadableConversation'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -67,17 +69,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const blocks = new ChatBlocksRepository(fastify.db)
       const messages = new ChatMessagesRepository(fastify.db)
 
-      // A block hides the partner like a missing conversation, so a direct message can't be sent into it
-      if (conversation.kind === ChatConversationKind.DIRECT) {
-        const memberIds = await conversations.findMemberIds(conversation.id)
-        const partnerId = memberIds.find((memberId) => memberId !== userId)
-        if (partnerId !== undefined) {
-          const isBlocked = await blocks.isBlockedEitherWay(userId, partnerId)
-          if (isBlocked) {
-            throw fastify.customErrors.notFound({ origin: 'chatWrite' })
-          }
-        }
-      }
+      await assertNoDirectBlock(fastify, conversation, userId)
 
       let repliedAuthorId: number | null = null
       if (replyToMessageId !== undefined) {
@@ -96,12 +88,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       let mentionedUserIds: number[] = []
       if (requestedIds.length) {
-        const candidateIds =
-          conversation.kind === ChatConversationKind.ROOM
-            ? (await new AttendeesRepository(fastify.db).findAll()).map(
-                (attendee) => attendee.id,
-              )
-            : await conversations.findMemberIds(conversation.id)
+        // A chat room reaches everyone who may list the chat, so an attendee without chatList can't be mentioned and
+        // pinged with the room's name and text.
+        let candidateIds: number[]
+        if (conversation.kind === ChatConversationKind.ROOM) {
+          const attendees = await new AttendeesRepository(fastify.db).findAll()
+          candidateIds = await new PermissionsRepository(
+            fastify.db,
+          ).findHolderIds(
+            attendees.map((attendee) => attendee.id),
+            'chatList',
+          )
+        } else {
+          candidateIds = await conversations.findMemberIds(conversation.id)
+        }
         const mentionable = [...new Set(requestedIds)].filter(
           (candidate) =>
             candidate !== userId && candidateIds.includes(candidate),
