@@ -18,6 +18,7 @@ class PlayingService {
   }
 
   onUpdate(callback: () => Promise<void>) {
+    // eslint-disable-next-line @typescript-eslint/no-misused-promises
     this.event.on(PlayingServiceEvent.UPDATED, callback)
   }
 }
