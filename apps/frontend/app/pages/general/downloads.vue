@@ -1,5 +1,5 @@
 <template>
-  <div class="server-page">
+  <div class="downloads-page">
     <VRow>
       <VCol cols="12">
         <LayoutWidgetPageHeader
@@ -89,7 +89,10 @@
                 class="d-flex align-center mt-4"
                 data-testid="download-checksum"
               >
-                <span class="text-caption text-medium-emphasis mr-2">
+                <!-- the label keeps its line, "SHA-256" would break at its hyphen next to the long checksum -->
+                <span
+                  class="text-caption text-medium-emphasis text-no-wrap flex-shrink-0 mr-2"
+                >
                   {{ $t('pages.downloads.checksum') }}
                 </span>
                 <code class="download-checksum text-caption">
@@ -164,7 +167,11 @@
                 data-testid="download-copy"
                 @click="$copy.copy(download.url)"
               >
-                {{ $t('pages.downloads.copyLink') }}
+                {{
+                  isNetworkPath(download)
+                    ? $t('pages.downloads.copyPath')
+                    : $t('pages.downloads.copyLink')
+                }}
               </VBtn>
             </template>
           </LayoutWidget>
@@ -175,14 +182,14 @@
         <LoadFailed :on-retry="refresh" />
       </VCol>
 
-      <!-- Empty State for No Servers -->
+      <!-- without downloads -->
       <VCol v-else-if="downloads.length === 0" cols="12">
         <LayoutWidget :enable-header="false">
           <template #widget-content>
             <VRow class="align-center">
               <VCol cols="12" class="text-center">
                 <VIcon
-                  :icon="mdiServerOff"
+                  :icon="mdiDownloadOff"
                   size="64"
                   color="grey-lighten-1"
                   class="mb-4"
@@ -197,7 +204,7 @@
       </VCol>
     </VRow>
 
-    <!-- Server Form Dialog -->
+    <!-- the dialog to add or edit a download -->
     <DialogDownloads
       v-if="$downloads.isAllowedToAdd.value || $downloads.isAllowedToEdit.value"
       v-model="isDialogEditAddOpen"
@@ -220,8 +227,8 @@
 import {
   mdiContentCopy,
   mdiDownload,
+  mdiDownloadOff,
   mdiOpenInNew,
-  mdiServerOff,
 } from '@mdi/js'
 import DialogDownloads from '~/components/dialogs/pages/DialogDownloads.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
@@ -267,6 +274,9 @@ const isCopyOnly = (
   download.url !== null &&
   !isOpenableDownloadUrl(download.url) &&
   isAllowedDownloadUrl(download.url)
+// A UNC path like \\server\share is a path, not a link.
+const isNetworkPath = (download: ListDownloadsEntry) =>
+  download.url?.startsWith('\\\\') ?? false
 // A file shows the size read from the disk, so a file that went missing shows none; a link shows the size typed for it.
 const displaySize = (download: ListDownloadsEntry) => {
   const bytes = isLink(download) ? download.size : download.fileSize

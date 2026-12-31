@@ -16,7 +16,11 @@
       </LayoutWidget>
     </VCol>
 
-    <VCol cols="12" data-testid="help-desk-mine">
+    <VCol
+      v-if="$helpDesk.isAllowedToSeeMine.value"
+      cols="12"
+      data-testid="help-desk-mine"
+    >
       <h2 class="text-h6 mb-3">{{ $t('pages.helpDesk.mine') }}</h2>
       <LayoutWidgetGrid v-if="$helpDesk.mine.value.length">
         <HelpDeskTicketCard
@@ -63,7 +67,7 @@
               ticket.asker.id === $user.user.value.userId)
           "
           @claim="$helpDesk.claim(ticket.id)"
-          @release="$helpDesk.release(ticket.id)"
+          @release="onRelease(ticket)"
           @close="askClose(ticket)"
           @close-to-faq="faqTicket = ticket"
         />
@@ -93,10 +97,26 @@
       v-model="isCloseDialogOpen"
       :data="closeDialogData"
       :title="$t('pages.helpDesk.closeDialog.header')"
-      :text="$t('pages.helpDesk.closeDialog.text')"
+      :text="
+        closeClaimer === undefined
+          ? $t('pages.helpDesk.closeDialog.text')
+          : `${$t('pages.helpDesk.claimedByOther', { name: closeClaimer })} ${$t('pages.helpDesk.closeDialog.text')}`
+      "
       :confirm-text="$t('pages.helpDesk.close')"
       confirm-color="primary"
       @confirm="onConfirmClose"
+    />
+
+    <DialogConfirm
+      v-model="isReleaseDialogOpen"
+      :data="releaseDialogData"
+      :title="$t('pages.helpDesk.releaseDialog.header')"
+      :text="
+        $t('pages.helpDesk.releaseDialog.text', { name: releaseClaimer ?? '' })
+      "
+      :confirm-text="$t('pages.helpDesk.release')"
+      confirm-color="primary"
+      @confirm="onConfirmRelease"
     />
   </VRow>
 </template>
@@ -135,6 +155,34 @@ const {
 } = useConfirmationDialog<HelpDeskTicketEntry>()
 const onConfirmClose = async (ticket: HelpDeskTicketEntry) => {
   await $helpDesk.close(ticket.id)
+}
+
+// The helper who holds a ticket may already be on the way to the seat, so closing or handing back their ticket names
+// them first.
+const otherClaimer = (ticket: HelpDeskTicketEntry | undefined) => {
+  if (!ticket?.claimer || ticket.claimer.id === $user.user.value.userId) {
+    return undefined
+  }
+  return ticket.claimer.displayName
+}
+const closeClaimer = computed(() => otherClaimer(closeDialogData.value))
+
+const {
+  isConfirmDialogOpen: isReleaseDialogOpen,
+  confirmDialogData: releaseDialogData,
+  onDelete: askRelease,
+} = useConfirmationDialog<HelpDeskTicketEntry>()
+const releaseClaimer = computed(() => otherClaimer(releaseDialogData.value))
+// The own claim goes back without a question, it is only the helper's own plan that changes.
+const onRelease = async (ticket: HelpDeskTicketEntry) => {
+  if (otherClaimer(ticket) === undefined) {
+    await $helpDesk.release(ticket.id)
+    return
+  }
+  askRelease(ticket)
+}
+const onConfirmRelease = async (ticket: HelpDeskTicketEntry) => {
+  await $helpDesk.release(ticket.id)
 }
 
 // The ticket the dialog is about. The dialog is built when a ticket is picked, so its form starts from that ticket.

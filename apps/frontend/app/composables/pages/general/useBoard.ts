@@ -120,6 +120,10 @@ export default function useBoard() {
   // a second tap while the first call runs would send the owner a second push
   const { isPending: isBorrowRequestPending, run: runBorrowRequest } =
     usePendingIds<number>()
+  // Each request pushes to the owner and the backend holds a second one back for a few minutes only, so the page marks
+  // a sent request as asked for the rest of the visit instead of offering it again.
+  const askedIds = useState<number[]>('board-borrow-asked', () => [])
+  const isBorrowRequested = (id: number) => askedIds.value.includes(id)
   const requestBorrow = async (id: number) => {
     return await runBorrowRequest(id, async () => {
       const response = await useApiCall(
@@ -127,7 +131,11 @@ export default function useBoard() {
         { method: 'post' },
         `${messagePath}.borrowRequest`,
       )
-      return Boolean(response)
+      const isSent = Boolean(response)
+      if (isSent && !isBorrowRequested(id)) {
+        askedIds.value = [...askedIds.value, id]
+      }
+      return isSent
     })
   }
 
@@ -142,6 +150,11 @@ export default function useBoard() {
     $permissions.checkPermissionByRouteName('boardDelete') &&
     post.canManage &&
     post.borrower === null
+  // A lent post can't be deleted until the thing came back, so the page says so where delete would be.
+  const isDeleteLockedByLoan = (post: BoardPostEntry) =>
+    $permissions.checkPermissionByRouteName('boardDelete') &&
+    post.canManage &&
+    post.borrower !== null
   // the backend refuses a resolved post, a post of another kind, a borrower that owns the post and a second borrower
   // before the return
   const canLend = (post: BoardPostEntry) =>
@@ -172,9 +185,11 @@ export default function useBoard() {
     isLendPending,
     requestBorrow,
     isBorrowRequestPending,
+    isBorrowRequested,
     isAllowedToAdd,
     canEdit,
     canDelete,
+    isDeleteLockedByLoan,
     canLend,
     canRequestBorrow,
   }

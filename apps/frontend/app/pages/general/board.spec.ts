@@ -85,6 +85,33 @@ describe('board page', () => {
     expect(screen.getByText('Keys')).toBeTruthy()
   })
 
+  it('marks the chosen filter for a screen reader', async () => {
+    mockList([post({ id: 1, kind: BoardPostKind.FOUND, title: 'Keys' })])
+    await render()
+    await screen.findByText('Keys')
+    expect(screen.getByTestId('board-filter-all')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByTestId('board-filter-found')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+
+    await userEvent.click(screen.getByTestId('board-filter-found'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('board-filter-found')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+    })
+    expect(screen.getByTestId('board-filter-all')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
   it('tells that no post matches the filter and offers to show all', async () => {
     mockList([post({ id: 1, kind: BoardPostKind.LOST, title: 'Headset' })])
     await render()
@@ -307,8 +334,14 @@ describe('board page', () => {
     await screen.findByText('Headset')
 
     await userEvent.click(screen.getByTestId('dialog-open-add'))
+    await userEvent.click(
+      await screen.findByLabelText('pages.board.dialog.kind'),
+    )
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'pages.board.kinds.lost' }),
+    )
     await userEvent.type(
-      await screen.findByLabelText('pages.board.dialog.title'),
+      screen.getByLabelText('pages.board.dialog.title'),
       'Charger',
     )
     posts = [post({ id: 2, title: 'Charger' }), ...posts]
@@ -345,7 +378,9 @@ describe('board page', () => {
     )
     await userEvent.click(await screen.findByRole('option', { name: 'Alyx' }))
     posts = [{ ...cable, borrower: alyx, lentAt: '2019-11-22T11:00:00.000Z' }]
-    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.board.lendDialog.submit' }),
+    )
 
     expect(await screen.findByTestId('board-lent')).toBeTruthy()
   })
@@ -397,6 +432,71 @@ describe('board page', () => {
     expect(within(cards[1]).queryByTestId('board-borrow-request')).toBeNull()
     expect(within(cards[2]).queryByTestId('board-borrow-request')).toBeNull()
     expect(within(cards[3]).queryByTestId('board-borrow-request')).toBeNull()
+  })
+
+  it('marks a post as asked once the borrow request went out', async () => {
+    grantPermissions('boardList', 'boardBorrowRequest')
+    mockList([
+      post({ id: 1, kind: BoardPostKind.LEND, title: 'Free', author: alyx }),
+    ])
+    await render()
+    await screen.findByText('Free')
+
+    await userEvent.click(screen.getByTestId('board-borrow-request'))
+
+    const asked = await screen.findByTestId('board-borrow-requested')
+    expect(asked).toBeDisabled()
+    expect(asked).toHaveTextContent('pages.board.askedToBorrow')
+    expect(screen.queryByTestId('board-borrow-request')).toBeNull()
+  })
+
+  it('offers the borrow request again when it failed', async () => {
+    grantPermissions('boardList', 'boardBorrowRequest')
+    mockList([
+      post({ id: 1, kind: BoardPostKind.LEND, title: 'Free', author: alyx }),
+    ])
+    await render()
+    await screen.findByText('Free')
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+
+    await userEvent.click(screen.getByTestId('board-borrow-request'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('board-borrow-request')).toBeEnabled()
+    })
+    expect(screen.queryByTestId('board-borrow-requested')).toBeNull()
+  })
+
+  it('says why a lent post has no delete', async () => {
+    grantPermissions('boardList', 'boardDelete')
+    mockList([
+      post({
+        id: 1,
+        kind: BoardPostKind.LEND,
+        title: 'Cable',
+        author: gordon,
+        canManage: true,
+      }),
+      post({
+        id: 2,
+        kind: BoardPostKind.LEND,
+        title: 'Mouse',
+        author: gordon,
+        canManage: true,
+        borrower: alyx,
+        lentAt: '2019-11-22T11:00:00.000Z',
+      }),
+    ])
+    await render()
+    await screen.findByText('Cable')
+
+    const [free, lent] = screen.getAllByTestId('board-post')
+    expect(within(free).queryByTestId('button-delete')).toBeTruthy()
+    expect(within(free).queryByTestId('board-delete-locked')).toBeNull()
+    expect(within(lent).queryByTestId('button-delete')).toBeNull()
+    expect(within(lent).getByTestId('board-delete-locked')).toHaveTextContent(
+      'pages.board.deleteLocked',
+    )
   })
 })
 

@@ -15,8 +15,9 @@ not change the English ones: edit the language you use.
 ## Rules
 
 1. Open **Info → Rules**.
-2. Click **Add**, type the **Rule** and save.
+2. Click **Add**, type the **Rule** and save. It goes to the end of the list, in the language of the page.
 3. Edit or delete the sample rules LanLoft brings.
+4. **Move up** and **Move down** change the order; the rules are numbered in it.
 
 ![The rules page](../../e2e/visual/__screenshots__/darwin/pages/rules.png)
 
@@ -38,8 +39,11 @@ No, bring a network cable of at least 5 m.
 ```
 
 1. Open **Info → FAQ**.
-2. Edit the text in **Update entry** on the right. The preview on the left shows the result.
+2. Edit the text in **Edit FAQ** on the right. The preview on the left shows the result.
 3. Save.
+
+When someone else saves the FAQ while you look at it, the page shows their version, unless you have unsaved changes of
+your own. A link to a question (the page address with `#` and the question's anchor) opens that question.
 
 ![The FAQ](../../e2e/visual/__screenshots__/darwin/pages/faq.png)
 

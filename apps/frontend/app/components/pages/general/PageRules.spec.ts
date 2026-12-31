@@ -11,6 +11,7 @@ import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useRules from '~/composables/pages/general/useRules'
 import pollInterval from '~/utils/pollInterval'
 import PageRules from './PageRules.vue'
+import { Language } from '~/types'
 
 vi.mock('~/composables/pages/general/useRules', () => ({ default: vi.fn() }))
 
@@ -57,6 +58,8 @@ const mockRules = (permissions: Permissions = {}) => {
     apiCreate: vi.fn(),
     apiUpdate: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({ id: 2 }),
+    apiOrder: vi.fn().mockResolvedValue(true),
+    language: computed(() => Language.DE),
     isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
     isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
     isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
@@ -107,6 +110,27 @@ describe('PageRules', () => {
         .getAllByTestId('layout-widget-list-entry')
         .map((entry) => entry.textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual(rules.map((rule, index) => `${index + 1}. ${rule.text}`))
+  })
+
+  it('should say so when there are no rules', async () => {
+    const $rules = mockRules()
+    $rules.apiList.mockResolvedValue([])
+
+    await renderPage()
+
+    expect(screen.getByTestId('rules-empty')).toHaveTextContent(
+      'pages.rules.noRules',
+    )
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
+  it('should not say there are no rules when the load fails', async () => {
+    const $rules = mockRules()
+    $rules.apiList.mockResolvedValue(null)
+
+    await renderPage()
+
+    expect(screen.queryByTestId('rules-empty')).not.toBeInTheDocument()
   })
 
   it('should only render the first rules when maxEntries is set', async () => {
@@ -281,6 +305,54 @@ describe('PageRules', () => {
       expect($rules.apiList).toHaveBeenCalledTimes(2)
     },
   )
+
+  it.each([
+    ['rule-move-up', 'No cheating', [2, 1, 3]],
+    ['rule-move-down', 'No cheating', [1, 3, 2]],
+  ])(
+    'should send the new order with %s and reload the rules',
+    async (testId, text, ids) => {
+      const $rules = mockRules({ isAllowedToUpdate: true })
+      await renderPage()
+
+      await userEvent.click(within(getRow(text)).getByTestId(testId))
+
+      expect($rules.apiOrder).toHaveBeenCalledExactlyOnceWith(ids)
+      expect($rules.apiList).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('should not move the first rule up or the last one down', async () => {
+    mockRules({ isAllowedToUpdate: true })
+    await renderPage()
+
+    expect(within(getRow('Be nice')).getByTestId('rule-move-up')).toBeDisabled()
+    expect(
+      within(getRow('Have fun')).getByTestId('rule-move-down'),
+    ).toBeDisabled()
+    expect(
+      within(getRow('No cheating')).getByTestId('rule-move-up'),
+    ).toBeEnabled()
+  })
+
+  it('should not reload the rules when moving fails', async () => {
+    const $rules = mockRules({ isAllowedToUpdate: true })
+    $rules.apiOrder.mockResolvedValue(null)
+    await renderPage()
+
+    await userEvent.click(
+      within(getRow('No cheating')).getByTestId('rule-move-up'),
+    )
+
+    expect($rules.apiList).toHaveBeenCalledTimes(1)
+  })
+
+  it('should offer no moves in the preview', async () => {
+    mockRules({ isAllowedToUpdate: true })
+    await renderPage({ isPreview: true })
+
+    expect(screen.queryByTestId('rule-move-up')).not.toBeInTheDocument()
+  })
 
   it('should show the edit button in front of the delete button', async () => {
     mockRules({ isAllowedToDelete: true, isAllowedToUpdate: true })

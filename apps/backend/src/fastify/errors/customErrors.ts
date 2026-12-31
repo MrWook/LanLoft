@@ -86,6 +86,7 @@ export enum ErrorCodes {
   orderImageType = 'orderImageType',
   sponsorLogoType = 'sponsorLogoType',
   sponsorOrderMismatch = 'sponsorOrderMismatch',
+  ruleOrderMismatch = 'ruleOrderMismatch',
   launcherSettingDuplicateKey = 'launcherSettingDuplicateKey',
   launcherSettingBaseKeyMissing = 'launcherSettingBaseKeyMissing',
   launcherSettingsChanged = 'launcherSettingsChanged',
@@ -436,6 +437,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.sponsorOrderMismatch]: {
     message: 'The order must list every sponsor exactly once',
+  },
+  [ErrorCodes.ruleOrderMismatch]: {
+    message: 'The order must list every rule of the language exactly once',
   },
   [ErrorCodes.launcherSettingDuplicateKey]: {
     message: 'A key of the launcher settings must be used only once',

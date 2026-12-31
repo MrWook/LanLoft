@@ -175,7 +175,9 @@ test('an attendee asks to borrow a thing, its owner lends it out and takes it ba
   await ownersPost.getByTestId('board-lend').click()
   const dialog = owner.attendee.getByRole('dialog')
   await selectOption(dialog, labels.lendDialog.borrower, borrower.username)
-  await dialog.getByRole('button', { name: de.form.submit }).click()
+  await dialog
+    .getByRole('button', { name: labels.lendDialog.submit, exact: true })
+    .click()
   await expect(owner.attendee.getByTestId('toast')).toContainText(
     labels.messages.lend.success,
   )

@@ -65,7 +65,9 @@ describe('DialogBoardLend', () => {
     const options = await screen.findAllByRole('option')
     expect(options.map(({ textContent }) => textContent)).toEqual(['Alyx'])
     await userEvent.click(options[0])
-    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.board.lendDialog.submit' }),
+    )
 
     expect(lend).toHaveBeenCalledWith(4, 2)
     expect(view.emitted('lend')).toHaveLength(1)
@@ -89,7 +91,9 @@ describe('DialogBoardLend', () => {
     const options = await screen.findAllByRole('option')
     expect(options.map(({ textContent }) => textContent)).toEqual(['Barney'])
     await userEvent.click(options[0])
-    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.board.lendDialog.submit' }),
+    )
 
     expect(lend).toHaveBeenCalledWith(4, 3)
   })
@@ -99,7 +103,9 @@ describe('DialogBoardLend', () => {
       props: { modelValue: true, data: post },
     })
 
-    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.board.lendDialog.submit' }),
+    )
 
     expect(lend).not.toHaveBeenCalled()
   })

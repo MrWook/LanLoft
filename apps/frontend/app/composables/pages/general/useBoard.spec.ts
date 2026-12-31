@@ -227,6 +227,20 @@ describe('useBoard', () => {
     )
   })
 
+  it('should remember a sent borrow request and not a failed one', async () => {
+    const $board = useBoard()
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+
+    await $board.requestBorrow(3)
+    expect($board.isBorrowRequested(3)).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(true)
+    await $board.requestBorrow(3)
+    expect($board.isBorrowRequested(3)).toBe(true)
+    expect(useBoard().isBorrowRequested(3)).toBe(true)
+    expect($board.isBorrowRequested(4)).toBe(false)
+  })
+
   it('should send a borrow request only once while the first one runs', async () => {
     vi.mocked(useApiCall).mockResolvedValue(true)
     const $board = useBoard()
@@ -259,6 +273,9 @@ describe('useBoard', () => {
       const $board = useBoard()
 
       expect($board.canDelete(lentByMe)).toBe(false)
+      expect($board.isDeleteLockedByLoan(lentByMe)).toBe(true)
+      expect($board.isDeleteLockedByLoan(ownLend)).toBe(false)
+      expect($board.isDeleteLockedByLoan(borrowedByMe)).toBe(false)
     })
 
     it('should need the route permission as well', () => {

@@ -91,4 +91,63 @@ describe('ListsRepository', () => {
     const entry = await repository.findById(id)
     expect(entry).toBeNull()
   })
+
+  // A language of its own, so the rules other specs seed don't count against the order.
+  describe('the order', () => {
+    const language = 'xo'
+
+    it('should list the rules in their order and append a new one', async () => {
+      const first = await repository.create({
+        type: ListTypes.RULE,
+        language,
+        text: 'first',
+      })
+      const second = await repository.create({
+        type: ListTypes.RULE,
+        language,
+        text: 'second',
+      })
+
+      const lists = await repository.find(language, ListTypes.RULE)
+
+      expect(lists.map(({ id }) => id)).toEqual([first.id, second.id])
+    })
+
+    it('should reorder the rules of the language', async () => {
+      const before = await repository.find(language, ListTypes.RULE)
+      const reversed = before.map(({ id }) => id).reverse()
+
+      const result = await repository.reorder(
+        language,
+        ListTypes.RULE,
+        reversed,
+      )
+      const after = await repository.find(language, ListTypes.RULE)
+
+      expect(result).toBe('reordered')
+      expect(after.map(({ id }) => id)).toEqual(reversed)
+    })
+
+    it('should refuse an order that misses, repeats or adds a rule', async () => {
+      const ids = (await repository.find(language, ListTypes.RULE)).map(
+        ({ id }) => id,
+      )
+      const { id: otherLanguageId } = await repository.seedEntry({
+        language: 'xp',
+      })
+
+      for (const order of [
+        ids.slice(1),
+        [...ids.slice(1), ids[1]],
+        [...ids, otherLanguageId],
+      ]) {
+        expect(await repository.reorder(language, ListTypes.RULE, order)).toBe(
+          'mismatch',
+        )
+      }
+      expect(
+        (await repository.find(language, ListTypes.RULE)).map(({ id }) => id),
+      ).toEqual(ids)
+    })
+  })
 })

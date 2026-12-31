@@ -63,10 +63,12 @@
         v-if="$markup.isAllowedToUpdate.value && !isLoadFailed"
         cols="12"
         lg="6"
+        class="faq-editor"
         data-testid="template-markdown-update"
       >
+        <!-- the save stays at the bottom of the screen, the editor grows as long as the FAQ -->
         <LayoutWidgetForm
-          :title="$t(`pages.markdown.update`)"
+          :title="$t('pages.faq.edit')"
           :btn-secondary-show="false"
           :enable-content-actions="true"
           :is-loading="isSaving"
@@ -133,15 +135,22 @@ const { data, refresh } = await useAsyncData('faq-details', async () => {
   return refusal.isNotFound ? { status: 'notFound' as const } : null
 })
 const isLoadFailed = useLoadFailed(data)
-// Not while the FAQ can be edited here, a refresh would overwrite the changes that aren't saved yet. The preview on the
+const content = ref('')
+// The text the server holds as far as this page knows, so the editor knows whether it holds changes of its own.
+const savedContent = ref('')
+// Not while the editor holds changes that aren't saved yet, a refresh would overwrite them. An editor without changes
+// follows, e.g. a question the help desk added, so its next save doesn't go over an old version. The preview on the
 // home page has no editor, so it follows every change, an admin's too.
 useLiveUpdates(LiveUpdateTopic.MARKUP, async () => {
-  if (props.isPreview || !$markup.isAllowedToUpdate.value) {
+  const hasChanges =
+    !props.isPreview &&
+    $markup.isAllowedToUpdate.value &&
+    content.value !== savedContent.value
+  if (!hasChanges) {
     await refresh()
   }
 })
 
-const content = ref('')
 const id = ref<number | null>(null)
 // the version the editor's text is based on; the server refuses a save over a text that changed since
 const version = ref(0)
@@ -160,6 +169,7 @@ watch(
   (newValue) => {
     if (newValue?.status === 'found') {
       content.value = newValue.markup.content
+      savedContent.value = newValue.markup.content
       id.value = newValue.markup.id
       version.value = newValue.markup.version
     }
@@ -168,8 +178,8 @@ watch(
 )
 
 const { settings } = useSettings()
-// The editor skips the live refresh, so the next save goes on from the version this one answers. A refused save
-// keeps the typed text, the toast asks to reload.
+// The editor with changes skips the live refresh, so the next save goes on from the version this one answers. A refused
+// save keeps the typed text, the toast asks to reload.
 // A second save while the first is on its way would send the same version and get a false "changed meanwhile".
 const isSaving = ref(false)
 const onSave = async () => {
@@ -177,15 +187,17 @@ const onSave = async () => {
     return
   }
   isSaving.value = true
+  const savedText = content.value
   try {
     const saved = await $markup.apiUpdate(id.value, {
-      content: content.value,
+      content: savedText,
       name: markupName,
       language: settings.value.config.language,
       version: version.value,
     })
     if (saved) {
       version.value = saved.version
+      savedContent.value = savedText
     }
   } finally {
     isSaving.value = false
@@ -194,6 +206,19 @@ const onSave = async () => {
 </script>
 
 <style lang="scss" scoped>
+// The card lets its actions stick, a card that clips its content would hold them at its own bottom.
+.faq-editor :deep(.widget) {
+  overflow: visible;
+}
+
+.faq-editor :deep([data-testid='widget-content-action']) {
+  position: sticky;
+  bottom: var(--v-layout-bottom, 0px);
+  z-index: 1;
+  border-radius: inherit;
+  background: rgb(var(--v-theme-surface));
+}
+
 .faq-question {
   display: flex;
   align-items: center;

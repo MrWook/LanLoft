@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
-import { screen } from '@testing-library/vue'
+import { fireEvent, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
@@ -154,7 +154,7 @@ describe('PageFaq', () => {
     await renderPage()
 
     expect(screen.getByTestId('template-markdown-update')).toHaveTextContent(
-      'pages.markdown.update',
+      'pages.faq.edit',
     )
     expect(screen.getByRole('textbox')).toHaveValue(
       '# FAQ\n\nAsk the orga team',
@@ -483,24 +483,64 @@ describe('PageFaq', () => {
     ).toBeInTheDocument()
   })
 
-  it('should not reload the faq while it can be edited', async () => {
+  it('should not reload the faq while the editor holds changes', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $markup = mockMarkup(true)
     await renderPage()
+    await fireEvent.update(screen.getByRole('textbox'), '# Help')
 
     await vi.advanceTimersByTimeAsync(pollInterval * 3)
 
     expect($markup.apiDetail).toHaveBeenCalledTimes(1)
   })
 
-  it('should not reload the faq on a live update while it can be edited', async () => {
+  it('should not reload the faq on a live update while the editor holds changes', async () => {
     const $markup = mockMarkup(true)
     await renderPage()
+    await userEvent.type(screen.getByRole('textbox'), ' now')
 
     publishLiveUpdate(LiveUpdateTopic.MARKUP)
     await flushPromises()
 
     expect($markup.apiDetail).toHaveBeenCalledOnce()
+    expect(screen.getByRole('textbox')).toHaveValue(
+      '# FAQ\n\nAsk the orga team now',
+    )
+  })
+
+  // E.g. the help desk adds a question, the next save then goes on from its version instead of being refused.
+  it('should reload the faq on a live update while the editor holds no changes', async () => {
+    const $markup = mockMarkup(true)
+    await renderPage()
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '# FAQ\n\n## Where do I park?',
+      version: 5,
+    })
+
+    publishLiveUpdate(LiveUpdateTopic.MARKUP)
+    await flushPromises()
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(screen.getByRole('textbox')).toHaveValue(
+      '# FAQ\n\n## Where do I park?',
+    )
+    expect($markup.apiUpdate).toHaveBeenLastCalledWith(
+      4,
+      expect.objectContaining({ version: 5 }),
+    )
+  })
+
+  it('should reload the faq again once the changes are saved', async () => {
+    const $markup = mockMarkup(true)
+    await renderPage()
+    await userEvent.type(screen.getByRole('textbox'), ' now')
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    publishLiveUpdate(LiveUpdateTopic.MARKUP)
+    await flushPromises()
+
+    expect($markup.apiDetail).toHaveBeenCalledTimes(2)
   })
 
   it('should reload the preview on a live update even for an admin', async () => {

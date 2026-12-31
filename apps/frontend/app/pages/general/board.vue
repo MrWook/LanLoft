@@ -9,6 +9,7 @@
     </VCol>
 
     <VCol cols="12">
+      <!-- The fill shows the chosen chip, aria-pressed says it to a screen reader. -->
       <div
         class="board-filter"
         role="group"
@@ -17,6 +18,7 @@
         <VChip
           :variant="$board.kindFilter.value === null ? 'flat' : 'outlined'"
           color="primary"
+          :aria-pressed="$board.kindFilter.value === null"
           data-testid="board-filter-all"
           @click="$board.kindFilter.value = null"
         >
@@ -28,6 +30,7 @@
           :variant="$board.kindFilter.value === kind ? 'flat' : 'outlined'"
           :color="BOARD_KINDS[kind].color"
           :prepend-icon="BOARD_KINDS[kind].icon"
+          :aria-pressed="$board.kindFilter.value === kind"
           :data-testid="`board-filter-${kind}`"
           @click="$board.kindFilter.value = kind"
         >
@@ -147,6 +150,13 @@
                 })
               }}
             </p>
+            <p
+              v-if="$board.isDeleteLockedByLoan(post)"
+              class="text-caption text-medium-emphasis mt-1 mb-0"
+              data-testid="board-delete-locked"
+            >
+              {{ $t('pages.board.deleteLocked') }}
+            </p>
             <p class="text-caption text-medium-emphasis mt-3 mb-0">
               {{
                 $t('pages.board.postedBy', {
@@ -159,7 +169,7 @@
           <template #widget-content-action>
             <VBtn
               v-if="canLendOut(post)"
-              :prepend-icon="mdiSwapHorizontal"
+              :prepend-icon="mdiAccountArrowRight"
               variant="text"
               data-testid="board-lend"
               @click="openLend(post)"
@@ -178,8 +188,20 @@
               {{ $t('pages.board.returned') }}
             </VBtn>
             <VBtn
-              v-if="$board.canRequestBorrow(post)"
-              :prepend-icon="mdiHandExtended"
+              v-if="
+                $board.canRequestBorrow(post) &&
+                $board.isBorrowRequested(post.id)
+              "
+              :prepend-icon="mdiCheck"
+              variant="text"
+              disabled
+              data-testid="board-borrow-requested"
+            >
+              {{ $t('pages.board.askedToBorrow') }}
+            </VBtn>
+            <VBtn
+              v-else-if="$board.canRequestBorrow(post)"
+              :prepend-icon="mdiMessageQuestion"
               variant="text"
               data-testid="board-borrow-request"
               :disabled="$board.isBorrowRequestPending(post.id)"
@@ -269,11 +291,11 @@
 
 <script lang="ts" setup>
 import {
+  mdiAccountArrowRight,
   mdiBulletinBoard,
   mdiCheck,
-  mdiHandExtended,
   mdiKeyboardReturn,
-  mdiSwapHorizontal,
+  mdiMessageQuestion,
 } from '@mdi/js'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'

@@ -13,6 +13,7 @@ describe('GET /general/rules/list', () => {
         text: 'Text 1',
         language: 'en',
         type: ListTypes.RULE,
+        position: 0,
       },
     ]
 

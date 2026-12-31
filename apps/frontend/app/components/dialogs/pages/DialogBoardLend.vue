@@ -2,6 +2,7 @@
   <DialogEditAdd
     v-model="isDialogOpen"
     :title="$t('pages.board.lendDialog.header')"
+    :primary-text="$t('pages.board.lendDialog.submit')"
     @save="onSave"
   >
     <template #default>

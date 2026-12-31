@@ -43,6 +43,9 @@
       "seat": "Your seat: {seat} at {element}",
       "seatOnly": "Your seat: {seat}"
     },
+    "faq": {
+      "edit": "Edit FAQ"
+    },
     "markdown": {
       "update": "Update entry"
     },
@@ -84,6 +87,7 @@
       "openLink": "Open link · {size}",
       "openLinkNoSize": "Open link",
       "copyLink": "Copy link",
+      "copyPath": "Copy path",
       "openName": "Open {name}",
       "checksum": "SHA-256",
       "copyChecksum": "Copy checksum",
@@ -106,16 +110,19 @@
         "size": "Size in bytes (optional)",
         "sizeInvalid": "Enter the size as a whole number of bytes.",
         "checksum": "SHA-256 checksum (optional)",
-        "checksumInvalid": "Enter 64 hexadecimal characters."
+        "checksumInvalid": "Enter 64 hexadecimal characters.",
+        "uploading": "Uploading. Keep this page open until the dialog closes, a large file takes a few minutes."
       }
     },
     "rules": {
       "header": "Rules",
+      "noRules": "No rules yet",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
       "dialog": {
         "header": "Add rule",
         "editHeader": "Edit rule",
-        "text": "Rule",
-        "language": "Language"
+        "text": "Rule"
       }
     },
     "announcements": {
@@ -1825,9 +1832,11 @@
       "loansBorrowed": "I borrowed",
       "loanLent": "{title} to {name}",
       "loanBorrowed": "{title} from {name}",
-      "lend": "Lend",
+      "lend": "Lend to someone",
       "returned": "Returned",
       "askToBorrow": "Ask to borrow",
+      "askedToBorrow": "Asked",
+      "deleteLocked": "Mark it as returned first, then the post can be deleted.",
       "messages": {
         "lend": {
           "success": "The borrower is saved."
@@ -1852,7 +1861,8 @@
       "lendDialog": {
         "header": "Lend",
         "text": "Who borrows it?",
-        "borrower": "Borrower"
+        "borrower": "Borrower",
+        "submit": "Lend"
       },
       "returnDialog": {
         "header": "Mark as returned",
@@ -1930,6 +1940,7 @@
       "seat": "Seat {seat}",
       "noSeat": "No seat",
       "claimedBy": "{name} takes care of it",
+      "claimedByOther": "{name} takes care of this request.",
       "askedBy": "{name}, {date}",
       "claim": "Take it",
       "release": "Hand back",
@@ -1938,6 +1949,10 @@
       "closeDialog": {
         "header": "Close the request",
         "text": "A closed request can't be opened again. If the problem comes back, it needs a new request."
+      },
+      "releaseDialog": {
+        "header": "Hand back the request",
+        "text": "{name} takes care of this request. Handed back, it is open again for any helper to take."
       },
       "faqDialog": {
         "header": "Add to the FAQ",
@@ -1951,6 +1966,7 @@
         "category": "What is it about?",
         "text": "Describe the problem",
         "textRequired": "Please describe the problem.",
+        "categoryRequired": "Please pick what it is about.",
         "submit": "Send request"
       },
       "categories": {
@@ -2338,6 +2354,7 @@
       "orderPaymentMethodInUse": "Orders use this payment method.",
       "orderImageType": "The image must be a PNG, JPEG or WebP file.",
       "sponsorLogoType": "The logo must be a PNG, JPEG or WebP file.",
+      "ruleOrderMismatch": "The order must list every rule of the language exactly once.",
       "sponsorOrderMismatch": "The order must list every sponsor exactly once.",
       "launcherSettingDuplicateKey": "A key of the launcher settings can be used only once.",
       "launcherSettingBaseKeyMissing": "The launcher settings must keep every base key.",

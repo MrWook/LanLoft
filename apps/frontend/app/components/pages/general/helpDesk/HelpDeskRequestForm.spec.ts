@@ -20,6 +20,15 @@ const renderForm = (onSend = vi.fn().mockResolvedValue(true)) => {
   return onSend
 }
 
+const pickCategory = async (category: HelpDeskCategory) => {
+  await userEvent.click(screen.getByLabelText('pages.helpDesk.form.category'))
+  await userEvent.click(
+    await screen.findByRole('option', {
+      name: `pages.helpDesk.categories.${category}`,
+    }),
+  )
+}
+
 const faqContent =
   '# FAQ\n\n## Netzwerk\n\nBei Problemen mit dem WLAN fragt die Orga.\n\n## Essen\n\nPizza kommt um acht.\n'
 
@@ -38,15 +47,26 @@ describe('HelpDeskRequestForm', () => {
     expect(onSend).not.toHaveBeenCalled()
   })
 
+  it('refuses a request without a category', async () => {
+    const onSend = renderForm()
+
+    await userEvent.type(screen.getByLabelText(/form\.text/), 'No link')
+    await userEvent.click(screen.getByTestId('help-desk-submit'))
+
+    await screen.findByText('pages.helpDesk.form.categoryRequired')
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
   it('sends category and text', async () => {
     const onSend = renderForm()
 
+    await pickCategory(HelpDeskCategory.NETWORK)
     await userEvent.type(screen.getByLabelText(/form\.text/), ' No link ')
     await userEvent.click(screen.getByTestId('help-desk-submit'))
 
     await waitFor(() => {
       expect(onSend).toHaveBeenCalledWith({
-        category: HelpDeskCategory.HARDWARE,
+        category: HelpDeskCategory.NETWORK,
         text: 'No link',
       })
     })
@@ -62,6 +82,7 @@ describe('HelpDeskRequestForm', () => {
           }),
       ),
     )
+    await pickCategory(HelpDeskCategory.HARDWARE)
     await userEvent.type(screen.getByLabelText(/form\.text/), 'No link')
 
     await userEvent.dblClick(screen.getByTestId('help-desk-submit'))
@@ -79,6 +100,7 @@ describe('HelpDeskRequestForm', () => {
   it('keeps the text when the ticket was refused', async () => {
     const onSend = renderForm(vi.fn().mockResolvedValue(false))
 
+    await pickCategory(HelpDeskCategory.HARDWARE)
     await userEvent.type(screen.getByLabelText(/form\.text/), 'No link')
     await userEvent.click(screen.getByTestId('help-desk-submit'))
 
@@ -95,6 +117,8 @@ describe('HelpDeskRequestForm', () => {
 
     const link = await screen.findByRole('link', { name: 'Netzwerk' })
     expect(link).toHaveAttribute('href', '/general/faq#netzwerk')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener')
     expect(screen.queryByRole('link', { name: 'Essen' })).toBeNull()
     expect(screen.getByText('pages.helpDesk.faqMatches')).toBeInTheDocument()
   })
@@ -122,6 +146,7 @@ describe('HelpDeskRequestForm', () => {
     it('shows no suggestions and still submits', async () => {
       const onSend = renderForm()
 
+      await pickCategory(HelpDeskCategory.HARDWARE)
       await userEvent.type(
         screen.getByLabelText(/form\.text/),
         'Mein WLAN geht',

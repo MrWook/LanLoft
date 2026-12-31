@@ -7,7 +7,7 @@
     @save="onSave"
     @edit="onEdit"
   >
-    <template #default>
+    <template #default="{ isSaving }">
       <VRow>
         <VCol cols="12">
           <VTextField
@@ -75,6 +75,8 @@
               :label="$t('pages.downloads.dialog.size')"
               autocomplete="off"
               inputmode="numeric"
+              :hint="sizeHint"
+              :persistent-hint="Boolean(sizeHint)"
               :rules="[ruleSize]"
               type="text"
             />
@@ -98,7 +100,7 @@
             :hint="isEdit ? $t('pages.downloads.dialog.keepImage') : ''"
             :persistent-hint="isEdit"
             :rules="isEdit ? [] : [ruleRequire]"
-            accept="image/png,image/jpeg,image/bmp,image/webp"
+            accept="image/png,image/jpeg,image/webp"
           />
         </VCol>
         <VCol lg="4" sm="6" cols="12" class="align-self-center">
@@ -113,6 +115,17 @@
             data-testid="current-image"
           />
         </VCol>
+        <!-- The upload sends no progress, so the bar runs without one; a file of some GB takes minutes. -->
+        <VCol
+          v-if="isSaving && source === 'file' && model.file"
+          cols="12"
+          data-testid="download-uploading"
+        >
+          <VProgressLinear indeterminate color="primary" />
+          <p class="text-body-2 text-medium-emphasis mt-2">
+            {{ $t('pages.downloads.dialog.uploading') }}
+          </p>
+        </VCol>
       </VRow>
     </template>
   </DialogEditAdd>
@@ -125,6 +138,7 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useDownloads from '~/composables/pages/general/useDownloads'
+import formatBytes from '~/utils/formatBytes'
 import {
   DOWNLOAD_CHECKSUM_PATTERN,
   DOWNLOAD_URL_MAX_LENGTH,
@@ -213,6 +227,14 @@ const ruleSize = (value: string) => {
     $i18n.t('pages.downloads.dialog.sizeInvalid')
   )
 }
+// the size in bytes read as KiB, MiB or GiB, so a mistyped digit shows
+const sizeHint = computed(() => {
+  const size = model.value.size.trim()
+  if (!/^\d+$/.test(size) || !Number.isSafeInteger(Number(size))) {
+    return ''
+  }
+  return formatBytes(Number(size), $i18n.locale.value)
+})
 const ruleChecksum = (value: string) =>
   value.trim() === '' ||
   DOWNLOAD_CHECKSUM_PATTERN.test(value.trim()) ||

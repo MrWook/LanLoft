@@ -23,6 +23,15 @@ describe('useRules', () => {
     expect(useApiCall).toHaveBeenCalledWith('/general/rules?language=en', {})
   })
 
+  it('should follow the language of the settings', () => {
+    const rules = useRules()
+    expect(rules.language.value).toBe('en')
+
+    useSettings().settings.value.config.language = Language.DE
+
+    expect(rules.language.value).toBe('de')
+  })
+
   it('should resolve null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
@@ -41,6 +50,12 @@ describe('useRules', () => {
       (rules: Rules) => rules.apiUpdate(3, body),
       '/general/rules/3',
       { method: 'put', body },
+    ],
+    [
+      'reorder',
+      (rules: Rules) => rules.apiOrder([3, 1, 2]),
+      '/general/rules/order',
+      { method: 'put', body: { language: 'en', ids: [3, 1, 2] } },
     ],
     [
       'delete',

@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test'
 import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
-import { typeOption } from '../../support/vuetify'
 
 interface RuleEntry {
   id: number
@@ -36,10 +35,6 @@ test('admin adds, edits and deletes a rule', async ({ page }) => {
   await page.getByTestId('dialog-open-add').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(de.pages.rules.dialog.text).fill(text)
-  await typeOption(
-    dialog.getByRole('combobox', { name: de.pages.rules.dialog.language }),
-    'de',
-  )
   await dialog.getByRole('button', { name: de.form.submit }).click()
 
   await expect(page.getByTestId('toast')).toContainText(
@@ -73,6 +68,30 @@ test('admin adds, edits and deletes a rule', async ({ page }) => {
     de.server.API_DELETE_SUCCEED,
   )
   await expect(editedRule).toBeHidden()
+})
+
+test('admin moves a rule up', async ({ page, request }) => {
+  // the settings language of the seeded environment is de, a new rule goes to the end
+  for (const suffix of ['a', 'b']) {
+    const response = await request.post(apiUrl('/general/rules'), {
+      data: { text: `${text}-${suffix}`, language: 'de' },
+    })
+    expect(response.status()).toBe(200)
+  }
+  await page.goto('/general/rules')
+  await waitForHydration(page)
+  const entries = page
+    .getByTestId('layout-content')
+    .getByTestId('layout-widget-list-entry')
+    .filter({ hasText: text })
+
+  await entries
+    .filter({ hasText: `${text}-b` })
+    .getByTestId('rule-move-up')
+    .click()
+
+  await expect(entries.first()).toContainText(`${text}-b`)
+  await expect(entries.last()).toContainText(`${text}-a`)
 })
 
 test('only rules in the language from the settings are listed', async ({

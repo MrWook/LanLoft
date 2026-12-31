@@ -68,17 +68,20 @@ watch(
   { immediate: true },
 )
 
-// opens the question a link points to, e.g. from the home page
+// Opens the question a link points to, e.g. from the home page or from a suggestion of the help desk, also when the
+// link changes the hash of the page that is already open.
 const $route = useRoute()
-onMounted(() => {
+const openLinkedQuestion = () => {
   const linkedQuestion = decodeURIComponent($route.hash.slice(1))
   const isLinked = faq.value.sections.some(
     (question) => question.id === linkedQuestion,
   )
   if (isLinked && !openQuestions.value.includes(linkedQuestion)) {
-    openQuestions.value = [linkedQuestion]
+    openQuestions.value = [...openQuestions.value, linkedQuestion]
   }
-})
+}
+onMounted(openLinkedQuestion)
+watch(() => $route.hash, openLinkedQuestion)
 </script>
 
 <style lang="scss" scoped>

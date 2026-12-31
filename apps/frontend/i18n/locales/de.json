@@ -43,6 +43,9 @@
       "seat": "Dein Platz: {seat} an {element}",
       "seatOnly": "Dein Platz: {seat}"
     },
+    "faq": {
+      "edit": "FAQ bearbeiten"
+    },
     "markdown": {
       "update": "Eintrag aktualisieren"
     },
@@ -84,6 +87,7 @@
       "openLink": "Link öffnen · {size}",
       "openLinkNoSize": "Link öffnen",
       "copyLink": "Link kopieren",
+      "copyPath": "Pfad kopieren",
       "openName": "{name} öffnen",
       "checksum": "SHA-256",
       "copyChecksum": "Prüfsumme kopieren",
@@ -106,16 +110,19 @@
         "size": "Größe in Byte (optional)",
         "sizeInvalid": "Gib die Größe als ganze Zahl in Byte ein.",
         "checksum": "SHA-256-Prüfsumme (optional)",
-        "checksumInvalid": "Gib 64 Hexadezimalzeichen ein."
+        "checksumInvalid": "Gib 64 Hexadezimalzeichen ein.",
+        "uploading": "Wird hochgeladen. Lass diese Seite offen, bis sich der Dialog schließt, eine große Datei braucht ein paar Minuten."
       }
     },
     "rules": {
       "header": "Regeln",
+      "noRules": "Noch keine Regeln",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
       "dialog": {
         "header": "Regel hinzufügen",
         "editHeader": "Regel bearbeiten",
-        "text": "Regel",
-        "language": "Sprache"
+        "text": "Regel"
       }
     },
     "announcements": {
@@ -1825,9 +1832,11 @@
       "loansBorrowed": "Ich habe geliehen",
       "loanLent": "{title} an {name}",
       "loanBorrowed": "{title} von {name}",
-      "lend": "Verleihen",
+      "lend": "An jemanden verleihen",
       "returned": "Zurückgegeben",
       "askToBorrow": "Ausleihen anfragen",
+      "askedToBorrow": "Angefragt",
+      "deleteLocked": "Erst als zurückgegeben markieren, dann lässt sich der Beitrag löschen.",
       "messages": {
         "lend": {
           "success": "Der Ausleiher ist eingetragen."
@@ -1852,7 +1861,8 @@
       "lendDialog": {
         "header": "Verleihen",
         "text": "Wer leiht sich das aus?",
-        "borrower": "Ausleiher"
+        "borrower": "Ausleiher",
+        "submit": "Verleihen"
       },
       "returnDialog": {
         "header": "Als zurückgegeben markieren",
@@ -1930,6 +1940,7 @@
       "seat": "Platz {seat}",
       "noSeat": "Kein Platz",
       "claimedBy": "{name} kümmert sich darum",
+      "claimedByOther": "{name} kümmert sich um diese Anfrage.",
       "askedBy": "{name}, {date}",
       "claim": "Übernehmen",
       "release": "Zurückgeben",
@@ -1938,6 +1949,10 @@
       "closeDialog": {
         "header": "Anfrage schließen",
         "text": "Eine geschlossene Anfrage lässt sich nicht wieder öffnen. Taucht das Problem erneut auf, braucht es eine neue Anfrage."
+      },
+      "releaseDialog": {
+        "header": "Anfrage zurückgeben",
+        "text": "{name} kümmert sich um diese Anfrage. Zurückgegeben ist sie wieder offen und jeder Helfer kann sie übernehmen."
       },
       "faqDialog": {
         "header": "Ins FAQ aufnehmen",
@@ -1951,6 +1966,7 @@
         "category": "Worum geht es?",
         "text": "Beschreibe das Problem",
         "textRequired": "Bitte beschreibe das Problem.",
+        "categoryRequired": "Bitte wähle aus, worum es geht.",
         "submit": "Anfrage senden"
       },
       "categories": {
@@ -2338,6 +2354,7 @@
       "orderPaymentMethodInUse": "Die Zahlungsart wird von Bestellungen verwendet.",
       "orderImageType": "Das Bild muss eine PNG-, JPEG- oder WebP-Datei sein.",
       "sponsorLogoType": "Das Logo muss eine PNG-, JPEG- oder WebP-Datei sein.",
+      "ruleOrderMismatch": "Die Reihenfolge muss jede Regel der Sprache genau einmal nennen.",
       "sponsorOrderMismatch": "Die Reihenfolge muss jeden Sponsor genau einmal nennen.",
       "launcherSettingDuplicateKey": "Ein Schlüssel der Launcher-Einstellungen darf nur einmal vorkommen.",
       "launcherSettingBaseKeyMissing": "Die Launcher-Einstellungen müssen jeden Basisschlüssel behalten.",

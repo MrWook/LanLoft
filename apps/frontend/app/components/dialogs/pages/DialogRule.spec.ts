@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -10,15 +11,10 @@ const { apiCreate, apiUpdate } = vi.hoisted(() => ({
   apiUpdate: vi.fn(),
 }))
 vi.mock('~/composables/pages/general/useRules', () => ({
-  default: () => ({ apiCreate, apiUpdate }),
+  default: () => ({ apiCreate, apiUpdate, language: computed(() => 'en') }),
 }))
 
-const rule = { id: 4, type: 'rule', text: 'No camping', language: 'de' }
-
-const selectLanguage = async (language: string) => {
-  await userEvent.click(screen.getByLabelText('pages.rules.dialog.language'))
-  await userEvent.click(await screen.findByRole('option', { name: language }))
-}
+const rule = { id: 4, type: 'rule', text: 'No camping', language: 'en' }
 
 describe('DialogRule', () => {
   beforeEach(() => {
@@ -38,17 +34,15 @@ describe('DialogRule', () => {
     ).toBeInTheDocument()
   })
 
-  it('should offer the languages', async () => {
+  // The page lists the rules of the party's language only, a rule in another one would never show.
+  it('should ask for no language', async () => {
     renderComponent(DialogRule, { props: { modelValue: true } })
     await screen.findByText('pages.rules.dialog.header')
 
-    await userEvent.click(screen.getByLabelText('pages.rules.dialog.language'))
-
-    const options = await screen.findAllByRole('option')
-    expect(options.map((option) => option.textContent)).toEqual(['de', 'en'])
+    expect(screen.queryByLabelText('pages.rules.dialog.language')).toBeNull()
   })
 
-  it('should require text and language', async () => {
+  it('should require the text', async () => {
     renderComponent(DialogRule, { props: { modelValue: true } })
 
     await userEvent.click(
@@ -56,12 +50,12 @@ describe('DialogRule', () => {
     )
 
     expect(await screen.findAllByText('form.validation.required')).toHaveLength(
-      2,
+      1,
     )
     expect(apiCreate).not.toHaveBeenCalled()
   })
 
-  it('should create the rule, emit it and close', async () => {
+  it('should create the rule in the party language, emit it and close', async () => {
     apiCreate.mockResolvedValue({ id: 9 })
     const view = renderComponent(DialogRule, {
       props: { modelValue: true },
@@ -72,7 +66,6 @@ describe('DialogRule', () => {
       screen.getByLabelText('pages.rules.dialog.text'),
       'Be nice',
     )
-    await selectLanguage('en')
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
     expect(apiCreate).toHaveBeenCalledWith({ text: 'Be nice', language: 'en' })
@@ -94,7 +87,6 @@ describe('DialogRule', () => {
       screen.getByLabelText('pages.rules.dialog.text'),
       'Be nice',
     )
-    await selectLanguage('de')
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
     expect(apiCreate).toHaveBeenCalledOnce()
@@ -122,7 +114,6 @@ describe('DialogRule', () => {
     expect(await screen.findByLabelText('pages.rules.dialog.text')).toHaveValue(
       'No camping',
     )
-    expect(screen.getByText('de')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'form.edit' }),
     ).toBeInTheDocument()
@@ -141,11 +132,11 @@ describe('DialogRule', () => {
 
     expect(apiUpdate).toHaveBeenCalledWith(4, {
       text: 'No spawn camping',
-      language: 'de',
+      language: 'en',
     })
     expect(apiCreate).not.toHaveBeenCalled()
     expect(view.emitted('edit')).toEqual([
-      [{ text: 'No spawn camping', language: 'de', id: 4 }],
+      [{ text: 'No spawn camping', language: 'en', id: 4 }],
     ])
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })

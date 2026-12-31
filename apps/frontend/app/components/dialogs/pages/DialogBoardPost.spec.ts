@@ -37,9 +37,13 @@ describe('DialogBoardPost', () => {
     update.mockReset().mockResolvedValue(true)
   })
 
-  it('creates a post of the default kind with a trimmed title', async () => {
+  it('creates a post of the picked kind with a trimmed title', async () => {
     const view = renderDialog()
 
+    await userEvent.click(screen.getByLabelText('pages.board.dialog.kind'))
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'pages.board.kinds.found' }),
+    )
     await userEvent.type(
       screen.getByLabelText('pages.board.dialog.title'),
       '  Headset ',
@@ -47,12 +51,27 @@ describe('DialogBoardPost', () => {
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
     expect(create).toHaveBeenCalledWith({
-      kind: BoardPostKind.LOST,
+      kind: BoardPostKind.FOUND,
       title: 'Headset',
       body: '',
     })
     expect(view.emitted('save')).toHaveLength(1)
     expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('starts without a kind and asks for one', async () => {
+    renderDialog()
+    await userEvent.type(
+      screen.getByLabelText('pages.board.dialog.title'),
+      'Headset',
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
   })
 
   it('does not offer to resolve a post that is new', () => {

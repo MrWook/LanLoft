@@ -321,6 +321,17 @@ describe('downloads page', () => {
     },
   )
 
+  it.each([
+    ['\\\\server\\share\\maps', 'pages.downloads.copyPath'],
+    ['smb://server/share', 'pages.downloads.copyLink'],
+  ])('should name the copy button of %s %s', async (url, text) => {
+    mockListWith({ url })
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-copy')).toHaveTextContent(text)
+  })
+
   it('should never render a javascript url as a link', async () => {
     mockListWith({ url: 'javascript:alert(1)' })
 

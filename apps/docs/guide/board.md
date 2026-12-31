@@ -11,8 +11,9 @@ There is nothing to set up.
 
 Each post has a kind: **Lost**, **Found**, **Offer**, **Wanted** or **Lend**.
 
-- On a **Lend** post, others click **Ask to borrow**. The owner clicks **Lend**, picks the borrower and later
-  **Returned**, which asks once more before it ends the loan.
+- On a **Lend** post, others click **Ask to borrow**, which then shows **Asked**. The owner clicks **Lend to
+  someone**, picks the borrower and later **Returned**, which asks once more before it ends the loan.
+- A post that is lent out can't be deleted: mark it as returned first.
 - **My loans** shows what an attendee lent and borrowed.
 - A post that's done shows as **Resolved**.
 

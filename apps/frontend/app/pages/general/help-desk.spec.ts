@@ -10,6 +10,7 @@ import {
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
@@ -83,6 +84,17 @@ describe('help desk page', () => {
     const queue = await screen.findByTestId('help-desk-queue')
     await within(queue).findByText('Problem 3')
     expect(within(queue).getByTestId('help-desk-claim')).toBeInTheDocument()
+  })
+
+  it('shows my requests only with helpDeskMine', async () => {
+    grantPermissions('helpDeskQueue')
+    await renderAsyncComponent(HelpDeskPage)
+
+    await within(await screen.findByTestId('help-desk-queue')).findByText(
+      'Problem 3',
+    )
+    expect(screen.queryByTestId('help-desk-mine')).not.toBeInTheDocument()
+    expect(screen.queryByText('pages.helpDesk.mine')).not.toBeInTheDocument()
   })
 
   it('claims a ticket of the queue', async () => {
@@ -360,7 +372,62 @@ describe('help desk page', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('hands the ticket back', async () => {
+    // The dialogs name the claimer, so the texts carry their parameters.
+    const getCards = async () => {
+      await renderAsyncComponent(HelpDeskPage, {
+        global: { mocks: { $t: translateWithParams } },
+      })
+      const queue = await screen.findByTestId('help-desk-queue')
+      await within(queue).findByText('Problem 4')
+      return within(queue).getAllByTestId('help-desk-ticket')
+    }
+
+    it('asks before handing back the claim of somebody else and names them', async () => {
+      const cards = await getCards()
+
+      await userEvent.click(within(cards[1]).getByTestId('help-desk-release'))
+
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+        'pages.helpDesk.releaseDialog.text {"name":"Barney"}',
+      )
+      expect(useApiCall).not.toHaveBeenCalledWith(
+        '/general/help-desk/4/release',
+        expect.anything(),
+        expect.anything(),
+      )
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.helpDesk.release' }),
+      )
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith(
+          '/general/help-desk/4/release',
+          { method: 'post' },
+          expect.any(String),
+        )
+      })
+    })
+
+    it('names the claimer before closing the claim of somebody else', async () => {
+      grantPermissions(
+        'helpDeskMine',
+        'helpDeskQueue',
+        'helpDeskClaim',
+        'helpDeskClose',
+      )
+      const cards = await getCards()
+
+      await userEvent.click(within(cards[1]).getByTestId('help-desk-close'))
+
+      expect(
+        within(screen.getByRole('dialog')).getByTestId('dialog-confirm-text'),
+      ).toHaveTextContent(
+        'pages.helpDesk.claimedByOther {"name":"Barney"} pages.helpDesk.closeDialog.text',
+      )
+    })
+
+    it('hands the own claim back without asking', async () => {
       await renderAsyncComponent(HelpDeskPage)
       const queue = await screen.findByTestId('help-desk-queue')
       await within(queue).findByText('Problem 3')

@@ -21,15 +21,6 @@
             type="text"
           />
         </VCol>
-        <VCol cols="12">
-          <VAutocomplete
-            v-model="model.language"
-            name="language"
-            :label="$t('pages.rules.dialog.language')"
-            :rules="[ruleRequire]"
-            :items="LANGUAGES"
-          />
-        </VCol>
       </VRow>
     </template>
   </DialogEditAdd>
@@ -47,7 +38,6 @@ import {
   RULE_TEXT_MAX_LENGTH,
   type CreateRuleBodySchema,
 } from '@repo/shared/src/api/general/rules/createRule.schema'
-import { LANGUAGES, type Language } from '@repo/shared/src/api/language.schema'
 
 const { ruleRequire } = useFormRules()
 
@@ -68,40 +58,32 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-// the language stays empty until one is picked
-type RuleForm = Omit<CreateRuleBodySchema, 'language'> & {
-  language: Language | null
-}
+// The page lists the rules of the party's language only, so the form has no language: a rule in another one would
+// never show.
+type RuleForm = Omit<CreateRuleBodySchema, 'language'>
 
 const model = ref<RuleForm>({
-  language: null,
   text: '',
 })
 
 const resetForm = () => {
   model.value = {
-    language: null,
     text: '',
   }
 }
 
-// The form requires a language before it saves or edits, so the model holds one by then
-const toBody = (): CreateRuleBodySchema | null => {
-  const { language } = model.value
-  return language === null ? null : { ...model.value, language }
+const $rules = useRules()
+const toBody = (): CreateRuleBodySchema => {
+  return { ...model.value, language: $rules.language.value }
 }
 
-const $rules = useRules()
 // add
 const onSave = async () => {
   const body = toBody()
-  if (!body) {
-    return
-  }
   const response = await $rules.apiCreate(body)
   if (response) {
     $emit('save', {
-      ...model.value,
+      ...body,
       id: response.id,
     })
     resetForm()
@@ -113,7 +95,6 @@ const onSave = async () => {
 useFillOnOpen(props, async (newModelData) => {
   if (newModelData) {
     const newModel: RuleForm = {
-      language: newModelData.language as Language,
       text: newModelData.text,
     }
     model.value = newModel
@@ -124,15 +105,15 @@ useFillOnOpen(props, async (newModelData) => {
 
 const onEdit = async () => {
   const { data } = props
-  const body = toBody()
-  if (!data || !body) {
+  if (!data) {
     return
   }
+  const body = toBody()
   const success = await $rules.apiUpdate(data.id, body)
 
   if (success) {
     $emit('edit', {
-      ...model.value,
+      ...body,
       id: data.id,
     })
     resetForm()

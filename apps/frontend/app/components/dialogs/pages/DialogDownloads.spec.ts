@@ -115,7 +115,38 @@ describe('DialogDownloads', () => {
 
     expect(
       await screen.findByLabelText('pages.downloads.dialog.image'),
-    ).toHaveAttribute('accept', 'image/png,image/jpeg,image/bmp,image/webp')
+    ).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp')
+  })
+
+  it('should show the typed size in a readable unit', async () => {
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await switchToLink()
+
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.dialog.size'),
+      '1073741824',
+    )
+
+    expect(await screen.findByText('1 GiB')).toBeInTheDocument()
+  })
+
+  it('should show that the file uploads while the dialog saves', async () => {
+    const pending = Promise.withResolvers<ReturnType<typeof created>>()
+    apiCreate.mockReturnValue(pending.promise)
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await screen.findByText('pages.downloads.dialog.header')
+    expect(screen.queryByTestId('download-uploading')).not.toBeInTheDocument()
+
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(await screen.findByTestId('download-uploading')).toHaveTextContent(
+      'pages.downloads.dialog.uploading',
+    )
+    pending.resolve(created(6))
+    await waitFor(() => {
+      expect(screen.queryByTestId('download-uploading')).not.toBeInTheDocument()
+    })
   })
 
   it('should require name, file and image', async () => {

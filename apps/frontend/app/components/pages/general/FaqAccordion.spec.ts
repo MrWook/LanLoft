@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
 import renderComponent from '~~/tests/utils/renderComponent'
 import markdownFactory from '~/utils/markdownFactory'
 import FaqAccordion from './FaqAccordion.vue'
@@ -73,6 +74,35 @@ describe('FaqAccordion', () => {
     await view.rerender({ html: `${faq}<p>More</p>` })
 
     expect(questionButton('Is there wifi?')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
+  it('should open the question the link points to', async () => {
+    useRoute().hash = '#is-there-wifi-'
+
+    renderAccordion()
+    await flushPromises()
+
+    expect(questionButton('Is there wifi?')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+  })
+
+  // A suggestion of the help desk links to a question while the FAQ is already open.
+  it('should open the question when the link changes on the open page', async () => {
+    renderAccordion()
+
+    useRoute().hash = '#is-there-wifi-'
+    await flushPromises()
+
+    expect(questionButton('Is there wifi?')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(questionButton('Can I bring food?')).toHaveAttribute(
       'aria-expanded',
       'false',
     )

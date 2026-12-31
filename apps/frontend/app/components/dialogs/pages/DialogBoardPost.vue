@@ -15,6 +15,7 @@
             name="kind"
             :label="$t('pages.board.dialog.kind')"
             :items="kindItems"
+            :rules="[ruleRequire]"
             :disabled="isLent"
             :hint="isLent ? $t('pages.board.dialog.kindLocked') : undefined"
             :persistent-hint="isLent"
@@ -72,7 +73,7 @@ import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoar
 import {
   BOARD_BODY_MAX_LENGTH,
   BOARD_TITLE_MAX_LENGTH,
-  BoardPostKind,
+  type BoardPostKind,
 } from '@repo/shared/src/api/general/board/boardFields.schema'
 
 const { ruleRequire } = useFormRules()
@@ -83,7 +84,8 @@ interface Props {
 }
 
 interface BoardForm {
-  kind: BoardPostKind
+  // null until picked: a preset kind went along unchanged with posts of every other kind
+  kind: BoardPostKind | null
   title: string
   body: string
   resolved: boolean
@@ -107,7 +109,7 @@ const kindItems = computed(() =>
 )
 
 const createEmptyForm = (): BoardForm => ({
-  kind: BoardPostKind.LOST,
+  kind: null,
   title: '',
   body: '',
   resolved: false,
@@ -123,8 +125,13 @@ const dialogClose = () => {
 
 const $board = useBoard()
 const onSave = async () => {
+  // the rule keeps an empty kind from getting here
+  const { kind } = model.value
+  if (kind === null) {
+    return
+  }
   const success = await $board.create({
-    kind: model.value.kind,
+    kind,
     title: model.value.title.trim(),
     body: model.value.body.trim(),
   })
@@ -148,11 +155,12 @@ useFillOnOpen(props, (post) => {
 
 const onEdit = async () => {
   const { data } = props
-  if (!data) {
+  const { kind } = model.value
+  if (!data || kind === null) {
     return
   }
   const success = await $board.update(data.id, {
-    kind: model.value.kind,
+    kind,
     title: model.value.title.trim(),
     body: model.value.body.trim(),
     resolved: model.value.resolved,

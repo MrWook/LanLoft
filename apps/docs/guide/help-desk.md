@@ -9,13 +9,14 @@ party: what was good, what was not.
 ## Asking for help
 
 Attendees open **Party → Help desk**, fill in **Ask the orga for help**: pick a category (Hardware, Network, Supplies or
-Other), describe the problem and click **Send request**. While they type, LanLoft suggests matching
+Other), describe the problem and click **Send request**. The category is required. While they type, LanLoft suggests matching
 [FAQ](./rules-faq#faq) questions.
 
 ## Working the queue
 
 1. Open **Party → Help desk** and look at **Open requests**. Each one shows the attendee's seat.
-2. Click **Take it**, so the others know you're on it. **Hand back** if you can't solve it.
+2. Click **Take it**, so the others know you're on it. **Hand back** if you can't solve it. Handing back or closing a
+   request someone else took asks first and names them.
 3. Click **Close** when it's solved.
 
 If the answer helps others too, click **Close and add to FAQ** instead. Write the question and the answer: they go to

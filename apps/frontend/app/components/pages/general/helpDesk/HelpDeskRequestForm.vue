@@ -8,6 +8,7 @@
       v-model="category"
       :items="categoryItems"
       :label="$t('pages.helpDesk.form.category')"
+      :rules="[ruleCategory]"
       name="category"
       data-testid="help-desk-category"
     />
@@ -22,12 +23,17 @@
       auto-grow
       data-testid="help-desk-text-input"
     />
-    <!-- The answer may already be in the FAQ, so the crew need not be asked. -->
+    <!-- The answer may already be in the FAQ, so the crew need not be asked. The FAQ opens in a new tab, so the typed
+         text stays here in case it doesn't help. -->
     <div v-if="matches.length" class="mb-4" data-testid="help-desk-faq-matches">
       <p class="text-body-2">{{ $t('pages.helpDesk.faqMatches') }}</p>
       <ul>
         <li v-for="match in matches" :key="match.id">
-          <NuxtLink :to="`/general/faq#${match.id}`">
+          <NuxtLink
+            :to="`/general/faq#${match.id}`"
+            target="_blank"
+            rel="noopener"
+          >
             <!-- eslint-disable-next-line vue/no-v-html -- sanitized by markdownFactory -->
             <span v-html="match.html" />
           </NuxtLink>
@@ -52,7 +58,7 @@ import { watchDebounced } from '@vueuse/core'
 import type { SubmitEventPromise } from 'vuetify'
 import {
   HELP_DESK_TEXT_MAX_LENGTH,
-  HelpDeskCategory,
+  type HelpDeskCategory,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
 import { HELP_DESK_CATEGORY_LIST } from '~/utils/helpDeskCategories'
@@ -74,7 +80,8 @@ const props = defineProps<Props>()
 
 const $i18n = useI18n()
 
-const category = ref<HelpDeskCategory>(HelpDeskCategory.HARDWARE)
+// No category is picked at first: a preset one went along unchanged with every request about something else.
+const category = ref<HelpDeskCategory | null>(null)
 const text = ref('')
 
 const faqSections = ref<MarkdownSection[]>([])
@@ -107,6 +114,9 @@ const categoryItems = computed(() =>
   })),
 )
 
+const ruleCategory = (value: HelpDeskCategory | null) =>
+  value !== null || $i18n.t('pages.helpDesk.form.categoryRequired')
+
 // The backend refuses a text of whitespace only, so the form says so before it asks.
 const ruleFilled = (value: string) =>
   value.trim().length > 0 || $i18n.t('pages.helpDesk.form.textRequired')
@@ -121,7 +131,7 @@ const onSubmit = async (event: SubmitEventPromise) => {
   try {
     // A failed rule shows its message at the field.
     const { valid } = await event
-    if (!valid) {
+    if (!valid || category.value === null) {
       return
     }
     const isCreated = await props.onSend({

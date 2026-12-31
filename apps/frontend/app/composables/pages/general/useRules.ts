@@ -10,15 +10,18 @@ import type {
   EditRulePayloadSchema,
 } from '@repo/shared/src/api/general/rules/editRule.schema'
 import type { RemoveRuleParamsSchema } from '@repo/shared/src/api/general/rules/removeRule.schema'
+import type { OrderRulesBodySchema } from '@repo/shared/src/api/general/rules/orderRules.schema'
 import useSettings from '~/composables/useSettings'
 
 export default function useRules() {
   const apiBasePath = '/general/rules'
   const { settings } = useSettings()
+  // The page lists the rules of the party's language only, so a rule is added in it and the list is ordered in it.
+  const language = computed(() => settings.value.config.language)
 
   const apiList = async () => {
     return await useApiCall<ListRulesPayloadSchema>(
-      `${apiBasePath}?language=${settings.value.config.language}`,
+      `${apiBasePath}?language=${language.value}`,
       {},
     )
   }
@@ -39,6 +42,15 @@ export default function useRules() {
       body,
     })
   }
+  // Sends every rule of the language in the new order.
+  const apiOrder = async (ids: OrderRulesBodySchema['ids']) => {
+    const body: OrderRulesBodySchema = { language: language.value, ids }
+    return await useApiCall<true>(`${apiBasePath}/order`, {
+      method: 'put',
+      body,
+    })
+  }
+
   const apiDelete = async (id: number) => {
     return await useApiCall<RemoveRuleParamsSchema>(`${apiBasePath}/${id}`, {
       method: 'delete',
@@ -57,10 +69,12 @@ export default function useRules() {
   })
 
   return {
+    language,
     apiList,
     apiCreate,
     apiUpdate,
     apiDelete,
+    apiOrder,
     isAllowedToUpdate,
     isAllowedToDelete,
     isAllowedToAdd,

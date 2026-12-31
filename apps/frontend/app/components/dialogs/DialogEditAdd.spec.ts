@@ -70,6 +70,49 @@ describe('DialogEditAdd', () => {
     },
   )
 
+  it('should name the save button after the action when asked to', async () => {
+    renderComponent(DialogEditAdd, {
+      props: { modelValue: true, title: 'Lend', primaryText: 'Lend out' },
+    })
+
+    expect(
+      await screen.findByRole('button', { name: 'Lend out' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'form.submit' }),
+    ).not.toBeInTheDocument()
+  })
+
+  // A click beside it or Escape would hide a save, e.g. a long upload, that is still on its way.
+  it('should stay open on escape while saving and tell its content', async () => {
+    let finish: () => void = () => undefined
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
+    const view = renderComponent(DialogEditAdd, {
+      props: { modelValue: true, title: 'Rule', onSave },
+      slots: {
+        default: ({ isSaving }: { isSaving: boolean }) =>
+          isSaving ? 'saving' : 'idle',
+      },
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.submit' }),
+    )
+    expect(screen.getByText('saving')).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+
+    finish()
+    expect(await screen.findByText('idle')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
   it('should call the handler once until it settled', async () => {
     let finish: () => void = () => undefined
     const onSave = vi.fn(

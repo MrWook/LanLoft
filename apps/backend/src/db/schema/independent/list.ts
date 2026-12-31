@@ -20,6 +20,9 @@ export const listsTable = mysqlTable(
     type: mysqlEnum('status', typeArray),
     text: varchar('text', { length: 191 }).notNull(),
     language: varchar('language', { length: 4 }).default('').notNull(),
+    // The order the orga put the rules in. The seeded rules keep the default and follow their ids, a new rule goes to the
+    // end.
+    position: int('position').default(0).notNull(),
   },
   (table) => [index('type').on(table.type)],
 )

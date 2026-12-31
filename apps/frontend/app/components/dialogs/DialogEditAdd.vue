@@ -4,10 +4,12 @@
     :title="isEdit && editTitle ? editTitle : title"
     :btn-primary-text="primaryBtnText"
     :is-loading="isLoading"
+    :persistent="isLoading"
     @save="save"
   >
+    <!-- persistent while saving, so a click beside it or Escape doesn't hide a save that is still on its way -->
     <template #default>
-      <slot />
+      <slot :is-saving="isLoading" />
     </template>
   </DialogWrapper>
 </template>
@@ -23,6 +25,8 @@ interface Props {
   editTitle?: string
   modelValue: boolean
   isEdit?: boolean
+  // the text of the save button when "Submit" doesn't say what it does, e.g. "Lend"
+  primaryText?: string
   // Props, not emits: the dialog awaits them and keeps the save button disabled meanwhile, so a double click or a
   // click during a slow upload sends one request. A parent's @save and @edit bind to them.
   onSave?: () => unknown
@@ -35,6 +39,9 @@ const isDialogOpen = useModelWrapper<boolean>(props)
 
 const $i18n = useI18n()
 const primaryBtnText = computed(() => {
+  if (props.primaryText) {
+    return props.primaryText
+  }
   if (props.isEdit) {
     return $i18n.t('form.edit')
   }
