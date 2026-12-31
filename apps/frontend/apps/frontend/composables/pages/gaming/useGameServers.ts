@@ -2,7 +2,7 @@ import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import {
   type ListGameServerPayloadSchema,
-  type GameServerResponseTypeBox,
+  type ListGameServerEntry,
 } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import {
   type CreateGameServerBodySchema,
@@ -46,7 +46,7 @@ export default function useGameServers() {
     )
   }
 
-  const apiRemove = async (id: number): Promise<void> => {
+  const apiDelete = async (id: number) => {
     return await useApiCall(`${apiBasePath}/${id}`, {
       method: 'delete',
     })
@@ -57,7 +57,7 @@ export default function useGameServers() {
   /**
    * Format server display name
    */
-  const getServerDisplayName = (server: GameServerResponseTypeBox): string => {
+  const getServerDisplayName = (server: ListGameServerEntry): string => {
     if (server.gameServerInfo?.name) {
       return server.gameServerInfo.name
     }
@@ -79,7 +79,7 @@ export default function useGameServers() {
   /**
    * Format socket address
    */
-  const getSocketAddress = (server: GameServerResponseTypeBox): string => {
+  const getSocketAddress = (server: ListGameServerEntry): string => {
     if (server.port) {
       return `${server.ip}:${server.port}`
     }
@@ -90,7 +90,7 @@ export default function useGameServers() {
    * Get player count display
    */
   const getPlayerCountDisplay = (
-    server: GameServerResponseTypeBox,
+    server: ListGameServerEntry,
   ): string | null => {
     if (server.gameServerInfo?.players !== undefined) {
       const current = server.gameServerInfo.players
@@ -141,19 +141,15 @@ export default function useGameServers() {
   // Permission Checks
   const $permissions = usePermissions()
 
-  const isAllowedToList = computed(() => {
-    return $permissions.checkPermissionByRouteName('gameServerList')
-  })
-
   const isAllowedToCreate = computed(() => {
     return $permissions.checkPermissionByRouteName('gameServerCreate')
   })
 
-  const isAllowedToEdit = computed(() => {
+  const isAllowedToUpdate = computed(() => {
     return $permissions.checkPermissionByRouteName('gameServerEdit')
   })
 
-  const isAllowedToRemove = computed(() => {
+  const isAllowedToDelete = computed(() => {
     return $permissions.checkPermissionByRouteName('gameServerRemove')
   })
 
@@ -162,11 +158,10 @@ export default function useGameServers() {
     apiList,
     apiCreate,
     apiEdit,
-    apiRemove,
-    isAllowedToList,
-    isAllowedToCreate,
-    isAllowedToEdit,
-    isAllowedToRemove,
+    apiDelete,
+    isAllowedToAdd,
+    isAllowedToUpdate,
+    isAllowedToDelete,
 
     // Utility methods
     getServerDisplayName,

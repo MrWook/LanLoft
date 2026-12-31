@@ -4,8 +4,8 @@
       <VCol cols="12">
         <LayoutWidgetPageHeader
           name="server"
-          :allowed="$gameServers.isAllowedToCreate.value"
-          @add="openAddDialog"
+          :allowed="$gameServers.isAllowedToAdd.value"
+          @add="openAdd"
         ></LayoutWidgetPageHeader>
       </VCol>
 
@@ -17,22 +17,14 @@
           </template>
 
           <template #widget-header-action>
-            <VBtn
-              icon
-              size="small"
-              color="primary"
-              @click="openEditDialog(server)"
-            >
-              <VIcon>mdi-pencil</VIcon>
-            </VBtn>
-            <VBtn
-              icon
-              size="small"
-              color="error"
-              @click="openDeleteDialog(server)"
-            >
-              <VIcon>mdi-delete</VIcon>
-            </VBtn>
+            <ButtonEdit
+              v-if="$gameServers.isAllowedToUpdate.value"
+              @click.stop="openEdit(server)"
+            />
+            <ButtonDelete
+              v-if="$gameServers.isAllowedToDelete.value"
+              @click.stop="onDelete(server)"
+            />
           </template>
 
           <template #widget-content>
@@ -45,9 +37,7 @@
               <div class="mb-2 d-flex align-center">
                 <strong class="mr-2">IP Address:</strong>
                 <span class="mr-2">{{ server.ip }}</span>
-                <VBtn icon size="x-small" @click="copyToClipboard(server.ip)">
-                  <VIcon size="small">mdi-content-copy</VIcon>
-                </VBtn>
+                <CopyToClipboard v-model="server.ip" />
               </div>
               <div v-if="server.port" class="mb-2">
                 <strong>Port:</strong>
@@ -122,17 +112,21 @@
 
     <!-- Server Form Dialog -->
     <DialogServer
-      v-model="isServerDialogOpen"
-      :data="selectedServer"
-      @save="onServerSave"
-      @edit="onServerEdit"
+      v-if="
+        $gameServers.isAllowedToAdd.value ||
+        $gameServers.isAllowedToUpdate.value
+      "
+      v-model="isDialogEditAddOpen"
+      :data="editData"
+      @save="refresh"
+      @edit="refresh"
     />
 
     <!-- Delete Confirmation Dialog -->
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
-      @confirm="onConfirmDelete"
+      @confirm="onConfirmRemove"
     />
   </div>
 </template>
@@ -143,6 +137,11 @@ import DialogServer from '~/components/dialogs/pages/DialogServer.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
+import useEditAddDialog from '~/composables/utils/useEditAddDialog'
+import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
+import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 
 // Page setup
 const $i18n = useI18n()
@@ -150,12 +149,10 @@ useHead({
   title: $i18n.t('menu.gaming.server'), // Add translation key
 })
 
-// Composables
 const $gameServers = useGameServers()
-const { isConfirmDialogOpen, confirmDialogData, openConfirmationDialog } =
-  useConfirmationDialog()
+const { openAdd, openEdit, isDialogEditAddOpen, editData } =
+  useEditAddDialog<ListGameServerEntry>()
 
-// Data loading
 const { data: servers, refresh } = await useAsyncData(
   'server-list',
   async () => {
@@ -163,58 +160,18 @@ const { data: servers, refresh } = await useAsyncData(
   },
 )
 
-// Dialog state
-const isServerDialogOpen = ref(false)
-const selectedServer = ref(null)
-
-// Methods
-const openAddDialog = () => {
-  selectedServer.value = null
-  isServerDialogOpen.value = true
-}
-
-const openEditDialog = (server) => {
-  selectedServer.value = server
-  isServerDialogOpen.value = true
-}
-
-const openDeleteDialog = (server) => {
-  openConfirmationDialog({
-    title: 'Delete Server',
-    message: `Are you sure you want to delete the server for ${server.game?.gameName || 'Unknown Game'}?`,
-    data: server,
-  })
-}
-
-const onServerSave = async (serverData) => {
-  await refresh()
-}
-
-const onServerEdit = async (serverData) => {
-  await refresh()
-}
-
-const onConfirmDelete = async (server) => {
-  const success = await $gameServers.apiRemove(server.id)
+const { isConfirmDialogOpen, confirmDialogData, onDelete } =
+  useConfirmationDialog<ListGameServerEntry>()
+const onConfirmRemove = async (server: ListGameServerEntry) => {
+  const success = await $gameServers.apiDelete(server.id)
   if (success) {
     await refresh()
   }
 }
 
-const copyToClipboard = async (text) => {
-  try {
-    await navigator.clipboard.writeText(text)
-    // Add toast notification for success
-  } catch (err) {
-    console.error('Failed to copy to clipboard:', err)
-  }
-}
-
-// Polling for real-time updates (optional)
 const pollingInterval = ref<NodeJS.Timeout | null>(null)
 onMounted(() => {
-  // Optional: Set up polling every 30 seconds
-  // pollingInterval.value = setInterval(refresh, 30000)
+  pollingInterval.value = setInterval(refresh, 5000)
 })
 
 onUnmounted(() => {

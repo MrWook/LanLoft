@@ -40,11 +40,6 @@ export default function useGames() {
 
   // Permission Checks
   const $permissions = usePermissions()
-
-  const isAllowedToList = computed(() => {
-    return $permissions.checkPermissionByRouteName('gamesList')
-  })
-
   const isAllowedToUpdateData = computed(() => {
     return $permissions.checkPermissionByRouteName('gamesUpdateData')
   })
@@ -76,7 +71,6 @@ export default function useGames() {
     apiMerge,
 
     // Permission checks
-    isAllowedToList,
     isAllowedToUpdateData,
     isAllowedToMerge,
 
