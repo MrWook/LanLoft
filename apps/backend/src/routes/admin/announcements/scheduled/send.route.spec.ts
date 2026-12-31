@@ -128,4 +128,40 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
 
     expect(response.statusCode).toBe(500)
   })
+
+  it('should send what is stored when the entry was edited after the read', async () => {
+    const find = vi
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
+      .mockResolvedValueOnce({ id: 4, message: 'Doors open', targets: [] })
+      .mockResolvedValueOnce({ id: 4, message: 'Doors at nine', targets: [] })
+    const announce = vi
+      .spyOn(Notifier.prototype, 'announceWithId')
+      .mockResolvedValueOnce({ outcome: 'sent', id: null })
+      .mockResolvedValueOnce({ outcome: 'sent', id: 8 })
+
+    const response = await send('4')
+
+    expect(response.json()).toEqual({ id: 8 })
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(announce).toHaveBeenNthCalledWith(2, 'Doors at nine', null, {
+      id: 4,
+      message: 'Doors at nine',
+      targets: [],
+      dueBy: undefined,
+    })
+  })
+
+  it('should not send again when the entry is gone after a send without an id', async () => {
+    const find = vi
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
+      .mockResolvedValueOnce({ id: 4, message: 'Doors open', targets: [] })
+      .mockResolvedValueOnce(null)
+    const announce = mockSend(null)
+
+    const response = await send('4')
+
+    expect(response.json()).toEqual({ id: null })
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(announce).toHaveBeenCalledOnce()
+  })
 })

@@ -32,30 +32,45 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const scheduled = new ScheduledAnnouncementsRepository(fastify.db)
-      const entry = await scheduled.findById(request.params.id)
-      if (!entry) {
-        throw fastify.customErrors.notFound({
-          origin: 'announcementsScheduledEdit',
-        })
+      const dependencies = {
+        notifier: fastify.notifier,
+        scheduled,
+        publish: () => {
+          // the route publishes its topic once it answered
+        },
+        log: fastify.log,
+      }
+      const findEntry = async () => {
+        const entry = await scheduled.findById(request.params.id)
+        if (!entry) {
+          throw fastify.customErrors.notFound({
+            origin: 'announcementsScheduledEdit',
+          })
+        }
+        return {
+          message: entry.message,
+          targets: entry.targets,
+          scheduledId: entry.id,
+        }
       }
 
       // The path of the scheduler, which deletes the entry with the announcement it stores, so a run of the scheduler
       // at the same moment sends it once.
-      const { outcome, id } = await sendAnnouncement(
-        {
-          notifier: fastify.notifier,
-          scheduled,
-          publish: () => {
-            // the route publishes its topic once it answered
-          },
-          log: fastify.log,
-        },
-        {
-          message: entry.message,
-          targets: entry.targets,
-          scheduledId: entry.id,
-        },
-      )
+      let result = await sendAnnouncement(dependencies, await findEntry())
+      // An entry that is still there after a send without an id was edited after the read above (the send leaves such
+      // an entry alone), so it is read again and what is stored goes out. Once only: a second edit in between is left
+      // to the scheduler, which sends the entry at its time. An entry that is gone was sent by a run of the scheduler.
+      if (result.outcome === 'sent' && result.id === null) {
+        const stillPending = await scheduled.findById(request.params.id)
+        if (stillPending) {
+          result = await sendAnnouncement(dependencies, {
+            message: stillPending.message,
+            targets: stillPending.targets,
+            scheduledId: stillPending.id,
+          })
+        }
+      }
+      const { outcome, id } = result
       if (outcome === 'failed') {
         throw fastify.customErrors.serverError({
           origin: 'announcementsScheduledEdit',

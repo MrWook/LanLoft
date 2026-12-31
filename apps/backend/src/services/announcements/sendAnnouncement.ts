@@ -19,7 +19,8 @@ interface SendAnnouncementDependencies {
 // recipients are resolved now, so a seat that changed since the entry was written counts. The outcome is `failed`
 // when the announcement could not be stored and `recipientGone` when a recipient was deleted meanwhile, both for a
 // caller that tries again later. An entry that was edited or moved into the future since the caller read it is not
-// sent: `create` locks it and compares, and what is stored goes out at the next run (outcome `sent`, no id). It is `nobody` when the targets have no recipients, which is not an error.
+// sent: `create` locks it and compares, and what is stored goes out at the next run (outcome `sent`, no id).
+// It is `nobody` when the targets have no recipients, which is not an error.
 export default async function sendAnnouncement(
   { notifier, scheduled, publish, log }: SendAnnouncementDependencies,
   entry: {

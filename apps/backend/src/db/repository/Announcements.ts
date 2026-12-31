@@ -151,8 +151,10 @@ class AnnouncementsRepository {
   // Creates an announcement for everyone, or for the given users only. Resolves null and creates nothing when one of
   // the users doesn't exist, also one deleted between the read and the insert, whose foreign key error would else
   // answer with a 500. The silent users are the recipients who get it without a push notification. With a
-  // `scheduledId`, the transaction first deletes that pending entry and creates nothing when it was gone, so two
-  // runs that find the same entry send it once; a missing recipient rolls the delete back, and the entry stays.
+  // `scheduled` entry, the transaction first locks it and creates nothing when it was gone, not due, or edited since
+  // the caller read it, so two runs that find the same entry send it once and an edit is never lost; the entry that
+  // is left goes out at its time with what is stored. Then it deletes the entry, and a missing recipient rolls that
+  // back, so the entry stays.
   async create(
     entry: { message: string; createdAt: Date },
     userIds: number[] = [],
