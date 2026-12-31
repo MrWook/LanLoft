@@ -64,7 +64,7 @@ describe('NotificationPreferences', () => {
       { method: 'get' },
       expect.any(String),
     )
-    expect(screen.getAllByRole('checkbox')).toHaveLength(12)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(13)
     expect(
       screen.getByRole('checkbox', {
         name: 'pages.profile.notifications.areas.orders',
@@ -103,7 +103,7 @@ describe('NotificationPreferences', () => {
 
     await render()
 
-    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(11)
     for (const area of ['helpDesk', 'duty']) {
       expect(
         screen.queryByRole('checkbox', {
