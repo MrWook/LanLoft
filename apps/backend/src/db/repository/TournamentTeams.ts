@@ -8,6 +8,7 @@ import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembe
 import usersTable from '../schema/users'
 import TournamentError from '../../services/tournament/TournamentError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
+import isDuplicateEntry from '../isDuplicateEntry'
 import {
   TournamentStatus,
   TournamentTeamStatus,
@@ -39,21 +40,6 @@ interface LockedTournament {
 
 const TEAM_NAME_INDEX = 'tournamentTeams_tournamentId_name_unique'
 const MEMBER_USER_INDEX = 'tournamentTeamMembers_tournamentId_userId_unique'
-
-// The driver's error, which Drizzle wraps in its own as the cause
-const isDuplicateEntry = (error: unknown, indexName: string): boolean => {
-  let current: unknown = error
-  while (current instanceof Error) {
-    if (
-      (current as { code?: unknown }).code === 'ER_DUP_ENTRY' &&
-      current.message.includes(indexName)
-    ) {
-      return true
-    }
-    current = current.cause
-  }
-  return false
-}
 
 // Runs the action and turns a duplicate entry of one of the unique indexes into the error of its code
 const refuseDuplicates = async <T>(
