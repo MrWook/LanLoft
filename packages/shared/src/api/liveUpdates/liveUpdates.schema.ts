@@ -13,6 +13,7 @@ export enum LiveUpdateTopic {
   POLLS = 'polls',
   TOURNAMENTS = 'tournaments',
   SEATING = 'seating',
+  GAME_SEARCH = 'gameSearch',
 }
 
 export interface LiveUpdatesMessage {

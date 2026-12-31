@@ -1018,7 +1018,13 @@
       "seatingSeatTaken": "The seat is already taken.",
       "seatingSeatNotActive": "The seat is not on the current seating plan.",
       "seatingLayoutInvalid": "The seating plan is invalid.",
-      "seatingOccupiedSeatRemoved": "Someone now sits on a removed seat."
+      "seatingOccupiedSeatRemoved": "Someone now sits on a removed seat.",
+      "gameSearchNotOpen": "This search isn't open anymore.",
+      "gameSearchFull": "This search is already full.",
+      "gameSearchNotCreator": "Only the creator can change this search.",
+      "gameSearchCreatorCannotLeave": "As the creator you can only end the search.",
+      "gameSearchStatusInvalid": "The search can't change to this status.",
+      "gameSearchAlreadyCreated": "You already have an open search."
     }
   },
   "server": {

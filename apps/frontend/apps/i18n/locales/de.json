@@ -1086,7 +1086,13 @@
       "seatingSeatTaken": "Der Platz ist schon besetzt.",
       "seatingSeatNotActive": "Der Platz gehört nicht zum aktuellen Sitzplan.",
       "seatingLayoutInvalid": "Der Sitzplan ist ungültig.",
-      "seatingOccupiedSeatRemoved": "Auf einem entfernten Platz sitzt inzwischen jemand."
+      "seatingOccupiedSeatRemoved": "Auf einem entfernten Platz sitzt inzwischen jemand.",
+      "gameSearchNotOpen": "Die Suche ist nicht mehr offen.",
+      "gameSearchFull": "Die Suche ist schon voll.",
+      "gameSearchNotCreator": "Nur wer die Suche erstellt hat, kann sie ändern.",
+      "gameSearchCreatorCannotLeave": "Als Ersteller kannst du die Suche nur beenden.",
+      "gameSearchStatusInvalid": "Die Suche kann nicht in diesen Status wechseln.",
+      "gameSearchAlreadyCreated": "Du hast schon eine offene Suche."
     }
   },
   "server": {

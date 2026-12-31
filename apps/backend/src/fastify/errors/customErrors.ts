@@ -50,6 +50,12 @@ export enum ErrorCodes {
   seatingSeatNotActive = 'seatingSeatNotActive',
   seatingLayoutInvalid = 'seatingLayoutInvalid',
   seatingOccupiedSeatRemoved = 'seatingOccupiedSeatRemoved',
+  gameSearchNotOpen = 'gameSearchNotOpen',
+  gameSearchFull = 'gameSearchFull',
+  gameSearchNotCreator = 'gameSearchNotCreator',
+  gameSearchCreatorCannotLeave = 'gameSearchCreatorCannotLeave',
+  gameSearchStatusInvalid = 'gameSearchStatusInvalid',
+  gameSearchAlreadyCreated = 'gameSearchAlreadyCreated',
 }
 
 interface ErrorDefinition {
@@ -212,6 +218,24 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.seatingOccupiedSeatRemoved]: {
     message: 'Someone sits on a seat the layout removes',
+  },
+  [ErrorCodes.gameSearchNotOpen]: {
+    message: 'The game search is not open',
+  },
+  [ErrorCodes.gameSearchFull]: {
+    message: 'The game search is full',
+  },
+  [ErrorCodes.gameSearchNotCreator]: {
+    message: 'Only the creator can change the game search',
+  },
+  [ErrorCodes.gameSearchCreatorCannotLeave]: {
+    message: "The creator can't leave the game search",
+  },
+  [ErrorCodes.gameSearchStatusInvalid]: {
+    message: "The game search can't change to this status",
+  },
+  [ErrorCodes.gameSearchAlreadyCreated]: {
+    message: 'The user already has an open game search',
   },
 }
 
