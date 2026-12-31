@@ -95,6 +95,65 @@ describe('POST /gaming/tournaments/:id/teams', () => {
     )
   })
 
+  it('should number the name of a single player when it is taken', async () => {
+    findTournament(1)
+    const createTeamMock = vi
+      .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
+      .mockRejectedValueOnce(
+        new TournamentError(ErrorCodes.tournamentTeamNameTaken),
+      )
+      .mockRejectedValueOnce(
+        new TournamentError(ErrorCodes.tournamentTeamNameTaken),
+      )
+      .mockResolvedValue({ id: 11 })
+
+    const response = await injectAs(
+      signUpRoute,
+      { method: 'POST', url: '/tournaments/3/teams', payload: {} },
+      { ...ATTENDEE, username: 'x'.repeat(100) },
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(
+      createTeamMock.mock.calls.map(([, team]) => team.name.slice(56)),
+    ).toEqual(['x'.repeat(8), 'xxxx (2)', 'xxxx (3)'])
+    expect(createTeamMock.mock.calls[2][1].name).toHaveLength(64)
+  })
+
+  it('should give up numbering after ten taken names', async () => {
+    findTournament(1)
+    const createTeamMock = vi
+      .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
+      .mockRejectedValue(
+        new TournamentError(ErrorCodes.tournamentTeamNameTaken),
+      )
+
+    const response = await signUp()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.tournamentTeamNameTaken)
+    expect(createTeamMock).toHaveBeenCalledTimes(10)
+    expect(createTeamMock).toHaveBeenLastCalledWith(
+      3,
+      expect.objectContaining({ name: 'user1 (10)' }),
+      OPEN,
+    )
+  })
+
+  it('should not number the name a team chose', async () => {
+    findTournament(3)
+    const createTeamMock = vi
+      .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
+      .mockRejectedValue(
+        new TournamentError(ErrorCodes.tournamentTeamNameTaken),
+      )
+
+    const response = await signUp({ name: 'Team Rocket' })
+
+    expect(response.statusCode).toBe(400)
+    expect(createTeamMock).toHaveBeenCalledOnce()
+  })
+
   it('should make the user the captain of a team with the given name', async () => {
     findTournament(3)
     const createTeamMock = vi

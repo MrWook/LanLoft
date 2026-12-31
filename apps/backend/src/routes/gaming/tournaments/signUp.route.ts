@@ -11,9 +11,23 @@ import {
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import TournamentRepository from '../../../db/repository/Tournament'
 import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
+import TournamentError from '../../../services/tournament/TournamentError'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import requireRequestUser from './helper/requireRequestUser'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 import { OPEN_STATUSES } from './helper/teamChangeStatuses'
+
+// A single player's team is named after their username, which may clash with a team's name or, cut to the length of a
+// team name, with another long username, so the sign-up tries the name with a number after it
+const SOLO_NAME_ATTEMPTS = 10
+
+// The username cut to fit a team name, from the second attempt on with ` (2)`, ` (3)` … after it
+const soloTeamName = (username: string, attempt: number) => {
+  const suffix = attempt === 1 ? '' : ` (${attempt})`
+  return (
+    username.slice(0, TOURNAMENT_TEAM_NAME_MAX_LENGTH - suffix.length) + suffix
+  )
+}
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -50,17 +64,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: 'tournamentJoin' })
       }
 
-      // A single player has no team to name, a username may be longer than a team name though
-      const name =
-        tournament.teamSize === 1
-          ? user.username.slice(0, TOURNAMENT_TEAM_NAME_MAX_LENGTH)
-          : request.body.name?.trim()
-      if (!name) {
-        throw fastify.customErrors.paramsInvalid({ origin: 'tournamentJoin' })
-      }
-
-      try {
-        return await new TournamentTeamsRepository(fastify.db).createTeam(
+      const repository = new TournamentTeamsRepository(fastify.db)
+      const createTeam = async (name: string) =>
+        await repository.createTeam(
           request.params.id,
           {
             name,
@@ -69,6 +75,30 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           },
           OPEN_STATUSES,
         )
+
+      const name = request.body.name?.trim()
+      if (tournament.teamSize !== 1 && !name) {
+        throw fastify.customErrors.paramsInvalid({ origin: 'tournamentJoin' })
+      }
+
+      try {
+        if (name !== undefined && tournament.teamSize !== 1) {
+          return await createTeam(name)
+        }
+
+        // A single player has no team to name
+        for (let attempt = 1; ; attempt++) {
+          try {
+            return await createTeam(soloTeamName(user.username, attempt))
+          } catch (error) {
+            const isNameTaken =
+              error instanceof TournamentError &&
+              error.code === ErrorCodes.tournamentTeamNameTaken
+            if (!isNameTaken || attempt === SOLO_NAME_ATTEMPTS) {
+              throw error
+            }
+          }
+        }
       } catch (error) {
         return rethrowTournamentError(fastify, error, 'tournamentJoin')
       }
