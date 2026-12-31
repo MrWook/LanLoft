@@ -40,8 +40,12 @@ export const UNREMOVABLE_PERMISSION_GROUP_NAMES = [
   ATTENDEE_PERMISSION_GROUP_NAME,
 ]
 
+// The column permissionGroups.name is case-insensitive, so Orga is the group orga and the checks ignore the case
 export const isPredefinedPermissionGroup = (name: string) =>
-  PREDEFINED_PERMISSION_GROUP_NAMES.includes(name)
+  PREDEFINED_PERMISSION_GROUP_NAMES.includes(name.toLowerCase())
+
+export const isUnremovablePermissionGroup = (name: string) =>
+  UNREMOVABLE_PERMISSION_GROUP_NAMES.includes(name.toLowerCase())
 
 // Permissions that amount to every permission, which the admin page points out: the database export holds the password
 // hash of every user. Handing out the others is limited to what the requester's own group holds

@@ -113,6 +113,24 @@ describe('DELETE /admin/permission-groups/:id', () => {
     expect(removeMock).not.toHaveBeenCalled()
   })
 
+  it('should not remove the admin group under another case', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue({ id: 1, name: 'Admin' })
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'countUsers',
+    ).mockResolvedValue(0)
+    const removeMock = vi.spyOn(PermissionGroupsRepository.prototype, 'remove')
+
+    const response = await inject('/permission-groups/1')
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('permissionGroupProtected')
+    expect(removeMock).not.toHaveBeenCalled()
+  })
+
   it('should remove an empty predefined staff group', async () => {
     vi.spyOn(
       PermissionGroupsRepository.prototype,

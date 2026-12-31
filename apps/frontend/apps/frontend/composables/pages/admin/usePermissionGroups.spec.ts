@@ -174,7 +174,8 @@ describe('usePermissionGroups', () => {
     ['orders', true],
     ['entrance', true],
     ['servers', true],
-    ['Tournaments', false],
+    ['Tournaments', true],
+    ['ORGA', true],
     ['Helpers', false],
   ])('should tell whether %s is a predefined group: %s', (name, expected) => {
     expect(usePermissionGroups().isPredefinedGroup({ name })).toBe(expected)
@@ -184,6 +185,7 @@ describe('usePermissionGroups', () => {
   it.each([
     ['admin', 0, false],
     ['user', 0, false],
+    ['Admin', 0, false],
     ['tournaments', 0, true],
     ['tournaments', 2, false],
     ['Helpers', 0, true],

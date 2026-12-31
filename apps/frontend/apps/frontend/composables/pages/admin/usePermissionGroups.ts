@@ -18,7 +18,7 @@ import { type RemovePermissionGroupPayloadSchema } from '@repo/shared/src/api/ad
 import {
   ATTENDEE_PERMISSION_GROUP_NAME,
   isPredefinedPermissionGroup,
-  UNREMOVABLE_PERMISSION_GROUP_NAMES,
+  isUnremovablePermissionGroup,
 } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 
 export interface PermissionArea {
@@ -131,10 +131,7 @@ export default function usePermissionGroups() {
 
   // the backend keeps admin and user, and the users of a group need another one first
   const isRemovableGroup = (group: ListPermissionGroupsEntry) => {
-    return (
-      !UNREMOVABLE_PERMISSION_GROUP_NAMES.includes(group.name) &&
-      group.userCount === 0
-    )
+    return !isUnremovablePermissionGroup(group.name) && group.userCount === 0
   }
 
   return {

@@ -3,7 +3,7 @@ import {
   removePermissionGroupParamsSchema,
   removePermissionGroupPayloadSchema,
 } from '@repo/shared/src/api/admin/permissionGroups/removePermissionGroup.schema'
-import { UNREMOVABLE_PERMISSION_GROUP_NAMES } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import { isUnremovablePermissionGroup } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -35,7 +35,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      if (UNREMOVABLE_PERMISSION_GROUP_NAMES.includes(group.name)) {
+      if (isUnremovablePermissionGroup(group.name)) {
         throw fastify.customErrors.permissionGroupProtected({
           origin: 'permissionGroupsDelete',
         })
