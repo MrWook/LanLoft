@@ -52,8 +52,8 @@ A chat message can be pinned, so that it stays at the top of its conversation: t
 password of the game server, the rule everybody forgets. The pinned messages show in a bar above the chat messages, the
 newest first; it expands to all of them, and a click on one jumps to it in the conversation, however far back it is.
 
-- Who may pin: in a chat room the `orga` group (everybody who may delete its chat messages), in a chat group the one
-  who made it, in a direct message either person. Whoever may pin may also unpin, from the menu of the chat message.
+- Who may pin: in a chat room the organizers (everybody who may delete its chat messages), in a chat group the one
+  who made it, in a direct message either person. Whoever may pin may also unpin, with the pin button of the chat message.
 - A conversation holds at most 5 pinned messages; unpin one to pin another.
 - Deleting a pinned chat message unpins it. A chat message that is already deleted can't be pinned.
 - The pins go with the conversation: the [archive](./after-the-party) empties them with the chat messages.
@@ -69,7 +69,8 @@ hits, 20 at a time.
 - It finds the chat messages of every chat room and of your own chat groups and direct messages, never those of
   anyone else's. Deleted chat messages, the chat messages of attendees you blocked and the blocked attendees themselves
   are left out.
-- It finds parts of words too (a search for `lan` finds `Clan`) and doesn't care about upper and lower case.
+- It finds parts of words too (a search for `lan` finds `Clan`) and doesn't care about upper and lower case. It searches the stored text of a chat message, so a mention is found by the
+  form it is stored in and not by the nickname of the one mentioned.
 - Everybody who may read the chat may search; searching works while the **Chat** entry is switched off, as reading does.
   Ten searches per 10 seconds are allowed, so a script can't load the database.
 

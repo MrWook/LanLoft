@@ -50,6 +50,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const pins = new ChatPinsRepository(fastify.db)
       const result = await pins.pin(conversation.id, message.id, userId)
+      if (result === 'deleted') {
+        throw fastify.customErrors.notFound({ origin: 'chatWrite' })
+      }
       if (result === 'limit') {
         throw fastify.customErrors.chatPinLimit({ origin: 'chatWrite' })
       }

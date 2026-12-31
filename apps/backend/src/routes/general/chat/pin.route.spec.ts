@@ -30,6 +30,7 @@ const OTHER_MEMBER = { ...ATTENDEE, userId: 6 }
 const PIN: ChatPin = {
   messageId: 9,
   body: 'hello',
+  authorId: 2,
   authorName: 'user1',
   pinnedAt: '2026-12-25T10:00:00.000Z',
   pinnedByName: 'user1',
@@ -193,6 +194,18 @@ describe('PUT /general/chat/messages/:id/pin', () => {
 
     expect(response.statusCode).toBe(404)
     expect(pinMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 when the message was deleted while it was pinned', async () => {
+    setup()
+    vi.spyOn(ChatPinsRepository.prototype, 'pin').mockResolvedValue('deleted')
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendMock = vi.spyOn(liveUpdates, 'sendToUsers')
+
+    const response = await pin(ATTENDEE, prepare)
+
+    expect(response.statusCode).toBe(404)
+    expect(sendMock).not.toHaveBeenCalled()
   })
 
   it('refuses a sixth pin with 409 chatPinLimit', async () => {

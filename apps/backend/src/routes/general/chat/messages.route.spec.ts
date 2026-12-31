@@ -17,6 +17,7 @@ import type { ErrorBody } from '~/tests/utils/errorBody'
 const PIN = {
   messageId: 4,
   body: 'pinned text',
+  authorId: 2,
   authorName: 'user1',
   pinnedAt: '2026-12-25T10:00:00.000Z',
   pinnedByName: 'orga',

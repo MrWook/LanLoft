@@ -77,6 +77,7 @@ describe('ChatPinsRepository', () => {
       {
         messageId,
         body: 'pin me',
+        authorId,
         authorName: 'author',
         pinnedAt: expect.any(String) as string,
         pinnedByName: 'pinner',
@@ -151,6 +152,39 @@ describe('ChatPinsRepository', () => {
     expect(first).toBe(true)
     expect(second).toBe(false)
     expect(await repository.findForConversation(conversationId)).toEqual([])
+  })
+
+  it('refuses to pin a deleted message', async () => {
+    const conversationId = await seedConversation()
+    const messageId = (
+      await messagesRepository.seedEntry({
+        conversationId,
+        authorId,
+        deletedAt: new Date(),
+      })
+    ).id
+
+    const result = await repository.pin(conversationId, messageId, pinnerId)
+
+    expect(result).toBe('deleted')
+    expect(await repository.findForConversation(conversationId)).toEqual([])
+  })
+
+  it('leaves the pin of a deleted message out of the list', async () => {
+    const conversationId = await seedConversation()
+    const kept = await seedMessage(conversationId)
+    const deleted = await seedMessage(conversationId)
+    await repository.pin(conversationId, kept, pinnerId)
+    await repository.pin(conversationId, deleted, pinnerId)
+
+    await drizzleSetup.db
+      .update(chatMessagesTable)
+      .set({ deletedAt: new Date() })
+      .where(eq(chatMessagesTable.id, deleted))
+      .execute()
+    const pins = await repository.findForConversation(conversationId)
+
+    expect(pins.map((pin) => pin.messageId)).toEqual([kept])
   })
 
   it('removes the pin when the message row is deleted', async () => {

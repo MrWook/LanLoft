@@ -224,6 +224,7 @@ export type ChatConversationsPayload = Static<
 export const chatPinTypebox = Type.Object({
   messageId: Type.Number(),
   body: Type.String(),
+  authorId: Type.Number(),
   authorName: Type.String(),
   pinnedAt: Type.String({ format: 'date-time' }),
   // null once the user who pinned it is deleted

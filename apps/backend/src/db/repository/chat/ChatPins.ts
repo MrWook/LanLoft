@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { desc, eq, sql } from 'drizzle-orm'
+import { desc, eq, isNull, and, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
 import {
   CHAT_PIN_LIMIT,
@@ -10,7 +10,7 @@ import chatMessagesTable from '../../schema/chat/chatMessages'
 import chatPinsTable from '../../schema/chat/chatPins'
 import usersTable from '../../schema/users'
 
-export type ChatPinResult = 'pinned' | 'already' | 'limit'
+export type ChatPinResult = 'pinned' | 'already' | 'limit' | 'deleted'
 
 class ChatPinsRepository {
   constructor(protected db: MySql2Database) {}
@@ -28,6 +28,18 @@ class ChatPinsRepository {
         .where(eq(chatConversationsTable.id, conversationId))
         .for('update')
         .execute()
+      // A delete between the route's check and this lock would leave a pin with an empty body. The lock on the message
+      // makes a delete that is on its way wait until the pin is in.
+      const rows = await transaction
+        .select({ deletedAt: chatMessagesTable.deletedAt })
+        .from(chatMessagesTable)
+        .where(eq(chatMessagesTable.id, messageId))
+        .for('update')
+        .execute()
+      const stored = rows.at(0)
+      if (!stored || stored.deletedAt) {
+        return 'deleted'
+      }
       const pins = await transaction
         .select({ messageId: chatPinsTable.messageId })
         .from(chatPinsTable)
@@ -68,6 +80,7 @@ class ChatPinsRepository {
       .select({
         messageId: chatPinsTable.messageId,
         body: chatMessagesTable.body,
+        authorId: chatMessagesTable.authorId,
         authorName: sql<string>`coalesce(${author.nickname}, ${author.username})`,
         pinnedAt: chatPinsTable.pinnedAt,
         pinnedByName: sql<
@@ -81,7 +94,12 @@ class ChatPinsRepository {
       )
       .innerJoin(author, eq(author.id, chatMessagesTable.authorId))
       .leftJoin(pinner, eq(pinner.id, chatPinsTable.pinnedBy))
-      .where(eq(chatPinsTable.conversationId, conversationId))
+      .where(
+        and(
+          eq(chatPinsTable.conversationId, conversationId),
+          isNull(chatMessagesTable.deletedAt),
+        ),
+      )
       .orderBy(desc(chatPinsTable.pinnedAt), desc(chatPinsTable.id))
       .execute()
     return rows.map((row) => ({
