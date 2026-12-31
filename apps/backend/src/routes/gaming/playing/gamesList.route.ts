@@ -7,26 +7,27 @@ import {
   gamesListResponseDataType,
   gamesListPayloadSchema,
 } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
-import PlayingRepository from '../../../db/repository/Playing'
+import PlayingRepository, { PlayingWithGameInfo } from '../../../db/repository/Playing'
 
 type ResponseDataType = Static<typeof gamesListResponseDataType>
 
-const formatGames = (games: PlayingTable[]) => {
+const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
   const currentlyPlayedGames: ResponseDataType[] = []
 
-  games.forEach((entry) => {
-    const gameName = entry.game
+  gamesWithPlayers.forEach((entry) => {
+    const gameName = entry.gameName
     let gameIndex = currentlyPlayedGames.findIndex(
-      (game) => game.name === gameName,
+      (game) => game.gameName === gameName,
     )
 
     if (gameIndex === -1) {
       currentlyPlayedGames.push({
-        name: gameName,
+        gameName: gameName,
+        gamedigId: entry.gamedigId,
         playerAmount: 0,
         players: [],
       })
-      gameIndex = games.length - 1
+      gameIndex = currentlyPlayedGames.length - 1
     }
     currentlyPlayedGames[gameIndex].playerAmount += 1
     currentlyPlayedGames[gameIndex].players.push(entry.player)
@@ -51,7 +52,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     config: { isPermissionNeeded: false, name: 'gamesList' },
     handler: async () => {
       const playingRepository = new PlayingRepository(fastify.db)
-      const games = await playingRepository.findAll()
+      const games = await playingRepository.findAllWithGameInfo()
 
       return formatGames(games)
     },
@@ -60,12 +61,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // eslint-disable-next-line @typescript-eslint/no-misused-promises
       socket.on('message', async () => {
-        const games = await playingRepository.findAll()
+        const games = await playingRepository.findAllWithGameInfo()
         socket.send(JSON.stringify(formatGames(games)))
       })
 
       fastify.playingService.onUpdate(async () => {
-        const games = await playingRepository.findAll()
+        const games = await playingRepository.findAllWithGameInfo()
         socket.send(JSON.stringify(formatGames(games)))
       })
     },

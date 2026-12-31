@@ -6,7 +6,7 @@ export const playingTable = mysqlTable('playing', {
   hash: varchar('hash', { length: 191 }).notNull().primaryKey(),
   ip: varchar('ip', { length: 45 }).notNull(),
   player: varchar('player', { length: 191 }).notNull(),
-  game: varchar('game', { length: 191 }).notNull(),
+  etiGameId: varchar('etiGameId', { length: 191 }).notNull(),
 })
 
 export default playingTable

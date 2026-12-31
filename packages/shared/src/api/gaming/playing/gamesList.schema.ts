@@ -1,7 +1,8 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const gamesListResponseDataType = Type.Object({
-  name: Type.String(),
+  gameName: Type.String(),
+  gamedigId: Type.String(),
   playerAmount: Type.Number(),
   players: Type.Array(Type.String()),
 })

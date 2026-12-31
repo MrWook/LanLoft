@@ -17,6 +17,12 @@ class PlayingService {
     this.event.emit(PlayingServiceEvent.UPDATED)
   }
 
+  public async remove(gameDigId: string) {
+    await this.playingRepository.remove(gameDigId)
+
+    this.event.emit(PlayingServiceEvent.UPDATED)
+  }
+
   onUpdate(callback: () => Promise<void>) {
     // eslint-disable-next-line @typescript-eslint/no-misused-promises
     this.event.on(PlayingServiceEvent.UPDATED, callback)
