@@ -87,7 +87,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const { outcome, id } = await sendAnnouncement(
-        { notifier: fastify.notifier, scheduled, log: fastify.log },
+        {
+          notifier: fastify.notifier,
+          scheduled,
+          publish: (topics) => {
+            fastify.liveUpdates.publish(topics)
+          },
+          log: fastify.log,
+        },
         { message, targets: targetList },
       )
       // A recipient deleted since the check is the client's to fix; a storage failure is ours.

@@ -257,6 +257,9 @@ const createServer = async ({
           {
             notifier: fastify.notifier,
             scheduled: scheduledAnnouncements,
+            publish: (topics) => {
+              fastify.liveUpdates.publish(topics)
+            },
             log: fastify.log,
           },
           entry,

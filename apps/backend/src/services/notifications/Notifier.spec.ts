@@ -206,7 +206,7 @@ describe('Notifier', () => {
     })
   })
 
-  describe('announce', () => {
+  describe('announceWithId', () => {
     const NIGHT = new Date('2026-11-20T02:00:00.000Z')
     const preferences = (
       mutedAreas: NotificationArea[],
@@ -231,9 +231,9 @@ describe('Notifier', () => {
       )
       findByUserIds.mockResolvedValue(mutedAndNight)
 
-      await expect(notifier.announce('Doors close', [1, 2, 3])).resolves.toBe(
-        true,
-      )
+      await expect(
+        notifier.announceWithId('Doors close', [1, 2, 3]),
+      ).resolves.toEqual({ outcome: 'sent', id: 1 })
 
       expect(create).toHaveBeenCalledWith(
         { message: 'Doors close', createdAt: NIGHT },
@@ -252,7 +252,9 @@ describe('Notifier', () => {
       )
       findByUserIds.mockResolvedValue(mutedAndNight)
 
-      await expect(notifier.announce('Doors close', null)).resolves.toBe(true)
+      await expect(
+        notifier.announceWithId('Doors close', null),
+      ).resolves.toEqual({ outcome: 'sent', id: 1 })
 
       expect(findByUserIds).toHaveBeenCalledWith([1, 2, 3])
       expect(create).toHaveBeenCalledWith(
@@ -268,19 +270,25 @@ describe('Notifier', () => {
       const send = vi.fn().mockResolvedValue(undefined)
       const { notifier, create, publish } = setup({ send })
 
-      await expect(notifier.announce('x', [])).resolves.toBe(true)
+      await expect(notifier.announceWithId('x', [])).resolves.toEqual({
+        outcome: 'nobody',
+        id: null,
+      })
 
       expect(create).not.toHaveBeenCalled()
       expect(publish).not.toHaveBeenCalled()
       expect(send).not.toHaveBeenCalled()
     })
 
-    it('resolves false and publishes and pushes nothing when the recipients are gone', async () => {
+    it('reports recipientGone and publishes and pushes nothing when the recipients are gone', async () => {
       const send = vi.fn().mockResolvedValue(undefined)
       const { notifier, create, publish } = setup({ send })
       create.mockResolvedValue(null)
 
-      await expect(notifier.announce('x', [1])).resolves.toBe(false)
+      await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
+        outcome: 'recipientGone',
+        id: null,
+      })
 
       expect(publish).not.toHaveBeenCalled()
       expect(send).not.toHaveBeenCalled()
@@ -289,27 +297,33 @@ describe('Notifier', () => {
     it('passes the scheduled id on to create', async () => {
       const { notifier, create } = setup()
 
-      await notifier.announce('x', [1], 7)
+      await notifier.announceWithId('x', [1], 7)
 
       expect(create).toHaveBeenCalledWith(expect.anything(), [1], [], 7)
     })
 
-    it('resolves true when a scheduled announcement was sent by another run or its recipients are gone', async () => {
+    it('reports sent when a scheduled announcement was sent by another run or its recipients are gone', async () => {
       const send = vi.fn().mockResolvedValue(undefined)
       const { notifier, create, publish } = setup({ send })
       create.mockResolvedValue(null)
 
-      await expect(notifier.announce('x', [1], 7)).resolves.toBe(true)
+      await expect(notifier.announceWithId('x', [1], 7)).resolves.toEqual({
+        outcome: 'sent',
+        id: null,
+      })
 
       expect(publish).not.toHaveBeenCalled()
       expect(send).not.toHaveBeenCalled()
     })
 
-    it('resolves false and logs when it cannot be stored', async () => {
+    it('reports failed and logs when it cannot be stored', async () => {
       const { notifier, create, log } = setup()
       create.mockRejectedValue(new Error('db down'))
 
-      await expect(notifier.announce('x', [1])).resolves.toBe(false)
+      await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
+        outcome: 'failed',
+        id: null,
+      })
 
       expect(log.error).toHaveBeenCalledTimes(1)
     })

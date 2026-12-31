@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import sendAnnouncement from './sendAnnouncement'
 
 const announceWithId = vi.fn()
 const resolveRecipients = vi.fn()
 const remove = vi.fn()
+const publish = vi.fn()
 const log = { warn: vi.fn() }
 
 const deps = () => ({
   notifier: { announceWithId },
   scheduled: { resolveRecipients, remove },
+  publish,
   log,
 })
 
@@ -18,6 +21,7 @@ describe('sendAnnouncement', () => {
     announceWithId.mockReset().mockResolvedValue({ outcome: 'sent', id: 1 })
     resolveRecipients.mockReset().mockResolvedValue([])
     remove.mockReset().mockResolvedValue(true)
+    publish.mockReset()
     log.warn.mockReset()
   })
 
@@ -62,6 +66,10 @@ describe('sendAnnouncement', () => {
     ).resolves.toEqual({ outcome: 'nobody', id: null })
 
     expect(remove).toHaveBeenCalledExactlyOnceWith(7)
+    // the pending list of the admin page lost an entry
+    expect(publish).toHaveBeenCalledExactlyOnceWith([
+      LiveUpdateTopic.ANNOUNCEMENTS,
+    ])
     expect(announceWithId).not.toHaveBeenCalled()
     expect(log.warn).toHaveBeenCalledOnce()
   })
@@ -75,6 +83,7 @@ describe('sendAnnouncement', () => {
     ).resolves.toEqual({ outcome: 'nobody', id: null })
 
     expect(remove).not.toHaveBeenCalled()
+    expect(publish).not.toHaveBeenCalled()
     expect(announceWithId).not.toHaveBeenCalled()
     expect(log.warn).toHaveBeenCalledOnce()
   })

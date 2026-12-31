@@ -81,22 +81,12 @@ export default class Notifier {
   }
 
   // An announcement of the orga: for the given users only, or for everybody when `userIds` is null, which pushes the
-  // active users. An empty list is nobody and never becomes public. Resolves false when it could not be stored, so
-  // the caller tries again later; never rejects. A `scheduledId` names the pending entry this announcement comes
-  // from, which `create` deletes with it: nothing stored then means another run sent it or a recipient is gone, and
-  // the entry that is left tells which, so that is no failure.
-  async announce(
-    message: string,
-    userIds: number[] | null,
-    scheduledId?: number,
-  ): Promise<boolean> {
-    const { outcome } = await this.announceWithId(message, userIds, scheduledId)
-    return outcome === 'sent' || outcome === 'nobody'
-  }
-
-  // Like `announce`, and tells what became of it and the id of the announcement it created, null when it created none:
-  // `nobody` when there was nobody to send to, `recipientGone` when a recipient was deleted in the meantime, `failed`
-  // when storing went wrong. A scheduled entry another run sent counts as `sent`, as there is nothing left to do.
+  // active users. An empty list is nobody and never becomes public. Tells what became of it and the id of the
+  // announcement it created, null when it created none: `nobody` when there was nobody to send to, `recipientGone`
+  // when a recipient was deleted in the meantime, `failed` when storing went wrong, so the caller tries again later;
+  // never rejects. A `scheduledId` names the pending entry this announcement comes from, which `create` deletes with
+  // it: nothing stored then means another run sent it or a recipient is gone, and the entry that is left tells
+  // which, so that counts as `sent`, as there is nothing left to do.
   async announceWithId(
     message: string,
     userIds: number[] | null,

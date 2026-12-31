@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { AnnouncementTarget } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import type ScheduledAnnouncementsRepository from '../../db/repository/ScheduledAnnouncements'
 import type Notifier from '../notifications/Notifier'
@@ -10,15 +11,16 @@ interface SendAnnouncementDependencies {
     ScheduledAnnouncementsRepository,
     'resolveRecipients' | 'remove'
   >
+  publish: (topics: LiveUpdateTopic[]) => void
   log: Pick<FastifyBaseLogger, 'warn'>
 }
 
 // The one path of an announcement to its recipients, for the route of an immediate one and for the scheduler. The
-// recipients are resolved now, so a seat that changed since the entry was written counts. The outcome is
-// announcement could not be stored (`failed`) or a recipient was deleted meanwhile (`recipientGone`), for a caller
-// that tries again later, and `nobody` when the targets have no recipients, which is not an error.
+// recipients are resolved now, so a seat that changed since the entry was written counts. The outcome is `failed`
+// when the announcement could not be stored and `recipientGone` when a recipient was deleted meanwhile, both for a
+// caller that tries again later. It is `nobody` when the targets have no recipients, which is not an error.
 export default async function sendAnnouncement(
-  { notifier, scheduled, log }: SendAnnouncementDependencies,
+  { notifier, scheduled, publish, log }: SendAnnouncementDependencies,
   entry: {
     message: string
     targets: AnnouncementTarget[]
@@ -39,6 +41,9 @@ export default async function sendAnnouncement(
     )
     if (scheduledId !== undefined) {
       await scheduled.remove(scheduledId)
+      // The route of an immediate announcement publishes by itself, but nobody tells the admin page that the pending
+      // entry is gone when the scheduler drops it.
+      publish([LiveUpdateTopic.ANNOUNCEMENTS])
     }
     return { outcome: 'nobody', id: null }
   }
