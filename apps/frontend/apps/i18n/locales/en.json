@@ -926,12 +926,12 @@
         "join": "Join",
         "leave": "Leave",
         "start": "Start",
-        "cancel": "Cancel",
+        "cancel": "Call off",
         "reopen": "Reopen",
         "finish": "Finish",
         "remove": "Delete"
       },
-      "confirmCancel": "Cancel the search? It ends for the others too.",
+      "confirmCancel": "Call off the search? It ends for the others too.",
       "confirmRemove": "Delete the search?",
       "dialog": {
         "title": "Find players",
@@ -960,7 +960,7 @@
           "success": "Search reopened."
         },
         "cancel": {
-          "success": "Search cancelled."
+          "success": "Search called off."
         },
         "finish": {
           "success": "Search finished."

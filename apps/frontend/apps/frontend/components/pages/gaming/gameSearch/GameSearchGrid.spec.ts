@@ -138,6 +138,56 @@ describe('GameSearchGrid', () => {
     })
   })
 
+  describe('while a request is pending', () => {
+    // the request of the first click, which stays open until the spec ends it
+    const holdRequest = () => {
+      let finish: (response: unknown) => void = () => undefined
+      apiAction.mockReturnValueOnce(
+        // eslint-disable-next-line compat/compat
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+      )
+      return (response: unknown) => {
+        finish(response)
+      }
+    }
+
+    it('should send a second click on the same button only once', async () => {
+      // the second request would be refused as a status change that is no change, with an error toast
+      logIn(creator.id, 'gameSearchUpdateStatus')
+      const finish = holdRequest()
+      const view = renderGrid()
+
+      await userEvent.click(screen.getByTestId('game-search-start'))
+      await userEvent.click(screen.getByTestId('game-search-start'))
+      finish({})
+
+      expect(apiAction).toHaveBeenCalledExactlyOnceWith(5, 'start')
+      await waitFor(() => {
+        expect(view.emitted('changed')).toHaveLength(1)
+      })
+    })
+
+    it('should send an action again once the request is over, also a failed one', async () => {
+      logIn(creator.id, 'gameSearchUpdateStatus')
+      const finish = holdRequest()
+      const view = renderGrid()
+
+      await userEvent.click(screen.getByTestId('game-search-start'))
+      finish(null)
+      await waitFor(() => {
+        expect(view.emitted('changed')).toHaveLength(1)
+      })
+      await userEvent.click(screen.getByTestId('game-search-start'))
+
+      expect(apiAction).toHaveBeenCalledTimes(2)
+      await waitFor(() => {
+        expect(view.emitted('changed')).toHaveLength(2)
+      })
+    })
+  })
+
   describe('status', () => {
     it('should start a search without asking', async () => {
       logIn(creator.id, 'gameSearchUpdateStatus')

@@ -53,11 +53,23 @@ const actionsOf = (search: GameSearchEntry) =>
     canRemove: $gameSearch.isAllowedToRemove.value,
   })
 
+// A second click while a call is on its way would send the same change again, which the backend refuses with an error
+// after the success of the first
+const isBusy = ref(false)
+
 // Reports a change after every call, a refused one too: a join that came too late means the search filled up meanwhile,
 // which the cards of the refetched list show. The refused call has toasted its error already.
 const run = async (search: GameSearchEntry, action: GameSearchAction) => {
-  await $gameSearch.apiAction(search.id, action)
-  $emit('changed')
+  if (isBusy.value) {
+    return
+  }
+  isBusy.value = true
+  try {
+    await $gameSearch.apiAction(search.id, action)
+    $emit('changed')
+  } finally {
+    isBusy.value = false
+  }
 }
 
 // Cancelling ends the search for the others as well, removing deletes it
