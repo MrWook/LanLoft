@@ -27,12 +27,16 @@ export enum PaymentMethodKind {
 }
 
 // What a booking on a balance stands for: the counter takes cash in (top-up) or hands it back (payout), an order is
-// paid from the balance (payment), and a canceled or rejected one gives it back (refund)
+// paid from the balance (payment), and a canceled or rejected one gives it back (refund). A food run books a payment
+// from each participant, the credit to its host and the refunds of a canceled run.
 export enum BalanceTransactionKind {
   TOP_UP = 'topUp',
   PAYOUT = 'payout',
   PAYMENT = 'payment',
   REFUND = 'refund',
+  FOOD_RUN_PAYMENT = 'foodRunPayment',
+  FOOD_RUN_CREDIT = 'foodRunCredit',
+  FOOD_RUN_REFUND = 'foodRunRefund',
 }
 
 export const OPEN_ORDER_STATUSES = [OrderStatus.ORDERED, OrderStatus.READY]
