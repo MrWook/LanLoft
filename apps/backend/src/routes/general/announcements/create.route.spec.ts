@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type RouteOptions } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createAnnouncementRoute from './create.route'
@@ -11,6 +13,27 @@ describe('POST /general/announcements', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  // The permission check reads the name, a renamed route would lose the permissions granted for it
+  it('should need a permission and publish the announcements topic', async () => {
+    const app = await setupFastify()
+    const routes: Pick<RouteOptions, 'method' | 'config'>[] = []
+    app.addHook('onRoute', ({ method, config }) => {
+      routes.push({ method, config })
+    })
+    await app.register(createAnnouncementRoute, { prefix: '/announcements' })
+
+    expect(routes).toEqual([
+      {
+        method: 'POST',
+        config: {
+          name: 'announcementsCreate',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.ANNOUNCEMENTS],
+        },
+      },
+    ])
   })
 
   it('should create the trimmed message with the current time', async () => {
