@@ -13,15 +13,17 @@ it needs is `docker-compose.yml` and a `.env` next to it.
 
 1. Copy `docker-compose.yml` and `.env.example` to the machine and rename `.env.example` to
    `.env`.
-2. Fill in `.env`: the three secrets (each one from `openssl rand -base64 32`) and the urls under
+2. Fill in `.env`: the three secrets (each one from `openssl rand -base64 32`), optionally the
+   first password of `admin` (`ADMIN_INITIAL_PASSWORD`), and the urls under
    which the attendees reach the machine, e.g. `http://192.168.1.10:2999` and
    `http://192.168.1.10:3000`.
 3. `docker compose up -d`. It pulls the images from `ghcr.io/mrwook/lanloft-*`; MariaDB creates
    the database on its first start, and the backend waits for it, migrates it and fills the empty
    database with the defaults (menu, permissions, settings, an admin).
-4. Log in as `admin`. The seed gives that super user a random password and prints it once to the
-   log of that first start (`docker compose logs backend | grep "super user"`); set your own right
-   away under Admin → Users.
+4. Log in as `admin` with `ADMIN_INITIAL_PASSWORD`. Left empty, the seed gives that super user a
+   random password and prints it once to the log of that first start
+   (`docker compose logs backend | grep "super user"`). Either way, set a new one right away under
+   Admin → Users.
 
 `docker compose logs -f backend` shows what the backend does.
 
@@ -90,7 +92,7 @@ yarn dev                            # backend on :3000, frontend on :2999
 The backend and its database read `apps/backend/.env` (port, database, credentials; copy it from
 `apps/backend/.env.example`, the backend doesn't start without `APP_MYSQL_PASSWORD` and
 `APP_JWT_SECRET`). On its first start the backend migrates and seeds the empty database itself and
-logs the random password of the seeded `admin` once; `yarn migrate:generate` in `apps/backend` is only for a change
+logs the random password of the seeded `admin` once, unless `APP_ADMIN_INITIAL_PASSWORD` sets it; `yarn migrate:generate` in `apps/backend` is only for a change
 of the schema in `src/db/schema`. Swagger UI is at http://localhost:3000/documentation/.
 
 | Command            | What it does                                                                          |

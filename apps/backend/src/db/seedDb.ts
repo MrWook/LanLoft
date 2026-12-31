@@ -9,16 +9,19 @@ import seedGameInformation from './seeds/seedGameInformation'
 import seedRules from './seeds/seedRules'
 import seedGames from './seeds/seedGames'
 
-// Returns the generated password of the seeded admin, see seeds/seedUsers.ts
-export default async function seedDb(db: MySql2Database) {
+// Returns the generated password of the seeded admin, unless initialAdminPassword set one, see seeds/seedUsers.ts
+export default async function seedDb(
+  db: MySql2Database,
+  initialAdminPassword: string | undefined,
+) {
   await seedSettings(db)
   await seedMarkupContent(db)
   await seedMenu(db)
   await seedPermissionGroups(db)
   await seedPermissions(db)
-  const adminPassword = await seedUsers(db)
+  const generatedAdminPassword = await seedUsers(db, initialAdminPassword)
   await seedGameInformation(db)
   await seedRules(db)
   await seedGames(db)
-  return { adminPassword }
+  return { generatedAdminPassword }
 }

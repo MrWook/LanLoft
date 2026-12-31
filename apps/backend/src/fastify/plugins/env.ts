@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import fastifyEnv from '@fastify/env'
 import fastifyPlugin from 'fastify-plugin'
 import path from 'node:path'
+import { PASSWORD_MIN_LENGTH } from '@repo/shared/src/api/admin/users/createUser.schema'
 
 export enum EnvironmentKey {
   APP_PORT = 'APP_PORT',
@@ -15,6 +16,7 @@ export enum EnvironmentKey {
   APP_STATIC = 'APP_STATIC',
   APP_JWT_SECRET = 'APP_JWT_SECRET',
   APP_UPLOAD_DIR = 'APP_UPLOAD_DIR',
+  APP_ADMIN_INITIAL_PASSWORD = 'APP_ADMIN_INITIAL_PASSWORD',
 }
 
 export interface APP_STATIC {
@@ -60,6 +62,7 @@ export interface Config {
   [EnvironmentKey.APP_ENV]: string
   [EnvironmentKey.APP_JWT_SECRET]: string
   [EnvironmentKey.APP_UPLOAD_DIR]: string
+  [EnvironmentKey.APP_ADMIN_INITIAL_PASSWORD]?: string
   [EnvironmentKey.APP_STATIC]: APP_STATIC
 }
 
@@ -77,7 +80,9 @@ const backendPath = path.join(__dirname, '..', '..', '..')
 const assetsPath = path.join(backendPath, 'src', 'public')
 const schema = {
   type: 'object',
-  required: Object.keys(EnvironmentKey),
+  required: Object.keys(EnvironmentKey).filter(
+    (key) => key !== EnvironmentKey.APP_ADMIN_INITIAL_PASSWORD,
+  ),
   properties: {
     APP_STATIC: {
       type: 'object',
@@ -143,6 +148,12 @@ const schema = {
     APP_UPLOAD_DIR: {
       type: 'string',
       default: path.join(backendPath, 'uploads'),
+    },
+    // the password of the admin the seed creates on an empty database, see db/seeds/seedUsers.ts; empty (as
+    // docker-compose.yml passes it when unset) or at least as long as any other password
+    APP_ADMIN_INITIAL_PASSWORD: {
+      type: 'string',
+      pattern: `^(|.{${PASSWORD_MIN_LENGTH},})$`,
     },
   },
 }

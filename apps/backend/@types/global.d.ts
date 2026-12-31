@@ -44,6 +44,7 @@ declare global {
       APP_MYSQL_PASSWORD: string
       APP_MYSQL_PORT: string
       APP_MYSQL_HOST: string
+      APP_ADMIN_INITIAL_PASSWORD?: string
     }
   }
 }

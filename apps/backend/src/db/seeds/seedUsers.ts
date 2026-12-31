@@ -7,9 +7,18 @@ import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 const BCRYPT_COST = 12
 
 // Every installation gets its own admin password, so a password known from another one (or from the repository)
-// doesn't open it. Returns the password for the caller to print once, as only its hash is stored.
-export default async function seedUsers(db: MySql2Database) {
-  const adminPassword = randomBytes(12).toString('base64url')
+// doesn't open it: the one the operator set (APP_ADMIN_INITIAL_PASSWORD), else a random one. Returns only a random
+// password, for the caller to print once, as the database keeps just its hash.
+export default async function seedUsers(
+  db: MySql2Database,
+  initialPassword: string | undefined,
+) {
+  // docker-compose.yml passes an unset APP_ADMIN_INITIAL_PASSWORD as an empty string
+  const isInitialPasswordSet =
+    initialPassword !== undefined && initialPassword !== ''
+  const adminPassword = isInitialPasswordSet
+    ? initialPassword
+    : randomBytes(12).toString('base64url')
   await db
     .insert(usersTable)
     .values([
@@ -22,5 +31,5 @@ export default async function seedUsers(db: MySql2Database) {
       },
     ])
     .execute()
-  return adminPassword
+  return isInitialPasswordSet ? undefined : adminPassword
 }
