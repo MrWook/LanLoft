@@ -8,6 +8,7 @@ import {
   type ListPollsPayloadSchema,
   type PollEntry,
 } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import { type ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import {
   SeatingElementKind,
@@ -105,6 +106,7 @@ interface Data {
   duty: NowDutyPayloadSchema
   polls: PollEntry[]
   seating: ListSeatingPayloadSchema
+  sponsors: SponsorEntry[]
 }
 
 const emptyData = (): Data => ({
@@ -115,6 +117,7 @@ const emptyData = (): Data => ({
   duty: { running: [], next: null, openTickets: 0 },
   polls: [],
   seating: { plan: null },
+  sponsors: [],
 })
 
 let data: Data
@@ -137,6 +140,7 @@ const mockApi = () => {
         polls: data.polls,
       } satisfies ListPollsPayloadSchema,
       '/general/seating': data.seating,
+      '/general/sponsors': { sponsors: data.sponsors },
       '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
@@ -153,6 +157,7 @@ const configure = (
     | 'duty'
     | 'poll'
     | 'seating'
+    | 'sponsors'
   )[],
   livestreamUrl = '',
 ) => {
@@ -520,6 +525,31 @@ describe('screen page', () => {
     await waitFor(() => {
       expect(screen.getByTestId('screen-seating-name')).toHaveTextContent(
         '[LAN] anna',
+      )
+    })
+  })
+
+  it('should skip the sponsors panel without sponsors', async () => {
+    configure(['sponsors'])
+
+    await renderPage()
+
+    expect(screen.queryByTestId('screen-sponsor-name')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+
+  it('should show the sponsors and follow their topic', async () => {
+    data.sponsors = [{ id: 1, name: 'ACME', link: null, logoUrl: null }]
+    configure(['sponsors'])
+    await renderPage()
+    expect(screen.getByTestId('screen-sponsor-name')).toHaveTextContent('ACME')
+
+    data.sponsors = [{ id: 2, name: 'Globex', link: null, logoUrl: null }]
+    publishLiveUpdate(LiveUpdateTopic.SPONSORS)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-sponsor-name')).toHaveTextContent(
+        'Globex',
       )
     })
   })

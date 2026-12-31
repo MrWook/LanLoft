@@ -91,6 +91,7 @@ describe('getMenu', () => {
         [
           'checkIn',
           'announcementsAdmin',
+          'sponsorsAdmin',
           'ordersAdmin',
           'seatingAdmin',
           'games',
@@ -151,6 +152,18 @@ describe('getMenu', () => {
       props: { to: '/admin/announcements' },
       needPermission: true,
       permissionRouteName: 'announcementsAdminList',
+    })
+  })
+
+  it('should allow the sponsors admin page with the route that lists the sponsors', () => {
+    // the id of the menu row of the backend
+    expect(
+      entries.find((entry) => entry.key === 'sponsorsAdmin'),
+    ).toMatchObject({
+      id: 43,
+      props: { to: '/admin/sponsors' },
+      needPermission: true,
+      permissionRouteName: 'sponsorsAdminList',
     })
   })
 

@@ -16,6 +16,7 @@ const sections = [
   'server',
   'gameInformation',
   'rules',
+  'sponsors',
 ]
 
 const menuEntry = (id: number, path: string, isActive = true): MenuRoutes => ({
@@ -64,6 +65,7 @@ const renderPage = (menuRoutes: MenuRoutes[]) => {
         PageServer: true,
         PageGameInformation: true,
         PageRules: true,
+        SponsorsSection: true,
       },
     },
   })
@@ -92,6 +94,7 @@ describe('home page', () => {
       'playing',
       'faq',
       'server',
+      'sponsors',
     ])
   })
 
@@ -121,6 +124,7 @@ describe('home page', () => {
       'weekend',
       'nowNext',
       'playing',
+      'sponsors',
     ])
     const nowNext = screen
       .getByTestId('home-nowNext')
@@ -144,6 +148,7 @@ describe('home page', () => {
       'gameSearch',
       'tournaments',
       'playing',
+      'sponsors',
     ])
     const gameSearch = screen
       .getByTestId('home-gameSearch')
@@ -158,7 +163,12 @@ describe('home page', () => {
       menuEntry(2, '/gaming/gameSearch', false),
     ])
 
-    expect(shownSections()).toEqual(['announcements', 'weekend', 'nowNext'])
+    expect(shownSections()).toEqual([
+      'announcements',
+      'weekend',
+      'nowNext',
+      'sponsors',
+    ])
   })
 
   it('should show the tournaments after what runs now and next, as a link to the tournaments', async () => {
@@ -174,6 +184,7 @@ describe('home page', () => {
       'nowNext',
       'tournaments',
       'playing',
+      'sponsors',
     ])
     expect(
       screen
@@ -188,7 +199,12 @@ describe('home page', () => {
       menuEntry(2, '/gaming/tournaments', false),
     ])
 
-    expect(shownSections()).toEqual(['announcements', 'weekend', 'nowNext'])
+    expect(shownSections()).toEqual([
+      'announcements',
+      'weekend',
+      'nowNext',
+      'sponsors',
+    ])
   })
 
   it('should hide the sections of the pages in an inactive group', async () => {
@@ -199,6 +215,7 @@ describe('home page', () => {
       'weekend',
       'playing',
       'server',
+      'sponsors',
     ])
   })
 
@@ -206,7 +223,7 @@ describe('home page', () => {
   it('should show the five newest announcements and the weekend and no other section without an active page', async () => {
     await renderPage([])
 
-    expect(shownSections()).toEqual(['announcements', 'weekend'])
+    expect(shownSections()).toEqual(['announcements', 'weekend', 'sponsors'])
     expect(
       screen
         .getByTestId('home-announcements')

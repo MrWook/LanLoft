@@ -141,6 +141,29 @@
       "noRecipientsLeft": "No recipients left",
       "limited": "Only the newest {count} announcements are shown."
     },
+    "sponsorsAdmin": {
+      "header": "Sponsors",
+      "table": {
+        "name": "Name",
+        "link": "Link",
+        "actions": "Actions"
+      },
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "dialog": {
+        "header": "Add sponsor",
+        "editHeader": "Edit sponsor",
+        "name": "Name",
+        "link": "Link",
+        "linkHint": "Optional. The link must start with http:// or https://.",
+        "linkInvalid": "Enter a link that starts with http:// or https://.",
+        "logo": "Logo (PNG, JPEG or WebP)",
+        "removeLogo": "Remove the logo"
+      }
+    },
+    "sponsors": {
+      "header": "Sponsors"
+    },
     "games": {
       "header": "Game guides",
       "dialog": {
@@ -687,7 +710,8 @@
         "livestream": "Livestream",
         "duty": "Duty rota",
         "poll": "Poll",
-        "seating": "Seating plan"
+        "seating": "Seating plan",
+        "sponsors": "Sponsors"
       },
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
@@ -1469,7 +1493,8 @@
       "poll": "Poll",
       "pollResult": "Poll result",
       "pollWinner": "Winner",
-      "seating": "Seating plan"
+      "seating": "Seating plan",
+      "sponsors": "Sponsors"
     },
     "board": {
       "header": "Notice board",

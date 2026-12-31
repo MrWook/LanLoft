@@ -13,6 +13,7 @@ export const SCREEN_PANELS = [
   'duty',
   'poll',
   'seating',
+  'sponsors',
 ] as const
 
 export type ScreenPanel = (typeof SCREEN_PANELS)[number]

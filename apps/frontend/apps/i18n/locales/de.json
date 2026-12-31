@@ -141,6 +141,29 @@
       "noRecipientsLeft": "Keine Empfänger mehr",
       "limited": "Es werden nur die neuesten {count} Ankündigungen angezeigt."
     },
+    "sponsorsAdmin": {
+      "header": "Sponsoren",
+      "table": {
+        "name": "Name",
+        "link": "Link",
+        "actions": "Aktionen"
+      },
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "dialog": {
+        "header": "Sponsor hinzufügen",
+        "editHeader": "Sponsor bearbeiten",
+        "name": "Name",
+        "link": "Link",
+        "linkHint": "Optional. Der Link muss mit http:// oder https:// beginnen.",
+        "linkInvalid": "Gib einen Link ein, der mit http:// oder https:// beginnt.",
+        "logo": "Logo (PNG, JPEG oder WebP)",
+        "removeLogo": "Logo entfernen"
+      }
+    },
+    "sponsors": {
+      "header": "Sponsoren"
+    },
     "games": {
       "header": "Spielanleitungen",
       "dialog": {
@@ -634,7 +657,8 @@
         "livestream": "Livestream",
         "duty": "Dienstplan",
         "poll": "Abstimmung",
-        "seating": "Sitzplan"
+        "seating": "Sitzplan",
+        "sponsors": "Sponsoren"
       },
       "menuSelection": "Menüauswahl",
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
@@ -1469,7 +1493,8 @@
       "poll": "Abstimmung",
       "pollResult": "Ergebnis der Abstimmung",
       "pollWinner": "Gewinner",
-      "seating": "Sitzplan"
+      "seating": "Sitzplan",
+      "sponsors": "Sponsoren"
     },
     "board": {
       "header": "Schwarzes Brett",

@@ -36,6 +36,11 @@
           v-else-if="current === 'seating' && seatingPlan"
           :plan="seatingPlan"
         />
+        <ScreenSponsors
+          v-else-if="current === 'sponsors'"
+          :sponsors="sponsors"
+          :screen-interval="settings.config.screenInterval"
+        />
         <ScreenLivestream
           v-else-if="current === 'livestream'"
           :url="settings.config.livestreamUrl"
@@ -62,11 +67,13 @@ import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
 import ScreenPlaying from '~/components/pages/screen/ScreenPlaying.vue'
 import ScreenPoll from '~/components/pages/screen/ScreenPoll.vue'
 import ScreenSeating from '~/components/pages/screen/ScreenSeating.vue'
+import ScreenSponsors from '~/components/pages/screen/ScreenSponsors.vue'
 import ScreenTournaments from '~/components/pages/screen/ScreenTournaments.vue'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useDuty from '~/composables/pages/general/useDuty'
 import usePolls from '~/composables/pages/general/usePolls'
 import useSeating from '~/composables/pages/general/useSeating'
+import useSponsors from '~/composables/pages/general/useSponsors'
 import {
   useScreenRotation,
   type ScreenPanel,
@@ -91,7 +98,7 @@ useHead({
   ),
 })
 
-// all seven requests start before the first is awaited, so they run side by side
+// all eight requests start before the first is awaited, so they run side by side
 const timetableLoading = useAsyncData('screen-timetable', () =>
   useTimetable().apiList(),
 )
@@ -111,6 +118,8 @@ const pollsLoading = useAsyncData('screen-poll', () => usePolls().apiList())
 const seatingLoading = useAsyncData('screen-seating', () =>
   useSeating().apiList(),
 )
+// follows its own topic, the composable is the one place that knows how
+const sponsorsLoading = useSponsors()
 const timetable = await timetableLoading
 const announcements = await announcementsLoading
 const tournaments = await tournamentsLoading
@@ -118,6 +127,7 @@ const playingGames = await playingLoading
 const dutyNow = await dutyLoading
 const pollList = await pollsLoading
 const seatingList = await seatingLoading
+const { sponsors } = await sponsorsLoading
 
 const entries = useLastLoaded(timetable.data, [])
 const announcementList = useLastLoaded(announcements.data, null)
@@ -270,6 +280,8 @@ const isEmpty = (panel: ScreenPanel) => {
       return shownPoll.value === null
     case 'seating':
       return !seatingPlan.value
+    case 'sponsors':
+      return sponsors.value.length === 0
     case 'livestream':
       return !settings.value.config.livestreamUrl || isLivestreamOffline.value
   }

@@ -20,6 +20,7 @@ import {
   mdiFrequentlyAskedQuestions,
   mdiGamepad,
   mdiGavel,
+  mdiHandshake,
   mdiHistory,
   mdiInformation,
   mdiPartyPopper,
@@ -192,6 +193,13 @@ export default () => {
           props: { to: '/admin/announcements', prependIcon: mdiBullhorn },
           needPermission: true,
           permissionRouteName: 'announcementsAdminList',
+        },
+        {
+          id: 43,
+          key: 'sponsorsAdmin',
+          props: { to: '/admin/sponsors', prependIcon: mdiHandshake },
+          needPermission: true,
+          permissionRouteName: 'sponsorsAdminList',
         },
         {
           id: 23,
