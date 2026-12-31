@@ -13,6 +13,7 @@ import SponsorsRepository from '../../../db/repository/Sponsors'
 import FilesRepository from '../../../db/repository/Files'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import setLogoRoute from './setLogo.route'
@@ -37,6 +38,7 @@ describe('PUT /admin/sponsors/:id/logo', () => {
 
   beforeAll(async () => {
     app = await setupFastify()
+    app.decorate('config', createTestConfig())
     await registerMultipart(app)
     app.decorate('createFile', createFile)
     app.decorate('removeFile', removeFile)
@@ -55,6 +57,19 @@ describe('PUT /admin/sponsors/:id/logo', () => {
 
   const putLogo = async (payload: FormData = logoForm()) =>
     await app.inject({ method: 'PUT', url: '/admin/sponsors/3/logo', payload })
+
+  it('should refuse an upload that does not fit before storing it', async () => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/admin/sponsors/3/logo',
+      payload: logoForm(),
+      headers: { 'content-length': '1000000000000000' },
+    })
+
+    expect(response.statusCode).toBe(507)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.storageFull)
+    expect(createFile).not.toHaveBeenCalled()
+  })
 
   it('should need the edit permission and publish the sponsors topic', async () => {
     expect(await routeConfigsOf(setLogoRoute)).toEqual([

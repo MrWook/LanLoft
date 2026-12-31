@@ -16,6 +16,9 @@ import GameSearchCloser from './helper/GameSearchCloser'
 import LanServerSync from './helper/LanServerSync'
 import PartiesRepository from './db/repository/Parties'
 import AuditLogPruner from './helper/AuditLogPruner'
+import StorageWatcher from './helper/StorageWatcher'
+import { readDiskSpace } from './services/storage/storageUsage'
+import { formatBytes } from './services/storage/formatBytes'
 import AuditLogRepository from './db/repository/AuditLog'
 import AnnouncementScheduler from './helper/AnnouncementScheduler'
 import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
@@ -25,7 +28,10 @@ import HelpDeskReminder from './helper/HelpDeskReminder'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
 import UsersRepository from './db/repository/Users'
-import { ORGA_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import {
+  ADMIN_PERMISSION_GROUP_NAME,
+  ORGA_PERMISSION_GROUP_NAME,
+} from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
 import SettingsRepository, { DEFAULT_TIME_ZONE } from './db/repository/Settings'
 import PartySimulation from './services/simulation/PartySimulation'
@@ -48,6 +54,8 @@ interface CreateServerOptions {
   sendScheduledAnnouncements?: boolean
   // Only the running app prunes the audit log, the tests keep the rows they wrote
   pruneAuditLog?: boolean
+  // Only the running app watches the free space and warns the admins, the tests don't notify anybody on their own
+  watchStorage?: boolean
   // Only the running app copies the lan-server's players, and only with APP_LAN_SERVER_DB_PATH set; the tests keep
   // the sessions they stored
   syncLanServer?: boolean
@@ -60,6 +68,7 @@ const createServer = async ({
   remindHelpDesk = false,
   sendScheduledAnnouncements = false,
   pruneAuditLog = false,
+  watchStorage = false,
   syncLanServer = false,
 }: CreateServerOptions = {}) => {
   const formatters = {
@@ -235,6 +244,36 @@ const createServer = async ({
     // running prune still needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await auditLogPruner.stop()
+    })
+  }
+
+  if (watchStorage) {
+    const storageWatcher = new StorageWatcher({
+      readDisk: () =>
+        readDiskSpace(fastify.config.APP_STATIC.uploadPaths.uploadPath),
+      notifyLow: async ({ free, total }) => {
+        const recipients = await new UsersRepository(
+          fastify.db,
+        ).findActiveIdsByGroupNames([ADMIN_PERMISSION_GROUP_NAME])
+        return await fastify.notifier.notify(
+          recipients,
+          NotificationKey.STORAGE_LOW,
+          { free: formatBytes(free), total: formatBytes(total) },
+        )
+      },
+      onError: (error) => {
+        fastify.log.error({ err: error }, 'Checking the free storage failed')
+      },
+    })
+    fastify.addHook('onListen', async () => {
+      // the first check only takes the state, so a restart while low warns nobody again; not awaited as nothing waits
+      void storageWatcher.checkNow()
+      storageWatcher.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a
+    // running check still needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await storageWatcher.stop()
     })
   }
 

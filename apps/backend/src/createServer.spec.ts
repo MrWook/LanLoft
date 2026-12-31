@@ -14,6 +14,7 @@ import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameServersRepository from './db/repository/GameServers'
 import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
+import StorageWatcher from './helper/StorageWatcher'
 import TimetableReminder from './helper/TimetableReminder'
 import HelpDeskReminder from './helper/HelpDeskReminder'
 import AnnouncementScheduler from './helper/AnnouncementScheduler'
@@ -1077,6 +1078,38 @@ describe('pruning the audit log', () => {
     await app.close()
 
     expect(pruner.stop).toHaveBeenCalledOnce()
+  })
+})
+
+describe('watching the free storage', () => {
+  it('checks the storage once listening, and not unless asked to', async () => {
+    const checkNow = vi
+      .spyOn(StorageWatcher.prototype, 'checkNow')
+      .mockResolvedValue(undefined)
+    const start = vi
+      .spyOn(StorageWatcher.prototype, 'start')
+      .mockReturnValue(undefined)
+    const stop = vi
+      .spyOn(StorageWatcher.prototype, 'stop')
+      .mockResolvedValue(undefined)
+    const idle = await createServer()
+    await idle.listen({ port: 0 })
+    await idle.close()
+    expect(checkNow).not.toHaveBeenCalled()
+    expect(start).not.toHaveBeenCalled()
+
+    const app = await createServer({ watchStorage: true })
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(start).toHaveBeenCalledOnce()
+    })
+    expect(checkNow).toHaveBeenCalledOnce()
+    expect(stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(stop).toHaveBeenCalledOnce()
   })
 })
 

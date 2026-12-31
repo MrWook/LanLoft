@@ -21,6 +21,7 @@ import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import { NotificationKey } from '../../../services/notifications/messages'
 import findHelpDeskRecipients from './helper/findHelpDeskRecipients'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
+import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -40,6 +41,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '',
     {
       schema,
+      onRequest: checkUploadSpace,
       config: {
         isPermissionNeeded: true,
         name: 'helpDeskCreate',

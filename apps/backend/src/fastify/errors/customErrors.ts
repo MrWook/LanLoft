@@ -135,6 +135,7 @@ export enum ErrorCodes {
   backupTooNew = 'backupTooNew',
   restoreRunning = 'restoreRunning',
   restoreIncomplete = 'restoreIncomplete',
+  storageFull = 'storageFull',
   foodRunNotOpen = 'foodRunNotOpen',
   foodRunStatusInvalid = 'foodRunStatusInvalid',
   foodRunMenuItemInUse = 'foodRunMenuItemInUse',
@@ -617,6 +618,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message:
       'The restore stopped halfway, restore the same backup again once the server is back',
     httpCode: 500,
+  },
+  // 507 Insufficient Storage: the upload or backup would leave less than the reserve free on the disk
+  [ErrorCodes.storageFull]: {
+    message: 'There is not enough free storage space for this',
+    httpCode: 507,
   },
   // A conflict with the run's state, which a reload of the page shows
   [ErrorCodes.foodRunNotOpen]: {

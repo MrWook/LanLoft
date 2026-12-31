@@ -9,7 +9,9 @@ import {
   vi,
 } from 'vitest'
 import type { MultipartFile } from '@fastify/multipart'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
 import setupFastify from '../../../tests/setup/setupFastify'
+import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerMultipart from '../../../tests/setup/registerMultipart'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 import createMarkupFileRoute from './createFile.route'
@@ -22,6 +24,7 @@ describe('POST /markup/file', () => {
 
   beforeAll(async () => {
     app = await setupFastify()
+    app.decorate('config', createTestConfig())
     await registerMultipart(app)
     app.decorate('createFile', createFile)
     app.register(createMarkupFileRoute)
@@ -38,6 +41,25 @@ describe('POST /markup/file', () => {
 
   const postFile = async (payload: FormData) =>
     await app.inject({ method: 'POST', url: '/file', payload })
+
+  it('should refuse an upload that does not fit before storing it', async () => {
+    const form = new FormData()
+    form.append(
+      'file',
+      new Blob(['image-bytes'], { type: 'image/png' }),
+      'banner.png',
+    )
+    const response = await app.inject({
+      method: 'POST',
+      url: '/file',
+      payload: form,
+      headers: { 'content-length': '1000000000000000' },
+    })
+
+    expect(response.statusCode).toBe(507)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.storageFull)
+    expect(createFile).not.toHaveBeenCalled()
+  })
 
   it('stores the uploaded file and returns its name and id', async () => {
     createFile.mockResolvedValue({ id: 7, filename: 'banner.png' })

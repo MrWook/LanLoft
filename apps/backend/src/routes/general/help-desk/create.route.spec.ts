@@ -136,6 +136,20 @@ describe('POST /general/help-desk', () => {
     notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
   })
 
+  it('should refuse an upload that does not fit before storing it', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/help-desk',
+      payload: form({ image: png }),
+      headers: { 'content-length': '1000000000000000' },
+    })
+
+    expect(response.statusCode).toBe(507)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.storageFull)
+    expect(createMock).not.toHaveBeenCalled()
+    expect(storedFiles()).toEqual([])
+  })
+
   it('should need helpDeskCreate, publish HELP_DESK and limit to 5 in 15 minutes', async () => {
     expect(await routeConfigsOf(createRoute)).toEqual([
       {

@@ -15,6 +15,7 @@ import FilesRepository from '../../../../db/repository/Files'
 import { ErrorCodes } from '../../../../fastify/errors/customErrors'
 import OrderError from '../../../../services/orders/OrderError'
 import setupFastify from '../../../../../tests/setup/setupFastify'
+import createTestConfig from '../../../../../tests/setup/createTestConfig'
 import registerMultipart from '../../../../../tests/setup/registerMultipart'
 import { routeConfigsOf } from '../../../../../tests/tournament/routeHarness'
 import { readAudit } from '../../../../services/auditLog/auditContext'
@@ -45,6 +46,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
 
   beforeAll(async () => {
     app = await setupFastify()
+    app.decorate('config', createTestConfig())
     app.addHook('onResponse', async (request) => {
       audits.push(readAudit(request))
     })
@@ -69,6 +71,19 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     url = '/admin/orders/catalog/items/5/image',
     payload: FormData = imageForm(),
   ) => await app.inject({ method: 'PUT', url, payload })
+
+  it('should refuse an upload that does not fit before storing it', async () => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/admin/orders/catalog/items/5/image',
+      payload: imageForm(),
+      headers: { 'content-length': '1000000000000000' },
+    })
+
+    expect(response.statusCode).toBe(507)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.storageFull)
+    expect(createFile).not.toHaveBeenCalled()
+  })
 
   it('should need a permission and publish the orders topic', async () => {
     expect(await routeConfigsOf(setImageRoute)).toEqual([

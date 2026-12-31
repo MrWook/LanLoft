@@ -11,7 +11,9 @@ import {
 } from 'vitest'
 import DownloadsRepository from '../../../db/repository/Downloads'
 import FilesRepository from '../../../db/repository/Files'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import createDownloadsRoute from './create.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
@@ -88,6 +90,7 @@ describe('POST /general/downloads', () => {
 
   beforeAll(async () => {
     app = await setupFastify()
+    app.decorate('config', createTestConfig())
     await registerMultipart(app)
     app.decorate('createFile', createFile)
     app.decorate('removeFile', removeFile)
@@ -120,6 +123,19 @@ describe('POST /general/downloads', () => {
         filePath: '/images/cover.png',
       })
   }
+
+  it('should refuse an upload that does not fit before storing it', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm(),
+      headers: { 'content-length': '1000000000000000' },
+    })
+
+    expect(response.statusCode).toBe(507)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.storageFull)
+    expect(createFile).not.toHaveBeenCalled()
+  })
 
   it('should store file and image and create the downloads entry', async () => {
     mockStoredFiles()

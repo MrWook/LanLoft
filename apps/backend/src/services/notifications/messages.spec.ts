@@ -66,6 +66,8 @@ describe('notificationText', () => {
         conversation: 'Lobby',
         answer: 'Restart it',
         creator: 'Neo',
+        free: '2.0 GiB',
+        total: '100.0 GiB',
       }
 
       for (const key of Object.values(NotificationKey)) {
@@ -76,6 +78,24 @@ describe('notificationText', () => {
       }
     },
   )
+
+  it.each([
+    ['de', 'Der Speicherplatz wird knapp: noch 2.0 GiB von 100.0 GiB frei.'],
+    ['en', 'Storage is running low: 2.0 GiB of 100.0 GiB left.'],
+  ])('fills the storage text in %s', (language, expected) => {
+    expect(
+      notificationText(language, NotificationKey.STORAGE_LOW, {
+        free: '2.0 GiB',
+        total: '100.0 GiB',
+      }),
+    ).toBe(expected)
+  })
+
+  it('links the storage warning to the maintenance tab', () => {
+    expect(notificationPath(NotificationKey.STORAGE_LOW, {})).toBe(
+      '/admin/settings?tab=maintenance',
+    )
+  })
 
   it('writes a different german and english text for every key', () => {
     // the text of a new chat message has no word to translate, only the pattern of its params

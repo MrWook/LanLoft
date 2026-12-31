@@ -72,6 +72,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{creator} sucht Mitspieler für {game}.',
     [NotificationKey.FOLLOWED_GAME_TOURNAMENT]:
       '{tournament} ({game}) nimmt Anmeldungen an.',
+    [NotificationKey.STORAGE_LOW]:
+      'Der Speicherplatz wird knapp: noch {free} von {total} frei.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -130,6 +132,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{creator} looks for players for {game}.',
     [NotificationKey.FOLLOWED_GAME_TOURNAMENT]:
       '{tournament} ({game}) takes sign-ups.',
+    [NotificationKey.STORAGE_LOW]:
+      'Storage is running low: {free} of {total} left.',
   },
 }
 

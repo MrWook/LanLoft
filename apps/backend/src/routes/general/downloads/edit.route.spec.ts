@@ -11,7 +11,9 @@ import {
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
 import FilesRepository from '../../../db/repository/Files'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import editDownloadsRoute from './edit.route'
@@ -101,6 +103,7 @@ describe('PUT /general/downloads/:id', () => {
 
   beforeAll(async () => {
     app = await setupFastify()
+    app.decorate('config', createTestConfig())
     await registerMultipart(app)
     app.decorate('createFile', createFile)
     app.decorate('removeFile', removeFile)
@@ -125,6 +128,19 @@ describe('PUT /general/downloads/:id', () => {
 
   const put = async (payload: FormData = editForm()) =>
     await app.inject({ method: 'PUT', url: '/general/downloads/3', payload })
+
+  it('should refuse an upload that does not fit before storing it', async () => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/general/downloads/3',
+      payload: editForm({ withFile: true }),
+      headers: { 'content-length': '1000000000000000' },
+    })
+
+    expect(response.statusCode).toBe(507)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.storageFull)
+    expect(createFile).not.toHaveBeenCalled()
+  })
 
   it('should need the edit permission and publish the downloads topic', async () => {
     expect(await routeConfigsOf(editDownloadsRoute)).toEqual([

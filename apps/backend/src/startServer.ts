@@ -14,6 +14,7 @@ const startServer = async () => {
       remindHelpDesk: true,
       sendScheduledAnnouncements: true,
       pruneAuditLog: true,
+      watchStorage: true,
       syncLanServer: true,
     })
   } catch (err) {

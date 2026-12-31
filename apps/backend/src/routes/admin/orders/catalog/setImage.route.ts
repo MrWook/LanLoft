@@ -13,6 +13,7 @@ import { auditRequest } from '../../../../services/auditLog/auditContext'
 import rethrowOrderError from '../../../../services/orders/rethrowOrderError'
 import isCatalogImage from './helper/isCatalogImage'
 import removeCatalogImage from './helper/removeCatalogImage'
+import checkUploadSpace from '../../../../fastify/hooks/checkUploadSpace'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -31,6 +32,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/:kind/:id/image',
     {
       schema,
+      onRequest: checkUploadSpace,
       config: {
         isPermissionNeeded: true,
         name: 'ordersCatalogEdit',

@@ -10,6 +10,7 @@ import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
+import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
 
 const NAME_INDEX = 'downloads_name_unique'
 
@@ -30,6 +31,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '',
     {
       schema,
+      onRequest: checkUploadSpace,
       config: {
         isPermissionNeeded: true,
         name: 'downloadsCreate',

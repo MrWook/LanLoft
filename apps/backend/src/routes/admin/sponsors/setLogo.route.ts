@@ -11,6 +11,7 @@ import SponsorsRepository, {
 } from '../../../db/repository/Sponsors'
 import isCatalogImage from '../orders/catalog/helper/isCatalogImage'
 import removeSponsorLogo from './helper/removeSponsorLogo'
+import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -29,6 +30,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/:id/logo',
     {
       schema,
+      onRequest: checkUploadSpace,
       config: {
         isPermissionNeeded: true,
         name: 'sponsorsEdit',

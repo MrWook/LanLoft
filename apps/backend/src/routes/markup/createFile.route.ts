@@ -5,6 +5,7 @@ import {
   createMarkupFilePayloadSchema,
 } from '@repo/shared/src/api/markup/createMarkupFile.schema'
 import isCatalogImage from '../admin/orders/catalog/helper/isCatalogImage'
+import checkUploadSpace from '../../fastify/hooks/checkUploadSpace'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -22,7 +23,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   // No liveUpdateTopics: the image shows only once the editor saves the markup, and that save publishes MARKUP
   fastify.post(
     '/file',
-    { schema, config: { isPermissionNeeded: true, name: 'markupCreateFile' } },
+    {
+      schema,
+      onRequest: checkUploadSpace,
+      config: { isPermissionNeeded: true, name: 'markupCreateFile' },
+    },
     async (request) => {
       const file = request.body.file as MultipartFile
       // Shown as an image from the public folder, so a zip or an svg is refused before it is stored

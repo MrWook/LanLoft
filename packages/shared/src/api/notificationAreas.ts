@@ -15,6 +15,7 @@ export enum NotificationArea {
   ANNOUNCEMENTS = 'announcements',
   CHAT = 'chat',
   GAME_FOLLOWS = 'gameFollows',
+  STORAGE = 'storage',
 }
 
 // The Record makes a new notification key without an area a type error, so a user can always mute it by its area.
@@ -53,6 +54,7 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.CHAT_MENTION]: NotificationArea.CHAT,
   [NotificationKey.FOLLOWED_GAME_SEARCH]: NotificationArea.GAME_FOLLOWS,
   [NotificationKey.FOLLOWED_GAME_TOURNAMENT]: NotificationArea.GAME_FOLLOWS,
+  [NotificationKey.STORAGE_LOW]: NotificationArea.STORAGE,
 }
 
 // A time of day as HH:mm on a 24 hour clock.

@@ -6,6 +6,11 @@ import { backupPayloadSchema } from '@repo/shared/src/api/admin/settings/backup.
 import { createBackup } from '../../../services/backup/createBackup'
 import { toDatabaseConnection } from '../../../services/backup/databaseClient'
 import { backupFileName } from '../../../services/backup/manifest'
+import {
+  assertBackupFits,
+  StorageFullError,
+} from '../../../services/storage/assertBackupFits'
+import { createDatabaseQuery } from '../../../services/storage/storageUsage'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -14,6 +19,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: backupPayloadSchema,
       404: { $ref: 'HttpError' },
+      507: { $ref: 'HttpError' },
     },
   }
   fastify.get(
@@ -28,6 +34,23 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
+      // The archive is written to the temporary folder, so that is the disk that has to hold it, checked before
+      // anything is written
+      try {
+        await assertBackupFits({
+          uploadDir: fastify.config.APP_STATIC.uploadPaths.uploadPath,
+          archiveDir: os.tmpdir(),
+          query: createDatabaseQuery(fastify.db),
+        })
+      } catch (error) {
+        if (error instanceof StorageFullError) {
+          throw fastify.customErrors.storageFull({
+            origin: 'settingsBackup',
+            data: { needed: error.needed, free: error.free },
+          })
+        }
+        throw error
+      }
       // The async calls keep the event loop free, which the recursive removal of a large archive would block the longest
       const backupDirectory = await fs.promises.mkdtemp(
         path.join(os.tmpdir(), 'lanloft-backup-download-'),
