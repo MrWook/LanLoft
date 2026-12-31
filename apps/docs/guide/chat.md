@@ -40,8 +40,11 @@ of the party, and cut to the length a chat group's name may have.
   change (someone joins or leaves, the team is renamed …).
 - A removed team, a finished tournament and a closed search keep their chat group as it is. It goes with the
   [archive](./after-the-party), like every chat group.
-- While the chat is switched off, nothing is created or changed; the members join on the next change of their team or
-  search after it is on again.
+- While the chat or this setting is switched off, no chat group is created and nobody is added; the members join on the
+  next change of their team or search after it is on again. Someone who leaves the team or the search or is removed
+  from it is still taken out of its chat group.
+- Renaming the tournament, merging games or changing the nickname of who searched doesn't rename the chat group of the
+  teams or searches concerned; it follows at their next change.
 
 ## Blocking
 
