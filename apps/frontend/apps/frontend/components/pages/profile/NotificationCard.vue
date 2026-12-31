@@ -25,12 +25,15 @@
         {{ $t('pages.profile.notifications.insecure') }}
       </p>
       <p v-else>{{ $t('pages.profile.notifications.unsupported') }}</p>
+      <!-- also without push: the chime of the open tab follows the preferences -->
+      <NotificationPreferences />
     </template>
   </LayoutWidget>
 </template>
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
+import NotificationPreferences from '~/components/pages/profile/NotificationPreferences.vue'
 import useNotificationOptIn from '~/composables/utils/useNotificationOptIn'
 
 const $i18n = useI18n()

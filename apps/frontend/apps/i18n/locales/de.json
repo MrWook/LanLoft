@@ -691,7 +691,11 @@
           "poll": "Umfragen",
           "announcement": "Ansagen"
         }
-      }
+      },
+      "quietHoursStart": "Standard-Nacht von",
+      "quietHoursEnd": "Standard-Nacht bis",
+      "quietHoursHint": "Nutzer bekommen in dieser Nacht Benachrichtigungen ohne Ton, außer sie wählen eigene Zeiten. Beide Felder leer lassen für keine Standard-Nacht.",
+      "quietHoursInvalid": "Gib eine Uhrzeit als HH:mm ein oder lass das Feld leer."
     },
     "users": {
       "pendingCount": "{count} wartet auf Freigabe | {count} warten auf Freigabe",
@@ -1399,7 +1403,29 @@
         "push": "Du bekommst Hinweise zu deinen Bestellungen, Spielen, Plätzen und Ansagen auch bei geschlossenem Browser.",
         "unsupported": "Dein Browser unterstützt keine Benachrichtigungen.",
         "insecure": "Benachrichtigungen funktionieren nur, wenn die Seite über HTTPS geöffnet wird. Frag die Orga nach der gesicherten Adresse.",
-        "blocked": "Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Seiteneinstellungen des Browsers."
+        "blocked": "Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Seiteneinstellungen des Browsers.",
+        "areasTitle": "Worüber ich benachrichtigt werden will",
+        "areasHint": "Ausgeschaltete Bereiche bleiben still: keine Benachrichtigung, kein Push und kein Ton.",
+        "quietTitle": "Ruhezeit",
+        "quietHint": "In der Nacht kommen Benachrichtigungen ohne Ton und Vibration an.",
+        "quietDefault": "Nacht der Orga",
+        "quietDefaultNone": "keine festgelegt",
+        "quietCustom": "Meine eigenen Zeiten",
+        "quietStart": "Von",
+        "quietEnd": "Bis",
+        "quietOff": "Keine Nacht",
+        "areas": {
+          "orders": "Bestellungen",
+          "tournaments": "Turniere",
+          "gameSearch": "Spielersuche",
+          "seating": "Sitzplätze",
+          "board": "Verleihbrett",
+          "gameServers": "Spieleserver",
+          "timetable": "Zeitplan",
+          "helpDesk": "Hilfe-Schalter",
+          "foodRuns": "Essenstouren",
+          "account": "Konto"
+        }
       },
       "fields": {
         "title": "Profil und Spielernamen",

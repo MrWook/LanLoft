@@ -744,7 +744,11 @@
           "poll": "Polls",
           "announcement": "Announcements"
         }
-      }
+      },
+      "quietHoursStart": "Default night from",
+      "quietHoursEnd": "Default night until",
+      "quietHoursHint": "Users get notifications without sound in this night unless they choose their own hours. Leave both empty for no default night.",
+      "quietHoursInvalid": "Enter a time as HH:mm or leave it empty."
     },
     "users": {
       "pendingCount": "{count} waiting for approval",
@@ -1399,7 +1403,29 @@
         "push": "You also get notifications about your orders, matches, seats and announcements while the browser is closed.",
         "unsupported": "Your browser does not support notifications.",
         "insecure": "Notifications need the site to be opened over HTTPS. Ask the organizers for the secure address.",
-        "blocked": "The browser blocks notifications for this site. Allow them in the site settings of the browser."
+        "blocked": "The browser blocks notifications for this site. Allow them in the site settings of the browser.",
+        "areasTitle": "What to notify me about",
+        "areasHint": "Switched-off areas stay silent: no notification, no push and no chime.",
+        "quietTitle": "Quiet hours",
+        "quietHint": "In the night, notifications arrive without sound or vibration.",
+        "quietDefault": "Orga's night",
+        "quietDefaultNone": "none set",
+        "quietCustom": "My own hours",
+        "quietStart": "From",
+        "quietEnd": "Until",
+        "quietOff": "No night",
+        "areas": {
+          "orders": "Orders",
+          "tournaments": "Tournaments",
+          "gameSearch": "Game search",
+          "seating": "Seating",
+          "board": "Lending board",
+          "gameServers": "Game servers",
+          "timetable": "Timetable",
+          "helpDesk": "Help desk",
+          "foodRuns": "Food runs",
+          "account": "Account"
+        }
       },
       "fields": {
         "title": "Profile and gaming names",

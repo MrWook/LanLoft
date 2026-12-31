@@ -36,6 +36,8 @@ const renderPage = async (
     selfRegistrationApproval: true,
     screenPanels: ['nowNext', 'playing'],
     screenInterval: 20,
+    quietHoursStart: '01:00',
+    quietHoursEnd: '09:00',
     ...config,
   }
   settings.value.menu = menu
@@ -134,6 +136,8 @@ describe('settings page', () => {
           selfRegistrationApproval: 'true',
           screenPanels: 'nowNext,playing',
           screenInterval: '20',
+          quietHoursStart: '01:00',
+          quietHoursEnd: '09:00',
         },
         menu: [],
       },
@@ -171,6 +175,8 @@ describe('settings page', () => {
       selfRegistrationApproval: 'true',
       screenPanels: 'nowNext,playing',
       screenInterval: '20',
+      quietHoursStart: '01:00',
+      quietHoursEnd: '09:00',
     })
     // the app keeps the stored settings until the backend took the new ones
     expect(settings.value.config.name).toBe('LanLoft')
@@ -230,6 +236,36 @@ describe('settings page', () => {
     } finally {
       vi.unstubAllEnvs()
     }
+  })
+
+  it('should save the default night', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.quietHoursStart'),
+      '02:30',
+    )
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.quietHoursEnd'),
+      '08:00',
+    )
+    await save()
+
+    expect(sentBody().settings).toMatchObject({
+      quietHoursStart: '02:30',
+      quietHoursEnd: '08:00',
+    })
+  })
+
+  it('should save no default night with both fields empty', async () => {
+    await renderPage(undefined, { quietHoursStart: '', quietHoursEnd: '' })
+
+    await save()
+
+    expect(sentBody().settings).toMatchObject({
+      quietHoursStart: '',
+      quietHoursEnd: '',
+    })
   })
 
   it('should keep the approval switch disabled while signing up is off', async () => {

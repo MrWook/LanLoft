@@ -116,6 +116,26 @@
               persistent-hint
             />
           </VCol>
+          <VCol cols="12" md="6">
+            <VTextField
+              v-model="form.quietHoursStart"
+              name="quietHoursStart"
+              :label="$t('pages.settings.quietHoursStart')"
+              :hint="$t('pages.settings.quietHoursHint')"
+              :rules="[quietHoursRule]"
+              type="time"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12" md="6">
+            <VTextField
+              v-model="form.quietHoursEnd"
+              name="quietHoursEnd"
+              :label="$t('pages.settings.quietHoursEnd')"
+              :rules="[quietHoursRule]"
+              type="time"
+            />
+          </VCol>
           <VCol cols="12">
             <!-- a plain link: the page is public and uses its own layout, so a full page load is right -->
             <VBtn
@@ -204,6 +224,7 @@ import useApiCall from '~/composables/utils/useApiCall'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
+import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 
 const { ruleRequire } = useFormRules()
@@ -247,6 +268,12 @@ const screenPanelsRule = (value: unknown[]) =>
 const screenIntervalRule = (value: unknown) =>
   (Number.isInteger(value) && Number(value) >= 5 && Number(value) <= 300) ||
   $i18n.t('pages.settings.screenIntervalRange')
+
+// Empty means no default night, else a time of day, as the backend checks it.
+const quietHoursRule = (value: string) =>
+  value === '' ||
+  new RegExp(QUIET_TIME_PATTERN).test(value) ||
+  $i18n.t('pages.settings.quietHoursInvalid')
 
 // A party day is a calendar day the database holds as midnight UTC, so it is read in UTC: in the device's zone a
 // visitor west of Greenwich would see the day before. The form edits a copy, so a value typed and left unsaved, or a
@@ -326,6 +353,8 @@ const save = async () => {
         selfRegistrationApproval: String(form.value.selfRegistrationApproval),
         screenPanels: form.value.screenPanels.join(','),
         screenInterval: String(form.value.screenInterval),
+        quietHoursStart: form.value.quietHoursStart,
+        quietHoursEnd: form.value.quietHoursEnd,
       },
       menu: activeEntriesWithChildren(
         selectedMenuEntries.value,

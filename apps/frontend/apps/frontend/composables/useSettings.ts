@@ -25,6 +25,9 @@ export interface Config {
   screenPanels: ScreenPanel[]
   // the seconds a panel of the big screen stays on show
   screenInterval: number
+  // the default night of the push notifications as HH:mm, both empty while there is none
+  quietHoursStart: string
+  quietHoursEnd: string
 }
 
 export interface MenuRoutes {
@@ -60,6 +63,8 @@ interface SettingsResponse {
     selfRegistrationApproval?: string
     screenPanels?: string
     screenInterval?: string
+    quietHoursStart?: string
+    quietHoursEnd?: string
   }
   menu: string[]
 }
@@ -80,6 +85,8 @@ export default () => {
         selfRegistrationApproval: true,
         screenPanels: parseScreenPanels(undefined),
         screenInterval: parseScreenInterval(undefined),
+        quietHoursStart: '',
+        quietHoursEnd: '',
       },
       menu: [],
     }
@@ -150,6 +157,11 @@ export default () => {
       settings.value.config.screenInterval = parseScreenInterval(
         response.settings.screenInterval,
       )
+
+      settings.value.config.quietHoursStart =
+        response.settings.quietHoursStart ?? ''
+      settings.value.config.quietHoursEnd =
+        response.settings.quietHoursEnd ?? ''
 
       settings.value.menu = normalizeMenuEntry(getMenu(), response.menu)
     }

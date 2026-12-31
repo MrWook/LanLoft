@@ -72,6 +72,9 @@ describe('useSettings', () => {
         selfRegistrationApproval: false,
         screenPanels: ['livestream', 'nowNext'],
         screenInterval: 45,
+        // the default night is no public setting, so a visitor's response has none
+        quietHoursStart: '',
+        quietHoursEnd: '',
       })
     })
 

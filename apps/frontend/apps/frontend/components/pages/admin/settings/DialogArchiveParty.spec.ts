@@ -89,6 +89,8 @@ const renderDialog = async () => {
     selfRegistrationApproval: true,
     screenPanels: ['nowNext'],
     screenInterval: 20,
+    quietHoursStart: '',
+    quietHoursEnd: '',
   }
   renderComponent(DialogArchiveParty, { props: { modelValue: true } })
   await screen.findByText('pages.settings.archive.title')

@@ -1,0 +1,173 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
+import {
+  NotificationArea,
+  QuietHoursMode,
+} from '@repo/shared/src/api/notificationAreas'
+import renderComponent from '~~/tests/utils/renderComponent'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import useApiCall from '~/composables/utils/useApiCall'
+import NotificationPreferences from './NotificationPreferences.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const payload = (
+  overrides: Partial<NotificationPreferencesPayload> = {},
+): NotificationPreferencesPayload => ({
+  mutedAreas: [],
+  quietHours: { mode: QuietHoursMode.DEFAULT },
+  defaultQuietHours: { start: '01:00', end: '09:00' },
+  ...overrides,
+})
+
+const render = async (loaded = payload()) => {
+  vi.mocked(useApiCall).mockResolvedValue(loaded)
+  renderComponent(NotificationPreferences)
+  await screen.findAllByRole('checkbox')
+}
+
+const lastPut = () => {
+  const call = vi
+    .mocked(useApiCall)
+    .mock.calls.findLast(([, options]) => options.method === 'put')
+  return call?.[1].body as unknown
+}
+
+describe('NotificationPreferences', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+    grantPermissions('profileNotificationsDetail', 'profileNotificationsEdit')
+  })
+
+  it('should list a switch per area from the stored preferences', async () => {
+    await render(payload({ mutedAreas: [NotificationArea.ORDERS] }))
+
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/profile/notifications',
+      { method: 'get' },
+      expect.any(String),
+    )
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.areas.orders',
+      }),
+    ).not.toBeChecked()
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.areas.tournaments',
+      }),
+    ).toBeChecked()
+  })
+
+  it('should save a muted area with the current night', async () => {
+    await render(payload({ quietHours: { mode: QuietHoursMode.OFF } }))
+
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.areas.tournaments',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(lastPut()).toEqual({
+        mutedAreas: [NotificationArea.TOURNAMENTS],
+        quietHours: { mode: QuietHoursMode.OFF },
+      })
+    })
+  })
+
+  it('should name the hours of the orga on the default option', async () => {
+    await render()
+
+    expect(screen.getByText(/01:00–09:00/)).toBeInTheDocument()
+  })
+
+  it('should say that no hours are set when the party has no default night', async () => {
+    await render(payload({ defaultQuietHours: null }))
+
+    expect(
+      screen.getByText('pages.profile.notifications.quietDefaultNone'),
+    ).toBeInTheDocument()
+  })
+
+  it('should save the own hours once both fields hold a time', async () => {
+    await render()
+
+    await userEvent.click(
+      screen.getByRole('radio', {
+        name: 'pages.profile.notifications.quietCustom',
+      }),
+    )
+    // an incomplete choice is kept, not sent: the backend would refuse it
+    expect(lastPut()).toBeUndefined()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.profile.notifications.quietStart'),
+      '22:30',
+    )
+    expect(lastPut()).toBeUndefined()
+    await fireEvent.update(
+      screen.getByLabelText('pages.profile.notifications.quietEnd'),
+      '07:15',
+    )
+
+    await waitFor(() => {
+      expect(lastPut()).toEqual({
+        mutedAreas: [],
+        quietHours: {
+          mode: QuietHoursMode.CUSTOM,
+          start: '22:30',
+          end: '07:15',
+        },
+      })
+    })
+  })
+
+  it('should save no night at once', async () => {
+    await render()
+
+    await userEvent.click(
+      screen.getByRole('radio', {
+        name: 'pages.profile.notifications.quietOff',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(lastPut()).toEqual({
+        mutedAreas: [],
+        quietHours: { mode: QuietHoursMode.OFF },
+      })
+    })
+  })
+
+  it('should show the stored own hours', async () => {
+    await render(
+      payload({
+        quietHours: {
+          mode: QuietHoursMode.CUSTOM,
+          start: '23:00',
+          end: '06:00',
+        },
+      }),
+    )
+
+    expect(
+      screen.getByLabelText('pages.profile.notifications.quietStart'),
+    ).toHaveValue('23:00')
+    expect(
+      screen.getByLabelText('pages.profile.notifications.quietEnd'),
+    ).toHaveValue('06:00')
+  })
+
+  it('should not load nor show anything without the permission', () => {
+    grantPermissions()
+    renderComponent(NotificationPreferences)
+
+    expect(useApiCall).not.toHaveBeenCalled()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+})
