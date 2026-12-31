@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm'
 import type {
   FilesTable,
   FilesTableNew,
-} from '@repo/db/src/schema/independent/files'
-import filesTable from '@repo/db/src/schema/independent/files'
+} from '@repo/shared/src/db/schema/independent/files'
+import filesTable from '@repo/shared/src/db/schema/independent/files'
 
 class FilesRepository {
   constructor(private db: MySql2Database) {

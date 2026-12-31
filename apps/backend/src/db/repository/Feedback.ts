@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm'
 import type {
   FeedbackTable,
   FeedbackTableNew,
-} from '@repo/db/src/schema/independent/feedback'
-import feedbackTable from '@repo/db/src/schema/independent/feedback'
+} from '@repo/shared/src/db/schema/independent/feedback'
+import feedbackTable from '@repo/shared/src/db/schema/independent/feedback'
 
 class FeedbackRepository {
   constructor(private db: MySql2Database) {

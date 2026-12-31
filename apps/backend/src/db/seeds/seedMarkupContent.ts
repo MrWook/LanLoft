@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import markupContentTable from '@repo/db/src/schema/independent/markupContent'
+import markupContentTable from '@repo/shared/src/db/schema/independent/markupContent'
 
 export default async function seedMarkupContent(db: MySql2Database) {
   await db

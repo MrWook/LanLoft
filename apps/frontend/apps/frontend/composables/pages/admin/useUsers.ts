@@ -1,9 +1,12 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import { type ApiAddResponse } from '~/types'
 import usePermissions from '~/composables/usePermissions'
-import { ListUserEntry, ListUsersPayload } from '@repo/db/src/schema/users'
+import type {
+  ListUserEntry,
+  ListUsersPayload,
+} from '@repo/shared/src/db/schema/users'
 
-export default function useTimetable() {
+export default function useUsers() {
   const apiBasePath = '/admin/users'
 
   const apiList = async () => {

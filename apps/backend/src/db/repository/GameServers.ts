@@ -2,10 +2,10 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
 import gameServersTable, {
   GameServersTableNew,
-} from '@repo/db/src/schema/gameServers'
+} from '@repo/shared/src/db/schema/gameServers'
 import gameServersInfoTable, {
   GameServersInfoTable,
-} from '@repo/db/src/schema/gameServersInfo'
+} from '@repo/shared/src/db/schema/gameServersInfo'
 
 class GameServersRepository {
   constructor(private db: MySql2Database) {

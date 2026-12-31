@@ -49,7 +49,7 @@
 
 <script lang="ts" setup>
 import type { DataTableHeader } from '~/types'
-import type { ListUserEntry } from '@repo/db/src/schema/users'
+import type { ListUserEntry } from '@repo/shared/src/db/schema/users'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useUsers from '~/composables/pages/admin/useUsers'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'

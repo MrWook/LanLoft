@@ -4,7 +4,7 @@ import listsTable, {
   ListsTable,
   ListsTableNew,
   ListTypes,
-} from '@repo/db/src/schema/independent/list'
+} from '@repo/shared/src/db/schema/independent/list'
 
 class ListsRepository {
   constructor(private db: MySql2Database) {

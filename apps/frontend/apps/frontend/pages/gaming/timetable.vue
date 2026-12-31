@@ -46,7 +46,7 @@ import DialogTimetableEvent from '~/components/pages/admin/gaming/timetable/Dial
 import type {
   TimetableEntry,
   TimetablePayload,
-} from '@repo/db/src/schema/independent/timetable'
+} from '@repo/shared/src/db/schema/independent/timetable'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'

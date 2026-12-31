@@ -1,5 +1,7 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import listTable, { ListTypes } from '@repo/db/src/schema/independent/list'
+import listTable, {
+  ListTypes,
+} from '@repo/shared/src/db/schema/independent/list'
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export default async function seedMenu(db: MySql2Database) {

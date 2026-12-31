@@ -1,5 +1,5 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { insertListsSchema } from '@repo/db/src/schema/independent/list'
+import { insertListsSchema } from '@repo/shared/src/db/schema/independent/list'
 import ListsRepository from '../../../db/repository/List'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {

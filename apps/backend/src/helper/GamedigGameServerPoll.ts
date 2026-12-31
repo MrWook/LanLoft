@@ -1,6 +1,6 @@
 import { GameDig, QueryOptions } from 'gamedig'
-import { GameServersTable } from '@repo/db/src/schema/gameServers'
-import { GameServersInfoTable } from '@repo/db/src/schema/gameServersInfo'
+import { GameServersTable } from '@repo/shared/src/db/schema/gameServers'
+import { GameServersInfoTable } from '@repo/shared/src/db/schema/gameServersInfo'
 import GameServersRepository from '../db/repository/GameServers'
 
 export default class GamedigGameServerPoll {

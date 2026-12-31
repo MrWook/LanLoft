@@ -1,6 +1,8 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
-import menuTable, { MenuTable } from '@repo/db/src/schema/independent/menu'
+import menuTable, {
+  MenuTable,
+} from '@repo/shared/src/db/schema/independent/menu'
 
 class MenuRepository {
   constructor(private db: MySql2Database) {

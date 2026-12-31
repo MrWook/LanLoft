@@ -1,5 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { timetablePayload } from '@repo/db/src/schema/independent/timetable'
+import { timetablePayload } from '@repo/shared/src/db/schema/independent/timetable'
 import TimetableRepository from '../../../db/repository/Timetable'
 
 const schema = {

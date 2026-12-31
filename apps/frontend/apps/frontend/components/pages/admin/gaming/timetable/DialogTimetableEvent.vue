@@ -50,7 +50,7 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useSettings from '@lan-loft/frontend/apps/frontend/composables/useSettings'
 
-import type { TimetableEntry } from '@repo/db/src/schema/independent/timetable'
+import type { TimetableEntry } from '@repo/shared/src/db/schema/independent/timetable'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 
 const { settings } = useSettings()

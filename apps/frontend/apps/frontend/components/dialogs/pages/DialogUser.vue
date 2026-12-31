@@ -60,7 +60,10 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useTypes from '~/composables/useTypes'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useUsers from '~/composables/pages/admin/useUsers'
-import { type ListUserEntry, UserStatus } from '@repo/db/src/schema/users'
+import {
+  type ListUserEntry,
+  UserStatus,
+} from '@repo/shared/src/db/schema/users'
 
 export type ModelEdit = Omit<ListUserEntry, 'isSuper'>
 

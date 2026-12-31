@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import markupContentTable, {
   MarkupContentTable,
   MarkupContentTableNew,
-} from '@repo/db/src/schema/independent/markupContent'
+} from '@repo/shared/src/db/schema/independent/markupContent'
 
 class MarkupContentRepository {
   constructor(private db: MySql2Database) {

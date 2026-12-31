@@ -3,7 +3,7 @@ import { type ApiAddResponse } from '~/types'
 import type {
   TimetableEntry,
   TimetablePayload,
-} from '@repo/db/src/schema/independent/timetable'
+} from '@repo/shared/src/db/schema/independent/timetable'
 import usePermissions from '~/composables/usePermissions'
 
 export default function useTimetable() {
