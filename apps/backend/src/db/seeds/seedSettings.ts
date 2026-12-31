@@ -82,6 +82,11 @@ export default async function seedSettings(db: MySql2Database) {
         value: '10',
       },
       {
+        // the minutes before the start of a duty shift its holder is reminded; 0 is off
+        name: 'dutyReminderMinutes',
+        value: '15',
+      },
+      {
         // whether the counter closed the shop by hand; only the counter route and the reopener write it
         name: 'shopClosed',
         value: 'false',

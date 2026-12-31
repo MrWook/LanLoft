@@ -78,6 +78,10 @@ export const editableSettingsTypebox = Type.Object(
     helpDeskReminderMinutes: Type.Optional(
       Type.Integer({ minimum: 0, maximum: 120 }),
     ),
+    // the minutes before the start of a duty shift its holder is reminded; 0 switches the reminders off
+    dutyReminderMinutes: Type.Optional(
+      Type.Integer({ minimum: 0, maximum: 240 }),
+    ),
     // the daily windows the shop is open, empty for always; the route refuses overlapping windows
     shopOpeningHours: Type.Optional(
       Type.String({ pattern: OPENING_HOURS_PATTERN }),

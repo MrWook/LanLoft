@@ -31,6 +31,8 @@ describe('DELETE /general/duty/:id/offer', () => {
       end: new Date('2026-11-21T22:00:00.000Z'),
       note: null,
       offeredAt: new Date('2026-11-20T10:00:00.000Z'),
+      remindedUserId: null,
+      unheldNotifiedAt: null,
     })
     withdrawMock = vi
       .spyOn(DutyShiftsRepository.prototype, 'withdraw')

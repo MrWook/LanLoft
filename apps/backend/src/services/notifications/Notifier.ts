@@ -9,11 +9,7 @@ import type { ScheduledAnnouncementClaim } from '../../db/repository/lockSchedul
 import type NotificationPreferencesRepository from '../../db/repository/NotificationPreferences'
 import type SettingsRepository from '../../db/repository/Settings'
 import { DEFAULT_TIME_ZONE } from '../../db/repository/Settings'
-import {
-  type NotificationKey,
-  notificationPath,
-  notificationText,
-} from './messages'
+import { NotificationKey, notificationPath, notificationText } from './messages'
 import { isQuietForUser } from './quietHours'
 
 export interface AnnouncementResult {
@@ -39,6 +35,13 @@ interface NotifierDependencies {
 }
 
 const PUSH_TEXT_LIMIT = 100
+
+// These go out loud in the quiet hours too, as they are about something that is due now; a muted area still silences
+// them.
+const QUIET_HOURS_EXEMPT_KEYS: ReadonlySet<NotificationKey> = new Set([
+  NotificationKey.DUTY_SHIFT_REMINDER,
+  NotificationKey.DUTY_SHIFT_UNHELD,
+])
 
 // At most 100 characters including the ellipsis, counted by code points so an emoji is never split.
 function cutPushText(text: string): string {
@@ -81,6 +84,9 @@ export default class Notifier {
         notificationPath(key, params),
         recipients,
         recipients,
+        undefined,
+        undefined,
+        QUIET_HOURS_EXEMPT_KEYS.has(key),
       )
       return true
     } catch (error) {
@@ -203,9 +209,14 @@ export default class Notifier {
     stored: number[],
     scheduled?: ScheduledAnnouncementClaim,
     takeoverSeconds?: number | null,
+    isQuietHoursExempt = false,
   ): Promise<AnnouncementResult> {
     const { announcements, publish } = this.dependencies
-    const silentUserIds = await this.findSilentUserIds(audience, area)
+    const silentUserIds = await this.findSilentUserIds(
+      audience,
+      area,
+      isQuietHoursExempt,
+    )
     const createdAt = this.now()
     const created = await announcements.create(
       {
@@ -246,10 +257,11 @@ export default class Notifier {
   }
 
   // A recipient is silent when they muted the area of the notification or it is night for them; the night counts for
-  // every notification, MATCH_READY and ORDER_READY included.
+  // every notification, MATCH_READY and ORDER_READY included, except the keys that break through it.
   private async findSilentUserIds(
     recipients: number[],
     area: NotificationArea,
+    isQuietHoursExempt = false,
   ): Promise<number[]> {
     const { settings, preferences } = this.dependencies
     const timeZone = (await settings.findValue('timeZone')) ?? DEFAULT_TIME_ZONE
@@ -264,7 +276,7 @@ export default class Notifier {
       const user = byUser.get(id)
       return (
         (user?.mutedAreas.includes(area) ?? false) ||
-        isQuietForUser(now, user, defaults, timeZone)
+        (!isQuietHoursExempt && isQuietForUser(now, user, defaults, timeZone))
       )
     })
   }

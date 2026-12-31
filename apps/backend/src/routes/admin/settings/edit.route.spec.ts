@@ -525,6 +525,8 @@ describe('PUT /admin/settings/edit', () => {
     { setting: 'screenInterval', value: 'often' },
     { setting: 'helpDeskReminderMinutes', value: '121' },
     { setting: 'helpDeskReminderMinutes', value: '-1' },
+    { setting: 'dutyReminderMinutes', value: '241' },
+    { setting: 'dutyReminderMinutes', value: '-1' },
     { setting: 'shopOpeningHours', value: '10:00-25:00' },
     { setting: 'shopOpeningHours', value: '10:00-10:00' },
     { setting: 'shopOpeningHours', value: '10:00' },

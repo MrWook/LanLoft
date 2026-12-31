@@ -56,6 +56,7 @@ describe('notificationText', () => {
         title: 'Cable',
         category: 'Network',
         time: '20:00',
+        note: 'Bring the radio',
         start: '20:00',
         end: '22:00',
         previous: 'Bob',
@@ -100,6 +101,50 @@ describe('notificationText', () => {
     )
     expect(notificationPath(NotificationKey.SHOP_REOPENED, {})).toBe(
       '/general/orders',
+    )
+  })
+
+  it.each([
+    [
+      'de',
+      'Deine Schicht "Einlass" beginnt um 20:00 Uhr. Funkgerät mitbringen',
+    ],
+    ['en', 'Your shift "Entrance" starts at 20:00. Bring the radio'],
+  ])('formats the reminder with a note in %s', (language, expected) => {
+    expect(
+      notificationText(language, NotificationKey.DUTY_SHIFT_REMINDER, {
+        title: language === 'de' ? 'Einlass' : 'Entrance',
+        time: '20:00',
+        note: language === 'de' ? 'Funkgerät mitbringen' : 'Bring the radio',
+      }),
+    ).toBe(expected)
+  })
+
+  it.each([
+    ['de', 'Deine Schicht "Einlass" beginnt um 20:00 Uhr.'],
+    ['en', 'Your shift "Entrance" starts at 20:00.'],
+  ])('formats the reminder without a note in %s', (language, expected) => {
+    expect(
+      notificationText(language, NotificationKey.DUTY_SHIFT_REMINDER, {
+        title: language === 'de' ? 'Einlass' : 'Entrance',
+        time: '20:00',
+        note: '',
+      }),
+    ).toBe(expected)
+  })
+
+  it.each([
+    ['de', 'Die Schicht "Einlass" um 20:00 Uhr hat noch niemanden.'],
+    ['en', 'The shift "Einlass" at 20:00 has nobody.'],
+  ])('formats the unheld notice in %s', (language, expected) => {
+    expect(
+      notificationText(language, NotificationKey.DUTY_SHIFT_UNHELD, {
+        title: 'Einlass',
+        time: '20:00',
+      }),
+    ).toBe(expected)
+    expect(notificationPath(NotificationKey.DUTY_SHIFT_UNHELD, {})).toBe(
+      '/general/duty',
     )
   })
 

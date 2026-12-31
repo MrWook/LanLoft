@@ -21,6 +21,8 @@ const shiftOf = (userId: number | null) => ({
   end: new Date('2026-11-21T22:00:00.000Z'),
   note: null,
   offeredAt: userId === null ? null : new Date('2026-11-20T10:00:00.000Z'),
+  remindedUserId: null,
+  unheldNotifiedAt: null,
 })
 
 const send = (url = '/general/duty/3/take') =>

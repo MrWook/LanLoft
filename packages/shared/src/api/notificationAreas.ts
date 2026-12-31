@@ -49,6 +49,8 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.DUTY_SHIFT_TAKEN]: NotificationArea.DUTY,
   [NotificationKey.DUTY_SHIFT_TAKEN_ORGA]: NotificationArea.DUTY,
   [NotificationKey.DUTY_SHIFT_CLAIMED]: NotificationArea.DUTY,
+  [NotificationKey.DUTY_SHIFT_REMINDER]: NotificationArea.DUTY,
+  [NotificationKey.DUTY_SHIFT_UNHELD]: NotificationArea.DUTY,
   [NotificationKey.STOCK_LOW]: NotificationArea.ORDERS,
   [NotificationKey.CHAT_MESSAGE]: NotificationArea.CHAT,
   [NotificationKey.CHAT_MENTION]: NotificationArea.CHAT,

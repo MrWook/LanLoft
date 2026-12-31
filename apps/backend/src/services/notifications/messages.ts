@@ -64,6 +64,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{name} hat "{title}" von {previous} übernommen.',
     [NotificationKey.DUTY_SHIFT_CLAIMED]:
       '{name} hat die offene Schicht "{title}" übernommen.',
+    [NotificationKey.DUTY_SHIFT_REMINDER]:
+      'Deine Schicht "{title}" beginnt um {time} Uhr. {note}',
+    [NotificationKey.DUTY_SHIFT_UNHELD]:
+      'Die Schicht "{title}" um {time} Uhr hat noch niemanden.',
     [NotificationKey.STOCK_LOW]: '{name} geht zur Neige: noch {stock}.',
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:
@@ -125,6 +129,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{name} took "{title}" from {previous}.',
     [NotificationKey.DUTY_SHIFT_CLAIMED]:
       '{name} took the open shift "{title}".',
+    [NotificationKey.DUTY_SHIFT_REMINDER]:
+      'Your shift "{title}" starts at {time}. {note}',
+    [NotificationKey.DUTY_SHIFT_UNHELD]:
+      'The shift "{title}" at {time} has nobody.',
     [NotificationKey.STOCK_LOW]: '{name} is running low: {stock} left.',
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:
@@ -167,11 +175,12 @@ export function notificationText(
 ): string {
   // Every language without a text of its own gets the english one.
   const lang: Language = language === 'de' ? 'de' : 'en'
-  const text = texts[lang][key].replace(
-    /\{(\w+)\}/g,
-    (placeholder, name: string) =>
+  // A text may end in an optional param (the note of a shift), which leaves a space behind when it is empty.
+  const text = texts[lang][key]
+    .replace(/\{(\w+)\}/g, (placeholder, name: string) =>
       name in params ? String(params[name]) : placeholder,
-  )
+    )
+    .trimEnd()
 
   if (text.length <= ANNOUNCEMENT_MAX_LENGTH) {
     return text

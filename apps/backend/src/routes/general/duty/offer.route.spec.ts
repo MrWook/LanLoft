@@ -22,6 +22,8 @@ const offeredShift = (offeredAt: Date | null = null) => ({
   end: new Date('2026-11-21T22:00:00.000Z'),
   note: null,
   offeredAt,
+  remindedUserId: null,
+  unheldNotifiedAt: null,
 })
 
 const send = (url = '/general/duty/3/offer') =>

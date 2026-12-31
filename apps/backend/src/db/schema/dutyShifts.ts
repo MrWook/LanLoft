@@ -22,6 +22,13 @@ const dutyShiftsTable = mysqlTable(
     note: varchar('note', { length: 255 }),
     // Set while the holder offers the shift for someone else to take
     offeredAt: datetime('offeredAt', { mode: 'date' }),
+    // The holder the reminder before the start went to, so a shift that changes hands is reminded again
+    remindedUserId: int('remindedUserId').references(() => usersTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
+    // Set once the orga was told that the shift has no holder shortly before its start
+    unheldNotifiedAt: datetime('unheldNotifiedAt', { mode: 'date' }),
   },
   (table) => [
     index('dutyShifts_userId_idx').on(table.userId),
