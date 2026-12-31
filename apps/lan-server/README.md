@@ -42,11 +42,15 @@ Each zip holds the server (`lan-server`), its tools (`rclone`, `client-simulator
 
    The script refuses zips of two different builds (their `build.txt` differ). It builds `linux/amd64` and
    `linux/arm64` with `docker buildx` and pushes them as `:<build>`, e.g. `:20260918-235353` for the build of
-   2026-09-18 23:53:53 UTC, and as `:latest`. Docker Desktop builds both platforms out of the box; on Linux, buildx needs
-   QEMU for the other platform (`docker run --privileged --rm tonistiigi/binfmt --install all`).
+   2026-09-18 23:53:53 UTC, and as `:latest`. The `docker` driver of the default builder builds only one platform
+   unless Docker uses the containerd image store, so the script builds with a `docker-container` builder of its own,
+   `lanloft-multiarch`, which it creates on the first run. Docker Desktop emulates the other platform out of the box; on
+   Linux, buildx needs QEMU for it (`docker run --privileged --rm tonistiigi/binfmt --install all`).
 
 4. On the first push only: the new package on GitHub is private. Make it public in the package's settings, or every
-   party machine has to log in to pull it.
+   party machine has to log in to pull it. The script puts the repository into the image index
+   (`org.opencontainers.image.source`), so GitHub links the package to LanLoft; a package pushed before that is linked
+   by hand with "Connect repository" on its page.
 
 A party runs `:latest` unless its `.env` pins a build with `LAN_SERVER_VERSION=20260918-235353`.
 

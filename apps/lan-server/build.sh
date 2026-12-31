@@ -28,5 +28,17 @@ fi
 # 2026-09-18T23:53:53Z becomes 20260918-235353, as a tag allows no colon
 tag=$(echo "$build" | tr -d -- '-:Z' | tr T -)
 
-docker buildx build --platform linux/amd64,linux/arm64 --tag "$image:$tag" --tag "$image:latest" --push .
+# The docker driver of Docker Desktop's default builder builds only one platform without the containerd image store,
+# so both platforms go through a docker-container builder of our own, created on the first run
+builder=lanloft-multiarch
+if ! docker buildx inspect "$builder" >/dev/null 2>&1; then
+  docker buildx create --name "$builder" --driver docker-container >/dev/null
+fi
+
+# A package pushed with a personal token is linked to the repository only by its source, which GitHub reads from the
+# index of a multi-platform image; the LABEL of the Dockerfile lands in the image of each platform only
+docker buildx build --builder "$builder" --platform linux/amd64,linux/arm64 \
+  --annotation "index:org.opencontainers.image.source=https://github.com/MrWook/LanLoft" \
+  --annotation "index:org.opencontainers.image.description=The ETI lan-server for a LanLoft setup" \
+  --tag "$image:$tag" --tag "$image:latest" --push .
 echo "pushed $image:$tag and $image:latest"
