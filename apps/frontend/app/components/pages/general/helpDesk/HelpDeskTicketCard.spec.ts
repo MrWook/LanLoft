@@ -61,14 +61,27 @@ describe('HelpDeskTicketCard', () => {
     })
 
     const thumbnail = screen.getByTestId('help-desk-thumbnail')
-    expect(thumbnail).toHaveAttribute('src', '/api/general/help-desk/1/image')
+    expect(thumbnail).toHaveAttribute(
+      'src',
+      'http://localhost:3000/api/general/help-desk/1/image',
+    )
     expect(screen.queryByTestId('help-desk-image-full')).toBeNull()
 
     await userEvent.click(screen.getByTestId('help-desk-thumbnail-open'))
 
     expect(await screen.findByTestId('help-desk-image-full')).toHaveAttribute(
       'src',
-      '/api/general/help-desk/1/image',
+      'http://localhost:3000/api/general/help-desk/1/image',
+    )
+  })
+
+  it('prefixes the picture with the api origin', () => {
+    useRuntimeConfig().public.apiUrl = 'http://backend.test'
+    render({ ...openTicket, imageUrl: '/api/general/help-desk/1/image' })
+
+    expect(screen.getByTestId('help-desk-thumbnail')).toHaveAttribute(
+      'src',
+      'http://backend.test/api/general/help-desk/1/image',
     )
   })
 

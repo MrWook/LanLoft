@@ -30,7 +30,7 @@
       <p class="help-desk-ticket__text" data-testid="help-desk-text">
         {{ ticket.text }}
       </p>
-      <template v-if="ticket.imageUrl">
+      <template v-if="imageSrc">
         <!-- The picture is private, so the route answers only the asker and the duty. -->
         <button
           type="button"
@@ -40,7 +40,7 @@
           @click="isImageOpen = true"
         >
           <img
-            :src="ticket.imageUrl"
+            :src="imageSrc"
             alt=""
             loading="lazy"
             data-testid="help-desk-thumbnail"
@@ -48,7 +48,7 @@
         </button>
         <VDialog v-model="isImageOpen" max-width="900">
           <img
-            :src="ticket.imageUrl"
+            :src="imageSrc"
             :alt="$t('pages.helpDesk.imageAlt')"
             class="help-desk-ticket__full"
             data-testid="help-desk-image-full"
@@ -159,6 +159,15 @@ defineEmits<{
 }>()
 
 const isImageOpen = ref(false)
+
+// The url comes with its /api prefix, but not with the origin of the backend, which differs from the frontend's whenever
+// apiUrl is set.
+const $config = useRuntimeConfig()
+const imageSrc = computed(() =>
+  props.ticket.imageUrl === null
+    ? null
+    : `${$config.public.apiUrl}${props.ticket.imageUrl}`,
+)
 
 const STATUS_COLORS: Record<HelpDeskStatus, string> = {
   [HelpDeskStatus.OPEN]: 'warning',
