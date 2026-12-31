@@ -6,6 +6,8 @@ paths:
   - "**/eti/**"
   - "**/*{l,L}anServer*"
   - "**/*{p,P}layerLink*"
+  - "**/*{l,L}auncher*"
+  - "**/launcher-settings/**"
 ---
 
 # ETI player tracking
@@ -38,3 +40,7 @@ Nothing the clients send tells LanLoft which user a player is, and neither the I
 - An admin sets or clears any link with `playingLinkEdit` (`orga`, `admin`). The games list carries `isLinked` next to `userId`, so the clear item shows for a link whose user is not active too, although `userId` is null there; the picker lists the active users through `GET /gaming/playing/link-candidates`, which shares that permission.
 - A linked chip shows the user's display name (the nickname, else the username); a user who is not active falls back to the in-game name. The attendee list joins the open sessions through the links.
 - Every link change publishes `PLAYING`, since the page's names change.
+
+## Launcher settings
+
+The LAN launcher reads its `launcher.ini` from the LAN address. The lines are the rows of `launcherSettings` (`key`, `value`, `position`; the table belongs to the installation, so `wipeParty` keeps it). `GET /api/launcher.ini` (`routes/launcherIni.route.ts`) is public, answers `text/plain` with `no-store` and writes one `key { value }` per line in the order of `position`; Caddy serves it as `/launcher.ini` (see `deployment.md`). The base keys in `LAUNCHER_BASE_SETTINGS` (`packages/shared`) are seeded by the migration and `seedDb` and can't be deleted. The admin page (`pages/admin/launcher.vue`, menu entry `launcherSettingsList`) edits the whole list: `PUT /admin/launcher-settings` (`launcherSettingsEdit`) replaces it and answers the saved list, and refuses a repeated key with 400 `launcherSettingDuplicateKey` and a list without a base key with 400 `launcherSettingBaseKeyMissing`. Keys and values follow `LAUNCHER_KEY_PATTERN` and `LAUNCHER_VALUE_PATTERN` (no braces in a value), in the schema and in the page's rules; an empty value is allowed.
