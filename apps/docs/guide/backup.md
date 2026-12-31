@@ -72,17 +72,20 @@ sh setup.sh restore lanloft-backup-2026-12-08-1430.tar.gz
 powershell -ExecutionPolicy Bypass -File setup.ps1 restore lanloft-backup-2026-12-08-1430.tar.gz
 ```
 
-The script asks you to type `yes` first.
+The script asks you to type `yes` first. It stops LanLoft for the restore and starts it again afterwards, so it also
+works when LanLoft doesn't start any more.
 
 ::: warning When a restore fails part way
 If the restore stops after it replaced the database in part, e.g. because the disk is full, the data is neither the old
 one nor the backup's. LanLoft then says that the restore stopped halfway:
 
-- **In the settings,** LanLoft restarts as after a finished restore, so it never keeps running on half a database.
-- **With the script,** it prints `The restore stopped halfway` and restarts nothing.
+- **In the settings,** LanLoft restarts as after a finished restore, so it never keeps running on half a database. It
+  may not come back then, so use the script for the next try.
+- **With the script,** it prints `The restore stopped halfway` and leaves LanLoft stopped.
 
-Free the space and run the restore again with the same file. That replaces the database and the uploads as a whole
-and fixes it. A restore that LanLoft refuses before, e.g. a backup of a newer LanLoft, changes nothing.
+Free the space and run the restore again with the same file through the script. That replaces the database and the
+uploads as a whole and fixes it. A restore that LanLoft refuses before, e.g. a backup of a newer LanLoft, changes
+nothing.
 :::
 
 ## By hand

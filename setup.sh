@@ -100,7 +100,7 @@ setup() {
   fi
 }
 
-# the backend must run, as the backup and the restore work through it
+# the backend must run, as the backup works through it
 require_backend() {
   if [ -z "$(docker compose ps --status running -q backend)" ]; then
     echo "The backend is not running. Start LanLoft first with: docker compose up -d --wait"
@@ -143,26 +143,37 @@ restore() {
     echo "The file $file does not exist."
     exit 1
   fi
-  require_backend
   confirm "This replaces the database and the uploads with the ones of $file."
-  # compose cp leaves the copy to root, so only root removes it again
-  docker compose cp "$file" backend:/tmp/lanloft-restore.tar.gz
-  # the CLI names the reason when it refuses the backup; nothing is restarted then. Exit code 3 means it stopped after
+  # the backend stops for the restore, so no request writes into the tables the import drops and no session of before
+  # outlives it, and the restore runs in a container of its own, so it also works while a backend that stopped on a
+  # half-restored database keeps restarting
+  docker compose stop backend
+  restorer=$(docker compose run -d backend sleep infinity)
+  trap 'docker rm -f "$restorer" > /dev/null 2>&1 || true' EXIT
+  # docker cp reads a relative path with a colon as container:path
+  case $file in
+    /*) source_file=$file ;;
+    *) source_file="./$file" ;;
+  esac
+  docker cp "$source_file" "$restorer:/tmp/lanloft-restore.tar.gz"
+  # docker cp leaves the copy to root, with the mode of the file
+  docker exec -u root "$restorer" chmod 644 /tmp/lanloft-restore.tar.gz
+  # the CLI names the reason when it refuses the backup, nothing was replaced then. Exit code 3 means it stopped after
   # it dropped the tables, which only a new restore of the same file repairs
   restore_exit_code=0
-  docker compose exec -T backend node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz || restore_exit_code=$?
-  if [ "$restore_exit_code" -ne 0 ]; then
-    docker compose exec -T -u root backend rm -f /tmp/lanloft-restore.tar.gz || true
-    if [ "$restore_exit_code" -eq 3 ]; then
-      echo "The restore stopped halfway, see the message above. Run it again with the same file: sh setup.sh restore $file"
-    else
-      echo "The restore failed, see the message above. Nothing was restarted."
-    fi
+  docker exec "$restorer" node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz || restore_exit_code=$?
+  docker rm -f "$restorer" > /dev/null
+  trap - EXIT
+  if [ "$restore_exit_code" -eq 3 ]; then
+    # the backend stays stopped, it would only start on the half-restored database
+    echo "The restore stopped halfway, see the message above. Run it again with the same file: sh setup.sh restore $file"
     exit 1
   fi
-  docker compose exec -T -u root backend rm -f /tmp/lanloft-restore.tar.gz
-  docker compose restart backend
   docker compose up -d --wait
+  if [ "$restore_exit_code" -ne 0 ]; then
+    echo "The restore failed, see the message above. Nothing was replaced."
+    exit 1
+  fi
   echo "The backup is restored."
 }
 
@@ -177,7 +188,9 @@ update() {
   fi
   version=${version#v}
   # the version goes into a sed expression and the .env, so it may only be a release number or latest
-  if ! printf '%s\n' "$version" | grep -Eq '^(latest|[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?)$'; then
+  # grep tests each line on its own, so a version of two lines is refused before
+  if [ "$(printf '%s\n' "$version" | wc -l)" -ne 1 ] \
+    || ! printf '%s\n' "$version" | grep -Eq '^(latest|[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?)$'; then
     echo "$version is no version. Name a release like 1.4.0 or latest: sh setup.sh update <version>"
     exit 1
   fi

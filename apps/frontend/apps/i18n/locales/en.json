@@ -2241,7 +2241,7 @@
       "backupInvalid": "This file is no usable LanLoft backup.",
       "backupTooNew": "This backup was made by a newer LanLoft version than the one that is running, update first.",
       "restoreRunning": "A backup is being restored. Try again once the page has reloaded.",
-      "restoreIncomplete": "The restore stopped halfway. Once the server is back, restore the same backup again.",
+      "restoreIncomplete": "The restore stopped halfway. Restore the same backup again, with setup.sh restore if the server does not come back.",
       "foodRunNotOpen": "The food run doesn't take orders anymore.",
       "foodRunStatusInvalid": "The food run can't change to this status.",
       "foodRunMenuItemInUse": "Participants ordered this menu item, so it stays on the menu.",

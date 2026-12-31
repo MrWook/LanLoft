@@ -2241,7 +2241,7 @@
       "backupInvalid": "Diese Datei ist kein brauchbares LanLoft-Backup.",
       "backupTooNew": "Dieses Backup stammt von einer neueren LanLoft-Version als der laufenden, aktualisiere zuerst.",
       "restoreRunning": "Ein Backup wird gerade eingespielt. Versuche es erneut, sobald die Seite neu geladen hat.",
-      "restoreIncomplete": "Das Einspielen ist auf halbem Weg abgebrochen. Sobald der Server wieder da ist, spiele dasselbe Backup erneut ein.",
+      "restoreIncomplete": "Das Einspielen ist auf halbem Weg abgebrochen. Spiele dasselbe Backup erneut ein, mit setup.sh restore, falls der Server nicht wiederkommt.",
       "foodRunNotOpen": "Die Sammelbestellung nimmt keine Bestellungen mehr an.",
       "foodRunStatusInvalid": "Die Sammelbestellung kann nicht in diesen Status wechseln.",
       "foodRunMenuItemInUse": "Teilnehmende haben das Gericht bestellt, es bleibt auf der Karte.",

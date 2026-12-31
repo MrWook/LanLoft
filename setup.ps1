@@ -103,7 +103,7 @@ function Invoke-Docker {
   }
 }
 
-# the backend must run, as the backup and the restore work through it
+# the backend must run, as the backup works through it
 function Test-BackendRunning {
   return [bool] (docker compose ps --status running -q backend)
 }
@@ -149,25 +149,33 @@ function Invoke-Restore([string] $file) {
     Write-Host "The file $file does not exist."
     exit 1
   }
-  Assert-BackendRunning
   Confirm-Yes "This replaces the database and the uploads with the ones of $file."
-  # compose cp leaves the copy to root, so only root removes it again
-  Invoke-Docker compose cp (Resolve-Path -LiteralPath $file).Path backend:/tmp/lanloft-restore.tar.gz
-  # the CLI names the reason when it refuses the backup; nothing is restarted then. Exit code 3 means it stopped after
-  # it dropped the tables, which only a new restore of the same file repairs
-  docker compose exec -T backend node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz
-  $restoreExitCode = $LASTEXITCODE
-  docker compose exec -T -u root backend rm -f /tmp/lanloft-restore.tar.gz
+  # the backend stops for the restore, so no request writes into the tables the import drops and no session of before
+  # outlives it, and the restore runs in a container of its own, so it also works while a backend that stopped on a
+  # half-restored database keeps restarting
+  Invoke-Docker compose stop backend
+  $restorer = Invoke-Docker compose run -d backend sleep infinity
+  try {
+    Invoke-Docker cp (Resolve-Path -LiteralPath $file).Path "${restorer}:/tmp/lanloft-restore.tar.gz"
+    # docker cp leaves the copy to root, with the mode of the file
+    Invoke-Docker exec -u root $restorer chmod 644 /tmp/lanloft-restore.tar.gz
+    # the CLI names the reason when it refuses the backup, nothing was replaced then. Exit code 3 means it stopped after
+    # it dropped the tables, which only a new restore of the same file repairs
+    docker exec $restorer node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz
+    $restoreExitCode = $LASTEXITCODE
+  } finally {
+    docker rm -f $restorer | Out-Null
+  }
   if ($restoreExitCode -eq 3) {
+    # the backend stays stopped, it would only start on the half-restored database
     Write-Host "The restore stopped halfway, see the message above. Run it again with the same file: setup.ps1 restore $file"
     exit 1
   }
+  Invoke-Docker compose up -d --wait
   if ($restoreExitCode -ne 0) {
-    Write-Host 'The restore failed, see the message above. Nothing was restarted.'
+    Write-Host 'The restore failed, see the message above. Nothing was replaced.'
     exit 1
   }
-  Invoke-Docker compose restart backend
-  Invoke-Docker compose up -d --wait
   Write-Host 'The backup is restored.'
 }
 
@@ -181,7 +189,8 @@ function Invoke-Update([string] $version) {
   }
   $version = $version -replace '^v', ''
   # the version goes into the .env, so it may only be a release number or latest
-  if ($version -notmatch '^(latest|\d+(\.\d+)*(-[0-9A-Za-z.-]+)?)$') {
+  # \z, as $ would also let a trailing newline through
+  if ($version -notmatch '^(latest|\d+(\.\d+)*(-[0-9A-Za-z.-]+)?)\z') {
     Write-Host "$version is no version. Name a release like 1.4.0 or latest: setup.ps1 update <version>"
     exit 1
   }
