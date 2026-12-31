@@ -4,6 +4,7 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useTypes from '~/composables/useTypes'
+import useUser from '~/composables/useUser'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import DialogUser from './DialogUser.vue'
 
@@ -36,6 +37,8 @@ describe('DialogUser', () => {
   beforeEach(() => {
     apiCreate.mockReset()
     apiUpdate.mockReset()
+    useUser().user.value.isSuper = false
+    useUser().user.value.userId = 1
     useTypes().types.value.permissionGroups = [
       { id: 1, name: 'Admin' },
       { id: 2, name: 'Helper' },
@@ -138,6 +141,7 @@ describe('DialogUser', () => {
       permissionGroupId: 2,
       status: UserStatus.ACTIVE,
       mustChangePassword: true,
+      isSuper: false,
     }
     expect(apiCreate).toHaveBeenCalledWith(body)
     expect(view.emitted('save')).toEqual([[{ ...body, id: 8 }]])
@@ -264,6 +268,7 @@ describe('DialogUser', () => {
       permissionGroupId: 2,
       status: UserStatus.BLOCKED,
       mustChangePassword: false,
+      isSuper: false,
     }
     expect(apiUpdate).toHaveBeenCalledWith(5, body)
     expect(apiCreate).not.toHaveBeenCalled()
@@ -320,5 +325,46 @@ describe('DialogUser', () => {
     expect(
       screen.getByRole('button', { name: 'form.submit' }),
     ).toBeInTheDocument()
+  })
+
+  it('should not offer the super user flag to a requester who is not one', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true, data: user } })
+    await screen.findByText('pages.users.dialog.editHeader')
+
+    expect(
+      screen.queryByLabelText('pages.users.dialog.isSuper'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should let a super user make the user a super user', async () => {
+    useUser().user.value.isSuper = true
+    apiUpdate.mockResolvedValue({ id: 5 })
+    renderComponent(DialogUser, { props: { modelValue: true, data: user } })
+    await screen.findByText('pages.users.dialog.editHeader')
+
+    await userEvent.click(screen.getByLabelText('pages.users.dialog.isSuper'))
+    // a super user keeps their group and status
+    expect(
+      screen.queryByLabelText('pages.users.dialog.status'),
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    expect(apiUpdate).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({ isSuper: true }),
+    )
+  })
+
+  it('should not offer a super user to take the flag from themselves', async () => {
+    useUser().user.value.isSuper = true
+    useUser().user.value.userId = 5
+    renderComponent(DialogUser, {
+      props: { modelValue: true, data: { ...user, isSuper: true } },
+    })
+    await screen.findByText('pages.users.dialog.editHeader')
+
+    expect(
+      screen.queryByLabelText('pages.users.dialog.isSuper'),
+    ).not.toBeInTheDocument()
   })
 })

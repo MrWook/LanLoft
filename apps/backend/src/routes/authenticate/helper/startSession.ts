@@ -37,6 +37,7 @@ const startSession = async (
     username: user.username,
     userId: user.id,
     mustChangePassword: user.mustChangePassword,
+    isSuper: user.isSuper,
   }
 }
 

@@ -36,7 +36,16 @@
             hide-details
           />
         </VCol>
-        <VCol v-if="!isSuper" cols="12">
+        <VCol v-if="canGrantSuper" cols="12">
+          <VCheckbox
+            v-model="model.isSuper"
+            name="isSuper"
+            :label="$t('pages.users.dialog.isSuper')"
+            hide-details
+          />
+        </VCol>
+        <!-- a super user keeps their group and status, so they are only shown without the flag -->
+        <VCol v-if="!model.isSuper" cols="12">
           <VSelect
             v-model="model.permissionGroupId"
             name="permissionGroupId"
@@ -47,7 +56,7 @@
             item-value="id"
           />
         </VCol>
-        <VCol v-if="!isSuper" cols="12">
+        <VCol v-if="!model.isSuper" cols="12">
           <VSelect
             v-model="model.status"
             name="status"
@@ -70,6 +79,7 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useTypes from '~/composables/useTypes'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useUsers from '~/composables/pages/admin/useUsers'
+import useUser from '~/composables/useUser'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import {
@@ -87,9 +97,16 @@ const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $types = useTypes()
 
-const isSuper = ref(false)
 const isEdit = computed(() => {
   return Boolean(props.data)
+})
+
+// only a super user hands out the flag, and not to themselves, as the backend refuses taking it from oneself
+const { user: currentUser } = useUser()
+const canGrantSuper = computed(() => {
+  return (
+    currentUser.value.isSuper && props.data?.id !== currentUser.value.userId
+  )
 })
 
 const dialogClose = () => {
@@ -102,6 +119,7 @@ const model = ref<CreateUserBodySchema>({
   permissionGroupId: 1,
   status: UserStatus.REGISTERED,
   mustChangePassword: true,
+  isSuper: false,
 })
 
 const resetForm = () => {
@@ -111,6 +129,7 @@ const resetForm = () => {
     permissionGroupId: 1,
     status: UserStatus.REGISTERED,
     mustChangePassword: true,
+    isSuper: false,
   }
 }
 
@@ -139,8 +158,8 @@ watch(
         permissionGroupId: newModelData.permissionGroupId,
         status: newModelData.status,
         mustChangePassword: newModelData.mustChangePassword,
+        isSuper: newModelData.isSuper,
       }
-      isSuper.value = newModelData.isSuper
       model.value = newModel
     } else {
       resetForm()

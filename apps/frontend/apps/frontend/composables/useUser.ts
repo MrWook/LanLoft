@@ -30,6 +30,8 @@ export interface User {
   isLoggedIn: boolean
   // the password was set by someone else, the backend refuses everything but its change until then
   mustChangePassword: boolean
+  // only a super user may make another user one
+  isSuper: boolean
   permissions: PermissionsTypebox
 }
 
@@ -41,6 +43,7 @@ export default () => {
       exp: null,
       isLoggedIn: false,
       mustChangePassword: false,
+      isSuper: false,
       permissions: [],
     }
   })
@@ -51,6 +54,7 @@ export default () => {
     user.value.userId = null
     user.value.isLoggedIn = false
     user.value.mustChangePassword = false
+    user.value.isSuper = false
     user.value.permissions = []
   }
 
@@ -119,6 +123,7 @@ export default () => {
     user.value.userId = response.userId!
     user.value.permissions = response.permissions
     user.value.mustChangePassword = response.mustChangePassword ?? false
+    user.value.isSuper = response.isSuper ?? false
     user.value.isLoggedIn = true
 
     return true
@@ -133,6 +138,7 @@ export default () => {
     user.value.userId = session.userId
     user.value.permissions = session.permissions
     user.value.mustChangePassword = session.mustChangePassword
+    user.value.isSuper = session.isSuper
     user.value.isLoggedIn = true
   }
 

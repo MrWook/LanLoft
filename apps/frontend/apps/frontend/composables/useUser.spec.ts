@@ -28,6 +28,7 @@ const loggedInUser = {
   exp: '2026-10-16T12:00:00.000Z',
   isLoggedIn: true,
   mustChangePassword: false,
+  isSuper: false,
   permissions,
 }
 const loggedOutUser = {
@@ -36,6 +37,7 @@ const loggedOutUser = {
   exp: null,
   isLoggedIn: false,
   mustChangePassword: false,
+  isSuper: false,
   permissions: [],
 }
 
@@ -60,6 +62,7 @@ describe('useUser', () => {
         userId: 1,
         exp: '2026-10-16T12:00:00.000Z',
         mustChangePassword: false,
+        isSuper: false,
         permissions,
       })
       const { user, login } = useUser()
@@ -80,6 +83,7 @@ describe('useUser', () => {
         userId: 1,
         exp: '2026-10-16T12:00:00.000Z',
         mustChangePassword: true,
+        isSuper: false,
         permissions,
       })
       const { user, login } = useUser()
@@ -89,6 +93,22 @@ describe('useUser', () => {
       expect(user.value.mustChangePassword).toBe(true)
     })
 
+    it('should keep that the user is a super user', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: false,
+        isSuper: true,
+        permissions,
+      })
+      const { user, login } = useUser()
+
+      await login({ username: 'admin', password: 'secret' })
+
+      expect(user.value.isSuper).toBe(true)
+    })
+
     // a session that expired while the browser was closed left its subscription, the next user must not get its pushes
     it('should drop the push subscription a previous session left before the session starts', async () => {
       vi.mocked(useApiCall).mockResolvedValue({
@@ -96,6 +116,7 @@ describe('useUser', () => {
         userId: 2,
         exp: '2026-10-16T12:00:00.000Z',
         mustChangePassword: false,
+        isSuper: false,
         permissions,
       })
       let isLoggedInWhenDropped: boolean | undefined
@@ -161,6 +182,7 @@ describe('useUser', () => {
           userId: 1,
           exp: '2026-10-16T12:00:00.000Z',
           mustChangePassword: false,
+          isSuper: false,
           permissions,
         },
       })
@@ -274,6 +296,7 @@ describe('useUser', () => {
         userId: 1,
         exp: '2026-10-16T12:00:00.000Z',
         mustChangePassword: true,
+        isSuper: false,
         permissions,
       })
       const { user, checkUser } = useUser()

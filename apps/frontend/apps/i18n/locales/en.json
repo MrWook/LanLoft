@@ -755,7 +755,8 @@
         "status": "Status",
         "permissionGroupId": "Permission group",
         "password": "Password",
-        "mustChangePassword": "Has to choose a new password at the next login"
+        "mustChangePassword": "Has to choose a new password at the next login",
+        "isSuper": "Super user, holds every permission"
       },
       "status": {
         "registered": "Registered",

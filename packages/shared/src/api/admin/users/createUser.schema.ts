@@ -10,13 +10,18 @@ export const passwordTypebox = Type.String({
   maxLength: 72,
 })
 
-export const createUserBodySchema = Type.Object({
-  username: Type.String({ minLength: 1, maxLength: 191 }),
-  password: passwordTypebox,
-  status: Type.Enum(UserStatus),
-  permissionGroupId: Type.Number(),
-  mustChangePassword: Type.Boolean(),
-})
+// closed, so that no other column of the user (a nickname, paidAt) comes through; only a super user may send isSuper
+export const createUserBodySchema = Type.Object(
+  {
+    username: Type.String({ minLength: 1, maxLength: 191 }),
+    password: passwordTypebox,
+    status: Type.Enum(UserStatus),
+    permissionGroupId: Type.Number(),
+    mustChangePassword: Type.Boolean(),
+    isSuper: Type.Optional(Type.Boolean()),
+  },
+  { additionalProperties: false },
+)
 
 // without the password hash
 export const createUserPayloadSchema = Type.Object({

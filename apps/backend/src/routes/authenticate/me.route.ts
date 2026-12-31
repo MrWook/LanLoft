@@ -34,6 +34,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         username: userData.username,
         userId: userData.userId,
         mustChangePassword: userData.mustChangePassword,
+        isSuper: userData.isSuper,
       }
     }
     if (cookies[fastify.config.APP_STATIC.jwt.cookieName]) {

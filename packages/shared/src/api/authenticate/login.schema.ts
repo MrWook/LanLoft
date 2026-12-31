@@ -21,6 +21,8 @@ export const loginPayloadSchema = Type.Object({
   userId: Type.Number(),
   // the user may use nothing but the password change until they chose a new password
   mustChangePassword: Type.Boolean(),
+  // a super user may hand out the flag in the user dialog
+  isSuper: Type.Boolean(),
 })
 
 export type LoginBodySchema = Static<typeof loginBodySchema>

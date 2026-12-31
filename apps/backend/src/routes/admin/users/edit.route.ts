@@ -51,13 +51,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      if (userData.isSuper) {
-        // request.user is set by the jwtVerify of the authentication hook
-        if (!request.user?.isSuper) {
-          throw fastify.customErrors.superUserChange({
-            origin: 'usersEdit',
-          })
-        }
+      const isSuper = request.body.isSuper ?? userData.isSuper
+      // request.user is set by the jwtVerify of the authentication hook; only a super user edits a super user or
+      // hands out the flag
+      if (
+        (userData.isSuper || isSuper !== userData.isSuper) &&
+        !request.user?.isSuper
+      ) {
+        throw fastify.customErrors.superUserChange({
+          origin: 'usersEdit',
+        })
+      }
+      // a super user can't take the flag from themselves, so there is always one left
+      if (
+        userData.isSuper &&
+        !isSuper &&
+        request.user?.userId === userData.id
+      ) {
+        throw fastify.customErrors.superUserChange({
+          origin: 'usersEdit',
+        })
+      }
+      // a super user who stays one keeps their group and status; one who loses the flag gets them like any user
+      if (userData.isSuper && isSuper) {
         const hasChangedPermissionGroup =
           userData.permissionGroupId !== request.body.permissionGroupId
         const hasChangedStatus = userData.status !== request.body.status
@@ -95,8 +111,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
           )
         : userData.password
+      // the fields this route edits, never the whole body
       const values = {
-        ...request.body,
+        username: request.body.username,
+        status: request.body.status,
+        permissionGroupId: request.body.permissionGroupId,
+        mustChangePassword: request.body.mustChangePassword,
+        isSuper,
         password,
         ...(passwordChangedAt ? { passwordChangedAt } : {}),
       }
@@ -140,7 +161,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           id: userData.id,
           username: request.body.username,
           permissionGroupId: request.body.permissionGroupId,
-          isSuper: userData.isSuper,
+          isSuper,
           passwordChangedAt,
         })
       }

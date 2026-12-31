@@ -35,6 +35,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
+      // request.user is set by the jwtVerify of the authentication hook
+      if (request.body.isSuper && !request.user?.isSuper) {
+        throw fastify.customErrors.superUserChange({ origin: 'usersCreate' })
+      }
       await requireHeldGroup(
         fastify,
         request,
@@ -53,10 +57,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           if (await users.isNameTaken(request.body.username)) {
             throw fastify.customErrors.usernameTaken({ origin: 'usersCreate' })
           }
+          // the fields this route sets, never the whole body
           return await users.create({
-            ...request.body,
+            username: request.body.username,
             password: passwordHashed,
-            isSuper: false,
+            status: request.body.status,
+            permissionGroupId: request.body.permissionGroupId,
+            mustChangePassword: request.body.mustChangePassword,
+            isSuper: request.body.isSuper ?? false,
           })
         })
       } catch (error) {

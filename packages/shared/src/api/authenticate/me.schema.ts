@@ -13,6 +13,7 @@ export const mePayloadSchema = Type.Object({
   username: Type.Optional(Type.String()),
   userId: Type.Optional(Type.Number()),
   mustChangePassword: Type.Optional(Type.Boolean()),
+  isSuper: Type.Optional(Type.Boolean()),
   status: Type.Enum(MeStatus),
 })
 

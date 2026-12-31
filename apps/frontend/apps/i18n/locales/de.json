@@ -698,7 +698,8 @@
         "status": "Status",
         "permissionGroupId": "Berechtigungsgruppe",
         "password": "Passwort",
-        "mustChangePassword": "Muss bei der nächsten Anmeldung ein neues Passwort wählen"
+        "mustChangePassword": "Muss bei der nächsten Anmeldung ein neues Passwort wählen",
+        "isSuper": "Superuser, hat alle Berechtigungen"
       },
       "status": {
         "registered": "Registriert",

@@ -88,7 +88,7 @@ describe('POST /admin/users/create', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
-  it('should store a hashed password and never a super user', async () => {
+  it('should store a hashed password and only the fields of the form', async () => {
     const createMock = vi
       .spyOn(UsersRepository.prototype, 'create')
       .mockImplementation(async (data) => ({
@@ -114,7 +114,13 @@ describe('POST /admin/users/create', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/create',
-      payload: { ...newUser, isSuper: true },
+      payload: {
+        ...newUser,
+        nickname: 'squatter',
+        paidAt: '2026-01-01T00:00:00.000Z',
+        checkedInAt: '2026-01-01T00:00:00.000Z',
+        passwordChangedAt: 1,
+      },
     })
 
     expect(response.statusCode).toBe(200)
@@ -134,6 +140,14 @@ describe('POST /admin/users/create', () => {
       isSuper: false,
       mustChangePassword: true,
     })
+    expect(Object.keys(storedUser).sort()).toEqual([
+      'isSuper',
+      'mustChangePassword',
+      'password',
+      'permissionGroupId',
+      'status',
+      'username',
+    ])
     expect(storedUser.password).not.toBe('secret-password')
     expect(await bcrypt.compare('secret-password', storedUser.password)).toBe(
       true,
@@ -263,6 +277,41 @@ describe('POST /admin/users/create', () => {
 
     expect(response.statusCode).toBe(403)
     expect(response.json().code).toBe('permissionNotHeld')
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should let a super user create a super user', async () => {
+    const createMock = vi
+      .spyOn(UsersRepository.prototype, 'create')
+      .mockImplementation(async (data) => ({ ...data, id: 3 }) as never)
+    const app = await setupApp({ isSuper: true })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { ...newUser, isSuper: true },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock.mock.calls[0][0]).toMatchObject({ isSuper: true })
+  })
+
+  it('should not let anyone else create a super user', async () => {
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findHeldRouteNames',
+    ).mockResolvedValue(['usersCreate'])
+    const createMock = vi.spyOn(UsersRepository.prototype, 'create')
+    const app = await setupApp({ isSuper: false })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { ...newUser, isSuper: true },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('superUserChange')
     expect(createMock).not.toHaveBeenCalled()
   })
 })

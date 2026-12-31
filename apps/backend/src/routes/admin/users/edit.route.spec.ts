@@ -249,6 +249,7 @@ describe('PUT /admin/users/edit/:id', () => {
       ...body,
       status: UserStatus.BLOCKED,
       password: 'existing-hash',
+      isSuper: false,
     })
   })
 
@@ -358,6 +359,121 @@ describe('PUT /admin/users/edit/:id', () => {
       expect(updateMock).not.toHaveBeenCalled()
     },
   )
+
+  it('should store only the fields of the form', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: {
+        ...body,
+        id: 1,
+        nickname: 'squatter',
+        paidAt: '2026-01-01T00:00:00.000Z',
+        checkedInAt: '2026-01-01T00:00:00.000Z',
+        passwordChangedAt: 1,
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    const [, storedUser] = updateMock.mock.calls[0]
+    expect(Object.keys(storedUser).sort()).toEqual([
+      'isSuper',
+      'mustChangePassword',
+      'password',
+      'permissionGroupId',
+      'status',
+      'username',
+    ])
+    expect(storedUser.isSuper).toBe(false)
+  })
+
+  it('should not let a non-super user make a user a super user', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp({ isSuper: false })
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, isSuper: true },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('superUserChange')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should let a super user make a user a super user', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp({ isSuper: true })
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, isSuper: true },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateMock.mock.calls[0][1]).toMatchObject({ isSuper: true })
+  })
+
+  it('should let a super user take the flag and the group of another super user', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      ...existingUser,
+      isSuper: true,
+    })
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp({ isSuper: true })
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, isSuper: false, permissionGroupId: 3 },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateMock.mock.calls[0][1]).toMatchObject({
+      isSuper: false,
+      permissionGroupId: 3,
+    })
+  })
+
+  it('should not let a super user take the flag from themselves', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      ...existingUser,
+      id: 1,
+      isSuper: true,
+    })
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp({ isSuper: true })
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/1',
+      payload: { ...body, isSuper: false },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('superUserChange')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
 
   it('should allow a super user to change the credentials of a super user', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
