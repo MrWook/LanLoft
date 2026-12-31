@@ -734,7 +734,32 @@
         "success": "The party was archived."
       },
       "openScreen": "Open big screen",
-      "openScreenHint": "Over plain http the browser cannot keep the screen awake: turn off the sleep of the display in the operating system or the kiosk browser. With https or localhost the screen stays awake on its own."
+      "openScreenHint": "Over plain http the browser cannot keep the screen awake: turn off the sleep of the display in the operating system or the kiosk browser. With https or localhost the screen stays awake on its own.",
+      "simulation": {
+        "header": "Party simulation",
+        "description": "Simulates attendees who check in, take seats, play, order and more. It changes party data.",
+        "archiveHint": "Archiving the party removes the simulated data.",
+        "start": "Start simulation",
+        "stop": "Stop simulation",
+        "stopped": "The simulation is not running.",
+        "startedAt": "Running since {time}",
+        "refused": "Refused",
+        "errors": "Errors",
+        "actions": {
+          "checkIn": "Check-ins",
+          "takeSeat": "Seats taken",
+          "playGame": "Games played",
+          "order": "Orders",
+          "handleOrder": "Orders handled",
+          "foodRun": "Food runs",
+          "tournament": "Tournaments",
+          "gameSearch": "Player searches",
+          "helpDesk": "Help desk",
+          "board": "Board",
+          "poll": "Polls",
+          "announcement": "Announcements"
+        }
+      }
     },
     "users": {
       "pendingCount": "{count} waiting for approval",

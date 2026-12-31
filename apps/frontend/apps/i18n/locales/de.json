@@ -673,7 +673,32 @@
         "success": "Die Party wurde archiviert."
       },
       "openScreen": "Großbildschirm öffnen",
-      "openScreenHint": "Über http kann der Browser den Bildschirm nicht wachhalten: Schalte den Ruhezustand des Anzeigegeräts im Betriebssystem oder Kiosk-Browser aus. Mit https oder localhost bleibt der Bildschirm von selbst an."
+      "openScreenHint": "Über http kann der Browser den Bildschirm nicht wachhalten: Schalte den Ruhezustand des Anzeigegeräts im Betriebssystem oder Kiosk-Browser aus. Mit https oder localhost bleibt der Bildschirm von selbst an.",
+      "simulation": {
+        "header": "Party-Simulation",
+        "description": "Simuliert Teilnehmer, die einchecken, Plätze belegen, spielen, bestellen und mehr. Sie verändert Partydaten.",
+        "archiveHint": "Das Archivieren der Party entfernt die simulierten Daten.",
+        "start": "Simulation starten",
+        "stop": "Simulation stoppen",
+        "stopped": "Die Simulation läuft nicht.",
+        "startedAt": "Läuft seit {time}",
+        "refused": "Abgelehnt",
+        "errors": "Fehler",
+        "actions": {
+          "checkIn": "Check-ins",
+          "takeSeat": "Plätze belegt",
+          "playGame": "Spiele gespielt",
+          "order": "Bestellungen",
+          "handleOrder": "Bestellungen bearbeitet",
+          "foodRun": "Essensrunden",
+          "tournament": "Turniere",
+          "gameSearch": "Mitspielersuchen",
+          "helpDesk": "Hilfe-Anfragen",
+          "board": "Schwarzes Brett",
+          "poll": "Umfragen",
+          "announcement": "Ansagen"
+        }
+      }
     },
     "users": {
       "pendingCount": "{count} wartet auf Freigabe | {count} warten auf Freigabe",

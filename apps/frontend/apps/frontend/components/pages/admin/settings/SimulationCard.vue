@@ -1,0 +1,68 @@
+<template>
+  <LayoutWidget
+    v-if="status.available"
+    :title="$t('pages.settings.simulation.header')"
+    :enable-content-actions="true"
+    data-testid="settings-simulation"
+  >
+    <template #widget-content>
+      <p>{{ $t('pages.settings.simulation.description') }}</p>
+      <p class="mt-2">{{ $t('pages.settings.simulation.archiveHint') }}</p>
+      <div class="mt-4">
+        <template v-if="status.running">
+          <p v-if="status.startedAt" data-testid="simulation-started-at">
+            {{
+              $t('pages.settings.simulation.startedAt', {
+                time: $d(new Date(status.startedAt), 'dateDayTime'),
+              })
+            }}
+          </p>
+          <ul class="mt-2" data-testid="simulation-counts">
+            <li v-for="[name, count] in countEntries" :key="name">
+              {{ actionLabel(name) }}: {{ count }}
+            </li>
+          </ul>
+          <p class="mt-2" data-testid="simulation-refused">
+            {{ $t('pages.settings.simulation.refused') }}: {{ status.refused }}
+          </p>
+          <p data-testid="simulation-errors">
+            {{ $t('pages.settings.simulation.errors') }}: {{ status.errors }}
+          </p>
+        </template>
+        <p v-else>{{ $t('pages.settings.simulation.stopped') }}</p>
+      </div>
+    </template>
+    <template #widget-content-action>
+      <VSpacer />
+      <VBtn
+        v-if="status.running"
+        color="error"
+        :prepend-icon="mdiStop"
+        @click="stop"
+      >
+        {{ $t('pages.settings.simulation.stop') }}
+      </VBtn>
+      <VBtn v-else color="primary" :prepend-icon="mdiPlay" @click="start">
+        {{ $t('pages.settings.simulation.start') }}
+      </VBtn>
+    </template>
+  </LayoutWidget>
+</template>
+
+<script lang="ts" setup>
+import { mdiPlay, mdiStop } from '@mdi/js'
+import { useI18n } from 'vue-i18n'
+import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
+import usePartySimulation from '~/composables/pages/admin/usePartySimulation'
+
+const $i18n = useI18n()
+const { status, start, stop } = usePartySimulation()
+
+const countEntries = computed(() => Object.entries(status.value.counts))
+
+// an action the labels do not know yet shows under its key
+const actionLabel = (name: string) => {
+  const path = `pages.settings.simulation.actions.${name}`
+  return $i18n.te(path) ? $i18n.t(path) : name
+}
+</script>

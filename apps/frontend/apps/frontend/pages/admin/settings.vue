@@ -179,6 +179,10 @@
         </template>
       </LayoutWidget>
     </VCol>
+    <!-- it changes party data, so it sits next to the archive that removes it -->
+    <VCol v-if="canSimulate" cols="12">
+      <SimulationCard />
+    </VCol>
     <DialogArchiveParty v-if="canArchive" v-model="isArchiveDialogOpen" />
   </VRow>
 </template>
@@ -199,6 +203,7 @@ import usePermissions from '~/composables/usePermissions'
 import type { MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
+import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 
@@ -212,6 +217,10 @@ const { settings } = useSettings()
 // The settings and the archive are separate permissions, so an admin of the settings may not be allowed to archive.
 const { checkPermissionByRouteName } = usePermissions()
 const canArchive = computed(() => checkPermissionByRouteName('partiesArchive'))
+// the card asks for the status, which the backend refuses without the permission
+const canSimulate = computed(() =>
+  checkPermissionByRouteName('simulationStatus'),
+)
 
 // every language in its own name, as language pickers usually show them
 const languages = Object.values(Language).map((language) => ({

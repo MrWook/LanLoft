@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useApiCall from '~/composables/utils/useApiCall'
+import SimulationCard from './SimulationCard.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const stopped: SimulationStatusPayload = {
+  available: true,
+  running: false,
+  startedAt: null,
+  counts: {},
+  refused: 0,
+  errors: 0,
+}
+const running: SimulationStatusPayload = {
+  available: true,
+  running: true,
+  startedAt: '2026-10-16T18:00:00.000Z',
+  counts: { checkIn: 3, unknownAction: 2 },
+  refused: 4,
+  errors: 1,
+}
+
+describe('SimulationCard', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('renders nothing when unavailable', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ ...stopped, available: false })
+    renderComponent(SimulationCard)
+    await vi.waitFor(() => {
+      expect(useApiCall).toHaveBeenCalled()
+    })
+
+    expect(screen.queryByTestId('settings-simulation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('shows Start when stopped and calls the start route', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
+    renderComponent(SimulationCard)
+    const start = await screen.findByRole('button', {
+      name: 'pages.settings.simulation.start',
+    })
+    expect(
+      screen.queryByRole('button', { name: 'pages.settings.simulation.stop' }),
+    ).not.toBeInTheDocument()
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(running)
+    await userEvent.click(start)
+
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/simulation/start',
+      { method: 'post' },
+      'pages.settings.simulation.start',
+    )
+    expect(
+      await screen.findByRole('button', {
+        name: 'pages.settings.simulation.stop',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows Stop and the counts when running', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(running)
+    // only checkIn has a label
+    vi.spyOn(useNuxtApp().$i18n, 'te').mockImplementation((key: string) =>
+      key.endsWith('.checkIn'),
+    )
+    renderComponent(SimulationCard)
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'pages.settings.simulation.stop',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('simulation-counts')).toHaveTextContent(
+      'pages.settings.simulation.actions.checkIn: 3',
+    )
+    // an action without a label falls back to its key
+    expect(screen.getByTestId('simulation-counts')).toHaveTextContent(
+      'unknownAction: 2',
+    )
+    expect(screen.getByTestId('simulation-refused')).toHaveTextContent('4')
+    expect(screen.getByTestId('simulation-errors')).toHaveTextContent('1')
+    expect(screen.getByTestId('simulation-started-at')).toHaveTextContent(
+      'pages.settings.simulation.startedAt',
+    )
+  })
+
+  it('stops polling on unmount', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    vi.mocked(useApiCall).mockResolvedValue(stopped)
+    const view = renderComponent(SimulationCard)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+
+    view.unmount()
+    await vi.advanceTimersByTimeAsync(20000)
+
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+  })
+})
