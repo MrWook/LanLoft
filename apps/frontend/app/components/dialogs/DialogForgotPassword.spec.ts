@@ -56,6 +56,15 @@ describe('DialogForgotPassword', () => {
     expect(useApiCall).not.toHaveBeenCalled()
   })
 
+  it('refuses a name of spaces only', async () => {
+    await renderDialog()
+
+    await send('   ', '')
+
+    expect(await screen.findByText('form.validation.required')).toBeVisible()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
   it('says someone will come, whatever the name', async () => {
     await renderDialog()
 

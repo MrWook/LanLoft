@@ -23,7 +23,7 @@
             name="name"
             autocomplete="username"
             :label="$t('forgotPassword.name')"
-            :rules="[ruleRequire]"
+            :rules="[ruleFilled]"
             :maxlength="FORGOT_PASSWORD_NAME_MAX_LENGTH"
           />
         </VCol>
@@ -52,7 +52,7 @@ import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useApiCall from '~/composables/utils/useApiCall'
 
-const { ruleRequire } = useFormRules()
+const { ruleFilled } = useFormRules()
 
 const isDialogOpen = defineModel<boolean>({ required: true })
 

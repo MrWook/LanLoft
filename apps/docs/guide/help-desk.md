@@ -49,8 +49,8 @@ button. Tell it to them in person. The request closes, the person's open session
 password at the next login.
 
 Only the orga member who took the request can generate the password, and only for an account whose permissions their own
-group also holds: an `orga` member can't reset the password of an `admin`. The attempt is in the
-[audit log](./audit-log) without the password.
+group also holds: an `orga` member can't reset the password of an `admin`. The reset is in the
+[audit log](./audit-log), without the password.
 
 ## Reminders
 
