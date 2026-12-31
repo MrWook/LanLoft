@@ -47,6 +47,7 @@
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useSeatingPlans from '~/composables/pages/admin/useSeatingPlans'
+import { parseMeters, toCentimeters } from '~/utils/seating/units'
 import {
   SEATING_HALL_MAX_CM,
   SEATING_HALL_MIN_CM,
@@ -72,13 +73,6 @@ const sizeLimits = {
   max: SEATING_HALL_MAX_CM / 100,
 }
 
-// null for anything but meters with at most one decimal, e.g. 19.6
-const parseMeters = (value: string | number): number | null => {
-  const text = String(value).trim()
-  return /^\d+(\.\d)?$/.test(text) ? Number(text) : null
-}
-const toCm = (meters: number) => Math.round(meters * 100)
-
 const ruleName = (value: string) => {
   return value.trim() === ''
     ? $i18n.t('pages.seatingAdmin.dialog.required')
@@ -100,8 +94,8 @@ const ruleMeters = (value: string | number) => {
 const onSave = async () => {
   const response = await $seatingPlans.apiCreate({
     name: model.value.name.trim(),
-    widthCm: toCm(parseMeters(model.value.width)!),
-    depthCm: toCm(parseMeters(model.value.depth)!),
+    widthCm: toCentimeters(parseMeters(model.value.width)!),
+    depthCm: toCentimeters(parseMeters(model.value.depth)!),
   })
   if (response) {
     $emit('save', response)

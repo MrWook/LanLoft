@@ -9,6 +9,8 @@
   >
     <template #default>
       <p data-testid="dialog-confirm-text">{{ shownText }}</p>
+      <!-- what the confirmation concerns, e.g. the people who lose their seat -->
+      <slot />
       <p
         v-if="!text"
         class="text-medium-emphasis mt-2"

@@ -309,6 +309,15 @@ export function renameSeat(
   }
 }
 
+// e.g. "Bühne" on an area
+export function setElementLabel(
+  plan: DraftPlan,
+  key: string,
+  label: string,
+): DraftPlan {
+  return mapElement(plan, key, (element) => ({ ...element, label }))
+}
+
 // One more than the highest label that is a plain number
 export function nextSeatLabel(plan: DraftPlan): string {
   const numbers = plan.elements

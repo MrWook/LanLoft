@@ -17,6 +17,7 @@ import {
   resizeElement,
   resizeHall,
   rotateElement,
+  setElementLabel,
   setSeatCount,
   tableSizePresets,
   toEditBody,
@@ -384,6 +385,21 @@ describe('renameSeat', () => {
     expect(elementOf(renameSeat(plan, 's1', 'A12'), 'a').seats[0].label).toBe(
       'A12',
     )
+  })
+})
+
+describe('setElementLabel', () => {
+  it('should label only the given element', () => {
+    const plan = planOf(
+      table('area', 0, 0, { kind: SeatingElementKind.AREA, label: 'Bühne' }),
+      table('t1', 400, 0),
+    )
+
+    const changed = setElementLabel(plan, 'area', 'Bar')
+
+    expect(elementOf(changed, 'area').label).toBe('Bar')
+    expect(elementOf(changed, 't1')).toBe(elementOf(plan, 't1'))
+    expect(elementOf(plan, 'area').label).toBe('Bühne')
   })
 })
 

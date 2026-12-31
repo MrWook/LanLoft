@@ -116,6 +116,8 @@ beforeEach(() => {
   vi.stubGlobal('useHead', vi.fn())
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('navigateTo', vi.fn())
+  // a spec runs the guard it registered: vi.mocked(onBeforeRouteLeave).mock.calls
+  vi.stubGlobal('onBeforeRouteLeave', vi.fn())
   vi.stubGlobal('abortNavigation', vi.fn())
   vi.stubGlobal('reloadNuxtApp', vi.fn())
   vi.stubGlobal(

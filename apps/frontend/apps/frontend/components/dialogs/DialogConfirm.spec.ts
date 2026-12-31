@@ -87,6 +87,16 @@ describe('DialogConfirm', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('should show what the slot lists below the text', async () => {
+    renderComponent(DialogConfirm, {
+      props: { modelValue: true, data: null, text: 'They lose their seat:' },
+      slots: { default: '<ul><li>anna · 4</li></ul>' },
+    })
+
+    expect(await screen.findByText('They lose their seat:')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent('anna · 4')
+  })
+
   it('should colour the confirm button as given', async () => {
     renderComponent(DialogConfirm, {
       props: {

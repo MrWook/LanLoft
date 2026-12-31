@@ -1,0 +1,254 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  SeatingElementKind,
+  SeatingSide,
+} from '@repo/shared/src/api/general/seating/seatingTypes'
+import { type SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import { toDraft } from '~/utils/seating/draft'
+import {
+  moveElements,
+  removeElements,
+  setSeatCount,
+  toEditBody,
+} from '~/utils/seating/editLayout'
+import useSeatingEditor from './useSeatingEditor'
+
+const { apiGet, apiEdit } = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiEdit: vi.fn(),
+}))
+vi.mock('~/composables/pages/admin/useSeatingPlans', () => ({
+  default: () => ({ apiGet, apiEdit }),
+}))
+
+const anna = { id: 7, username: 'anna' }
+const bob = { id: 9, username: 'bob' }
+
+// two tables, anna sits on seat 4
+const createPlan = (
+  occupants: Record<number, { id: number; username: string }> = { 14: anna },
+): SeatingPlanEntry => {
+  const seat = (
+    id: number,
+    side: SeatingSide,
+    position: number,
+    label: string,
+  ) => ({ id, side, position, label, occupant: occupants[id] ?? null })
+  return {
+    id: 5,
+    name: 'Halle',
+    widthCm: 1200,
+    depthCm: 1960,
+    isActive: true,
+    elements: [
+      {
+        id: 1,
+        kind: SeatingElementKind.TABLE,
+        label: '',
+        x: 100,
+        y: 100,
+        widthCm: 180,
+        depthCm: 80,
+        seats: [
+          seat(11, SeatingSide.TOP, 0, '1'),
+          seat(12, SeatingSide.TOP, 1, '2'),
+          seat(13, SeatingSide.BOTTOM, 0, '3'),
+          seat(14, SeatingSide.BOTTOM, 1, '4'),
+        ],
+      },
+      {
+        id: 2,
+        kind: SeatingElementKind.TABLE,
+        label: '',
+        x: 100,
+        y: 400,
+        widthCm: 180,
+        depthCm: 80,
+        seats: [seat(21, SeatingSide.TOP, 0, '5')],
+      },
+    ],
+  }
+}
+
+const loadEditor = async (plan: SeatingPlanEntry | null = createPlan()) => {
+  apiGet.mockResolvedValueOnce(plan)
+  const editor = useSeatingEditor(5)
+  await editor.load()
+  return editor
+}
+
+describe('useSeatingEditor', () => {
+  beforeEach(() => {
+    apiGet.mockReset()
+    apiEdit.mockReset()
+  })
+
+  it('should load the plan as the draft', async () => {
+    const editor = await loadEditor()
+
+    expect(apiGet).toHaveBeenCalledWith(5)
+    expect(editor.saved.value).toEqual(createPlan())
+    expect(editor.draft.value).toEqual(toDraft(createPlan()))
+    expect(editor.isDirty.value).toBe(false)
+  })
+
+  it('should leave the draft empty when the plan is gone', async () => {
+    const editor = await loadEditor(null)
+
+    expect(editor.saved.value).toBeNull()
+    expect(editor.draft.value).toBeNull()
+  })
+
+  it('should be dirty after a change and not after cancelling it', async () => {
+    const editor = await loadEditor()
+
+    editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
+    expect(editor.isDirty.value).toBe(true)
+
+    editor.cancel()
+    expect(editor.isDirty.value).toBe(false)
+    expect(editor.draft.value).toEqual(toDraft(createPlan()))
+  })
+
+  it('should count a new name as a change', async () => {
+    const editor = await loadEditor()
+
+    editor.apply((plan) => ({ ...plan, name: 'Turnhalle' }))
+
+    expect(editor.isDirty.value).toBe(true)
+  })
+
+  it('should select one element, or add and remove one with shift', async () => {
+    const editor = await loadEditor()
+
+    editor.select('e1', false)
+    expect(editor.selectedKeys.value).toEqual(['e1'])
+    editor.select('e2', true)
+    expect(editor.selectedKeys.value).toEqual(['e1', 'e2'])
+    editor.select('e1', true)
+    expect(editor.selectedKeys.value).toEqual(['e2'])
+    editor.select('e1', false)
+    expect(editor.selectedKeys.value).toEqual(['e1'])
+  })
+
+  it('should drop a removed element from the selection', async () => {
+    const editor = await loadEditor()
+    editor.select('e1', false)
+    editor.select('e2', true)
+
+    editor.apply((plan) => removeElements(plan, ['e1']))
+
+    expect(editor.selectedKeys.value).toEqual(['e2'])
+  })
+
+  it('should save a layout that unseats nobody and reload it', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => moveElements(plan, ['e2'], 0, 100))
+    const body = toEditBody(editor.draft.value!, [])
+    apiEdit.mockResolvedValue(true)
+    apiGet.mockResolvedValueOnce(createPlan())
+
+    expect(await editor.save()).toBe('saved')
+    expect(apiEdit).toHaveBeenCalledExactlyOnceWith(5, body)
+    expect(apiGet).toHaveBeenCalledTimes(2)
+  })
+
+  it('should ask before saving a layout that removes a taken seat', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => setSeatCount(plan, 'e1', SeatingSide.BOTTOM, 1))
+
+    expect(await editor.save()).toBe('confirm')
+    expect(editor.pendingRemovals.value).toEqual([
+      { seatId: 14, userId: 7, username: 'anna', label: '4' },
+    ])
+    expect(apiEdit).not.toHaveBeenCalled()
+  })
+
+  it('should send exactly the confirmed removals', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => setSeatCount(plan, 'e1', SeatingSide.BOTTOM, 1))
+    await editor.save()
+    apiEdit.mockResolvedValue(true)
+    apiGet.mockResolvedValueOnce(createPlan({}))
+
+    expect(await editor.confirmAndSave()).toBe('saved')
+    expect(apiEdit).toHaveBeenCalledExactlyOnceWith(
+      5,
+      expect.objectContaining({
+        confirmedRemovals: [{ seatId: 14, userId: 7 }],
+      }),
+    )
+    expect(editor.pendingRemovals.value).toEqual([])
+  })
+
+  it('should ask again when someone else sat down on a removed seat meanwhile', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => removeElements(plan, ['e1']))
+    await editor.save()
+    apiEdit.mockResolvedValue(null)
+    apiGet.mockResolvedValueOnce(createPlan({ 12: bob, 14: anna }))
+
+    expect(await editor.confirmAndSave()).toBe('confirm')
+    expect(editor.pendingRemovals.value).toEqual([
+      { seatId: 12, userId: 9, username: 'bob', label: '2' },
+      { seatId: 14, userId: 7, username: 'anna', label: '4' },
+    ])
+    // the layout stays as the admin left it
+    expect(editor.draft.value!.elements.map(({ key }) => key)).toEqual(['e2'])
+  })
+
+  it('should report a failed save that unseats the same people', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => removeElements(plan, ['e1']))
+    await editor.save()
+    apiEdit.mockResolvedValue(null)
+    apiGet.mockResolvedValueOnce(createPlan())
+
+    expect(await editor.confirmAndSave()).toBe('failed')
+    expect(editor.pendingRemovals.value).toEqual([
+      { seatId: 14, userId: 7, username: 'anna', label: '4' },
+    ])
+  })
+
+  it('should report a failed save when nobody sits on a removed seat anymore', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => removeElements(plan, ['e1']))
+    await editor.save()
+    apiEdit.mockResolvedValue(null)
+    apiGet.mockResolvedValueOnce(createPlan({}))
+
+    expect(await editor.confirmAndSave()).toBe('failed')
+    expect(editor.pendingRemovals.value).toEqual([])
+  })
+
+  it('should refresh the occupants and keep the unsaved layout', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
+    apiGet.mockResolvedValueOnce(createPlan({ 11: bob }))
+
+    await editor.refreshOccupants()
+
+    const table = editor.draft.value!.elements.find(({ key }) => key === 'e1')!
+    expect(table.x).toBe(300)
+    expect(
+      table.seats.map(({ label, occupant }) => [label, occupant?.username]),
+    ).toEqual([
+      ['1', 'bob'],
+      ['2', undefined],
+      ['3', undefined],
+      ['4', undefined],
+    ])
+    expect(editor.saved.value!.elements[0].seats[0].occupant).toEqual(bob)
+    expect(editor.saved.value!.elements[0].x).toBe(100)
+    expect(editor.isDirty.value).toBe(true)
+  })
+
+  it('should keep the occupants when the reload fails', async () => {
+    const editor = await loadEditor()
+    apiGet.mockResolvedValueOnce(null)
+
+    await editor.refreshOccupants()
+
+    expect(editor.draft.value).toEqual(toDraft(createPlan()))
+  })
+})

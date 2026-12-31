@@ -919,6 +919,59 @@
           "success": "Alle Plätze sind frei."
         }
       }
+    },
+    "seatingEditor": {
+      "header": "Sitzplan bearbeiten",
+      "leaveConfirm": "Du hast ungespeicherte Änderungen. Willst du die Seite trotzdem verlassen?",
+      "name": "Name",
+      "notFound": "Diesen Sitzplan gibt es nicht (mehr).",
+      "removalsDialog": {
+        "header": "Plätze entfernen",
+        "text": "Diese Teilnehmer verlieren ihren Platz, wenn du speicherst:",
+        "confirm": "Trotzdem speichern"
+      },
+      "tools": {
+        "hall": "Halle",
+        "hallWidth": "Breite",
+        "hallDepth": "Tiefe",
+        "hallTooSmall": "Nicht jedes Element passt in eine so kleine Halle.",
+        "table": "Tisch",
+        "tableWidth": "Breite",
+        "tableDepth": "Tiefe",
+        "sizeRange": "Zwischen {min} und {max} cm.",
+        "addTable": "Tisch hinzufügen",
+        "more": "Weitere Elemente",
+        "addArea": "Bereich hinzufügen",
+        "addWall": "Wand hinzufügen",
+        "newArea": "Bereich"
+      },
+      "properties": {
+        "noSelection": "Klicke ein Element an, um es zu bearbeiten. Mit Shift-Klick wählst du mehrere aus, mit den Pfeiltasten verschiebst du sie.",
+        "several": "{count} Elemente ausgewählt",
+        "kinds": {
+          "table": "Tisch",
+          "area": "Bereich",
+          "wall": "Wand"
+        },
+        "label": "Beschriftung",
+        "width": "Breite",
+        "depth": "Tiefe",
+        "rotate": "90° drehen",
+        "seats": "Stühle pro Seite",
+        "sides": {
+          "top": "Oben",
+          "right": "Rechts",
+          "bottom": "Unten",
+          "left": "Links"
+        },
+        "countRange": "Zwischen 0 und {max}.",
+        "seatLabels": "Platznummern",
+        "seatLabel": "Platznummer",
+        "labelTaken": "Diese Nummer hat schon ein anderer Platz.",
+        "labelRequired": "Der Platz braucht eine Nummer.",
+        "duplicate": "Duplizieren",
+        "remove": "Löschen"
+      }
     }
   },
   "feedback": {

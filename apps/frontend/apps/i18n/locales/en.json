@@ -852,6 +852,59 @@
           "success": "Every seat is free."
         }
       }
+    },
+    "seatingEditor": {
+      "header": "Edit seating plan",
+      "leaveConfirm": "You have unsaved changes. Leave the page anyway?",
+      "name": "Name",
+      "notFound": "This seating plan doesn't exist (anymore).",
+      "removalsDialog": {
+        "header": "Remove seats",
+        "text": "These attendees lose their seat when you save:",
+        "confirm": "Save anyway"
+      },
+      "tools": {
+        "hall": "Hall",
+        "hallWidth": "Width",
+        "hallDepth": "Depth",
+        "hallTooSmall": "Not every element fits into a hall this small.",
+        "table": "Table",
+        "tableWidth": "Width",
+        "tableDepth": "Depth",
+        "sizeRange": "Between {min} and {max} cm.",
+        "addTable": "Add table",
+        "more": "More elements",
+        "addArea": "Add area",
+        "addWall": "Add wall",
+        "newArea": "Area"
+      },
+      "properties": {
+        "noSelection": "Click an element to edit it. Shift-click selects several, the arrow keys move them.",
+        "several": "{count} elements selected",
+        "kinds": {
+          "table": "Table",
+          "area": "Area",
+          "wall": "Wall"
+        },
+        "label": "Label",
+        "width": "Width",
+        "depth": "Depth",
+        "rotate": "Rotate 90°",
+        "seats": "Chairs per side",
+        "sides": {
+          "top": "Top",
+          "right": "Right",
+          "bottom": "Bottom",
+          "left": "Left"
+        },
+        "countRange": "Between 0 and {max}.",
+        "seatLabels": "Seat numbers",
+        "seatLabel": "Seat number",
+        "labelTaken": "Another seat already has this number.",
+        "labelRequired": "The seat needs a number.",
+        "duplicate": "Duplicate",
+        "remove": "Delete"
+      }
     }
   },
   "feedback": {
