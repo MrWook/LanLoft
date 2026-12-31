@@ -93,14 +93,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       ) {
         throw fastify.customErrors.loginInvalid({ origin: 'login' })
       }
+      // taken back before the status check, so a registered user who tries again and again whether the approval came
+      // doesn't lock themselves out
+      attemptsKeys.forEach((key) => {
+        failedLogins.reset(key)
+      })
       if (user.status !== UserStatus.ACTIVE) {
         throw fastify.customErrors.userDisabled({
           origin: 'login: status check',
         })
       }
-      attemptsKeys.forEach((key) => {
-        failedLogins.reset(key)
-      })
 
       await reply.code(200).send(await startSession(fastify, reply, user))
     },

@@ -424,6 +424,17 @@ describe('POST /authenticate/login', () => {
       ).toBe(200)
     })
 
+    it('should not lock out a registered user who tries the right password', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(UserStatus.REGISTERED),
+      )
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 15; attempt += 1) {
+        const response = await login(app, { password: 'secret' })
+        expect(response.json().code).toBe('userDisabled')
+      }
+    })
+
     it('should keep counting the failures of a disabled user', async () => {
       vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
         createUser(UserStatus.BLOCKED),
