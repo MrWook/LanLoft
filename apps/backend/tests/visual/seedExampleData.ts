@@ -10,6 +10,7 @@ import gameServersTable from '../../src/db/schema/gameServers'
 import gameServersInfoTable from '../../src/db/schema/gameServersInfo'
 import playingTable from '../../src/db/schema/independent/playing'
 import feedbackTable from '../../src/db/schema/independent/feedback'
+import announcementsTable from '../../src/db/schema/independent/announcements'
 
 // Content the seed (src/db/seedDb.ts) does not have, so every page of the visual regression tests shows
 // something. Everything is fixed (names, dates, ids) because it ends up in the screenshots.
@@ -245,6 +246,30 @@ export default async function seedExampleData(
         feedback:
           'Das Internet war gestern Abend sehr langsam. Könnte man Downloads nachts begrenzen?',
         createdAt: new Date('2019-11-22T08:40:00Z'),
+      },
+    ])
+    .execute()
+
+  // The list only shows announcements from the day the LAN party starts on, the first two were posted on
+  // Thursday (the home page shows their weekday), the others on the day of the fixed clock
+  await db
+    .insert(announcementsTable)
+    .values([
+      {
+        message: 'Willkommen zur LAN! Das WLAN-Passwort hängt am Eingang.',
+        createdAt: new Date('2019-11-21T18:00:00Z'),
+      },
+      {
+        message: 'Bitte ab Mitternacht Headsets benutzen.',
+        createdAt: new Date('2019-11-21T21:30:00Z'),
+      },
+      {
+        message: 'Die Pizza ist da! Abholung am Orga-Tisch.',
+        createdAt: new Date('2019-11-22T11:47:00Z'),
+      },
+      {
+        message: 'Das Counter-Strike: Source Turnier startet in 10 Minuten.',
+        createdAt: new Date('2019-11-22T12:50:00Z'),
       },
     ])
     .execute()

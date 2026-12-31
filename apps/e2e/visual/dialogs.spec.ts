@@ -86,6 +86,15 @@ const dialogs: Dialog[] = [
       ),
   },
   {
+    name: 'announcement-add',
+    path: '/',
+    open: (page) =>
+      openDialog(
+        page,
+        page.getByTestId('home-announcements').getByTestId('dialog-open-add'),
+      ),
+  },
+  {
     name: 'confirm-delete',
     path: '/general/rules',
     open: (page) => openDialog(page, page.getByTestId('button-delete').first()),
