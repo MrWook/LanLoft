@@ -14,6 +14,27 @@ import announcementsTable from '../../src/db/schema/independent/announcements'
 import pollTable from '../../src/db/schema/poll/poll'
 import pollItemsTable from '../../src/db/schema/poll/pollItems'
 import pollVotesTable from '../../src/db/schema/poll/pollVotes'
+import tournamentsTable, {
+  type TournamentsTableNew,
+} from '../../src/db/schema/tournament/tournaments'
+import tournamentTeamsTable from '../../src/db/schema/tournament/tournamentTeams'
+import tournamentTeamMembersTable from '../../src/db/schema/tournament/tournamentTeamMembers'
+import TournamentMatchesRepository from '../../src/db/repository/TournamentMatches'
+import {
+  disputeResult,
+  reportResult,
+  setResult,
+  startTournament,
+} from '../../src/services/tournament/stateChanges'
+import type {
+  StateChange,
+  TournamentState,
+} from '../../src/services/tournament/types'
+import {
+  TournamentMatchStatus,
+  TournamentMode,
+  TournamentStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 // Content the seed (src/db/seedDb.ts) does not have, so every page of the visual regression tests shows
 // something. Everything is fixed (names, dates, ids) because it ends up in the screenshots.
@@ -357,4 +378,478 @@ export default async function seedExampleData(
       ),
     )
     .execute()
+
+  await seedTournaments(db, userId)
+}
+
+// A member of an example team: a guest by name or a user by username
+type ExampleMember = string | { username: string }
+
+interface ExampleTeam {
+  id: number
+  name: string
+  seed: number | null
+  members: ExampleMember[]
+}
+
+// A team's name, its score, the other team's score and name: ['A', 16, 9, 'B'] is a 16:9 of A against B
+type ScoreResult = [string, number, number, string]
+
+// The teams from the first id on, in the order of their seeds. The first `seeded` teams have a seed, the others none.
+const exampleTeams = (
+  firstId: number,
+  entries: [name: string, members: ExampleMember[]][],
+  seeded = entries.length,
+): ExampleTeam[] =>
+  entries.map(([name, members], index) => ({
+    id: firstId + index,
+    name,
+    seed: index < seeded ? index + 1 : null,
+    members,
+  }))
+
+// Teams of one guest each, named like the guest
+const soloTeams = (firstId: number, names: string[]): ExampleTeam[] =>
+  exampleTeams(
+    firstId,
+    names.map((name) => [name, [name]]),
+  )
+
+// Plays a tournament through the engine the way the routes do, every change at the same fixed time. The engine draws
+// the matches and gives them their ids, so a match is found by its teams: the open one they play against each other.
+const playTournament = (
+  db: MySql2Database,
+  tournamentId: number,
+  teams: ExampleTeam[],
+  now: Date,
+  userId: (username: string) => number,
+) => {
+  const repository = new TournamentMatchesRepository(db)
+  const apply = (change: (state: TournamentState) => StateChange) =>
+    repository.applyChange(tournamentId, change, now)
+  const idOf = (name: string) => {
+    const team = teams.find((candidate) => candidate.name === name)
+    if (!team) {
+      throw new Error(`Tournament ${tournamentId} has no team ${name}`)
+    }
+    return team.id
+  }
+  const matchOf = async (names: string[]) => {
+    const ids = names.map(idOf)
+    const match = (await repository.findByTournament(tournamentId)).find(
+      (candidate) =>
+        !candidate.isBye &&
+        candidate.status !== TournamentMatchStatus.DONE &&
+        candidate.teams.length === ids.length &&
+        candidate.teams.every((team) => ids.includes(team.teamId)),
+    )
+    if (!match) {
+      throw new Error(
+        `Tournament ${tournamentId} has no open match of ${names.join(', ')}`,
+      )
+    }
+    return match
+  }
+  const scoresOf = ([first, firstScore, secondScore, second]: ScoreResult) => [
+    { teamId: idOf(first), score: firstScore, rank: null },
+    { teamId: idOf(second), score: secondScore, rank: null },
+  ]
+
+  return {
+    start: () => apply((state) => startTournament(state, () => 0)),
+    setScores: async (results: ScoreResult[]) => {
+      for (const result of results) {
+        const match = await matchOf([result[0], result[3]])
+        await apply((state) =>
+          setResult(state, String(match.id), scoresOf(result)),
+        )
+      }
+    },
+    // the user reports for their team, the result waits for the other team then
+    report: async (username: string, result: ScoreResult) => {
+      const match = await matchOf([result[0], result[3]])
+      await apply((state) =>
+        reportResult(
+          state,
+          String(match.id),
+          userId(username),
+          scoresOf(result),
+        ),
+      )
+    },
+    dispute: async (username: string, names: [string, string]) => {
+      const match = await matchOf(names)
+      await apply((state) =>
+        disputeResult(state, String(match.id), userId(username)),
+      )
+    },
+    // every heat of the round, its teams ranked in the order of the list
+    rankRound: async (round: number, order: string[]) => {
+      const ids = order.map(idOf)
+      const heats = (await repository.findByTournament(tournamentId)).filter(
+        (match) => match.round === round,
+      )
+      for (const heat of heats) {
+        const ranked = [...heat.teams].sort(
+          (a, b) => ids.indexOf(a.teamId) - ids.indexOf(b.teamId),
+        )
+        await apply((state) =>
+          setResult(
+            state,
+            String(heat.id),
+            ranked.map((team, index) => ({
+              teamId: team.teamId,
+              score: null,
+              rank: index + 1,
+            })),
+          ),
+        )
+      }
+    },
+    setServer: async (names: [string, string], gameServerId: number) => {
+      const match = await matchOf(names)
+      await repository.setGameServer(tournamentId, match.id, gameServerId)
+    },
+  }
+}
+
+// The tournaments, one per mode page of the visual regression tests: 1 to 5 run, 6 takes sign-ups, 7 is over. Every
+// team has a seed (6 only some), so the engine draws the same brackets every time.
+const exampleTournaments: (TournamentsTableNew & {
+  id: number
+  teams: ExampleTeam[]
+})[] = [
+  {
+    id: 1,
+    name: 'Counter-Strike: Source 2on2',
+    gameName: 'Counter-Strike: Source',
+    mode: TournamentMode.SINGLE_ELIMINATION,
+    teamSize: 2,
+    minTeamSize: 2,
+    maxTeams: 8,
+    startsAt: new Date('2019-11-22T10:00:00Z'),
+    description: 'Zu zweit auf aim_map und fy_iceworld, bis 16 Runden.',
+    rules: '',
+    settings: {},
+    createdAt: new Date('2019-11-20T18:00:00Z'),
+    // anna and the admin play the first semi-final against each other
+    teams: exampleTeams(101, [
+      ['Headshot Hamster', [{ username: 'anna' }, 'Kalle']],
+      ['Mate & Moral', ['Jonas', 'Mika']],
+      ['Die Unaufhaltsamen Wochenendkrieger', ['Ole', 'Fiete']],
+      ['Lag Legends', ['Lena', 'Marie']],
+      ['Kellerkinder', [{ username: 'admin' }, 'Jojo']],
+      ['Pizza Pending', ['Tim', 'Lars']],
+      ['Camper Kollektiv', ['Svenja', 'Pia']],
+      ['Noscope Nachbarn', ['Basti', 'Flo']],
+    ]),
+  },
+  {
+    id: 2,
+    name: 'Quake 3 Arena Duel',
+    gameName: 'Quake 3 Arena',
+    mode: TournamentMode.DOUBLE_ELIMINATION,
+    teamSize: 1,
+    minTeamSize: 1,
+    maxTeams: null,
+    startsAt: new Date('2019-11-22T11:00:00Z'),
+    description: 'Eins gegen eins auf q3dm17, 20 Frags oder 10 Minuten.',
+    rules: '',
+    settings: {},
+    createdAt: new Date('2019-11-20T18:10:00Z'),
+    teams: soloTeams(201, [
+      'Railgun Rudi',
+      'Rocket Ronja',
+      'xX_Camper_Xx',
+      'Quad Damage Dieter',
+      'Lightning Lotte',
+      'Telefrag Tom',
+    ]),
+  },
+  {
+    id: 3,
+    name: 'CS:GO Wingman Cup',
+    gameName: 'Counter-Strike: Global Offensive',
+    mode: TournamentMode.GROUPS_PLAYOFFS,
+    teamSize: 2,
+    minTeamSize: 2,
+    maxTeams: 8,
+    startsAt: new Date('2019-11-21T19:00:00Z'),
+    description:
+      'Zwei Gruppen, die besten zwei jeder Gruppe spielen um den Pokal.',
+    rules: '',
+    settings: { groupCount: 2, advancePerGroup: 2, thirdPlaceMatch: true },
+    createdAt: new Date('2019-11-20T18:20:00Z'),
+    teams: exampleTeams(301, [
+      ['Dust2 Dudes', ['Nico', 'Paul']],
+      ['Flashbang Familie', ['Emma', 'Lotta']],
+      ['Defuse Kit Deluxe', ['Hannes', 'Malte']],
+      ['Smoke Signals', ['Jule', 'Merle']],
+      ['Eco Round Heroes', ['Timo', 'Kevin']],
+      ['Bombenstimmung', ['Sarah', 'Nele']],
+      ['Leise Sohlen', ['Moritz', 'Jan']],
+      ['Kurz vor Knapp', ['Lisa', 'Tobi']],
+    ]),
+  },
+  {
+    id: 4,
+    name: 'Blobby Volley 2 Liga',
+    gameName: 'Blobby Volley 2',
+    mode: TournamentMode.ROUND_ROBIN,
+    teamSize: 1,
+    minTeamSize: 1,
+    maxTeams: null,
+    startsAt: new Date('2019-11-22T09:00:00Z'),
+    description: 'Jeder gegen jeden, ein Satz bis 15 Punkte.',
+    rules: '',
+    settings: {},
+    createdAt: new Date('2019-11-20T18:30:00Z'),
+    // a user who signs up alone plays as a team named like them
+    teams: exampleTeams(401, [
+      ['anna', [{ username: 'anna' }]],
+      ['Blobby Boris', ['Blobby Boris']],
+      ['orga', [{ username: 'orga' }]],
+      ['Pritsche Paula', ['Pritsche Paula']],
+      ['Schmetter Sepp', ['Schmetter Sepp']],
+    ]),
+  },
+  {
+    id: 5,
+    name: 'FlatOut 2 Rennserie',
+    gameName: 'FlatOut 2',
+    mode: TournamentMode.FFA_RANK_POINTS,
+    teamSize: 1,
+    minTeamSize: 1,
+    maxTeams: 12,
+    startsAt: new Date('2019-11-22T12:00:00Z'),
+    description:
+      'Drei Rennen in Dreiergruppen, die Punkte aller Rennen zählen.',
+    rules: '',
+    settings: { rounds: 3, matchSize: 3 },
+    createdAt: new Date('2019-11-20T18:40:00Z'),
+    teams: soloTeams(501, [
+      'Nitro Nina',
+      'Vollgas Vroni',
+      'Crashtest Carsten',
+      'Drift Dörte',
+      'Rammbock Ralf',
+      'Schrottplatz Schorsch',
+    ]),
+  },
+  {
+    id: 6,
+    name: 'Unreal Tournament 2004 – Capture the Flag 2on2',
+    gameName: 'Unreal Tournament 2004',
+    mode: TournamentMode.SINGLE_ELIMINATION,
+    teamSize: 2,
+    minTeamSize: 2,
+    maxTeams: 8,
+    startsAt: new Date('2019-11-23T14:00:00Z'),
+    description:
+      'Zwei gegen zwei auf den Klassikern **CTF-Face**, **CTF-BridgeOfFate** und **CTF-Maul**. ' +
+      'Meldet euch als Team an oder tretet einem Team bei, dem noch ein Spieler fehlt.',
+    rules:
+      '## Ablauf\n\n' +
+      '- Best of 3, die Maps wählt ihr abwechselnd\n' +
+      '- 15 Minuten Zeitlimit, drei Flaggen gewinnen\n' +
+      '- Das Spiel um Platz 3 läuft parallel zum Finale\n\n' +
+      '## Erlaubt\n\n' +
+      '- Alle Waffen des Standard-Servers\n' +
+      '- Translocator\n\n' +
+      'Ein Spieler meldet das Ergebnis, das andere Team bestätigt es.',
+    settings: { bestOf: 3, thirdPlaceMatch: true },
+    createdAt: new Date('2019-11-21T20:00:00Z'),
+    // three seeded teams, anna next to a guest and a team that misses its second player
+    teams: exampleTeams(
+      601,
+      [
+        ['Flak Cannon Fanclub', ['Mausi', 'Toni']],
+        ['Redeemer Rentner', ['Opa Herbert', 'Opa Klaus']],
+        ['Shock Combo Crew', ['Nils', 'Henrik']],
+        ['Ananas Express', [{ username: 'anna' }, 'Lukas']],
+        ['Einzelkämpfer', ['Paule']],
+        ['Translocator Touristen', ['Fritzi', 'Ida']],
+      ],
+      3,
+    ),
+  },
+  {
+    id: 7,
+    name: 'Age of Empires 2 – 1on1',
+    gameName: 'Age of Empires 2',
+    mode: TournamentMode.PLACEMENT_ELIMINATION,
+    teamSize: 1,
+    minTeamSize: 1,
+    maxTeams: 8,
+    startsAt: new Date('2019-11-21T18:00:00Z'),
+    description: 'Arabia, Best of 3. Jeder spielt seinen Platz aus.',
+    rules: '',
+    settings: { bestOf: 3 },
+    createdAt: new Date('2019-11-20T19:00:00Z'),
+    teams: soloTeams(701, [
+      'Mangonel Manni',
+      'Trebuchet Trudi',
+      'Wololo Willi',
+      'Castle Rush Carla',
+      'Scout Rush Sven',
+      'Villager Vera',
+    ]),
+  },
+]
+
+// The tournaments open their registration with all their teams signed up, then the engine starts and plays them
+const seedTournaments = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  await db
+    .insert(tournamentsTable)
+    .values(
+      exampleTournaments.map(({ teams: _teams, ...tournament }) => ({
+        ...tournament,
+        status: TournamentStatus.REGISTRATION,
+      })),
+    )
+    .execute()
+
+  // the teams signed up a minute after each other, a day after the tournament was created
+  const signUps = exampleTournaments.flatMap(({ id, createdAt, teams }) =>
+    teams.map((team, index) => ({
+      tournamentId: id,
+      team,
+      at: new Date(createdAt.getTime() + (24 * 60 + index) * 60 * 1000),
+    })),
+  )
+  await db
+    .insert(tournamentTeamsTable)
+    .values(
+      signUps.map(({ tournamentId, team, at }) => ({
+        id: team.id,
+        tournamentId,
+        name: team.name,
+        seed: team.seed,
+        createdAt: at,
+      })),
+    )
+    .execute()
+  // the first member is the captain
+  await db
+    .insert(tournamentTeamMembersTable)
+    .values(
+      signUps.flatMap(({ tournamentId, team, at }) =>
+        team.members.map((member, index) => ({
+          tournamentId,
+          teamId: team.id,
+          userId: typeof member === 'string' ? null : userId(member.username),
+          guestName: typeof member === 'string' ? member : null,
+          isCaptain: index === 0,
+          joinedAt: at,
+        })),
+      ),
+    )
+    .execute()
+
+  const play = (id: number, now: string) =>
+    playTournament(
+      db,
+      id,
+      exampleTournaments.find((tournament) => tournament.id === id)!.teams,
+      new Date(now),
+      userId,
+    )
+
+  // The quarter-finals are over. anna reported the first semi-final, which the admin's team has to confirm, on the
+  // Counter-Strike: Source server. The other one waits for its result.
+  const singleElimination = play(1, '2019-11-22T12:30:00Z')
+  await singleElimination.start()
+  await singleElimination.setScores([
+    ['Headshot Hamster', 16, 9, 'Noscope Nachbarn'],
+    ['Lag Legends', 14, 16, 'Kellerkinder'],
+    ['Mate & Moral', 16, 12, 'Camper Kollektiv'],
+    ['Die Unaufhaltsamen Wochenendkrieger', 16, 14, 'Pizza Pending'],
+  ])
+  await singleElimination.report('anna', [
+    'Headshot Hamster',
+    16,
+    11,
+    'Kellerkinder',
+  ])
+  await singleElimination.setServer(['Headshot Hamster', 'Kellerkinder'], 1)
+
+  // The first two rounds of the winners bracket and a match of the losers bracket are played
+  const doubleElimination = play(2, '2019-11-22T12:40:00Z')
+  await doubleElimination.start()
+  await doubleElimination.setScores([
+    ['Quad Damage Dieter', 20, 17, 'Lightning Lotte'],
+    ['xX_Camper_Xx', 12, 20, 'Telefrag Tom'],
+    ['Railgun Rudi', 20, 8, 'Quad Damage Dieter'],
+    ['Rocket Ronja', 20, 18, 'Telefrag Tom'],
+    ['Telefrag Tom', 20, 15, 'Lightning Lotte'],
+  ])
+
+  // Both groups are over, each with a draw, and the first semi-final of the playoffs is played
+  const groupsPlayoffs = play(3, '2019-11-22T12:50:00Z')
+  await groupsPlayoffs.start()
+  await groupsPlayoffs.setScores([
+    ['Dust2 Dudes', 9, 4, 'Kurz vor Knapp'],
+    ['Smoke Signals', 8, 8, 'Eco Round Heroes'],
+    ['Dust2 Dudes', 9, 6, 'Eco Round Heroes'],
+    ['Kurz vor Knapp', 9, 7, 'Smoke Signals'],
+    ['Dust2 Dudes', 9, 7, 'Smoke Signals'],
+    ['Eco Round Heroes', 9, 3, 'Kurz vor Knapp'],
+    ['Flashbang Familie', 9, 2, 'Leise Sohlen'],
+    ['Defuse Kit Deluxe', 9, 7, 'Bombenstimmung'],
+    ['Flashbang Familie', 7, 9, 'Bombenstimmung'],
+    ['Leise Sohlen', 3, 9, 'Defuse Kit Deluxe'],
+    ['Flashbang Familie', 9, 5, 'Defuse Kit Deluxe'],
+    ['Bombenstimmung', 8, 8, 'Leise Sohlen'],
+    ['Dust2 Dudes', 9, 6, 'Defuse Kit Deluxe'],
+  ])
+
+  // Three of five rounds are played, orga disputes the result anna reported in the fourth
+  const roundRobin = play(4, '2019-11-22T12:20:00Z')
+  await roundRobin.start()
+  await roundRobin.setScores([
+    ['Blobby Boris', 15, 11, 'Schmetter Sepp'],
+    ['orga', 15, 13, 'Pritsche Paula'],
+    ['anna', 15, 8, 'Schmetter Sepp'],
+    ['Blobby Boris', 12, 15, 'orga'],
+    ['anna', 15, 10, 'Pritsche Paula'],
+    ['Schmetter Sepp', 15, 9, 'orga'],
+  ])
+  await roundRobin.report('anna', ['anna', 15, 13, 'orga'])
+  await roundRobin.dispute('orga', ['anna', 'orga'])
+
+  // Two of three races are over
+  const ffa = play(5, '2019-11-22T12:55:00Z')
+  await ffa.start()
+  await ffa.rankRound(1, [
+    'Nitro Nina',
+    'Vollgas Vroni',
+    'Crashtest Carsten',
+    'Drift Dörte',
+    'Rammbock Ralf',
+    'Schrottplatz Schorsch',
+  ])
+  await ffa.rankRound(2, [
+    'Vollgas Vroni',
+    'Rammbock Ralf',
+    'Nitro Nina',
+    'Crashtest Carsten',
+    'Schrottplatz Schorsch',
+    'Drift Dörte',
+  ])
+
+  // Played to the end: the losers of each round play for the places behind the winners
+  const placement = play(7, '2019-11-21T21:00:00Z')
+  await placement.start()
+  await placement.setScores([
+    ['Castle Rush Carla', 2, 1, 'Scout Rush Sven'],
+    ['Wololo Willi', 2, 0, 'Villager Vera'],
+    ['Mangonel Manni', 2, 0, 'Castle Rush Carla'],
+    ['Trebuchet Trudi', 1, 2, 'Wololo Willi'],
+    ['Mangonel Manni', 2, 1, 'Wololo Willi'],
+    ['Trebuchet Trudi', 2, 0, 'Castle Rush Carla'],
+    ['Scout Rush Sven', 2, 1, 'Villager Vera'],
+  ])
 }

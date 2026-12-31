@@ -5,6 +5,7 @@ import { widgetByTitle } from '../support/vuetify'
 import { visual } from './env'
 import { pollCard } from '../support/poll'
 import { openPollPage, unvotedPoll, votedPoll } from './pollPage'
+import { tournamentMatch } from '../support/tournaments'
 
 // Every dialog as the admin sees it, opened on its page. The content is the seed plus
 // apps/backend/tests/visual/seedExampleData.ts. Only the dialog is compared, so a change of
@@ -22,6 +23,16 @@ const serverGame = 'Counter-Strike: Source'
 const timetableEvent = 'Counter-Strike: Source Turnier'
 // two seeded games that can be merged: one has only a GameDig id, the other only an ETI id
 const mergeableGames = ['Abiotic Factor', '8-Bit Armies']
+// The tournaments of seedExampleData.ts: the first one runs, the admin plays the semi-final anna reported and is no
+// member of the other one, which waits for its result. The sixth one takes sign-ups.
+const runningTournament = '/gaming/tournaments/1'
+const reportedMatch = ['Headshot Hamster', 'Kellerkinder'] as const
+const readyMatch = [
+  'Mate & Moral',
+  'Die Unaufhaltsamen Wochenendkrieger',
+] as const
+const openTournament = '/gaming/tournaments/6'
+const openTournamentName = 'Unreal Tournament 2004 – Capture the Flag 2on2'
 
 const rowWithCell = (page: Page, cell: string) =>
   page
@@ -57,13 +68,40 @@ const openDialog = async (page: Page, opener: Locator) => {
   return dialog
 }
 
-// The dialog of a game information loads the games for its box art select once it opens
-const openGameInformationDialog = async (page: Page, opener: Locator) => {
-  const games = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/api/admin/games',
+// A dialog that loads a list for its select once it opens, e.g. the games, is ready when the list is there
+const openDialogLoading = async (
+  page: Page,
+  opener: Locator,
+  apiPath: string,
+) => {
+  const list = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === apiPath,
   )
   const dialog = await openDialog(page, opener)
-  await games
+  await list
+  return dialog
+}
+
+// The dialogs of a game information and of a tournament load the games for their game select
+const openGamesDialog = (page: Page, opener: Locator) =>
+  openDialogLoading(page, opener, '/api/admin/games')
+
+// An admin's dialog of a match loads the game servers to pick the match's one from. The card of the match is below
+// the dialog, so the mouse leaves it: a field under the mouse would show as hovered, wherever the bracket put the card.
+const openMatchDialog = async (
+  page: Page,
+  teams: readonly [string, string],
+) => {
+  const dialog = await openDialogLoading(
+    page,
+    tournamentMatch(page, teams[0]).filter({
+      has: page
+        .getByTestId('tournament-match-team')
+        .filter({ has: page.getByText(teams[1], { exact: true }) }),
+    }),
+    '/api/gaming/game-server',
+  )
+  await page.mouse.move(0, 0)
   return dialog
 }
 
@@ -132,14 +170,13 @@ const dialogs: Dialog[] = [
   {
     name: 'game-information-add',
     path: '/gaming/gameInformation',
-    open: (page) =>
-      openGameInformationDialog(page, page.getByTestId('dialog-open-add')),
+    open: (page) => openGamesDialog(page, page.getByTestId('dialog-open-add')),
   },
   {
     name: 'game-information-edit',
     path: '/gaming/gameInformation',
     open: async (page) => {
-      const dialog = await openGameInformationDialog(
+      const dialog = await openGamesDialog(
         page,
         page
           .getByTestId('layout-widget-list-entry')
@@ -188,6 +225,49 @@ const dialogs: Dialog[] = [
       const details = await openTimetableEvent(page)
       return openDialog(page, details.getByTestId('button-edit'))
     },
+  },
+  {
+    name: 'tournament-add',
+    path: '/gaming/tournaments',
+    open: (page) => openGamesDialog(page, page.getByTestId('dialog-open-add')),
+  },
+  {
+    // its registration is open, so its mode and settings can still change
+    name: 'tournament-edit',
+    path: openTournament,
+    open: async (page) => {
+      await page.getByTestId('tournament-admin-menu').click()
+      const dialog = await openGamesDialog(
+        page,
+        page.getByTestId('tournament-edit'),
+      )
+      await expect(
+        dialog.getByLabel(de.pages.tournaments.dialog.name),
+      ).toHaveValue(openTournamentName)
+      return dialog
+    },
+  },
+  {
+    name: 'tournament-team-add',
+    path: `${openTournament}?tab=teams`,
+    open: (page) => openDialog(page, page.getByTestId('teams-add-team')),
+  },
+  {
+    name: 'tournament-seeds',
+    path: `${openTournament}?tab=teams`,
+    open: (page) => openDialog(page, page.getByTestId('teams-edit-seeds')),
+  },
+  {
+    // the admin enters the result of a match of other teams
+    name: 'tournament-match-report',
+    path: runningTournament,
+    open: (page) => openMatchDialog(page, readyMatch),
+  },
+  {
+    // the admin's team confirms or disputes the result the other team reported, or the admin sets it
+    name: 'tournament-match-confirm',
+    path: runningTournament,
+    open: (page) => openMatchDialog(page, reportedMatch),
   },
   {
     name: 'download-add',
