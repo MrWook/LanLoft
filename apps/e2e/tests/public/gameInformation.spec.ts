@@ -39,6 +39,6 @@ test('an unknown game shows the not found page', async ({ page }) => {
 
   expect(response?.status()).toBe(404)
   await expect(
-    page.getByRole('heading', { name: de.fetch.errors.notFound }),
+    page.getByRole('heading', { name: de.errorPage.notFound.title }),
   ).toBeVisible()
 })

@@ -381,6 +381,22 @@ describe('PageServer', () => {
     },
   )
 
+  it('should name the game and address of the server in the delete confirmation', async () => {
+    mockGameServers({ isAllowedToDelete: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getServerWidget('Minecraft')).getByTestId('button-delete'),
+    )
+
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Minecraft (10.0.0.2:25565)',
+    })
+  })
+
   it('should delete a server after confirming and reload the servers', async () => {
     const $gameServers = mockGameServers({ isAllowedToDelete: true })
     await renderPage()

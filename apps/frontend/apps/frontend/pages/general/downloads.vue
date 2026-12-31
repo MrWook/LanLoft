@@ -18,6 +18,13 @@
             :enable-content-actions="true"
             class="download"
           >
+            <!-- in the header, away from the download button, so it is not hit by mistake -->
+            <template #widget-header-action>
+              <ButtonDelete
+                v-if="$downloads.isAllowedToDelete.value"
+                @click.stop="onDelete(download)"
+              />
+            </template>
             <template #widget-content>
               <a
                 :href="fileUrl(download)"
@@ -67,11 +74,6 @@
                   }}
                 </template>
               </VBtn>
-              <ButtonDelete
-                v-if="$downloads.isAllowedToDelete.value"
-                class="ms-2"
-                @click.stop="onDelete(download)"
-              />
             </template>
           </LayoutWidget>
         </LayoutWidgetGrid>
@@ -111,6 +113,7 @@
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
+      :item-name="confirmDialogData?.name"
       @confirm="onConfirmRemove"
     />
   </div>

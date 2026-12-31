@@ -2,6 +2,7 @@
   <VDialog
     v-model="isOpen"
     :persistent="persistent"
+    :max-width="maxWidth"
     data-testid="dialog-wrapper"
   >
     <template #activator="{ props }">
@@ -12,6 +13,7 @@
       :title="title"
       :enable-content-actions="true"
       :btn-primary-text="btnPrimaryText"
+      :btn-primary-color="btnPrimaryColor"
       :btn-primary-show="btnPrimaryShow"
       :btn-secondary-show="btnSecondaryShow"
       :btn-secondary-text="btnSecondaryText"
@@ -34,10 +36,13 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
   persistent?: boolean
+  maxWidth?: number
 }
 
 const emit = defineEmits(['update:modelValue', 'save'])
 const componentProps = withDefaults(defineProps<Props>(), {
+  // as wide as the window by default
+  maxWidth: undefined,
   btnPrimaryShow: true,
   btnSecondaryShow: true,
 })

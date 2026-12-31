@@ -125,7 +125,7 @@ test('renaming game information moves its page to the new name', async ({
   const oldPage = await page.goto(`/gaming/gameInformation/${name}`)
   expect(oldPage?.status()).toBe(404)
   await expect(
-    page.getByRole('heading', { name: de.fetch.errors.notFound }),
+    page.getByRole('heading', { name: de.errorPage.notFound.title }),
   ).toBeVisible()
 })
 

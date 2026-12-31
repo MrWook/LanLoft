@@ -83,6 +83,18 @@ describe('FormTimetableEventMenu', () => {
     },
   )
 
+  it('should show the edit button in front of the delete button', async () => {
+    renderMenu({ editable: true, deletable: true })
+
+    await openMenu()
+
+    expect(
+      screen
+        .getByTestId('button-edit')
+        .compareDocumentPosition(screen.getByTestId('button-delete')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it.each([
     ['button-edit', 'edit'],
     ['button-delete', 'delete'],

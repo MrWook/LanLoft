@@ -52,12 +52,13 @@
                   <span class="server-address" data-testid="server-address">
                     {{ server.info.socketAddress }}
                   </span>
-                  <ClientOnly>
-                    <CopyToClipboard
-                      v-model="server.info.socketAddress"
-                      class="ml-1"
-                    />
-                  </ClientOnly>
+                  <CopyToClipboard
+                    v-model="server.info.socketAddress"
+                    :copied-message="
+                      $t('pages.gaming.server.messages.copiedToClipboard')
+                    "
+                    class="ml-1"
+                  />
                 </div>
 
                 <div
@@ -137,6 +138,10 @@
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
+      :item-name="
+        confirmDialogData &&
+        `${confirmDialogData.gameName} (${confirmDialogData.info.socketAddress})`
+      "
       @confirm="onConfirmRemove"
     />
   </div>

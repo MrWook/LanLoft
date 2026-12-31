@@ -34,15 +34,15 @@
               />
             </div>
             <span class="flex-grow-1">{{ row.name }}</span>
-            <ButtonDelete
-              v-if="$gameInformation.isAllowedToDelete.value && !isPreview"
-              class="mx-2"
-              @click.stop="onDelete(row)"
-            />
             <ButtonEdit
               v-if="$gameInformation.isAllowedToUpdate.value && !isPreview"
               class="mx-2"
               @click.stop="openEdit(row)"
+            />
+            <ButtonDelete
+              v-if="$gameInformation.isAllowedToDelete.value && !isPreview"
+              class="mx-2"
+              @click.stop="onDelete(row)"
             />
             <!-- shows that the row opens the details of the game -->
             <VIcon :icon="mdiChevronRight" class="ml-2 text-medium-emphasis" />
@@ -74,6 +74,7 @@
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
+      :item-name="confirmDialogData?.name"
       @confirm="onConfirmRemove"
     />
   </VRow>

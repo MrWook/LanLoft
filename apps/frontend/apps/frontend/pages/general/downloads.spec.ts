@@ -269,6 +269,36 @@ describe('downloads page', () => {
     },
   )
 
+  it('should show the delete button in the header, away from the download button', async () => {
+    mockDownloads({ isAllowedToDelete: true })
+    await renderPage()
+
+    const widget = getDownloadWidget('Map Pack')
+    const deleteButton = within(widget).getByTestId('button-delete')
+    expect(within(widget).getByTestId('widget-header')).toContainElement(
+      deleteButton,
+    )
+    expect(
+      within(widget).getByTestId('widget-content-action'),
+    ).not.toContainElement(deleteButton)
+  })
+
+  it('should name the download in the delete confirmation', async () => {
+    mockDownloads({ isAllowedToDelete: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getDownloadWidget('Map Pack')).getByTestId('button-delete'),
+    )
+
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Map Pack',
+    })
+  })
+
   it('should delete a download after confirming and reload the downloads', async () => {
     const $downloads = mockDownloads({ isAllowedToDelete: true })
     await renderPage()

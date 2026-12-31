@@ -386,6 +386,22 @@ describe('timetable page', () => {
     expect(shownEvents()).toHaveLength(3)
   })
 
+  it('should name the event in the delete confirmation', async () => {
+    mockTimetable({ isAllowedToDelete: true })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'delete Opening' }),
+    )
+
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Opening',
+    })
+  })
+
   it('should remove an event after confirming its deletion', async () => {
     const $timetable = mockTimetable({ isAllowedToDelete: true })
     await renderPage()

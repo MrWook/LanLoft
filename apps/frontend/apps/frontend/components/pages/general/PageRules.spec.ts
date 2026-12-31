@@ -247,6 +247,18 @@ describe('PageRules', () => {
     },
   )
 
+  it('should show the edit button in front of the delete button', async () => {
+    mockRules({ isAllowedToDelete: true, isAllowedToUpdate: true })
+    await renderPage()
+
+    const row = getRow('No cheating')
+    expect(
+      within(row)
+        .getByTestId('button-edit')
+        .compareDocumentPosition(within(row).getByTestId('button-delete')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('should delete a rule after confirming and reload the rules', async () => {
     const $rules = mockRules({ isAllowedToDelete: true })
     await renderPage()
@@ -254,7 +266,12 @@ describe('PageRules', () => {
     await userEvent.click(
       within(getRow('No cheating')).getByTestId('button-delete'),
     )
-    expect(await screen.findByText('dialog.confirm.text')).toBeInTheDocument()
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'No cheating',
+    })
     await userEvent.click(screen.getByRole('button', { name: 'form.delete' }))
 
     expect($rules.apiDelete).toHaveBeenCalledExactlyOnceWith(2)

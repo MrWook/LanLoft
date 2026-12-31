@@ -404,7 +404,27 @@
   "dialog": {
     "confirm": {
       "header": "Löschen",
-      "text": "Sind Sie sicher das Sie diesen Eintrag löschen möchten?"
+      "text": "Möchtest du diesen Eintrag wirklich löschen?",
+      "textNamed": "Möchtest du „{name}“ wirklich löschen?",
+      "irreversible": "Das lässt sich nicht rückgängig machen."
+    }
+  },
+  "copiedToClipboard": "In die Zwischenablage kopiert",
+  "errorPage": {
+    "status": "Fehler {code}",
+    "toHome": "Zur Startseite",
+    "retry": "Erneut versuchen",
+    "notFound": {
+      "title": "Seite nicht gefunden",
+      "text": "Diese Seite gibt es nicht oder nicht mehr. Prüf die Adresse oder starte auf der Startseite neu."
+    },
+    "accessDenied": {
+      "title": "Kein Zugriff",
+      "text": "Für diese Seite fehlen dir die Rechte. Melde dich mit einem passenden Konto an oder frag die Orga."
+    },
+    "serverError": {
+      "title": "Da ist etwas schiefgelaufen",
+      "text": "Die Seite konnte gerade nicht geladen werden. Versuch es in einem Moment noch einmal."
     }
   }
 }

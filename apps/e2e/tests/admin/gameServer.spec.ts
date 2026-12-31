@@ -55,6 +55,11 @@ test('admin adds a custom game server, changes its port and deletes it again', a
     .filter({ hasText: `${ip}:27015` })
   await expect(server.getByTestId('widget-header-text')).toHaveText(game)
 
+  await server.getByTestId('copy-to-clipboard').click()
+  await expect(page.getByTestId('toast')).toContainText(
+    de.pages.gaming.server.messages.copiedToClipboard,
+  )
+
   await server.getByTestId('button-edit').click()
   await expect(dialog.getByLabel(labels.ip)).toHaveValue(ip)
   await dialog.getByLabel(labels.port).fill('27016')
@@ -70,6 +75,8 @@ test('admin adds a custom game server, changes its port and deletes it again', a
   await expect(editedServer.getByTestId('widget-header-text')).toHaveText(game)
 
   await editedServer.getByTestId('button-delete').click()
+  // the confirmation names the server, so the right one is deleted
+  await expect(page.getByRole('dialog')).toContainText(`${game} (${ip}:27016)`)
   await page
     .getByRole('dialog')
     .getByRole('button', { name: de.form.delete })

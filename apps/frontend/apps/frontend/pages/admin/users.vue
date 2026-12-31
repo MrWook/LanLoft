@@ -27,25 +27,13 @@
           {{ getPermissionGroup(item) }}
         </template>
         <template #[`item.actions`]="{ item }">
-          <ButtonDelete
-            v-if="$users.isAllowedToDelete.value && !item.isSuper"
-            @click.stop="onDelete(item)"
-          />
-          <!-- the super user cannot be deleted, an invisible button of the same size keeps the edit buttons in line -->
-          <VBtn
-            v-else-if="$users.isAllowedToDelete.value"
-            icon
-            density="compact"
-            variant="plain"
-            class="action-placeholder"
-            data-testid="button-delete-placeholder"
-            aria-hidden="true"
-            tabindex="-1"
-            disabled
-          />
           <ButtonEdit
             v-if="$users.isAllowedToUpdate.value"
             @click.stop="openEdit(item)"
+          />
+          <ButtonDelete
+            v-if="$users.isAllowedToDelete.value && !item.isSuper"
+            @click.stop="onDelete(item)"
           />
         </template>
       </VDataTable>
@@ -60,6 +48,7 @@
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
+      :item-name="confirmDialogData?.username"
       @confirm="onConfirmRemove"
     />
   </VRow>
@@ -140,9 +129,3 @@ const onConfirmRemove = async (event: ListUserEntry) => {
   }
 }
 </script>
-
-<style lang="scss" scoped>
-.action-placeholder {
-  visibility: hidden;
-}
-</style>

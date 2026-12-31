@@ -18,15 +18,15 @@
               {{ index + 1 }}.
             </span>
             <span class="flex-grow-1">{{ row.text }}</span>
-            <ButtonDelete
-              v-if="$rules.isAllowedToDelete.value && !isPreview"
-              class="mx-2"
-              @click.stop="onDelete(row)"
-            />
             <ButtonEdit
               v-if="$rules.isAllowedToUpdate.value && !isPreview"
               class="mx-2"
               @click.stop="openEdit(row)"
+            />
+            <ButtonDelete
+              v-if="$rules.isAllowedToDelete.value && !isPreview"
+              class="mx-2"
+              @click.stop="onDelete(row)"
             />
           </div>
         </template>
@@ -42,6 +42,7 @@
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
+      :item-name="confirmDialogData?.text"
       @confirm="onConfirmRemove"
     />
   </VRow>

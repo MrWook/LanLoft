@@ -18,7 +18,7 @@
       </VBtn>
       <VBtn
         v-if="btnPrimaryShow"
-        color="primary"
+        :color="btnPrimaryColor"
         :disabled="isLoading"
         @click="primaryFn"
       >
@@ -35,6 +35,7 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 
 const emit = defineEmits(['primary', 'secondary'])
 const props = withDefaults(defineProps<LayoutWidgetFormProps>(), {
+  btnPrimaryColor: 'primary',
   btnPrimaryShow: true,
   btnSecondaryShow: true,
 })

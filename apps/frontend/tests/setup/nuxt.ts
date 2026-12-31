@@ -62,6 +62,7 @@ beforeEach(() => {
   }
   const route = reactive({
     path: '/',
+    fullPath: '/',
     params: {},
     query: {},
     hash: '',
@@ -99,6 +100,7 @@ beforeEach(() => {
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('navigateTo', vi.fn())
   vi.stubGlobal('abortNavigation', vi.fn())
+  vi.stubGlobal('reloadNuxtApp', vi.fn())
   vi.stubGlobal(
     'createError',
     vi.fn((input: { statusCode: number; statusMessage?: string }) =>

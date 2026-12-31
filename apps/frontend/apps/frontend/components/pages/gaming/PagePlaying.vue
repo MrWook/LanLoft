@@ -86,6 +86,7 @@
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
+      :item-name="confirmDialogData?.gameName"
       @confirm="onConfirmRemove"
     />
   </div>

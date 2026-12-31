@@ -52,13 +52,13 @@ test('an unknown page shows the not found page with a link home', async ({
 
   expect(response?.status()).toBe(404)
   await expect(
-    page.getByRole('heading', { name: de.fetch.errors.notFound }),
+    page.getByRole('heading', { name: de.errorPage.notFound.title }),
   ).toBeVisible()
 
   await waitForHydration(page)
   await page
     .getByTestId('layout-content')
-    .getByRole('link', { name: de.home })
+    .getByRole('link', { name: de.errorPage.toHome })
     .click()
 
   await expect(page).toHaveURL('/')

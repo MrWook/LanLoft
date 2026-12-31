@@ -337,6 +337,34 @@ describe('PageGameInformation', () => {
     },
   )
 
+  it('should name the game in the delete confirmation', async () => {
+    mockGameInformation({ isAllowedToDelete: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getRow('Minecraft')).getByTestId('button-delete'),
+    )
+
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Minecraft',
+    })
+  })
+
+  it('should show the edit button in front of the delete button', async () => {
+    mockGameInformation({ isAllowedToDelete: true, isAllowedToUpdate: true })
+    await renderPage()
+
+    const row = getRow('Minecraft')
+    expect(
+      within(row)
+        .getByTestId('button-edit')
+        .compareDocumentPosition(within(row).getByTestId('button-delete')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('should delete a game after confirming and reload the games', async () => {
     const $gameInformation = mockGameInformation({ isAllowedToDelete: true })
     await renderPage()

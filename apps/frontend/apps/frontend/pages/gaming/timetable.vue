@@ -32,6 +32,7 @@
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
+      :item-name="confirmDialogData?.title"
       @confirm="onConfirmRemove"
     />
   </VRow>

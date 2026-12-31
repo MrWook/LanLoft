@@ -13,9 +13,58 @@ describe('DialogConfirm', () => {
 
     expect(await screen.findByText('dialog.confirm.header')).toBeInTheDocument()
     expect(screen.getByText('dialog.confirm.text')).toBeInTheDocument()
+    expect(screen.getByText('dialog.confirm.irreversible')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'form.delete' }),
     ).toBeInTheDocument()
+  })
+
+  it('should name the entry that is deleted', async () => {
+    renderComponent(DialogConfirm, {
+      props: { modelValue: true, data: { id: 1 }, itemName: 'Counter-Strike' },
+    })
+
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Counter-Strike',
+    })
+    expect(screen.queryByText('dialog.confirm.text')).not.toBeInTheDocument()
+  })
+
+  it('should cut a long name', async () => {
+    renderComponent(DialogConfirm, {
+      props: { modelValue: true, data: { id: 1 }, itemName: 'a'.repeat(100) },
+    })
+
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: `${'a'.repeat(79)}…`,
+    })
+  })
+
+  it('should be narrower than the window, it only holds a question', async () => {
+    renderComponent(DialogConfirm, {
+      props: { modelValue: true, data: { id: 1 } },
+    })
+
+    const widget = await screen.findByTestId('layout-widget')
+    expect(widget.closest('.v-overlay__content')).toHaveStyle({
+      maxWidth: '560px',
+    })
+  })
+
+  it('should colour the delete button as destructive', async () => {
+    renderComponent(DialogConfirm, {
+      props: { modelValue: true, data: { id: 1 } },
+    })
+
+    expect(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    ).toHaveClass('text-error')
   })
 
   it('should show the given texts', async () => {
@@ -33,6 +82,24 @@ describe('DialogConfirm', () => {
     expect(screen.getByText('Merge these two games?')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Merge' })).toBeInTheDocument()
     expect(screen.queryByText('dialog.confirm.header')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('dialog.confirm.irreversible'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should colour the confirm button as given', async () => {
+    renderComponent(DialogConfirm, {
+      props: {
+        modelValue: true,
+        data: { id: 1 },
+        confirmText: 'Merge',
+        confirmColor: 'primary',
+      },
+    })
+
+    const button = await screen.findByRole('button', { name: 'Merge' })
+    expect(button).toHaveClass('text-primary')
+    expect(button).not.toHaveClass('text-error')
   })
 
   it('should emit the data on confirm and close', async () => {

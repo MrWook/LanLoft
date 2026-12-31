@@ -336,7 +336,27 @@
   "dialog": {
     "confirm": {
       "header": "Delete",
-      "text": "Are you sure that you want to delete this entry?"
+      "text": "Do you really want to delete this entry?",
+      "textNamed": "Do you really want to delete “{name}”?",
+      "irreversible": "This cannot be undone."
+    }
+  },
+  "copiedToClipboard": "Copied to clipboard",
+  "errorPage": {
+    "status": "Error {code}",
+    "toHome": "Go to the home page",
+    "retry": "Try again",
+    "notFound": {
+      "title": "Page not found",
+      "text": "This page does not exist, or no longer does. Check the address or start over from the home page."
+    },
+    "accessDenied": {
+      "title": "No access",
+      "text": "You lack the permissions for this page. Log in with an account that has them or ask the organisers."
+    },
+    "serverError": {
+      "title": "Something went wrong",
+      "text": "The page could not be loaded right now. Please try again in a moment."
     }
   }
 }

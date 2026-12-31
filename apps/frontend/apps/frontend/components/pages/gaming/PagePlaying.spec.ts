@@ -197,6 +197,22 @@ describe('PagePlaying', () => {
     },
   )
 
+  it('should name the game in the delete confirmation', async () => {
+    mockPlaying(true)
+    await renderPage()
+
+    await userEvent.click(
+      within(getGameWidget('Minecraft')).getByTestId('button-delete'),
+    )
+
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Minecraft',
+    })
+  })
+
   it('should remove a game after confirming without reloading the list', async () => {
     const $playing = mockPlaying(true)
     await renderPage()

@@ -19,15 +19,10 @@
     </template>
     <LayoutWidget :title="typedEvent.title" :enable-content-actions="true">
       <template #widget-header-action>
+        <ButtonEdit v-if="typedEvent.editable" @click="onEdit(typedEvent)" />
         <ButtonDelete
           v-if="typedEvent.deletable"
-          class="float-right"
           @click="onDelete(typedEvent)"
-        />
-        <ButtonEdit
-          v-if="typedEvent.editable"
-          class="float-right"
-          @click="onEdit(typedEvent)"
         />
       </template>
       <template #widget-content>
