@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import itemsTable from '../schema/orders/items'
 import itemGroupsTable from '../schema/orders/itemGroups'
 import itemGroupAssociationsTable from '../schema/orders/itemGroupAssociations'
@@ -42,6 +42,12 @@ const itemColumns = {
   stock: itemsTable.stock,
   imagePath: filesTable.filePath,
 }
+const adminItemColumns = {
+  ...itemColumns,
+  minStock: itemsTable.minStock,
+  restockAlertedAt: itemsTable.restockAlertedAt,
+  isActive: itemsTable.isActive,
+}
 const bundleColumns = {
   id: itemGroupsTable.id,
   name: itemGroupsTable.name,
@@ -62,8 +68,16 @@ const itemFields = ({
   description,
   price,
   stock,
+  minStock,
   isActive,
-}: OrderItemBody) => ({ name, description, price, stock, isActive })
+}: OrderItemBody) => ({
+  name,
+  description,
+  price,
+  stock,
+  minStock,
+  isActive,
+})
 const bundleFields = ({
   name,
   description,
@@ -127,7 +141,7 @@ class OrderCatalogRepository {
   // The admin's catalog: everything, what is switched off included, sorted as the offer
   async findAll(): Promise<AdminOrderCatalogPayload> {
     const items = await this.db
-      .select({ ...itemColumns, isActive: itemsTable.isActive })
+      .select(adminItemColumns)
       .from(itemsTable)
       .leftJoin(filesTable, eq(filesTable.id, itemsTable.imageId))
       .orderBy(asc(itemsTable.name), asc(itemsTable.id))
@@ -149,7 +163,10 @@ class OrderCatalogRepository {
       .execute()
 
     return {
-      items,
+      items: items.map((item) => ({
+        ...item,
+        restockAlertedAt: item.restockAlertedAt?.toISOString() ?? null,
+      })),
       bundles: bundles.map((bundle) => ({
         ...bundle,
         contents: (contents.get(bundle.id) ?? []).map(toLineContent),
@@ -166,13 +183,109 @@ class OrderCatalogRepository {
     return { id }
   }
 
+  // The restock flag stays only while the item is still short of the same minimum: a stock at the minimum or above,
+  // a stock that is unlimited by now and a changed or removed minimum all start the next shortage afresh. Reads the
+  // row under its lock first, since a single UPDATE would see its own new values and not the old minimum.
   async updateItem(id: number, item: OrderItemBody): Promise<boolean> {
-    const result = await this.db
-      .update(itemsTable)
-      .set(itemFields(item))
-      .where(eq(itemsTable.id, id))
+    return await this.db.transaction(
+      async (transaction) => {
+        const rows = await transaction
+          .select({
+            minStock: itemsTable.minStock,
+            restockAlertedAt: itemsTable.restockAlertedAt,
+          })
+          .from(itemsTable)
+          .where(eq(itemsTable.id, id))
+          .for('update')
+          .execute()
+        if (!rows.length) {
+          return false
+        }
+
+        const [{ minStock, restockAlertedAt }] = rows
+        const isStillShort =
+          item.stock !== null &&
+          item.minStock !== null &&
+          item.stock < item.minStock &&
+          item.minStock === minStock
+        await transaction
+          .update(itemsTable)
+          .set({
+            ...itemFields(item),
+            restockAlertedAt: isStillShort ? restockAlertedAt : null,
+          })
+          .where(eq(itemsTable.id, id))
+          .execute()
+        return true
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // The items below their minimum stock, sorted by name; an unlimited item and one without a minimum are never short
+  async findShortItems(): Promise<
+    {
+      id: number
+      name: string
+      stock: number
+      minStock: number
+      restockAlertedAt: Date | null
+    }[]
+  > {
+    const rows = await this.db
+      .select({
+        id: itemsTable.id,
+        name: itemsTable.name,
+        stock: itemsTable.stock,
+        minStock: itemsTable.minStock,
+        restockAlertedAt: itemsTable.restockAlertedAt,
+      })
+      .from(itemsTable)
+      .where(
+        and(
+          isNotNull(itemsTable.stock),
+          isNotNull(itemsTable.minStock),
+          lt(itemsTable.stock, itemsTable.minStock),
+        ),
+      )
+      .orderBy(asc(itemsTable.name), asc(itemsTable.id))
       .execute()
-    return result[0].affectedRows > 0
+    // The where clause keeps both columns from being null, which the row types don't know
+    return rows.map((row) => ({
+      ...row,
+      stock: row.stock!,
+      minStock: row.minStock!,
+    }))
+  }
+
+  // Adds bought items to the stock and resolves the new stock, null for an item that doesn't exist or is unlimited.
+  // One UPDATE adds and clears the flag, so two restocks at once can't lose one of them; the flag's condition tests
+  // the new stock: Drizzle emits the SET clause in the order the columns are declared in the table, `stock` before
+  // `restockAlertedAt`, and MariaDB applies the assignments left to right.
+  async restock(id: number, quantity: number): Promise<number | null> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const result = await transaction
+          .update(itemsTable)
+          .set({
+            stock: sql`${itemsTable.stock} + ${quantity}`,
+            restockAlertedAt: sql`if(${itemsTable.minStock} is not null and ${itemsTable.stock} >= ${itemsTable.minStock}, null, ${itemsTable.restockAlertedAt})`,
+          })
+          .where(and(eq(itemsTable.id, id), isNotNull(itemsTable.stock)))
+          .execute()
+        if (!result[0].affectedRows) {
+          return null
+        }
+
+        const [{ stock }] = await transaction
+          .select({ stock: itemsTable.stock })
+          .from(itemsTable)
+          .where(eq(itemsTable.id, id))
+          .execute()
+        return stock
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   // Refuses an item a bundle holds, it is taken out of the bundle first; the orders keep its name and price. Locks the

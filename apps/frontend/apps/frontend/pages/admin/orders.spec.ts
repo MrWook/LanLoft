@@ -34,6 +34,8 @@ const catalog: AdminOrderCatalogPayload = {
       description: '',
       price: 250,
       stock: null,
+      minStock: null,
+      restockAlertedAt: null,
       isActive: true,
       imagePath: null,
     },

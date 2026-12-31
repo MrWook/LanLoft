@@ -30,6 +30,7 @@ export const orderItemBodySchema = Type.Object({
   description: descriptionTypebox,
   price: priceTypebox,
   stock: nullableStockTypebox,
+  minStock: nullableStockTypebox,
   isActive: Type.Boolean(),
 })
 
@@ -72,6 +73,11 @@ export const catalogImagePayloadSchema = Type.Object({
 // works it out.
 const adminOrderItemTypebox = Type.Object({
   ...offerItemTypebox.properties,
+  minStock: nullableStockTypebox,
+  restockAlertedAt: Type.Union([
+    Type.String({ format: 'date-time' }),
+    Type.Null(),
+  ]),
   isActive: Type.Boolean(),
 })
 const adminOrderBundleTypebox = Type.Object({

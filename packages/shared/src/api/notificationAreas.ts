@@ -41,6 +41,7 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.DUTY_SHIFT_TAKEN]: NotificationArea.DUTY,
   [NotificationKey.DUTY_SHIFT_TAKEN_ORGA]: NotificationArea.DUTY,
   [NotificationKey.DUTY_SHIFT_CLAIMED]: NotificationArea.DUTY,
+  [NotificationKey.STOCK_LOW]: NotificationArea.ORDERS,
 }
 
 // A time of day as HH:mm on a 24 hour clock.

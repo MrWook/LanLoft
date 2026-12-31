@@ -22,6 +22,8 @@ const item: AdminOrderItem = {
   description: '0,5 l',
   price: 250,
   stock: 12,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: '/files/cola.png',
   isActive: true,
 }
@@ -137,6 +139,7 @@ describe('DialogOrderItem', () => {
           description: '0,5 l',
           price: 250,
           stock: 12,
+          minStock: null,
           isActive: true,
         },
         undefined,
@@ -417,6 +420,7 @@ describe('DialogOrderItem', () => {
           description: '0,5 l',
           price: 300,
           stock: null,
+          minStock: null,
           isActive: true,
         },
         3,
@@ -425,6 +429,43 @@ describe('DialogOrderItem', () => {
       expect(apiRemoveImage).not.toHaveBeenCalled()
       expect(view.emitted('saved')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('should send the minimum stock of the field', async () => {
+      renderDialog(item)
+      await screen.findByText(`${labels}.editHeader`)
+
+      await type('minStock', '10')
+      await submit('form.edit')
+
+      expect(apiSaveItem).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ minStock: 10 }),
+        3,
+      )
+    })
+
+    it('should send null for an empty minimum stock', async () => {
+      renderDialog({ ...item, minStock: 10 })
+      await screen.findByText(`${labels}.editHeader`)
+      expect(getField('minStock')).toHaveValue(10)
+
+      await type('minStock', '')
+      await submit('form.edit')
+
+      expect(apiSaveItem).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ minStock: null }),
+        3,
+      )
+    })
+
+    it('should not send a minimum stock the rules refuse', async () => {
+      renderDialog(item)
+      await screen.findByText(`${labels}.editHeader`)
+
+      await type('minStock', '1.5')
+      await submit('form.edit')
+
+      expect(apiSaveItem).not.toHaveBeenCalled()
     })
 
     it('should replace the image of the item', async () => {

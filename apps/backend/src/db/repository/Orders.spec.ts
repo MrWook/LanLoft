@@ -534,6 +534,162 @@ describe('OrdersRepository', () => {
     })
   })
 
+  describe('the minimum stock', () => {
+    const restockAlertedAtOf = async (itemId: number) => {
+      const [row] = await drizzleSetup.db
+        .select({ restockAlertedAt: itemsTable.restockAlertedAt })
+        .from(itemsTable)
+        .where(eq(itemsTable.id, itemId))
+        .execute()
+      return row.restockAlertedAt
+    }
+
+    const placeFor = async (
+      userId: number,
+      paymentMethodId: number,
+      lines: RequestedOrderLine[],
+    ) =>
+      await place(userId, { paymentMethodId, note: '', lines }, nowInSeconds())
+
+    it('should list an item that falls below its minimum once and flag it', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const name = uniqueName('Cola')
+      const colaId = await seedItem({ name, stock: 12, minStock: 10 })
+
+      const first = await placeFor(user.id, paymentMethodId, [item(colaId, 3)])
+      expect(first.lowStock).toEqual([{ id: colaId, name, stock: 9 }])
+      expect(await restockAlertedAtOf(colaId)).toBeInstanceOf(Date)
+
+      const second = await placeFor(user.id, paymentMethodId, [item(colaId, 1)])
+      expect(second.lowStock).toEqual([])
+    })
+
+    it('should not alert again after a cancel and a new order', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem({ stock: 12, minStock: 10 })
+      const first = await placeFor(user.id, paymentMethodId, [item(colaId, 3)])
+
+      await repository.cancel(first.id, user.id, nowInSeconds())
+      const again = await placeFor(user.id, paymentMethodId, [item(colaId, 3)])
+
+      expect(again.lowStock).toEqual([])
+      expect(await restockAlertedAtOf(colaId)).toBeInstanceOf(Date)
+    })
+
+    it('should not alert an item at its minimum, without a minimum or unlimited', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const atMinimum = await seedItem({ stock: 12, minStock: 10 })
+      const withoutMinimum = await seedItem({ stock: 12 })
+      const unlimited = await seedItem({ stock: null, minStock: 10 })
+
+      const { lowStock } = await placeFor(user.id, paymentMethodId, [
+        item(atMinimum, 2),
+        item(withoutMinimum, 11),
+        item(unlimited, 5),
+      ])
+
+      expect(lowStock).toEqual([])
+      expect(await restockAlertedAtOf(atMinimum)).toBeNull()
+      expect(await restockAlertedAtOf(withoutMinimum)).toBeNull()
+      expect(await restockAlertedAtOf(unlimited)).toBeNull()
+    })
+
+    it('should alert the item a bundle holds', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const name = uniqueName('Cola')
+      const colaId = await seedItem({ name, stock: 12, minStock: 10 })
+      const menuId = await seedBundle([{ itemId: colaId, quantity: 3 }])
+
+      const { lowStock } = await placeFor(user.id, paymentMethodId, [
+        bundle(menuId, 1),
+      ])
+
+      expect(lowStock).toEqual([{ id: colaId, name, stock: 9 }])
+    })
+
+    it('should list a sale alike', async () => {
+      const paymentMethodId = await seedPaymentMethod()
+      const name = uniqueName('Cola')
+      const colaId = await seedItem({ name, stock: 12, minStock: 10 })
+
+      const first = await sell(
+        staff.id,
+        { paymentMethodId, lines: [item(colaId, 3)] },
+        nowInSeconds(),
+      )
+      const second = await sell(
+        staff.id,
+        { paymentMethodId, lines: [item(colaId, 1)] },
+        nowInSeconds(),
+      )
+
+      expect(first.lowStock).toEqual([{ id: colaId, name, stock: 9 }])
+      expect(second.lowStock).toEqual([])
+    })
+    it('should list an item again when it is bought back to the minimum and then falls below it', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const name = uniqueName('Cola')
+      const colaId = await seedItem({ name, stock: 12, minStock: 10 })
+      await placeFor(user.id, paymentMethodId, [item(colaId, 3)])
+
+      expect(await catalog.restock(colaId, 1)).toBe(10)
+      expect(await restockAlertedAtOf(colaId)).toBeNull()
+      const again = await placeFor(user.id, paymentMethodId, [item(colaId, 1)])
+
+      expect(again.lowStock).toEqual([{ id: colaId, name, stock: 9 }])
+      expect(await restockAlertedAtOf(colaId)).toBeInstanceOf(Date)
+    })
+  })
+
+  describe('findSoldSince', () => {
+    it('should count a direct line and a bundle contents, not the orders before the date, canceled or rejected ones', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem({ stock: 100 })
+      const pizzaId = await seedItem({ stock: 100 })
+      const menuId = await seedBundle([
+        { itemId: colaId, quantity: 2 },
+        { itemId: pizzaId, quantity: 1 },
+      ])
+      const now = nowInSeconds()
+      const since = secondsBefore(now, 3600)
+      const order = async (
+        lines: RequestedOrderLine[],
+        values: Partial<OrdersTableNew> = { status: OrderStatus.ORDERED },
+      ) => {
+        const { id } = await place(
+          user.id,
+          { paymentMethodId, note: '', lines },
+          now,
+        )
+        await updateOrder(id, values)
+      }
+      await order([item(colaId, 3)])
+      await order([bundle(menuId, 2)], { status: OrderStatus.DONE })
+      await order([item(colaId, 7)], { createdAt: secondsBefore(since, 60) })
+      await order([item(colaId, 11)], { status: OrderStatus.CANCELED })
+      await order([item(pizzaId, 13)], { status: OrderStatus.REJECTED })
+
+      const sold = await repository.findSoldSince([colaId, pizzaId], since)
+
+      expect(sold).toEqual(
+        new Map([
+          [colaId, 7],
+          [pizzaId, 2],
+        ]),
+      )
+    })
+
+    it('should resolve an empty map without items', async () => {
+      expect(await repository.findSoldSince([], new Date())).toEqual(new Map())
+    })
+  })
+
   describe('findByUser', () => {
     it("should hold only the user's orders, newest first, with their payment method", async () => {
       const now = nowInSeconds()

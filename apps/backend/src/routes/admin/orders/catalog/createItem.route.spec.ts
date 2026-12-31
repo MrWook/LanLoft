@@ -12,6 +12,7 @@ const item = {
   description: 'Eiskalt',
   price: 250,
   stock: 12,
+  minStock: null,
   isActive: true,
 }
 

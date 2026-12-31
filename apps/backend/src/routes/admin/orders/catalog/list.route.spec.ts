@@ -16,6 +16,8 @@ const catalog: AdminOrderCatalogPayload = {
       description: 'Eiskalt',
       price: 250,
       stock: 0,
+      minStock: null,
+      restockAlertedAt: null,
       imagePath: '/images/cola.png',
       isActive: false,
     },

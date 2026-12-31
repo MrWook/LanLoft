@@ -56,6 +56,7 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{name} hat "{title}" von {previous} übernommen.',
     [NotificationKey.DUTY_SHIFT_CLAIMED]:
       '{name} hat die offene Schicht "{title}" übernommen.',
+    [NotificationKey.STOCK_LOW]: '{name} geht zur Neige: noch {stock}.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -98,6 +99,7 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{name} took "{title}" from {previous}.',
     [NotificationKey.DUTY_SHIFT_CLAIMED]:
       '{name} took the open shift "{title}".',
+    [NotificationKey.STOCK_LOW]: '{name} is running low: {stock} left.',
   },
 }
 

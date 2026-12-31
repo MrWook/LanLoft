@@ -29,6 +29,8 @@ const createItem = (
   description: '',
   price: 250,
   stock: null,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: null,
   isActive,
 })

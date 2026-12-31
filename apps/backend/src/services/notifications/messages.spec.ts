@@ -49,6 +49,7 @@ describe('notificationText', () => {
     (language) => {
       const params = {
         order: 7,
+        stock: 9,
         tournament: 'CS2',
         game: 'Quake',
         seat: 'A1',

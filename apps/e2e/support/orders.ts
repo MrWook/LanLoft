@@ -54,6 +54,7 @@ export const createOrderItem = async (
     description: 'created by e2e',
     price: 250,
     stock: null,
+    minStock: null,
     isActive: true,
     ...fields,
   }

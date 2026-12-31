@@ -43,6 +43,7 @@
         @changed="refreshCatalog()"
       />
       <AdminOrderReport v-else-if="activeTab === 'report'" />
+      <AdminOrderShoppingList v-else-if="activeTab === 'shoppingList'" />
     </VCol>
   </VRow>
 </template>
@@ -54,6 +55,7 @@ import AdminOrderItems from '~/components/pages/admin/orders/AdminOrderItems.vue
 import AdminOrderPaymentMethods from '~/components/pages/admin/orders/AdminOrderPaymentMethods.vue'
 import AdminOrderQueue from '~/components/pages/admin/orders/AdminOrderQueue.vue'
 import AdminOrderReport from '~/components/pages/admin/orders/AdminOrderReport.vue'
+import AdminOrderShoppingList from '~/components/pages/admin/orders/AdminOrderShoppingList.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useOrdersAdmin from '~/composables/pages/admin/useOrdersAdmin'
@@ -97,6 +99,7 @@ const tabNames = [
   'bundles',
   'paymentMethods',
   'report',
+  'shoppingList',
 ] as const
 type TabName = (typeof tabNames)[number]
 
@@ -109,6 +112,8 @@ const isAllowed = (tab: TabName) => {
       return $counter.isAllowedToView.value || $counter.isAllowedToSell.value
     case 'report':
       return $orders.isAllowedToReport.value
+    case 'shoppingList':
+      return $orders.isAllowedToShoppingList.value
     default:
       return $catalog.isAllowedToList.value
   }

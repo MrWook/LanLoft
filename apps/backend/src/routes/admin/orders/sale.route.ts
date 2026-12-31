@@ -7,6 +7,7 @@ import {
 import { auditRequest } from '../../../services/auditLog/auditContext'
 import OrdersRepository from '../../../db/repository/Orders'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
+import notifyLowStock from './helper/notifyLowStock'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -45,6 +46,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         if (sale.isCharged && sale.balance !== null) {
           auditRequest(request, { change: { balance: { to: sale.balance } } })
         }
+        // The sale is stored, so the staff hears of the shortage after the commit
+        await notifyLowStock(fastify, sale.lowStock)
         return { id: sale.id, balance: sale.balance }
       } catch (error) {
         return rethrowOrderError(fastify, error, 'ordersAdminSell')

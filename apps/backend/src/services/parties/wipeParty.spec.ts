@@ -160,7 +160,7 @@ describe('wipeParty', () => {
     })
 
     const catalog = new OrderCatalogTestRepository(db)
-    const itemId = await catalog.seedItem()
+    const itemId = await catalog.seedItem({ restockAlertedAt: NOW })
     const paymentMethodId = await catalog.seedPaymentMethod()
     const { id: orderId } = await new OrdersTestRepository(db).place(
       userId,
@@ -319,6 +319,20 @@ describe('wipeParty', () => {
     })
 
     expect(await links.findAllOfUser(userId)).toEqual(before)
+  })
+
+  // the next party's first shortage alerts again
+  it('should unflag the items that alerted a restock', async () => {
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    const items = await isolated.db
+      .select({ restockAlertedAt: itemsTable.restockAlertedAt })
+      .from(itemsTable)
+      .execute()
+    expect(items.length).toBeGreaterThan(0)
+    expect(items.every((row) => row.restockAlertedAt === null)).toBe(true)
   })
 
   it('resets balance cards to 0', async () => {

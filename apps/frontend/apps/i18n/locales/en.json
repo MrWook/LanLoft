@@ -822,6 +822,7 @@
         "adminOrders": "Manage orders",
         "adminOrdersBalance": "Balances",
         "adminOrdersCatalog": "Order catalog",
+        "adminOrdersShoppingList": "Shopping list",
         "adminParties": "Parties",
         "adminPermissionGroups": "Permission groups",
         "adminSeating": "Seating plans",
@@ -942,6 +943,8 @@
         "seatingClear": "Clear every seat",
         "ordersCatalogList": "View the order catalog",
         "ordersCatalogEdit": "Edit the order catalog",
+        "ordersShoppingList": "View the shopping list",
+        "ordersRestock": "Add bought items to the stock",
         "ordersList": "View own orders",
         "ordersCreate": "Place orders",
         "ordersUpdate": "Cancel own order",
@@ -994,7 +997,8 @@
         "items": "Items",
         "bundles": "Bundles",
         "paymentMethods": "Payment methods",
-        "report": "Report"
+        "report": "Report",
+        "shoppingList": "Shopping list"
       },
       "status": "Status",
       "actions": "Actions",
@@ -1042,6 +1046,16 @@
         "outstanding": "Outstanding",
         "debt": "Owed"
       },
+      "shoppingList": {
+        "item": "Item",
+        "stock": "Stock",
+        "minStock": "Minimum",
+        "since": "Short since",
+        "toBuy": "To buy",
+        "quantity": "Bought quantity",
+        "bought": "Bought",
+        "empty": "Nothing to buy"
+      },
       "validation": {
         "priceInvalid": "Enter a price from {min} to {max} € with at most two decimals.",
         "stockInvalid": "Enter a whole number from {min} to {max}, or leave the field empty.",
@@ -1061,7 +1075,10 @@
         "isActive": "On offer",
         "isInactive": "Not on offer",
         "image": "Image",
-        "removeImage": "Remove image"
+        "removeImage": "Remove image",
+        "minStock": "Minimum stock",
+        "minStockHint": "Empty = no alert. Below this, the staff gets a push.",
+        "short": "Short"
       },
       "bundles": {
         "header": "Add bundle",
@@ -1109,6 +1126,9 @@
         },
         "save": {
           "success": "Saved."
+        },
+        "restock": {
+          "success": "Stock updated."
         },
         "delete": {
           "success": "Deleted."

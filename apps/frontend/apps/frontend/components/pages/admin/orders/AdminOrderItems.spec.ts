@@ -61,6 +61,8 @@ const cola: AdminOrderItem = {
   description: '0,5 l',
   price: 250,
   stock: 12,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: '/files/cola.png',
   isActive: true,
 }
@@ -70,6 +72,8 @@ const pizza: AdminOrderItem = {
   description: '',
   price: 600,
   stock: null,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: null,
   isActive: true,
 }
@@ -79,6 +83,8 @@ const chips: AdminOrderItem = {
   description: '',
   price: 150,
   stock: 0,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: null,
   isActive: false,
 }
@@ -147,6 +153,20 @@ describe('AdminOrderItems', () => {
       expect(
         within(getRow('Chips')).getByTestId('item-stock'),
       ).toHaveTextContent(/^0$/)
+    })
+
+    it('should mark an item whose restock alert went out as short', () => {
+      renderTable(
+        createCatalog([
+          { ...cola, minStock: 20, restockAlertedAt: '2026-11-30T18:30:00Z' },
+          pizza,
+        ]),
+      )
+
+      expect(
+        within(getRow('Cola')).getByTestId('item-short'),
+      ).toHaveTextContent('pages.ordersAdmin.items.short')
+      expect(within(getRow('Pizza')).queryByTestId('item-short')).toBeNull()
     })
 
     it('should show the image of an item that has one', () => {

@@ -11,6 +11,10 @@ import {
 } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import { type OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import {
+  type RestockBody,
+  type ShoppingListPayload,
+} from '@repo/shared/src/api/admin/orders/shoppingList.schema'
+import {
   type OrderScope,
   type OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
@@ -81,6 +85,23 @@ export default function useOrdersAdmin() {
     return await useApiCall<OrderReportPayload>(`${apiBasePath}/report`, {})
   }
 
+  const apiShoppingList = async () => {
+    return await useApiCall<ShoppingListPayload>(
+      `${apiBasePath}/shopping-list`,
+      {},
+    )
+  }
+
+  // The bought quantity goes into the stock, the answer is the stock afterwards
+  const apiRestock = async (id: number, quantity: number) => {
+    const body: RestockBody = { quantity }
+    return await useApiCall<{ stock: number }>(
+      `${apiBasePath}/shopping-list/${id}/restock`,
+      { method: 'post', body },
+      `${messagePath}.restock`,
+    )
+  }
+
   // Every button follows the permission of its own route, status, paid, locked and lock-open share one
   const $permissions = usePermissions()
   const isAllowedToList = computed(() => {
@@ -96,6 +117,13 @@ export default function useOrdersAdmin() {
     return $permissions.checkPermissionByRouteName('ordersAdminReport')
   })
 
+  const isAllowedToShoppingList = computed(() => {
+    return $permissions.checkPermissionByRouteName('ordersShoppingList')
+  })
+  const isAllowedToRestock = computed(() => {
+    return $permissions.checkPermissionByRouteName('ordersRestock')
+  })
+
   return {
     apiList,
     apiUpdateStatus,
@@ -104,9 +132,13 @@ export default function useOrdersAdmin() {
     apiLockOpen,
     apiRemove,
     apiReport,
+    apiShoppingList,
+    apiRestock,
     isAllowedToList,
     isAllowedToUpdate,
     isAllowedToRemove,
     isAllowedToReport,
+    isAllowedToShoppingList,
+    isAllowedToRestock,
   }
 }

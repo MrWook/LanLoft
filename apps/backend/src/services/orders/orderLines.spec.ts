@@ -14,6 +14,7 @@ import {
   itemTotals,
   mergeLines,
   priceOrder,
+  restockQuantity,
   stockToReturn,
 } from './orderLines'
 
@@ -407,5 +408,43 @@ describe('itemTotals', () => {
 
   it('is empty for no lines', () => {
     expect(itemTotals([])).toEqual([])
+  })
+})
+
+describe('restockQuantity', () => {
+  const window = {
+    start: new Date('2026-11-27T00:00:00Z'),
+    end: new Date('2026-11-30T00:00:00Z'),
+  }
+  const midParty = new Date('2026-11-28T00:00:00Z')
+
+  it('projects the sales rate over the hours left', () => {
+    expect(
+      restockQuantity({ stock: 4, minStock: 10, sold: 48 }, window, midParty),
+    ).toBe(92)
+  })
+
+  it('falls back to the minimum before the start, after the end and without a window', () => {
+    const shortItem = { stock: 4, minStock: 10, sold: 48 }
+
+    expect(
+      restockQuantity(shortItem, window, new Date('2026-11-26T00:00:00Z')),
+    ).toBe(6)
+    expect(
+      restockQuantity(shortItem, window, new Date('2026-11-30T00:00:00Z')),
+    ).toBe(6)
+    expect(restockQuantity(shortItem, null, midParty)).toBe(6)
+  })
+
+  it('falls back to the minimum when nothing was sold', () => {
+    expect(
+      restockQuantity({ stock: 4, minStock: 10, sold: 0 }, window, midParty),
+    ).toBe(6)
+  })
+
+  it('falls back to the minimum when the stock covers the projected need', () => {
+    expect(
+      restockQuantity({ stock: 4, minStock: 10, sold: 1 }, window, midParty),
+    ).toBe(6)
   })
 })

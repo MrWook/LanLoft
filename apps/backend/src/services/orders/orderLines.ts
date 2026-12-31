@@ -18,6 +18,13 @@ export interface CatalogItemRow {
   isActive: boolean
 }
 
+// An item an order or a sale took below its minimum stock, which the staff is told about once
+export interface LowStockItem {
+  id: number
+  name: string
+  stock: number
+}
+
 export interface CatalogBundleRow {
   id: number
   name: string
@@ -230,4 +237,29 @@ export const itemTotals = (
   }
 
   return [...totals.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+}
+
+const MILLISECONDS_PER_HOUR = 3_600_000
+
+// How many of an item to buy: at least what brings the stock back to the minimum. Inside the party window the sales so
+// far set a rate per hour, and what that rate sells in the hours left, less the stock, can ask for more. Before the
+// start, after the end and without a window there is no rate to project.
+export const restockQuantity = (
+  item: { stock: number; minStock: number; sold: number },
+  window: { start: Date; end: Date } | null,
+  now: Date,
+): number => {
+  const toMinimum = item.minStock - item.stock
+
+  if (!window || now <= window.start || now >= window.end) {
+    return toMinimum
+  }
+
+  const hoursIn =
+    (now.getTime() - window.start.getTime()) / MILLISECONDS_PER_HOUR
+  const hoursLeft =
+    (window.end.getTime() - now.getTime()) / MILLISECONDS_PER_HOUR
+  const projected = Math.ceil((item.sold / hoursIn) * hoursLeft) - item.stock
+
+  return Math.max(toMinimum, projected)
 }
