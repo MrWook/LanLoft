@@ -12,25 +12,30 @@
       <LayoutWidget :enable-header="false">
         <template #widget-content>
           <TimetableSubscribe />
-          <TimetableLegend />
-          <!-- by CSS instead of useDisplay, so the server renders the one that fits as well -->
-          <div class="d-none d-md-block" data-testid="timetable-calendar">
-            <FormTimetable
-              :events="shownEvents"
-              @edit="onEditEvent"
-              @delete="onDelete"
-              @remind="onRemind"
-            />
-          </div>
-          <!-- a wrapper of its own, the display of the list's root would override d-md-none -->
-          <div class="d-md-none" data-testid="timetable-list">
-            <TimetableAgenda
-              :events="shownEvents"
-              @edit="onEditEvent"
-              @delete="onDelete"
-              @remind="onRemind"
-            />
-          </div>
+          <!-- a first load that failed is no empty timetable -->
+          <LoadFailed v-if="isLoadFailed" :on-retry="refresh" />
+          <template v-else>
+            <TimetableLegend />
+            <!-- by CSS instead of useDisplay, so the server renders the one that fits as well -->
+            <div class="d-none d-md-block" data-testid="timetable-calendar">
+              <FormTimetable
+                :events="shownEvents"
+                :now="now"
+                @edit="onEditEvent"
+                @delete="onDelete"
+                @remind="onRemind"
+              />
+            </div>
+            <!-- a wrapper of its own, the display of the list's root would override d-md-none -->
+            <div class="d-md-none" data-testid="timetable-list">
+              <TimetableAgenda
+                :events="shownEvents"
+                @edit="onEditEvent"
+                @delete="onDelete"
+                @remind="onRemind"
+              />
+            </div>
+          </template>
         </template>
       </LayoutWidget>
     </VCol>
@@ -56,6 +61,8 @@
 <script lang="ts" setup>
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import FormTimetable from '~/components/pages/gaming/timetable/formTimetable/FormTimetable.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import TimetableLegend from '~/components/pages/gaming/timetable/TimetableLegend.vue'
 import TimetableSubscribe from '~/components/pages/gaming/timetable/TimetableSubscribe.vue'
 import TimetableAgenda from '~/components/pages/gaming/timetable/TimetableAgenda.vue'
@@ -94,6 +101,7 @@ const { data, refresh } = await useAsyncData('timetable', async () => {
   return await $timetable.apiList()
 })
 useLiveUpdates(LiveUpdateTopic.TIMETABLE, refresh)
+const isLoadFailed = useLoadFailed(data)
 watch(
   data,
   (newData) => {

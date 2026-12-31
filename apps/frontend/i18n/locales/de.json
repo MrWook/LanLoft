@@ -49,14 +49,15 @@
     "timetable": {
       "today": "Heute",
       "dialog": {
-        "header": "Event hinzufügen",
-        "editHeader": "Event bearbeiten",
-        "title": "Eventname",
+        "header": "Termin hinzufügen",
+        "editHeader": "Termin bearbeiten",
+        "title": "Titel",
         "details": "Details",
         "startDay": "Starttag",
         "startTime": "Startzeitpunkt",
         "endDay": "Endtag",
-        "endTime": "Endzeitpunkt"
+        "endTime": "Endzeitpunkt",
+        "endBeforeStart": "Das Ende muss nach dem Beginn liegen."
       },
       "subscribe": {
         "link": "Kalender abonnieren",
@@ -64,7 +65,8 @@
       },
       "remind": {
         "set": "Vor dem Start erinnern",
-        "remove": "Erinnerung entfernen"
+        "remove": "Erinnerung entfernen",
+        "isSet": "Erinnerung gesetzt"
       },
       "legend": {
         "label": "Legende",
@@ -72,7 +74,7 @@
         "running": "Läuft gerade",
         "past": "Vorbei"
       },
-      "empty": "Es sind noch keine Events eingetragen.",
+      "empty": "Es sind noch keine Termine eingetragen.",
       "nowNext": "Jetzt & gleich",
       "nothingNext": "Gerade läuft nichts und es steht nichts mehr an."
     },
@@ -318,7 +320,7 @@
         "placementElimination": "K.-o.-System mit Platzierungsspielen",
         "doubleElimination": "Doppel-K.-o.-System",
         "groupsPlayoffs": "Gruppenphase mit Playoffs",
-        "ffaRankPoints": "Free-for-All mit Punkten pro Platz",
+        "ffaRankPoints": "Free-for-All mit Punkten pro Rang",
         "ffaScore": "Free-for-All nach Punktzahl",
         "roundRobin": "Jeder gegen jeden"
       },
@@ -327,7 +329,7 @@
         "placementElimination": "Wer ausscheidet, spielt in eigenen Runden um die weiteren Plätze, bis jeder Platz ausgespielt ist.",
         "doubleElimination": "Erst mit der zweiten Niederlage ist Schluss: Wer verliert, rutscht ins Verlierer-Bracket.",
         "groupsPlayoffs": "Jede Gruppe spielt jeder gegen jeden, danach spielen die Besten jeder Gruppe im K.-o.-System weiter.",
-        "ffaRankPoints": "Alle spielen gegeneinander, jeder Platz bringt Punkte und wer über mehrere Runden die meisten sammelt, gewinnt.",
+        "ffaRankPoints": "Alle spielen gegeneinander, jeder Rang in einem Match bringt Punkte und wer über mehrere Runden die meisten sammelt, gewinnt.",
         "ffaScore": "Alle spielen gegeneinander, über mehrere Runden zählt die Punktzahl aus dem Spiel.",
         "roundRobin": "Jedes Team spielt einmal gegen jedes andere, am Ende entscheidet die Tabelle."
       },
@@ -377,7 +379,8 @@
         "overview": "Übersicht",
         "teams": "Teams",
         "matches": "Matches",
-        "standings": "Platzierungen"
+        "standings": "Platzierungen",
+        "notStartedHint": "Matches und Platzierungen folgen, sobald das Turnier startet."
       },
       "table": {
         "header": "Tabelle",
@@ -427,7 +430,7 @@
         "advancePerGroup": "Aus jeder Gruppe kommt das beste Team weiter | Aus jeder Gruppe kommen die besten {n} Teams weiter",
         "points": "Punkte: Sieg {win}, Unentschieden {draw}, Niederlage {loss}",
         "rounds": "{n} Runde | {n} Runden",
-        "pointsPerRank": "Punkte pro Platz: {points}",
+        "pointsPerRank": "Punkte pro Rang: {points}",
         "inGameScore": "Es zählt die Punktzahl aus dem Spiel"
       },
       "teams": {
@@ -523,6 +526,11 @@
           "header": "Team entfernen",
           "text": "Soll das Team „{name}“ mit allen Mitgliedern aus dem Turnier entfernt werden?",
           "confirm": "Entfernen"
+        },
+        "draftDialog": {
+          "header": "Zurück zum Entwurf",
+          "text": "Soll „{name}“ zurück zum Entwurf? Dann sehen es nur noch die, die Turniere bearbeiten, und niemand kann mehr teilnehmen oder einchecken. Die Teams und ihre Check-ins bleiben erhalten.",
+          "confirm": "Zurück zum Entwurf"
         }
       },
       "match": {
@@ -539,15 +547,15 @@
         "noServer": "Kein Server",
         "score": "Punktzahl",
         "scoreOf": "Punktzahl von {name}",
-        "rank": "Platz",
-        "rankOf": "Platz von {name}",
+        "rank": "Rang",
+        "rankOf": "Rang von {name}",
         "bye": "Freilos",
         "winner": "Sieger",
         "unknownTeam": "Unbekanntes Team",
         "pendingHint": "Das Match beginnt, sobald die Teams feststehen.",
         "scoreHint": "Trag für jedes Team die erreichten Punkte ein.",
-        "rankHint": "Wähle für jedes Team den Platz, den es im Match belegt hat.",
-        "rankPointsHint": "Mehrere Teams dürfen sich einen Platz teilen.",
+        "rankHint": "Wähle für jedes Team den Rang, den es im Match belegt hat.",
+        "rankPointsHint": "Mehrere Teams dürfen sich einen Rang teilen.",
         "reportedBy": "Gemeldet von {name}",
         "waitingForConfirmation": "Wartet auf die Bestätigung eines anderen Teams.",
         "disputedHint": "Das Ergebnis ist angefochten, ein Admin entscheidet.",
@@ -561,9 +569,10 @@
         "validation": {
           "required": "Gib für jedes Team einen Wert ein.",
           "range": "Der Wert muss eine ganze Zahl zwischen {min} und {max} sein.",
-          "rankUnique": "Jeden Platz gibt es nur einmal.",
+          "rankUnique": "Jeden Rang gibt es nur einmal.",
           "noDraw": "In diesem Match ist kein Unentschieden möglich."
-        }
+        },
+        "correctResult": "Ergebnis korrigieren"
       },
       "dialog": {
         "header": "Turnier hinzufügen",
@@ -592,8 +601,8 @@
         "pointsDraw": "Punkte für ein Unentschieden",
         "pointsLoss": "Punkte für eine Niederlage",
         "rounds": "Runden",
-        "pointsPerRank": "Punkte pro Platz",
-        "pointsPerRankHint": "Durch Kommas getrennt, der beste Platz zuerst, z. B. 10, 8, 6",
+        "pointsPerRank": "Punkte pro Rang",
+        "pointsPerRankHint": "Durch Kommas getrennt, der beste Rang zuerst, z. B. 10, 8, 6",
         "validation": {
           "range": "Der Wert muss zwischen {min} und {max} liegen.",
           "minTeamSize": "Die Mindestzahl darf nicht größer sein als die Teamgröße.",
@@ -660,7 +669,17 @@
         "header": "Euer nächstes Match",
         "against": "gegen {teams}",
         "noOpponent": "Die Gegner stehen noch nicht fest.",
-        "open": "Match öffnen"
+        "open": "Match öffnen",
+        "pending": "Das Match wartet auf die vorherigen Matches.",
+        "ready": "Spielt das Match und meldet das Ergebnis.",
+        "report": "Ergebnis melden",
+        "answer": "Bestätigt das Ergebnis, das {team} gemeldet hat, oder fechtet es an.",
+        "answerButton": "Bestätigen oder anfechten",
+        "waitingForConfirmation": "Wartet darauf, dass {teams} euer Ergebnis bestätigt.",
+        "waitingForAdmin": "Ein Admin bestätigt euer Ergebnis.",
+        "disputed": "Das Ergebnis ist angefochten, ein Admin entscheidet.",
+        "noOpenMatch": "Euer Team hat gerade kein offenes Match. Die Plätze stehen fest, sobald das Turnier endet.",
+        "finished": "Euer Team hat Platz {place} belegt."
       }
     },
     "playing": {
@@ -1067,11 +1086,11 @@
         "deletePlayingMachine": "Einen Rechner aus der Liste entfernen",
         "playingClaim": "Den eigenen Rechner in der Spieleliste beanspruchen",
         "playingLinkEdit": "Einen Rechner der Spieleliste mit einem beliebigen Benutzer verknüpfen",
-        "timetableCreate": "Events hinzufügen",
-        "timetableEdit": "Events bearbeiten",
-        "timetableRemind": "Erinnerungen an Events ein- und ausschalten",
-        "timetableReminders": "Die eigenen Event-Erinnerungen ansehen",
-        "timetableDelete": "Events löschen",
+        "timetableCreate": "Termine hinzufügen",
+        "timetableEdit": "Termine bearbeiten",
+        "timetableRemind": "Erinnerungen an Termine ein- und ausschalten",
+        "timetableReminders": "Die eigenen Termin-Erinnerungen ansehen",
+        "timetableDelete": "Termine löschen",
         "tournamentCreate": "Turniere hinzufügen",
         "tournamentEdit": "Turniere bearbeiten und ihre Entwürfe sehen",
         "tournamentDelete": "Turniere löschen",

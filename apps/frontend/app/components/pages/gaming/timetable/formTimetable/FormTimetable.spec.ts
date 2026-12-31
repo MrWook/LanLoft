@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -9,13 +9,17 @@ import { Language } from '~/types'
 import type { TimetableEvent } from './formTimetable.props'
 import FormTimetable from './FormTimetable.vue'
 
+// The times in Berlin, the zone of the party, which is two hours ahead of UTC in October
+const berlin = (wallClock: string) =>
+  new Date(Date.parse(`${wallClock.replace(' ', 'T')}Z`) - 2 * 60 * 60 * 1000)
+
 const events: TimetableEvent[] = [
   {
     id: 1,
     title: 'Opening',
     content: 'Welcome everyone',
-    start: new Date(2026, 9, 16, 18, 0),
-    end: new Date(2026, 9, 16, 19, 0),
+    start: berlin('2026-10-16 18:00'),
+    end: berlin('2026-10-16 19:00'),
     editable: true,
     deletable: true,
     color: 'cyan',
@@ -25,8 +29,8 @@ const events: TimetableEvent[] = [
     id: 2,
     title: 'Tournament',
     content: 'Bring your own mouse',
-    start: new Date(2026, 9, 17, 14, 0),
-    end: new Date(2026, 9, 17, 18, 30),
+    start: berlin('2026-10-17 14:00'),
+    end: berlin('2026-10-17 18:30'),
     editable: true,
     deletable: true,
     color: 'cyan',
@@ -36,8 +40,8 @@ const events: TimetableEvent[] = [
     id: 3,
     title: 'Next LAN party',
     content: 'Save the date',
-    start: new Date(2026, 11, 4, 18, 0),
-    end: new Date(2026, 11, 4, 19, 0),
+    start: berlin('2026-12-04 18:00'),
+    end: berlin('2026-12-04 19:00'),
     editable: true,
     deletable: true,
     color: 'cyan',
@@ -45,8 +49,8 @@ const events: TimetableEvent[] = [
   },
 ]
 
-const renderTimetable = () => {
-  return renderComponent(FormTimetable, { props: { events } })
+const renderTimetable = (now = berlin('2026-10-16 12:00')) => {
+  return renderComponent(FormTimetable, { props: { events, now } })
 }
 
 const getDayHeaders = () => {
@@ -76,23 +80,27 @@ describe('FormTimetable', () => {
     settings.value.config.lanPartyEnd = new Date('2026-10-18T00:00:00Z')
   })
 
-  afterEach(() => {
-    vi.useRealTimers()
+  it.each([
+    [Language.DE, ['Fr16', 'Sa17', 'So18']],
+    [Language.EN, ['Fri16', 'Sat17', 'Sun18']],
+  ])('should show the days of the LAN party in %s', (language, days) => {
+    useSettings().settings.value.config.language = language
+
+    renderTimetable()
+
+    expect(getDayHeaders()).toEqual(days)
   })
 
   it.each([
-    [Language.DE, ['Fr16', 'Sa17', 'So18', 'Mo19']],
-    [Language.EN, ['Fri16', 'Sat17', 'Sun18', 'Mon19']],
-  ])(
-    'should show four days from the start of the LAN party in %s',
-    (language, days) => {
-      useSettings().settings.value.config.language = language
+    ['one day', '2026-10-16T00:00:00Z', 1],
+    ['five days', '2026-10-20T00:00:00Z', 5],
+  ])('should show every day of a party of %s', (_, end, count) => {
+    useSettings().settings.value.config.lanPartyEnd = new Date(end)
 
-      renderTimetable()
+    renderTimetable()
 
-      expect(getDayHeaders()).toEqual(days)
-    },
-  )
+    expect(getDayHeaders()).toHaveLength(count)
+  })
 
   // West of Greenwich, the device's zone would read midnight UTC as the day before.
   it('should start with the first party day whatever the zone of the device', () => {
@@ -172,20 +180,18 @@ describe('FormTimetable', () => {
     },
   )
 
-  it('should show the hours from the earliest start to the latest end of the events', () => {
-    useSettings().settings.value.config.language = Language.DE
+  it.each([[Language.DE], [Language.EN]])(
+    'should show the hours from the earliest start to the latest end of the events in %s',
+    (language) => {
+      useSettings().settings.value.config.language = language
 
-    renderTimetable()
+      renderTimetable()
 
-    // from 14:00 of the tournament to 19:00 of the opening and the next LAN party
-    expect(getHourLabels()).toEqual([
-      '',
-      '15 Uhr',
-      '16 Uhr',
-      '17 Uhr',
-      '18 Uhr',
-    ])
-  })
+      // from 14:00 of the tournament to 19:00 of the opening and the next LAN party, written like the times of the
+      // entries
+      expect(getHourLabels()).toEqual(['', '15:00', '16:00', '17:00', '18:00'])
+    },
+  )
 
   it('should show the whole day once an event runs past midnight', async () => {
     const view = renderTimetable()
@@ -197,8 +203,8 @@ describe('FormTimetable', () => {
           ...events[0],
           id: 4,
           title: 'Night session',
-          start: new Date(2026, 9, 16, 22, 0),
-          end: new Date(2026, 9, 17, 3, 0),
+          start: berlin('2026-10-16 22:00'),
+          end: berlin('2026-10-17 03:00'),
         },
       ],
     })
@@ -208,16 +214,22 @@ describe('FormTimetable', () => {
     expect(screen.getAllByText('Night session')).toHaveLength(2)
   })
 
-  it('should mark the current time in every day', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 9, 16, 16, 30))
+  it('should show the entries in the zone of the party', () => {
+    useSettings().settings.value.config.timeZone = 'America/New_York'
 
     renderTimetable()
+
+    // 14:00 in Berlin is 08:00 in New York
+    expect(screen.getByText(/08:00 - 12:30/)).toBeInTheDocument()
+  })
+
+  it('should mark the current time in every day', async () => {
+    renderTimetable(berlin('2026-10-16 16:30'))
 
     // the calendar is only known after the first render
     await nextTick()
     const lines = getCurrentTimeLines()
-    expect(lines).toHaveLength(4)
+    expect(lines).toHaveLength(3)
     lines.forEach((line, index) => {
       // two and a half hours of 48px below 14:00, the first shown hour
       expect(line).toHaveStyle({ top: '120px' })
@@ -226,13 +238,10 @@ describe('FormTimetable', () => {
   })
 
   it.each([
-    ['before', new Date(2026, 9, 16, 12, 0)],
-    ['after', new Date(2026, 9, 16, 19, 0)],
+    ['before', berlin('2026-10-16 12:00')],
+    ['after', berlin('2026-10-16 19:00')],
   ])('should not mark the current time %s the shown hours', async (_, now) => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(now)
-
-    renderTimetable()
+    renderTimetable(now)
 
     await nextTick()
     expect(getCurrentTimeLines()).toEqual([])

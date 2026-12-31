@@ -10,14 +10,19 @@
     <ClientOnly>
       <VCalendar
         ref="calendar"
-        type="4day"
+        type="custom-daily"
         class="timetable-calendar"
         :start="start"
         :end="end"
-        :events="events"
+        :max-days="partyDays.length"
+        :now="nowWallClock"
+        :events="calendarEvents"
+        event-start="calendarStart"
+        event-end="calendarEnd"
         :first-interval="shownHours.first"
         :interval-count="shownHours.count"
         :locale="settings.config.language"
+        :interval-format="formatHour"
       >
         <template #event="{ event }">
           <FormTimetableEventMenu
@@ -49,15 +54,17 @@
 </template>
 
 <script lang="ts" setup>
-import { format } from 'date-fns'
-import { tz } from '@date-fns/tz'
 import FormTimetableEventMenu from '~/components/pages/gaming/timetable/formTimetable/FormTimetableEventMenu.vue'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import getShownHours from '~/components/pages/gaming/timetable/formTimetable/getShownHours'
 import useSettings from '~/composables/useSettings'
+import useTimeZone from '~/composables/useTimeZone'
+import { eachPartyDay, toWallClock } from '~/utils/wallClock'
 
 interface Props {
-  events: TimetableEvent[]
+  events: readonly TimetableEvent[]
+  // the clock of the page, so the current time line moves with the status of the events
+  now?: Date
 }
 
 interface Time {
@@ -72,14 +79,35 @@ interface Calendar {
 }
 
 const { settings } = useSettings()
+const { timeZone } = useTimeZone()
 
-// VCalendar types start as a day string (Vuetify 4.3), so both days go in as one. A party day is held as midnight UTC
-// and read in UTC, as in the device's zone a party west of Greenwich would start a day early.
-const toCalendarDay = (date: Date | null) =>
-  format(date ?? new Date(), 'yyyy-MM-dd', { in: tz('UTC') })
-const start = computed(() => toCalendarDay(settings.value.config.lanPartyStart))
-const end = computed(() => toCalendarDay(settings.value.config.lanPartyEnd))
-const props = defineProps<Props>()
+// The calendar shows every day of the party, however many there are. VCalendar types start as a day string (Vuetify
+// 4.3), so both days go in as one. A party day is held as midnight UTC and read in UTC, as in the device's zone a party
+// west of Greenwich would start a day early. A party that ends before it starts shows today.
+const partyDays = computed(() => {
+  const { lanPartyStart, lanPartyEnd } = settings.value.config
+  const days = eachPartyDay(lanPartyStart, lanPartyEnd)
+  if (days.length > 0) {
+    return days
+  }
+  return [toWallClock(new Date(), timeZone.value).slice(0, 10)]
+})
+const start = computed(() => partyDays.value[0])
+const end = computed(() => partyDays.value.at(-1))
+const props = withDefaults(defineProps<Props>(), {
+  now: () => new Date(),
+})
+
+// VCalendar knows no time zone and reads a date in the zone of the device, so it gets the wall clock of the party's
+// zone instead, the one the list on a phone and the rest of the app show
+const calendarEvents = computed(() =>
+  props.events.map((event) => ({
+    ...event,
+    calendarStart: toWallClock(event.start, timeZone.value),
+    calendarEnd: toWallClock(event.end, timeZone.value),
+  })),
+)
+const nowWallClock = computed(() => toWallClock(props.now, timeZone.value))
 
 const $emit = defineEmits(['edit', 'delete', 'remind'])
 
@@ -95,8 +123,11 @@ const onRemind = (timeTableEvent: TimetableEvent) => {
   $emit('remind', timeTableEvent)
 }
 
+// The hours as 15:00, like the times of the entries, rather than VCalendar's "3 PM" or "15 Uhr"
+const formatHour = (timestamp: Readonly<{ time: string }>) => timestamp.time
+
 const shownHours = computed(() => {
-  return getShownHours(props.events)
+  return getShownHours(props.events, timeZone.value)
 })
 
 const calendar = ref<Calendar>()

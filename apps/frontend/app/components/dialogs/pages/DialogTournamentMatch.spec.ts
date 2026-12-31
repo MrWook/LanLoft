@@ -248,10 +248,10 @@ describe('DialogTournamentMatch', () => {
       const final = createMatch(6, { round: 2 })
       await renderDialog(semiFinal, { matches: [semiFinal, final] })
 
-      expect(screen.getByText(`${t}.header`)).toBeInTheDocument()
-      expect(screen.getByTestId('match-dialog-round')).toHaveTextContent(
-        'pages.tournaments.stages.semiFinal',
-      )
+      expect(
+        screen.getByText('pages.tournaments.stages.semiFinal'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(`${t}.header`)).not.toBeInTheDocument()
       expect(screen.getByTestId('match-dialog-status')).toHaveTextContent(
         'pages.tournaments.matchStatuses.done',
       )
@@ -910,6 +910,20 @@ describe('DialogTournamentMatch', () => {
       expect(text('guestsHint')).not.toBeInTheDocument()
     })
 
+    it('should name each team above its fields, which keep a short label and the name for a screen reader', async () => {
+      grantPermissions(SET_RESULT)
+      await renderDialog(versus(READY))
+
+      const form = screen.getByTestId('match-dialog-form')
+      expect(within(form).getByText('Alpha')).toBeInTheDocument()
+      expect(within(form).getByText('Bravo')).toBeInTheDocument()
+      // Vuetify draws every label twice, the resting and the floating one
+      expect(within(form).getAllByText(`${t}.score`)).toHaveLength(4)
+      expect(
+        screen.getByRole('spinbutton', { name: named('scoreOf', 'Alpha') }),
+      ).toBeInTheDocument()
+    })
+
     it('should show one form to an admin who plays in the match, with the admin as the one who enters', async () => {
       grantPermissions(REPORT, SET_RESULT)
       await renderDialog(versus(READY), { ownTeamId: 1 })
@@ -925,11 +939,33 @@ describe('DialogTournamentMatch', () => {
       expect(api.apiReport).not.toHaveBeenCalled()
     })
 
+    it('should let an admin who plays in the other team answer the report first, the own result behind a button', async () => {
+      grantPermissions(SET_RESULT, CONFIRM, DISPUTE)
+      await renderDialog(versus(REPORTED, [16, 12], { reportedByTeamId: 1 }), {
+        ownTeamId: 2,
+      })
+
+      expect(getButton(`${t}.confirm`)).toBeEnabled()
+      expect(getButton(`${t}.dispute`)).toBeEnabled()
+      expect(queryButton(`${t}.setResult`)).not.toBeInTheDocument()
+      expect(queryScores()).toHaveLength(0)
+      expect(rows()).toEqual(['Alpha 16', 'Bravo 12'])
+
+      await userEvent.click(screen.getByTestId('match-dialog-correct'))
+
+      expect(queryScores()).toHaveLength(2)
+      expect(getButton(`${t}.setResult`)).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('match-dialog-correct'),
+      ).not.toBeInTheDocument()
+    })
+
     it('should also confirm and dispute for an admin who plays in the other team, right below the report', async () => {
       grantPermissions(SET_RESULT, CONFIRM, DISPUTE)
       await renderDialog(versus(REPORTED, [16, 12], { reportedByTeamId: 1 }), {
         ownTeamId: 2,
       })
+      await userEvent.click(screen.getByTestId('match-dialog-correct'))
 
       expect(getButton(`${t}.setResult`)).toBeInTheDocument()
       expect(getButton(`${t}.confirm`)).toBeEnabled()
@@ -958,6 +994,7 @@ describe('DialogTournamentMatch', () => {
       await renderDialog(versus(REPORTED, [16, 12], { reportedByTeamId: 1 }), {
         ownTeamId: 2,
       })
+      await userEvent.click(screen.getByTestId('match-dialog-correct'))
 
       await enterScores(['Bravo', '17'])
 
@@ -979,12 +1016,31 @@ describe('DialogTournamentMatch', () => {
       expect(api.apiConfirm).not.toHaveBeenCalled()
     })
 
+    it('should keep the typed result and its save button when the report of the other team arrives meanwhile', async () => {
+      grantPermissions(SET_RESULT, CONFIRM, DISPUTE)
+      const view = await renderDialog(versus(READY), { ownTeamId: 2 })
+      await enterScores(['Alpha', '9'], ['Bravo', '17'])
+
+      await view.rerender({
+        match: versus(REPORTED, [16, 12], { reportedByTeamId: 1 }),
+      })
+
+      expect(getScore('Alpha')).toHaveValue(9)
+      expect(getScore('Bravo')).toHaveValue(17)
+      expect(getButton(`${t}.setResult`)).toBeInTheDocument()
+      expect(getButton(`${t}.confirm`)).toBeDisabled()
+      expect(
+        screen.queryByTestId('match-dialog-correct'),
+      ).not.toBeInTheDocument()
+    })
+
     it('should let the admin confirm again after reopening the dialog', async () => {
       grantPermissions(SET_RESULT, CONFIRM, DISPUTE)
       const view = await renderDialog(
         versus(REPORTED, [16, 12], { reportedByTeamId: 1 }),
         { ownTeamId: 2 },
       )
+      await userEvent.click(screen.getByTestId('match-dialog-correct'))
       await enterScores(['Bravo', '17'])
       expect(getButton(`${t}.confirm`)).toBeDisabled()
 
@@ -992,6 +1048,7 @@ describe('DialogTournamentMatch', () => {
       await view.rerender({ modelValue: true })
 
       expect(getButton(`${t}.confirm`)).toBeEnabled()
+      expect(queryScores()).toHaveLength(0)
       expect(
         screen.queryByTestId('match-dialog-confirm-hint'),
       ).not.toBeInTheDocument()
@@ -1179,16 +1236,27 @@ describe('DialogTournamentMatch', () => {
       expect(options[1]).toHaveTextContent('10.0.0.6:27016')
     })
 
-    it('should save the server that was picked, then tell the page and close', async () => {
-      const view = await renderDialog(versus(READY))
+    it('should save the server that was picked, then tell the page and stay open with the typed result', async () => {
+      grantPermissions(SET_SERVER, SET_RESULT)
+      const match = versus(READY)
+      const view = await renderDialog(match)
       expect(getButton('form.save')).toBeDisabled()
+      await enterScores(['Alpha', '3'])
 
       await pickServer(/10\.0\.0\.6:27016/)
       await saveServer()
 
       expect(api.apiSetServer).toHaveBeenCalledExactlyOnceWith(7, 5, 2)
       expect(view.emitted('changed')).toHaveLength(1)
-      expect(view.emitted('update:modelValue')).toEqual([[false]])
+      expect(view.emitted('update:modelValue')).toBeUndefined()
+      expect(getScore('Alpha')).toHaveValue(3)
+
+      // the live update with the saved server fills the field, the typed result stays
+      await view.rerender({
+        match: { ...match, server: { id: 2, address: '10.0.0.6:27016' } },
+      })
+      expect(getButton('form.save')).toBeDisabled()
+      expect(getScore('Alpha')).toHaveValue(3)
     })
 
     it('should stay open when saving the server fails', async () => {

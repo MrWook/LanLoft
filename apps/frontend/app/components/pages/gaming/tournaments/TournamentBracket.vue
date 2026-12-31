@@ -8,8 +8,14 @@
       {{ title }}
     </h3>
     <div
+      ref="scroll"
       class="tournament-bracket__scroll"
+      :class="{
+        'tournament-bracket__scroll--cut-start': cut.isAtStart,
+        'tournament-bracket__scroll--cut-end': cut.isAtEnd,
+      }"
       data-testid="tournament-bracket-scroll"
+      @scroll.passive="updateCut"
     >
       <div class="tournament-bracket__rounds">
         <div
@@ -72,12 +78,14 @@
 </template>
 
 <script lang="ts" setup>
+import { useResizeObserver } from '@vueuse/core'
 import TournamentMatchCard from '~/components/pages/gaming/tournaments/TournamentMatchCard.vue'
 import { bracketColumnLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import type {
   TournamentDetailsMatch,
   TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 type Join = 'first' | 'middle' | 'last'
 
@@ -115,6 +123,55 @@ const props = withDefaults(defineProps<Props>(), {
 defineEmits<{
   select: [match: TournamentDetailsMatch]
 }>()
+
+// On a phone the bracket is wider than the screen. A fade at a cut edge tells that it scrolls sideways, and the bracket
+// starts at the own team's match instead of the first round.
+const scrollElement = useTemplateRef<HTMLElement>('scroll')
+const cut = reactive({ isAtStart: false, isAtEnd: false })
+const updateCut = () => {
+  const element = scrollElement.value
+  if (!element) {
+    return
+  }
+  // a pixel of rounding is no cut
+  cut.isAtStart = element.scrollLeft > 1
+  cut.isAtEnd =
+    element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+}
+useResizeObserver(scrollElement, updateCut)
+watch(() => props.matches, updateCut, { flush: 'post' })
+
+// The match of the own team that concerns it now: the earliest one still to play, else the last one it played
+const ownMatchId = computed(() => {
+  const ownMatches = props.matches
+    .filter(
+      (match) =>
+        !match.isBye &&
+        match.teams.some(({ teamId }) => teamId === props.ownTeamId),
+    )
+    .sort((a, b) => a.round - b.round)
+  const open = ownMatches.find(
+    ({ status }) => status !== TournamentMatchStatus.DONE,
+  )
+  return (open ?? ownMatches.at(-1))?.id ?? null
+})
+
+// Only once, a live update does not move the bracket away from where the attendee scrolled it to. Only sideways, the
+// page keeps its place.
+onMounted(() => {
+  const element = scrollElement.value
+  const slot =
+    ownMatchId.value === null
+      ? null
+      : element?.querySelector(`[data-match-id="${ownMatchId.value}"]`)
+  if (element && slot instanceof HTMLElement) {
+    const isCut = slot.offsetLeft + slot.offsetWidth > element.clientWidth
+    if (isCut) {
+      element.scrollLeft = slot.offsetLeft
+    }
+  }
+  updateCut()
+})
 
 // The title is an h3, the columns come below it. Without a title they are the h3s themselves.
 const columnHeading = computed(() => (props.title ? 'h4' : 'h3'))
@@ -218,10 +275,34 @@ $line-color: rgba(var(--v-theme-on-surface), 0.38);
   font-weight: 600;
 }
 
-// Only the bracket scrolls sideways, not the page
+// Only the bracket scrolls sideways, not the page. It is the offset parent of its slots, so their offsetLeft is the
+// place to scroll to.
 .tournament-bracket__scroll {
+  --fade-start: 0px;
+  --fade-end: 0px;
+
+  position: relative;
   padding-bottom: 8px;
   overflow-x: auto;
+}
+
+.tournament-bracket__scroll--cut-start {
+  --fade-start: 32px;
+}
+
+.tournament-bracket__scroll--cut-end {
+  --fade-end: 32px;
+}
+
+.tournament-bracket__scroll--cut-start,
+.tournament-bracket__scroll--cut-end {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
 }
 
 // The columns are as high as the highest one, their slots split that height equally

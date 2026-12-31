@@ -1,8 +1,8 @@
 <template>
   <DialogWrapper
     v-model="isDialogOpen"
-    :title="$t('pages.tournaments.match.header')"
-    :btn-primary-show="hasForm"
+    :title="title"
+    :btn-primary-show="isFormShown"
     :btn-primary-text="$t(submitKey)"
     :btn-secondary-text="$t('form.close')"
     :is-loading="isSaving"
@@ -11,9 +11,6 @@
     <template #default>
       <template v-if="match">
         <div class="match-dialog__meta">
-          <span class="text-subtitle-1" data-testid="match-dialog-round">
-            {{ $t(round.key, round.params ?? {}) }}
-          </span>
           <VChip
             :color="matchStatusColors[match.status]"
             size="small"
@@ -52,6 +49,15 @@
             >
               {{ $t('pages.tournaments.match.dispute') }}
             </VBtn>
+            <VBtn
+              v-if="isAnswerFirst && !isFormShown"
+              variant="text"
+              :disabled="isSaving"
+              data-testid="match-dialog-correct"
+              @click="isCorrecting = true"
+            >
+              {{ $t('pages.tournaments.match.correctResult') }}
+            </VBtn>
           </div>
           <p
             v-if="canConfirm && isResultTouched"
@@ -70,43 +76,57 @@
           <h3 class="text-subtitle-2 mb-2">
             {{
               $t(
-                `pages.tournaments.match.${hasResult || hasForm ? 'result' : 'teams'}`,
+                `pages.tournaments.match.${hasResult || isFormShown ? 'result' : 'teams'}`,
               )
             }}
           </h3>
 
-          <div v-if="hasForm" data-testid="match-dialog-form">
+          <div v-if="isFormShown" data-testid="match-dialog-form">
+            <!-- the name above the fields, since a label on a phone cuts it. The fields carry it for a screen reader: their
+            aria-label names the team, and the aria-labelledby that Vuetify points at the short label would win over it. -->
             <div
               v-for="team in matchTeams"
               :key="team.teamId"
-              class="match-dialog__fields"
+              class="match-dialog__entry"
             >
-              <VSelect
-                v-if="hasRanks"
-                :model-value="entryOf(team.teamId).rank"
-                :items="rankOptions"
-                :label="
-                  $t('pages.tournaments.match.rankOf', {
-                    name: teamName(team.teamId),
-                  })
-                "
-                density="compact"
-                hide-details
-                @update:model-value="setRank(team.teamId, $event)"
-              />
-              <VTextField
-                :model-value="entryOf(team.teamId).score"
-                type="number"
-                inputmode="numeric"
-                :label="
-                  $t('pages.tournaments.match.scoreOf', {
-                    name: teamName(team.teamId),
-                  })
-                "
-                density="compact"
-                hide-details
-                @update:model-value="setScore(team.teamId, $event)"
-              />
+              <div
+                class="match-dialog__entry-name text-body-2 font-weight-medium"
+                aria-hidden="true"
+              >
+                {{ teamName(team.teamId) }}
+              </div>
+              <div class="match-dialog__fields">
+                <VSelect
+                  v-if="hasRanks"
+                  :model-value="entryOf(team.teamId).rank"
+                  :items="rankOptions"
+                  :label="$t('pages.tournaments.match.rank')"
+                  :aria-label="
+                    $t('pages.tournaments.match.rankOf', {
+                      name: teamName(team.teamId),
+                    })
+                  "
+                  :aria-labelledby="undefined"
+                  density="compact"
+                  hide-details
+                  @update:model-value="setRank(team.teamId, $event)"
+                />
+                <VTextField
+                  :model-value="entryOf(team.teamId).score"
+                  type="number"
+                  inputmode="numeric"
+                  :label="$t('pages.tournaments.match.score')"
+                  :aria-label="
+                    $t('pages.tournaments.match.scoreOf', {
+                      name: teamName(team.teamId),
+                    })
+                  "
+                  :aria-labelledby="undefined"
+                  density="compact"
+                  hide-details
+                  @update:model-value="setScore(team.teamId, $event)"
+                />
+              </div>
             </div>
             <VAlert
               v-if="hasSubmitted && evaluation && 'problem' in evaluation"
@@ -180,6 +200,7 @@
             />
             <VBtn
               color="primary"
+              variant="tonal"
               :disabled="isSaving || serverId === (match.server?.id ?? null)"
               @click="onSaveServer"
             >
@@ -261,9 +282,14 @@ const isGuestTeam = (teamId: number) =>
     .find((team) => team.id === teamId)
     ?.members.every((member) => member.isGuest) ?? false
 
-const round = computed(() =>
-  props.match ? matchLabel(props.match, props.details.matches) : { key: '' },
-)
+// The dialog is named after the match, e.g. the semi-final, which tells it apart from the other matches of the round
+const title = computed(() => {
+  if (!props.match) {
+    return $i18n.t('pages.tournaments.match.header')
+  }
+  const { key, params } = matchLabel(props.match, props.details.matches)
+  return $i18n.t(key, params ?? {})
+})
 
 // Who is who in the match
 const ownTeamId = computed(() => props.details.ownTeamId)
@@ -330,6 +356,19 @@ const canDispute = computed(
   () => isAnotherTeamsReport.value && $tournaments.isAllowedToDispute.value,
 )
 
+// An admin who plays answers the report of the other team like every player. The form to enter a result of their own
+// waits behind "Correct result", so that it does not compete with Confirm and Dispute.
+const isAnswerFirst = computed(
+  () => canSetResult.value && (canConfirm.value || canDispute.value),
+)
+const isCorrecting = ref(false)
+// A report that a live update brings in while the admin types does not hide what was typed, nor the button that saves it
+const isFormShown = computed(
+  () =>
+    hasForm.value &&
+    (!isAnswerFirst.value || isCorrecting.value || isResultTouched.value),
+)
+
 // A bye is not played, so it has no server
 const canSetServer = computed(
   () => !props.match?.isBye && $tournaments.isAllowedToSetServer.value,
@@ -378,7 +417,7 @@ const hints = computed(() => {
     return ['pendingHint']
   }
   const keys: string[] = []
-  if (hasForm.value) {
+  if (isFormShown.value) {
     keys.push(...formHints[resultKind.value])
   }
   if (match.status === REPORTED) {
@@ -446,6 +485,7 @@ const fill = () => {
   fillResult()
   fillServer()
   hasSubmitted.value = false
+  isCorrecting.value = false
 }
 
 const evaluation = computed(() =>
@@ -533,9 +573,15 @@ watch(
 )
 
 // Every request tells the page and closes the dialog once the backend took it, a failure leaves the dialog as it is. A
-// match that changed meanwhile closes it as well, the page then shows what the match has now.
+// match that changed meanwhile closes it as well, the page then shows what the match has now. The server is the
+// exception: it is picked before the result is in, so the dialog stays open and keeps what was typed.
 const isSaving = ref(false)
-const run = async (request: () => Promise<unknown>) => {
+const run = async (
+  request: () => Promise<unknown>,
+  onDone: () => void = () => {
+    isDialogOpen.value = false
+  },
+) => {
   if (isSaving.value) {
     return
   }
@@ -544,7 +590,7 @@ const run = async (request: () => Promise<unknown>) => {
     const outcome = await request()
     if (outcome && outcome !== 'failed') {
       $emit('changed')
-      isDialogOpen.value = false
+      onDone()
     }
   } finally {
     isSaving.value = false
@@ -553,7 +599,7 @@ const run = async (request: () => Promise<unknown>) => {
 
 const onSubmit = async () => {
   const { match } = props
-  if (!match || !hasForm.value) {
+  if (!match || !isFormShown.value) {
     return
   }
   hasSubmitted.value = true
@@ -602,8 +648,13 @@ const onDispute = async (match: TournamentDetailsMatch) => {
 const onSaveServer = async () => {
   const { match } = props
   if (match) {
-    await run(() =>
-      $tournaments.apiSetServer(tournamentId.value, match.id, serverId.value),
+    // the saved server is no longer a pick of its own, so the live update with it fills the field again
+    await run(
+      () =>
+        $tournaments.apiSetServer(tournamentId.value, match.id, serverId.value),
+      () => {
+        isServerTouched.value = false
+      },
     )
   }
 }
@@ -643,15 +694,20 @@ const onSaveServer = async () => {
   overflow-wrap: anywhere;
 }
 
+.match-dialog__entry + .match-dialog__entry {
+  margin-top: 12px;
+}
+
+.match-dialog__entry-name {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
 // A team's fields next to each other as long as they fit
 .match-dialog__fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px;
-
-  & + & {
-    margin-top: 12px;
-  }
 }
 
 .match-dialog__report {

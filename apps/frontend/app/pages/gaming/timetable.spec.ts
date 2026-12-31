@@ -66,6 +66,7 @@ const editedEntry: TimetableEntry = {
 const FormTimetable = defineComponent({
   props: {
     events: { type: Array as PropType<TimetableEvent[]>, required: true },
+    now: { type: Date, required: true },
   },
   emits: ['edit', 'delete', 'remind'],
   setup: (props, { emit }) => {
@@ -76,9 +77,8 @@ const FormTimetable = defineComponent({
       emit('delete', event)
     }
     return () =>
-      h(
-        'ul',
-        props.events.map((event) =>
+      h('ul', { 'data-now': props.now.toISOString() }, [
+        ...props.events.map((event) =>
           h(
             'li',
             {
@@ -121,7 +121,7 @@ const FormTimetable = defineComponent({
             ],
           ),
         ),
-      )
+      ])
   },
 })
 
@@ -428,6 +428,31 @@ describe('timetable page', () => {
 
     expect($timetable.apiList).toHaveBeenCalledTimes(2)
     expect(shownEvents()).toHaveLength(3)
+  })
+
+  it('should hand the calendar the clock of the page', async () => {
+    mockTimetable()
+
+    await renderPage()
+
+    expect(screen.getByTestId('event-1').closest('ul')).toHaveAttribute(
+      'data-now',
+      now.toISOString(),
+    )
+  })
+
+  it('should tell a failed first load apart from an empty timetable and retry it', async () => {
+    const $timetable = mockTimetable()
+    $timetable.apiList.mockResolvedValueOnce(null)
+
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(shownEvents()).toEqual([])
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await screen.findByTestId('event-1')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
   })
 
   it('should not show the add button without permission', async () => {

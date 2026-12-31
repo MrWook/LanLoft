@@ -29,6 +29,12 @@
           }}
         </div>
         <div
+          class="font-weight-medium"
+          data-testid="tournament-next-match-todo"
+        >
+          {{ $t(todo.key, todo.params) }}
+        </div>
+        <div
           v-if="nextMatch.server"
           class="next-match__server"
           data-testid="tournament-next-match-server"
@@ -46,14 +52,27 @@
         data-testid="tournament-next-match-open"
         @click="emit('select', nextMatch)"
       >
-        {{ $t('pages.tournaments.nextMatch.open') }}
+        {{ $t(todo.button) }}
       </VBtn>
     </div>
+  </VAlert>
+  <VAlert
+    v-else-if="ownEnd"
+    :color="ownEnd.place === null ? undefined : 'success'"
+    variant="tonal"
+    data-testid="tournament-own-end"
+  >
+    {{
+      ownEnd.place === null
+        ? $t('pages.tournaments.nextMatch.noOpenMatch')
+        : $t('pages.tournaments.nextMatch.finished', { place: ownEnd.place })
+    }}
   </VAlert>
 </template>
 
 <script lang="ts" setup>
 import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
+import useTournaments from '~/composables/pages/gaming/useTournaments'
 import {
   matchLabel,
   matchStatusColors,
@@ -77,10 +96,11 @@ const emit = defineEmits<{
 }>()
 
 const $i18n = useI18n()
+const $tournaments = useTournaments()
+const { PENDING, READY, REPORTED, DISPUTED, DONE } = TournamentMatchStatus
 
 // A match the team plays now comes before one that waits for its other teams, the earlier round before the later one
-const isActive = (match: TournamentDetailsMatch) =>
-  match.status !== TournamentMatchStatus.PENDING
+const isActive = (match: TournamentDetailsMatch) => match.status !== PENDING
 const nextMatch = computed(() => {
   const { ownTeamId, matches, tournament } = props.details
   if (ownTeamId === null || tournament.status !== TournamentStatus.RUNNING) {
@@ -89,7 +109,7 @@ const nextMatch = computed(() => {
   const open = matches.filter(
     (match) =>
       !match.isBye &&
-      match.status !== TournamentMatchStatus.DONE &&
+      match.status !== DONE &&
       match.teams.some(({ teamId }) => teamId === ownTeamId),
   )
   return (
@@ -100,6 +120,28 @@ const nextMatch = computed(() => {
         first.position - second.position,
     )[0] ?? null
   )
+})
+
+// Where the own team stands once it has no match left: the place it finished in, or, while the tournament runs on,
+// that it has nothing to play for now. Only the end gives a place, since a running round robin ranks by the points so
+// far and the brackets place a team only when they are done.
+const ownEnd = computed(() => {
+  const { ownTeamId, matches, standings, tournament } = props.details
+  if (ownTeamId === null || nextMatch.value) {
+    return null
+  }
+  const hasPlayed = matches.some(
+    (match) =>
+      !match.isBye && match.teams.some(({ teamId }) => teamId === ownTeamId),
+  )
+  if (tournament.status === TournamentStatus.RUNNING && hasPlayed) {
+    return { place: null }
+  }
+  const place =
+    standings.find(({ teamId }) => teamId === ownTeamId)?.place ?? null
+  return tournament.status === TournamentStatus.DONE && place !== null
+    ? { place }
+    : null
 })
 
 const label = computed(() =>
@@ -119,6 +161,71 @@ const opponents = computed(() =>
     )
     .join(', '),
 )
+
+const teamName = (teamId: number) =>
+  props.details.teams.find((team) => team.id === teamId)?.name ??
+  $i18n.t('pages.tournaments.match.unknownTeam')
+const isGuestTeam = (teamId: number) =>
+  props.details.teams
+    .find((team) => team.id === teamId)
+    ?.members.every((member) => member.isGuest) ?? false
+
+// What the own team has to do next and the button that leads there. A report waits for the other teams, or for an
+// organizer when they are all guests without a user to confirm it.
+const nextMatchKey = 'pages.tournaments.nextMatch'
+const todo = computed(() => {
+  const match = nextMatch.value
+  const open = { key: '', params: {}, button: `${nextMatchKey}.open` }
+  if (!match) {
+    return open
+  }
+  const { status } = match
+  switch (status) {
+    case PENDING:
+      return { ...open, key: `${nextMatchKey}.pending` }
+    case READY:
+      return {
+        ...open,
+        key: `${nextMatchKey}.ready`,
+        button: $tournaments.isAllowedToReport.value
+          ? `${nextMatchKey}.report`
+          : open.button,
+      }
+    case REPORTED: {
+      const reporter = match.reportedByTeamId
+      if (reporter !== null && reporter !== props.details.ownTeamId) {
+        const canAnswer =
+          $tournaments.isAllowedToConfirm.value ||
+          $tournaments.isAllowedToDispute.value
+        return {
+          key: `${nextMatchKey}.answer`,
+          params: { team: teamName(reporter) },
+          button: canAnswer ? `${nextMatchKey}.answerButton` : open.button,
+        }
+      }
+      const others = match.teams.filter(({ teamId }) => teamId !== reporter)
+      if (
+        others.length > 0 &&
+        others.every(({ teamId }) => isGuestTeam(teamId))
+      ) {
+        return { ...open, key: `${nextMatchKey}.waitingForAdmin` }
+      }
+      return {
+        ...open,
+        key: `${nextMatchKey}.waitingForConfirmation`,
+        params: { teams: opponents.value },
+      }
+    }
+    case DISPUTED:
+      return { ...open, key: `${nextMatchKey}.disputed` }
+    case DONE:
+      return open
+    default: {
+      const unknown: never = status
+      return unknown
+    }
+  }
+})
 </script>
 
 <style lang="scss" scoped>

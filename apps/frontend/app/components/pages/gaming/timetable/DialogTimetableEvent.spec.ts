@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h } from 'vue'
+import { computed, defineComponent, h, type PropType } from 'vue'
+import { VTextField } from 'vuetify/components'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
@@ -24,28 +25,30 @@ const event: TimetableEntry = {
   end: '2026-10-16T20:30:00.000Z',
 }
 
-// A plain input instead of the day select and the time autocomplete
+type Rule = (value: string | undefined) => true | string
+
+// A text field instead of the day select and the time autocomplete, which takes part in the form's validation with
+// the rules the dialog hands the picker
 const FormDayTimePicker = defineComponent({
   props: {
     modelValue: { type: String, default: '' },
     start: { type: Date, required: true },
     end: { type: Date, required: true },
     name: { type: String, required: true },
+    rules: { type: Array as PropType<Rule[]>, default: () => [] },
   },
   emits: ['update:modelValue'],
   setup:
     (props, { emit }) =>
     () =>
-      h('input', {
-        'aria-label': props.name,
+      h(VTextField, {
+        'label': props.name,
         'data-start': props.start.toISOString(),
         'data-end': props.end.toISOString(),
-        'value': props.modelValue,
-        'onInput': (inputEvent: Event) => {
-          emit(
-            'update:modelValue',
-            (inputEvent.target as HTMLInputElement).value,
-          )
+        'modelValue': props.modelValue,
+        'rules': props.rules,
+        'onUpdate:modelValue': (value: string) => {
+          emit('update:modelValue', value)
         },
       }),
 })
@@ -85,6 +88,8 @@ const fillForm = async () => {
   await userEvent.type(getTitle(), 'LAN opening')
   await userEvent.type(getDetails(), 'Welcome everyone')
   await userEvent.type(screen.getByLabelText('start'), event.start)
+  // the start already filled in an end an hour after it
+  await userEvent.clear(screen.getByLabelText('end'))
   await userEvent.type(screen.getByLabelText('end'), event.end)
 }
 
@@ -119,7 +124,8 @@ describe('DialogTimetableEvent', () => {
 
       renderDialog()
 
-      const picker = screen.getByLabelText(name)
+      // the attributes sit on the field around the input
+      const picker = screen.getByLabelText(name).closest('[data-start]')
       expect(picker).toHaveAttribute('data-start', lanPartyStart.toISOString())
       expect(picker).toHaveAttribute('data-end', lanPartyEnd.toISOString())
     },
@@ -186,6 +192,44 @@ describe('DialogTimetableEvent', () => {
     expect(view.emitted('save')).toBeUndefined()
     expect(view.emitted('update:modelValue')).toBeUndefined()
     expect(getTitle()).toHaveValue('LAN opening')
+  })
+
+  it('should fill in an end an hour after the start', async () => {
+    mockTimetable()
+    renderDialog()
+
+    await userEvent.click(screen.getByLabelText('start'))
+    await userEvent.paste(event.start)
+
+    expect(screen.getByLabelText('end')).toHaveValue('2026-10-16T19:00:00.000Z')
+  })
+
+  it('should keep an end that is set when the start changes', async () => {
+    mockTimetable()
+    renderDialog(event)
+
+    await userEvent.clear(screen.getByLabelText('start'))
+    await userEvent.paste('2026-10-16T19:00:00.000Z')
+
+    expect(screen.getByLabelText('end')).toHaveValue(event.end)
+  })
+
+  it('should not create an event that ends before it starts', async () => {
+    const $timetable = mockTimetable()
+    renderDialog()
+    await fillForm()
+
+    await userEvent.clear(screen.getByLabelText('end'))
+    await userEvent.type(
+      screen.getByLabelText('end'),
+      '2026-10-16T17:00:00.000Z',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(
+      await screen.findByText('pages.timetable.dialog.endBeforeStart'),
+    ).toBeInTheDocument()
+    expect($timetable.apiCreate).not.toHaveBeenCalled()
   })
 
   it('should close without saving on cancel', async () => {

@@ -7,6 +7,7 @@ import {
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings from '~/composables/useSettings'
 import TournamentCard from './TournamentCard.vue'
 
 const tournament: TournamentListEntry = {
@@ -57,7 +58,17 @@ describe('TournamentCard', () => {
       'pages.tournaments.statuses.registration',
     )
     expect(screen.getByTestId('tournament-starts-at')).toHaveTextContent(
-      'dateDayTime 2019-11-22T18:00:00.000Z',
+      'weekDayShort 2019-11-22T18:00:00.000Z 19:00',
+    )
+  })
+
+  it('should show when it starts in the time zone of the LAN party', () => {
+    useSettings().settings.value.config.timeZone = 'America/New_York'
+
+    renderCard()
+
+    expect(screen.getByTestId('tournament-starts-at')).toHaveTextContent(
+      'weekDayShort 2019-11-22T18:00:00.000Z 13:00',
     )
   })
 

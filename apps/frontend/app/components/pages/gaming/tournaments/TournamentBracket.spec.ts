@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
-import { screen, within } from '@testing-library/vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { fireEvent, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { TournamentDetailsMatch } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
@@ -384,6 +385,139 @@ describe('TournamentBracket', () => {
       await user.click(cardsOf(columns()[0])[1])
 
       expect(view.emitted('select')).toEqual([[matches[2]], [matches[1]]])
+    })
+  })
+
+  describe('on a screen narrower than the bracket', () => {
+    // jsdom has no layout: every column is 252 px wide, the scroll container shows 300 px of them
+    const columnWidth = 252
+    const scrollPositions = new WeakMap<Element, number>()
+    const isScroll = (element: Element) =>
+      element.getAttribute('data-testid') === 'tournament-bracket-scroll'
+    const isSlot = (element: Element) =>
+      element.getAttribute('data-testid') === 'tournament-bracket-slot'
+    const columnIndexOf = (element: Element) => {
+      const column = element.closest('[data-testid="tournament-bracket-round"]')
+      return columns().findIndex((candidate) => candidate === column)
+    }
+    const layout = { visibleWidth: 300 }
+
+    beforeEach(() => {
+      layout.visibleWidth = 300
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          return isScroll(this) ? layout.visibleWidth : 0
+        },
+      )
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(
+        function (this: Element) {
+          return isScroll(this) ? columns().length * columnWidth : 0
+        },
+      )
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          return isSlot(this) ? columnIndexOf(this) * columnWidth : 0
+        },
+      )
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          return isSlot(this) ? columnWidth : 0
+        },
+      )
+      vi.spyOn(Element.prototype, 'scrollLeft', 'get').mockImplementation(
+        function (this: Element) {
+          return scrollPositions.get(this) ?? 0
+        },
+      )
+      vi.spyOn(Element.prototype, 'scrollLeft', 'set').mockImplementation(
+        function (this: Element, value: number) {
+          scrollPositions.set(this, value)
+        },
+      )
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    const scroll = () => screen.getByTestId('tournament-bracket-scroll')
+
+    // Team 1 won its first two rounds and plays the final
+    const ownFinal = () =>
+      eliminationMatches(3).map((match) => {
+        if (match.round === 1) {
+          return { ...match, status: DONE }
+        }
+        if (match.id === 5) {
+          return {
+            ...match,
+            status: DONE,
+            teams: [createMatchTeam(1, 0, { rank: 1 }), createMatchTeam(3, 1)],
+          }
+        }
+        if (match.id === 7) {
+          return {
+            ...match,
+            status: READY,
+            teams: [createMatchTeam(1, 0), createMatchTeam(5, 1)],
+          }
+        }
+        return match
+      })
+
+    it('should fade the cut end and not the start', async () => {
+      renderBracket(eliminationMatches(3))
+      await nextTick()
+
+      expect(scroll()).toHaveClass('tournament-bracket__scroll--cut-end')
+      expect(scroll()).not.toHaveClass('tournament-bracket__scroll--cut-start')
+      expect(scroll().scrollLeft).toBe(0)
+    })
+
+    it('should fade the start once scrolled and the end no more at the end', async () => {
+      renderBracket(eliminationMatches(3))
+
+      scroll().scrollLeft = 3 * columnWidth - layout.visibleWidth
+      await fireEvent.scroll(scroll())
+
+      expect(scroll()).toHaveClass('tournament-bracket__scroll--cut-start')
+      expect(scroll()).not.toHaveClass('tournament-bracket__scroll--cut-end')
+    })
+
+    it('should not fade a bracket that fits', async () => {
+      layout.visibleWidth = 3 * columnWidth
+
+      renderBracket(eliminationMatches(3))
+      await nextTick()
+
+      expect(scroll()).not.toHaveClass('tournament-bracket__scroll--cut-start')
+      expect(scroll()).not.toHaveClass('tournament-bracket__scroll--cut-end')
+    })
+
+    it('should start at the open match of the own team', async () => {
+      renderBracket(ownFinal(), { ownTeamId: 1 })
+      await nextTick()
+
+      expect(scroll().scrollLeft).toBe(2 * columnWidth)
+      expect(scroll()).toHaveClass('tournament-bracket__scroll--cut-start')
+    })
+
+    it('should start at the last match of a team that is out', () => {
+      renderBracket(ownFinal(), { ownTeamId: 3 })
+
+      expect(scroll().scrollLeft).toBe(columnWidth)
+    })
+
+    it('should not scroll to an own match that is in view', () => {
+      renderBracket(ownFinal(), { ownTeamId: 2 })
+
+      expect(scroll().scrollLeft).toBe(0)
+    })
+
+    it('should not scroll without an own team', () => {
+      renderBracket(ownFinal(), { ownTeamId: null })
+
+      expect(scroll().scrollLeft).toBe(0)
     })
   })
 

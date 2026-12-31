@@ -1,150 +1,19 @@
 <template>
-  <VRow>
-    <VCol cols="12">
-      <TournamentHeader
-        :details="details"
-        @edit="isEditDialogOpen = true"
-        @delete="askDelete"
-        @status="onStatus"
-        @start="askStart"
-        @reset="askReset"
-        @sign-up="onSignUp"
-        @leave="askLeave"
-        @check-in="onCheckIn"
-      />
-      <!-- in the column of the header, so a viewer without a match gets no empty row -->
-      <TournamentNextMatch
-        :details="details"
-        class="mt-4"
-        @select="openMatch"
-      />
-    </VCol>
-
-    <VCol cols="12">
-      <VTabs
-        :model-value="activeTab"
-        data-testid="tournament-tabs"
-        @update:model-value="selectTab"
-      >
-        <VTab
-          v-for="tab in tabs"
-          :key="tab.name"
-          :value="tab.name"
-          :disabled="!tab.isEnabled"
-          :data-testid="`tournament-tab-${tab.name}`"
-        >
-          {{ $t(`pages.tournaments.tabs.${tab.name}`) }}
-        </VTab>
-      </VTabs>
-    </VCol>
-
-    <VCol cols="12">
-      <TournamentOverview v-if="activeTab === 'overview'" :details="details" />
-      <TournamentTeams
-        v-else-if="activeTab === 'teams'"
-        :details="details"
-        @join="onJoin"
-        @leave="askLeave"
-        @rename="openRename"
-        @kick="askKick"
-        @add-team="openAddTeam"
-        @edit-seeds="isSeedsDialogOpen = true"
-        @remove-member="askRemoveMember"
-        @remove-team="askRemoveTeam"
-        @add-member="openAddMember"
-        @admin-check-in="onAdminCheckIn"
-      />
-      <TournamentMatches
-        v-else-if="activeTab === 'matches'"
-        :details="details"
-        @select="openMatch"
-      />
-      <TournamentStandings v-else :details="details" />
-    </VCol>
-
-    <DialogTournament
-      v-if="$tournaments.isAllowedToEdit.value"
-      v-model="isEditDialogOpen"
-      :data="tournament"
-      @edit="refresh()"
-    />
-    <DialogTournamentTeam
-      v-model="isTeamDialogOpen"
-      :tournament-id="tournament.id"
-      :team-size="tournament.teamSize"
-      :as-admin="teamDialog.asAdmin"
-      :team="teamDialog.team"
-      @save="refresh()"
-    />
-    <DialogTournamentMember
-      v-model="isMemberDialogOpen"
-      :tournament-id="tournament.id"
-      :team-id="memberDialogTeamId"
-      @save="refresh()"
-    />
-    <DialogTournamentSeeds
-      v-model="isSeedsDialogOpen"
-      :tournament-id="tournament.id"
-      :teams="details.teams"
-      @save="refresh()"
-    />
-    <DialogTournamentMatch
-      v-model="isMatchDialogOpen"
-      :details="details"
-      :match="selectedMatch"
-      @changed="refresh()"
-    />
-    <DialogConfirm
-      v-model="isConfirmDialogOpen"
-      :data="confirmDialogData"
-      :title="confirmDialogData?.title"
-      :text="confirmDialogData?.text"
-      :confirm-text="confirmDialogData?.confirmText"
-      :confirm-color="confirmDialogData?.confirmColor"
-      @confirm="onConfirm"
-    />
-  </VRow>
+  <LoadFailed v-if="isLoadFailed" :on-retry="retryLoad" />
+  <TournamentView v-else-if="details" :details="details" :refresh="refresh" />
 </template>
 
 <script lang="ts" setup>
-import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
-import DialogTournament from '~/components/dialogs/pages/DialogTournament.vue'
-import DialogTournamentMatch from '~/components/dialogs/pages/DialogTournamentMatch.vue'
-import DialogTournamentMember from '~/components/dialogs/pages/DialogTournamentMember.vue'
-import DialogTournamentSeeds from '~/components/dialogs/pages/DialogTournamentSeeds.vue'
-import DialogTournamentTeam from '~/components/dialogs/pages/DialogTournamentTeam.vue'
-import TournamentHeader from '~/components/pages/gaming/tournaments/TournamentHeader.vue'
-import TournamentMatches from '~/components/pages/gaming/tournaments/TournamentMatches.vue'
-import TournamentNextMatch from '~/components/pages/gaming/tournaments/TournamentNextMatch.vue'
-import TournamentOverview from '~/components/pages/gaming/tournaments/TournamentOverview.vue'
-import TournamentStandings from '~/components/pages/gaming/tournaments/TournamentStandings.vue'
-import TournamentTeams from '~/components/pages/gaming/tournaments/TournamentTeams.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
+import TournamentView from '~/components/pages/gaming/tournaments/TournamentView.vue'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
-import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useUser from '~/composables/useUser'
-import type {
-  TournamentDetails,
-  TournamentDetailsMatch,
-  TournamentDetailsTeam,
-} from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import type { TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
-import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
-type Member = TournamentDetailsTeam['members'][number]
-
-interface Confirmation {
-  title: string
-  text: string
-  confirmText: string
-  confirmColor?: string
-  // what happens once the user confirms
-  action: () => Promise<unknown>
-}
-
-const $i18n = useI18n()
 const route = useRoute()
 const $tournaments = useTournaments()
 
@@ -156,11 +25,25 @@ if (!/^\d+$/.test(idParam) || Number(idParam) < 1) {
 }
 const id = Number(idParam)
 
+// Only a tournament the backend does not know is "not found". Any other failure, e.g. while the backend restarts, is
+// a load that failed, which a retry helps. The callback sets a flag, which TypeScript would keep narrowed in a let.
+const refusal = { isNotFound: false }
 const { data, refresh } = await useAsyncData(`tournament-${id}`, async () => {
-  return await $tournaments.apiDetails(id)
+  refusal.isNotFound = false
+  return await $tournaments.apiDetails(id, () => {
+    refusal.isNotFound = true
+  })
 })
-if (!data.value) {
+if (!data.value && refusal.isNotFound) {
   throw createError({ status: 404, fatal: true })
+}
+const isLoadFailed = useLoadFailed(data)
+// a retry that finds the tournament gone, e.g. deleted while the backend was away, shows the error page like a first load
+const retryLoad = async () => {
+  await refresh()
+  if (!data.value && refusal.isNotFound) {
+    showError(createError({ status: 404, fatal: true }))
+  }
 }
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, refresh)
 // the own team comes with the details, it changes with the login
@@ -173,243 +56,5 @@ watch(
 )
 
 // a failed reload keeps the tournament shown
-const details = useLastLoaded<TournamentDetails>(data, data.value)
-const tournament = computed(() => details.value.tournament)
-
-useHead({
-  title: computed(() => tournament.value.name),
-})
-
-// The tabs. The matches and the standings only exist once the tournament started.
-const tabNames = ['overview', 'teams', 'matches', 'standings'] as const
-type TabName = (typeof tabNames)[number]
-
-const isStarted = computed(
-  () =>
-    tournament.value.status === TournamentStatus.RUNNING ||
-    tournament.value.status === TournamentStatus.DONE,
-)
-const isEnabled = (tab: TabName) =>
-  isStarted.value || (tab !== 'matches' && tab !== 'standings')
-const tabs = computed(() =>
-  tabNames.map((name) => ({ name, isEnabled: isEnabled(name) })),
-)
-
-const toTabName = (value: unknown): TabName | null => {
-  const text: unknown = Array.isArray(value) ? value[0] : value
-  return tabNames.find((name) => name === text) ?? null
-}
-
-// The tab of the address or of the click. Without one, or with one that is not there (yet), the matches are the first
-// thing to see once the tournament runs, before that the overview.
-const requestedTab = ref(toTabName(route.query.tab))
-watch(
-  () => route.query.tab,
-  (tab) => {
-    requestedTab.value = toTabName(tab)
-  },
-)
-const activeTab = computed<TabName>(() => {
-  if (requestedTab.value && isEnabled(requestedTab.value)) {
-    return requestedTab.value
-  }
-  return isStarted.value ? 'matches' : 'overview'
-})
-const selectTab = (value: unknown) => {
-  const tab = toTabName(value)
-  if (!tab) {
-    return
-  }
-  requestedTab.value = tab
-  // no history entry per tab, the way back leaves the tournament
-  void navigateTo({ query: { ...route.query, tab } }, { replace: true })
-}
-
-// Every action loads the tournament again once the backend took it. The live update arrives as well, but only for the
-// ones who are connected.
-const reloadAfter = async (request: Promise<unknown>) => {
-  const result = await request
-  if (result) {
-    await refresh()
-  }
-}
-
-const { isConfirmDialogOpen, confirmDialogData, onDelete } =
-  useConfirmationDialog<Confirmation>()
-const ask = onDelete
-const onConfirm = async (confirmation: Confirmation) => {
-  await confirmation.action()
-}
-
-// the header
-const isEditDialogOpen = ref(false)
-
-const onStatus = async (status: TournamentStatusBodySchema['status']) => {
-  await reloadAfter($tournaments.apiSetStatus(id, status))
-}
-
-const askStart = () => {
-  ask({
-    title: $i18n.t('pages.tournaments.admin.startDialog.header'),
-    text: $i18n.t('pages.tournaments.admin.startDialog.text', {
-      name: tournament.value.name,
-    }),
-    confirmText: $i18n.t('pages.tournaments.admin.startDialog.confirm'),
-    confirmColor: 'primary',
-    action: async () => {
-      await reloadAfter($tournaments.apiStart(id))
-    },
-  })
-}
-
-const askReset = () => {
-  ask({
-    title: $i18n.t('pages.tournaments.admin.resetDialog.header'),
-    text: $i18n.t('pages.tournaments.admin.resetDialog.text', {
-      name: tournament.value.name,
-    }),
-    confirmText: $i18n.t('pages.tournaments.admin.resetDialog.confirm'),
-    action: async () => {
-      await reloadAfter($tournaments.apiReset(id))
-    },
-  })
-}
-
-const askDelete = () => {
-  ask({
-    title: $i18n.t('pages.tournaments.admin.deleteDialog.header'),
-    text: $i18n.t('pages.tournaments.admin.deleteDialog.text', {
-      name: tournament.value.name,
-    }),
-    confirmText: $i18n.t('pages.tournaments.admin.deleteDialog.confirm'),
-    action: async () => {
-      // the tournament is gone, there is nothing to load again
-      const isDeleted = await $tournaments.apiDelete(id)
-      if (isDeleted) {
-        await navigateTo('/gaming/tournaments')
-      }
-    },
-  })
-}
-
-const askLeave = () => {
-  ask({
-    title: $i18n.t('pages.tournaments.teams.leaveDialog.header'),
-    text: $i18n.t('pages.tournaments.teams.leaveDialog.text', {
-      name: tournament.value.name,
-    }),
-    confirmText: $i18n.t('pages.tournaments.teams.leaveDialog.confirm'),
-    action: async () => {
-      await reloadAfter($tournaments.apiLeave(id))
-    },
-  })
-}
-
-// A single player has no team to name, which the backend does with their name. A team is named in a dialog.
-const isTeamDialogOpen = ref(false)
-const teamDialog = ref<{ asAdmin: boolean; team?: TournamentDetailsTeam }>({
-  asAdmin: false,
-})
-const openTeamDialog = (asAdmin: boolean, team?: TournamentDetailsTeam) => {
-  teamDialog.value = { asAdmin, team }
-  isTeamDialogOpen.value = true
-}
-
-const onSignUp = async () => {
-  if (tournament.value.teamSize === 1) {
-    await reloadAfter($tournaments.apiSignUp(id))
-    return
-  }
-  openTeamDialog(false)
-}
-
-const onCheckIn = async (checkedIn: boolean) => {
-  await reloadAfter($tournaments.apiCheckIn(id, checkedIn))
-}
-
-// the teams
-const onJoin = async (team: TournamentDetailsTeam) => {
-  await reloadAfter($tournaments.apiJoinTeam(id, team.id))
-}
-
-// A captain renames through the route of the captain, who may only do that until the start. An admin renames any team.
-const openRename = (team: TournamentDetailsTeam) => {
-  openTeamDialog($tournaments.isAllowedToEditTeam.value, team)
-}
-
-const openAddTeam = () => {
-  openTeamDialog(true)
-}
-
-// The captain removes through the route of the captain, an admin through the route of the admins
-const askMemberRemoval = (
-  team: TournamentDetailsTeam,
-  member: Member,
-  request: () => Promise<unknown>,
-) => {
-  ask({
-    title: $i18n.t('pages.tournaments.teams.removeMemberDialog.header'),
-    text: $i18n.t('pages.tournaments.teams.removeMemberDialog.text', {
-      name: member.name,
-      team: team.name,
-    }),
-    confirmText: $i18n.t('pages.tournaments.teams.removeMemberDialog.confirm'),
-    action: async () => {
-      await reloadAfter(request())
-    },
-  })
-}
-const askKick = (team: TournamentDetailsTeam, member: Member) => {
-  askMemberRemoval(team, member, () =>
-    $tournaments.apiKickMember(id, team.id, member.id),
-  )
-}
-const askRemoveMember = (team: TournamentDetailsTeam, member: Member) => {
-  askMemberRemoval(team, member, () =>
-    $tournaments.apiAdminRemoveMember(id, member.id),
-  )
-}
-
-const askRemoveTeam = (team: TournamentDetailsTeam) => {
-  ask({
-    title: $i18n.t('pages.tournaments.admin.removeTeamDialog.header'),
-    text: $i18n.t('pages.tournaments.admin.removeTeamDialog.text', {
-      name: team.name,
-    }),
-    confirmText: $i18n.t('pages.tournaments.admin.removeTeamDialog.confirm'),
-    action: async () => {
-      await reloadAfter($tournaments.apiAdminRemoveTeam(id, team.id))
-    },
-  })
-}
-
-const onAdminCheckIn = async (
-  team: TournamentDetailsTeam,
-  checkedIn: boolean,
-) => {
-  await reloadAfter($tournaments.apiAdminEditTeam(id, team.id, { checkedIn }))
-}
-
-const isMemberDialogOpen = ref(false)
-const memberDialogTeamId = ref(0)
-const openAddMember = (team: TournamentDetailsTeam) => {
-  memberDialogTeamId.value = team.id
-  isMemberDialogOpen.value = true
-}
-
-const isSeedsDialogOpen = ref(false)
-
-// The dialog gets the match of the details, not the one that was clicked, so it follows a live update. A match that is
-// gone (e.g. after a reset) is no match, and the dialog closes.
-const isMatchDialogOpen = ref(false)
-const selectedMatchId = ref<number | null>(null)
-const selectedMatch = computed(
-  () =>
-    details.value.matches.find((match) => match.id === selectedMatchId.value) ??
-    null,
-)
-const openMatch = (match: TournamentDetailsMatch) => {
-  selectedMatchId.value = match.id
-  isMatchDialogOpen.value = true
-}
+const details = useLastLoaded<TournamentDetails | null>(data, null)
 </script>

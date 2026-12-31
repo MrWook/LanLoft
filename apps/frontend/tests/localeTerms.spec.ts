@@ -46,7 +46,12 @@ describe('locale terms', () => {
   )
 
   it.each([
-    ['en', en, [/activity log/i, /lending board/i, /group order/i]],
+    [
+      'en',
+      en,
+      // a timetable entry, never an event
+      [/activity log/i, /lending board/i, /group order/i, /\bevents?\b/i],
+    ],
     [
       'de',
       de,
@@ -59,6 +64,8 @@ describe('locale terms', () => {
         /Ankündigung/,
         /Umfrage/,
         /\bSpielersuche/,
+        // a timetable entry is a Termin, never an Event
+        /Event/,
       ],
     ],
   ] as const)(

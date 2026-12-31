@@ -159,14 +159,15 @@ describe('tournaments page', () => {
     expect(screen.queryByTestId('tournaments-empty')).not.toBeInTheDocument()
   })
 
-  it('should show the sections in the order running, open, upcoming, done', async () => {
+  // the sign-up is the one section to act on, a phone would scroll past every running tournament to reach it
+  it('should show the sections in the order open, running, drafts, done', async () => {
     mockTournaments()
 
     await renderPage()
 
     const order = [
-      'tournaments-running',
       'tournaments-open',
+      'tournaments-running',
       'tournaments-drafts',
       'tournaments-done',
     ]

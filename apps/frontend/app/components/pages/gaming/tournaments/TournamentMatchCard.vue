@@ -33,6 +33,13 @@
           {{ $t('pages.tournaments.match.winner') }}
         </span>
         <span
+          v-if="row.isOwn"
+          class="d-sr-only"
+          data-testid="tournament-match-own"
+        >
+          {{ $t('pages.tournaments.teams.ownTeam') }}
+        </span>
+        <span
           v-if="row.result !== null"
           class="match-card__result arena-numerals"
           data-testid="tournament-match-score"
@@ -237,9 +244,11 @@ const rows = computed(() => {
   }
 }
 
-// the attendee's own team, tinted in the amber of what concerns them now
+// The attendee's own team, tinted in the amber of what concerns them now. The bar at its edge tells it apart without
+// relying on the tint alone, a screen reader hears it from the hidden text.
 .match-card__team--own {
   background: rgba(var(--v-theme-primary), 0.16);
+  box-shadow: inset 3px 0 0 rgb(var(--v-theme-primary));
 }
 
 .match-card__name {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings from '~/composables/useSettings'
 import type { TimetableEvent } from './formTimetable.props'
 import FormTimetableEventMenu from './FormTimetableEventMenu.vue'
 
@@ -10,8 +11,9 @@ const event: TimetableEvent = {
   id: 3,
   title: 'Tournament',
   content: 'Bring your own mouse',
-  start: new Date(2026, 9, 16, 18, 0),
-  end: new Date(2026, 9, 16, 20, 30),
+  // 18:00 to 20:30 in Berlin, the zone of the party
+  start: new Date('2026-10-16T16:00:00Z'),
+  end: new Date('2026-10-16T18:30:00Z'),
   deletable: true,
   editable: true,
   color: 'cyan',
@@ -75,7 +77,7 @@ describe('FormTimetableEventMenu', () => {
 
     expect(details).toHaveTextContent('Tournament')
     expect(details).toHaveTextContent('Bring your own mouse')
-    expect(details).toHaveTextContent('form.cancel')
+    expect(details).toHaveTextContent('form.close')
   })
 
   it.each([
@@ -133,11 +135,52 @@ describe('FormTimetableEventMenu', () => {
     },
   )
 
-  it('should close the details on cancel without emitting', async () => {
+  it('should show the times in the zone of the party', () => {
+    useSettings().settings.value.config.timeZone = 'America/New_York'
+
+    renderMenu()
+
+    expect(screen.getByText(/12:00 - 14:30/)).toBeInTheDocument()
+  })
+
+  it.each([['{Enter}'], [' ']])(
+    'should open the details from the keyboard with %s',
+    async (key) => {
+      renderMenu()
+      const entry = screen.getByTestId('timetable-event')
+      expect(entry).toHaveAttribute('tabindex', '0')
+      expect(entry).toHaveAttribute('role', 'button')
+
+      entry.focus()
+      await userEvent.keyboard(key)
+
+      expect(await screen.findByTestId('layout-widget')).toBeVisible()
+      expect(entry).toHaveAttribute('aria-expanded', 'true')
+    },
+  )
+
+  it('should show the bell on an entry with a reminder', () => {
+    renderMenu({ remindable: true, reminded: true })
+
+    expect(screen.getByTestId('timetable-event-reminded')).toHaveAttribute(
+      'aria-label',
+      'pages.timetable.remind.isSet',
+    )
+  })
+
+  it('should show no bell on an entry without a reminder', () => {
+    renderMenu({ remindable: true, reminded: false })
+
+    expect(
+      screen.queryByTestId('timetable-event-reminded'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should close the details without emitting', async () => {
     const view = renderMenu()
     await openMenu()
 
-    await userEvent.click(screen.getByRole('button', { name: 'form.cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'form.close' }))
 
     await waitFor(() => {
       expect(screen.queryByTestId('layout-widget')).not.toBeVisible()

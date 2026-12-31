@@ -97,8 +97,9 @@ const byStart = (first: TournamentListEntry, second: TournamentListEntry) =>
   Date.parse(first.startsAt) - Date.parse(second.startsAt) ||
   first.id - second.id
 
-// The next one to start first, the ones that are over the latest first. The sections without a tournament are left
-// out, the drafts are only there for the users the API sends them to.
+// The ones open for the sign-up first, the only section to act on, which a phone would otherwise reach only past every
+// running one. Within a section the next one to start first, the ones that are over the latest first. The sections
+// without a tournament are left out, the drafts are only there for the users the API sends them to.
 const sections = computed(() => {
   const withStatus = (...statuses: TournamentStatus[]) =>
     tournaments.value.filter((tournament) =>
@@ -106,15 +107,15 @@ const sections = computed(() => {
     )
   return [
     {
-      name: 'running',
-      tournaments: withStatus(TournamentStatus.RUNNING).sort(byStart),
-    },
-    {
       name: 'open',
       tournaments: withStatus(
         TournamentStatus.REGISTRATION,
         TournamentStatus.CHECK_IN,
       ).sort(byStart),
+    },
+    {
+      name: 'running',
+      tournaments: withStatus(TournamentStatus.RUNNING).sort(byStart),
     },
     {
       name: 'drafts',

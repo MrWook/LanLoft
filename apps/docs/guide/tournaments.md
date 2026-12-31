@@ -15,6 +15,10 @@ themselves, and the players report their results.
 5. Under **Settings**, set what the mode offers: best of how many games, a third place match, the groups, the points.
 6. Save. The tournament starts as a **Draft**, which only your team sees.
 
+The list shows the tournaments with an open sign-up first, then the running ones, the drafts (only for your team) and
+the finished ones. A start time is given in the party's time zone. If a tournament can't be loaded, its page says so
+and offers to try again.
+
 ![The tournaments](../../e2e/visual/__screenshots__/darwin/pages/tournaments.png)
 
 ::: details The modes
@@ -24,7 +28,7 @@ themselves, and the players report their results.
 - **Double elimination:** a team is out after its second loss. If the team from the losers bracket wins the grand final,
   both have lost once and a second grand final (the reset) decides.
 - **Groups and playoffs:** round robin in groups, then the best play a knockout bracket.
-- **Free-for-all with points per place:** many teams per match (racing, battle royale), points for each place.
+- **Free-for-all with points per rank:** many teams per match (racing, battle royale), points for each rank in a match.
 - **Free-for-all by score:** like above, but the score of the game counts.
 - **Round robin:** everyone plays everyone.
   :::
@@ -39,15 +43,27 @@ tournament moves it on:
 3. **Seeding**: order the teams, or **Shuffle** them.
 4. **Start tournament**: LanLoft draws the bracket from the complete (and checked in) teams.
 
-**Add team** adds a team yourself, e.g. for a guest without an account. **Back to draft** and **Reset** undo a step.
+**Add team** adds a team yourself, e.g. for a guest without an account. **Back to draft** and **Reset** undo a step;
+**Back to draft** asks first, since attendees then no longer see the tournament. The teams and their check-ins stay.
+
+A team with fewer players than the minimum is marked **Incomplete** and says how many it needs; it isn't drawn into the
+bracket. Until the tournament starts, the **Matches** and **Standings** tabs are off, and the page says they follow
+once it starts.
 
 ![A bracket](../../e2e/visual/__screenshots__/darwin/pages/tournament-bracket.png)
 
 ## During the party
 
 - Players **Report result** of their match, and the other team clicks **Confirm** or **Dispute**. A disputed result is
-  yours to settle with **Enter result**.
-- You can give each match a **Server**, so the teams know where to play.
+  yours to settle with **Enter result**. If you play in the match yourself, you answer like any player first; the form
+  to set the result yourself opens with **Correct result**.
+- The banner at the top of a running tournament tells a player what to do next: report the result, confirm or dispute
+  the other team's, or wait for them or for you to decide. Once the team has no match left, it says so, and at the end
+  the place the team finished on.
+- On a phone the bracket starts at the own team's match, and a fade at the edge shows that it goes on to the side. The
+  own team is marked with a bar.
+- You can give each match a **Server**, so the teams know where to play. Saving it keeps the match dialog open, with a
+  result you were typing.
 - Attendees see their next match on the home page under "Your next match", and get a notification when it's ready.
 - An announcement to all players of a tournament goes through [Announcements](./announcements-screen).
 

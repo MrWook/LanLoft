@@ -17,7 +17,7 @@
         :name="`${name}Time`"
         :label="$t(`pages.timetable.dialog.${name}Time`)"
         :items="times"
-        :rules="[ruleRequire]"
+        :rules="[ruleRequire, ...valueRules]"
         :data-testId="`autocomplete-${name}-time`"
       />
     </VCol>
@@ -25,9 +25,9 @@
 </template>
 <script lang="ts" setup>
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { eachDayOfInterval, format } from 'date-fns'
-import { tz } from '@date-fns/tz'
 import useFormRules from '~/composables/utils/useFormRules'
+import useTimeZone from '~/composables/useTimeZone'
+import { eachPartyDay, fromWallClock, toWallClock } from '~/utils/wallClock'
 
 const { ruleRequire } = useFormRules()
 
@@ -36,33 +36,48 @@ interface Props {
   start: Date
   end: Date
   name: string
+  // further rules on the whole value, shown at the time, e.g. that the end comes after the start
+  rules?: readonly ((value: string | undefined) => true | string)[]
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: undefined,
+  rules: () => [],
+})
 const model = useModelWrapper<string>(props)
 const $i18n = useI18n()
+const { timeZone } = useTimeZone()
 
 const select = ref({
   day: '',
   time: '',
 })
 
+const toValue = (day: string, time: string) => {
+  return fromWallClock(`${day} ${time}`, timeZone.value).toISOString()
+}
+
+// The field holds the time only, so the further rules get the whole value it makes with the chosen day. It is built
+// from the time the field checks, as the model may not have taken it over yet.
+const valueRules = computed(() =>
+  props.rules.map((rule) => (time: unknown) => {
+    const { day } = select.value
+    if (!day || typeof time !== 'string' || !time) {
+      return rule(undefined)
+    }
+    return rule(toValue(day, time))
+  }),
+)
+
 // The party days are calendar days held as midnight UTC, so they are counted and named in UTC: in the device's zone
 // a party west of Greenwich would start a day early, and in the party's zone a label could name another day than its
-// value. The time of day typed for a day stays in the device's zone, see toDayAndTime.
-const days = computed(() => {
-  const result = eachDayOfInterval(
-    { start: props.start, end: props.end },
-    { in: tz('UTC') },
-  )
-  return result.map((entry) => ({
-    title: $i18n.d(entry, {
-      key: 'weekDay',
-      timeZone: 'UTC',
-    }),
-    value: format(entry, 'yyyy-MM-dd'),
-  }))
-})
+// value. The time of day typed for a day is in the party's zone, see toDayAndTime.
+const days = computed(() =>
+  eachPartyDay(props.start, props.end).map((day) => ({
+    title: $i18n.d(new Date(day), { key: 'weekDay', timeZone: 'UTC' }),
+    value: day,
+  })),
+)
 
 const times = computed(() => {
   const temp = []
@@ -76,12 +91,13 @@ const times = computed(() => {
   return temp
 })
 
-// The selected day and time of a value, e.g. ['2026-10-17', '14:30']
+// The selected day and time of a value in the zone of the party, the one the timetable shows, e.g. ['2026-10-17',
+// '14:30']. In the device's zone an attendee abroad would see other times than the timetable.
 const toDayAndTime = (value?: string) => {
   if (!value) {
     return ['', '']
   }
-  return format(new Date(value), 'yyyy-MM-dd HH:mm').split(' ')
+  return toWallClock(new Date(value), timeZone.value).split(' ')
 }
 
 watch(
@@ -95,9 +111,7 @@ watch(
     if (newValue.day === day && newValue.time === time) {
       return
     }
-    model.value = new Date(
-      `${newValue.day}T${newValue.time}:00.000`,
-    ).toISOString()
+    model.value = toValue(newValue.day, newValue.time)
   },
   { deep: true },
 )

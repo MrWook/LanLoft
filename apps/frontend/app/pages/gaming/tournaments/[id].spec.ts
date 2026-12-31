@@ -95,6 +95,9 @@ const TournamentHeader = defineComponent({
         button('header status', () => {
           emit('status', CHECK_IN)
         }),
+        button('header draft', () => {
+          emit('status', DRAFT)
+        }),
         button('header start', () => {
           emit('start')
         }),
@@ -422,7 +425,10 @@ describe('tournament page', () => {
     it('should load the tournament of the id in the address', async () => {
       await renderPage()
 
-      expect(api.apiDetails).toHaveBeenCalledExactlyOnceWith(7)
+      expect(api.apiDetails).toHaveBeenCalledExactlyOnceWith(
+        7,
+        expect.any(Function),
+      )
       expect(useAsyncData).toHaveBeenCalledWith(
         'tournament-7',
         expect.any(Function),
@@ -437,7 +443,12 @@ describe('tournament page', () => {
     })
 
     it('should throw a fatal not found error for a tournament that does not exist', async () => {
-      api.apiDetails.mockResolvedValue(null)
+      api.apiDetails.mockImplementation(
+        async (_id: number, onNotFound: () => void) => {
+          onNotFound()
+          return null
+        },
+      )
       const errorHandler = vi.fn()
 
       await renderAsyncComponent(TournamentPage, {
@@ -454,6 +465,56 @@ describe('tournament page', () => {
         expect.anything(),
       )
       expect(screen.queryByTestId('header-stub')).not.toBeInTheDocument()
+    })
+
+    // A request that failed is no tournament that does not exist: a retry helps, e.g. once the backend restarted
+    it('should offer a retry when the first load failed', async () => {
+      api.apiDetails.mockResolvedValue(null)
+
+      await renderPage()
+
+      expect(createError).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('header-stub')).not.toBeInTheDocument()
+
+      api.apiDetails.mockResolvedValue(createDetails())
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+      expect(screen.getByTestId('header-name')).toHaveTextContent('CS2 Cup')
+    })
+
+    it('should show the error page when the retry finds the tournament gone', async () => {
+      api.apiDetails.mockResolvedValue(null)
+      const showError = vi.fn()
+      vi.stubGlobal('showError', showError)
+      await renderPage()
+
+      api.apiDetails.mockImplementation(
+        async (_id: number, onNotFound: () => void) => {
+          onNotFound()
+          return null
+        },
+      )
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(showError).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ status: 404, fatal: true }) as unknown,
+      )
+    })
+
+    it('should stay on the retry when it fails again', async () => {
+      api.apiDetails.mockResolvedValue(null)
+      const showError = vi.fn()
+      vi.stubGlobal('showError', showError)
+      await renderPage()
+
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(showError).not.toHaveBeenCalled()
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
     })
 
     it.each([['abc'], ['7x'], ['0'], ['-3']])(
@@ -619,6 +680,10 @@ describe('tournament page', () => {
         expect(screen.getByTestId('overview-stub')).toBeInTheDocument()
         expect(screen.queryByTestId(panelOf(tab))).not.toBeInTheDocument()
         expect(tabButton(tab)).toBeDisabled()
+        // the reason is said below the tabs, and given to the disabled tab
+        const hint = screen.getByTestId('tournament-tabs-hint')
+        expect(hint).toHaveTextContent('pages.tournaments.tabs.notStartedHint')
+        expect(tabButton(tab)).toHaveAttribute('aria-describedby', hint.id)
       },
     )
 
@@ -633,6 +698,9 @@ describe('tournament page', () => {
       expect(tabButton('teams')).toBeEnabled()
       expect(tabButton('matches')).toBeEnabled()
       expect(tabButton('standings')).toBeEnabled()
+      expect(
+        screen.queryByTestId('tournament-tabs-hint'),
+      ).not.toBeInTheDocument()
     })
 
     it('should put the tab into the query without a new history entry, keeping the rest', async () => {
@@ -724,6 +792,31 @@ describe('tournament page', () => {
 
       expect(api.apiSetStatus).toHaveBeenCalledExactlyOnceWith(7, CHECK_IN)
       expect(api.apiDetails).toHaveBeenCalledTimes(2)
+    })
+
+    it('should ask before it moves the tournament back to draft', async () => {
+      await renderPage()
+
+      await click('header draft')
+      expect(
+        await screen.findByText('pages.tournaments.admin.draftDialog.header'),
+      ).toBeInTheDocument()
+      expect(api.apiSetStatus).not.toHaveBeenCalled()
+      await confirm('pages.tournaments.admin.draftDialog.confirm')
+
+      expect(api.apiSetStatus).toHaveBeenCalledExactlyOnceWith(7, DRAFT)
+      expect(api.apiDetails).toHaveBeenCalledTimes(2)
+    })
+
+    it('should stay open when the question about the draft is cancelled', async () => {
+      await renderPage()
+
+      await click('header draft')
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'form.cancel' }),
+      )
+
+      expect(api.apiSetStatus).not.toHaveBeenCalled()
     })
 
     it('should not reload when moving the status failed', async () => {

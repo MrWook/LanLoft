@@ -49,14 +49,15 @@
     "timetable": {
       "today": "Today",
       "dialog": {
-        "header": "Add event",
-        "editHeader": "Edit event",
-        "title": "Event name",
+        "header": "Add entry",
+        "editHeader": "Edit entry",
+        "title": "Title",
         "details": "Details",
         "startDay": "Start day",
         "startTime": "Start time",
         "endDay": "End day",
-        "endTime": "End time"
+        "endTime": "End time",
+        "endBeforeStart": "The end has to be after the start."
       },
       "subscribe": {
         "link": "Subscribe to calendar",
@@ -64,7 +65,8 @@
       },
       "remind": {
         "set": "Remind me before it starts",
-        "remove": "Remove the reminder"
+        "remove": "Remove the reminder",
+        "isSet": "Reminder set"
       },
       "legend": {
         "label": "Legend",
@@ -72,7 +74,7 @@
         "running": "In progress",
         "past": "Finished"
       },
-      "empty": "No events have been added yet.",
+      "empty": "No entries have been added yet.",
       "nowNext": "Now & next",
       "nothingNext": "Nothing is running and nothing else is coming up."
     },
@@ -318,7 +320,7 @@
         "placementElimination": "Elimination with placement matches",
         "doubleElimination": "Double elimination",
         "groupsPlayoffs": "Groups and playoffs",
-        "ffaRankPoints": "Free-for-all with points per place",
+        "ffaRankPoints": "Free-for-all with points per rank",
         "ffaScore": "Free-for-all by score",
         "roundRobin": "Round robin"
       },
@@ -327,7 +329,7 @@
         "placementElimination": "Teams that drop out play on in brackets of their own for the remaining places, until every place is decided.",
         "doubleElimination": "You are only out after your second defeat: whoever loses drops into the losers bracket.",
         "groupsPlayoffs": "Every group plays round robin, then the best of each group play on in a knockout bracket.",
-        "ffaRankPoints": "Everyone plays against everyone, every place earns points and whoever collects the most over several rounds wins.",
+        "ffaRankPoints": "Everyone plays against everyone, every rank in a match earns points and whoever collects the most over several rounds wins.",
         "ffaScore": "Everyone plays against everyone, and the score from the game counts over several rounds.",
         "roundRobin": "Every team plays every other team once, the table decides in the end."
       },
@@ -377,7 +379,8 @@
         "overview": "Overview",
         "teams": "Teams",
         "matches": "Matches",
-        "standings": "Standings"
+        "standings": "Standings",
+        "notStartedHint": "Matches and standings follow once the tournament starts."
       },
       "table": {
         "header": "Table",
@@ -427,7 +430,7 @@
         "advancePerGroup": "The best team of every group moves on | The best {n} teams of every group move on",
         "points": "Points: win {win}, draw {draw}, loss {loss}",
         "rounds": "{n} round | {n} rounds",
-        "pointsPerRank": "Points per place: {points}",
+        "pointsPerRank": "Points per rank: {points}",
         "inGameScore": "The score from the game counts"
       },
       "teams": {
@@ -523,6 +526,11 @@
           "header": "Remove team",
           "text": "Remove the team “{name}” with all its members from the tournament?",
           "confirm": "Remove"
+        },
+        "draftDialog": {
+          "header": "Back to draft",
+          "text": "Move “{name}” back to draft? Then only those who edit tournaments see it, and nobody can sign up or check in. The teams and their check-ins stay.",
+          "confirm": "Back to draft"
         }
       },
       "match": {
@@ -539,15 +547,15 @@
         "noServer": "No server",
         "score": "Score",
         "scoreOf": "Score of {name}",
-        "rank": "Place",
-        "rankOf": "Place of {name}",
+        "rank": "Rank",
+        "rankOf": "Rank of {name}",
         "bye": "Bye",
         "winner": "Winner",
         "unknownTeam": "Unknown team",
         "pendingHint": "The match starts as soon as the teams are known.",
         "scoreHint": "Enter the points each team scored.",
-        "rankHint": "Pick the place each team took in the match.",
-        "rankPointsHint": "Several teams may share a place.",
+        "rankHint": "Pick the rank each team took in the match.",
+        "rankPointsHint": "Several teams may share a rank.",
         "reportedBy": "Reported by {name}",
         "waitingForConfirmation": "Waiting for another team to confirm.",
         "disputedHint": "The result is disputed, an admin decides.",
@@ -561,9 +569,10 @@
         "validation": {
           "required": "Enter a value for every team.",
           "range": "The value must be a whole number between {min} and {max}.",
-          "rankUnique": "Every place can only be given once.",
+          "rankUnique": "Every rank can only be given once.",
           "noDraw": "A draw is not possible in this match."
-        }
+        },
+        "correctResult": "Correct result"
       },
       "dialog": {
         "header": "Add tournament",
@@ -592,8 +601,8 @@
         "pointsDraw": "Points for a draw",
         "pointsLoss": "Points for a loss",
         "rounds": "Rounds",
-        "pointsPerRank": "Points per place",
-        "pointsPerRankHint": "Separated by commas, the best place first, e.g. 10, 8, 6",
+        "pointsPerRank": "Points per rank",
+        "pointsPerRankHint": "Separated by commas, the best rank first, e.g. 10, 8, 6",
         "validation": {
           "range": "The value must be between {min} and {max}.",
           "minTeamSize": "The minimum cannot be larger than the team size.",
@@ -660,7 +669,17 @@
         "header": "Your next match",
         "against": "against {teams}",
         "noOpponent": "The opponents are not known yet.",
-        "open": "Open match"
+        "open": "Open match",
+        "pending": "The match waits for the earlier matches.",
+        "ready": "Play the match and report the result.",
+        "report": "Report result",
+        "answer": "Confirm or dispute the result {team} reported.",
+        "answerButton": "Confirm or dispute",
+        "waitingForConfirmation": "Waiting for {teams} to confirm your result.",
+        "waitingForAdmin": "An admin confirms your result.",
+        "disputed": "The result is disputed, an admin decides.",
+        "noOpenMatch": "Your team has no open match right now. The places are fixed once the tournament ends.",
+        "finished": "Your team finished in place {place}."
       }
     },
     "playing": {
@@ -1135,11 +1154,11 @@
         "deletePlayingMachine": "Remove a machine from the list",
         "playingClaim": "Claim your own machine in the playing list",
         "playingLinkEdit": "Link a machine in the playing list to any user",
-        "timetableCreate": "Add events",
-        "timetableEdit": "Edit events",
-        "timetableRemind": "Turn reminders for events on and off",
-        "timetableReminders": "View your event reminders",
-        "timetableDelete": "Delete events",
+        "timetableCreate": "Add timetable entries",
+        "timetableEdit": "Edit timetable entries",
+        "timetableRemind": "Turn reminders for timetable entries on and off",
+        "timetableReminders": "View your reminders of timetable entries",
+        "timetableDelete": "Delete timetable entries",
         "tournamentCreate": "Add tournaments",
         "tournamentEdit": "Edit tournaments and see their drafts",
         "tournamentDelete": "Delete tournaments",

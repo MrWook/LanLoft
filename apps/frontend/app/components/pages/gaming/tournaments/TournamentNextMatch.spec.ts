@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
@@ -7,17 +7,21 @@ import {
   TournamentMatchStatus,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import renderComponent from '~~/tests/utils/renderComponent'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import {
   createDetails,
   createMatch,
   createMatchTeam,
+  createMember,
+  createStandingRow,
   createTeam,
 } from '~~/tests/utils/tournamentDetails'
 import TournamentNextMatch from './TournamentNextMatch.vue'
 
-const { PENDING, READY, DISPUTED, DONE } = TournamentMatchStatus
+const { PENDING, READY, REPORTED, DISPUTED, DONE } = TournamentMatchStatus
+const n = 'pages.tournaments.nextMatch'
 
 const teams = [1, 2, 3, 4].map((id) => createTeam(id))
 
@@ -39,8 +43,124 @@ const renderBanner = (details: TournamentDetails) =>
   })
 
 const banner = () => screen.queryByTestId('tournament-next-match')
+const todo = () => screen.getByTestId('tournament-next-match-todo')
+const button = () => screen.getByTestId('tournament-next-match-open')
+const ownEnd = () => screen.queryByTestId('tournament-own-end')
+
+// A match of team 1 against team 2 in the given state
+const ownMatch = (
+  status: TournamentMatchStatus,
+  overrides: Parameters<typeof createMatch>[1] = {},
+) =>
+  createMatch(10, {
+    status,
+    teams: [createMatchTeam(1, 0), createMatchTeam(2, 1)],
+    ...overrides,
+  })
 
 describe('TournamentNextMatch', () => {
+  beforeEach(() => {
+    grantPermissions(
+      'tournamentUpdateWinner',
+      'tournamentConfirmResult',
+      'tournamentDisputeResult',
+    )
+  })
+
+  it.each([
+    ['waits for its teams', ownMatch(PENDING), `${n}.pending`, `${n}.open`],
+    ['is to be played', ownMatch(READY), `${n}.ready`, `${n}.report`],
+    [
+      'has a result of another team',
+      ownMatch(REPORTED, { reportedByTeamId: 2 }),
+      `${n}.answer {"team":"Team 2"}`,
+      `${n}.answerButton`,
+    ],
+    [
+      'has the own result',
+      ownMatch(REPORTED, { reportedByTeamId: 1 }),
+      `${n}.waitingForConfirmation {"teams":"Team 2"}`,
+      `${n}.open`,
+    ],
+    ['is disputed', ownMatch(DISPUTED), `${n}.disputed`, `${n}.open`],
+  ])(
+    'should say what to do when the match %s',
+    (_name, match, line, buttonText) => {
+      renderBanner(detailsOf({ matches: [match] }))
+
+      expect(todo()).toHaveTextContent(line)
+      expect(button()).toHaveTextContent(buttonText)
+    },
+  )
+
+  it('should leave the confirmation of guests to an admin', () => {
+    const guests = createTeam(2, {
+      members: [
+        createMember(20, { userId: null, isGuest: true, isCaptain: true }),
+      ],
+    })
+    renderBanner(
+      detailsOf({
+        teams: [teams[0], guests],
+        matches: [ownMatch(REPORTED, { reportedByTeamId: 1 })],
+      }),
+    )
+
+    expect(todo()).toHaveTextContent(`${n}.waitingForAdmin`)
+  })
+
+  it('should only open the match for a user who may not answer it', () => {
+    grantPermissions()
+    renderBanner(
+      detailsOf({
+        matches: [ownMatch(REPORTED, { reportedByTeamId: 2 })],
+      }),
+    )
+
+    expect(button()).toHaveTextContent(`${n}.open`)
+  })
+
+  it('should tell the own team that it has no open match while the tournament runs', () => {
+    renderBanner(detailsOf({ matches: [ownMatch(DONE)] }))
+
+    expect(banner()).not.toBeInTheDocument()
+    expect(ownEnd()).toHaveTextContent(`${n}.noOpenMatch`)
+  })
+
+  it('should name the place of the own team once the tournament is done', () => {
+    renderBanner(
+      detailsOf({
+        tournament: { status: TournamentStatus.DONE },
+        matches: [ownMatch(DONE)],
+        standings: [
+          createStandingRow(2, { place: 1 }),
+          createStandingRow(1, { place: 2 }),
+        ],
+      }),
+    )
+
+    expect(ownEnd()).toHaveTextContent(`${n}.finished {"place":2}`)
+  })
+
+  it.each([
+    [
+      'without an own team',
+      detailsOf({ ownTeamId: null, matches: [ownMatch(DONE)] }),
+    ],
+    ['before the own team has a match', detailsOf()],
+    [
+      'when the tournament is done without a place of the own team',
+      detailsOf({
+        tournament: { status: TournamentStatus.DONE },
+        standings: [createStandingRow(1)],
+      }),
+    ],
+  ])('should say nothing of the end %s', (_name, details) => {
+    renderBanner(details)
+
+    expect(ownEnd()).not.toBeInTheDocument()
+  })
+
   it('should show the open match of the own team with its opponent and server', () => {
     renderBanner(
       detailsOf({

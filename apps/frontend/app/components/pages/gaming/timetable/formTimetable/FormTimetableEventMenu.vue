@@ -6,17 +6,34 @@
     location="end"
   >
     <template #activator>
+      <!-- the calendar draws its entries as plain divs, so the entry takes the focus and opens on Enter or Space -->
       <div
         :class="{ 'is-highlighted': typedEvent.highlighted }"
         :data-highlight-id="typedEvent.id"
         class="timetable-event"
+        tabindex="0"
+        role="button"
+        aria-haspopup="dialog"
+        :aria-expanded="isOpen"
+        data-testid="timetable-event"
+        @keydown.enter.prevent="open"
+        @keydown.space.prevent="open"
       >
         <p class="timetable-event__line">
+          <!-- the bell shows on the entry, not only in its popup -->
+          <VIcon
+            v-if="typedEvent.reminded"
+            :icon="mdiBell"
+            size="x-small"
+            class="mr-1"
+            data-testid="timetable-event-reminded"
+            :aria-label="$t('pages.timetable.remind.isSet')"
+            role="img"
+          />
           <b>{{ typedEvent.title }}</b>
         </p>
         <p class="timetable-event__line mb-1">
-          {{ format(typedEvent.start, 'HH:mm') }} -
-          {{ format(typedEvent.end, 'HH:mm') }}
+          {{ startTime }} - {{ endTime }}
           <!-- the status in words as well, the color alone does not reach everyone -->
           <span v-if="statusText" data-testid="timetable-event-status">
             · {{ statusText }}
@@ -48,8 +65,9 @@
         <div class="timetable-event__details">{{ typedEvent.content }}</div>
       </template>
       <template #widget-content-action>
-        <VBtn color="secondary" @click="cancel">
-          {{ $t('form.cancel') }}
+        <!-- nothing to undo here, the popup only shows the entry -->
+        <VBtn color="secondary" @click="close">
+          {{ $t('form.close') }}
         </VBtn>
       </template>
     </LayoutWidget>
@@ -64,7 +82,9 @@ import TimetableRemindButton from '~/components/pages/gaming/timetable/Timetable
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 // @ts-expect-error what the fuck
 import type { CalendarEvent } from 'vuetify/lib/components/VCalendar/types'
-import { format } from 'date-fns'
+import { mdiBell } from '@mdi/js'
+import useTimeZone from '~/composables/useTimeZone'
+import { toWallClock } from '~/utils/wallClock'
 
 interface Props {
   event: CalendarEvent
@@ -88,9 +108,21 @@ const statusText = computed(() => {
   return ''
 })
 
+// in the party's zone, like the calendar around it and the agenda on a phone
+const { timeZone } = useTimeZone()
+const startTime = computed(() =>
+  toWallClock(typedEvent.value.start, timeZone.value).slice(11),
+)
+const endTime = computed(() =>
+  toWallClock(typedEvent.value.end, timeZone.value).slice(11),
+)
+
 const isOpen = ref(false)
 
-const cancel = () => {
+const open = () => {
+  isOpen.value = true
+}
+const close = () => {
   isOpen.value = false
 }
 const onEdit = (timeTableEvent: TimetableEvent) => {
@@ -101,7 +133,7 @@ const onEdit = (timeTableEvent: TimetableEvent) => {
     title: timeTableEvent.title,
     content: timeTableEvent.content,
   })
-  cancel()
+  close()
 }
 const onDelete = (timeTableEvent: TimetableEvent) => {
   $emit('delete', {
@@ -111,7 +143,7 @@ const onDelete = (timeTableEvent: TimetableEvent) => {
     title: timeTableEvent.title,
     content: timeTableEvent.content,
   })
-  cancel()
+  close()
 }
 </script>
 <style lang="scss" scoped>

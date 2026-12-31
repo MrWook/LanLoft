@@ -39,6 +39,7 @@
         v-model="model.end"
         :start="start"
         :end="end"
+        :rules="[ruleEndAfterStart]"
         name="end"
       />
     </template>
@@ -56,6 +57,7 @@ import useTimetable from '~/composables/pages/gaming/useTimetable'
 import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 
 const { ruleRequire } = useFormRules()
+const $i18n = useI18n()
 
 const { settings } = useSettings()
 
@@ -95,6 +97,28 @@ const resetForm = () => {
     start: '',
     end: '',
   }
+}
+
+// An entry usually lasts about an hour, so the end follows the first start until it is set, and an end before the start
+// is told at the field rather than by the server's refusal.
+watch(
+  () => model.value.start,
+  (newStart) => {
+    const startTime = Date.parse(newStart)
+    if (model.value.end || Number.isNaN(startTime)) {
+      return
+    }
+    model.value.end = new Date(startTime + 60 * 60 * 1000).toISOString()
+  },
+)
+const ruleEndAfterStart = (endValue: string | undefined) => {
+  if (!endValue || !model.value.start) {
+    return true
+  }
+  if (Date.parse(endValue) > Date.parse(model.value.start)) {
+    return true
+  }
+  return $i18n.t('pages.timetable.dialog.endBeforeStart')
 }
 
 const $timetable = useTimetable()

@@ -328,7 +328,7 @@ const dialogs: Dialog[] = [
     open: (page) => openMatchDialog(page, readyMatch),
   },
   {
-    // the admin's team confirms or disputes the result the other team reported, or the admin sets it
+    // the admin's team confirms or disputes the result the other team reported, the form to correct it stays closed
     name: 'tournament-match-confirm',
     path: runningTournament,
     open: (page) => openMatchDialog(page, reportedMatch),

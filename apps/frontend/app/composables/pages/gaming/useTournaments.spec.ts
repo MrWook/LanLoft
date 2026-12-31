@@ -357,6 +357,19 @@ describe('useTournaments', () => {
     },
   )
 
+  // The page shows that the tournament does not exist, any other failure still toasts
+  it('should tell the page of a tournament that does not exist and leave out its toast', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const onNotFound = vi.fn()
+    await useTournaments().apiDetails(3, onNotFound)
+    const onError = vi.mocked(useApiCall).mock.lastCall![3]!
+
+    expect(onError('internalServerError')).toBe(false)
+    expect(onNotFound).not.toHaveBeenCalled()
+    expect(onError('notFound')).toBe(true)
+    expect(onNotFound).toHaveBeenCalledOnce()
+  })
+
   it('should return nothing when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 

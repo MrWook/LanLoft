@@ -43,8 +43,24 @@ export default function useTournaments() {
     )
   }
 
-  const apiDetails = async (id: number) => {
-    return await useApiCall<TournamentDetails>(`${apiBasePath}/${id}`, {})
+  // The page of a tournament shows itself that the tournament does not exist, so it leaves out that toast and tells the
+  // page through onNotFound. Any other failure still toasts.
+  const apiDetails = async (id: number, onNotFound?: () => void) => {
+    if (!onNotFound) {
+      return await useApiCall<TournamentDetails>(`${apiBasePath}/${id}`, {})
+    }
+    return await useApiCall<TournamentDetails>(
+      `${apiBasePath}/${id}`,
+      {},
+      undefined,
+      (code) => {
+        if (code !== 'notFound') {
+          return false
+        }
+        onNotFound()
+        return true
+      },
+    )
   }
 
   const apiCreate = async (body: CreateTournamentBodySchema) => {

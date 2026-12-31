@@ -160,7 +160,13 @@ describe('TournamentTeams', () => {
         within(cardOf('Two')).getByTestId('team-incomplete'),
       ).toHaveTextContent('pages.tournaments.teams.incomplete')
       expect(
+        within(cardOf('Two')).getByTestId('team-incomplete-hint'),
+      ).toHaveTextContent('pages.tournaments.teams.incompleteHint {"min":3}')
+      expect(
         within(cardOf('Crowd')).queryByTestId('team-incomplete'),
+      ).not.toBeInTheDocument()
+      expect(
+        within(cardOf('Crowd')).queryByTestId('team-incomplete-hint'),
       ).not.toBeInTheDocument()
     })
 

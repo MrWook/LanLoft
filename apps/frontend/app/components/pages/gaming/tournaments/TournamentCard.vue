@@ -29,13 +29,13 @@
       </VChip>
     </template>
     <template #widget-content>
-      <!-- the name next to it describes the box art -->
+      <!-- the name next to it describes the box art, lower on a phone, where the cards stand one below the other -->
       <ImageWithFallback
         v-if="tournament.gameEtiId"
         :src="getGameImage($config.public.imageUrl, tournament.gameEtiId)"
         alt=""
         cover
-        height="140"
+        :height="xs ? 72 : 140"
         class="mb-3"
         data-testid="tournament-cover"
       />
@@ -60,7 +60,7 @@
       >
         <VIcon :icon="mdiClockOutline" size="small" />
         <time :datetime="tournament.startsAt">
-          {{ $d(new Date(tournament.startsAt), 'dateDayTime') }}
+          {{ startsAt }}
         </time>
       </div>
       <div class="tournament-card__line text-medium-emphasis">
@@ -91,6 +91,8 @@
 </template>
 
 <script lang="ts" setup>
+import { format } from 'date-fns'
+import { useDisplay } from 'vuetify'
 import {
   mdiAccountGroupOutline,
   mdiClockOutline,
@@ -98,6 +100,7 @@ import {
   mdiTournament,
 } from '@mdi/js'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import useTimeZone from '~/composables/useTimeZone'
 import getGameImage from '~/utils/getGameImage'
 import {
   tournamentStatusColors,
@@ -112,6 +115,17 @@ interface Props {
 const props = defineProps<Props>()
 
 const $config = useRuntimeConfig()
+const $i18n = useI18n()
+const { inTimeZone } = useTimeZone()
+const { xs } = useDisplay()
+
+// The tournaments of a party lie within its few days, so the weekday and the time in the party's zone say when, e.g.
+// "Fri 20:00", without a date to read.
+const startsAt = computed(() => {
+  const date = new Date(props.tournament.startsAt)
+  const time = format(date, 'HH:mm', { in: inTimeZone.value })
+  return `${$i18n.d(date, 'weekDayShort')} ${time}`
+})
 
 const statusColor = computed(
   () => tournamentStatusColors[props.tournament.status],

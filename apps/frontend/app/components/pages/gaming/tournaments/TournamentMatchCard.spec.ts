@@ -498,6 +498,21 @@ describe('TournamentMatchCard', () => {
       expect(second).toHaveClass('match-card__team--own')
     })
 
+    it('should name the own team for a screen reader', () => {
+      renderCard(doneMatch(), { ownTeamId: 2 })
+
+      const [first, second] = rows()
+      expect(
+        within(first).queryByTestId('tournament-match-own'),
+      ).not.toBeInTheDocument()
+      const own = within(second).getByTestId('tournament-match-own')
+      expect(own).toHaveClass('d-sr-only')
+      expect(own).toHaveTextContent('pages.tournaments.teams.ownTeam')
+      expect(screen.getByRole('button')).toHaveAccessibleName(
+        expect.stringContaining('pages.tournaments.teams.ownTeam') as string,
+      )
+    })
+
     it('should highlight nobody without an own team', () => {
       renderCard(doneMatch(), { ownTeamId: null })
 

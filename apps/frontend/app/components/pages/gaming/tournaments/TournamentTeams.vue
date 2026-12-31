@@ -113,11 +113,6 @@
               </VChip>
               <VChip
                 v-if="team.members.length < details.tournament.minTeamSize"
-                :title="
-                  $t('pages.tournaments.teams.incompleteHint', {
-                    min: details.tournament.minTeamSize,
-                  })
-                "
                 color="warning"
                 size="small"
                 variant="tonal"
@@ -142,6 +137,18 @@
                 $t('pages.tournaments.teams.members', {
                   n: team.members.length,
                   size: details.tournament.teamSize,
+                })
+              }}
+            </p>
+            <!-- said in the card, a title alone reaches neither a phone nor a screen reader -->
+            <p
+              v-if="team.members.length < details.tournament.minTeamSize"
+              class="text-body-2 text-warning mt-1"
+              data-testid="team-incomplete-hint"
+            >
+              {{
+                $t('pages.tournaments.teams.incompleteHint', {
+                  min: details.tournament.minTeamSize,
                 })
               }}
             </p>
