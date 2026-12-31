@@ -64,7 +64,8 @@ A request nobody takes doesn't stay forgotten. After the delay set in the [setti
 by default) LanLoft reminds the people on [duty](./duty) once; after twice the delay it reminds the `orga` group once.
 Then it stays quiet. A request someone took or closed gets no reminder, and when someone hands a request back, the wait
 starts again. The reminder follows the usual [push notification](./announcements-screen#push-notifications) rules: quiet hours and muted areas hold the push back. Set the
-delay to 0 to switch the reminders off.
+delay to 0 to switch the reminders off. While the help desk's menu entry is switched off, no reminder goes out
+either; the requests still open remind again once it is on.
 
 The asker never gets a reminder about their own request, even when they are on duty or in the `orga` group. The
 second reminder counts from the moment the request entered the queue, not from the first reminder: a request that is

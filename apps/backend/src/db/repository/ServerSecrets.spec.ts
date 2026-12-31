@@ -36,4 +36,25 @@ describe('ServerSecretsRepository', () => {
 
     expect(await repository.findOrCreate('two', () => 'b')).toBe('b')
   })
+
+  it('should find nothing for a name without a row', async () => {
+    expect(await repository.find('missing')).toBeNull()
+  })
+
+  it('should put a value and replace it on the next put', async () => {
+    await repository.put('flag', 'first')
+    await repository.put('flag', 'second')
+
+    expect(await repository.find('flag')).toBe('second')
+  })
+
+  it('should remove only the row of the name', async () => {
+    await repository.put('one', 'a')
+    await repository.put('two', 'b')
+
+    await repository.remove('one')
+
+    expect(await repository.find('one')).toBeNull()
+    expect(await repository.find('two')).toBe('b')
+  })
 })

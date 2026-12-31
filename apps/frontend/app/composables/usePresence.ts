@@ -20,6 +20,20 @@ const scopes = new WeakMap<object, EffectScope>()
 
 type PresenceMap = Partial<Record<number, Presence>>
 
+// A user who is not in the list is offline, so an offline presence takes the user out.
+const withPresence = (map: PresenceMap, presence: Presence): PresenceMap => {
+  const next: PresenceMap = {}
+  for (const entry of Object.values(map)) {
+    if (entry && entry.userId !== presence.userId) {
+      next[entry.userId] = entry
+    }
+  }
+  if (presence.state !== 'offline') {
+    next[presence.userId] = presence
+  }
+  return next
+}
+
 // Who is online, away, playing or offline, with the do-not-disturb mark: the list of the chat's presence route, kept up
 // to date by the presence.changed events of the live-updates socket and loaded again after a reconnect. Every dot of
 // the app reads from this one map.
@@ -39,17 +53,34 @@ const usePresence = () => {
       scope.run(() => {
         const { $liveUpdates } = nuxtApp
 
+        // An answer can be older than the events that arrived while it was on its way (a user who went offline
+        // meanwhile would come back online), and two loads (a reconnect and a login) can land in any order. So each load
+        // collects the events of its time and applies them on top of its answer, and only the newest load is taken.
+        let generation = 0
+        const pendingEvents = new Set<Map<number, Presence>>()
+
         const load = async () => {
+          generation += 1
+          const current = generation
+          const events = new Map<number, Presence>()
+          pendingEvents.add(events)
           const payload = await useApiCall<ChatPresencePayload>(
             '/general/chat/presence',
             {},
           )
-          if (payload) {
-            presences.value = Object.fromEntries(
-              payload.presences.map((presence) => [presence.userId, presence]),
-            )
-            isLoaded.value = true
+          pendingEvents.delete(events)
+          // a newer load overtook this one, or the viewer lost the right to the list meanwhile
+          if (!payload || current !== generation || !mayAsk()) {
+            return
           }
+          let next: PresenceMap = Object.fromEntries(
+            payload.presences.map((presence) => [presence.userId, presence]),
+          )
+          for (const presence of events.values()) {
+            next = withPresence(next, presence)
+          }
+          presences.value = next
+          isLoaded.value = true
         }
 
         // The list is for the holders of the chat, so a login or a change of the rights starts or ends it. Nothing is
@@ -65,6 +96,8 @@ const usePresence = () => {
             if (isAllowed) {
               void load()
             } else {
+              // an answer still on its way must not fill the list again
+              generation += 1
               presences.value = {}
               isLoaded.value = false
             }
@@ -78,17 +111,11 @@ const usePresence = () => {
               return
             }
             const { userId, state, doNotDisturb } = event
-            const next: PresenceMap = {}
-            for (const presence of Object.values(presences.value)) {
-              if (presence && presence.userId !== userId) {
-                next[presence.userId] = presence
-              }
+            const presence: Presence = { userId, state, doNotDisturb }
+            for (const events of pendingEvents) {
+              events.set(userId, presence)
             }
-            // a user who is not in the list is offline
-            if (state !== 'offline') {
-              next[userId] = { userId, state, doNotDisturb }
-            }
-            presences.value = next
+            presences.value = withPresence(presences.value, presence)
           }),
           $liveUpdates.onReconnect(() => {
             // the events of the gap are lost

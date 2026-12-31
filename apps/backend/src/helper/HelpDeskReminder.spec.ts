@@ -29,6 +29,7 @@ interface FakeTicket {
 const setup = (initialSetting: string | null = String(DELAY)) => {
   const tickets: FakeTicket[] = []
   let setting = initialSetting
+  const isActive = vi.fn(() => Promise.resolve(true))
   const findDueReminders = vi.fn(
     (now: Date, delayMinutes: number): Promise<DueHelpDeskReminder[]> =>
       Promise.resolve(
@@ -73,6 +74,7 @@ const setup = (initialSetting: string | null = String(DELAY)) => {
   const reminder = new HelpDeskReminder({
     tickets: { findDueReminders, advanceReminderStage },
     settings: { findValue: () => Promise.resolve(setting) },
+    isActive,
     notifier: { notify },
     findDutyUserIds: findDuty,
     findOrgaUserIds: findOrga,
@@ -104,6 +106,7 @@ const setup = (initialSetting: string | null = String(DELAY)) => {
     findOrga,
     findDueReminders,
     advanceReminderStage,
+    isActive,
     log,
     setSetting: (value: string | null) => {
       setting = value
@@ -122,6 +125,35 @@ describe('HelpDeskReminder', () => {
     await reminder.tick(at(DELAY))
 
     expect(findDuty).toHaveBeenCalledWith(at(DELAY), ticket.userId)
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      [7],
+      NotificationKey.HELP_DESK_REMINDER,
+      { seat: 'A3', text: 'Kabel' },
+      3,
+    )
+  })
+
+  it('reminds nobody while the help desk is switched off', async () => {
+    const { reminder, add, notify, isActive, advanceReminderStage } = setup()
+    isActive.mockResolvedValue(false)
+    add()
+
+    await reminder.tick(at(DELAY))
+    await reminder.tick(at(DELAY * 2))
+
+    expect(advanceReminderStage).not.toHaveBeenCalled()
+    expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('reminds of a waiting ticket once the help desk is on again', async () => {
+    const { reminder, add, notify, isActive } = setup()
+    isActive.mockResolvedValue(false)
+    add()
+    await reminder.tick(at(DELAY))
+
+    isActive.mockResolvedValue(true)
+    await reminder.tick(at(DELAY + 1))
+
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       [7],
       NotificationKey.HELP_DESK_REMINDER,
@@ -506,6 +538,7 @@ describe('HelpDeskReminder', () => {
     const reminder = new HelpDeskReminder({
       tickets: { findDueReminders, advanceReminderStage },
       settings: { findValue: () => Promise.resolve(String(DELAY)) },
+      isActive: () => Promise.resolve(true),
       notifier,
       findDutyUserIds: () => Promise.resolve([7]),
       findOrgaUserIds: () => Promise.resolve([8]),

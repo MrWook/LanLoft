@@ -290,4 +290,25 @@ describe('importDatabase', () => {
       session.stdin.indexOf('SET FOREIGN_KEY_CHECKS=1;'),
     )
   })
+
+  it('should drop the low storage alert the backup carries', async () => {
+    mockProcess('users\n')
+    const session = mockSession()
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(
+      sqlPath,
+      "INSERT INTO `serverSecrets` VALUES ('storageLowAlertedAt','2026-12-01');",
+    )
+
+    await importDatabase(connection, sqlPath, { sessionEpoch: 'new-epoch' })
+
+    const alertDelete =
+      "DELETE FROM serverSecrets WHERE name = 'storageLowAlertedAt';"
+    expect(session.stdin.indexOf("'2026-12-01'")).toBeLessThan(
+      session.stdin.indexOf(alertDelete),
+    )
+    expect(session.stdin.indexOf(alertDelete)).toBeLessThan(
+      session.stdin.indexOf('SET FOREIGN_KEY_CHECKS=1;'),
+    )
+  })
 })

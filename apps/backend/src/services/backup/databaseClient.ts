@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import type { Config } from '../../fastify/plugins/env'
 import { SESSION_EPOCH_NAME } from '../../fastify/plugins/authenticate/sessionEpoch'
+import { STORAGE_LOW_ALERTED_NAME } from '../../helper/StorageWatcher'
 
 export interface DatabaseConnection {
   user: string
@@ -172,7 +173,8 @@ export class DatabaseReplaceError extends Error {
 
 export interface ImportOptions {
   // Written into serverSecrets inside the import session, after the dump, so it replaces the epoch the backup carries,
-  // see sessionEpoch.ts
+  // see sessionEpoch.ts. The low storage alert the backup may carry is dropped with it, as it was about the disk of the
+  // backup's time, so the StorageWatcher of the restored server alerts again when this disk is low.
   sessionEpoch?: string
 }
 
@@ -201,6 +203,9 @@ const runImport = async (
     if (sessionEpoch !== undefined) {
       child.stdin.write(
         `\nINSERT INTO serverSecrets (name, value) VALUES (${quoteString(SESSION_EPOCH_NAME)}, ${quoteString(sessionEpoch)}) ON DUPLICATE KEY UPDATE value = VALUES(value);`,
+      )
+      child.stdin.write(
+        `\nDELETE FROM serverSecrets WHERE name = ${quoteString(STORAGE_LOW_ALERTED_NAME)};`,
       )
     }
     child.stdin.end('\nSET FOREIGN_KEY_CHECKS=1;\n')

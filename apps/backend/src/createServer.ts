@@ -18,7 +18,9 @@ import GameSearchCloser from './helper/GameSearchCloser'
 import LanServerSync from './helper/LanServerSync'
 import PartiesRepository from './db/repository/Parties'
 import AuditLogPruner from './helper/AuditLogPruner'
-import StorageWatcher from './helper/StorageWatcher'
+import StorageWatcher, {
+  STORAGE_LOW_ALERTED_NAME,
+} from './helper/StorageWatcher'
 import { readDiskSpace } from './services/storage/storageUsage'
 import { formatBytes } from './services/storage/formatBytes'
 import AuditLogRepository from './db/repository/AuditLog'
@@ -28,6 +30,7 @@ import postAnnouncementToChat from './services/announcements/postAnnouncementToC
 import sendAnnouncement from './services/announcements/sendAnnouncement'
 import TimetableReminder from './helper/TimetableReminder'
 import HelpDeskReminder from './helper/HelpDeskReminder'
+import isHelpDeskActive from './services/helpDesk/isHelpDeskActive'
 import DutyShiftReminder from './helper/DutyShiftReminder'
 import DutyShiftsRepository from './db/repository/DutyShifts'
 import ShopReopener from './helper/ShopReopener'
@@ -39,6 +42,7 @@ import createPublicFetch from './services/webhooks/publicFetch'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
 import UsersRepository from './db/repository/Users'
+import ServerSecretsRepository from './db/repository/ServerSecrets'
 import PermissionsRepository from './db/repository/Permissions'
 import {
   ADMIN_PERMISSION_GROUP_NAME,
@@ -339,12 +343,30 @@ const createServer = async ({
           { free: formatBytes(free), total: formatBytes(total) },
         )
       },
+      loadAlerted: async () => {
+        const value = await new ServerSecretsRepository(fastify.db).find(
+          STORAGE_LOW_ALERTED_NAME,
+        )
+        return value !== null
+      },
+      saveAlerted: async (isAlerted) => {
+        const repository = new ServerSecretsRepository(fastify.db)
+        if (isAlerted) {
+          await repository.put(
+            STORAGE_LOW_ALERTED_NAME,
+            new Date().toISOString(),
+          )
+          return
+        }
+        await repository.remove(STORAGE_LOW_ALERTED_NAME)
+      },
       onError: (error) => {
         fastify.log.error({ err: error }, 'Checking the free storage failed')
       },
     })
     fastify.addHook('onListen', async () => {
-      // the first check only takes the state, so a restart while low warns nobody again; not awaited as nothing waits
+      // the first check alerts only when no alert is recorded since the disk was last fine, so a restart while low warns
+      // nobody twice; not awaited as nothing waits
       void storageWatcher.checkNow()
       storageWatcher.start()
     })
@@ -385,6 +407,7 @@ const createServer = async ({
     const helpDeskReminder = new HelpDeskReminder({
       tickets: new HelpDeskTicketsRepository(fastify.db),
       settings: new SettingsRepository(fastify.db),
+      isActive: async () => await isHelpDeskActive(fastify.db),
       notifier: {
         notify: (...args) => fastify.notifier.notify(...args),
       },

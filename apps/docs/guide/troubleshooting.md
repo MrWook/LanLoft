@@ -98,7 +98,9 @@ the admin area or `setup.sh backup` writes there. Old backups you keep on the se
 
 LanLoft keeps a reserve free (the larger of 1 GiB and 5 % of the disk). Once the free space drops below the larger of
 10 % of the disk and 5 GiB, every admin gets a notification, once, and the **Storage space** card in the settings (Maintenance
-tab) shows a warning. It sends the notification again only after the free space recovered and dropped again.
+tab) shows a warning. It sends the notification again only after the free space climbed 1 GiB above that limit and dropped again,
+so a disk that hovers around the limit warns once. A LanLoft that starts on a disk that is already low warns too,
+unless it had warned before the restart.
 
 Once an upload, a restore or a backup would eat into the reserve, LanLoft refuses it with "There is not enough free
 storage space for this", before anything is written. An upload that arrives in chunks without a stated length can't be

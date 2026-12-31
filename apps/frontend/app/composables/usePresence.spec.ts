@@ -162,4 +162,79 @@ describe('usePresence', () => {
       expect(useApiCall).toHaveBeenCalledOnce()
     })
   })
+
+  describe('with a load on its way', () => {
+    const deferAnswer = () => {
+      const answer: { resolve: (value: ChatPresencePayload | null) => void } = {
+        resolve: () => undefined,
+      }
+      vi.mocked(useApiCall).mockImplementationOnce(
+        () =>
+          new Promise<ChatPresencePayload | null>((resolve) => {
+            answer.resolve = resolve
+          }),
+      )
+      return answer
+    }
+
+    it('keeps an event that arrived while the list loaded', async () => {
+      const { presenceOf } = await setup()
+      const answer = deferAnswer()
+      publishLiveUpdatesReconnect()
+
+      publishChatEvent({
+        kind: 'presence.changed',
+        userId: 3,
+        state: 'offline',
+        doNotDisturb: false,
+      })
+      answer.resolve(payload)
+      await vi.waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledTimes(2)
+      })
+      await nextTick()
+
+      expect(presenceOf(3)?.state).toBe('offline')
+      expect(presenceOf(2)?.state).toBe('away')
+    })
+
+    it('drops an answer that a newer load overtook', async () => {
+      const { presenceOf } = await setup()
+      const older = deferAnswer()
+      publishLiveUpdatesReconnect()
+      const newer = deferAnswer()
+      publishLiveUpdatesReconnect()
+
+      newer.resolve({
+        presences: [{ userId: 4, state: 'online', doNotDisturb: false }],
+      })
+      await vi.waitFor(() => {
+        expect(presenceOf(4)?.state).toBe('online')
+      })
+      older.resolve(payload)
+      await nextTick()
+      await nextTick()
+
+      expect(presenceOf(2)?.state).toBe('offline')
+      expect(presenceOf(4)?.state).toBe('online')
+    })
+
+    it('drops an answer that lands after the right to the list was lost', async () => {
+      const { presenceOf } = await setup()
+      const answer = deferAnswer()
+      publishLiveUpdatesReconnect()
+
+      grantPermissions()
+      await nextTick()
+      grantPermissions('chatList')
+      // the regained right starts a load of its own, which stays on its way
+      deferAnswer()
+      await nextTick()
+      answer.resolve(payload)
+      await nextTick()
+      await nextTick()
+
+      expect(presenceOf(2)).toBeUndefined()
+    })
+  })
 })

@@ -194,6 +194,8 @@ describe('recap page', () => {
     publishLiveUpdate(LiveUpdateTopic.ORDERS)
     publishLiveUpdate(LiveUpdateTopic.ATTENDEES)
     publishLiveUpdate(LiveUpdateTopic.FEEDBACK)
+    publishLiveUpdate(LiveUpdateTopic.SPONSORS)
+    publishLiveUpdate(LiveUpdateTopic.DOWNLOADS)
     await vi.advanceTimersByTimeAsync(1000)
     expect(useApiCall).not.toHaveBeenCalled()
 
@@ -219,6 +221,25 @@ describe('recap page', () => {
       '/general/parties/live',
     )
   })
+
+  it.each([LiveUpdateTopic.SPONSORS, LiveUpdateTopic.DOWNLOADS])(
+    'should reload when the %s change',
+    async (topic) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      mockApi([])
+      renderComponent(RecapPage)
+      setLiveUpdatesConnected(true)
+      await flushPromises()
+      vi.mocked(useApiCall).mockClear()
+
+      publishLiveUpdate(topic)
+      await vi.advanceTimersByTimeAsync(2000)
+
+      expect(vi.mocked(useApiCall).mock.calls.map(([url]) => url)).toContain(
+        '/general/parties/live',
+      )
+    },
+  )
 
   it('should not claim an empty Hall of Fame while the list loads', async () => {
     let answerList: ((payload: unknown) => void) | undefined

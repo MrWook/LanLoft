@@ -16,6 +16,8 @@ interface HelpDeskReminderOptions {
     'findDueReminders' | 'advanceReminderStage'
   >
   settings: Pick<SettingsRepository, 'findValue'>
+  // Whether the help desk's menu entry is on: a page switched off answers 404, so its reminders would lead nowhere
+  isActive: () => Promise<boolean>
   notifier: Pick<Notifier, 'notify'>
   // The users of the running shifts, except the asker
   findDutyUserIds: (now: Date, askerId: number | null) => Promise<number[]>
@@ -97,8 +99,14 @@ export default class HelpDeskReminder {
 
   // Never rejects, a failure is logged and the next tick tries again
   public async tick(now: Date) {
-    const { tickets, settings, log } = this.options
+    const { tickets, settings, isActive, log } = this.options
     try {
+      // The tickets still open when the orga switches the help desk off (at the end of the party) wait without
+      // reminders. Switched on again, the overdue ones are reminded on the next ticks, as they still wait.
+      const isHelpDeskActive = await isActive()
+      if (!isHelpDeskActive) {
+        return
+      }
       const delay = parseDelayMinutes(
         await settings.findValue('helpDeskReminderMinutes'),
       )
