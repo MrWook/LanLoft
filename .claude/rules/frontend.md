@@ -1,6 +1,6 @@
 ---
 paths:
-  - 'apps/frontend/**'
+  - "apps/frontend/**"
 ---
 
 # Frontend (`apps/frontend`)
