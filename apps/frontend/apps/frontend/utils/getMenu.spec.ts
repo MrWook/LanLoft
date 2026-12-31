@@ -77,6 +77,18 @@ describe('getMenu', () => {
     expect(new Set(icons).size).toBe(icons.length)
   })
 
+  it('should allow the permission groups page with the route that lists the groups', () => {
+    // the id of the menu row of the backend, the data comes from /admin/permission-groups instead of the page path
+    expect(
+      entries.find((entry) => entry.key === 'permissionGroups'),
+    ).toMatchObject({
+      id: 27,
+      props: { to: '/admin/permissionGroups' },
+      needPermission: true,
+      permissionRouteName: 'permissionGroupsList',
+    })
+  })
+
   it('should only name a permission route for protected entries', () => {
     // usePermissions ignores the route name of entries without needPermission
     const ignoredRouteNames = entries.filter(

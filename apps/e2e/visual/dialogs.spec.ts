@@ -317,6 +317,17 @@ const dialogs: Dialog[] = [
     open: (page) =>
       openDialog(page, rowWithCell(page, 'anna').getByTestId('button-edit')),
   },
+  {
+    name: 'permission-group-add',
+    path: '/admin/permissionGroups',
+    open: (page) => openDialog(page, page.getByTestId('dialog-open-add')),
+  },
+  {
+    name: 'permission-group-edit',
+    path: '/admin/permissionGroups',
+    open: (page) =>
+      openDialog(page, rowWithCell(page, 'Helfer').getByTestId('button-edit')),
+  },
 ]
 
 test.beforeEach(async ({ page }) => {

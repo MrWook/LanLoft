@@ -19,16 +19,18 @@ export const newAdminRequest = () =>
   playwrightRequest.newContext({ storageState: ADMIN_STORAGE_STATE })
 
 // Deletes what a test created through the UI when the test failed before its own delete step.
-// Needs the admin session, so only call it from tests/admin.
+// Needs the admin session, so only call it from tests/admin. `entriesOf` picks the entries of a list route that
+// answers with more than them, e.g. the permission groups next to the grantable permissions.
 export const removeLeftovers = async <Entry>(
   request: APIRequestContext,
   listPath: string,
   isLeftover: (entry: Entry) => boolean,
   deletePath: (entry: Entry) => string,
+  entriesOf: (body: unknown) => Entry[] = (body) => body as Entry[],
 ) => {
   const response = await request.get(apiUrl(listPath))
   expect(response.status()).toBe(200)
-  const entries = (await response.json()) as Entry[]
+  const entries = entriesOf(await response.json())
 
   for (const entry of entries.filter(isLeftover)) {
     await request.delete(apiUrl(deletePath(entry)))

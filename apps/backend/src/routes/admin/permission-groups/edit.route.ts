@@ -1,0 +1,79 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  editPermissionGroupBodySchema,
+  editPermissionGroupParamsSchema,
+  editPermissionGroupPayloadSchema,
+} from '@repo/shared/src/api/admin/permissionGroups/editPermissionGroup.schema'
+import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
+import getGrantablePermissions from './helper/getGrantablePermissions'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Rename a permission group and change its permissions',
+    tags: ['PermissionGroups'],
+    params: editPermissionGroupParamsSchema,
+    body: editPermissionGroupBodySchema,
+    response: {
+      200: editPermissionGroupPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
+
+  fastify.put(
+    '/:id',
+    {
+      schema,
+      config: { isPermissionNeeded: true, name: 'permissionGroupsEdit' },
+    },
+    async (request) => {
+      const permissionGroupsRepository = new PermissionGroupsRepository(
+        fastify.db,
+      )
+
+      const group = await permissionGroupsRepository.findById(request.params.id)
+      if (!group) {
+        throw fastify.customErrors.notFound({ origin: 'permissionGroupsEdit' })
+      }
+
+      const name = request.body.name.trim()
+      if (
+        group.name === ATTENDEE_PERMISSION_GROUP_NAME &&
+        name !== group.name
+      ) {
+        throw fastify.customErrors.permissionGroupProtected({
+          origin: 'permissionGroupsEdit',
+        })
+      }
+
+      // the group itself is found as well when it only changes the case of its name
+      const groupOfName = await permissionGroupsRepository.findByName(name)
+      if (groupOfName && groupOfName.id !== group.id) {
+        throw fastify.customErrors.permissionGroupAlreadyExists({
+          origin: 'permissionGroupsEdit',
+        })
+      }
+
+      const grantableRouteNames = getGrantablePermissions(fastify.routes).map(
+        (permission) => permission.name,
+      )
+      const routeNames = [...new Set(request.body.routeNames)]
+      if (
+        routeNames.some((routeName) => !grantableRouteNames.includes(routeName))
+      ) {
+        throw fastify.customErrors.paramsInvalid({
+          origin: 'permissionGroupsEdit',
+        })
+      }
+
+      await permissionGroupsRepository.update(
+        group.id,
+        { name },
+        routeNames,
+        grantableRouteNames,
+      )
+    },
+  )
+}
+
+export default routes

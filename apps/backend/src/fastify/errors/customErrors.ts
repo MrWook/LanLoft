@@ -42,6 +42,9 @@ export enum ErrorCodes {
   tournamentSettingsInvalid = 'tournamentSettingsInvalid',
   tournamentSettingsLocked = 'tournamentSettingsLocked',
   tournamentLimitBelowSignUps = 'tournamentLimitBelowSignUps',
+  permissionGroupAlreadyExists = 'permissionGroupAlreadyExists',
+  permissionGroupInUse = 'permissionGroupInUse',
+  permissionGroupProtected = 'permissionGroupProtected',
 }
 
 interface ErrorDefinition {
@@ -179,6 +182,16 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.tournamentLimitBelowSignUps]: {
     message:
       'More teams have signed up, or a team has more members, than the limits allow',
+  },
+  [ErrorCodes.permissionGroupAlreadyExists]: {
+    message: 'A permission group with this name already exists',
+  },
+  [ErrorCodes.permissionGroupInUse]: {
+    message: 'The permission group still has users',
+  },
+  [ErrorCodes.permissionGroupProtected]: {
+    message:
+      'The permission group of the attendees cannot be renamed or removed',
   },
 }
 

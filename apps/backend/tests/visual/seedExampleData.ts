@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm'
 import bcrypt from 'bcrypt'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import usersTable from '../../src/db/schema/users'
+import permissionGroupsTable from '../../src/db/schema/permissionGroups'
+import permissionsTable from '../../src/db/schema/permissions'
 import settingsTable from '../../src/db/schema/independent/settings'
 import timetableTable from '../../src/db/schema/independent/timetable'
 import filesTable from '../../src/db/schema/independent/files'
@@ -93,6 +95,26 @@ export default async function seedExampleData(
         permissionGroupId: 2,
       },
     ])
+    .execute()
+
+  // A group of its own next to the seeded admin and user groups, without users, so the users page stays as it is.
+  // It holds the whole first area of its dialog and part of the second, shown checked and partly checked.
+  await db
+    .insert(permissionGroupsTable)
+    .values({ id: 3, name: 'Helfer' })
+    .execute()
+  await db
+    .insert(permissionsTable)
+    .values(
+      [
+        'pollCreate',
+        'pollEdit',
+        'pollClose',
+        'pollDelete',
+        'pollVote',
+        'announcementsCreate',
+      ].map((routeName) => ({ routeName, permissionGroupId: 3 })),
+    )
     .execute()
 
   await db

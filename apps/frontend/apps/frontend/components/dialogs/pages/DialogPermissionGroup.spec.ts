@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import DialogPermissionGroup from './DialogPermissionGroup.vue'
+
+const { apiCreate, apiUpdate } = vi.hoisted(() => ({
+  apiCreate: vi.fn(),
+  apiUpdate: vi.fn(),
+}))
+// the labels and the grouping are the real ones, without translations they are the names
+vi.mock(
+  '~/composables/pages/admin/usePermissionGroups',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('~/composables/pages/admin/usePermissionGroups')
+      >()
+    return {
+      default: () => ({ ...actual.default(), apiCreate, apiUpdate }),
+    }
+  },
+)
+
+const grantablePermissions = [
+  {
+    name: 'pollVote',
+    method: 'POST',
+    url: '/api/general/poll/:id/vote',
+    area: 'generalPoll',
+  },
+  {
+    name: 'pollCreate',
+    method: 'POST',
+    url: '/api/general/poll',
+    area: 'generalPoll',
+  },
+  {
+    name: 'timetableCreate',
+    method: 'POST',
+    url: '/api/gaming/timetable',
+    area: 'gamingTimetable',
+  },
+]
+
+// seatingCheckIn was seeded for a route that does not exist yet
+const helpers = {
+  id: 5,
+  name: 'Helpers',
+  routeNames: ['pollCreate', 'seatingCheckIn'],
+  userCount: 0,
+}
+
+const renderDialog = (data?: typeof helpers) =>
+  renderComponent(DialogPermissionGroup, {
+    props: { modelValue: true, data, grantablePermissions },
+  })
+
+const area = (name: string) => {
+  return within(screen.getByTestId(`permission-area-${name}`))
+}
+
+const areaCheckbox = (name: string) => {
+  return area(name).getByRole('checkbox', {
+    name: 'pages.permissionGroups.dialog.allOfArea',
+  })
+}
+
+describe('DialogPermissionGroup', () => {
+  beforeEach(() => {
+    apiCreate.mockReset()
+    apiUpdate.mockReset()
+  })
+
+  it('should show an empty form with the permissions by area in add mode', async () => {
+    renderDialog()
+
+    expect(
+      await screen.findByText('pages.permissionGroups.dialog.header'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByLabelText('pages.permissionGroups.dialog.name'),
+    ).toHaveValue('')
+    expect(
+      screen
+        .getAllByTestId(/^permission-area-/)
+        .map((section) => section.dataset.testid),
+    ).toEqual([
+      'permission-area-gamingTimetable',
+      'permission-area-generalPoll',
+    ])
+    expect(area('generalPoll').getByLabelText('pollCreate')).not.toBeChecked()
+    expect(area('generalPoll').getByLabelText('pollVote')).not.toBeChecked()
+    expect(
+      area('gamingTimetable').getByLabelText('timetableCreate'),
+    ).not.toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'form.submit' }),
+    ).toBeInTheDocument()
+  })
+
+  it('should require a name', async () => {
+    renderDialog()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.submit' }),
+    )
+
+    expect(await screen.findByText('is required.')).toBeInTheDocument()
+    expect(apiCreate).not.toHaveBeenCalled()
+  })
+
+  it('should create the group with the checked permissions, emit it and close', async () => {
+    apiCreate.mockResolvedValue({ id: 8 })
+    const view = renderDialog()
+
+    await userEvent.type(
+      await screen.findByLabelText('pages.permissionGroups.dialog.name'),
+      'Helpers',
+    )
+    await userEvent.click(screen.getByLabelText('timetableCreate'))
+    await userEvent.click(screen.getByLabelText('pollVote'))
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    const body = {
+      name: 'Helpers',
+      routeNames: ['timetableCreate', 'pollVote'],
+    }
+    expect(apiCreate).toHaveBeenCalledWith(body)
+    expect(view.emitted('save')).toEqual([[{ ...body, id: 8 }]])
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+    expect(
+      screen.getByLabelText('pages.permissionGroups.dialog.name'),
+    ).toHaveValue('')
+    expect(screen.getByLabelText('pollVote')).not.toBeChecked()
+  })
+
+  it('should stay open when creating fails', async () => {
+    apiCreate.mockResolvedValue(null)
+    const view = renderDialog()
+
+    await userEvent.type(
+      await screen.findByLabelText('pages.permissionGroups.dialog.name'),
+      'Helpers',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledOnce()
+    expect(view.emitted('save')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect(
+      screen.getByLabelText('pages.permissionGroups.dialog.name'),
+    ).toHaveValue('Helpers')
+  })
+
+  it('should check all permissions of an area at once, and uncheck them again', async () => {
+    renderDialog()
+    await screen.findByText('pages.permissionGroups.dialog.header')
+
+    await userEvent.click(areaCheckbox('generalPoll'))
+
+    expect(areaCheckbox('generalPoll')).toBeChecked()
+    expect(area('generalPoll').getByLabelText('pollCreate')).toBeChecked()
+    expect(area('generalPoll').getByLabelText('pollVote')).toBeChecked()
+    expect(screen.getByLabelText('timetableCreate')).not.toBeChecked()
+
+    await userEvent.click(areaCheckbox('generalPoll'))
+
+    expect(areaCheckbox('generalPoll')).not.toBeChecked()
+    expect(area('generalPoll').getByLabelText('pollCreate')).not.toBeChecked()
+    expect(area('generalPoll').getByLabelText('pollVote')).not.toBeChecked()
+  })
+
+  it('should show an area with some of its permissions checked as partly checked', async () => {
+    renderDialog()
+    await screen.findByText('pages.permissionGroups.dialog.header')
+
+    await userEvent.click(screen.getByLabelText('pollVote'))
+
+    expect(areaCheckbox('generalPoll')).toBePartiallyChecked()
+    expect(areaCheckbox('gamingTimetable')).not.toBeChecked()
+  })
+
+  it('should check all permissions of a partly checked area', async () => {
+    renderDialog()
+    await screen.findByText('pages.permissionGroups.dialog.header')
+    await userEvent.click(screen.getByLabelText('pollVote'))
+
+    await userEvent.click(areaCheckbox('generalPoll'))
+
+    expect(area('generalPoll').getByLabelText('pollCreate')).toBeChecked()
+    expect(area('generalPoll').getByLabelText('pollVote')).toBeChecked()
+  })
+
+  it('should prefill the name and the permissions of the group in edit mode', async () => {
+    renderDialog(helpers)
+
+    expect(
+      await screen.findByText('pages.permissionGroups.dialog.editHeader'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByLabelText('pages.permissionGroups.dialog.name'),
+    ).toHaveValue('Helpers')
+    expect(screen.getByLabelText('pollCreate')).toBeChecked()
+    expect(screen.getByLabelText('pollVote')).not.toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'form.edit' }),
+    ).toBeInTheDocument()
+  })
+
+  // the backend keeps the permissions that are not grantable, and refuses to grant them
+  it('should update the group with its grantable permissions only, emit it and close', async () => {
+    apiUpdate.mockResolvedValue(true)
+    const view = renderDialog(helpers)
+
+    const nameField = await screen.findByLabelText(
+      'pages.permissionGroups.dialog.name',
+    )
+    await userEvent.clear(nameField)
+    await userEvent.type(nameField, 'Orga')
+    await userEvent.click(screen.getByLabelText('timetableCreate'))
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    const body = { name: 'Orga', routeNames: ['pollCreate', 'timetableCreate'] }
+    expect(apiUpdate).toHaveBeenCalledWith(5, body)
+    expect(apiCreate).not.toHaveBeenCalled()
+    expect(view.emitted('edit')).toEqual([[{ ...body, id: 5 }]])
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('should stay open when updating fails', async () => {
+    apiUpdate.mockResolvedValue(null)
+    const view = renderDialog(helpers)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.edit' }),
+    )
+
+    expect(apiUpdate).toHaveBeenCalledOnce()
+    expect(view.emitted('edit')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('should not let the group of the attendees be renamed', async () => {
+    renderDialog({ ...helpers, id: 2, name: 'user' })
+
+    const nameField = await screen.findByLabelText(
+      'pages.permissionGroups.dialog.name',
+    )
+    expect(nameField).toHaveValue('user')
+    expect(nameField).toBeDisabled()
+    expect(
+      screen.getByText('pages.permissionGroups.dialog.attendeeName'),
+    ).toBeInTheDocument()
+  })
+
+  it('should let any other group be renamed', async () => {
+    renderDialog(helpers)
+
+    expect(
+      await screen.findByLabelText('pages.permissionGroups.dialog.name'),
+    ).toBeEnabled()
+    expect(
+      screen.queryByText('pages.permissionGroups.dialog.attendeeName'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should reset the form when the data is removed', async () => {
+    const view = renderDialog(helpers)
+    const nameField = await screen.findByLabelText(
+      'pages.permissionGroups.dialog.name',
+    )
+    expect(nameField).toHaveValue('Helpers')
+
+    await view.rerender({ modelValue: true, data: undefined })
+
+    expect(nameField).toHaveValue('')
+    expect(screen.getByLabelText('pollCreate')).not.toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'form.submit' }),
+    ).toBeInTheDocument()
+  })
+})

@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, it, describe, expect, vi } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+import type { ListPermissionGroupsPayloadSchema } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import createServer from './createServer'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 
@@ -36,6 +39,87 @@ describe('routes', () => {
     ['DELETE', '/api/gaming/playing/:gamedigId'],
   ] as const)('should serve %s %s', (method, url) => {
     expect(app.hasRoute({ method, url })).toBe(true)
+  })
+
+  describe('permission groups', () => {
+    const listPermissionGroups = async (): Promise<
+      ListPermissionGroupsPayloadSchema & { statusCode: number }
+    > => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/admin/permission-groups',
+        cookies: {
+          [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
+            {
+              userId: 1,
+              username: 'admin',
+              permissionGroupId: 1,
+              isSuper: true,
+            },
+            { expiresIn: '1h' },
+          ),
+        },
+      })
+      return {
+        ...response.json<ListPermissionGroupsPayloadSchema>(),
+        statusCode: response.statusCode,
+      }
+    }
+
+    it('should offer the permissions of every route that needs one', async () => {
+      const { statusCode, permissionGroups, grantablePermissions } =
+        await listPermissionGroups()
+
+      expect(statusCode).toBe(200)
+      expect(grantablePermissions).toContainEqual({
+        name: 'permissionGroupsEdit',
+        method: 'PUT',
+        url: '/api/admin/permission-groups/:id',
+        area: 'adminPermissionGroups',
+      })
+      expect(grantablePermissions).toContainEqual({
+        name: 'pollVote',
+        method: 'POST',
+        url: '/api/general/poll/:id/vote',
+        area: 'generalPoll',
+      })
+      const grantableNames = grantablePermissions.map(
+        (permission) => permission.name,
+      )
+      // a public route, and a seeded permission whose route doesn't exist yet
+      expect(grantableNames).not.toContain('typeList')
+      expect(grantableNames).not.toContain('seatingCheckIn')
+      expect(permissionGroups).toContainEqual(
+        expect.objectContaining({
+          name: 'user',
+          routeNames: expect.arrayContaining(['pollVote', 'seatingCheckIn']),
+        }),
+      )
+    })
+
+    // the admin page shows the name of a permission or an area when it has no label, a new route gets one here
+    it.each(['de', 'en'])(
+      'should have a label in %s for every permission and its area',
+      async (language) => {
+        const locale = JSON.parse(
+          fs.readFileSync(
+            path.join(
+              __dirname,
+              `../../frontend/apps/i18n/locales/${language}.json`,
+            ),
+            'utf8',
+          ),
+        )
+        const labels = locale.pages.permissionGroups
+        const { grantablePermissions } = await listPermissionGroups()
+
+        const unlabeled = grantablePermissions.flatMap(({ name, area }) => [
+          ...(labels.permissions[name] ? [] : [`permissions.${name}`]),
+          ...(labels.areas[area] ? [] : [`areas.${area}`]),
+        ])
+        expect([...new Set(unlabeled)]).toEqual([])
+      },
+    )
   })
 
   describe('live updates', () => {

@@ -15,7 +15,13 @@ const permissionsTable = mysqlTable(
         onUpdate: 'restrict',
       }),
   },
-  (table) => [unique('routeName').on(table.routeName)],
+  // groups share a permission, each holds it once; the group comes first, as findByGroupId looks it up alone
+  (table) => [
+    unique('permissionGroupId_routeName').on(
+      table.permissionGroupId,
+      table.routeName,
+    ),
+  ],
 )
 
 export const permissionGroupsRelations = relations(

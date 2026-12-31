@@ -10,8 +10,9 @@ interface TypeList {
 
 export const attendeePassword = 'E2e-Password-1234!'
 
-// An attendee in the user group, who may take part (vote, sign up, report) but not manage anything. The request needs
-// the admin session, the attendee logs in through the page in a browser context of their own, which the caller closes.
+// An attendee in the user group, who may take part (vote, sign up, report) but not manage anything, or a user of the
+// group `permissionGroupName`. The request needs the admin session, the attendee logs in through the page in a
+// browser context of their own, which the caller closes.
 // A test removes the user afterwards, so it names it (`username`, e.g. by `uniqueName()`) in a way its cleanup finds,
 // even when the login fails: the user exists as soon as the request returned, the context is closed here when the login
 // throws.
@@ -20,13 +21,18 @@ export const loginAsAttendee = async (
   request: APIRequestContext,
   path: string,
   username: string,
+  permissionGroupName = 'user',
 ) => {
   const typesResponse = await request.get(apiUrl('/types'))
   expect(typesResponse.status()).toBe(200)
   const { permissionGroups } = (await typesResponse.json()) as TypeList
-  const userGroup = permissionGroups.find((group) => group.name === 'user')
+  const userGroup = permissionGroups.find(
+    (group) => group.name === permissionGroupName,
+  )
   if (!userGroup) {
-    throw new Error('There is no permission group "user", has the seed run?')
+    throw new Error(
+      `There is no permission group "${permissionGroupName}", has the seed run?`,
+    )
   }
 
   const response = await request.post(apiUrl('/admin/users'), {

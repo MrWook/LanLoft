@@ -1,0 +1,305 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h } from 'vue'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import usePermissionGroups from '~/composables/pages/admin/usePermissionGroups'
+import PermissionGroups from './permissionGroups.vue'
+
+const { apiList, apiDelete } = vi.hoisted(() => ({
+  apiList: vi.fn(),
+  apiDelete: vi.fn(),
+}))
+vi.mock(
+  '~/composables/pages/admin/usePermissionGroups',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('~/composables/pages/admin/usePermissionGroups')
+      >()
+    return { default: vi.fn(() => actual.default()) }
+  },
+)
+
+// Shows whether it is mounted, which group and permissions the page handed to it once opened, and lets a test emit
+// its events
+const DialogPermissionGroup = defineComponent({
+  props: {
+    modelValue: { type: Boolean, default: false },
+    data: { type: Object, default: undefined },
+    grantablePermissions: { type: Array, default: () => [] },
+  },
+  emits: ['save', 'edit'],
+  setup: (props, { emit }) => {
+    const save = () => {
+      emit('save')
+    }
+    const edit = () => {
+      emit('edit')
+    }
+    return () =>
+      h('div', [
+        'permission group dialog mounted',
+        props.modelValue
+          ? h('div', { 'data-testid': 'dialog-permission-group' }, [
+              props.data ? `edit ${props.data.name}` : 'add',
+              ` of ${props.grantablePermissions.length} permissions`,
+              h('button', { onClick: save }, 'dialog save'),
+              h('button', { onClick: edit }, 'dialog edit'),
+            ])
+          : null,
+      ])
+  },
+})
+
+const grantablePermissions = [
+  {
+    name: 'pollVote',
+    method: 'POST',
+    url: '/api/general/poll/:id/vote',
+    area: 'generalPoll',
+  },
+  {
+    name: 'timetableCreate',
+    method: 'POST',
+    url: '/api/gaming/timetable',
+    area: 'gamingTimetable',
+  },
+]
+
+const permissionGroups = [
+  { id: 1, name: 'admin', routeNames: [], userCount: 1 },
+  // seatingCheckIn was seeded for a route that does not exist yet
+  {
+    id: 2,
+    name: 'user',
+    routeNames: ['pollVote', 'seatingCheckIn'],
+    userCount: 0,
+  },
+  {
+    id: 3,
+    name: 'Helpers',
+    routeNames: ['pollVote', 'timetableCreate'],
+    userCount: 0,
+  },
+]
+
+interface Permissions {
+  isAllowedToAdd?: boolean
+  isAllowedToUpdate?: boolean
+  isAllowedToDelete?: boolean
+}
+
+const mockPermissionGroups = (permissions: Permissions = {}) => {
+  apiList.mockReset().mockResolvedValue({
+    permissionGroups,
+    grantablePermissions,
+  })
+  apiDelete.mockReset().mockResolvedValue(true)
+  const actual = vi.mocked(usePermissionGroups).getMockImplementation()!
+  vi.mocked(usePermissionGroups).mockImplementation(() => ({
+    ...actual(),
+    apiList,
+    apiDelete,
+    isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
+    isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
+    isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
+  }))
+}
+
+const renderPage = () =>
+  renderAsyncComponent(PermissionGroups, {
+    global: { stubs: { DialogPermissionGroup } },
+  })
+
+const getRow = (name: string) => {
+  return screen.getByRole('cell', { name }).closest('tr')!
+}
+
+const deleteHelpers = async () => {
+  await userEvent.click(within(getRow('Helpers')).getByTestId('button-delete'))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'form.delete' }),
+  )
+}
+
+describe('permission groups page', () => {
+  it('should set the page title', async () => {
+    mockPermissionGroups()
+
+    await renderPage()
+
+    expect(useHead).toHaveBeenCalledWith({
+      title: 'menu.admin.permissionGroups',
+    })
+  })
+
+  it('should tell that super users may do everything', async () => {
+    mockPermissionGroups()
+
+    await renderPage()
+
+    expect(screen.getByTestId('page-header-content')).toHaveTextContent(
+      'pages.permissionGroups.description',
+    )
+  })
+
+  it('should show the users of every group and how many of the permissions it holds', async () => {
+    mockPermissionGroups()
+
+    await renderPage()
+
+    expect(
+      Array.from(getRow('admin').cells).map((cell) => cell.textContent),
+    ).toEqual(['admin', '1', '0', ''])
+    // the permission of the route that does not exist yet is not counted
+    expect(
+      Array.from(getRow('user').cells).map((cell) => cell.textContent),
+    ).toEqual(['user', '0', '1', ''])
+    expect(
+      Array.from(getRow('Helpers').cells).map((cell) => cell.textContent),
+    ).toEqual(['Helpers', '0', '2', ''])
+  })
+
+  it('should show no pagination below the few groups', async () => {
+    mockPermissionGroups()
+
+    await renderPage()
+
+    expect(getRow('Helpers')).toBeInTheDocument()
+    expect(document.querySelector('.v-data-table-footer')).toBeNull()
+  })
+
+  it('should not show any actions without permissions', async () => {
+    mockPermissionGroups()
+
+    await renderPage()
+
+    expect(screen.getByText('Helpers')).toBeInTheDocument()
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('permission group dialog mounted'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should show the edit buttons with permission', async () => {
+    mockPermissionGroups({ isAllowedToUpdate: true })
+
+    await renderPage()
+
+    expect(screen.getAllByTestId('button-edit')).toHaveLength(3)
+  })
+
+  // the backend refuses to delete the group of the attendees and a group with users
+  it('should show the delete button with permission only for a group the backend may delete', async () => {
+    mockPermissionGroups({ isAllowedToDelete: true })
+
+    await renderPage()
+
+    expect(
+      within(getRow('admin')).queryByTestId('button-delete'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(getRow('user')).queryByTestId('button-delete'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(getRow('Helpers')).getByTestId('button-delete'),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    [{}, false],
+    [{ isAllowedToAdd: true }, true],
+    [{ isAllowedToUpdate: true }, true],
+    [{ isAllowedToDelete: true }, false],
+  ])(
+    'should mount the dialog with the permissions %o: %s',
+    async (permissions, isMounted) => {
+      mockPermissionGroups(permissions)
+
+      await renderPage()
+
+      expect(
+        screen.queryByText('permission group dialog mounted') !== null,
+      ).toBe(isMounted)
+    },
+  )
+
+  it('should open an empty dialog with the grantable permissions to add a group', async () => {
+    mockPermissionGroups({ isAllowedToAdd: true })
+    await renderPage()
+    expect(
+      screen.queryByTestId('dialog-permission-group'),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    expect(screen.getByTestId('dialog-permission-group')).toHaveTextContent(
+      'add of 2 permissions',
+    )
+  })
+
+  it('should open the dialog with the group to edit', async () => {
+    mockPermissionGroups({ isAllowedToUpdate: true })
+    await renderPage()
+
+    await userEvent.click(within(getRow('Helpers')).getByTestId('button-edit'))
+
+    expect(screen.getByTestId('dialog-permission-group')).toHaveTextContent(
+      'edit Helpers of 2 permissions',
+    )
+  })
+
+  it.each(['dialog save', 'dialog edit'])(
+    'should reload the groups after the %s',
+    async (button) => {
+      mockPermissionGroups({ isAllowedToAdd: true })
+      await renderPage()
+      await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+      await userEvent.click(screen.getByRole('button', { name: button }))
+
+      expect(apiList).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('should name the group in the delete confirmation', async () => {
+    mockPermissionGroups({ isAllowedToDelete: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getRow('Helpers')).getByTestId('button-delete'),
+    )
+
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Helpers',
+    })
+  })
+
+  it('should delete a group after confirming and reload the groups', async () => {
+    mockPermissionGroups({ isAllowedToDelete: true })
+    await renderPage()
+
+    await deleteHelpers()
+
+    expect(apiDelete).toHaveBeenCalledExactlyOnceWith(3)
+    expect(apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not reload the groups when deleting fails', async () => {
+    mockPermissionGroups({ isAllowedToDelete: true })
+    apiDelete.mockResolvedValue(null)
+    await renderPage()
+
+    await deleteHelpers()
+
+    expect(apiDelete).toHaveBeenCalledExactlyOnceWith(3)
+    expect(apiList).toHaveBeenCalledOnce()
+  })
+})

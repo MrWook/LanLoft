@@ -9,6 +9,7 @@ const adminPages = [
   '/admin/settings',
   '/admin/games',
   '/admin/feedback',
+  '/admin/permissionGroups',
 ]
 
 test('logged in admin sees the admin menu', async ({ page }) => {

@@ -19,6 +19,7 @@ import {
   mdiPoll,
   mdiSeat,
   mdiServer,
+  mdiShieldAccount,
   mdiTools,
   mdiTournament,
   mdiTwitch,
@@ -166,6 +167,17 @@ export default () => {
           key: 'games',
           props: { to: '/admin/games', prependIcon: mdiGamepad },
           needPermission: true,
+        },
+        {
+          id: 27,
+          key: 'permissionGroups',
+          props: {
+            to: '/admin/permissionGroups',
+            prependIcon: mdiShieldAccount,
+          },
+          needPermission: true,
+          // the page loads its data from /admin/permission-groups, not from its own path
+          permissionRouteName: 'permissionGroupsList',
         },
       ],
     },
