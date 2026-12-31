@@ -1,0 +1,43 @@
+import { TZDate } from '@date-fns/tz'
+
+export const DUTY_SERIES_MAX_SHIFTS = 100
+
+export interface DutySeriesInput {
+  title: string
+  note: string | null
+  firstStart: Date
+  lastStart: Date
+  // 15 to 1440 minutes
+  durationMinutes: number
+  // 15 to 10080 minutes
+  intervalMinutes: number
+}
+
+export interface DutySeriesShift {
+  start: Date
+  end: Date
+}
+
+// The starts step in the wall-clock time of the zone, so a series that crosses
+// a change of the clocks keeps its times. Each start is counted from the first
+// one, so no rounding or shift of an earlier step carries over. The check of the
+// maximum belongs to the route.
+export const buildSeriesShifts = (
+  series: Readonly<DutySeriesInput>,
+  timeZone: string,
+): DutySeriesShift[] => {
+  const shifts: DutySeriesShift[] = []
+  const lastStart = series.lastStart.getTime()
+  for (let step = 0; ; step++) {
+    const zoned = new TZDate(series.firstStart, timeZone)
+    zoned.setMinutes(zoned.getMinutes() + step * series.intervalMinutes)
+    const start = new Date(zoned.getTime())
+    if (start.getTime() > lastStart) {
+      return shifts
+    }
+    shifts.push({
+      start,
+      end: new Date(start.getTime() + series.durationMinutes * 60_000),
+    })
+  }
+}

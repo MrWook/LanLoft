@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import { buildSeriesShifts, type DutySeriesInput } from './dutySeries'
+
+const zone = 'Europe/Berlin'
+const series = (
+  overrides: Partial<DutySeriesInput> &
+    Pick<DutySeriesInput, 'firstStart' | 'lastStart'>,
+): DutySeriesInput => ({
+  title: 'Door',
+  note: null,
+  durationMinutes: 240,
+  intervalMinutes: 240,
+  ...overrides,
+})
+const at = (iso: string): Date => new Date(iso)
+
+describe('buildSeriesShifts', () => {
+  it('builds every four hours from Friday 18:00 to Sunday 10:00', () => {
+    const shifts = buildSeriesShifts(
+      series({
+        firstStart: at('2026-06-05T16:00:00Z'),
+        lastStart: at('2026-06-07T08:00:00Z'),
+      }),
+      zone,
+    )
+    expect(shifts).toHaveLength(11)
+    expect(shifts.at(0)?.start.toISOString()).toBe('2026-06-05T16:00:00.000Z')
+    expect(shifts.at(-1)?.start.toISOString()).toBe('2026-06-07T08:00:00.000Z')
+  })
+
+  it('builds back to back', () => {
+    const shifts = buildSeriesShifts(
+      series({
+        firstStart: at('2026-06-05T16:00:00Z'),
+        lastStart: at('2026-06-05T22:00:00Z'),
+      }),
+      zone,
+    )
+    expect(
+      shifts.map((s) => [s.start.toISOString(), s.end.toISOString()]),
+    ).toEqual([
+      ['2026-06-05T16:00:00.000Z', '2026-06-05T20:00:00.000Z'],
+      ['2026-06-05T20:00:00.000Z', '2026-06-06T00:00:00.000Z'],
+    ])
+  })
+
+  it('stops at the last start on the grid', () => {
+    const shifts = buildSeriesShifts(
+      series({
+        firstStart: at('2026-06-05T16:00:00Z'),
+        lastStart: at('2026-06-05T23:00:00Z'),
+      }),
+      zone,
+    )
+    expect(shifts.at(-1)?.start.toISOString()).toBe('2026-06-05T20:00:00.000Z')
+    expect(shifts).toHaveLength(2)
+  })
+
+  it('keeps the wall-clock time across the DST change', () => {
+    const shifts = buildSeriesShifts(
+      series({
+        firstStart: at('2026-10-24T06:00:00Z'),
+        lastStart: at('2026-10-26T07:00:00Z'),
+        durationMinutes: 60,
+        intervalMinutes: 1440,
+      }),
+      zone,
+    )
+    expect(shifts.map((s) => s.start.toISOString())).toEqual([
+      '2026-10-24T06:00:00.000Z',
+      '2026-10-25T07:00:00.000Z',
+      '2026-10-26T07:00:00.000Z',
+    ])
+  })
+
+  it('builds one shift when first equals last', () => {
+    const start = at('2026-06-05T16:00:00Z')
+    expect(
+      buildSeriesShifts(series({ firstStart: start, lastStart: start }), zone),
+    ).toEqual([{ start, end: at('2026-06-05T20:00:00Z') }])
+  })
+
+  it('builds nothing when the last start is before the first', () => {
+    expect(
+      buildSeriesShifts(
+        series({
+          firstStart: at('2026-06-05T16:00:00Z'),
+          lastStart: at('2026-06-05T15:00:00Z'),
+        }),
+        zone,
+      ),
+    ).toEqual([])
+  })
+})
