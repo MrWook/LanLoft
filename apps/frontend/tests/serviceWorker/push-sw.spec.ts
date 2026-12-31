@@ -36,6 +36,9 @@ const SCRIPT = fs.readFileSync(
 const showNotification =
   vi.fn<(title: string, options: object) => Promise<void>>()
 const matchAll = vi.fn<() => Promise<TestClient[]>>()
+const closeShown = vi.fn()
+const getNotifications =
+  vi.fn<(filter: { tag: string }) => Promise<{ close: () => void }[]>>()
 const openWindow = vi.fn<(url: string) => Promise<null>>()
 let listeners: Record<string, Listener>
 
@@ -44,7 +47,7 @@ function loadScript(): void {
   listeners = {}
   const self = {
     location: { origin: 'https://lan.example' },
-    registration: { showNotification },
+    registration: { showNotification, getNotifications },
     clients: { matchAll, openWindow },
     addEventListener: (type: string, listener: Listener) => {
       listeners[type] = listener
@@ -73,6 +76,7 @@ describe('push-sw', () => {
   beforeEach(() => {
     showNotification.mockResolvedValue(undefined)
     matchAll.mockResolvedValue([])
+    getNotifications.mockResolvedValue([{ close: closeShown }])
     openWindow.mockResolvedValue(null)
     loadScript()
   })
@@ -149,7 +153,7 @@ describe('push-sw', () => {
     )
   })
 
-  it('shows no system notification while a tab of the app is focused and visible', async () => {
+  it('shows the notification of a push and closes it at once while a tab of the app is focused and visible', async () => {
     matchAll.mockResolvedValue([
       {
         url: 'https://lan.example/timetable',
@@ -164,11 +168,43 @@ describe('push-sw', () => {
       data: { json: () => ({ title: 'LAN' }), text: () => '' },
     })
 
+    // Safari and Firefox expect a shown notification for every push, so it is shown before it is closed
+    expect(showNotification).toHaveBeenCalledWith(
+      'LAN',
+      expect.objectContaining({ tag: expect.any(String) }),
+    )
+    const [[, options]] = showNotification.mock.calls
     expect(matchAll).toHaveBeenCalledWith({
       type: 'window',
       includeUncontrolled: true,
     })
-    expect(showNotification).not.toHaveBeenCalled()
+    expect(getNotifications).toHaveBeenCalledExactlyOnceWith({
+      tag: (options as { tag: string }).tag,
+    })
+    expect(closeShown).toHaveBeenCalledOnce()
+    expect(showNotification.mock.invocationCallOrder[0]).toBeLessThan(
+      closeShown.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('keeps the notification of a push while no tab of the app is open', async () => {
+    await dispatch('push', {
+      data: { json: () => ({ title: 'LAN' }), text: () => '' },
+    })
+
+    expect(showNotification).toHaveBeenCalledWith('LAN', expect.any(Object))
+    expect(closeShown).not.toHaveBeenCalled()
+  })
+
+  it('gives every push a tag of its own', async () => {
+    await dispatch('push', {})
+    await dispatch('push', {})
+
+    const [[, first], [, second]] = showNotification.mock.calls as [
+      string,
+      { tag: string },
+    ][]
+    expect(first.tag).not.toBe(second.tag)
   })
 
   it.each([
@@ -191,6 +227,7 @@ describe('push-sw', () => {
       })
 
       expect(showNotification).toHaveBeenCalledWith('LAN', expect.any(Object))
+      expect(closeShown).not.toHaveBeenCalled()
     },
   )
 
@@ -210,6 +247,7 @@ describe('push-sw', () => {
     })
 
     expect(showNotification).toHaveBeenCalledWith('LAN', expect.any(Object))
+    expect(closeShown).not.toHaveBeenCalled()
   })
 
   it('opens a window when focusing the client rejects', async () => {

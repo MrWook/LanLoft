@@ -16,12 +16,25 @@ self.addEventListener('push', (event) => {
       text = event.data.text()
     }
   }
+  // Each push gets a tag of its own, so closing it below can't close an earlier notification the attendee hasn't read
+  const tag = `push-${Date.now()}-${Math.random()}`
   event.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
+    self.registration
+      .showNotification(payload.title || 'LanLoft', {
+        body: payload.body || text,
+        icon: '/android-chrome-192x192.png?v=3',
+        data: { url: payload.url || '/' },
+        tag,
+      })
+      .then(() =>
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+      )
       .then((clients) => {
-        // A tab of the app the attendee is looking at shows the notification in its announcement strip, so a system
-        // notification on top would say it twice. Chrome lets a push without one pass while such a tab is focused.
+        // A tab of the app the attendee is looking at shows the notification in its announcement strip, so the system
+        // notification would say it twice. It is still shown first and only then closed: Safari and Firefox expect every
+        // push to show a notification and may revoke the subscription or use up a quota otherwise, and only Chrome lets
+        // a push without one pass while a tab of the origin is focused. A notification that was shown counts in all of
+        // them, however briefly.
         const isWatched = clients.some(
           (client) =>
             client.focused &&
@@ -29,14 +42,14 @@ self.addEventListener('push', (event) => {
             // eslint-disable-next-line compat/compat
             new URL(client.url).origin === self.location.origin,
         )
-        if (isWatched) {
+        if (!isWatched) {
           return undefined
         }
-        return self.registration.showNotification(payload.title || 'LanLoft', {
-          body: payload.body || text,
-          icon: '/android-chrome-192x192.png?v=3',
-          data: { url: payload.url || '/' },
-        })
+        return self.registration
+          .getNotifications({ tag })
+          .then((notifications) => {
+            notifications.forEach((notification) => notification.close())
+          })
       }),
   )
 })
