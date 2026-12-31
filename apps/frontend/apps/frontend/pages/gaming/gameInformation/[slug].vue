@@ -48,7 +48,7 @@ const slug = route.params.slug as string
 const $gameInformation = useGameInformation()
 const { settings } = useSettings()
 
-const { data } = await useAsyncData('game-details', async () => {
+const { data } = await useAsyncData(`game-details-${slug}`, async () => {
   return await $gameInformation.apiDetail(slug, settings.value.config.language)
 })
 // e.g. the old url of a renamed game, fatal so it shows the error page on client side navigation as well

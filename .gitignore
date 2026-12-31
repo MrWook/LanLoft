@@ -52,3 +52,8 @@ apps/backend/src/public/images
 apps/e2e/.env
 apps/e2e/.auth
 apps/e2e/reports
+
+docs
+.impeccable
+.superpowers
+.junie
