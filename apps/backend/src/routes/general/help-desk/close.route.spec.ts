@@ -8,6 +8,7 @@ import { NotificationKey } from '../../../services/notifications/messages'
 import * as canHandleTickets from './helper/canHandleTickets'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
   storedUser,
@@ -17,12 +18,13 @@ import closeRoute from './close.route'
 
 const ORGA = { ...ATTENDEE, userId: 6, username: 'orga' }
 
-const send = (user = ATTENDEE) =>
+const send = (user = ATTENDEE, prepare?: Parameters<typeof injectAs>[4]) =>
   injectAs(
     closeRoute,
     { method: 'POST', url: '/help-desk/9/close' },
     user,
     '/help-desk',
+    prepare,
   )
 
 describe('POST /general/help-desk/:id/close', () => {
@@ -44,7 +46,7 @@ describe('POST /general/help-desk/:id/close', () => {
     canHandleMock = vi
       .spyOn(canHandleTickets, 'default')
       .mockResolvedValue(false)
-    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
   })
 
   it('should need helpDeskClose and publish HELP_DESK', async () => {
@@ -96,6 +98,18 @@ describe('POST /general/help-desk/:id/close', () => {
       {},
       6,
     )
+  })
+
+  it("audits a handler's close as staff, the asker's withdrawal without a scope", async () => {
+    canHandleMock.mockResolvedValue(true)
+    const handler = captureAudits()
+    const asker = captureAudits()
+
+    await send(ORGA, handler.prepare)
+    await send(ATTENDEE, asker.prepare)
+
+    expect(handler.audits[0]).toMatchObject({ targetId: 9, scope: 'staff' })
+    expect(asker.audits[0]?.scope).toBeUndefined()
   })
 
   it("refuses to close another user's ticket", async () => {

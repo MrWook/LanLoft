@@ -5,6 +5,7 @@ import { helpDeskTicketParamsSchema } from '@repo/shared/src/api/general/helpDes
 import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
+import { auditRequest } from '../../../services/auditLog/auditContext'
 import canHandleTickets from './helper/canHandleTickets'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -39,8 +40,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const isAsker = ticket.userId === userId
-      if (!isAsker && !(await canHandleTickets(fastify.db, request.user))) {
-        throw fastify.customErrors.accessDenied({ origin: 'helpDeskClose' })
+      if (!isAsker) {
+        if (!(await canHandleTickets(fastify.db, request.user))) {
+          throw fastify.customErrors.accessDenied({ origin: 'helpDeskClose' })
+        }
+        // Every group holds helpDeskClose so an asker can withdraw, which would file the duty's close as an attendee's
+        auditRequest(request, { targetId: ticket.id, scope: 'staff' })
       }
 
       // The conditional update settles two closes at once, so only one of them notifies.
