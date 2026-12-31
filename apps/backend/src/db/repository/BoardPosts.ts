@@ -1,5 +1,14 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { aliasedTable, desc, eq, gt, isNotNull, isNull, or } from 'drizzle-orm'
+import {
+  aliasedTable,
+  asc,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  or,
+} from 'drizzle-orm'
 import type { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import boardPostsTable, { type BoardPostsTable } from '../schema/boardPosts'
 import usersTable from '../schema/users'
@@ -36,6 +45,16 @@ export interface BoardPostListRow {
   authorNickname: string | null
   borrowerId: number | null
   borrowerUsername: string | null
+  borrowerNickname: string | null
+}
+
+export interface BoardLoanRow {
+  id: number
+  title: string
+  lentAt: Date | null
+  ownerUsername: string
+  ownerNickname: string | null
+  borrowerUsername: string
   borrowerNickname: string | null
 }
 
@@ -79,6 +98,28 @@ class BoardPostsRepository {
         ),
       )
       .orderBy(desc(boardPostsTable.createdAt), desc(boardPostsTable.id))
+      .execute()
+  }
+
+  // The things that are lent out right now, the oldest loan first; the archive deletes them with the board
+  async findLent(): Promise<BoardLoanRow[]> {
+    return await this.db
+      .select({
+        id: boardPostsTable.id,
+        title: boardPostsTable.title,
+        lentAt: boardPostsTable.lentAt,
+        ownerUsername: usersTable.username,
+        ownerNickname: usersTable.nickname,
+        borrowerUsername: borrowerAlias.username,
+        borrowerNickname: borrowerAlias.nickname,
+      })
+      .from(boardPostsTable)
+      .innerJoin(usersTable, eq(boardPostsTable.userId, usersTable.id))
+      .innerJoin(
+        borrowerAlias,
+        eq(boardPostsTable.borrowerUserId, borrowerAlias.id),
+      )
+      .orderBy(asc(boardPostsTable.lentAt), asc(boardPostsTable.id))
       .execute()
   }
 

@@ -9,7 +9,11 @@ import {
   vi,
 } from 'vitest'
 import { count, eq, sql } from 'drizzle-orm'
-import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  BalanceTransactionKind,
+  OrderLineKind,
+  OrderStatus,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import archiveParty from './archiveParty'
 import PartyArchiveError from './PartyArchiveError'
@@ -17,12 +21,15 @@ import SettingsRepository from '~/src/db/repository/Settings'
 import PartiesRepository from '~/src/db/repository/Parties'
 import playingTable from '~/src/db/schema/independent/playing'
 import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
+import ordersTable from '~/src/db/schema/orders/orders'
 import partiesTable from '~/src/db/schema/independent/parties'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
+import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
+import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -47,7 +54,8 @@ describe('archiveParty', () => {
     table:
       | typeof playingTable
       | typeof partiesTable
-      | typeof balanceTransactionsTable,
+      | typeof balanceTransactionsTable
+      | typeof ordersTable,
   ) => {
     const [{ total }] = await isolated.db
       .select({ total: count() })
@@ -78,7 +86,13 @@ describe('archiveParty', () => {
 
   // The party that is running: its settings and a game someone plays
   beforeEach(async () => {
-    for (const table of ['parties', 'playing', 'balanceTransactions']) {
+    for (const table of [
+      'parties',
+      'playing',
+      'balanceTransactions',
+      'orderItems',
+      'orders',
+    ]) {
       await isolated.db.execute(sql.raw(`DELETE FROM \`${table}\``))
     }
     await settings.deleteAll()
@@ -212,6 +226,53 @@ describe('archiveParty', () => {
     const party = await new PartiesRepository(isolated.db).findById(id)
     expect(party!.recap.money!.balance.outstanding).toBe(500)
     expect(await countRows(balanceTransactionsTable)).toBe(0)
+  })
+
+  // A done order nobody paid is open money too, even when no balance is outstanding.
+  it('refuses an unpaid order without acceptOpenMoney', async () => {
+    const catalog = new OrderCatalogTestRepository(isolated.db)
+    const { id: orderId } = await new OrdersTestRepository(isolated.db).place(
+      userId,
+      {
+        paymentMethodId: await catalog.seedPaymentMethod(),
+        note: '',
+        lines: [
+          {
+            kind: OrderLineKind.ITEM,
+            id: await catalog.seedItem(),
+            quantity: 2,
+          },
+        ],
+      },
+      new Date(),
+    )
+    await isolated.db
+      .update(ordersTable)
+      .set({ status: OrderStatus.DONE, isPaid: false })
+      .where(eq(ordersTable.id, orderId))
+      .execute()
+
+    await expectRefusal(
+      archiveParty(isolated.db, NEXT_PARTY),
+      ErrorCodes.partyOpenMoney,
+    )
+    expect(await countRows(partiesTable)).toBe(0)
+    expect(await countRows(ordersTable)).toBe(1)
+
+    const id = await archiveParty(isolated.db, {
+      ...NEXT_PARTY,
+      acceptOpenMoney: true,
+    })
+
+    const party = await new PartiesRepository(isolated.db).findById(id)
+    expect(party!.recap.money!.balance.outstanding).toBe(0)
+    expect(
+      party!.recap.money!.revenue.reduce(
+        (sum, row) => sum + row.unpaidTotal,
+        0,
+      ),
+    ).toBe(500)
+    expect(await countRows(ordersTable)).toBe(0)
   })
 
   it('rolls back everything on failure', async () => {

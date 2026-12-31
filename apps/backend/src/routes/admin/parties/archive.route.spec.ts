@@ -62,17 +62,24 @@ describe('POST /admin/parties/archive', () => {
     expect(archiveParty).toHaveBeenCalledWith(expect.anything(), NEXT_PARTY)
   })
 
-  it.each([
-    ['rejects start after end', '2027-03-20'],
-    ['rejects a party that starts the day it ends', '2027-03-14'],
-  ])('%s', async (_, start) => {
+  it('rejects start after end', async () => {
     vi.mocked(archiveParty).mockClear()
 
-    const response = await archive({ ...NEXT_PARTY, start })
+    const response = await archive({ ...NEXT_PARTY, start: '2027-03-20' })
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe(ErrorCodes.paramsInvalid)
     expect(archiveParty).not.toHaveBeenCalled()
+  })
+
+  it('accepts a party of one day, which starts the day it ends', async () => {
+    vi.mocked(archiveParty).mockResolvedValue(5)
+    const oneDay = { ...NEXT_PARTY, start: '2027-03-14' }
+
+    const response = await archive(oneDay)
+
+    expect(response.statusCode).toBe(200)
+    expect(archiveParty).toHaveBeenCalledWith(expect.anything(), oneDay)
   })
 
   it.each([ErrorCodes.partyJustArchived, ErrorCodes.partyOpenMoney])(

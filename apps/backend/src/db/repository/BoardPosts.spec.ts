@@ -94,6 +94,36 @@ describe('BoardPostsRepository', () => {
     })
   })
 
+  it('should list only the lent posts, the oldest loan first, with both names', async () => {
+    const later = await seed({
+      kind: BoardPostKind.LEND,
+      borrowerUserId: otherId,
+      lentAt: hoursAgo(1),
+    })
+    const earlier = await seed({
+      kind: BoardPostKind.LEND,
+      borrowerUserId: otherId,
+      lentAt: hoursAgo(30),
+      resolvedAt: hoursAgo(30),
+    })
+    const available = await seed({ kind: BoardPostKind.LEND })
+    const found = await seed({ resolvedAt: hoursAgo(2) })
+
+    const rows = (await repository.findLent()).filter((row) =>
+      created.includes(row.id),
+    )
+
+    expect(rows.map((row) => row.id)).toEqual([earlier.id, later.id])
+    expect(rows.map((row) => row.id)).not.toContain(available.id)
+    expect(rows.map((row) => row.id)).not.toContain(found.id)
+    expect(rows[0]).toMatchObject({
+      ownerNickname: 'Owner',
+      borrowerNickname: null,
+      lentAt: hoursAgo(30),
+    })
+    expect(rows[0].borrowerUsername).toEqual(expect.any(String))
+  })
+
   it('should create a post for the user', async () => {
     const id = await repository.create(ownerId, {
       kind: BoardPostKind.FOUND,

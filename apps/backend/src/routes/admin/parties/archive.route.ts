@@ -15,8 +15,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: archivePartyBodySchema,
     response: {
       200: archivePartyPayloadSchema,
-      // The route answers 400 for an end before the start, a party archived within the last minute and open money
-      // without the consent.
+      // The route answers 400 for an end before the start (a party of one day starts and ends on the same day), a party
+      // archived within the last minute and open money without the consent.
       400: { $ref: 'HttpError' },
     },
   }
@@ -52,7 +52,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       // Both are yyyy-MM-dd (the schema's date format), whose fixed-width digits from year to day compare as text the
       // way they compare as days, so no date parsing is needed.
-      if (request.body.start >= request.body.end) {
+      if (request.body.start > request.body.end) {
         throw fastify.customErrors.paramsInvalid({ origin: 'partiesArchive' })
       }
 

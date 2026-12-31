@@ -310,6 +310,16 @@ describe('routes', () => {
       expect(response.statusCode).toBe(403)
     })
 
+    it('the open loans need the permission to archive (403 for group 2)', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/admin/parties/open-loans',
+        cookies: await attendeeCookie(),
+      })
+
+      expect(response.statusCode).toBe(403)
+    })
+
     it('serves the recap of the running party without login', async () => {
       const response = await app.inject({
         method: 'GET',
