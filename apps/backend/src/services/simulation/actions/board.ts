@@ -41,6 +41,10 @@ const POSTS: { kind: BoardPostKind; title: string; body: string }[] = [
   },
 ]
 
+// Nothing stores that a lend post was given back, so the action remembers the ones it returned, like createdIds in
+// poll.ts. A returned lend post is done and a later tick resolves it, which keeps lend posts from cycling forever.
+const returnedIds = new Set<number>()
+
 export type BoardMove = 'post' | 'borrow' | 'return' | 'resolve'
 
 // The fuller the board, the likelier a post is dealt with instead of a new one opened, so the open posts settle around
@@ -48,7 +52,8 @@ export type BoardMove = 'post' | 'borrow' | 'return' | 'resolve'
 export const boardMove = (
   openCount: number,
   roll: number,
-  post: { kind: BoardPostKind; borrower: unknown } | undefined,
+  post:
+    { kind: BoardPostKind; borrower: unknown; returned: boolean } | undefined,
 ): BoardMove => {
   if (openCount === 0 || post === undefined) {
     return 'post'
@@ -57,7 +62,10 @@ export const boardMove = (
     return 'post'
   }
   if (post.kind === BoardPostKind.LEND) {
-    return post.borrower ? 'return' : 'borrow'
+    if (post.borrower) {
+      return 'return'
+    }
+    return post.returned ? 'resolve' : 'borrow'
   }
   return 'resolve'
 }
@@ -88,7 +96,11 @@ const board: SimulationAction = {
     )
 
     const post = pick(context.random, open)
-    const move = boardMove(open.length, context.random(), post)
+    const move = boardMove(
+      open.length,
+      context.random(),
+      post && { ...post, returned: returnedIds.has(post.id) },
+    )
 
     if (move === 'post') {
       const template = pick(context.random, POSTS)
@@ -131,14 +143,18 @@ const board: SimulationAction = {
     }
 
     if (move === 'return') {
-      return await send(context, owner, {
+      const returned = await send(context, owner, {
         method: 'PUT',
         url: `${postUrl}/lend`,
         body: { borrowerUserId: null },
       })
+      if (returned === 'done') {
+        returnedIds.add(post.id)
+      }
+      return returned
     }
 
-    return await send(context, owner, {
+    const resolved = await send(context, owner, {
       method: 'PUT',
       url: postUrl,
       body: {
@@ -148,6 +164,10 @@ const board: SimulationAction = {
         resolved: true,
       },
     })
+    if (resolved === 'done') {
+      returnedIds.delete(post.id)
+    }
+    return resolved
   },
 }
 

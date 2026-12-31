@@ -170,6 +170,14 @@ describe('simulation actions', () => {
     expect(real?.borrowerId).toBeNull()
     const simulated = posts.filter((entry) => entry.id !== realId)
     expect(simulated.some((entry) => entry.resolvedAt !== null)).toBe(true)
+    // a lend post was lent out or went through the whole cycle to resolved
+    expect(
+      simulated.some(
+        (entry) =>
+          entry.kind === BoardPostKind.LEND &&
+          (entry.borrowerId !== null || entry.resolvedAt !== null),
+      ),
+    ).toBe(true)
   }, 120_000)
 
   it('an action skips when its user was deleted meanwhile', async () => {

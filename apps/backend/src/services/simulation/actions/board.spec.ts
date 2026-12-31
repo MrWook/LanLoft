@@ -3,12 +3,13 @@ import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.sc
 import { boardMove } from './board'
 
 describe('boardMove', () => {
-  const lendFree = { kind: BoardPostKind.LEND, borrower: null }
+  const lendFree = { kind: BoardPostKind.LEND, borrower: null, returned: false }
   const lendOut = {
     kind: BoardPostKind.LEND,
     borrower: { id: 1, displayName: 'x' },
+    returned: false,
   }
-  const lost = { kind: BoardPostKind.LOST, borrower: null }
+  const lost = { kind: BoardPostKind.LOST, borrower: null, returned: false }
 
   it('posts when nothing is open', () => {
     expect(boardMove(0, 0, undefined)).toBe('post')
@@ -26,5 +27,9 @@ describe('boardMove', () => {
   it('borrows a free lend post, returns a lent one', () => {
     expect(boardMove(8, 0, lendFree)).toBe('borrow')
     expect(boardMove(8, 0, lendOut)).toBe('return')
+  })
+
+  it('resolves a lend post that was returned', () => {
+    expect(boardMove(8, 0, { ...lendFree, returned: true })).toBe('resolve')
   })
 })
