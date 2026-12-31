@@ -8,19 +8,41 @@ import type {
 class LiveUpdatesService {
   private clients = new Set<WebSocket>()
 
+  // A socket whose peer vanished without a close (a laptop shut, a cable pulled) stays open until TCP notices, which
+  // can take hours, and keeps its place in the set. So every heartbeat pings each client, and one that didn't answer
+  // the ping before is terminated; the browsers answer a ping on their own. There is no cap per IP, as the attendees
+  // of a party often reach the app from the one IP of the venue.
+  // The clients that answered the last ping
+  private alive = new WeakSet<WebSocket>()
+
+  private heartbeat: NodeJS.Timeout | null = null
+
   private pendingTopics = new Set<LiveUpdateTopic>()
 
   private timeout: NodeJS.Timeout | null = null
 
   // The topics published within the delay go out as one message, so a burst of changes (e.g. a whole row of
   // machines starting the same game) makes every client refetch once instead of once per change
-  constructor(private delay = 1000) {}
+  constructor(
+    private delay = 1000,
+    private heartbeatInterval = 30_000,
+  ) {}
 
   public addClient(client: WebSocket) {
     this.clients.add(client)
+    this.alive.add(client)
+    client.on('pong', () => {
+      this.alive.add(client)
+    })
     client.on('close', () => {
       this.clients.delete(client)
+      if (this.clients.size === 0) {
+        this.stopHeartbeat()
+      }
     })
+    this.heartbeat ??= setInterval(() => {
+      this.beat()
+    }, this.heartbeatInterval).unref()
   }
 
   public publish(topics: LiveUpdateTopic[]) {
@@ -41,6 +63,26 @@ class LiveUpdatesService {
       this.timeout = null
     }
     this.pendingTopics.clear()
+    this.stopHeartbeat()
+  }
+
+  private beat() {
+    this.clients.forEach((client) => {
+      if (!this.alive.has(client)) {
+        // terminate emits close, which removes the client
+        client.terminate()
+        return
+      }
+      this.alive.delete(client)
+      client.ping()
+    })
+  }
+
+  private stopHeartbeat() {
+    if (this.heartbeat) {
+      clearInterval(this.heartbeat)
+      this.heartbeat = null
+    }
   }
 
   private send() {

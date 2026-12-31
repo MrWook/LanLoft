@@ -12,6 +12,11 @@ const createClient = () => {
     OPEN: 1,
     readyState: 1,
     send: vi.fn(),
+    ping: vi.fn(),
+    // ws emits close once the socket is terminated
+    terminate: vi.fn(function (this: EventEmitter) {
+      this.emit('close')
+    }),
   })
   return client
 }
@@ -118,6 +123,42 @@ describe('LiveUpdatesService', () => {
     vi.advanceTimersByTime(delay)
 
     expect(client.send).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('should ping every client and terminate one that did not answer the last ping', () => {
+    const heartbeat = 30_000
+    const service = new LiveUpdatesService(delay, heartbeat)
+    const answering = addClient(service)
+    const silent = addClient(service)
+    answering.ping.mockImplementation(() => answering.emit('pong'))
+
+    vi.advanceTimersByTime(heartbeat)
+    expect(answering.ping).toHaveBeenCalledTimes(1)
+    expect(silent.ping).toHaveBeenCalledTimes(1)
+    expect(silent.terminate).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(heartbeat)
+    expect(silent.terminate).toHaveBeenCalledTimes(1)
+    expect(answering.terminate).not.toHaveBeenCalled()
+    expect(answering.ping).toHaveBeenCalledTimes(2)
+
+    // the terminated client gets no more topics
+    service.publish([LiveUpdateTopic.TIMETABLE])
+    vi.advanceTimersByTime(delay)
+    expect(answering.send).toHaveBeenCalledTimes(1)
+    expect(silent.send).not.toHaveBeenCalled()
+  })
+
+  it('should stop the heartbeat once the last client is gone', () => {
+    const heartbeat = 30_000
+    const service = new LiveUpdatesService(delay, heartbeat)
+    const client = addClient(service)
+
+    client.emit('close')
+    vi.advanceTimersByTime(heartbeat)
+
+    expect(client.ping).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
   })
 })
