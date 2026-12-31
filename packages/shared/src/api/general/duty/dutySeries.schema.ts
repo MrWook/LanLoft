@@ -15,8 +15,8 @@ export const createDutySeriesBodySchema = Type.Object({
 })
 
 export const createDutySeriesPayloadSchema = Type.Object({
-  id: Type.Number(),
-  created: Type.Number(),
+  seriesId: Type.Number(),
+  count: Type.Number(),
 })
 
 // Errors carry no data, so a delete that needs a confirmation answers with the held shifts

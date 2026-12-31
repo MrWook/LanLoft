@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildSeriesShifts, type DutySeriesInput } from './dutySeries'
+import {
+  buildSeriesShifts,
+  DUTY_SERIES_MAX_SHIFTS,
+  type DutySeriesInput,
+} from './dutySeries'
 
 const zone = 'Europe/Berlin'
 const series = (
@@ -90,5 +94,17 @@ describe('buildSeriesShifts', () => {
         zone,
       ),
     ).toEqual([])
+  })
+
+  it('stops one past the maximum for a far-future last start', () => {
+    const shifts = buildSeriesShifts(
+      series({
+        firstStart: at('2026-06-05T16:00:00Z'),
+        lastStart: at('2126-06-05T16:00:00Z'),
+        intervalMinutes: 15,
+      }),
+      zone,
+    )
+    expect(shifts).toHaveLength(DUTY_SERIES_MAX_SHIFTS + 1)
   })
 })

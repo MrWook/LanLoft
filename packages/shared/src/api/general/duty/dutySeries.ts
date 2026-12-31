@@ -21,14 +21,16 @@ export interface DutySeriesShift {
 // The starts step in the wall-clock time of the zone, so a series that crosses
 // a change of the clocks keeps its times. Each start is counted from the first
 // one, so no rounding or shift of an earlier step carries over. The check of the
-// maximum belongs to the route.
+// maximum belongs to the route. The list stops one past the maximum, so the route
+// can still tell that a series is too long without the builder allocating an
+// unbounded list for a far-future last start.
 export const buildSeriesShifts = (
   series: Readonly<DutySeriesInput>,
   timeZone: string,
 ): DutySeriesShift[] => {
   const shifts: DutySeriesShift[] = []
   const lastStart = series.lastStart.getTime()
-  for (let step = 0; ; step++) {
+  for (let step = 0; step <= DUTY_SERIES_MAX_SHIFTS; step++) {
     const zoned = new TZDate(series.firstStart, timeZone)
     zoned.setMinutes(zoned.getMinutes() + step * series.intervalMinutes)
     const start = new Date(zoned.getTime())
@@ -40,4 +42,5 @@ export const buildSeriesShifts = (
       end: new Date(start.getTime() + series.durationMinutes * 60_000),
     })
   }
+  return shifts
 }
