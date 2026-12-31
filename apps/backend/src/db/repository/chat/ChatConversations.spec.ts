@@ -429,6 +429,40 @@ describe('ChatConversationsRepository', () => {
     })
   })
 
+  describe('findMembershipsOfUser', () => {
+    it('should list the groups and direct messages of the user with their members, an unopened one too, but no room', async () => {
+      const [user, opener, other] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const unopened = await seedDirect(opener, user)
+      const group = await seedConversation()
+      await repository.seedMember(group.id, user)
+      await repository.seedMember(group.id, other)
+      const room = await seedConversation({ kind: ChatConversationKind.ROOM })
+      await repository.seedMember(room.id, user)
+      const foreignGroup = await seedConversation()
+      await repository.seedMember(foreignGroup.id, other)
+
+      const memberships = await repository.findMembershipsOfUser(user)
+
+      expect(
+        memberships
+          .map(({ conversationId, memberIds }) => ({
+            conversationId,
+            memberIds: [...memberIds].sort(),
+          }))
+          .sort((a, b) => a.conversationId - b.conversationId),
+      ).toEqual(
+        [
+          { conversationId: unopened.id, memberIds: [opener, user].sort() },
+          { conversationId: group.id, memberIds: [user, other].sort() },
+        ].sort((a, b) => a.conversationId - b.conversationId),
+      )
+    })
+  })
+
   describe('findOrCreateDirect', () => {
     it('should store the key with the smaller id first, whatever the order', async () => {
       const [first, second] = [await seedUser(), await seedUser()]

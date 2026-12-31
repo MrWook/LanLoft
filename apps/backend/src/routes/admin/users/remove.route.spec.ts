@@ -7,9 +7,7 @@ import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import LiveUpdatesService from '../../../services/LiveUpdates'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
-import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import type { Executor } from '../../../db/repository/chat/ChatConversations'
-import chatConversation from '../../../../tests/chat/chatConversation'
 import removeUserRoute from './remove.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -77,7 +75,7 @@ describe('DELETE /admin/users/remove/:id', () => {
     ).mockImplementation(async (groupId) => groupPermissions[groupId])
     vi.spyOn(
       ChatConversationsRepository.prototype,
-      'findForUser',
+      'findMembershipsOfUser',
     ).mockResolvedValue([])
     vi.spyOn(
       ChatConversationsRepository.prototype,
@@ -114,10 +112,10 @@ describe('DELETE /admin/users/remove/:id', () => {
     // 7 is a direct message, 9 a group the user only belongs to
     vi.spyOn(
       ChatConversationsRepository.prototype,
-      'findForUser',
+      'findMembershipsOfUser',
     ).mockResolvedValue([
-      chatConversation(7, ChatConversationKind.DIRECT, [3, 6]),
-      chatConversation(9, ChatConversationKind.GROUP, [4, 3, 6]),
+      { conversationId: 7, memberIds: [3, 6] },
+      { conversationId: 9, memberIds: [4, 3, 6] },
     ])
     const removeOfUser = vi
       .spyOn(ChatConversationsRepository.prototype, 'removeOfUser')
@@ -157,10 +155,8 @@ describe('DELETE /admin/users/remove/:id', () => {
     mockRemove(2, 'hasBalance')
     vi.spyOn(
       ChatConversationsRepository.prototype,
-      'findForUser',
-    ).mockResolvedValue([
-      chatConversation(7, ChatConversationKind.DIRECT, [3, 6]),
-    ])
+      'findMembershipsOfUser',
+    ).mockResolvedValue([{ conversationId: 7, memberIds: [3, 6] }])
     const removeOfUser = vi.spyOn(
       ChatConversationsRepository.prototype,
       'removeOfUser',

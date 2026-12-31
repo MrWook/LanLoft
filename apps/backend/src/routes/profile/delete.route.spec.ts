@@ -11,9 +11,7 @@ import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import registerJwt from '../../../tests/setup/registerJwt'
 import LiveUpdatesService from '../../services/LiveUpdates'
 import ChatConversationsRepository from '../../db/repository/chat/ChatConversations'
-import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import type { Executor } from '../../db/repository/chat/ChatConversations'
-import chatConversation from '../../../tests/chat/chatConversation'
 import deleteRoute from './delete.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -88,7 +86,7 @@ describe('DELETE /profile', () => {
   beforeEach(() => {
     vi.spyOn(
       ChatConversationsRepository.prototype,
-      'findForUser',
+      'findMembershipsOfUser',
     ).mockResolvedValue([])
     vi.spyOn(
       ChatConversationsRepository.prototype,
@@ -140,15 +138,14 @@ describe('DELETE /profile', () => {
         return 'removed'
       },
     )
-    // 7 is a direct message, 8 a group the user owns, 9 a group they only belong to, 10 a room
+    // 7 is a direct message, 8 a group the user owns, 9 a group they only belong to
     vi.spyOn(
       ChatConversationsRepository.prototype,
-      'findForUser',
+      'findMembershipsOfUser',
     ).mockResolvedValue([
-      chatConversation(10, ChatConversationKind.ROOM, []),
-      chatConversation(7, ChatConversationKind.DIRECT, [5, 6]),
-      chatConversation(8, ChatConversationKind.GROUP, [5, 6, 7]),
-      chatConversation(9, ChatConversationKind.GROUP, [4, 5, 6]),
+      { conversationId: 7, memberIds: [5, 6] },
+      { conversationId: 8, memberIds: [5, 6, 7] },
+      { conversationId: 9, memberIds: [4, 5, 6] },
     ])
     const removeOfUser = vi
       .spyOn(ChatConversationsRepository.prototype, 'removeOfUser')
@@ -186,10 +183,8 @@ describe('DELETE /profile', () => {
     )
     vi.spyOn(
       ChatConversationsRepository.prototype,
-      'findForUser',
-    ).mockResolvedValue([
-      chatConversation(7, ChatConversationKind.DIRECT, [5, 6]),
-    ])
+      'findMembershipsOfUser',
+    ).mockResolvedValue([{ conversationId: 7, memberIds: [5, 6] }])
     const removeOfUser = vi.spyOn(
       ChatConversationsRepository.prototype,
       'removeOfUser',

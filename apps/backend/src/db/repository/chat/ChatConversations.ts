@@ -286,6 +286,48 @@ class ChatConversationsRepository {
     return rows.map((row) => row.userId)
   }
 
+  // The groups and direct messages a user belongs to, each with all of its members. Unlike findForUser it reads every
+  // membership, so it also holds an empty direct message the user never opened, which the removal of the user still
+  // has to announce to whoever opened it.
+  async findMembershipsOfUser(
+    userId: number,
+  ): Promise<{ conversationId: number; memberIds: number[] }[]> {
+    const ownRows = await this.db
+      .select({ conversationId: chatMembersTable.conversationId })
+      .from(chatMembersTable)
+      .innerJoin(
+        chatConversationsTable,
+        eq(chatConversationsTable.id, chatMembersTable.conversationId),
+      )
+      .where(
+        and(
+          eq(chatMembersTable.userId, userId),
+          ne(chatConversationsTable.kind, ChatConversationKind.ROOM),
+        ),
+      )
+      .execute()
+    const conversationIds = ownRows.map((row) => row.conversationId)
+    if (!conversationIds.length) {
+      return []
+    }
+
+    const rows = await this.db
+      .select({
+        conversationId: chatMembersTable.conversationId,
+        userId: chatMembersTable.userId,
+      })
+      .from(chatMembersTable)
+      .where(inArray(chatMembersTable.conversationId, conversationIds))
+      .orderBy(asc(chatMembersTable.joinedAt), asc(chatMembersTable.userId))
+      .execute()
+    return conversationIds.map((conversationId) => ({
+      conversationId,
+      memberIds: rows
+        .filter((row) => row.conversationId === conversationId)
+        .map((row) => row.userId),
+    }))
+  }
+
   async findOrCreateDirect(
     userId: number,
     partnerId: number,
