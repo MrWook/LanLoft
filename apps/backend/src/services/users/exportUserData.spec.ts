@@ -21,6 +21,8 @@ import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunType
 import ordersTable from '~/src/db/schema/orders/orders'
 import orderItemsTable from '~/src/db/schema/orders/orderItems'
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import TournamentRemindersRepository from '~/src/db/repository/TournamentReminders'
 import exportUserData from './exportUserData'
 
 describe('exportUserData', () => {
@@ -179,6 +181,47 @@ describe('exportUserData', () => {
     expect(JSON.stringify(result)).not.toContain('second')
   })
 
+  it('should export the tournament reminders the user set, without the ones written for a team member', async () => {
+    const { db } = drizzleSetup
+    const tournaments = new TournamentTestRepository(db)
+    const reminders = new TournamentRemindersRepository(db)
+    const user = await users.seedEntry({ permissionGroupId })
+    const other = await users.seedEntry({ permissionGroupId })
+    const start = new Date('2026-11-21T18:00:00.000Z')
+    const set = await tournaments.seedEntry({
+      name: 'export-spec set cup',
+      startsAt: start,
+    })
+    const sent = await tournaments.seedEntry({
+      name: 'export-spec sent cup',
+      startsAt: start,
+    })
+    const implicit = await tournaments.seedEntry({
+      name: 'export-spec implicit cup',
+      startsAt: start,
+    })
+    await reminders.set(set.id, user.id)
+    await reminders.set(sent.id, user.id)
+    await reminders.markSent(sent.id, start, [user.id])
+    await reminders.markSent(implicit.id, start, [user.id])
+    await reminders.set(set.id, other.id)
+
+    const result = await exportUserData(db, user.id)
+
+    expect(result!.tournamentReminders).toEqual([
+      { tournamentId: set.id, name: 'export-spec set cup', sentForStart: null },
+      {
+        tournamentId: sent.id,
+        name: 'export-spec sent cup',
+        sentForStart: '2026-11-21T18:00:00.000Z',
+      },
+    ])
+
+    for (const tournament of [set, sent, implicit]) {
+      await tournaments.deleteEntry(tournament.id)
+    }
+  })
+
   it('should leave out the password hash and the time it changed', async () => {
     const user = await users.seedEntry({
       permissionGroupId,
@@ -231,6 +274,7 @@ describe('exportUserData', () => {
       gameSearches: [],
       seat: null,
       timetableReminders: [],
+      tournamentReminders: [],
       dutyShifts: [],
       hostedFoodRuns: [],
       balanceCard: null,

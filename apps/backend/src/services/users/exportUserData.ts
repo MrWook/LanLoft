@@ -26,6 +26,7 @@ import seatingElementsTable from '../../db/schema/seating/seatingElements'
 import seatingPlansTable from '../../db/schema/seating/seatingPlans'
 import timetableRemindersTable from '../../db/schema/timetableReminders'
 import timetableTable from '../../db/schema/independent/timetable'
+import tournamentRemindersTable from '../../db/schema/tournamentReminders'
 import auditLogTable from '../../db/schema/auditLog'
 import dutyShiftsTable from '../../db/schema/dutyShifts'
 import balanceCardsTable from '../../db/schema/orders/balanceCards'
@@ -248,6 +249,28 @@ const exportUserData = async (
     .orderBy(asc(timetableTable.start))
     .execute()
 
+  // Only the reminders the user set: an implicit row was written for a team member who set none, to remember the start
+  // the reminder went out for.
+  const tournamentReminders = await db
+    .select({
+      tournamentId: tournamentsTable.id,
+      name: tournamentsTable.name,
+      sentForStart: tournamentRemindersTable.sentForStart,
+    })
+    .from(tournamentRemindersTable)
+    .innerJoin(
+      tournamentsTable,
+      eq(tournamentsTable.id, tournamentRemindersTable.tournamentId),
+    )
+    .where(
+      and(
+        eq(tournamentRemindersTable.userId, userId),
+        eq(tournamentRemindersTable.isImplicit, false),
+      ),
+    )
+    .orderBy(asc(tournamentsTable.startsAt), asc(tournamentsTable.id))
+    .execute()
+
   const auditEntries = await db
     .select()
     .from(auditLogTable)
@@ -397,6 +420,10 @@ const exportUserData = async (
     timetableReminders: timetableReminders.map((reminder) => ({
       ...reminder,
       startsAt: toIso(reminder.startsAt),
+    })),
+    tournamentReminders: tournamentReminders.map((reminder) => ({
+      ...reminder,
+      sentForStart: toNullableIso(reminder.sentForStart),
     })),
     dutyShifts: dutyShifts.map((shift) => ({
       ...shift,

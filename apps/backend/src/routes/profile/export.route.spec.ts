@@ -38,6 +38,7 @@ const payload = {
   gameSearches: [],
   seat: null,
   timetableReminders: [],
+  tournamentReminders: [],
   dutyShifts: [],
   hostedFoodRuns: [],
   balanceCard: null,

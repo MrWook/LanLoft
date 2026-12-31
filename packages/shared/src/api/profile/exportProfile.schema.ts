@@ -130,6 +130,13 @@ const exportTimetableReminderSchema = Type.Object({
   startsAt: dateString,
 })
 
+// The tournaments the user set a reminder for, with the start it was sent for (null while it waits)
+const exportTournamentReminderSchema = Type.Object({
+  tournamentId: Type.Integer(),
+  name: Type.String(),
+  sentForStart: nullableDateString,
+})
+
 const exportDutyShiftSchema = Type.Object({
   id: Type.Integer(),
   title: Type.String(),
@@ -183,6 +190,7 @@ export const exportProfilePayloadSchema = Type.Object({
   gameSearches: Type.Array(exportGameSearchSchema),
   seat: Type.Union([exportSeatSchema, Type.Null()]),
   timetableReminders: Type.Array(exportTimetableReminderSchema),
+  tournamentReminders: Type.Array(exportTournamentReminderSchema),
   dutyShifts: Type.Array(exportDutyShiftSchema),
   hostedFoodRuns: Type.Array(exportHostedFoodRunSchema),
   balanceCard: Type.Union([exportBalanceCardSchema, Type.Null()]),
