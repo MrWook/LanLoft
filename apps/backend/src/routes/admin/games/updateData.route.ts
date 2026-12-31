@@ -1,6 +1,8 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { updateGamesDataResponseSchema } from '@repo/shared/src/api/admin/games/updateGamesData.schema'
 import type { GamesTableNew } from '@repo/shared/src/db/schema/independent/games'
+import { rmSync, writeFileSync } from 'node:fs'
+import sqlite3 from 'sqlite3'
 import GamesRepository from '../../../db/repository/Games'
 
 // Types for external data sources
@@ -41,6 +43,25 @@ const parseGamedigGames = (code: string) => {
   return JSON.parse(objectCode) as GamedigGames
 }
 
+const fetchEtiGames = async () => {
+  return new Promise(async (resolve) => {
+    const sqlliteFilePath = './game.db'
+    const etiResponse = await fetch(
+      'https://github.com/eti-lan/LANPage/raw/refs/heads/master/db/game.db',
+    )
+    const etiBuffer = await etiResponse.arrayBuffer()
+    writeFileSync(sqlliteFilePath, Buffer.from(etiBuffer))
+    const db = new sqlite3.Database(sqlliteFilePath)
+
+    db.all(
+      'SELECT game_id as gameId, game_title as gameName FROM games',
+      (error, rows) => {
+        rmSync(sqlliteFilePath)
+        resolve(rows as { gameId: string; gameName: string }[])
+      },
+    )
+  })
+}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Update games data from external sources',
@@ -71,25 +92,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const gamedigText = await gamedigResponse.text()
 
         const gamedigGames = parseGamedigGames(gamedigText)
-        // TODO instead of parsing all files use the sqllite db and get the games with the names from there
-        // TODO https://github.com/eti-lan/LANPage/blob/master/db/game.db
-        // Fetch ETI data (list of image files)
-        const etiResponse = await fetch(
-          'https://api.github.com/repos/eti-lan/LANPage/contents/assets/games',
-        )
-        const etiFiles = await etiResponse.json()
-
-        if (!Array.isArray(etiFiles)) {
+        const etiGames = await fetchEtiGames()
+        if (!Array.isArray(etiGames)) {
           throw new Error('Could not fetch ETI games data')
         }
-
-        const etiIds = etiFiles
-          .filter(
-            (file: any) =>
-              file.type === 'file' &&
-              file.name.match(/\.(png|jpg|jpeg|gif|svg)$/i),
-          )
-          .map((file: any) => file.name.replace(/\.[^.]+$/, '')) // Remove extension
 
         // Process Gamedig entries
         const gamesToInsert: GamesTableNew[] = []
@@ -99,21 +105,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
           // Check if this gamedigId already exists
           if (await gamesRepository.existsByGamedigId(gamedigId)) {
-            skipped++
+            skipped += 1
             continue
           }
 
           // Check if there's a matching ETI entry
-          const matchingEtiId = etiIds.find(
-            (etiId: string) =>
-              etiId.toLowerCase() === gameData.name.toLowerCase() ||
-              etiId.toLowerCase() === gamedigId.toLowerCase(),
+          const matchingEtigame = etiGames.find(
+            (etiGame) =>
+              etiGame.gameName.toLowerCase() === gameData.name.toLowerCase() ||
+              etiGame.gameId.toLowerCase() === gamedigId.toLowerCase(),
           )
 
-          if (matchingEtiId) {
+          if (matchingEtigame) {
             // Check if ETI ID already exists
-            if (await gamesRepository.existsByEtiId(matchingEtiId)) {
-              skipped++
+            if (await gamesRepository.existsByEtiId(matchingEtigame.gameId)) {
+              skipped += 1
               continue
             }
             mergedEntries = +1
@@ -122,30 +128,30 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           gamesToInsert.push({
             name: gameData.name,
             gamedigId,
-            etiId: matchingEtiId || null,
+            etiId: matchingEtigame.gameId || null,
           })
         }
 
         // Process remaining ETI entries (those not matched with Gamedig)
-        for (const etiId of etiIds) {
+        for (const etiGame of etiGames) {
           etiEntries = +1
 
           // Skip if already processed in Gamedig loop
           const alreadyProcessed = gamesToInsert.some(
-            (game) => game.etiId === etiId,
+            (game) => game.etiId === etiGame.gameId,
           )
           if (alreadyProcessed) continue
 
           // Check if this etiId already exists
-          if (await gamesRepository.existsByEtiId(etiId)) {
+          if (await gamesRepository.existsByEtiId(etiGame.gameId)) {
             skipped = +1
             continue
           }
 
           gamesToInsert.push({
-            name: etiId, // Use etiId as name for ETI-only entries
+            name: etiGame.gameName,
             gamedigId: null,
-            etiId,
+            etiId: etiGame.gameId,
           })
         }
 
