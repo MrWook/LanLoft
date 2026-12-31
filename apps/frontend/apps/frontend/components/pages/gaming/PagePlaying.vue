@@ -12,11 +12,13 @@
 
       <template v-if="playing && playing.length > 0">
         <VCol
-          v-for="game in playingiltered"
+          v-for="game in playingFiltered"
           :key="game.gamedigId"
           cols="12"
           sm="6"
           md="4"
+          lg="3"
+          xl="2"
         >
           <LayoutWidget :title="game?.gameName">
             <template #widget-header-action>
@@ -36,6 +38,7 @@
                     max-height="230"
                     height="230"
                   />
+                  <VDivider class="mt-3 mb-3" />
                   <div>
                     <div class="player-count">
                       <VIcon size="small" class="mr-1">
@@ -125,7 +128,7 @@ const { data: playing, refresh } = await useAsyncData(
 const poll = useTimeoutPoll(refresh, pollInterval)
 poll.resume()
 
-const playingiltered = computed(() => {
+const playingFiltered = computed(() => {
   if (playing.value && props.maxEntries) {
     return playing.value?.slice(0, props.maxEntries)
   }
