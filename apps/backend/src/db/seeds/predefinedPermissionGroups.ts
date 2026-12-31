@@ -57,8 +57,6 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'downloadsCreate',
     'downloadsEdit',
     'downloadsDelete',
-    'filesCreate',
-    'filesDelete',
     'gameInformationCreate',
     'gameInformationEdit',
     'gameInformationDelete',

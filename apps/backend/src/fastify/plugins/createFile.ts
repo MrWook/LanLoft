@@ -218,7 +218,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     }
     if (!claimed) {
       throw fastify.customErrors.fileAlreadyExists({
-        origin: 'files: filesCreate',
+        origin: 'createFile',
       })
     }
 

@@ -177,7 +177,7 @@ describe('SponsorsRepository', () => {
     await files.deleteEntry(newLogo.id)
   })
 
-  it('should refuse to delete the file of a logo in use, so the files page answers fileInUse', async () => {
+  it('should refuse to delete the file of a logo in use, so the delete of the file is refused', async () => {
     const logo = await files.seedEntry({ filePath: '/files/logo.png' })
     const sponsor = await repository.seedEntry({ logoId: logo.id })
 

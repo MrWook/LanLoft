@@ -24,7 +24,6 @@ export enum ErrorCodes {
   routeConfigNotFound = 'routeConfigNotFound',
   userNotFound = 'userNotFound',
   fileAlreadyExists = 'fileAlreadyExists',
-  fileInUse = 'fileInUse',
   gamesNotMergeable = 'gamesNotMergeable',
   markupAlreadyExists = 'markupAlreadyExists',
   markupChanged = 'markupChanged',
@@ -231,9 +230,6 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.fileAlreadyExists]: {
     message: 'The file already exists',
-  },
-  [ErrorCodes.fileInUse]: {
-    message: 'A download, catalog item or bundle uses the file',
   },
   [ErrorCodes.gamesNotMergeable]: {
     message:
