@@ -65,6 +65,15 @@ const save = async () => {
   })
 }
 
+const openTab = async (key: string) => {
+  await userEvent.click(
+    screen.getByRole('tab', { name: `pages.settings.tabs.${key}` }),
+  )
+}
+
+const tabNames = () =>
+  screen.queryAllByRole('tab').map((tab) => tab.textContent.trim())
+
 const sentBody = () => {
   return vi.mocked(useApiCall).mock.lastCall![1].body as {
     settings: Record<string, unknown>
@@ -528,12 +537,64 @@ describe('settings page', () => {
     expect(sentBody().menu).toEqual(menuIds)
   })
 
-  it('should save the menu entries selected in the tree', async () => {
+  it('should show the tabs the admin may open', async () => {
+    grantPermissions('settingsEdit')
+    await renderPage()
+
+    expect(tabNames()).toEqual([
+      'pages.settings.tabs.general',
+      'pages.settings.tabs.menu',
+      'pages.settings.tabs.database',
+    ])
+  })
+
+  it('should show every tab with all the permissions', async () => {
+    grantPermissions(
+      'settingsEdit',
+      'settingsVersion',
+      'partiesArchive',
+      'simulationStatus',
+    )
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await renderPage()
+
+    expect(tabNames()).toEqual([
+      'pages.settings.tabs.general',
+      'pages.settings.tabs.menu',
+      'pages.settings.tabs.database',
+      'pages.settings.tabs.maintenance',
+      'pages.settings.tabs.archive',
+      'pages.settings.tabs.simulation',
+    ])
+  })
+
+  it('should open the general settings without a tab in the address', async () => {
+    await renderPage()
+
+    expect(
+      screen.getByRole('tab', { name: 'pages.settings.tabs.general' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('pages.settings.name')).toBeVisible()
+    expect(
+      screen.queryByTestId('settings-export-database'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should open the tab of the address', async () => {
+    useRoute().query.tab = 'database'
+    await renderPage()
+
+    expect(screen.getByTestId('settings-export-database')).toBeVisible()
+    expect(screen.getByLabelText('pages.settings.name')).not.toBeVisible()
+  })
+
+  it('should save the menu from its own tab without the settings', async () => {
     await renderPage([
       { id: 1, key: 'home', isActive: true },
       { id: 2, key: 'faq', isActive: false },
     ])
 
+    await openTab('menu')
     await userEvent.click(
       within(screen.getByRole('treeitem', { name: 'menu.faq' })).getByRole(
         'checkbox',
@@ -542,11 +603,65 @@ describe('settings page', () => {
     )
     await save()
 
-    expect(sentBody().menu).toEqual([1, 2])
+    expect(useApiCall).toHaveBeenCalledExactlyOnceWith('/admin/settings', {
+      method: 'put',
+      body: { settings: {}, menu: [1, 2] },
+    })
+  })
+
+  it('should save the stored menu with the general settings', async () => {
+    await renderPage([
+      { id: 1, key: 'home', isActive: true },
+      { id: 2, key: 'faq', isActive: false },
+    ])
+
+    await openTab('menu')
+    await userEvent.click(
+      within(screen.getByRole('treeitem', { name: 'menu.faq' })).getByRole(
+        'checkbox',
+        { hidden: true },
+      ),
+    )
+    await openTab('general')
+    await save()
+
+    expect(sentBody().menu).toEqual([1])
+  })
+
+  it('should keep unsaved general edits when the menu is saved', async () => {
+    await renderPage()
+    // the menu's save succeeds and reloads the stored settings, which still hold the old name
+    vi.mocked(useApiCall)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce({
+        settings: {
+          lanPartyStart: '2026-10-16',
+          lanPartyEnd: '2026-10-18',
+          language: Language.EN,
+          name: 'LanLoft',
+          livestreamUrl: '',
+          timeZone: 'Europe/Berlin',
+        },
+        menu: [],
+      })
+
+    await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+    await userEvent.type(screen.getByLabelText('pages.settings.name'), 'Frag')
+    await openTab('menu')
+    await save()
+    await waitFor(() => {
+      expect(useApiCall).toHaveBeenLastCalledWith('/admin/settings', {
+        method: 'get',
+      })
+    })
+    await openTab('general')
+
+    expect(screen.getByLabelText('pages.settings.name')).toHaveValue('Frag')
   })
 
   it('should offer the database export in a section of its own, outside of the settings form', async () => {
     await renderPage()
+    await openTab('database')
 
     const section = screen.getByTestId('settings-export-database')
     expect(section).toHaveTextContent('pages.settings.exportDatabaseHeader')
@@ -564,6 +679,7 @@ describe('settings page', () => {
     await renderPage()
     // the dump is mocked after the render, so the settings loaded on mount don't receive it
     vi.mocked(useApiCall).mockResolvedValue(dump)
+    await openTab('database')
 
     await userEvent.click(
       screen.getByRole('button', { name: /pages.settings.exportDatabase/ }),
@@ -579,6 +695,7 @@ describe('settings page', () => {
   it('should not download anything when the export fails', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
     await renderPage()
+    await openTab('database')
 
     await userEvent.click(
       screen.getByRole('button', { name: /pages.settings.exportDatabase/ }),
@@ -780,6 +897,7 @@ describe('settings page', () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
     grantPermissions('partiesArchive')
     await renderPage()
+    await openTab('archive')
     const section = screen.getByTestId('settings-archive-party')
     expect(section).toHaveTextContent('pages.settings.archivePartyHeader')
 

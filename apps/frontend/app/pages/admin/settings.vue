@@ -4,6 +4,23 @@
       <LayoutWidgetPageHeader name="settings" />
     </VCol>
     <VCol cols="12">
+      <VTabs
+        :model-value="activeTab"
+        data-testid="settings-tabs"
+        @update:model-value="selectTab"
+      >
+        <VTab
+          v-for="tab in tabs"
+          :key="tab"
+          :value="tab"
+          :data-testid="`settings-tab-${tab}`"
+        >
+          {{ $t(`pages.settings.tabs.${tab}`) }}
+        </VTab>
+      </VTabs>
+    </VCol>
+    <!-- The two forms stay rendered, so an unsaved edit in one survives a look at the other. -->
+    <VCol v-show="activeTab === 'general'" cols="12">
       <LayoutWidgetForm
         :title="$t(`pages.settings.general`)"
         :btn-secondary-show="false"
@@ -199,12 +216,24 @@
               {{ $t('pages.settings.openScreenHint') }}
             </p>
           </VCol>
+        </VRow>
+      </LayoutWidgetForm>
+    </VCol>
+    <VCol v-show="activeTab === 'menu'" cols="12">
+      <LayoutWidgetForm
+        :title="$t('pages.settings.tabs.menu')"
+        :btn-secondary-show="false"
+        :enable-content-actions="true"
+        :is-loading="isLoading"
+        @primary="saveMenu"
+      >
+        <VRow>
           <TreeMenu v-model="selectedMenuEntries" />
         </VRow>
       </LayoutWidgetForm>
     </VCol>
     <!-- not a setting, so it is not part of the form and its save button -->
-    <VCol cols="12">
+    <VCol v-if="activeTab === 'database'" cols="12">
       <LayoutWidget
         :title="$t('pages.settings.exportDatabaseHeader')"
         :enable-content-actions="true"
@@ -226,11 +255,11 @@
       </LayoutWidget>
     </VCol>
     <!-- the version and the full backup, the restore is for super users only -->
-    <VCol v-if="canMaintain" cols="12">
+    <VCol v-if="activeTab === 'maintenance'" cols="12">
       <MaintenanceCard />
     </VCol>
     <!-- not a setting either: it empties the data of the party and starts the next one -->
-    <VCol v-if="canArchive" cols="12">
+    <VCol v-if="activeTab === 'archive'" cols="12">
       <LayoutWidget
         :title="$t('pages.settings.archivePartyHeader')"
         :enable-content-actions="true"
@@ -251,8 +280,8 @@
         </template>
       </LayoutWidget>
     </VCol>
-    <!-- it changes party data, so it sits next to the archive that removes it -->
-    <VCol v-if="canSimulate" cols="12">
+    <!-- it changes party data, so its tab sits next to the archive that removes it -->
+    <VCol v-if="activeTab === 'simulation'" cols="12">
       <SimulationCard />
     </VCol>
     <DialogArchiveParty v-if="canArchive" v-model="isArchiveDialogOpen" />
@@ -280,8 +309,9 @@ import DialogArchiveParty from '~/components/pages/admin/settings/DialogArchiveP
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
-import type { Config, MenuRoutes } from '~/composables/useSettings'
+import type { Config } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
+import useQueryTab from '~/composables/utils/useQueryTab'
 import { findClipboard } from '~/composables/utils/useCopy'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
@@ -289,7 +319,7 @@ import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.v
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
-import { menuIdsToSave } from '~/utils/menuSelection'
+import { activeMenuKeys, menuIdsToSave } from '~/utils/menuSelection'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import {
   AGENT_TOKEN_MIN_LENGTH,
@@ -320,6 +350,38 @@ const canMaintain = computed(
 const canSimulate = computed(() =>
   checkPermissionByRouteName('simulationStatus'),
 )
+
+// The tabs, each shown with the permission its card needs. The general settings, the menu and the export come with the
+// page.
+const tabNames = [
+  'general',
+  'menu',
+  'database',
+  'maintenance',
+  'archive',
+  'simulation',
+] as const
+type TabName = (typeof tabNames)[number]
+
+const isAllowed = (tab: TabName) => {
+  switch (tab) {
+    case 'general':
+    case 'menu':
+    case 'database':
+      return true
+    case 'maintenance':
+      return canMaintain.value
+    case 'archive':
+      return canArchive.value
+    case 'simulation':
+      return canSimulate.value
+    default: {
+      const unknownTab: never = tab
+      return unknownTab
+    }
+  }
+}
+const { tabs, activeTab, selectTab } = useQueryTab(tabNames, isAllowed)
 
 // every language in its own name, as language pickers usually show them
 const languages = Object.values(Language).map((language) => ({
@@ -452,13 +514,32 @@ const save = async () => {
         quietHoursEnd: form.value.quietHoursEnd,
         gameServerPollAgentToken: form.value.gameServerPollAgentToken.trim(),
       },
-      menu: menuIdsToSave(selectedMenuEntries.value, menu.value),
+      // The menu has its own tab and save, so this one keeps the stored menu rather than an unsaved selection there.
+      menu: menuIdsToSave(activeMenuKeys(menu.value), menu.value),
     },
   })
   // the stored settings, menu activations included, so the next save starts from them
   if (response) {
     await getSettings()
     form.value = copySettings()
+  }
+
+  isLoading.value = false
+}
+
+// The route takes every setting as optional, so the menu is saved without them. Only the stored state is reloaded:
+// copying the settings into the form again would drop an unsaved edit of the general tab.
+const saveMenu = async () => {
+  isLoading.value = true
+  const response = await useApiCall('/admin/settings', {
+    method: 'put',
+    body: {
+      settings: {},
+      menu: menuIdsToSave(selectedMenuEntries.value, menu.value),
+    },
+  })
+  if (response) {
+    await getSettings()
   }
 
   isLoading.value = false

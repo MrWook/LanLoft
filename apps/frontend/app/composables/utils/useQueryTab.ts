@@ -1,9 +1,13 @@
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch, type ComputedRef } from 'vue'
 
 export default function useQueryTab<TabName extends string>(
   tabNames: readonly TabName[],
   isAllowed: (tab: TabName) => boolean,
-) {
+): {
+  tabs: ComputedRef<TabName[]>
+  activeTab: ComputedRef<TabName | null>
+  selectTab: (value: unknown) => void
+} {
   const route = useRoute()
   const tabs = computed(() => tabNames.filter(isAllowed))
 

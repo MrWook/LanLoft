@@ -763,6 +763,14 @@
     "settings": {
       "header": "Settings",
       "general": "General",
+      "tabs": {
+        "general": "General",
+        "menu": "Menu",
+        "database": "Database",
+        "maintenance": "Maintenance",
+        "archive": "Close party",
+        "simulation": "Party simulation"
+      },
       "lanPartyStart": "LAN party start",
       "lanPartyEnd": "LAN party end",
       "language": "Language",
