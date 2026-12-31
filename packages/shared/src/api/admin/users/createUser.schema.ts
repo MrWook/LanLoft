@@ -1,7 +1,8 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { UserStatus } from '../../typeList.schema'
 
-export const PASSWORD_MIN_LENGTH = 8
+// this is only a lan party page so we don't need strict password rules
+export const PASSWORD_MIN_LENGTH = 2
 
 // bcrypt reads no more than 72 bytes of a password
 export const passwordTypebox = Type.String({
