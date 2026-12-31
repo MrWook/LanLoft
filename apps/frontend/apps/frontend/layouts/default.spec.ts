@@ -8,11 +8,15 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import reloadWhenServerIsBack from '~/utils/reloadWhenServerIsBack'
 import DefaultLayout from './default.vue'
 import setMenu from '~~/tests/utils/setMenu'
 
 vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
+vi.mock('~/utils/reloadWhenServerIsBack')
 
 const renderLayout = () => {
   return renderComponent(DefaultLayout, {
@@ -55,6 +59,15 @@ const resizeWindow = async (width: number) => {
 }
 
 describe('default layout', () => {
+  it('should wait for the server and reload when a restore restarts it', () => {
+    renderLayout()
+    expect(reloadWhenServerIsBack).not.toHaveBeenCalled()
+
+    publishLiveUpdate(LiveUpdateTopic.SERVER_RESTART)
+
+    expect(reloadWhenServerIsBack).toHaveBeenCalledOnce()
+  })
+
   afterEach(() => {
     setWindowWidth(jsdomWidth)
   })

@@ -30,6 +30,8 @@ import ButtonToTop from '~/components/common/buttons/ButtonToTop.vue'
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
+import reloadWhenServerIsBack from '~/utils/reloadWhenServerIsBack'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const isDrawerOpen = ref()
 const changeDrawerState = () => {
@@ -41,6 +43,18 @@ const { userMenu } = usePermissions()
 const { user, logout } = useUser()
 const showLogoutBtn = computed(() => {
   return user.value.isLoggedIn
+})
+
+// A restore of a backup makes the server exit and start again with other data, so every open page waits until it
+// answers and reloads. The page that started the restore does the same on its own.
+onMounted(() => {
+  const unsubscribe = useNuxtApp().$liveUpdates.subscribe(
+    LiveUpdateTopic.SERVER_RESTART,
+    () => {
+      void reloadWhenServerIsBack()
+    },
+  )
+  onBeforeUnmount(unsubscribe)
 })
 
 // The server renders with a viewport width of 0, Vuetify measures the real one

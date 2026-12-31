@@ -225,6 +225,10 @@
         </template>
       </LayoutWidget>
     </VCol>
+    <!-- the version and the full backup, the restore is for super users only -->
+    <VCol v-if="canMaintain" cols="12">
+      <MaintenanceCard />
+    </VCol>
     <!-- not a setting either: it empties the data of the party and starts the next one -->
     <VCol v-if="canArchive" cols="12">
       <LayoutWidget
@@ -275,10 +279,12 @@ import useDatabaseExport from '~/composables/admin/useDatabaseExport'
 import DialogArchiveParty from '~/components/pages/admin/settings/DialogArchiveParty.vue'
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'
+import useUser from '~/composables/useUser'
 import type { Config, MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
+import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
@@ -299,7 +305,15 @@ const { settings, menu, getSettings } = useSettings()
 
 // The settings and the archive are separate permissions, so an admin of the settings may not be allowed to archive.
 const { checkPermissionByRouteName } = usePermissions()
+const { user } = useUser()
 const canArchive = computed(() => checkPermissionByRouteName('partiesArchive'))
+// the card asks for the version and offers the backup, each behind its own permission, the restore for super users
+const canMaintain = computed(
+  () =>
+    checkPermissionByRouteName('settingsVersion') ||
+    checkPermissionByRouteName('settingsBackup') ||
+    user.value.isSuper,
+)
 // the card asks for the status, which the backend refuses without the permission
 const canSimulate = computed(() =>
   checkPermissionByRouteName('simulationStatus'),
