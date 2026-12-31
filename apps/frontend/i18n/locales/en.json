@@ -1278,6 +1278,32 @@
     "orders": {
       "empty": "There is nothing to order right now.",
       "stockLeft": "{count} left",
+      "itemTags": "Tags",
+      "tagKinds": {
+        "diet": "Diet",
+        "content": "Contains",
+        "allergen": "Allergens"
+      },
+      "tags": {
+        "vegetarian": "Vegetarian",
+        "vegan": "Vegan",
+        "caffeine": "Caffeine",
+        "alcohol": "Alcohol",
+        "gluten": "Gluten",
+        "crustaceans": "Crustaceans",
+        "eggs": "Eggs",
+        "fish": "Fish",
+        "peanuts": "Peanuts",
+        "soy": "Soy",
+        "milk": "Milk",
+        "nuts": "Nuts",
+        "celery": "Celery",
+        "mustard": "Mustard",
+        "sesame": "Sesame",
+        "sulphites": "Sulphites",
+        "lupin": "Lupin",
+        "molluscs": "Molluscs"
+      },
       "soldOut": "Sold out",
       "add": "Add to cart",
       "cart": {

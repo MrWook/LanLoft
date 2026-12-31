@@ -67,6 +67,17 @@
           />
         </VCol>
         <VCol cols="12">
+          <VAutocomplete
+            v-model="model.tagIds"
+            name="tagIds"
+            :label="$t('orders.itemTags')"
+            :items="tagItems"
+            multiple
+            chips
+            closable-chips
+          />
+        </VCol>
+        <VCol cols="12">
           <VSwitch
             v-model="model.isActive"
             name="isActive"
@@ -103,6 +114,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
+import { ITEM_TAG_KIND_ORDER, tagsOfKind } from '~/utils/itemTags'
 import type {
   AdminOrderItem,
   OrderItemBody,
@@ -131,6 +143,7 @@ interface ItemForm {
   // empty for no alert
   minStock: string
   isActive: boolean
+  tagIds: number[]
   image: File | null
   removeImage: boolean
 }
@@ -158,6 +171,7 @@ const createForm = (): ItemForm =>
         minStock:
           props.data.minStock === null ? '' : String(props.data.minStock),
         isActive: props.data.isActive,
+        tagIds: [...props.data.tagIds],
         image: null,
         removeImage: false,
       }
@@ -168,9 +182,20 @@ const createForm = (): ItemForm =>
         stock: '',
         minStock: '',
         isActive: true,
+        tagIds: [],
         image: null,
         removeImage: false,
       }
+// Each kind of tag sits under its own subheader
+const tagItems = computed(() =>
+  ITEM_TAG_KIND_ORDER.flatMap((kind) => [
+    { type: 'subheader' as const, title: $i18n.t(`orders.tagKinds.${kind}`) },
+    ...tagsOfKind(kind).map((tag) => ({
+      title: $i18n.t(`orders.tags.${tag.key}`),
+      value: tag.id,
+    })),
+  ]),
+)
 const model = ref<ItemForm>(createForm())
 // The stock the form was filled with: orders and restocks change it while the dialog is open, and a live update may
 // refresh the item, so the edit sends this one for the server to tell a stock left alone from a changed one
@@ -236,8 +261,7 @@ const toBody = (): OrderItemBody | null => {
     stock,
     minStock,
     isActive: model.value.isActive,
-    // The tags are edited in a later step of the dialog, until then an edit sends them as loaded
-    tagIds: props.data?.tagIds ?? [],
+    tagIds: model.value.tagIds,
   }
 }
 

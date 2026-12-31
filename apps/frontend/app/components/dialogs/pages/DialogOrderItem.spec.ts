@@ -45,6 +45,13 @@ const type = async (name: string, value: string) => {
     await userEvent.type(field, value)
   }
 }
+// the tags are chosen from the open list of the autocomplete
+const chooseTag = async (key: string) => {
+  await userEvent.click(
+    screen.getByRole('combobox', { name: 'orders.itemTags' }),
+  )
+  await userEvent.click(await screen.findByText(`orders.tags.${key}`))
+}
 const submit = async (name?: string) => {
   await userEvent.click(getSubmit(name))
 }
@@ -218,6 +225,21 @@ describe('DialogOrderItem', () => {
 
       expect(apiSaveItem).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ isActive: false }),
+        undefined,
+      )
+    })
+
+    it('should send the tags that were chosen', async () => {
+      renderDialog()
+      await screen.findByText(`${labels}.header`)
+
+      await fillRequired()
+      await chooseTag('vegan')
+      await chooseTag('milk')
+      await submit()
+
+      expect(apiSaveItem).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ tagIds: [2, 11] }),
         undefined,
       )
     })
@@ -432,6 +454,15 @@ describe('DialogOrderItem', () => {
       expect(apiRemoveImage).not.toHaveBeenCalled()
       expect(view.emitted('saved')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('should preselect the tags of the item', async () => {
+      renderDialog({ ...item, tagIds: [2, 11] })
+      await screen.findByText(`${labels}.editHeader`)
+
+      expect(screen.getByText('orders.tags.vegan')).toBeVisible()
+      expect(screen.getByText('orders.tags.milk')).toBeVisible()
+      expect(screen.queryByText('orders.tags.vegetarian')).toBeNull()
     })
 
     it('should send the tags of the item as loaded', async () => {
