@@ -1009,6 +1009,7 @@
       "tabs": {
         "general": "General",
         "menu": "Menu",
+        "webhooks": "Webhooks",
         "maintenance": "Maintenance",
         "archive": "Archive party",
         "simulation": "Simulation",
@@ -1081,6 +1082,54 @@
           "showUntil": "Show until",
           "windowHint": "Leave empty to show it all the time.",
           "windowInvalid": "The panel cannot stop showing before it starts."
+        }
+      },
+      "webhooks": {
+        "header": "Webhooks",
+        "intro": "A webhook sends the public announcements and the results of the tournaments to a receiver outside LanLoft, e.g. a Discord channel. It needs the internet.",
+        "add": "Add webhook",
+        "empty": "No webhook yet.",
+        "loadFailed": "The webhooks could not be loaded.",
+        "inactive": "Inactive",
+        "failed": "failed",
+        "failedIntro": "These deliveries failed four times and are not sent again.",
+        "clearFailed": "Clear",
+        "test": "Send a test message",
+        "testAnswered": "The receiver accepted the test message:",
+        "testRefused": "The receiver refused the test message:",
+        "testFailed": "The test message did not arrive:",
+        "formats": {
+          "json": "JSON",
+          "discord": "Discord"
+        },
+        "events": {
+          "announcement": "Announcements",
+          "tournamentFinished": "Tournament results"
+        },
+        "dialog": {
+          "header": "Add webhook",
+          "editHeader": "Edit webhook",
+          "name": "Name",
+          "url": "URL",
+          "urlHint": "The address the receiver gave you, starting with https://. Keep it secret.",
+          "urlKeepHint": "Leave it empty to keep the saved URL.",
+          "format": "Format",
+          "formatHint": "Discord for a Discord webhook, JSON for any other receiver.",
+          "events": "Send",
+          "eventsRequired": "Pick at least one.",
+          "isActive": "Active",
+          "isActiveHint": "An inactive webhook gets nothing."
+        },
+        "messages": {
+          "save": {
+            "success": "The webhook was saved."
+          },
+          "remove": {
+            "success": "The webhook was deleted."
+          },
+          "clearFailed": {
+            "success": "The failed deliveries were cleared."
+          }
         }
       },
       "menuSelectionHint": "Only the ticked pages appear in the menu and on the home page, and an unticked page can't be opened by its link either. A ticked page that needs a permission still shows only to those who hold it, like the pages under Organisation and System.",

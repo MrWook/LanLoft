@@ -516,6 +516,10 @@
         <TreeMenu v-model="selectedMenuEntries" />
       </LayoutWidgetForm>
     </VCol>
+    <!-- the receivers outside LanLoft, which have their own permission -->
+    <VCol v-if="activeTab === 'webhooks'" cols="12">
+      <SettingsWebhooks />
+    </VCol>
     <!-- the version, the full backup and the SQL export, the restore is for super users only -->
     <VCol v-if="activeTab === 'maintenance'" cols="12">
       <div class="d-flex flex-column ga-4">
@@ -596,6 +600,7 @@ import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue
 import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.vue'
 import HomeSectionOrderList from '~/components/pages/profile/HomeSectionOrderList.vue'
 import SettingsStorage from '~/components/pages/admin/settings/SettingsStorage.vue'
+import SettingsWebhooks from '~/components/pages/admin/settings/SettingsWebhooks.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import SettingsScreenPanels from '~/components/pages/admin/settings/SettingsScreenPanels.vue'
 import useScreenPanelsAdmin from '~/composables/pages/admin/useScreenPanelsAdmin'
@@ -723,10 +728,15 @@ const loadChatRooms = async () => {
   }
 }
 
+const canSeeWebhooks = computed(() =>
+  checkPermissionByRouteName('settingsWebhooksList'),
+)
+
 // The tabs, each shown with the permission its card needs. The general settings and the menu come with the page.
 const tabNames = [
   'general',
   'menu',
+  'webhooks',
   'maintenance',
   'archive',
   'simulation',
@@ -738,6 +748,8 @@ const isAllowed = (tab: TabName) => {
     case 'general':
     case 'menu':
       return true
+    case 'webhooks':
+      return canSeeWebhooks.value
     case 'maintenance':
       return canMaintain.value
     case 'archive':
@@ -1158,6 +1170,8 @@ const isUnsaved = (tab: TabName) => {
       return isGeneralUnsaved.value
     case 'menu':
       return isMenuUnsaved.value
+    // the webhooks save in their dialog
+    case 'webhooks':
     case 'maintenance':
     case 'archive':
     case 'simulation':

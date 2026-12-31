@@ -1130,9 +1130,29 @@ describe('settings page', () => {
     ])
   })
 
+  it('hides the tab without the permission', async () => {
+    grantPermissions('settingsEdit', 'settingsWebhooksEdit')
+    await renderPage()
+
+    expect(tabNames()).not.toContain('pages.settings.tabs.webhooks')
+  })
+
+  it('shows the webhooks on their tab with the permission to list them', async () => {
+    grantPermissions('settingsEdit', 'settingsWebhooksList')
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('tab', { name: 'pages.settings.tabs.webhooks' }),
+    )
+
+    expect(await screen.findByTestId('settings-webhooks')).toBeInTheDocument()
+    expect(useApiCall).toHaveBeenCalledWith('/admin/settings/webhooks', {})
+  })
+
   it('should show every tab with all the permissions', async () => {
     grantPermissions(
       'settingsEdit',
+      'settingsWebhooksList',
       'settingsExportDatabase',
       'settingsVersion',
       'partiesArchive',
@@ -1145,6 +1165,7 @@ describe('settings page', () => {
     expect(tabNames()).toEqual([
       'pages.settings.tabs.general',
       'pages.settings.tabs.menu',
+      'pages.settings.tabs.webhooks',
       'pages.settings.tabs.maintenance',
       'pages.settings.tabs.archive',
       'pages.settings.tabs.simulation',

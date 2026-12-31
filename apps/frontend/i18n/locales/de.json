@@ -941,6 +941,7 @@
       "tabs": {
         "general": "Allgemein",
         "menu": "Menü",
+        "webhooks": "Webhooks",
         "maintenance": "Wartung",
         "archive": "Party archivieren",
         "simulation": "Simulation",
@@ -1013,6 +1014,54 @@
           "showUntil": "Zeigen bis",
           "windowHint": "Leer lassen, um es immer zu zeigen.",
           "windowInvalid": "Das Panel kann nicht enden, bevor es beginnt."
+        }
+      },
+      "webhooks": {
+        "header": "Webhooks",
+        "intro": "Ein Webhook schickt die öffentlichen Ansagen und die Ergebnisse der Turniere an einen Empfänger außerhalb von LanLoft, z. B. einen Discord-Kanal. Er braucht das Internet.",
+        "add": "Webhook hinzufügen",
+        "empty": "Noch kein Webhook.",
+        "loadFailed": "Die Webhooks konnten nicht geladen werden.",
+        "inactive": "Inaktiv",
+        "failed": "fehlgeschlagen",
+        "failedIntro": "Diese Zustellungen sind viermal fehlgeschlagen und werden nicht mehr gesendet.",
+        "clearFailed": "Leeren",
+        "test": "Testnachricht senden",
+        "testAnswered": "Der Empfänger hat die Testnachricht angenommen:",
+        "testRefused": "Der Empfänger hat die Testnachricht abgelehnt:",
+        "testFailed": "Die Testnachricht ist nicht angekommen:",
+        "formats": {
+          "json": "JSON",
+          "discord": "Discord"
+        },
+        "events": {
+          "announcement": "Ansagen",
+          "tournamentFinished": "Turnierergebnisse"
+        },
+        "dialog": {
+          "header": "Webhook hinzufügen",
+          "editHeader": "Webhook bearbeiten",
+          "name": "Name",
+          "url": "URL",
+          "urlHint": "Die Adresse, die dir der Empfänger gegeben hat, beginnend mit https://. Halte sie geheim.",
+          "urlKeepHint": "Leer lassen, um die gespeicherte URL zu behalten.",
+          "format": "Format",
+          "formatHint": "Discord für einen Discord-Webhook, JSON für jeden anderen Empfänger.",
+          "events": "Senden",
+          "eventsRequired": "Wähle mindestens eines.",
+          "isActive": "Aktiv",
+          "isActiveHint": "Ein inaktiver Webhook bekommt nichts."
+        },
+        "messages": {
+          "save": {
+            "success": "Der Webhook wurde gespeichert."
+          },
+          "remove": {
+            "success": "Der Webhook wurde gelöscht."
+          },
+          "clearFailed": {
+            "success": "Die fehlgeschlagenen Zustellungen wurden geleert."
+          }
         }
       },
       "menuSelectionHint": "Nur angehakte Seiten erscheinen im Menü und auf der Startseite, und eine nicht angehakte Seite lässt sich auch über ihren Link nicht öffnen. Eine angehakte Seite, die eine Berechtigung braucht, sieht trotzdem nur, wer sie hat, wie die Seiten unter Orga und System.",
