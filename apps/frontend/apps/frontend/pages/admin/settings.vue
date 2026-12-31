@@ -47,6 +47,15 @@
               :rules="[ruleRequire]"
             />
           </VCol>
+          <VCol cols="12">
+            <VTextField
+              v-model="settings.config.livestreamUrl"
+              name="livestreamUrl"
+              :label="$t('pages.settings.livestreamUrl')"
+              :hint="$t('pages.settings.livestreamUrlHint')"
+              persistent-hint
+            />
+          </VCol>
           <TreeMenu v-model="selectedMenuEntries" />
         </VRow>
       </LayoutWidgetForm>
@@ -198,6 +207,7 @@ const save = async () => {
         lanPartyEnd: settings.value.config.lanPartyEnd,
         language: settings.value.config.language,
         name: settings.value.config.name,
+        livestreamUrl: settings.value.config.livestreamUrl,
       },
       menu: activeEntriesWithChildren(
         selectedMenuEntries.value,

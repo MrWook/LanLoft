@@ -30,10 +30,8 @@ describe('config plugin', () => {
     expect(nuxtEnv()).toMatchObject({
       NUXT_PUBLIC_API_URL: 'http://localhost:3000',
       NUXT_PUBLIC_BASE_URL: 'http://localhost:2999',
-      NUXT_PUBLIC_LIVE_STREAM_URL: 'ws://localhost:8000',
       NUXT_API_URL: 'http://localhost:3000',
       NUXT_BASE_URL: 'http://localhost:2999',
-      NUXT_LIVE_STREAM_URL: 'ws://localhost:8000',
     })
   })
 
@@ -67,19 +65,16 @@ describe('config plugin', () => {
     })
   })
 
-  it('should share the base and the live stream url with both sides', () => {
+  it('should share the base url with both sides', () => {
     process.env.LAN_LOFT_BASE_URL = 'https://lan.party'
-    process.env.LAN_LOFT_LIVE_STREAM_URL = 'wss://stream.lan.party'
 
     config({} as never)
 
     expect(nuxtEnv()).toMatchObject({
       NUXT_PUBLIC_BASE_URL: 'https://lan.party',
       NUXT_PUBLIC_I18N_BASE_URL: 'https://lan.party',
-      NUXT_PUBLIC_LIVE_STREAM_URL: 'wss://stream.lan.party',
       NUXT_BASE_URL: 'https://lan.party',
       NUXT_I18N_BASE_URL: 'https://lan.party',
-      NUXT_LIVE_STREAM_URL: 'wss://stream.lan.party',
     })
   })
 })

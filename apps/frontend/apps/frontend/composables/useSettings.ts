@@ -8,6 +8,8 @@ export interface Config {
   lanPartyEnd: Date | null
   language: Language
   name: string
+  // the FLV stream of the livestream page, empty while there is none
+  livestreamUrl: string
 }
 
 export interface MenuRoutes {
@@ -36,6 +38,7 @@ interface SettingsResponse {
     lanPartyEnd: string
     language: Language
     name: string
+    livestreamUrl: string
   }
   menu: string[]
 }
@@ -50,6 +53,7 @@ export default () => {
         lanPartyEnd: addDays(new Date(), 3),
         language: Language.DE,
         name: 'LanPage',
+        livestreamUrl: '',
       },
       menu: [],
     }
@@ -107,6 +111,7 @@ export default () => {
       )
       settings.value.config.language = response.settings.language
       settings.value.config.name = response.settings.name
+      settings.value.config.livestreamUrl = response.settings.livestreamUrl
 
       settings.value.menu = normalizeMenuEntry(getMenu(), response.menu)
     }

@@ -58,7 +58,6 @@ export default defineNuxtConfig({
   runtimeConfig: {
     apiUrl: '',
     baseUrl: '',
-    liveStreamUrl: '',
     publicUrl: '',
     staticUrl: '',
     imageUrl: '',
@@ -67,7 +66,6 @@ export default defineNuxtConfig({
     public: {
       apiUrl: '',
       baseUrl: '',
-      liveStreamUrl: '',
       publicUrl: '',
       staticUrl: '',
       imageUrl: '',

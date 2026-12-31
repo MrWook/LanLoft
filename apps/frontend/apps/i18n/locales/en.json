@@ -547,6 +547,13 @@
       "header": "Now playing",
       "list": "Player:"
     },
+    "livestream": {
+      "header": "Livestream",
+      "noLivestream": "There is no livestream yet.",
+      "offline": "The livestream is not available right now.",
+      "notSupported": "Your browser cannot play the livestream.",
+      "retry": "Try again"
+    },
     "gaming": {
       "playing": {
         "noGames": "No games are currently being played",
@@ -613,6 +620,8 @@
       "lanPartyEnd": "LAN party end",
       "language": "Language",
       "name": "Name",
+      "livestreamUrl": "Livestream URL",
+      "livestreamUrlHint": "Address of the FLV stream, e.g. http://stream.lan/live/lanloft.flv. Without one, the livestream page shows no player.",
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
       "exportDatabase": "Export database",

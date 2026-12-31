@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import bcrypt from 'bcrypt'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import usersTable from '../../src/db/schema/users'
+import settingsTable from '../../src/db/schema/independent/settings'
 import timetableTable from '../../src/db/schema/independent/timetable'
 import filesTable from '../../src/db/schema/independent/files'
 import downloadsTable from '../../src/db/schema/independent/downloads'
@@ -51,6 +52,13 @@ export default async function seedExampleData(
     .update(usersTable)
     .set({ password: passwordHash })
     .where(eq(usersTable.username, 'admin'))
+    .execute()
+
+  // the livestream page shows its player only with a stream, which it loads once the viewer presses play
+  await db
+    .update(settingsTable)
+    .set({ value: 'http://stream.lan/live/lanloft.flv' })
+    .where(eq(settingsTable.name, 'livestreamUrl'))
     .execute()
 
   await db

@@ -30,8 +30,6 @@ services:
       LAN_LOFT_PUBLIC_API_URL: "http://localhost:3000"
       LAN_LOFT_BASE_URL: "http://frontend:2999"
       LAN_LOFT_PUBLIC_BASE_URL: "http://localhost:2999"
-      LAN_LOFT_LIVE_STREAM_URL: "http://backend:3000"
-      LAN_LOFT_PUBLIC_LIVE_STREAM_URL: "http://localhost:3000"
     ports:
       - 2999:2999
     networks:

@@ -14,6 +14,8 @@ const pages = [
   { name: 'timetable', path: '/gaming/timetable' },
   { name: 'playing', path: '/gaming/playing' },
   { name: 'server', path: '/gaming/server' },
+  // the player before the viewer pressed play, so no stream is needed
+  { name: 'livestream', path: '/gaming/livestream' },
   // the tournaments of seedExampleData.ts, a running one opens on its matches
   { name: 'tournaments', path: '/gaming/tournaments' },
   { name: 'tournament-bracket', path: '/gaming/tournaments/1' },

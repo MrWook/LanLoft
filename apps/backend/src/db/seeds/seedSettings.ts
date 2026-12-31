@@ -21,6 +21,11 @@ export default async function seedSettings(db: MySql2Database) {
         name: 'name',
         value: 'LanLoft',
       },
+      {
+        // the FLV stream of /gaming/livestream, empty while there is none
+        name: 'livestreamUrl',
+        value: '',
+      },
     ])
     .execute()
 }

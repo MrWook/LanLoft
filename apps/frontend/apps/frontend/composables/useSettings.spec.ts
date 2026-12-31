@@ -11,6 +11,7 @@ const settingsResponse = {
     lanPartyEnd: '2026-10-18T12:00:00.000Z',
     language: Language.EN,
     name: 'Rock n Frag',
+    livestreamUrl: 'http://stream.lan/live/lanloft.flv',
   },
   menu: ['general', 'rules', 'food', 'admin', 'settings'],
 }
@@ -35,6 +36,7 @@ describe('useSettings', () => {
     expect(settings.value.config).toMatchObject({
       language: Language.DE,
       name: 'LanPage',
+      livestreamUrl: '',
     })
     expect(settings.value.menu).toEqual([])
   })
@@ -54,6 +56,7 @@ describe('useSettings', () => {
         lanPartyEnd: new Date('2026-10-18T12:00:00.000Z'),
         language: Language.EN,
         name: 'Rock n Frag',
+        livestreamUrl: 'http://stream.lan/live/lanloft.flv',
       })
     })
 

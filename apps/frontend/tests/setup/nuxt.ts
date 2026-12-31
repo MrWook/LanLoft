@@ -1,5 +1,6 @@
 import {
   computed,
+  onBeforeUnmount,
   onMounted,
   reactive,
   ref,
@@ -23,6 +24,7 @@ import { createFakeLiveUpdates } from '../utils/liveUpdates'
 // export of a middleware), so these stay for the whole run.
 Object.assign(globalThis, {
   computed,
+  onBeforeUnmount,
   onMounted,
   reactive,
   ref,

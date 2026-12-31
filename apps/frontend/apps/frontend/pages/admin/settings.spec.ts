@@ -21,6 +21,7 @@ const renderPage = async (menu: MenuRoutes[] = []) => {
     lanPartyEnd: new Date('2026-10-18T12:00:00'),
     language: Language.EN,
     name: 'LanLoft',
+    livestreamUrl: 'http://stream.lan/live/lanloft.flv',
   }
   settings.value.menu = menu
   renderComponent(Settings)
@@ -69,6 +70,9 @@ describe('settings page', () => {
     )
     expect(screen.getByLabelText('pages.settings.name')).toHaveValue('LanLoft')
     expect(screen.getByText('English')).toBeInTheDocument()
+    expect(screen.getByLabelText('pages.settings.livestreamUrl')).toHaveValue(
+      'http://stream.lan/live/lanloft.flv',
+    )
   })
 
   it('should offer the languages by their own names', async () => {
@@ -108,6 +112,7 @@ describe('settings page', () => {
           lanPartyEnd: new Date('2026-10-18T12:00:00'),
           language: Language.EN,
           name: 'LanLoft',
+          livestreamUrl: 'http://stream.lan/live/lanloft.flv',
         },
         menu: [],
       },
@@ -127,6 +132,11 @@ describe('settings page', () => {
     )
     await userEvent.clear(screen.getByLabelText('pages.settings.name'))
     await userEvent.type(screen.getByLabelText('pages.settings.name'), 'Frag')
+    await userEvent.clear(screen.getByLabelText('pages.settings.livestreamUrl'))
+    await userEvent.type(
+      screen.getByLabelText('pages.settings.livestreamUrl'),
+      'http://obs.lan/live/stage.flv',
+    )
     await save()
 
     expect(sentBody().settings).toEqual({
@@ -134,6 +144,7 @@ describe('settings page', () => {
       lanPartyEnd: new Date('2026-10-22'),
       language: Language.EN,
       name: 'Frag',
+      livestreamUrl: 'http://obs.lan/live/stage.flv',
     })
     expect(settings.value.config.lanPartyStart).toEqual(new Date('2026-10-20'))
   })
@@ -146,6 +157,15 @@ describe('settings page', () => {
 
     expect(await screen.findByText('is required.')).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should save without a livestream', async () => {
+    await renderPage()
+
+    await userEvent.clear(screen.getByLabelText('pages.settings.livestreamUrl'))
+    await save()
+
+    expect(sentBody().settings.livestreamUrl).toBe('')
   })
 
   it.each<[string, MenuRoutes[], number[]]>([
