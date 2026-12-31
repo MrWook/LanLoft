@@ -45,7 +45,7 @@
           </div>
         </template>
       </LayoutWidgetList>
-      <LayoutWidget v-else :enable-header="false">
+      <LayoutWidget v-else-if="isLoaded" :enable-header="false">
         <template #widget-content>
           <p class="text-medium-emphasis" data-testid="announcements-empty">
             {{ $t('pages.announcements.empty') }}
@@ -108,6 +108,8 @@ const now = useNow({
 // so that one failed refresh neither hides the section nor claims that there are none. Watching the data covers
 // the ones the server delivered as well, which the browser does not load itself while hydrating.
 const announcements = ref<AnnouncementEntry[]>([])
+// whether a list arrived yet, so a failed first load doesn't claim that there are none
+const isLoaded = ref(false)
 watch(
   data,
   (newData) => {
@@ -115,6 +117,7 @@ watch(
       return
     }
     announcements.value = newData.announcements
+    isLoaded.value = true
   },
   { immediate: true },
 )

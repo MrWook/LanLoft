@@ -309,6 +309,27 @@ describe('AnnouncementsSection', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('should not tell organizers there are no announcements before a load succeeded', async () => {
+    grantPermissions('announcementsCreate')
+    setLiveUpdatesConnected(true)
+    apiList.mockResolvedValue(null)
+    await renderAsyncComponent(AnnouncementsSection, {
+      global: { stubs: { DialogAnnouncement } },
+    })
+
+    expect(screen.getByTestId('announcements-section')).toBeInTheDocument()
+    expect(screen.getByTestId('dialog-open-add')).toBeVisible()
+    expect(
+      screen.queryByText('pages.announcements.empty'),
+    ).not.toBeInTheDocument()
+
+    apiList.mockResolvedValue(payload([]))
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await flushPromises()
+
+    expect(screen.getByText('pages.announcements.empty')).toBeInTheDocument()
+  })
+
   it('should show the announcements of the next successful refresh after a failed one', async () => {
     setLiveUpdatesConnected(true)
     await renderSection()
