@@ -106,6 +106,7 @@ const renderDialog = async ({ withDates = true } = {}) => {
     quietHoursStart: '',
     quietHoursEnd: '',
     helpDeskReminderMinutes: 10,
+    dutyReminderMinutes: 15,
     gameServerPollAgentToken: '',
     shopClosed: false,
     shopClosedReason: '',

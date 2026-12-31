@@ -32,6 +32,8 @@ export interface Config {
   quietHoursEnd: string
   // the minutes an open help request waits before it reminds the duty (twice as long for the orga), 0 switches it off
   helpDeskReminderMinutes: number
+  // the minutes before a duty shift starts that its holder is reminded, 0 switches it off
+  dutyReminderMinutes: number
   // the secret of the game server poll agent, empty while the server polls itself; only a holder of settingsEdit gets it
   gameServerPollAgentToken: string
   // the counter's switch of the shop, with the reason and the expected reopening (ISO, empty without one)
@@ -80,6 +82,7 @@ interface SettingsResponse {
     quietHoursStart?: string
     quietHoursEnd?: string
     helpDeskReminderMinutes?: string
+    dutyReminderMinutes?: string
     gameServerPollAgentToken?: string
     shopClosed?: string
     shopClosedReason?: string
@@ -109,6 +112,7 @@ export default () => {
         quietHoursStart: '',
         quietHoursEnd: '',
         helpDeskReminderMinutes: 10,
+        dutyReminderMinutes: 15,
         gameServerPollAgentToken: '',
         shopClosed: false,
         shopClosedReason: '',
@@ -200,6 +204,10 @@ export default () => {
       )
         ? reminderMinutes
         : 10
+      const dutyMinutes = Number(response.settings.dutyReminderMinutes ?? '15')
+      settings.value.config.dutyReminderMinutes = Number.isInteger(dutyMinutes)
+        ? dutyMinutes
+        : 15
       settings.value.config.gameServerPollAgentToken =
         response.settings.gameServerPollAgentToken ?? ''
       settings.value.config.shopClosed = response.settings.shopClosed === 'true'

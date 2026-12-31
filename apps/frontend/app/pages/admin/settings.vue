@@ -332,6 +332,19 @@
               persistent-hint
             />
           </VCol>
+          <VCol cols="12" md="6">
+            <VTextField
+              v-model.number="form.dutyReminderMinutes"
+              name="dutyReminderMinutes"
+              :label="$t('pages.settings.dutyReminderMinutes')"
+              :hint="$t('pages.settings.dutyReminderMinutesHint')"
+              :rules="[dutyReminderMinutesRule]"
+              type="number"
+              min="0"
+              max="240"
+              persistent-hint
+            />
+          </VCol>
           <VCol cols="12">
             <h2
               class="settings-group"
@@ -657,6 +670,10 @@ const screenPanelsRule = (value: unknown[]) =>
 const screenIntervalRule = (value: unknown) =>
   (Number.isInteger(value) && Number(value) >= 5 && Number(value) <= 300) ||
   $i18n.t('pages.settings.screenIntervalRange')
+
+const dutyReminderMinutesRule = (value: unknown) =>
+  (Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 240) ||
+  $i18n.t('pages.settings.dutyReminderMinutesRange')
 
 const helpDeskReminderMinutesRule = (value: unknown) =>
   (Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 120) ||
@@ -1006,6 +1023,7 @@ const save = async () => {
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
         helpDeskReminderMinutes: String(form.value.helpDeskReminderMinutes),
+        dutyReminderMinutes: String(form.value.dutyReminderMinutes),
         shopOpeningHours: form.value.shopWindows
           .map((window) => `${window.from}-${window.until}`)
           .join(','),

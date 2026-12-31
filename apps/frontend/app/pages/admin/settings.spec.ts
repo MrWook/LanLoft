@@ -46,6 +46,7 @@ const renderPage = async (
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
     helpDeskReminderMinutes: 10,
+    dutyReminderMinutes: 15,
     gameServerPollAgentToken: '',
     shopClosed: false,
     shopClosedReason: '',
@@ -218,6 +219,7 @@ describe('settings page', () => {
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
           helpDeskReminderMinutes: '10',
+          dutyReminderMinutes: '15',
           shopOpeningHours: '',
           gameServerPollAgentToken: '',
         },
@@ -261,6 +263,7 @@ describe('settings page', () => {
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
       helpDeskReminderMinutes: '10',
+      dutyReminderMinutes: '15',
       shopOpeningHours: '',
       gameServerPollAgentToken: '',
     })
@@ -353,6 +356,31 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings).toMatchObject({ helpDeskReminderMinutes: '15' })
+  })
+
+  it('should save dutyReminderMinutes', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.dutyReminderMinutes'),
+      '30',
+    )
+    await save()
+
+    expect(sentBody().settings).toMatchObject({ dutyReminderMinutes: '30' })
+  })
+
+  it('should refuse a dutyReminderMinutes above 240', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.dutyReminderMinutes'),
+      '241',
+    )
+
+    expect(
+      await screen.findByText('pages.settings.dutyReminderMinutesRange'),
+    ).toBeInTheDocument()
   })
 
   it('should save two windows', async () => {

@@ -25,3 +25,15 @@ open ones.
 - The running shifts are marked **Running now**, the ones that are over **Ended**.
 - When someone takes a shift, the previous holder and the `orga` group get a notification.
 - The [big screen](./announcements-screen#the-big-screen) can show who is on duty now and next.
+
+## Reminders
+
+A set time before a shift starts, its holder gets a notification with the title and the start time. The lead time is
+the setting **Duty shift reminder before the start (minutes)** (default 15, 0 switches it off, see
+[Settings](./settings#notifications)).
+
+- The reminder comes through the quiet hours, so a helper who sleeps in the night is still woken for the shift. Muting
+  the duty notifications in the profile still silences it.
+- A shift nobody holds, shortly before it starts, notifies the `orga` group and `admin` once.
+- If a helper takes the shift after the reminder, the new holder is reminded too, as long as it has not started.
+- Moving the start of a shift later makes its reminder come again.

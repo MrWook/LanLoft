@@ -1085,6 +1085,9 @@
       "helpDeskReminderMinutes": "Help request reminder after (minutes)",
       "helpDeskReminderMinutesHint": "How long an open help request waits before it reminds the duty; the orga follows after twice as long. 0 switches it off.",
       "helpDeskReminderMinutesRange": "Enter a whole number from 0 to 120.",
+      "dutyReminderMinutes": "Duty shift reminder before the start (minutes)",
+      "dutyReminderMinutesHint": "How long before a duty shift starts its holder gets a reminder, even in the quiet hours. 0 switches it off.",
+      "dutyReminderMinutesRange": "Enter a whole number from 0 to 240.",
       "groups": {
         "party": "Party",
         "accounts": "Accounts",
