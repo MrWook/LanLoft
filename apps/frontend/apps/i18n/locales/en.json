@@ -989,6 +989,8 @@
         "profileEdit": "Edit the own profile",
         "profileNotificationsDetail": "View the own notification preferences",
         "profileNotificationsEdit": "Change the own notification preferences",
+        "profileExport": "Export the own data",
+        "profileDelete": "Delete the own account",
         "attendeesList": "View the attendee list",
         "boardList": "View the board",
         "boardCreate": "Post on the board",
@@ -1487,6 +1489,45 @@
         "battleNet": "Battle.net",
         "epic": "Epic Games",
         "success": "Profile saved"
+      },
+      "account": {
+        "title": "Your data and account",
+        "export": {
+          "hint": "Download everything the app stores about you as a JSON file.",
+          "button": "Download my data"
+        },
+        "delete": {
+          "hint": "Delete your account. This cannot be undone.",
+          "button": "Delete account",
+          "success": "Your account was deleted"
+        },
+        "dialog": {
+          "title": "Delete account",
+          "warning": "Your account is deleted for good. You are logged out and cannot log in again.",
+          "deleted": "These are deleted:",
+          "kept": "These stay, without your name:",
+          "items": {
+            "profile": "Your profile",
+            "posts": "Your posts on the board",
+            "gameSearches": "Your game searches",
+            "teams": "Your team memberships",
+            "seat": "Your seat",
+            "votes": "Your votes",
+            "tickets": "Your help desk tickets",
+            "foodRunShares": "Your shares in food runs",
+            "reminders": "Your timetable reminders",
+            "card": "Your balance card",
+            "notificationSettings": "Your notification settings",
+            "orders": "Orders",
+            "transactions": "Balance transactions",
+            "dutyShifts": "Duty shifts",
+            "foodRuns": "Food runs you host",
+            "activityLog": "Your entries in the activity log",
+            "feedback": "Feedback you sent"
+          },
+          "password": "Your password",
+          "submit": "Delete account for good"
+        }
       }
     },
     "screen": {
@@ -1583,9 +1624,15 @@
       "withdraw": "Withdraw",
       "take": "Take",
       "toast": {
-        "offer": { "success": "Shift offered." },
-        "withdraw": { "success": "Offer withdrawn." },
-        "take": { "success": "Shift taken." }
+        "offer": {
+          "success": "Shift offered."
+        },
+        "withdraw": {
+          "success": "Offer withdrawn."
+        },
+        "take": {
+          "success": "Shift taken."
+        }
       },
       "header": "Duty rota",
       "noShifts": "No shifts are planned yet.",
@@ -2007,6 +2054,9 @@
       "userHasBalance": "The user still has a balance. Pay it out first.",
       "userHasFoodRunShare": "The user still takes part in an open food run or owes a cash share of one. Settle it first.",
       "userHasLentPost": "A board post of the user is still lent out. Return the item first.",
+      "accountHasBalance": "Your balance isn't 0 yet. Ask the orga to pay it out.",
+      "accountHasFoodRunShare": "You still take part in an open food run or owe a cash share of one. Settle it with the host first.",
+      "accountHasLentPost": "A board post of yours is still lent out. Get the item back first.",
       "tooManyRequests": "Too many attempts. Wait a little and try again.",
       "usernameTaken": "This username is taken already.",
       "nicknameTaken": "This nickname is taken already.",

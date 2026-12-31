@@ -219,6 +219,17 @@ describe('useUser', () => {
       expect(user.value).toEqual(loggedOutUser)
     })
 
+    it('should reset the user and drop the subscription in the browser only', async () => {
+      const { user, forgetAccount } = useUser()
+      user.value = { ...loggedInUser }
+
+      await forgetAccount()
+
+      expect(user.value).toEqual(loggedOutUser)
+      expect(forgetNotifications).toHaveBeenCalledExactlyOnceWith(false)
+      expect(useApiCall).not.toHaveBeenCalled()
+    })
+
     it('should forget the notifications before the logout request, while the session still exists', async () => {
       vi.mocked(useApiCall).mockResolvedValue(true)
       const { user, logout } = useUser()

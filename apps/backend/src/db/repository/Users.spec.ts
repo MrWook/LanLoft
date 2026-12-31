@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
-import UsersRepository from './Users'
+import UsersRepository, { DELETED_USERNAME } from './Users'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import HelpDeskTicketsTestRepository from '~/tests/db/repositories/HelpDeskTicketsTest'
@@ -16,6 +16,10 @@ import {
   FoodRunStatus,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import { eq } from 'drizzle-orm'
+import AuditLogTestRepository from '~/tests/db/repositories/AuditLogTest'
+import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
+import auditLogTable from '~/src/db/schema/auditLog'
+import feedbackTable from '~/src/db/schema/independent/feedback'
 import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
 import foodRunParticipantsTable from '~/src/db/schema/foodRuns/foodRunParticipants'
 import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
@@ -241,6 +245,149 @@ describe('UsersRepository', () => {
     expect(removed).toBe('removed')
     const user = await usersRepository.findById(seeded.id)
     expect(user).toBeNull()
+  })
+
+  describe('anonymising the audit log and the feedback', () => {
+    let auditLogRepository: AuditLogTestRepository
+    let feedbackRepository: FeedbackTestRepository
+
+    const findAudit = async (id: number) => {
+      const rows = await drizzleSetup.db
+        .select()
+        .from(auditLogTable)
+        .where(eq(auditLogTable.id, id))
+        .execute()
+      return rows[0]
+    }
+    const findFeedback = async (id: number) => {
+      const rows = await drizzleSetup.db
+        .select()
+        .from(feedbackTable)
+        .where(eq(feedbackTable.id, id))
+        .execute()
+      return rows[0]
+    }
+
+    beforeAll(() => {
+      auditLogRepository = new AuditLogTestRepository(drizzleSetup.db)
+      feedbackRepository = new FeedbackTestRepository(drizzleSetup.db)
+    })
+
+    it('should leave no name in the attendee audit rows and keep the staff rows', async () => {
+      const user = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const attendee = await auditLogRepository.seedEntry({
+        userId: user.id,
+        username: user.username,
+        scope: 'attendee',
+        change: '{"nickname":"secret"}',
+      })
+      const staff = await auditLogRepository.seedEntry({
+        userId: user.id,
+        username: user.username,
+        scope: 'staff',
+        change: '{"balance":1}',
+      })
+
+      expect(await usersRepository.remove(user.id)).toBe('removed')
+
+      expect(await findAudit(attendee.id)).toMatchObject({
+        username: DELETED_USERNAME,
+        change: null,
+        userId: null,
+      })
+      expect(await findAudit(staff.id)).toMatchObject({
+        username: user.username,
+        change: '{"balance":1}',
+        userId: null,
+      })
+      await auditLogRepository.deleteEntry(attendee.id)
+      await auditLogRepository.deleteEntry(staff.id)
+    })
+
+    it('should not touch the attendee audit rows of another user', async () => {
+      const user = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const other = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const entry = await auditLogRepository.seedEntry({
+        userId: other.id,
+        username: other.username,
+        scope: 'attendee',
+        change: '{"nickname":"kept"}',
+      })
+
+      expect(await usersRepository.remove(user.id)).toBe('removed')
+
+      expect(await findAudit(entry.id)).toMatchObject({
+        username: other.username,
+        change: '{"nickname":"kept"}',
+        userId: other.id,
+      })
+      await auditLogRepository.deleteEntry(entry.id)
+    })
+
+    it('should anonymise the feedback of the user and keep the feedback of others', async () => {
+      const user = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const own = await feedbackRepository.seedEntry({
+        username: user.username,
+        ip: '10.0.0.5',
+      })
+      const foreign = await feedbackRepository.seedEntry({
+        username: `${user.username}-other`,
+        ip: '10.0.0.6',
+      })
+
+      expect(await usersRepository.remove(user.id)).toBe('removed')
+
+      expect(await findFeedback(own.id)).toMatchObject({
+        username: DELETED_USERNAME,
+        ip: '',
+      })
+      expect(await findFeedback(foreign.id)).toMatchObject({
+        username: `${user.username}-other`,
+        ip: '10.0.0.6',
+      })
+      await feedbackRepository.deleteEntry(own.id)
+      await feedbackRepository.deleteEntry(foreign.id)
+    })
+
+    it('should change neither table when the remove is refused', async () => {
+      const user = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      await balanceRepository.seedTransaction(user.id, 500)
+      const audit = await auditLogRepository.seedEntry({
+        userId: user.id,
+        username: user.username,
+        scope: 'attendee',
+        change: '{"nickname":"secret"}',
+      })
+      const feedback = await feedbackRepository.seedEntry({
+        username: user.username,
+        ip: '10.0.0.7',
+      })
+
+      expect(await usersRepository.remove(user.id)).toBe('hasBalance')
+
+      expect(await findAudit(audit.id)).toMatchObject({
+        username: user.username,
+        change: '{"nickname":"secret"}',
+        userId: user.id,
+      })
+      expect(await findFeedback(feedback.id)).toMatchObject({
+        username: user.username,
+        ip: '10.0.0.7',
+      })
+      await auditLogRepository.deleteEntry(audit.id)
+      await feedbackRepository.deleteEntry(feedback.id)
+      await balanceRepository.deleteTransactionsOf([user.id])
+    })
   })
 
   it('should answer notFound for an unknown user', async () => {
