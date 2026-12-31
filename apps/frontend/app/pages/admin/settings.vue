@@ -583,6 +583,7 @@ import HomeSectionOrderList from '~/components/pages/profile/HomeSectionOrderLis
 import SettingsStorage from '~/components/pages/admin/settings/SettingsStorage.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import SettingsScreenPanels from '~/components/pages/admin/settings/SettingsScreenPanels.vue'
+import useScreenPanelsAdmin from '~/composables/pages/admin/useScreenPanelsAdmin'
 import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 import {
   customPanelId,
@@ -756,9 +757,7 @@ const languages = Object.values(Language).map((language) => ({
 // the zones the browser knows, the server checks the chosen one against its own
 const timeZones = Intl.supportedValuesOf('timeZone')
 
-const canEditScreenPanels = computed(() =>
-  checkPermissionByRouteName('screenPanelsEdit'),
-)
+const { isAllowedToEdit: canEditScreenPanels } = useScreenPanelsAdmin()
 // the custom panels as the section below the picker loaded them, empty without the right to edit them
 const customPanels = ref<readonly ScreenPanelItem[]>([])
 // The select keeps the order the panels were clicked in, which is the order the screen rotates in. The custom panels
