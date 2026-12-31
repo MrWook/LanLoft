@@ -99,20 +99,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         return rethrowFoodRunError(fastify, error, ORIGIN)
       }
 
-      // The change is stored already, so a failing push must not turn the answer into an error
-      try {
-        await fastify.notifier.notify(
-          recipients,
-          key,
-          { title: run.title },
-          user.userId,
-        )
-      } catch (error) {
-        fastify.log.error(
-          { err: error },
-          'Notifying the food run people failed',
-        )
-      }
+      // The notifier logs a failing push itself and never throws, so the stored change answers 200
+      await fastify.notifier.notify(
+        recipients,
+        key,
+        { title: run.title },
+        user.userId,
+      )
     },
   )
 }

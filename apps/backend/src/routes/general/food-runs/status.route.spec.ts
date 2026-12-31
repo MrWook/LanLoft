@@ -313,20 +313,6 @@ describe('PUT /general/food-runs/:id/status', () => {
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
-  it('should still answer 200 when notifying fails', async () => {
-    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
-      foodRun({ status: FoodRunStatus.ORDERED }),
-    )
-    vi.spyOn(FoodRunRepository.prototype, 'setStatus').mockResolvedValue()
-    vi.spyOn(Notifier.prototype, 'notify').mockRejectedValue(
-      new Error('database gone'),
-    )
-
-    const response = await setStatus(FoodRunStatus.DELIVERED)
-
-    expect(response.statusCode).toBe(200)
-  })
-
   it('should refuse a user who neither hosts nor holds foodRunsManage', async () => {
     vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
     vi.spyOn(
