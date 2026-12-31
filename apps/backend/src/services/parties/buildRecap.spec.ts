@@ -25,6 +25,7 @@ import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
 import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
@@ -46,6 +47,7 @@ describe('buildRecap', () => {
   let sessions: EtiGameSessionsTestRepository
   let tournaments: TournamentTestRepository
   let polls: PollTestRepository
+  let sponsors: SponsorsTestRepository
   let catalog: OrderCatalogTestRepository
   let orders: OrdersTestRepository
   let balances: BalanceTestRepository
@@ -78,6 +80,7 @@ describe('buildRecap', () => {
       'itemGroups',
       'items',
       'paymentMethods',
+      'sponsors',
       'users',
     ]) {
       await isolated.db.execute(sql.raw(`DELETE FROM \`${table}\``))
@@ -194,6 +197,7 @@ describe('buildRecap', () => {
     sessions = new EtiGameSessionsTestRepository(db)
     tournaments = new TournamentTestRepository(db)
     polls = new PollTestRepository(db)
+    sponsors = new SponsorsTestRepository(db)
     catalog = new OrderCatalogTestRepository(db)
     orders = new OrdersTestRepository(db)
     balances = new BalanceTestRepository(db)
@@ -214,6 +218,7 @@ describe('buildRecap', () => {
       topGames: [],
       tournaments: [],
       polls: [],
+      sponsors: [],
       orders: { count: 0, topItems: [] },
       money: {
         itemTotals: [],
@@ -540,6 +545,31 @@ describe('buildRecap', () => {
       registered: 3,
       checkedIn: 2,
     })
+  })
+
+  it('keeps the names and links of the sponsors in their order and no logo', async () => {
+    await sponsors.seedEntry({
+      name: 'Second',
+      link: null,
+      position: 2,
+    })
+    await sponsors.seedEntry({
+      name: 'First',
+      link: 'https://first.example',
+      position: 1,
+    })
+
+    const { sponsors: stored } = await buildRecap(isolated.db)
+
+    expect(stored).toEqual([
+      { name: 'First', link: 'https://first.example' },
+      { name: 'Second', link: null },
+    ])
+    for (const sponsor of stored ?? []) {
+      expect(sponsor).not.toHaveProperty('logo')
+      expect(sponsor).not.toHaveProperty('logoId')
+      expect(sponsor).not.toHaveProperty('logoUrl')
+    }
   })
 
   it('reads inside a transaction', async () => {

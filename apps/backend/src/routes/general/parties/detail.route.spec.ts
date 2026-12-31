@@ -83,4 +83,26 @@ describe('GET /general/parties/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json().recap.money).toEqual(emptyRecap().money)
   })
+
+  it('sends a stored recap without sponsors and one with them', async () => {
+    const findById = vi.spyOn(PartiesRepository.prototype, 'findById')
+    const app = await setupPartiesApp(detailRoute)
+
+    findById.mockResolvedValueOnce(party())
+    const without = await app.inject({ method: 'GET', url: '/parties/3' })
+    findById.mockResolvedValueOnce({
+      ...party(),
+      recap: {
+        ...emptyRecap(),
+        sponsors: [{ name: 'Acme', link: 'https://acme.example' }],
+      },
+    })
+    const withSponsors = await app.inject({ method: 'GET', url: '/parties/3' })
+
+    expect(without.statusCode).toBe(200)
+    expect(without.json().recap).not.toHaveProperty('sponsors')
+    expect(withSponsors.json().recap.sponsors).toEqual([
+      { name: 'Acme', link: 'https://acme.example' },
+    ])
+  })
 })

@@ -32,6 +32,7 @@ import pollTable from '../../db/schema/poll/poll'
 import pollItemsTable from '../../db/schema/poll/pollItems'
 import pollVotesTable from '../../db/schema/poll/pollVotes'
 import ordersTable from '../../db/schema/orders/orders'
+import sponsorsTable from '../../db/schema/independent/sponsors'
 import usersTable from '../../db/schema/users'
 import OrdersRepository from '../../db/repository/Orders'
 import BalanceRepository from '../../db/repository/Balance'
@@ -202,6 +203,16 @@ const readPolls = async (
   return [...polls.values()]
 }
 
+// Names and links only: the logo is a file, and the recap keeps no id of a file.
+const readSponsors = async (
+  db: MySql2Database | Transaction,
+): Promise<NonNullable<PartyRecap['sponsors']>> =>
+  await db
+    .select({ name: sponsorsTable.name, link: sponsorsTable.link })
+    .from(sponsorsTable)
+    .orderBy(asc(sponsorsTable.position), asc(sponsorsTable.id))
+    .execute()
+
 const countUsers = async (
   db: MySql2Database | Transaction,
   where: SQL | undefined,
@@ -244,6 +255,7 @@ const buildRecap = async (
     topGames: await readTopGames(db),
     tournaments: await readTournaments(db),
     polls: await readPolls(db),
+    sponsors: await readSponsors(db),
     orders: { count: doneOrders, topItems },
     money,
     attendees: {

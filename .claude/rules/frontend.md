@@ -1,6 +1,6 @@
 ---
 paths:
-  - "apps/frontend/**"
+  - 'apps/frontend/**'
 ---
 
 # Frontend (`apps/frontend`)
@@ -31,7 +31,7 @@ Composables are split into `composables/admin/*` (admin-only features), `composa
 
 Put a list of `LayoutWidget` cards into a `LayoutWidgetGrid` instead of a `VCol` per card: `LayoutWidget` has a min-width of 300px, and the `VCol` columns, which follow the viewport width rather than the room next to the sidebar, get narrower than that, so the cards overlap. A card whose title users type (a game, a poll, a tournament) gets `wrap-title`, which lets a long title wrap onto further lines instead of cutting it off.
 
-The public big screen `/screen` (`pages/screen.vue`) uses the chromeless `screen` layout (`layouts/screen.vue`), has no menu entry (`auth.global.ts` admits it) and calls only routes without `isPermissionNeeded`; keep it that way, as the hall's display is logged out. Changed panels arrive through the app-wide settings reload (see `live-updates.md`).
+The public big screen `/screen` (`pages/screen.vue`) uses the chromeless `screen` layout (`layouts/screen.vue`), has no menu entry (`auth.global.ts` admits it) and calls only routes without `isPermissionNeeded`; keep it that way, as the hall's display is logged out. Changed panels arrive through the app-wide settings reload (see `live-updates.md`). `SCREEN_PANELS` ends with three panels in `components/pages/screen/`: `poll` (`ScreenPoll`), `seating` (`ScreenSeating`) and `sponsors` (`ScreenSponsors`); the default `screenPanels` is unchanged, so the orga switches them on in the settings. The poll panel shows what `utils/pickScreenPoll.ts` picks with the screen's clock (`now`), the open poll or the closed one of the last hour, and turns empty at the hour without a reload; the screen refetches once when the shown poll is closed but still lacks its counts. The seating panel draws the active plan (`useSeating().apiList()`) as an SVG with `[clanTag] username` next to each occupied chair, the name alone for an occupant without a tag. The sponsors panel shows one sponsor at a time from `useSponsors` (all of them within the panel's time, none for under 3 s) and the name as text for a sponsor without a logo. The same list feeds the sponsors section of the start page.
 
 `middleware/auth.global.ts` lets a user only onto pages whose menu entry they hold, and keeps a user whose `mustChangePassword` is set (from login or me, kept in `useUser`) on `/profile` until `changePassword` clears it, since the backend refuses everything else meanwhile. Whatever the layout requests on every page, such as the header's balance chip (`components/layout/HeaderBalance.vue` through `useOwnBalance`) and the home page's my-weekend block (`useMyWeekend`), therefore requests nothing while the flag is set and loads once it clears: the backend would answer with 403, and its toast would show on `/profile` over the one of the login.
 

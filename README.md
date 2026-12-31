@@ -152,7 +152,8 @@ the party:
 - The wipe deletes the tournaments, the orders and the balance transactions, the polls, the announcements, the game
   searches, the seats taken, the ETI playing data, the timetable, the feedback, the board, the duty rota and the
   history of the game servers, and it clears every user's paid and checked-in state. It keeps the users and groups,
-  the games, the seating plans, the shop's catalog, the cards and the settings.
+  the games, the seating plans, the sponsors, the shop's catalog, the cards and the settings. The recap lists the
+  sponsors by name and link.
 - A second archive within a minute is refused, so a double click never archives an empty party.
 
 ```sh
