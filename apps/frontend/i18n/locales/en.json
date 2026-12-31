@@ -1105,6 +1105,7 @@
         "free": "{free} free of {total}",
         "uploads": "Uploads",
         "database": "Database",
+        "share": "{percent} % of the backup",
         "backupNeeds": "A full backup needs about {size} of free space, plus a reserve.",
         "largestFiles": "Largest files",
         "largestTables": "Largest database tables",

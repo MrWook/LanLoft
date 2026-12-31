@@ -81,6 +81,25 @@ describe('SettingsStorage', () => {
     )
   })
 
+  it('names the shares of the backup next to the sizes', async () => {
+    await renderCard(usage())
+
+    expect(screen.getByTestId('storage-uploads-share')).toHaveTextContent(
+      'pages.settings.storage.share',
+    )
+    expect(screen.getByTestId('storage-database-share')).toHaveTextContent(
+      'pages.settings.storage.share',
+    )
+  })
+
+  it('lists the largest database tables with their sizes', async () => {
+    await renderCard(usage())
+
+    const [table] = screen.getAllByTestId('storage-table')
+    expect(table).toHaveTextContent('orders')
+    expect(table).toHaveTextContent('256 MiB')
+  })
+
   it('shows what a backup needs', async () => {
     await renderCard(usage())
 

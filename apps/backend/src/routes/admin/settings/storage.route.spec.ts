@@ -6,6 +6,10 @@ import { ADMIN_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissi
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import { predefinedGrants } from '../../../db/seeds/predefinedPermissionGroups'
+import {
+  NOTIFICATION_AREA_PERMISSIONS,
+  NotificationArea,
+} from '@repo/shared/src/api/notificationAreas'
 import storageRoute from './storage.route'
 
 describe('GET /admin/settings/storage', () => {
@@ -61,6 +65,20 @@ describe('GET /admin/settings/storage', () => {
     expect(
       response.json<{ disk: { total: number } }>().disk.total,
     ).toBeGreaterThan(0)
+  })
+
+  it('should be the permission the storage notification area waits for', async () => {
+    const names: string[] = []
+    const app = await setupApp((name) => {
+      names.push(name)
+      return true
+    })
+
+    await app.inject({ method: 'GET', url: '/storage' })
+
+    expect(names).toEqual([
+      NOTIFICATION_AREA_PERMISSIONS[NotificationArea.STORAGE],
+    ])
   })
 
   it('should refuse orga with 403', async () => {

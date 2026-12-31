@@ -30,6 +30,7 @@ import {
   storageReserve,
   walkUploads,
   type FindFileUses,
+  type WalkUploads,
 } from './storageUsage'
 
 const GIB = 1024 ** 3
@@ -204,6 +205,54 @@ describe('storageUsage', () => {
     time += 2_000
     // @ts-expect-error a stub with the parts the service reads
     await readStorageUsage(fastify, options)
+    expect(walk).toHaveBeenCalledTimes(2)
+  })
+
+  it('should share one read between requests that arrive while it runs', async () => {
+    const fastify = {
+      config: { APP_STATIC: { uploadPaths: { uploadPath: uploadDir } } },
+      db: { execute: vi.fn(async () => [[], []]) },
+    }
+    let finishWalk: () => void = () => undefined
+    const walk = vi.fn(
+      () =>
+        new Promise<{ total: number; largest: [] }>((resolve) => {
+          finishWalk = () => {
+            resolve({ total: 0, largest: [] })
+          }
+        }),
+    )
+
+    // @ts-expect-error a stub with the parts the service reads
+    const first = readStorageUsage(fastify, { walk })
+    // @ts-expect-error a stub with the parts the service reads
+    const second = readStorageUsage(fastify, { walk })
+    await vi.waitFor(() => {
+      expect(walk).toHaveBeenCalled()
+    })
+    finishWalk()
+
+    expect(await first).toBe(await second)
+    expect(walk).toHaveBeenCalledTimes(1)
+  })
+
+  it('should read again after a read failed', async () => {
+    const fastify = {
+      config: { APP_STATIC: { uploadPaths: { uploadPath: uploadDir } } },
+      db: { execute: vi.fn(async () => [[], []]) },
+    }
+    const walk = vi
+      .fn<WalkUploads>()
+      .mockRejectedValueOnce(new Error('disk gone'))
+      .mockResolvedValue({ total: 0, largest: [] })
+
+    // @ts-expect-error a stub with the parts the service reads
+    await expect(readStorageUsage(fastify, { walk })).rejects.toThrow(
+      'disk gone',
+    )
+    // @ts-expect-error a stub with the parts the service reads
+    await readStorageUsage(fastify, { walk })
+
     expect(walk).toHaveBeenCalledTimes(2)
   })
 

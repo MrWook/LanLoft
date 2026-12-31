@@ -329,12 +329,12 @@ export interface ReadStorageUsageOptions {
   walk?: WalkUploads
 }
 
-interface CachedUsage {
-  usage: StorageUsage
-  readAt: number
-}
+type CachedUsage =
+  | { status: 'reading'; usage: Promise<StorageUsage> }
+  | { status: 'read'; usage: StorageUsage; readAt: number }
 
-// Walking the uploads costs, so the admin page and a check right after it share one answer
+// Walking the uploads costs, so the admin page and a check right after it share one answer, and requests that arrive
+// while a read runs wait for that read instead of starting their own walk.
 const cache = new WeakMap<object, CachedUsage>()
 
 export const readStorageUsage = async (
@@ -342,16 +342,27 @@ export const readStorageUsage = async (
   { now = Date.now, statfs, walk }: ReadStorageUsageOptions = {},
 ): Promise<StorageUsage> => {
   const cached = cache.get(fastify)
+  if (cached?.status === 'reading') {
+    return await cached.usage
+  }
   if (cached !== undefined && now() - cached.readAt < CACHE_MAX_AGE_MS) {
     return cached.usage
   }
-  const usage = await computeStorageUsage({
+  const reading = computeStorageUsage({
     uploadDir: fastify.config.APP_STATIC.uploadPaths.uploadPath,
     query: createDatabaseQuery(fastify.db),
     findUses: createFileUseFinder(fastify.db),
     statfs,
     walk,
   })
-  cache.set(fastify, { usage, readAt: now() })
-  return usage
+  cache.set(fastify, { status: 'reading', usage: reading })
+  try {
+    const usage = await reading
+    cache.set(fastify, { status: 'read', usage, readAt: now() })
+    return usage
+  } catch (error) {
+    // A failed read is no answer to keep, so the next request reads again.
+    cache.delete(fastify)
+    throw error
+  }
 }

@@ -16,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: createMarkupFilePayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      507: { $ref: 'HttpError' },
     },
     consumes: ['multipart/form-data'],
   }

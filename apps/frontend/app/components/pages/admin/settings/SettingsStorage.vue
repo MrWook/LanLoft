@@ -57,8 +57,20 @@
             <span class="font-weight-medium">
               {{ $t('pages.settings.storage.uploads') }}
             </span>
-            <span data-testid="storage-uploads-total">
-              {{ format(state.usage.uploads.total) }}
+            <span>
+              <span data-testid="storage-uploads-total">
+                {{ format(state.usage.uploads.total) }}
+              </span>
+              <span
+                class="text-medium-emphasis"
+                data-testid="storage-uploads-share"
+              >
+                {{
+                  $t('pages.settings.storage.share', {
+                    percent: Math.round(share(state.usage.uploads.total)),
+                  })
+                }}
+              </span>
             </span>
           </div>
           <VProgressLinear
@@ -74,8 +86,20 @@
             <span class="font-weight-medium">
               {{ $t('pages.settings.storage.database') }}
             </span>
-            <span data-testid="storage-database-total">
-              {{ format(state.usage.database.total) }}
+            <span>
+              <span data-testid="storage-database-total">
+                {{ format(state.usage.database.total) }}
+              </span>
+              <span
+                class="text-medium-emphasis"
+                data-testid="storage-database-share"
+              >
+                {{
+                  $t('pages.settings.storage.share', {
+                    percent: Math.round(share(state.usage.database.total)),
+                  })
+                }}
+              </span>
             </span>
           </div>
           <VProgressLinear
@@ -130,6 +154,7 @@
               v-for="table in state.usage.database.largestTables"
               :key="table.name"
               class="d-flex justify-space-between flex-wrap ga-2"
+              data-testid="storage-table"
             >
               <span>{{ table.name }}</span>
               <span>{{ format(table.size) }}</span>
