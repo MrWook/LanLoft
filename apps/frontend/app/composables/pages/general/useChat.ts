@@ -142,10 +142,16 @@ export default function useChat() {
   }
 
   // The pins come with every page, so the newest page of a catch-up or an opening refreshes them too.
-  const fetchPage = async (id: number, query: ChatMessagesQuery) => {
+  const fetchPage = async (
+    id: number,
+    query: ChatMessagesQuery,
+    onError?: (code: unknown) => boolean,
+  ) => {
     return await useApiCall<ChatMessagesPayload>(
       `${apiBasePath}/${id}/messages`,
       { query },
+      undefined,
+      onError,
     )
   }
 
@@ -199,7 +205,13 @@ export default function useChat() {
     await markRead()
   }
 
+  // The jump that is on its way: while its page loads, the events of the conversation must not be appended (the page
+  // replaces the messages, so an appended one would sit behind a gap), and a newer jump or an open makes it stale.
+  const jump = { ticket: 0, isPending: false }
+
   const open = async (id: number) => {
+    jump.ticket += 1
+    jump.isPending = false
     openId.value = id
     // the page scrolls to the bottom of the new conversation and says so with setAtBottom
     readState.isAtBottom = false
@@ -217,36 +229,6 @@ export default function useChat() {
     pins.value = payload.pins
     hasOlder.value = payload.messages.length >= CHAT_PAGE_LIMIT
     await markRead()
-  }
-
-  // Opens the conversation at a message (a pin or a search hit) with the page around it. The pages after it load when
-  // the reader scrolls down (loadNewer), and the events of new messages wait until then, so they leave no gap.
-  const openAt = async (conversationId: number, messageId: number) => {
-    const isLoaded =
-      openId.value === conversationId &&
-      messages.value.some(({ id }) => id === messageId)
-    if (isLoaded) {
-      return
-    }
-    openId.value = conversationId
-    readState.isAtBottom = false
-    messages.value = []
-    pins.value = []
-    hasOlder.value = false
-    hasNewer.value = false
-    const payload = await fetchPage(conversationId, { around: messageId })
-    if (openId.value !== conversationId || !payload) {
-      return
-    }
-    messages.value = mergeMessages(payload.messages, messages.value)
-    pins.value = payload.pins
-    // The page holds half a page of older messages when there are that many, and the loading of older ones says the
-    // rest.
-    hasOlder.value = payload.messages.length > 0
-    // The page ends with a full run of messages from the named one on, unless the conversation ends there.
-    const fromMessage = payload.messages.filter(({ id }) => id >= messageId)
-    hasNewer.value =
-      fromMessage.length >= CHAT_PAGE_LIMIT - Math.floor(CHAT_PAGE_LIMIT / 2)
   }
 
   // false when there was nothing to load or the request failed, so a jump doesn't loop on it
@@ -329,6 +311,68 @@ export default function useChat() {
       return
     }
     await markRead()
+  }
+
+  // Opens the conversation at a message (a pin or a search hit) with the page around it. The pages after it load when
+  // the reader scrolls down (loadNewer), and the events of new messages wait until then, so they leave no gap.
+  const openAt = async (conversationId: number, messageId: number) => {
+    const isLoaded =
+      openId.value === conversationId &&
+      messages.value.some(({ id }) => id === messageId)
+    if (isLoaded) {
+      return
+    }
+    jump.ticket += 1
+    const { ticket } = jump
+    jump.isPending = true
+    droppedWhileLoading.isDropped = false
+    // The current conversation stays on screen until the page is there, so a failed jump changes nothing.
+    const answer = { isGone: false }
+    const payload = await fetchPage(
+      conversationId,
+      { around: messageId },
+      (code) => {
+        answer.isGone = code === 'notFound'
+        return false
+      },
+    )
+    if (ticket !== jump.ticket) {
+      return
+    }
+    jump.isPending = false
+    if (!payload) {
+      // The message is gone (a pin that the server no longer has), so the bar must not offer it again.
+
+      if (answer.isGone) {
+        pins.value = withoutPin(pins.value, messageId)
+      }
+      // An event that arrived meanwhile was not appended, so the open conversation fetches what it missed.
+      const id = openId.value
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- an event sets it while the page loads
+      if (id !== null && !hasNewer.value && droppedWhileLoading.isDropped) {
+        droppedWhileLoading.isDropped = false
+        await loadAllNewer(id)
+      }
+      return
+    }
+    openId.value = conversationId
+    readState.isAtBottom = false
+    messages.value = payload.messages
+    pins.value = payload.pins
+    // The page holds half a page of older messages when there are that many, and the loading of older ones says the
+    // rest.
+    hasOlder.value = payload.messages.length > 0
+    // The page ends with a full run of messages from the named one on, unless the conversation ends there.
+    const fromMessage = payload.messages.filter(({ id }) => id >= messageId)
+    hasNewer.value =
+      fromMessage.length >= CHAT_PAGE_LIMIT - Math.floor(CHAT_PAGE_LIMIT / 2)
+    // A message that was held back may be newer than the page, and no scroll would ask for it if the page ends the
+    // conversation.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- an event sets it while the page loads
+    if (!hasNewer.value && droppedWhileLoading.isDropped) {
+      droppedWhileLoading.isDropped = false
+      await loadAllNewer(conversationId)
+    }
   }
 
   // The newest page in place of the window that a jump opened, so that an own message shows where it belongs.
@@ -652,14 +696,15 @@ export default function useChat() {
     }
     const isOpen = openId.value === message.conversationId
     // while the window ends before the newest message, an append would leave a gap: scrolling down loads it
-    if (isOpen && !hasNewer.value) {
+    const isWindow = hasNewer.value || jump.isPending
+    if (isOpen && !isWindow) {
       messages.value = mergeMessages(messages.value, [message])
     } else if (isOpen) {
       droppedWhileLoading.isDropped = true
     }
     const isSeen =
       isOpen &&
-      !hasNewer.value &&
+      !isWindow &&
       readState.isAtBottom &&
       document.visibilityState === 'visible'
     // the refetched sidebar already counts the message

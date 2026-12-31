@@ -81,6 +81,7 @@
           <ChatPinBar
             :pins="pins"
             :can-pin="canPinHere"
+            :blocked-ids="blockedIds"
             :nickname-of="nicknameOf"
             @jump="showPinned"
             @unpin="unpin"
@@ -268,9 +269,18 @@ const openConversation = computed(
   () => conversations.value.find(({ id }) => id === openId.value) ?? null,
 )
 
+// Like the composer, pinning needs chatWrite, and the server refuses a direct message with a block, so the toggle stays
+// away from both.
 const canPinHere = computed(() => {
   const conversation = openConversation.value
-  return conversation !== null && canPin(conversation)
+  if (conversation === null || !canWrite.value) {
+    return false
+  }
+  const isBlockedDirect =
+    conversation.kind === ChatConversationKind.DIRECT &&
+    conversation.partnerId !== null &&
+    blockedIds.value.has(conversation.partnerId)
+  return !isBlockedDirect && canPin(conversation)
 })
 const pinnedIds = computed(
   () => new Set(pins.value.map((pinned) => pinned.messageId)),

@@ -730,6 +730,7 @@ describe('useChat', () => {
   const pinOf = (messageId: number, body = `body ${messageId}`): ChatPin => ({
     messageId,
     body,
+    authorId: 2,
     authorName: 'Gordon',
     pinnedAt: '2026-01-01T10:00:00.000Z',
     pinnedByName: 'Me',
@@ -829,6 +830,133 @@ describe('useChat', () => {
     expect($chat.openId.value).toBe(10)
     expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3])
     expect($chat.hasNewer.value).toBe(false)
+  })
+
+  describe('while a jump loads', () => {
+    interface Payload {
+      messages: ChatMessage[]
+      pins: ChatPin[]
+    }
+
+    // answers every request as the server mock does, except the around page, which waits for the spec
+    const holdAround = () => {
+      const answer: { resolve: (payload: Payload | null) => void } = {
+        resolve: () => {
+          throw new Error('The around page was not requested')
+        },
+      }
+      const answered = vi.mocked(useApiCall).getMockImplementation()
+      vi.mocked(useApiCall).mockImplementation((url, options, ...rest) => {
+        if (options.query?.around !== undefined) {
+          return new Promise((resolve) => {
+            answer.resolve = resolve
+          })
+        }
+        return answered?.(url, options, ...rest) ?? Promise.resolve(null)
+      })
+      return answer
+    }
+
+    it('neither appends a live message nor leaves a gap behind it', async () => {
+      server.pages['10 around=100'] = range(75, 124)
+      server.pages['10 after=124'] = range(125, 130)
+      const $chat = await setup()
+      await $chat.open(10)
+      const answer = holdAround()
+
+      const jumping = $chat.openAt(10, 100)
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(999),
+      })
+      await flush()
+      answer.resolve({ messages: range(75, 124), pins: [] })
+      await jumping
+
+      expect($chat.messages.value.some(({ id }) => id === 999)).toBe(false)
+      expect($chat.hasNewer.value).toBe(true)
+      await $chat.loadNewer()
+      expect($chat.messages.value.at(-1)?.id).toBe(130)
+    })
+
+    it('fetches the end when the window ends the conversation and a message came meanwhile', async () => {
+      server.pages['10 latest'] = [message(50)]
+      server.pages['10 around=2'] = range(1, 3)
+      server.pages['10 after=3'] = [message(4)]
+      const $chat = await setup()
+      await $chat.open(10)
+      const answer = holdAround()
+
+      const jumping = $chat.openAt(10, 2)
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(4),
+      })
+      await flush()
+      answer.resolve({ messages: range(1, 3), pins: [] })
+      await jumping
+
+      expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3, 4])
+      expect($chat.hasNewer.value).toBe(false)
+    })
+
+    it('keeps the open conversation when the jump fails', async () => {
+      server.pages['10 latest'] = range(1, 3)
+      const $chat = await setup()
+      await $chat.open(10)
+
+      // no answer for 'around=2': the call fails
+      await $chat.openAt(11, 2)
+
+      expect($chat.openId.value).toBe(10)
+      expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3])
+    })
+
+    it('fetches what came meanwhile when the jump fails', async () => {
+      server.pages['10 after=3'] = [message(4)]
+      const $chat = await setup()
+      await $chat.open(10)
+      const answer = holdAround()
+
+      const jumping = $chat.openAt(10, 99)
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(4),
+      })
+      await flush()
+      answer.resolve(null)
+      await jumping
+
+      expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3, 4])
+    })
+
+    it('drops the pin of a message that the server no longer has', async () => {
+      server.pins = [pinOf(2), pinOf(4)]
+      const $chat = await setup()
+      await $chat.open(10)
+      const answered = vi.mocked(useApiCall).getMockImplementation()
+      vi.mocked(useApiCall).mockImplementation(
+        (url, options, messagePath, onError) => {
+          if (options.query?.around !== undefined) {
+            onError?.('notFound')
+            return Promise.resolve(null)
+          }
+          return (
+            answered?.(url, options, messagePath, onError) ??
+            Promise.resolve(null)
+          )
+        },
+      )
+
+      await $chat.openAt(10, 99)
+      expect($chat.pins.value.map(({ messageId }) => messageId)).toEqual([2, 4])
+      await $chat.openAt(10, 4)
+
+      expect($chat.pins.value.map(({ messageId }) => messageId)).toEqual([2])
+    })
   })
 
   describe('in a window of a jump', () => {

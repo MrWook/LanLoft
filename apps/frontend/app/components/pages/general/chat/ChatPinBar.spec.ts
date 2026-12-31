@@ -9,6 +9,7 @@ import ChatPinBar from './ChatPinBar.vue'
 const pin = (messageId: number, overrides: Partial<ChatPin> = {}): ChatPin => ({
   messageId,
   body: `pinned ${messageId}`,
+  authorId: 2,
   authorName: 'Anna',
   pinnedAt: '2026-12-25T10:00:00.000Z',
   pinnedByName: 'orga',
@@ -17,12 +18,17 @@ const pin = (messageId: number, overrides: Partial<ChatPin> = {}): ChatPin => ({
 
 const renderBar = (
   pins: ChatPin[],
-  props: { canPin?: boolean; onJump?: (id: number) => void } = {},
+  props: {
+    canPin?: boolean
+    blockedIds?: ReadonlySet<number>
+    onJump?: (id: number) => void
+  } = {},
 ) =>
   renderComponent(ChatPinBar, {
     props: {
       pins,
       canPin: false,
+      blockedIds: new Set<number>(),
       nicknameOf: () => undefined,
       ...props,
     },
@@ -65,5 +71,25 @@ describe('ChatPinBar', () => {
 
     renderBar([pin(1)], { canPin: true })
     expect(screen.getByTestId('chat-pin-unpin')).toBeVisible()
+  })
+
+  it('collapses the pin of a blocked author until it is shown', async () => {
+    const user = userEvent.setup()
+    renderBar([pin(1, { authorId: 5 })], { blockedIds: new Set([5]) })
+
+    expect(screen.getByTestId('chat-pin-blocked')).toBeVisible()
+    expect(screen.queryByText('pinned 1')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('chat-pin-reveal'))
+
+    expect(screen.getByText('pinned 1')).toBeVisible()
+  })
+
+  it('names the pin by its text for a screen reader', () => {
+    renderBar([pin(1)])
+
+    expect(screen.getByTestId('chat-pin-jump')).not.toHaveAttribute(
+      'aria-label',
+    )
   })
 })

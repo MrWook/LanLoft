@@ -82,6 +82,15 @@ beforeEach(() => {
   grantPermissions('chatList', 'chatWrite')
 })
 
+const pinned = {
+  messageId: 4,
+  body: 'pinned text',
+  authorId: 3,
+  authorName: 'Bob',
+  pinnedAt: '2026-12-25T10:00:00.000Z',
+  pinnedByName: 'orga',
+}
+
 describe('chat page', () => {
   it('opens the conversation of ?c', async () => {
     useRoute().query.c = '7'
@@ -229,4 +238,60 @@ describe('chat page', () => {
       ).toBe(subtitle)
     },
   )
+
+  describe('the unpin button of the pin bar', () => {
+    const direct: ChatConversation = {
+      ...room,
+      id: 9,
+      kind: ChatConversationKind.DIRECT,
+      name: null,
+      partnerId: 3,
+    }
+    const prepare = (
+      conversation: ChatConversation,
+      blocked: number[] = [],
+    ) => {
+      vi.mocked(useChat).mockReturnValue({
+        ...vi.mocked(useChat)(),
+        conversations: ref([conversation]),
+        pins: ref([pinned]),
+        blockedIds: ref(new Set(blocked)),
+        canPin: vi.fn(() => true),
+      })
+      useRoute().query.c = String(conversation.id)
+    }
+
+    it('shows for a viewer who may write and pin', async () => {
+      prepare(room)
+
+      await renderAsyncComponent(ChatPage)
+
+      expect(screen.getByTestId('chat-pin-unpin')).toBeVisible()
+    })
+
+    it('hides without the permission to write', async () => {
+      grantPermissions('chatList')
+      prepare(room)
+
+      await renderAsyncComponent(ChatPage)
+
+      expect(screen.queryByTestId('chat-pin-unpin')).not.toBeInTheDocument()
+    })
+
+    it('hides in a direct message with a blocked partner', async () => {
+      prepare(direct, [3])
+
+      await renderAsyncComponent(ChatPage)
+
+      expect(screen.queryByTestId('chat-pin-unpin')).not.toBeInTheDocument()
+    })
+
+    it('shows in a direct message without a block', async () => {
+      prepare(direct)
+
+      await renderAsyncComponent(ChatPage)
+
+      expect(screen.getByTestId('chat-pin-unpin')).toBeVisible()
+    })
+  })
 })

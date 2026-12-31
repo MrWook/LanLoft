@@ -8,10 +8,26 @@
         data-testid="chat-pin"
       >
         <VIcon :icon="mdiPin" size="small" class="chat-pin-icon" />
+        <span
+          v-if="isCollapsed(pin)"
+          class="chat-pin-jump text-medium-emphasis"
+          data-testid="chat-pin-blocked"
+        >
+          {{ $t('pages.chat.blockedMessage') }}
+          <button
+            type="button"
+            class="chat-pin-reveal"
+            data-testid="chat-pin-reveal"
+            @click="revealedIds.add(pin.messageId)"
+          >
+            {{ $t('pages.chat.show') }}
+          </button>
+        </span>
         <button
+          v-else
           type="button"
           class="chat-pin-jump"
-          :aria-label="$t('pages.chat.jumpToPin')"
+          :title="$t('pages.chat.jumpToPin')"
           data-testid="chat-pin-jump"
           @click="emit('jump', pin.messageId)"
         >
@@ -57,6 +73,7 @@ interface Props {
   // newest first
   pins: readonly ChatPin[]
   canPin: boolean
+  blockedIds: ReadonlySet<number>
   nicknameOf: (userId: number) => string | undefined
 }
 
@@ -71,6 +88,11 @@ const emit = defineEmits<Emits>()
 const $i18n = useI18n()
 
 const isExpanded = ref(false)
+// the pins of a blocked author that the viewer chose to show, like a message in the list
+const revealedIds = reactive(new Set<number>())
+
+const isCollapsed = (pin: ChatPin) =>
+  props.blockedIds.has(pin.authorId) && !revealedIds.has(pin.messageId)
 
 // The bar shows the newest pin, and all of them once expanded
 const shownPins = computed(() =>
@@ -124,6 +146,11 @@ const textOf = (pin: ChatPin) =>
   border: 0;
   background: none;
   text-align: left;
+}
+
+.chat-pin-reveal {
+  color: rgb(var(--v-theme-primary));
+  text-decoration: underline;
 }
 
 .chat-pin-text {
