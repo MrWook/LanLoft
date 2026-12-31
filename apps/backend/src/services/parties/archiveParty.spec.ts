@@ -8,7 +8,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { count, eq, inArray, sql } from 'drizzle-orm'
+import { asc, count, eq, inArray, sql } from 'drizzle-orm'
 import {
   BalanceTransactionKind,
   OrderLineKind,
@@ -16,6 +16,7 @@ import {
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import archiveParty from './archiveParty'
+import * as carryOver from './carryOver'
 import PartyArchiveError from './PartyArchiveError'
 import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
 import downloadsTable from '~/src/db/schema/independent/downloads'
@@ -36,6 +37,9 @@ import pushSubscriptionsTable from '~/src/db/schema/pushSubscriptions'
 import timetableRemindersTable from '~/src/db/schema/timetableReminders'
 import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
 import TimetableTestRepository from '~/tests/db/repositories/TimetableTest'
+import DutyShiftsTestRepository from '~/tests/db/repositories/DutyShiftsTest'
+import timetableTable from '~/src/db/schema/independent/timetable'
+import dutyShiftsTable from '~/src/db/schema/dutyShifts'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -109,6 +113,9 @@ describe('archiveParty', () => {
       'balanceTransactions',
       'orderItems',
       'orders',
+      'timetableReminders',
+      'timetable',
+      'dutyShifts',
     ]) {
       await isolated.db.execute(sql.raw(`DELETE FROM \`${table}\``))
     }
@@ -136,7 +143,7 @@ describe('archiveParty', () => {
   })
 
   it('stores the recap of the running party and wipes it', async () => {
-    const id = await archiveParty(isolated.db, NEXT_PARTY)
+    const { id } = await archiveParty(isolated.db, NEXT_PARTY)
 
     const party = await new PartiesRepository(isolated.db).findById(id)
     expect(party).toMatchObject({
@@ -159,7 +166,7 @@ describe('archiveParty', () => {
     })
     await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 1`)
 
-    const id = await archiveParty(isolated.db, NEXT_PARTY)
+    const { id } = await archiveParty(isolated.db, NEXT_PARTY)
 
     const party = await new PartiesRepository(isolated.db).findById(id)
     expect(party?.recap.downloads).toEqual([{ name: 'Patch', fetchCount: 7 }])
@@ -172,7 +179,7 @@ describe('archiveParty', () => {
     await settings.update('lanPartyStart', '2026-11-20T00:00:00.000Z')
     await settings.update('lanPartyEnd', '2026-11-22T00:00:00.000Z')
 
-    const id = await archiveParty(isolated.db, NEXT_PARTY)
+    const { id } = await archiveParty(isolated.db, NEXT_PARTY)
 
     expect(await new PartiesRepository(isolated.db).findById(id)).toMatchObject(
       {
@@ -220,9 +227,9 @@ describe('archiveParty', () => {
       .values({ timetableId: entry.id, userId: simulated.id })
       .execute()
 
-    await expect(archiveParty(isolated.db, NEXT_PARTY)).resolves.toBeTypeOf(
-      'number',
-    )
+    await expect(archiveParty(isolated.db, NEXT_PARTY)).resolves.toMatchObject({
+      id: expect.any(Number) as number,
+    })
 
     const remaining = await isolated.db
       .select({ id: usersTable.id })
@@ -247,9 +254,9 @@ describe('archiveParty', () => {
         .execute()
     }
 
-    await expect(archiveParty(isolated.db, NEXT_PARTY)).resolves.toBeTypeOf(
-      'number',
-    )
+    await expect(archiveParty(isolated.db, NEXT_PARTY)).resolves.toMatchObject({
+      id: expect.any(Number) as number,
+    })
 
     const remaining = await isolated.db
       .select({ id: gameServersTable.id })
@@ -339,7 +346,7 @@ describe('archiveParty', () => {
   })
 
   it('archives again once the last archive is a minute old', async () => {
-    const id = await archiveParty(isolated.db, NEXT_PARTY)
+    const { id } = await archiveParty(isolated.db, NEXT_PARTY)
     // The database's clock wrote createdAt, so the spec ages the row with it too
     await isolated.db
       .update(partiesTable)
@@ -362,7 +369,7 @@ describe('archiveParty', () => {
     expect(await countRows(partiesTable)).toBe(0)
     expect(await countRows(balanceTransactionsTable)).toBe(1)
 
-    const id = await archiveParty(isolated.db, {
+    const { id } = await archiveParty(isolated.db, {
       ...NEXT_PARTY,
       acceptOpenMoney: true,
     })
@@ -396,7 +403,7 @@ describe('archiveParty', () => {
     expect(await countRows(partiesTable)).toBe(0)
     expect(await countRows(balanceTransactionsTable)).toBe(2)
 
-    const id = await archiveParty(isolated.db, {
+    const { id } = await archiveParty(isolated.db, {
       ...NEXT_PARTY,
       acceptOpenMoney: true,
     })
@@ -441,7 +448,7 @@ describe('archiveParty', () => {
     expect(await countRows(ordersTable)).toBe(1)
     expect(beforeWipe).not.toHaveBeenCalled()
 
-    const id = await archiveParty(isolated.db, {
+    const { id } = await archiveParty(isolated.db, {
       ...NEXT_PARTY,
       acceptOpenMoney: true,
     })
@@ -473,5 +480,184 @@ describe('archiveParty', () => {
     expect(await countRows(etiPlayersTable)).toBe(1)
     expect(await countRows(balanceTransactionsTable)).toBe(1)
     expect(await settings.findValue('name')).toBe('LanLoft 2026')
+  })
+
+  describe('carrying the timetable and the shifts over', () => {
+    const timetable = () => new TimetableTestRepository(isolated.db)
+    const shifts = () => new DutyShiftsTestRepository(isolated.db)
+    const readTimetable = async () =>
+      await isolated.db
+        .select()
+        .from(timetableTable)
+        .orderBy(asc(timetableTable.start))
+        .execute()
+    const readShifts = async () =>
+      await isolated.db
+        .select()
+        .from(dutyShiftsTable)
+        .orderBy(asc(dutyShiftsTable.start))
+        .execute()
+
+    const startParty = async (start: string, end: string) => {
+      await settings.update('lanPartyStart', start)
+      await settings.update('lanPartyEnd', end)
+    }
+
+    it("carries the timetable over to the next party's dates", async () => {
+      await startParty('2026-05-01', '2026-05-03')
+      await timetable().seedEntry({
+        title: 'Opening',
+        details: 'In the hall',
+        start: new Date('2026-05-02T16:00:00.000Z'),
+        end: new Date('2026-05-02T17:30:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-17',
+      })
+
+      const entries = await readTimetable()
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({
+        title: 'Opening',
+        details: 'In the hall',
+        start: new Date('2026-05-16T16:00:00.000Z'),
+        end: new Date('2026-05-16T17:30:00.000Z'),
+      })
+      expect(result.carriedOver.timetable).toBe(1)
+      expect(result.leftOut).toEqual([])
+    })
+
+    it('carries the shifts over without holder and offer', async () => {
+      await startParty('2026-05-01', '2026-05-03')
+      await shifts().seedEntry({
+        title: 'Bar',
+        userId,
+        note: 'Bring the key',
+        start: new Date('2026-05-02T10:00:00.000Z'),
+        end: new Date('2026-05-02T12:00:00.000Z'),
+      })
+      await shifts().seedEntry({
+        title: 'Door',
+        userId,
+        offeredAt: new Date('2026-05-01T08:00:00.000Z'),
+        start: new Date('2026-05-02T12:00:00.000Z'),
+        end: new Date('2026-05-02T14:00:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-17',
+      })
+
+      const carried = await readShifts()
+      expect(carried).toHaveLength(2)
+      expect(carried.map((shift) => shift.userId)).toEqual([null, null])
+      expect(carried.map((shift) => shift.offeredAt)).toEqual([null, null])
+      expect(carried[0]).toMatchObject({
+        title: 'Bar',
+        note: 'Bring the key',
+        start: new Date('2026-05-16T10:00:00.000Z'),
+      })
+      expect(carried[1]).toMatchObject({ title: 'Door', note: null })
+      expect(result.carriedOver).toEqual({
+        timetable: 0,
+        dutyShifts: 2,
+        dutySeries: 0,
+      })
+    })
+
+    it('leaves out what falls after a shorter party and lists it', async () => {
+      // Friday to Sunday, followed by a party from Friday to Saturday
+      await startParty('2026-05-01', '2026-05-03')
+      await timetable().seedEntry({
+        title: 'Friday',
+        start: new Date('2026-05-01T18:00:00.000Z'),
+        end: new Date('2026-05-01T19:00:00.000Z'),
+      })
+      await timetable().seedEntry({
+        title: 'Sunday',
+        start: new Date('2026-05-03T10:00:00.000Z'),
+        end: new Date('2026-05-03T11:00:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-16',
+      })
+
+      expect((await readTimetable()).map((entry) => entry.title)).toEqual([
+        'Friday',
+      ])
+      expect(result.carriedOver.timetable).toBe(1)
+      expect(result.leftOut).toEqual([
+        {
+          kind: 'timetable',
+          title: 'Sunday',
+          start: new Date('2026-05-17T10:00:00.000Z'),
+          count: 1,
+        },
+      ])
+    })
+
+    it("keeps an entry that lay after the old party's end", async () => {
+      await startParty('2026-05-01', '2026-05-03')
+      await timetable().seedEntry({
+        title: 'Teardown',
+        start: new Date('2026-05-04T10:00:00.000Z'),
+        end: new Date('2026-05-04T12:00:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-17',
+      })
+
+      expect(await readTimetable()).toMatchObject([
+        { title: 'Teardown', start: new Date('2026-05-18T10:00:00.000Z') },
+      ])
+      expect(result.leftOut).toEqual([])
+    })
+
+    it('keeps the local time across a change of the clocks', async () => {
+      await startParty('2027-03-19', '2027-03-21')
+      await timetable().seedEntry({
+        title: 'Evening',
+        start: new Date('2027-03-20T17:00:00.000Z'),
+        end: new Date('2027-03-20T18:00:00.000Z'),
+      })
+
+      await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2027-04-02',
+        end: '2027-04-04',
+      })
+
+      // 18:00 in Berlin is 17:00 UTC before the change and 16:00 UTC after it
+      expect(await readTimetable()).toMatchObject([
+        { start: new Date('2027-04-03T16:00:00.000Z') },
+      ])
+    })
+
+    it('rolls back the archive when the carry-over fails', async () => {
+      await timetable().seedEntry({ title: 'Opening' })
+      vi.spyOn(carryOver, 'writeCarryOver').mockRejectedValue(
+        new Error('lost the connection'),
+      )
+
+      await expect(archiveParty(isolated.db, NEXT_PARTY)).rejects.toThrow(
+        'lost the connection',
+      )
+
+      expect(await countRows(partiesTable)).toBe(0)
+      expect(await settings.findValue('name')).toBe('LanLoft 2026')
+      expect(await settings.findValue('lanPartyStart')).toBe('2026-11-20')
+      expect(await readTimetable()).toMatchObject([{ title: 'Opening' }])
+    })
   })
 })

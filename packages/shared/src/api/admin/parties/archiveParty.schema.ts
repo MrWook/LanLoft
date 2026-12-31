@@ -12,7 +12,33 @@ export const archivePartyBodySchema = Type.Object({
   acceptOpenMoney: Type.Boolean(),
 })
 
-export const archivePartyPayloadSchema = Type.Object({ id: Type.Integer() })
+// What the archive did not carry over to the next party: a timetable entry, a duty shift or a series whose first shift
+// would start after the new party's end. `count` is the number of shifts of a series and 1 for a single entry.
+export const carryOverLeftOutTypebox = Type.Object({
+  kind: Type.Union([
+    Type.Literal('timetable'),
+    Type.Literal('dutyShift'),
+    Type.Literal('dutySeries'),
+  ]),
+  title: Type.String(),
+  start: Type.String({ format: 'date-time' }),
+  count: Type.Integer(),
+})
+
+export const carryOverResultTypebox = Type.Object({
+  carriedOver: Type.Object({
+    timetable: Type.Integer(),
+    dutyShifts: Type.Integer(),
+    dutySeries: Type.Integer(),
+  }),
+  leftOut: Type.Array(carryOverLeftOutTypebox),
+})
+
+export const archivePartyPayloadSchema = Type.Object({
+  id: Type.Integer(),
+  ...carryOverResultTypebox.properties,
+})
 
 export type ArchivePartyBody = Static<typeof archivePartyBodySchema>
+export type CarryOverResultPayload = Static<typeof carryOverResultTypebox>
 export type ArchivePartyPayload = Static<typeof archivePartyPayloadSchema>

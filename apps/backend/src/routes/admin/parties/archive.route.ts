@@ -76,7 +76,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           }),
         )
       try {
-        const id = fastify.lanServerSync
+        const result = fastify.lanServerSync
           ? await fastify.lanServerSync.pause(run)
           : await run()
         // The pictures of the help requests went with the rows, so their files go once the commit holds.
@@ -86,7 +86,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.liveUpdates.sendToHolders('chatList', {
           kind: 'party.archived',
         })
-        return { id }
+        return result
       } catch (error) {
         if (error instanceof PartyArchiveError) {
           throw fastify.customErrors[error.code]({ origin: 'partiesArchive' })

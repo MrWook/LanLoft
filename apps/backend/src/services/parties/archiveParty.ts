@@ -7,6 +7,12 @@ import buildRecap from './buildRecap'
 import wipeParty from './wipeParty'
 import deleteSimulatedUsers from './deleteSimulatedUsers'
 import deleteSimulatedGameServers from './deleteSimulatedGameServers'
+import { DEFAULT_TIME_ZONE } from '../../db/repository/Settings'
+import {
+  readCarryOver,
+  writeCarryOver,
+  type CarryOverResult,
+} from './carryOver'
 import PartyArchiveError from './PartyArchiveError'
 
 // The settings hold a day as yyyy-MM-dd, or as the ISO time of its midnight UTC once the settings page saved it, so the
@@ -21,7 +27,7 @@ const toDay = (name: string, value: string | null): Date => {
 }
 
 // Stores the recap of the running party, empties its tables and sets up the next one, all in one transaction: a
-// failure anywhere leaves the party as it was. It resolves with the id of the stored party. beforeWipe runs once every
+// failure anywhere leaves the party as it was. It resolves with the id of the stored party and what the next party took over from the timetable and the duty rota. beforeWipe runs once every
 // refusal has been checked, so a refused archive leaves what it would stop (the party simulation) running. onImagesWiped
 // gets the stored paths of the help desk pictures, whose files the caller removes once the transaction committed.
 const archiveParty = async (
@@ -29,7 +35,7 @@ const archiveParty = async (
   next: ArchivePartyBody,
   beforeWipe: () => Promise<void> = () => Promise.resolve(),
   onImagesWiped: (paths: readonly string[]) => void = () => undefined,
-): Promise<number> =>
+): Promise<{ id: number } & CarryOverResult> =>
   await db.transaction(
     async (tx) => {
       const settings = new SettingsRepository(tx)
@@ -67,6 +73,11 @@ const archiveParty = async (
         recap,
       }
 
+      const timeZone =
+        (await settings.findValue('timeZone')) ?? DEFAULT_TIME_ZONE
+      // The next party takes the timetable and the single shifts over, so they are read before the wipe empties them.
+      const carryOverSource = await readCarryOver(tx)
+
       // The transaction holds only the name setting and the parties rows here, which the simulation never touches,
       // so waiting for its build or tick cannot deadlock.
       await beforeWipe()
@@ -80,7 +91,15 @@ const archiveParty = async (
       await settings.update('name', next.name)
       await settings.update('lanPartyStart', next.start)
       await settings.update('lanPartyEnd', next.end)
-      return id
+      const carryOver = await writeCarryOver(tx, carryOverSource, {
+        old: {
+          start: party.start.toISOString().slice(0, 10),
+          end: party.end.toISOString().slice(0, 10),
+        },
+        next: { start: next.start, end: next.end },
+        timeZone,
+      })
+      return { id, ...carryOver }
     },
     { isolationLevel: 'read committed' },
   )

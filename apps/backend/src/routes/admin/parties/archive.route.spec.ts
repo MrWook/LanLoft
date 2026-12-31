@@ -12,6 +12,11 @@ import type { ErrorBody } from '~/tests/utils/errorBody'
 
 vi.mock('../../../services/parties/archiveParty', () => ({ default: vi.fn() }))
 
+const NO_CARRY_OVER = {
+  carriedOver: { timetable: 0, dutyShifts: 0, dutySeries: 0 },
+  leftOut: [],
+}
+
 const removeFile = vi.fn<(storedPath: string) => Promise<void>>()
 
 const NEXT_PARTY = {
@@ -82,12 +87,12 @@ describe('POST /admin/parties/archive', () => {
   })
 
   it('archives and answers with the id of the stored party', async () => {
-    vi.mocked(archiveParty).mockResolvedValue(4)
+    vi.mocked(archiveParty).mockResolvedValue({ id: 4, ...NO_CARRY_OVER })
 
     const response = await archive(NEXT_PARTY)
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ id: 4 })
+    expect(response.json()).toEqual({ id: 4, ...NO_CARRY_OVER })
     expect(archiveParty).toHaveBeenCalledWith(
       expect.anything(),
       NEXT_PARTY,
@@ -96,11 +101,42 @@ describe('POST /admin/parties/archive', () => {
     )
   })
 
+  it('answers what the next party took over and what it left out', async () => {
+    vi.mocked(archiveParty).mockResolvedValue({
+      id: 4,
+      carriedOver: { timetable: 2, dutyShifts: 1, dutySeries: 0 },
+      leftOut: [
+        {
+          kind: 'timetable',
+          title: 'Sunday brunch',
+          start: new Date('2027-03-15T09:00:00.000Z'),
+          count: 1,
+        },
+      ],
+    })
+
+    const response = await archive(NEXT_PARTY)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({
+      id: 4,
+      carriedOver: { timetable: 2, dutyShifts: 1, dutySeries: 0 },
+      leftOut: [
+        {
+          kind: 'timetable',
+          title: 'Sunday brunch',
+          start: '2027-03-15T09:00:00.000Z',
+          count: 1,
+        },
+      ],
+    })
+  })
+
   it('removes the files of the pictures once the archive committed', async () => {
     vi.mocked(archiveParty).mockImplementation(
       async (_db, _next, _beforeWipe, onImagesWiped) => {
         onImagesWiped?.(['/.private/help-desk/a.png'])
-        return await Promise.resolve(4)
+        return await Promise.resolve({ id: 4, ...NO_CARRY_OVER })
       },
     )
     removeFile.mockResolvedValue(undefined)
@@ -139,13 +175,13 @@ describe('POST /admin/parties/archive', () => {
     }
     vi.mocked(archiveParty).mockImplementation(() => {
       events.push('archived')
-      return Promise.resolve(6)
+      return Promise.resolve({ id: 6, ...NO_CARRY_OVER })
     })
 
     const response = await archive(NEXT_PARTY, { pause })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ id: 6 })
+    expect(response.json()).toEqual({ id: 6, ...NO_CARRY_OVER })
     expect(events).toEqual(['paused', 'archived', 'resumed'])
   })
 
@@ -157,7 +193,7 @@ describe('POST /admin/parties/archive', () => {
       async (_db, _next, beforeWipe) => {
         await beforeWipe?.()
         events.push('archived')
-        return 8
+        return { id: 8, ...NO_CARRY_OVER }
       },
     )
     const stop = () => {
@@ -181,7 +217,7 @@ describe('POST /admin/parties/archive', () => {
     })
     vi.mocked(archiveParty).mockImplementation(async () => {
       events.push('archived')
-      return Promise.resolve(6)
+      return Promise.resolve({ id: 6, ...NO_CARRY_OVER })
     })
 
     const response = await archive(
@@ -229,7 +265,7 @@ describe('POST /admin/parties/archive', () => {
   })
 
   it('accepts a party of one day, which starts the day it ends', async () => {
-    vi.mocked(archiveParty).mockResolvedValue(5)
+    vi.mocked(archiveParty).mockResolvedValue({ id: 5, ...NO_CARRY_OVER })
     const oneDay = { ...NEXT_PARTY, start: '2027-03-14' }
 
     const response = await archive(oneDay)
