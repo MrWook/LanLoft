@@ -18,6 +18,8 @@
   },
   "dependencies": {
     "@mdi/font": "7.2.96",
+    "@repo/shared": "*",
+    "@repo/db": "*",
     "chart.js": "4.4.0",
     "date-fns": "2.30.0",
     "dplayer": "1.27.1",

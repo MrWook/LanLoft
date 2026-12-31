@@ -41,9 +41,9 @@
 
 <script lang="ts" setup>
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
-import ButtonEdit from '~/components/buttons/ButtonEdit.vue'
-import ButtonDelete from '~/components/buttons/ButtonDelete.vue'
-import type { TimetableEvent } from '~/components/form/formTimetable/formTimetable.props'
+import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
+import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import type { TimetableEvent } from '~/components/common/form/formTimetable/formTimetable.props'
 
 interface Props {
   event: TimetableEvent

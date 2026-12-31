@@ -31,8 +31,8 @@
 // @ts-expect-error
 import VueCal from 'vue-cal'
 import 'vue-cal/dist/vuecal.css'
-import FormTimetableEventMenu from '~/components/form/formTimetable/FormTimetableEventMenu.vue'
-import type { TimetableEvent } from '~/components/form/formTimetable/formTimetable.props'
+import FormTimetableEventMenu from '~/components/common/form/formTimetable/FormTimetableEventMenu.vue'
+import type { TimetableEvent } from '~/components/common/form/formTimetable/formTimetable.props'
 
 interface Props {
   start: Date | null

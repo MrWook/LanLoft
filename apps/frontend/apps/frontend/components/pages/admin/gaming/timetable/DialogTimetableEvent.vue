@@ -44,12 +44,12 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import FormDayTimePicker from '~/components/form/FormDayTimePicker.vue'
+import FormDayTimePicker from '~/components/common/form/FormDayTimePicker.vue'
 import { ruleRequire } from '~/utils/formRules'
 import useApiCall from '~/composables/utils/useApiCall'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import type { ModelEdit } from '~/components/form/formTimetable/formTimetable.props'
+import type { ModelEdit } from '~/components/common/form/formTimetable/formTimetable.props'
 import type { ApiAddResponse } from '~/types'
 import useSettings from '@lan-loft/frontend/apps/frontend/composables/useSettings'
 

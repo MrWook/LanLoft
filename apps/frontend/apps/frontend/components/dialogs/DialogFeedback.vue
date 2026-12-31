@@ -38,7 +38,7 @@
 <script lang="ts" setup>
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import { ruleRequire } from '~/utils/formRules'
-import FormTextArea from '~/components/form/FormTextArea.vue'
+import FormTextArea from '~/components/common/form/FormTextArea.vue'
 import useApiCall from '~/composables/utils/useApiCall'
 
 const dialog = ref(false)
@@ -58,13 +58,9 @@ const resetForm = () => {
   }
 }
 
-const apiConfig = {
-  route: '/admin/feedback',
-  method: 'post' as const,
-}
 const save = async () => {
-  const result = await useApiCall(apiConfig.route, {
-    method: apiConfig.method,
+  const result = await useApiCall('/admin/feedback', {
+    method: 'post',
     body: model.value,
   })
 

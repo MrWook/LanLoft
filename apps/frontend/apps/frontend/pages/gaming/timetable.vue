@@ -36,7 +36,7 @@
 
 <script lang="ts" setup>
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
-import FormTimetable from '~/components/form/formTimetable/FormTimetable.vue'
+import FormTimetable from '~/components/common/form/formTimetable/FormTimetable.vue'
 import { useI18n } from 'vue-i18n'
 import useApiCall from '~/composables/utils/useApiCall'
 import { isAfter, isBefore } from 'date-fns'
@@ -44,7 +44,7 @@ import type {
   ModelEdit,
   TimetableEvent,
   TimetableResponseEvent,
-} from '~/components/form/formTimetable/formTimetable.props'
+} from '~/components/common/form/formTimetable/formTimetable.props'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'

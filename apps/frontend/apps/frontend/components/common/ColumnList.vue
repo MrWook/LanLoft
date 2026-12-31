@@ -20,7 +20,7 @@
 </template>
 
 <script lang="ts" setup>
-import CopyToClipboard from '~/components/CopyToClipboard.vue'
+import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 
 export interface ListData {
   key: string
