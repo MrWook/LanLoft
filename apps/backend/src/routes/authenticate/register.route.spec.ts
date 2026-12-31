@@ -55,6 +55,8 @@ const mockCreate = () =>
       discord: null,
       battleNet: null,
       epic: null,
+      paidAt: null,
+      checkedInAt: null,
       permissionGroupId: data.permissionGroupId,
     }))
 
@@ -79,7 +81,7 @@ describe('POST /authenticate/register', () => {
     expect(configs).toEqual([
       expect.objectContaining({
         name: 'register',
-        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
       }),
     ])
   })

@@ -8,6 +8,8 @@ export const listUserEntry = Type.Object({
   isSuper: Type.Boolean(),
   permissionGroupId: Type.Number(),
   mustChangePassword: Type.Boolean(),
+  paidAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  checkedInAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
 })
 
 export const listUserPayloadSchema = Type.Array(listUserEntry)

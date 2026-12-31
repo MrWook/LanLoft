@@ -57,6 +57,8 @@ const existingUser = {
   discord: null,
   battleNet: null,
   epic: null,
+  paidAt: null,
+  checkedInAt: null,
   permissionGroupId: 2,
 }
 
@@ -95,7 +97,7 @@ describe('PUT /admin/users/edit/:id', () => {
       {
         isPermissionNeeded: true,
         name: 'usersEdit',
-        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
       },
     ])
   })

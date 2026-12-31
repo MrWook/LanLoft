@@ -73,6 +73,8 @@ describe('PUT /profile', () => {
       discord: null,
       battleNet: null,
       epic: null,
+      paidAt: null,
+      checkedInAt: null,
     })
     const app = await setupApp()
 

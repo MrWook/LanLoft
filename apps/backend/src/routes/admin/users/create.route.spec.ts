@@ -59,7 +59,7 @@ describe('POST /admin/users/create', () => {
       {
         name: 'usersCreate',
         isPermissionNeeded: true,
-        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
       },
     ])
   })
@@ -100,6 +100,8 @@ describe('POST /admin/users/create', () => {
         discord: null,
         battleNet: null,
         epic: null,
+        paidAt: null,
+        checkedInAt: null,
         permissionGroupId: data.permissionGroupId,
       }))
     const app = await setupApp()
@@ -151,6 +153,8 @@ describe('POST /admin/users/create', () => {
         discord: null,
         battleNet: null,
         epic: null,
+        paidAt: null,
+        checkedInAt: null,
         permissionGroupId: data.permissionGroupId,
       }))
     const app = await setupApp()

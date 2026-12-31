@@ -31,7 +31,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         isPermissionNeeded: true,
         name: 'usersCreate',
         // an active user shows up in the attendee list
-        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
       },
     },
     async (request) => {

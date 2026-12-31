@@ -31,6 +31,8 @@ export const storedUser = (
   discord: null,
   battleNet: null,
   epic: null,
+  paidAt: null,
+  checkedInAt: null,
   permissionGroupId: 2,
   ...overrides,
 })

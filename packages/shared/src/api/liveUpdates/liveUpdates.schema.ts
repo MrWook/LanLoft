@@ -16,6 +16,7 @@ export enum LiveUpdateTopic {
   GAME_SEARCH = 'gameSearch',
   ORDERS = 'orders',
   ATTENDEES = 'attendees',
+  USERS = 'users',
   SETTINGS = 'settings',
 }
 

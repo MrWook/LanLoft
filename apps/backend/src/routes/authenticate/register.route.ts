@@ -38,7 +38,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         // every sign-up hashes a password and adds an account, so one visitor can't flood the users
         rateLimit: { max: 5, timeWindow: '15 minutes' },
         // an active attendee shows up in the attendee list
-        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
       },
     },
     async (request, reply) => {

@@ -21,6 +21,8 @@ const existingUser = {
   discord: null,
   battleNet: null,
   epic: null,
+  paidAt: null,
+  checkedInAt: null,
   permissionGroupId: 2,
 }
 
@@ -47,6 +49,7 @@ describe('DELETE /admin/users/remove/:id', () => {
             LiveUpdateTopic.ANNOUNCEMENTS,
             LiveUpdateTopic.ORDERS,
             LiveUpdateTopic.ATTENDEES,
+            LiveUpdateTopic.USERS,
           ],
         },
       },
