@@ -1,11 +1,12 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { asc, eq, inArray } from 'drizzle-orm'
+import { asc, eq, inArray, sql } from 'drizzle-orm'
 import gamesTable, {
   GamesTable,
   GamesTableNew,
 } from '../schema/independent/games'
 import tournamentsTable from '../schema/tournament/tournaments'
 import gameSearchTable from '../schema/gameSearch'
+import gameFollowsTable from '../schema/gameFollows'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
@@ -83,8 +84,9 @@ class GamesRepository {
     await this.db.insert(gamesTable).values(data).execute()
   }
 
-  // Moves the merged ids, the tournaments and the game searches onto the target
-  // and removes the source in one transaction, so a failure cannot leave both
+  // Moves the merged ids, the tournaments, the game searches and the follows
+  // onto the target (every table that references games.name needs a line here,
+  // or the cascade of the delete drops its rows) and removes the source in one transaction, so a failure cannot leave both
   // games with the same ids, the removal cannot take the game off its
   // tournaments and cannot delete its searches. Both games are locked in the
   // order of their names and checked under the lock, so two merges of one
@@ -134,6 +136,13 @@ class GamesRepository {
         .set({ gameName: targetName })
         .where(eq(gameSearchTable.gameName, sourceName))
         .execute()
+      // A user who follows both games keeps the follow of the target, so the
+      // copy ignores the duplicate key and the cascade removes the source rows.
+      await transaction.execute(
+        sql`INSERT IGNORE INTO ${gameFollowsTable} (userId, gameName, createdAt)
+          SELECT userId, ${targetName}, createdAt FROM ${gameFollowsTable}
+          WHERE gameName = ${sourceName}`,
+      )
       await transaction
         .delete(gamesTable)
         .where(eq(gamesTable.name, sourceName))

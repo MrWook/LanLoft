@@ -21,6 +21,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/game-follows/:gameName',
     {
       schema,
+      // Which games someone follows is private, so it is no record for the admins
       config: { isPermissionNeeded: true, name: ROUTE_NAME, audit: false },
     },
     async (request, reply) => {

@@ -12,6 +12,8 @@ import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
 import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
 import etiPlayerLinksTable from '~/src/db/schema/independent/etiPlayerLinks'
 import notificationMutesTable from '~/src/db/schema/notificationMutes'
+import gameFollowsTable from '~/src/db/schema/gameFollows'
+import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import { EtiPlayerSource } from '~/src/db/schema/independent/etiPlayers'
 import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import ordersTable from '~/src/db/schema/orders/orders'
@@ -113,12 +115,17 @@ describe('exportUserData', () => {
     await db
       .insert(notificationMutesTable)
       .values({ userId, area: `${label}-area` })
+    const game = await new GamesTestRepository(db).seedEntry()
+    await db
+      .insert(gameFollowsTable)
+      .values({ userId, gameName: game.name, createdAt: now })
+    return game.name
   }
 
   it('should export only the rows of the user', async () => {
     const first = await users.seedEntry({ permissionGroupId })
     const second = await users.seedEntry({ permissionGroupId })
-    await seedRows(first.id, first.username, 'first')
+    const followedGame = await seedRows(first.id, first.username, 'first')
     await seedRows(second.id, second.username, 'second')
 
     const result = await exportUserData(drizzleSetup.db, first.id)
@@ -158,6 +165,7 @@ describe('exportUserData', () => {
       'first-machine',
     ])
     expect(result!.notificationMutes).toEqual(['first-area'])
+    expect(result!.gameFollows).toEqual([followedGame])
     expect(JSON.stringify(result)).not.toContain('second')
   })
 
@@ -218,6 +226,7 @@ describe('exportUserData', () => {
       balanceCard: null,
       etiPlayerLinks: [],
       notificationMutes: [],
+      gameFollows: [],
       auditEntries: [],
     })
     expect(new Date(result!.exportedAt).getTime()).not.toBeNaN()

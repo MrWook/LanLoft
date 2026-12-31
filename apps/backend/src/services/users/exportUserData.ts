@@ -31,6 +31,7 @@ import dutyShiftsTable from '../../db/schema/dutyShifts'
 import balanceCardsTable from '../../db/schema/orders/balanceCards'
 import etiPlayerLinksTable from '../../db/schema/independent/etiPlayerLinks'
 import notificationMutesTable from '../../db/schema/notificationMutes'
+import gameFollowsTable from '../../db/schema/gameFollows'
 
 const toIso = (date: Date) => date.toISOString()
 const toNullableIso = (date: Date | null) => (date ? toIso(date) : null)
@@ -319,6 +320,13 @@ const exportUserData = async (
     .orderBy(asc(notificationMutesTable.area))
     .execute()
 
+  const gameFollows = await db
+    .select({ gameName: gameFollowsTable.gameName })
+    .from(gameFollowsTable)
+    .where(eq(gameFollowsTable.userId, userId))
+    .orderBy(asc(gameFollowsTable.gameName))
+    .execute()
+
   return {
     exportedAt: toIso(new Date()),
     profile: {
@@ -409,6 +417,7 @@ const exportUserData = async (
       linkedAt: toIso(link.linkedAt),
     })),
     notificationMutes: notificationMutes.map((mute) => mute.area),
+    gameFollows: gameFollows.map((follow) => follow.gameName),
     auditEntries: auditEntries.map((entry) => ({
       createdAt: toIso(entry.createdAt),
       method: entry.method,

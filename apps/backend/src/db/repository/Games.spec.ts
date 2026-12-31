@@ -9,6 +9,7 @@ import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGr
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
+import gameFollowsTable from '~/src/db/schema/gameFollows'
 import tournamentsTable from '~/src/db/schema/tournament/tournaments'
 import {
   TournamentMode,
@@ -195,6 +196,51 @@ describe('GamesRepository', () => {
     await permissionGroupsRepository.deleteEntry(permissionGroup.id)
     await repository.deleteEntry(target.name)
   })
+  it('should move the follows of the source game to the target game and keep a double follow once', async () => {
+    const target = await repository.seedEntry({ etiId: null })
+    const source = await repository.seedEntry({ gamedigId: null })
+    const permissionGroupsRepository = new PermissionGroupsTestRepository(
+      drizzleSetup.db,
+    )
+    const usersRepository = new UsersTestRepository(drizzleSetup.db)
+    const permissionGroup = await permissionGroupsRepository.seedEntry()
+    const movedUser = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const doubleUser = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const createdAt = new Date('2026-11-20T10:00:00.000Z')
+    await drizzleSetup.db.insert(gameFollowsTable).values([
+      { userId: movedUser.id, gameName: source.name, createdAt },
+      { userId: doubleUser.id, gameName: source.name, createdAt },
+      { userId: doubleUser.id, gameName: target.name, createdAt },
+    ])
+
+    await repository.merge(target.name, source.name)
+
+    const follows = await drizzleSetup.db
+      .select()
+      .from(gameFollowsTable)
+      .where(inArray(gameFollowsTable.userId, [movedUser.id, doubleUser.id]))
+    expect(
+      follows.map((follow) => `${follow.userId}:${follow.gameName}`).sort(),
+    ).toEqual(
+      [
+        `${movedUser.id}:${target.name}`,
+        `${doubleUser.id}:${target.name}`,
+      ].sort(),
+    )
+
+    await drizzleSetup.db
+      .delete(gameFollowsTable)
+      .where(inArray(gameFollowsTable.userId, [movedUser.id, doubleUser.id]))
+    await usersRepository.deleteEntry(movedUser.id)
+    await usersRepository.deleteEntry(doubleUser.id)
+    await permissionGroupsRepository.deleteEntry(permissionGroup.id)
+    await repository.deleteEntry(target.name)
+  })
+
   it('should merge a gamedig-only game into an eti-only game', async () => {
     const target = await repository.seedEntry({ gamedigId: null })
     const source = await repository.seedEntry({ etiId: null })

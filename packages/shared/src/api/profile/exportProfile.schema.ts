@@ -189,6 +189,8 @@ export const exportProfilePayloadSchema = Type.Object({
   etiPlayerLinks: Type.Array(exportEtiPlayerLinkSchema),
   // The areas the user turned off
   notificationMutes: Type.Array(Type.String()),
+  // The names of the games the user follows
+  gameFollows: Type.Array(Type.String()),
   auditEntries: Type.Array(exportAuditEntrySchema),
 })
 
