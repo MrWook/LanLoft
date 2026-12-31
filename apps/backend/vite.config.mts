@@ -9,7 +9,6 @@ export default defineConfig({
     },
     environment: 'node',
     coverage: {
-      all: true,
       reporter: ['text', 'json', 'html'],
       reportsDirectory: './specs/coverage',
       include: ['src/**/*.ts'],

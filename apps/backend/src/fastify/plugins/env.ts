@@ -13,6 +13,7 @@ export enum EnvironmentKey {
   APP_MYSQL_PORT = 'APP_MYSQL_PORT',
   APP_ENV = 'APP_ENV',
   APP_STATIC = 'APP_STATIC',
+  APP_JWT_SECRET = 'APP_JWT_SECRET',
 }
 
 export interface APP_STATIC {
@@ -51,6 +52,7 @@ export interface Config {
   [EnvironmentKey.APP_MYSQL_PASSWORD]: string
   [EnvironmentKey.APP_MYSQL_PORT]: number
   [EnvironmentKey.APP_ENV]: string
+  [EnvironmentKey.APP_JWT_SECRET]: string
   [EnvironmentKey.APP_STATIC]: APP_STATIC
 }
 
