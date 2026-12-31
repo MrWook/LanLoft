@@ -55,9 +55,11 @@ vi.mock('vue-i18n', () => ({
 // useRuntimeConfig().public.apiUrl = '...' or useRoute().params.slug = '...'.
 beforeEach(() => {
   const states = new Map<string, Ref>()
-  // Returns the key, so specs assert on the translation keys
+  // Returns the key, so specs assert on the translation keys, and the format
+  // and the number for n, like the $n of renderComponent
   const i18n = {
     t: vi.fn((key: string) => key),
+    n: vi.fn((value: number, format: string) => `${format} ${value}`),
     te: vi.fn((_key: string) => false),
     locale: ref('de'),
   }

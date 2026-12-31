@@ -1,0 +1,299 @@
+import { describe, expect, it } from 'vitest'
+import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  type OfferBundle,
+  type OfferItem,
+  type OrderCatalogPayload,
+} from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import {
+  addToCart,
+  type CartLine,
+  cartRows,
+  cartTotal,
+  maxCartQuantity,
+  setCartQuantity,
+  toRequestLines,
+} from './orderCart'
+
+const cola: OfferItem = {
+  id: 1,
+  name: 'Cola',
+  description: '0,5 l',
+  price: 250,
+  stock: null,
+  imagePath: null,
+}
+
+const chips: OfferItem = {
+  id: 2,
+  name: 'Chips',
+  description: 'Paprika',
+  price: 300,
+  stock: 3,
+  imagePath: '/files/chips.png',
+}
+
+const menu: OfferBundle = {
+  id: 1,
+  name: 'Menü',
+  description: 'Cola und Chips',
+  price: 500,
+  available: 3,
+  imagePath: null,
+  contents: [
+    { itemId: 1, name: 'Cola', quantity: 1 },
+    { itemId: 2, name: 'Chips', quantity: 1 },
+  ],
+}
+
+const catalog: OrderCatalogPayload = {
+  items: [cola, chips],
+  bundles: [menu],
+  paymentMethods: [{ id: 1, name: 'Bar' }],
+}
+
+const colaLine: CartLine = {
+  kind: OrderLineKind.ITEM,
+  id: cola.id,
+  name: cola.name,
+  price: cola.price,
+  quantity: 1,
+}
+
+const menuLine: CartLine = {
+  kind: OrderLineKind.BUNDLE,
+  id: menu.id,
+  name: menu.name,
+  price: menu.price,
+  quantity: 1,
+}
+
+describe('maxCartQuantity', () => {
+  it.each([
+    [null, 20],
+    [100, 20],
+    [20, 20],
+    [3, 3],
+    [0, 0],
+  ])('should allow %s available at most %s of a line', (available, max) => {
+    expect(maxCartQuantity(available)).toBe(max)
+  })
+})
+
+describe('addToCart', () => {
+  it('should add an item as a line of one', () => {
+    expect(addToCart([], OrderLineKind.ITEM, cola)).toEqual([colaLine])
+  })
+
+  it('should add a bundle as a line of one', () => {
+    expect(addToCart([], OrderLineKind.BUNDLE, menu)).toEqual([menuLine])
+  })
+
+  it('should add the same entry twice as one line of two', () => {
+    const cart = addToCart(
+      addToCart([], OrderLineKind.ITEM, cola),
+      OrderLineKind.ITEM,
+      cola,
+    )
+
+    expect(cart).toEqual([{ ...colaLine, quantity: 2 }])
+  })
+
+  it('should keep an item and a bundle with the same id apart', () => {
+    const cart = addToCart(
+      addToCart([], OrderLineKind.ITEM, cola),
+      OrderLineKind.BUNDLE,
+      menu,
+    )
+
+    expect(cart).toEqual([colaLine, menuLine])
+  })
+
+  it('should add to the line of the entry and leave the others as they are', () => {
+    const cart = addToCart(
+      [colaLine, { ...menuLine, quantity: 4 }],
+      OrderLineKind.ITEM,
+      cola,
+    )
+
+    expect(cart).toEqual([
+      { ...colaLine, quantity: 2 },
+      { ...menuLine, quantity: 4 },
+    ])
+  })
+
+  it('should stay at 20 of an item without a stock', () => {
+    const full = { ...colaLine, quantity: 20 }
+
+    expect(addToCart([full], OrderLineKind.ITEM, cola)).toEqual([full])
+  })
+
+  it('should stay at the stock of an item', () => {
+    let cart: CartLine[] = []
+    for (let click = 0; click < 5; click += 1) {
+      cart = addToCart(cart, OrderLineKind.ITEM, chips)
+    }
+
+    expect(cart).toEqual([
+      {
+        kind: OrderLineKind.ITEM,
+        id: chips.id,
+        name: chips.name,
+        price: chips.price,
+        quantity: 3,
+      },
+    ])
+  })
+
+  it('should stay at the available count of a bundle', () => {
+    const full = { ...menuLine, quantity: 3 }
+
+    expect(addToCart([full], OrderLineKind.BUNDLE, menu)).toEqual([full])
+  })
+
+  it('should not lower a line that passes the stock already', () => {
+    const over = { ...menuLine, quantity: 5 }
+
+    expect(addToCart([over], OrderLineKind.BUNDLE, menu)).toEqual([over])
+  })
+
+  it('should not add a sold out entry', () => {
+    expect(addToCart([], OrderLineKind.ITEM, { ...cola, stock: 0 })).toEqual([])
+  })
+
+  it('should not change the cart it got', () => {
+    const cart = [colaLine]
+
+    addToCart(cart, OrderLineKind.ITEM, cola)
+
+    expect(cart).toEqual([colaLine])
+  })
+})
+
+describe('setCartQuantity', () => {
+  it('should set the quantity of the line', () => {
+    expect(setCartQuantity([colaLine], OrderLineKind.ITEM, cola.id, 7)).toEqual(
+      [{ ...colaLine, quantity: 7 }],
+    )
+  })
+
+  it('should remove the line at 0', () => {
+    expect(
+      setCartQuantity([colaLine, menuLine], OrderLineKind.ITEM, cola.id, 0),
+    ).toEqual([menuLine])
+  })
+
+  it('should cap the quantity at 20', () => {
+    expect(
+      setCartQuantity([colaLine], OrderLineKind.ITEM, cola.id, 25),
+    ).toEqual([{ ...colaLine, quantity: 20 }])
+  })
+
+  it('should only change the line of the kind and the id', () => {
+    expect(
+      setCartQuantity([colaLine, menuLine], OrderLineKind.BUNDLE, menu.id, 2),
+    ).toEqual([colaLine, { ...menuLine, quantity: 2 }])
+  })
+
+  it('should leave the cart as it is without that line', () => {
+    expect(setCartQuantity([colaLine], OrderLineKind.ITEM, 99, 2)).toEqual([
+      colaLine,
+    ])
+  })
+})
+
+describe('cartRows', () => {
+  it('should show the available count of an item and of a bundle', () => {
+    const rows = cartRows([colaLine, { ...menuLine, quantity: 2 }], catalog)
+
+    expect(rows).toEqual([
+      { ...colaLine, available: null, problem: null },
+      { ...menuLine, quantity: 2, available: 3, problem: null },
+    ])
+  })
+
+  it('should take the name and the price the catalog has now', () => {
+    const renamed: OrderCatalogPayload = {
+      ...catalog,
+      items: [{ ...cola, name: 'Cola Zero', price: 275 }, chips],
+    }
+
+    expect(cartRows([colaLine], renamed)).toEqual([
+      {
+        ...colaLine,
+        name: 'Cola Zero',
+        price: 275,
+        available: null,
+        problem: null,
+      },
+    ])
+  })
+
+  it('should mark a line the catalog no longer lists and keep its name and price', () => {
+    const withoutCola: OrderCatalogPayload = { ...catalog, items: [chips] }
+
+    expect(cartRows([colaLine], withoutCola)).toEqual([
+      { ...colaLine, available: null, problem: 'unavailable' },
+    ])
+  })
+
+  it('should not take a bundle for the item with the same id', () => {
+    const withoutBundles: OrderCatalogPayload = { ...catalog, bundles: [] }
+
+    expect(cartRows([menuLine], withoutBundles)).toEqual([
+      { ...menuLine, available: null, problem: 'unavailable' },
+    ])
+  })
+
+  it('should mark a line whose quantity passes the available count', () => {
+    const rows = cartRows([{ ...menuLine, quantity: 4 }], catalog)
+
+    expect(rows).toEqual([
+      { ...menuLine, quantity: 4, available: 3, problem: 'stock' },
+    ])
+  })
+
+  it('should not mark a line that is exactly the available count', () => {
+    const rows = cartRows([{ ...menuLine, quantity: 3 }], catalog)
+
+    expect(rows[0].problem).toBeNull()
+  })
+
+  it('should mark a line of a sold out item', () => {
+    const soldOut: OrderCatalogPayload = {
+      ...catalog,
+      items: [{ ...cola, stock: 0 }, chips],
+    }
+
+    expect(cartRows([colaLine], soldOut)).toEqual([
+      { ...colaLine, available: 0, problem: 'stock' },
+    ])
+  })
+})
+
+describe('cartTotal', () => {
+  it('should be 0 for an empty cart', () => {
+    expect(cartTotal([])).toBe(0)
+  })
+
+  it('should sum the price of every line times its quantity', () => {
+    const rows = cartRows(
+      [
+        { ...colaLine, quantity: 2 },
+        { ...menuLine, quantity: 3 },
+      ],
+      catalog,
+    )
+
+    expect(cartTotal(rows)).toBe(2 * 250 + 3 * 500)
+  })
+})
+
+describe('toRequestLines', () => {
+  it('should keep only the kind, the id and the quantity', () => {
+    expect(toRequestLines([colaLine, { ...menuLine, quantity: 2 }])).toEqual([
+      { kind: 'item', id: 1, quantity: 1 },
+      { kind: 'bundle', id: 1, quantity: 2 },
+    ])
+  })
+})

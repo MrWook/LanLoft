@@ -1,0 +1,108 @@
+import useApiCall from '~/composables/utils/useApiCall'
+import usePermissions from '~/composables/usePermissions'
+import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import {
+  type LockOpenOrdersPayload,
+  type UpdateOrderLockedBody,
+  type UpdateOrderPaidBody,
+  type UpdateOrderStatusBody,
+} from '@repo/shared/src/api/admin/orders/adminOrders.schema'
+import { type OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
+import { type OrderListPayload } from '@repo/shared/src/api/general/orders/orderList.schema'
+import {
+  type OrderScope,
+  type OrderStatus,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+
+type EmptyPayload = typeof emptyResponseTypebox
+
+export default function useOrdersAdmin() {
+  const apiBasePath = '/admin/orders'
+  // An error keeps the message of its code, e.g. that the status can't change that way
+  const messagePath = 'pages.ordersAdmin.messages'
+
+  // The open orders are the queue, the closed ones the history
+  const apiList = async (scope: OrderScope) => {
+    return await useApiCall<OrderListPayload>(apiBasePath, {
+      query: { scope },
+    })
+  }
+
+  const apiUpdateStatus = async (id: number, status: OrderStatus) => {
+    const body: UpdateOrderStatusBody = { status }
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/status`,
+      { method: 'put', body },
+      `${messagePath}.status`,
+    )
+  }
+
+  const apiSetPaid = async (id: number, isPaid: boolean) => {
+    const body: UpdateOrderPaidBody = { isPaid }
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/paid`,
+      { method: 'put', body },
+      `${messagePath}.paid`,
+    )
+  }
+
+  // A locked order can't be canceled by the attendee anymore
+  const apiSetLocked = async (id: number, isLocked: boolean) => {
+    const body: UpdateOrderLockedBody = { isLocked }
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/locked`,
+      { method: 'put', body },
+      `${messagePath}.locked`,
+    )
+  }
+
+  // Locks every open order at once, the answer says how many it caught
+  const apiLockOpen = async () => {
+    return await useApiCall<LockOpenOrdersPayload>(
+      `${apiBasePath}/lock-open`,
+      { method: 'put' },
+      `${messagePath}.lockOpen`,
+    )
+  }
+
+  const apiRemove = async (id: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}`,
+      { method: 'delete' },
+      `${messagePath}.remove`,
+    )
+  }
+
+  const apiReport = async () => {
+    return await useApiCall<OrderReportPayload>(`${apiBasePath}/report`, {})
+  }
+
+  // Every button follows the permission of its own route, status, paid, locked and lock-open share one
+  const $permissions = usePermissions()
+  const isAllowedToList = computed(() => {
+    return $permissions.checkPermissionByRouteName('ordersAdminList')
+  })
+  const isAllowedToUpdate = computed(() => {
+    return $permissions.checkPermissionByRouteName('ordersAdminUpdate')
+  })
+  const isAllowedToRemove = computed(() => {
+    return $permissions.checkPermissionByRouteName('ordersAdminRemove')
+  })
+  const isAllowedToReport = computed(() => {
+    return $permissions.checkPermissionByRouteName('ordersAdminReport')
+  })
+
+  return {
+    apiList,
+    apiUpdateStatus,
+    apiSetPaid,
+    apiSetLocked,
+    apiLockOpen,
+    apiRemove,
+    apiReport,
+    isAllowedToList,
+    isAllowedToUpdate,
+    isAllowedToRemove,
+    isAllowedToReport,
+  }
+}

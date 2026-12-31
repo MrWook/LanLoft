@@ -751,70 +751,38 @@
       }
     },
     "ordersAdmin": {
-      "header": "Bestellungen"
+      "messages": {
+        "status": {
+          "success": "Status geändert."
+        },
+        "paid": {
+          "success": "Gespeichert."
+        },
+        "locked": {
+          "success": "Gespeichert."
+        },
+        "lockOpen": {
+          "success": "Offene Bestellungen gesperrt."
+        },
+        "remove": {
+          "success": "Bestellung gelöscht."
+        },
+        "save": {
+          "success": "Gespeichert."
+        },
+        "delete": {
+          "success": "Gelöscht."
+        }
+      }
     },
     "orders": {
-      "headers": {
-        "order": "Bestellen",
-        "orders": "Bestellen",
-        "overview": "Übersicht",
-        "items": "Bestellartikel",
-        "itemGroups": "Bestellgruppen"
-      },
-      "order": "Bestellen",
-      "overview": "Übersicht",
-      "ordersOverview": "Bestellungen",
-      "items": "Bestellartikel",
-      "itemGroups": "Bestellgruppen",
-      "header": "Bestellen",
-      "table": {
-        "createdAt": "Erstellt am",
-        "price": "Preis",
-        "status": "Status",
-        "description": "Beschreibung",
-        "paymentMethod": "Bezahlart",
-        "actions": "Aktionen",
-        "username": "Spieler",
-        "quantity": "Verfügbar",
-        "itemGroups": "Gruppen",
-        "items": "Artikel"
-      },
-      "unlimited": "unbegrenzt",
-      "nameQuantity": "{name} ({quantity} Verfügbar)",
-      "cart": "Warenkorb",
-      "pay": "Bezahlen ({price})",
-      "dialog": {
-        "headerPay": "Bezahlen",
-        "paymentMethod": "Zahlen mit",
-        "sure": "Möchtest du die folgenden Einträge für {price} zahlungspflichtig bestellen?",
-        "paymentMethods": {
-          "cash": "Barzahlung"
+      "messages": {
+        "place": {
+          "success": "Bestellung aufgegeben."
         },
-        "description": "Bemerkung",
-        "headerOverview": "Bestellung {id} mit {price}",
-        "items": {
-          "header": "Artikel hinzufügen",
-          "name": "Artikelname",
-          "description": "Beschreibung",
-          "quantity": "Verfügbarkeit",
-          "price": "Preis",
-          "isGroup": "Ist eine Gruppe",
-          "itemGroups": "Artikelbündel",
-          "items": "Artikel",
-          "image": "Bild",
-          "quantityHint": "Wie viel von diesem Artikel gibt es? Wenn es leer gelassen wird, dann ist es unbegrenzt",
-          "priceHint": "Preis in cent"
-        },
-        "itemGroups": {
-          "header": "Artikelgruppe hinzufügen"
+        "cancel": {
+          "success": "Bestellung storniert."
         }
-      },
-      "status": {
-        "ordered": "Bestellt",
-        "ready": "Abholbereit",
-        "done": "Fertig",
-        "rejected": "Abgelehnt",
-        "canceled": "Abgebrochen"
       }
     },
     "gaming": {

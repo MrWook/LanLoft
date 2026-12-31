@@ -27,8 +27,8 @@ const nuxtStubs = {
 }
 
 // Renders with Vuetify installed, $t returning the translation key, $d the
-// format and the date in UTC, and the components Nuxt auto-imports that the
-// components use without importing
+// format and the date in UTC, $n the format and the number, and the components
+// Nuxt auto-imports that the components use without importing
 export default function renderComponent<Component>(
   component: Component,
   options: RenderOptions<Component> = {},
@@ -47,6 +47,8 @@ export default function renderComponent<Component>(
       mocks: {
         $t: (key: string) => key,
         $d: (date: Date, format: string) => `${format} ${date.toISOString()}`,
+        // $n(250 / 100, 'currency') is 'currency 2.5'
+        $n: (value: number, format: string) => `${format} ${value}`,
         ...options.global?.mocks,
       },
       stubs: {

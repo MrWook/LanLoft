@@ -800,6 +800,41 @@
         "ordersAdminReport": "View the order report"
       }
     },
+    "ordersAdmin": {
+      "messages": {
+        "status": {
+          "success": "Status changed."
+        },
+        "paid": {
+          "success": "Saved."
+        },
+        "locked": {
+          "success": "Saved."
+        },
+        "lockOpen": {
+          "success": "Open orders locked."
+        },
+        "remove": {
+          "success": "Order deleted."
+        },
+        "save": {
+          "success": "Saved."
+        },
+        "delete": {
+          "success": "Deleted."
+        }
+      }
+    },
+    "orders": {
+      "messages": {
+        "place": {
+          "success": "Order placed."
+        },
+        "cancel": {
+          "success": "Order canceled."
+        }
+      }
+    },
     "seating": {
       "seatFree": "Seat {label}, free",
       "seatTaken": "Seat {label}, {name}",
