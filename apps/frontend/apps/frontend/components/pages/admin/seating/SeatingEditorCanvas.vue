@@ -5,7 +5,6 @@
     class="seating-editor-canvas"
     tabindex="0"
     data-testid="seating-editor-canvas"
-    @pointerdown.capture="onPointerdownCapture"
     @keydown="onKeydown"
   >
     <SeatingViewport :bounds="planBounds(plan)" @zoom="scale = $event">
@@ -71,10 +70,16 @@ let drag: {
 } | null = null
 let wasDragged = false
 
-// every press starts afresh, also one whose drag ended without a click
-const onPointerdownCapture = () => {
-  wasDragged = false
-}
+// Every press starts afresh, also one whose drag ended without a click. Not a listener of Vue's, which would make Vue
+// skip the element's behind it while the clock stands still (the visual tests), see SeatingViewport.vue.
+useEventListener(
+  root,
+  'pointerdown',
+  () => {
+    wasDragged = false
+  },
+  { capture: true },
+)
 
 const onElementPointerdown = (key: string, event: PointerEvent) => {
   // no pan of the view

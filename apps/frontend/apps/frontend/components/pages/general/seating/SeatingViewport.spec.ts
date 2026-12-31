@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { screen } from '@testing-library/vue'
+import { fireEvent, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import SeatingViewport from './SeatingViewport.vue'
@@ -98,5 +98,54 @@ describe('SeatingViewport', () => {
     expect(width).toBe(500)
     expect(x + width / 2).toBeCloseTo(170)
     expect(y + height / 2).toBeCloseTo(245)
+  })
+
+  it('should pass a tap on to the plan, also while the clock stands still as in the visual tests', async () => {
+    // Vue skips a handler attached no earlier than the event, which a stopped clock makes every later one in its path
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2019-11-22T13:00:00Z'),
+    })
+    const onTap = vi.fn()
+    try {
+      renderComponent(SeatingViewport, {
+        props: { bounds },
+        slots: { default: () => h('button', { onClick: onTap }, 'chair') },
+      })
+
+      await userEvent.click(screen.getByRole('button', { name: 'chair' }))
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(onTap).toHaveBeenCalledOnce()
+  })
+
+  it('should not count a drag that ends on the plan as a tap', async () => {
+    // jsdom has no pointer capture
+    HTMLElement.prototype.setPointerCapture = vi.fn()
+    onTestFinished(() => {
+      // @ts-expect-error -- removes the stub again
+      delete HTMLElement.prototype.setPointerCapture
+    })
+    const onTap = vi.fn()
+    renderComponent(SeatingViewport, {
+      props: { bounds },
+      slots: { default: () => h('button', { onClick: onTap }, 'chair') },
+    })
+    const chair = screen.getByRole('button', { name: 'chair' })
+
+    await fireEvent.pointerDown(chair, { pointerId: 1, clientX: 0, clientY: 0 })
+    await fireEvent.pointerMove(chair, {
+      pointerId: 1,
+      clientX: 40,
+      clientY: 0,
+    })
+    await fireEvent.pointerUp(chair, { pointerId: 1 })
+    await fireEvent.click(chair)
+    await fireEvent.click(chair)
+
+    // the click that ends the drag only
+    expect(onTap).toHaveBeenCalledOnce()
   })
 })

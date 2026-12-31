@@ -9,7 +9,6 @@
       @pointermove="onPointermove"
       @pointerup="onPointerup"
       @pointercancel="onPointerup"
-      @click.capture="onClickCapture"
     >
       <slot :view-box="viewBox" />
     </div>
@@ -237,13 +236,19 @@ const onPointerup = (event: PointerEvent) => {
   }
 }
 
-// a drag that ends on a chair is no tap on it
-const onClickCapture = (event: MouseEvent) => {
-  if (wasDragged) {
-    event.stopPropagation()
-    wasDragged = false
-  }
-}
+// A drag that ends on a chair is no tap on it. Not a listener of Vue's: Vue skips a handler attached no earlier than
+// the event, which with a stopped clock (the visual tests) would be the chair's behind this one.
+useEventListener(
+  area,
+  'click',
+  (event: MouseEvent) => {
+    if (wasDragged) {
+      event.stopPropagation()
+      wasDragged = false
+    }
+  },
+  { capture: true },
+)
 
 defineExpose({ focus, fit })
 </script>

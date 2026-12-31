@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen } from '@testing-library/vue'
 import {
   SeatingElementKind,
@@ -181,5 +181,23 @@ describe('SeatingEditorCanvas', () => {
 
     expect(view.emitted('select')).toEqual([['e2', false]])
     expect(view.emitted('clearSelection')).toBeUndefined()
+  })
+
+  it('should select an element also while the clock stands still as in the visual tests', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2019-11-22T13:00:00Z'),
+    })
+    try {
+      const view = renderCanvas()
+
+      await fireEvent.pointerDown(screen.getByTestId('element-e1'), {
+        pointerId: 1,
+      })
+
+      expect(view.emitted('select')).toEqual([['e1', false]])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
