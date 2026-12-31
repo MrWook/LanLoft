@@ -21,7 +21,16 @@
         }}
       </span>
     </h2>
-    <p class="screen-announcement__message">{{ announcement.message }}</p>
+    <p
+      class="screen-announcement__message"
+      :class="{
+        'screen-announcement__message--long': length > LONG_MESSAGE,
+        'screen-announcement__message--very-long': length > VERY_LONG_MESSAGE,
+      }"
+      data-testid="screen-announcement-message"
+    >
+      {{ announcement.message }}
+    </p>
   </section>
 </template>
 
@@ -36,6 +45,11 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+// The font shrinks with the length, so a long announcement fits the screen instead of running off it
+const LONG_MESSAGE = 120
+const VERY_LONG_MESSAGE = 300
+const length = computed(() => props.announcement?.message.length ?? 0)
 
 const { inTimeZone } = useTimeZone()
 const isToday = computed(
@@ -75,5 +89,14 @@ const isToday = computed(
   line-height: 1.15;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.screen-announcement__message--long {
+  font-size: clamp(1.5rem, 3.5vw, 5rem);
+}
+
+.screen-announcement__message--very-long {
+  font-size: clamp(1.25rem, 2.4vw, 3.5rem);
+  font-weight: 600;
 }
 </style>

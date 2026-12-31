@@ -107,10 +107,10 @@ export default defineNuxtConfig({
     workbox: {
       // shows the notifications of the web push, see apps/public/push-sw.js
       importScripts: ['/push-sw.js'],
-      navigateFallback: '/',
-      // behind the proxy of docker-compose.yml the backend shares the origin, so opening a download must reach it
-      // instead of the cached app
-      navigateFallbackDenylist: [/^\/api\//, /^\/public\//],
+      // The server renders every page for its user, so there is no app shell to answer navigations with. A fallback
+      // would also have to be precached: with '/' Workbox threw `non-precached-url` and the worker never installed,
+      // which left the push without a service worker.
+      navigateFallback: null,
     },
   },
 })

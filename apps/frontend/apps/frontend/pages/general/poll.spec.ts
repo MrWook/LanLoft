@@ -240,6 +240,34 @@ describe('poll page', () => {
     expect(screen.queryByTestId('poll-section-closed')).not.toBeInTheDocument()
   })
 
+  it('should say so instead of the hint when the polls could not be loaded', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+    const $polls = mockPolls()
+    $polls.apiList.mockResolvedValue(null)
+
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toHaveTextContent(
+      'fetch.loadFailed',
+    )
+    expect(screen.queryByTestId('poll-empty')).not.toBeInTheDocument()
+  })
+
+  it('should load the polls again on a retry', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+    const $polls = mockPolls()
+    $polls.apiList.mockResolvedValue(null)
+    await renderPage()
+    $polls.apiList.mockResolvedValue(payload())
+
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect($polls.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('poll-section-open')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
   it('should tell open from closed by the clock of the server', async () => {
     vi.useFakeTimers({ now, toFake: ['Date'] })
     const $polls = mockPolls()

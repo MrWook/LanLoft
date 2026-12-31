@@ -12,6 +12,12 @@
         @leave="askLeave"
         @check-in="onCheckIn"
       />
+      <!-- in the column of the header, so a viewer without a match gets no empty row -->
+      <TournamentNextMatch
+        :details="details"
+        class="mt-4"
+        @select="openMatch"
+      />
     </VCol>
 
     <VCol cols="12">
@@ -109,6 +115,7 @@ import DialogTournamentSeeds from '~/components/dialogs/pages/DialogTournamentSe
 import DialogTournamentTeam from '~/components/dialogs/pages/DialogTournamentTeam.vue'
 import TournamentHeader from '~/components/pages/gaming/tournaments/TournamentHeader.vue'
 import TournamentMatches from '~/components/pages/gaming/tournaments/TournamentMatches.vue'
+import TournamentNextMatch from '~/components/pages/gaming/tournaments/TournamentNextMatch.vue'
 import TournamentOverview from '~/components/pages/gaming/tournaments/TournamentOverview.vue'
 import TournamentStandings from '~/components/pages/gaming/tournaments/TournamentStandings.vue'
 import TournamentTeams from '~/components/pages/gaming/tournaments/TournamentTeams.vue'

@@ -1,6 +1,8 @@
 <template>
   <div>
     <VitePwaManifest />
+    <!-- a page that loads its data before it shows would otherwise look as if the click did nothing -->
+    <NuxtLoadingIndicator color="rgb(var(--v-theme-primary))" />
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>

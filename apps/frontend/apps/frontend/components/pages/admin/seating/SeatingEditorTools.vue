@@ -131,8 +131,8 @@ type Axis = 'widthCm' | 'depthCm'
 
 const props = defineProps<Props>()
 const $emit = defineEmits<{
-  // the changed plan, and what to select in it
-  change: [plan: DraftPlan, selectedKeys?: string[]]
+  // the changed plan, what to select in it, and the key that makes changes in a row one step of the undo
+  change: [plan: DraftPlan, selectedKeys?: string[], mergeKey?: string]
 }>()
 const $i18n = useI18n()
 
@@ -203,7 +203,7 @@ const resizeHallTo = () => {
   }
   const resized = resizeHall(props.plan, size)
   if (resized) {
-    $emit('change', resized)
+    $emit('change', resized, undefined, 'hall')
   }
 }
 

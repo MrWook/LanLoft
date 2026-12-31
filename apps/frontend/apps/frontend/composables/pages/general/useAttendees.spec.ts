@@ -27,12 +27,14 @@ const gordon = attendee({
   username: 'gfreeman',
   clanTag: 'HL',
   discord: 'Gordon#1234',
+  seat: { id: 7, label: 'B12' },
 })
 const alyx = attendee({
   id: 2,
   displayName: 'alyx',
   username: 'alyx',
   steam: 'vance_alyx',
+  playing: ['Counter-Strike 2'],
 })
 
 describe('useAttendees', () => {
@@ -74,6 +76,8 @@ describe('useAttendees', () => {
     ['the clan tag', 'hl', gordon],
     ['the Discord handle', 'gordon#12', gordon],
     ['the Steam handle', 'vance', alyx],
+    ['the seat', 'b12', gordon],
+    ['a game played right now', 'counter', alyx],
   ])('should find by %s', async (_, term, expected) => {
     const $attendees = useAttendees()
     await $attendees.load()

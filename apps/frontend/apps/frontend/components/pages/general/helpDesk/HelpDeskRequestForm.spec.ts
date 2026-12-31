@@ -15,6 +15,11 @@ const mockFaq = (apiDetail: ReturnType<typeof vi.fn>) => {
   } as unknown as ReturnType<typeof useMarkup>)
 }
 
+const renderForm = (onSend = vi.fn().mockResolvedValue(true)) => {
+  renderComponent(HelpDeskRequestForm, { props: { onSend } })
+  return onSend
+}
+
 const faqContent =
   '# FAQ\n\n## Netzwerk\n\nBei Problemen mit dem WLAN fragt die Orga.\n\n## Essen\n\nPizza kommt um acht.\n'
 
@@ -24,30 +29,68 @@ describe('HelpDeskRequestForm', () => {
   })
 
   it('refuses a blank text', async () => {
-    const view = renderComponent(HelpDeskRequestForm)
+    const onSend = renderForm()
 
     await userEvent.type(screen.getByLabelText(/form\.text/), '   ')
     await userEvent.click(screen.getByTestId('help-desk-submit'))
 
     await screen.findByText('pages.helpDesk.form.textRequired')
-    expect(view.emitted().submit).toBeUndefined()
+    expect(onSend).not.toHaveBeenCalled()
   })
 
-  it('emits category and text', async () => {
-    const view = renderComponent(HelpDeskRequestForm)
+  it('sends category and text', async () => {
+    const onSend = renderForm()
 
     await userEvent.type(screen.getByLabelText(/form\.text/), ' No link ')
     await userEvent.click(screen.getByTestId('help-desk-submit'))
 
     await waitFor(() => {
-      expect(view.emitted().submit).toEqual([
-        [{ category: HelpDeskCategory.HARDWARE, text: 'No link' }],
-      ])
+      expect(onSend).toHaveBeenCalledWith({
+        category: HelpDeskCategory.HARDWARE,
+        text: 'No link',
+      })
     })
   })
 
+  it('sends one ticket on a double click', async () => {
+    let resolveSend: (isCreated: boolean) => void = () => undefined
+    const onSend = renderForm(
+      vi.fn(
+        () =>
+          // eslint-disable-next-line compat/compat
+          new Promise<boolean>((resolve) => {
+            resolveSend = resolve
+          }),
+      ),
+    )
+    await userEvent.type(screen.getByLabelText(/form\.text/), 'No link')
+
+    await userEvent.dblClick(screen.getByTestId('help-desk-submit'))
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledOnce()
+    })
+    resolveSend(true)
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/form\.text/)).toHaveValue('')
+    })
+    expect(onSend).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the text when the ticket was refused', async () => {
+    const onSend = renderForm(vi.fn().mockResolvedValue(false))
+
+    await userEvent.type(screen.getByLabelText(/form\.text/), 'No link')
+    await userEvent.click(screen.getByTestId('help-desk-submit'))
+
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledOnce()
+    })
+    expect(screen.getByLabelText(/form\.text/)).toHaveValue('No link')
+  })
+
   it('suggests the FAQ questions that match the text', async () => {
-    renderComponent(HelpDeskRequestForm)
+    renderForm()
 
     await userEvent.type(screen.getByLabelText(/form\.text/), 'Mein WLAN geht')
 
@@ -60,7 +103,7 @@ describe('HelpDeskRequestForm', () => {
   it('loads the FAQ silently, so a missing one shows no error toast', async () => {
     const apiDetail = vi.fn().mockResolvedValue(null)
     mockFaq(apiDetail)
-    renderComponent(HelpDeskRequestForm)
+    renderForm()
 
     await waitFor(() => {
       expect(apiDetail).toHaveBeenCalledWith('faq', true)
@@ -78,7 +121,7 @@ describe('HelpDeskRequestForm', () => {
     })
 
     it('shows no suggestions and still submits', async () => {
-      const view = renderComponent(HelpDeskRequestForm)
+      const onSend = renderForm()
 
       await userEvent.type(
         screen.getByLabelText(/form\.text/),
@@ -89,9 +132,10 @@ describe('HelpDeskRequestForm', () => {
 
       expect(screen.queryByTestId('help-desk-faq-matches')).toBeNull()
       await waitFor(() => {
-        expect(view.emitted().submit).toEqual([
-          [{ category: HelpDeskCategory.HARDWARE, text: 'Mein WLAN geht' }],
-        ])
+        expect(onSend).toHaveBeenCalledWith({
+          category: HelpDeskCategory.HARDWARE,
+          text: 'Mein WLAN geht',
+        })
       })
     })
   })

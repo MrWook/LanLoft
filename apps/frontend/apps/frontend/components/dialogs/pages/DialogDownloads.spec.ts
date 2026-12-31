@@ -4,10 +4,14 @@ import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogDownloads from './DialogDownloads.vue'
+import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 
-const { apiCreate } = vi.hoisted(() => ({ apiCreate: vi.fn() }))
+const { apiCreate, apiEdit } = vi.hoisted(() => ({
+  apiCreate: vi.fn(),
+  apiEdit: vi.fn(),
+}))
 vi.mock('~/composables/pages/general/useDownloads', () => ({
-  default: () => ({ apiCreate }),
+  default: () => ({ apiCreate, apiEdit }),
 }))
 
 const file = new File(['setup'], 'setup.zip', { type: 'application/zip' })
@@ -52,9 +56,33 @@ const fillLinkForm = async (url: string) => {
 
 const getImagePreview = () => document.querySelector('.v-img')
 
+const fileDownload: ListDownloadsEntry = {
+  id: 3,
+  name: 'Game patch',
+  filePath: '/files/setup.zip',
+  imagePath: '/images/cover.png',
+  filename: 'setup.zip',
+  imageName: 'cover.png',
+  description: 'Version 2',
+  url: null,
+  size: 5,
+  checksum: 'b'.repeat(64),
+  fileSize: 5,
+}
+const linkDownload: ListDownloadsEntry = {
+  ...fileDownload,
+  filePath: null,
+  filename: null,
+  url: 'smb://nas/games',
+  size: 1024,
+  checksum: null,
+  fileSize: null,
+}
+
 describe('DialogDownloads', () => {
   beforeEach(() => {
     apiCreate.mockReset()
+    apiEdit.mockReset()
   })
 
   it('should show an empty form', async () => {
@@ -353,5 +381,99 @@ describe('DialogDownloads', () => {
     expect(screen.getByLabelText('pages.downloads.dialog.name')).toHaveValue(
       'Game patch',
     )
+  })
+
+  describe('edit', () => {
+    it('should fill the form from the download and keep its files', async () => {
+      apiEdit.mockResolvedValue({ id: 3, name: 'Game patch 2' })
+      const view = renderComponent(DialogDownloads, {
+        props: { modelValue: true, data: fileDownload },
+      })
+
+      expect(
+        await screen.findByText('pages.downloads.dialog.editHeader'),
+      ).toBeInTheDocument()
+      expect(screen.getByLabelText('pages.downloads.dialog.name')).toHaveValue(
+        'Game patch',
+      )
+      expect(
+        screen.getByLabelText('pages.downloads.dialog.description'),
+      ).toHaveValue('Version 2')
+      expect(screen.getByTestId('current-image')).toBeInTheDocument()
+
+      await userEvent.type(
+        screen.getByLabelText('pages.downloads.dialog.name'),
+        ' 2',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(apiEdit).toHaveBeenCalledExactlyOnceWith(3, {
+        name: 'Game patch 2',
+        description: 'Version 2',
+        file: null,
+        image: null,
+      })
+      expect(apiCreate).not.toHaveBeenCalled()
+      expect(view.emitted('edit')).toHaveLength(1)
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('should open a link in link mode with its fields', async () => {
+      apiEdit.mockResolvedValue({ id: 3, name: 'Game patch' })
+      renderComponent(DialogDownloads, {
+        props: { modelValue: true, data: linkDownload },
+      })
+
+      expect(
+        await screen.findByLabelText('pages.downloads.dialog.url'),
+      ).toHaveValue('smb://nas/games')
+      expect(screen.getByLabelText('pages.downloads.dialog.size')).toHaveValue(
+        '1024',
+      )
+
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(apiEdit).toHaveBeenCalledExactlyOnceWith(3, {
+        name: 'Game patch',
+        description: 'Version 2',
+        url: 'smb://nas/games',
+        size: '1024',
+        checksum: '',
+        image: null,
+      })
+    })
+
+    it('should require a file when a link becomes an upload', async () => {
+      renderComponent(DialogDownloads, {
+        props: { modelValue: true, data: linkDownload },
+      })
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'pages.downloads.dialog.sourceFile',
+        }),
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(
+        await screen.findAllByText('form.validation.required'),
+      ).toHaveLength(1)
+      expect(apiEdit).not.toHaveBeenCalled()
+    })
+
+    it('should stay open when the edit fails', async () => {
+      apiEdit.mockResolvedValue(null)
+      const view = renderComponent(DialogDownloads, {
+        props: { modelValue: true, data: fileDownload },
+      })
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'form.edit' }),
+      )
+
+      expect(apiEdit).toHaveBeenCalledOnce()
+      expect(view.emitted('edit')).toBeUndefined()
+      expect(view.emitted('update:modelValue')).toBeUndefined()
+    })
   })
 })

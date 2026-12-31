@@ -1,6 +1,7 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { AnnouncementTargetKind } from '../../general/announcements/announcementTargets.schema'
+import { createAnnouncementBodySchema } from '../../general/announcements/createAnnouncement.schema'
 
 const scheduledAnnouncementEntry = Type.Object({
   id: Type.Number(),
@@ -45,4 +46,34 @@ export const announcementTargetOptionsPayloadSchema = Type.Object({
 })
 export type AnnouncementTargetOptionsPayloadSchema = Static<
   typeof announcementTargetOptionsPayloadSchema
+>
+
+export const editScheduledAnnouncementParamsSchema = Type.Object({
+  id: Type.Number(),
+})
+// What the dialog sends for a new one, with a time it cannot leave out: a pending entry goes out when the scheduler
+// finds it due, so a time not after the current minute sends it with the next run.
+export const editScheduledAnnouncementBodySchema = Type.Object(
+  {
+    message: createAnnouncementBodySchema.properties.message,
+    userIds: createAnnouncementBodySchema.properties.userIds,
+    targets: createAnnouncementBodySchema.properties.targets,
+    sendAt: Type.String({ format: 'date-time' }),
+  },
+  { additionalProperties: false },
+)
+export type EditScheduledAnnouncementBodySchema = Static<
+  typeof editScheduledAnnouncementBodySchema
+>
+export const editScheduledAnnouncementPayloadSchema = emptyResponseTypebox
+
+export const sendScheduledAnnouncementParamsSchema = Type.Object({
+  id: Type.Number(),
+})
+// the announcement it became, null when its targets have no recipients left or the scheduler sent it meanwhile
+export const sendScheduledAnnouncementPayloadSchema = Type.Object({
+  id: Type.Union([Type.Number(), Type.Null()]),
+})
+export type SendScheduledAnnouncementPayloadSchema = Static<
+  typeof sendScheduledAnnouncementPayloadSchema
 >

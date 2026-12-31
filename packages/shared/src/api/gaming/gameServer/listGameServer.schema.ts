@@ -9,9 +9,10 @@ const gameServerPlayer = Type.Object({
   address: Type.Optional(Type.String()),
 })
 
-// name, map and maxPlayers are null until the server was polled once
+// name, map and maxPlayers are null until the server was polled once. online is null while nothing is known of the
+// server: a new one waits for its first poll, and a custom one is never polled.
 const gameServerInfo = Type.Object({
-  online: Type.Boolean(),
+  online: Type.Union([Type.Boolean(), Type.Null()]),
   map: Type.Union([Type.String(), Type.Null()]),
   maxPlayers: Type.Union([Type.Number(), Type.Null()]),
   serverName: Type.Union([Type.String(), Type.Null()]),

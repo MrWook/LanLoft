@@ -24,8 +24,8 @@ vi.mock('~/composables/pages/admin/useSeatingPlans', () => ({
   default: () => ({ apiGet, apiEdit }),
 }))
 
-const anna = { id: 7, username: 'anna', clanTag: null }
-const bob = { id: 9, username: 'bob', clanTag: null }
+const anna = { id: 7, username: 'anna', nickname: null, clanTag: null }
+const bob = { id: 9, username: 'bob', nickname: null, clanTag: null }
 
 // two tables, anna sits on seat 4
 const createPlan = (
@@ -143,6 +143,104 @@ describe('useSeatingEditor', () => {
     editor.apply((plan) => removeElements(plan, ['e1']))
 
     expect(editor.selectedKeys.value).toEqual(['e2'])
+  })
+
+  describe('undo and redo', () => {
+    const xOf = (editor: ReturnType<typeof useSeatingEditor>) =>
+      editor.draft.value!.elements[0].x
+
+    it('should take a change back and bring it again', async () => {
+      const editor = await loadEditor()
+      expect(editor.canUndo.value).toBe(false)
+      editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
+
+      editor.undo()
+      expect(xOf(editor)).toBe(100)
+      expect(editor.isDirty.value).toBe(false)
+      expect(editor.canUndo.value).toBe(false)
+      expect(editor.canRedo.value).toBe(true)
+
+      editor.redo()
+      expect(xOf(editor)).toBe(300)
+      expect(editor.canRedo.value).toBe(false)
+    })
+
+    it('should drop what could be redone once a new change comes', async () => {
+      const editor = await loadEditor()
+      editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
+      editor.undo()
+
+      editor.apply((plan) => moveElements(plan, ['e1'], 0, 100))
+
+      expect(editor.canRedo.value).toBe(false)
+    })
+
+    it('should take back changes with one merge key in one step', async () => {
+      const editor = await loadEditor()
+      editor.apply((plan) => moveElements(plan, ['e1'], 10, 0), 'drag:1')
+      editor.apply((plan) => moveElements(plan, ['e1'], 10, 0), 'drag:1')
+      editor.apply((plan) => moveElements(plan, ['e1'], 10, 0), 'drag:2')
+
+      editor.undo()
+      expect(xOf(editor)).toBe(120)
+      editor.undo()
+      expect(xOf(editor)).toBe(100)
+      expect(editor.canUndo.value).toBe(false)
+    })
+
+    it('should start a new step for a merge key after an undo', async () => {
+      const editor = await loadEditor()
+      editor.apply((plan) => ({ ...plan, name: 'A' }), 'name')
+      editor.undo()
+
+      editor.apply((plan) => ({ ...plan, name: 'B' }), 'name')
+      editor.undo()
+
+      expect(editor.draft.value!.name).toBe('Halle')
+    })
+
+    it('should drop an element the undo takes away from the selection', async () => {
+      const editor = await loadEditor()
+      editor.apply((plan) => setSeatCount(plan, 'e1', SeatingSide.LEFT, 1))
+      editor.apply((plan) => removeElements(plan, ['e2']))
+      editor.select('e1', false)
+      editor.undo()
+      editor.select('e2', true)
+
+      editor.redo()
+
+      expect(editor.selectedKeys.value).toEqual(['e1'])
+    })
+
+    it('should keep the current occupants when it goes back', async () => {
+      const editor = await loadEditor()
+      editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
+      apiGet.mockResolvedValueOnce(createPlan({ 11: bob }))
+      await editor.refreshOccupants()
+
+      editor.undo()
+
+      const { seats } = editor.draft.value!.elements[0]
+      expect(seats.map(({ occupant }) => occupant?.username)).toEqual([
+        'bob',
+        undefined,
+        undefined,
+        undefined,
+      ])
+    })
+
+    it('should forget the history on cancel and after a save', async () => {
+      const editor = await loadEditor()
+      editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
+      editor.cancel()
+      expect(editor.canUndo.value).toBe(false)
+
+      editor.apply((plan) => moveElements(plan, ['e2'], 0, 100))
+      apiEdit.mockResolvedValue(true)
+      apiGet.mockResolvedValueOnce(createPlan())
+      await editor.save()
+      expect(editor.canUndo.value).toBe(false)
+    })
   })
 
   it('should save a layout that unseats nobody and reload it', async () => {

@@ -77,6 +77,13 @@
                     </span>
                   </span>
                 </NuxtLink>
+                <!-- Beside the link, as a button inside it would open the tournament as well. -->
+                <CopyToClipboard
+                  v-if="match.server"
+                  :model-value="match.server"
+                  :label="$t('pages.tournaments.home.copyServer')"
+                  class="tournament-matches__copy"
+                />
               </li>
             </ul>
           </template>
@@ -88,6 +95,7 @@
 
 <script lang="ts" setup>
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
+import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 import {
   matchStatusColors,
   summaryRoundLabel,
@@ -165,6 +173,12 @@ const groups = computed(() =>
   list-style: none;
 }
 
+.tournament-matches__entry {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
 .tournament-matches__entry + .tournament-matches__entry {
   margin-top: 12px;
   padding-top: 12px;
@@ -173,6 +187,8 @@ const groups = computed(() =>
 
 .tournament-match {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   gap: 4px;
   color: inherit;

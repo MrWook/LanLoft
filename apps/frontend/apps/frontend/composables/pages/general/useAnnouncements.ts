@@ -12,7 +12,9 @@ import type { RemoveAnnouncementPayloadSchema } from '@repo/shared/src/api/gener
 import type { ListAdminAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
 import type {
   AnnouncementTargetOptionsPayloadSchema,
+  EditScheduledAnnouncementBodySchema,
   ListScheduledAnnouncementsPayloadSchema,
+  SendScheduledAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 
 export default function useAnnouncements() {
@@ -24,31 +26,45 @@ export default function useAnnouncements() {
     })
   }
 
-  // every announcement with its recipients, for the admin page
-  const apiAdminList =
-    async (): Promise<ListAdminAnnouncementsPayloadSchema> => {
-      const response = await useApiCall<ListAdminAnnouncementsPayloadSchema>(
-        '/admin/announcements',
-        {},
-      )
-      return response ?? []
-    }
+  // every announcement with its recipients, for the admin page; null when the request failed, so the page keeps
+  // the list it shows (useLastLoaded)
+  const apiAdminList = async () => {
+    return await useApiCall<ListAdminAnnouncementsPayloadSchema>(
+      '/admin/announcements',
+      {},
+    )
+  }
 
-  // the pending ones, which go out at their time
-  const apiScheduledList =
-    async (): Promise<ListScheduledAnnouncementsPayloadSchema> => {
-      const response =
-        await useApiCall<ListScheduledAnnouncementsPayloadSchema>(
-          '/admin/announcements/scheduled',
-          {},
-        )
-      return response ?? []
-    }
+  // the pending ones, which go out at their time; null when the request failed, like apiAdminList
+  const apiScheduledList = async () => {
+    return await useApiCall<ListScheduledAnnouncementsPayloadSchema>(
+      '/admin/announcements/scheduled',
+      {},
+    )
+  }
 
   const apiScheduledDelete = async (id: number) => {
     return await useApiCall<RemoveAnnouncementPayloadSchema>(
       `/admin/announcements/scheduled/${id}`,
       { method: 'delete' },
+    )
+  }
+
+  const apiScheduledEdit = async (
+    id: number,
+    body: EditScheduledAnnouncementBodySchema,
+  ) => {
+    return await useApiCall<null>(`/admin/announcements/scheduled/${id}`, {
+      method: 'put',
+      body,
+    })
+  }
+
+  // sends a pending one before its time
+  const apiScheduledSend = async (id: number) => {
+    return await useApiCall<SendScheduledAnnouncementPayloadSchema>(
+      `/admin/announcements/scheduled/${id}/send`,
+      { method: 'post' },
     )
   }
 
@@ -91,12 +107,18 @@ export default function useAnnouncements() {
       'announcementsScheduledDelete',
     )
   })
+  // editing and sending early are one permission, as both change when and to whom it goes
+  const isAllowedToEditScheduled = computed(() => {
+    return $permissions.checkPermissionByRouteName('announcementsScheduledEdit')
+  })
 
   return {
     apiList,
     apiAdminList,
     apiScheduledList,
     apiScheduledDelete,
+    apiScheduledEdit,
+    apiScheduledSend,
     apiTargets,
     apiCreate,
     apiDelete,
@@ -104,5 +126,6 @@ export default function useAnnouncements() {
     isAllowedToAdd,
     isAllowedToDelete,
     isAllowedToDeleteScheduled,
+    isAllowedToEditScheduled,
   }
 }

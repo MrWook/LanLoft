@@ -100,5 +100,15 @@ export const useScreenRotation = (
     },
   )
 
-  return { current: readonly(current) }
+  // news of a panel (a new announcement) shows it at once for its whole time, if it is in the list and has content
+  const show = (panel: ScreenPanel) => {
+    const index = panels.value.indexOf(panel)
+    if (index === -1 || isEmpty(panel)) {
+      return
+    }
+    position = index - 1
+    advanceNow()
+  }
+
+  return { current: readonly(current), show }
 }

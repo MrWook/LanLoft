@@ -1,0 +1,116 @@
+import { describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import ScheduledAnnouncementsRepository from '../../../../db/repository/ScheduledAnnouncements'
+import Notifier, {
+  type AnnouncementResult,
+} from '../../../../services/notifications/Notifier'
+import {
+  injectAs,
+  routeConfigsOf,
+} from '../../../../../tests/tournament/routeHarness'
+import sendScheduledRoute from './send.route'
+
+const send = async (id: string) =>
+  await injectAs(
+    sendScheduledRoute,
+    { method: 'POST', url: `/scheduled/${id}/send` },
+    undefined,
+    '/scheduled',
+  )
+
+describe('POST /admin/announcements/scheduled/:id/send', () => {
+  const mockEntry = (
+    targets: { kind: AnnouncementTargetKind; id: number }[] = [],
+  ) =>
+    vi
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
+      .mockResolvedValue({ id: 4, message: 'Doors open', targets })
+  const mockSend = (
+    id: number | null = 7,
+    outcome: AnnouncementResult['outcome'] = 'sent',
+  ) =>
+    vi
+      .spyOn(Notifier.prototype, 'announceWithId')
+      .mockResolvedValue({ outcome, id })
+
+  it('should need the edit permission and publish the announcements topic', async () => {
+    expect(await routeConfigsOf(sendScheduledRoute)).toEqual([
+      {
+        method: 'POST',
+        config: {
+          name: 'announcementsScheduledEdit',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.ANNOUNCEMENTS],
+        },
+      },
+    ])
+  })
+
+  it('should send one for everyone with its entry, which the stored announcement takes along', async () => {
+    mockEntry()
+    const announce = mockSend(7)
+
+    const response = await send('4')
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 7 })
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Doors open', null, 4)
+  })
+
+  it('should send a targeted one to the recipients its targets have now', async () => {
+    mockEntry([{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }])
+    const resolve = vi
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'resolveRecipients')
+      .mockResolvedValue([3, 5])
+    const announce = mockSend(7)
+
+    await send('4')
+
+    expect(resolve).toHaveBeenCalledExactlyOnceWith([
+      { kind: AnnouncementTargetKind.TOURNAMENT, id: 2 },
+    ])
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Doors open', [3, 5], 4)
+  })
+
+  it('should answer without an id when the targets reach nobody', async () => {
+    mockEntry([{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }])
+    vi.spyOn(
+      ScheduledAnnouncementsRepository.prototype,
+      'resolveRecipients',
+    ).mockResolvedValue([])
+    const remove = vi
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+    const announce = mockSend()
+
+    const response = await send('4')
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: null })
+    expect(remove).toHaveBeenCalledExactlyOnceWith(4)
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for one that was sent or deleted meanwhile', async () => {
+    vi.spyOn(
+      ScheduledAnnouncementsRepository.prototype,
+      'findById',
+    ).mockResolvedValue(null)
+    const announce = mockSend()
+
+    const response = await send('4')
+
+    expect(response.statusCode).toBe(404)
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('should answer 500 when the announcement could not be stored', async () => {
+    mockEntry()
+    mockSend(null, 'failed')
+
+    const response = await send('4')
+
+    expect(response.statusCode).toBe(500)
+  })
+})

@@ -10,6 +10,8 @@ export const adminOrdersQuerySchema = Type.Object({
   // narrows the scope to one of its statuses, without it the scope lists all of them
   status: Type.Optional(Type.Enum(OrderStatus)),
   page: Type.Integer({ minimum: 1, default: 1 }),
+  // finds an order by its number (with or without `#`), its user's name or nickname, or its note
+  search: Type.Optional(Type.String({ maxLength: 100 })),
 })
 
 export const adminOrderListPayloadSchema = Type.Object({

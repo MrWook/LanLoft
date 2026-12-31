@@ -23,8 +23,21 @@
     </VCol>
 
     <template v-else>
-      <VCol cols="12">
-        <SeatingSearch :seats="seats" @select="onSearch" />
+      <VCol cols="12" class="seating-page__find">
+        <SeatingSearch
+          class="seating-page__search"
+          :seats="seats"
+          @select="onSearch"
+        />
+        <VBtn
+          v-if="ownSeat"
+          variant="tonal"
+          :prepend-icon="mdiAccountCircle"
+          data-testid="seating-my-seat"
+          @click="onSearch(ownSeat.key)"
+        >
+          {{ $t('pages.seating.mySeat') }}
+        </VBtn>
       </VCol>
       <VCol cols="12">
         <VCard class="seating-page__plan" variant="flat">
@@ -71,7 +84,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiSeat } from '@mdi/js'
+import { mdiAccountCircle, mdiSeat } from '@mdi/js'
 import SeatingPlanDrawing from '~/components/pages/general/seating/SeatingPlanDrawing.vue'
 import SeatingSearch from '~/components/pages/general/seating/SeatingSearch.vue'
 import SeatingSeatPopover from '~/components/pages/general/seating/SeatingSeatPopover.vue'
@@ -113,6 +126,13 @@ const plan = computed(() => list.value?.plan ?? null)
 const draft = computed(() => (plan.value ? toDraft(plan.value) : null))
 const seats = computed(() =>
   (draft.value?.elements ?? []).flatMap((element) => element.seats),
+)
+
+// the viewer's own seat, for the button that brings it into view
+const ownSeat = computed(() =>
+  user.value.userId === null
+    ? undefined
+    : seats.value.find((seat) => seat.occupant?.id === user.value.userId),
 )
 
 const scale = ref(1)
@@ -185,7 +205,8 @@ const attendees = computed(() =>
 )
 const loadUsers = async () => {
   if ($seating.isAllowedToAssign.value && $users.isAllowedToList.value) {
-    users.value = await $users.apiList()
+    // a failed load keeps the attendees of the last opening, its error toast says what went wrong
+    users.value = (await $users.apiList()) ?? users.value
   }
 }
 
@@ -226,6 +247,17 @@ const onClear = async (seatId: number, occupantUserId: number) => {
 </script>
 
 <style lang="scss" scoped>
+.seating-page__find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.seating-page__search {
+  flex: 1 1 240px;
+}
+
 .seating-page__plan {
   height: max(420px, calc(100dvh - 260px));
   overflow: hidden;

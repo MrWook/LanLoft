@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { mdiRefresh } from '@mdi/js'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import useGames from '~/composables/admin/useGames'
 import Games from './games.vue'
 
@@ -173,6 +174,19 @@ describe('games page', () => {
     expect(names).toEqual(['Quake', 'Quake III'])
   })
 
+  it('should list only the games a merge can still pair', async () => {
+    mockGames()
+    await renderPage()
+
+    await userEvent.click(
+      within(screen.getByTestId('games-only-unmerged')).getByRole('checkbox'),
+    )
+
+    expect(table().getByText('Quake')).toBeInTheDocument()
+    expect(table().getByText('Quake III')).toBeInTheDocument()
+    expect(table().queryByText('Doom')).not.toBeInTheDocument()
+  })
+
   it('should explain how to merge before anything is selected', async () => {
     mockGames({ isAllowedToMerge: true })
 
@@ -311,6 +325,39 @@ describe('games page', () => {
     })
     expect($games.apiList).toHaveBeenCalledTimes(2)
     expect(getCheckbox('Quake')).not.toBeChecked()
+  })
+
+  it('should name the game that is kept and swap it', async () => {
+    const $games = mockGames({ isAllowedToMerge: true, canMergeGames: true })
+    vi.mocked(useI18n().t).mockImplementation(
+      (key: string | number, params?: Record<string, unknown>) =>
+        translateWithParams(String(key), params),
+    )
+    await renderPage()
+    await selectGames('Quake', 'Quake III')
+    expect(screen.getByTestId('games-merge-hint')).toHaveTextContent(
+      'pages.gamesAdmin.mergeDirection {"keep":"Quake","remove":"Quake III"}',
+    )
+
+    await userEvent.click(screen.getByTestId('games-merge-swap'))
+    expect(screen.getByTestId('games-merge-hint')).toHaveTextContent(
+      'pages.gamesAdmin.mergeDirection {"keep":"Quake III","remove":"Quake"}',
+    )
+    await confirmMerge()
+
+    expect($games.apiMerge).toHaveBeenCalledExactlyOnceWith({
+      targetName: 'Quake III',
+      sourceName: 'Quake',
+    })
+  })
+
+  it('should offer no swap for games that cannot be merged', async () => {
+    mockGames({ isAllowedToMerge: true, canMergeGames: false })
+    await renderPage()
+
+    await selectGames('Quake', 'Doom')
+
+    expect(screen.queryByTestId('games-merge-swap')).not.toBeInTheDocument()
   })
 
   const confirmMerge = async () => {

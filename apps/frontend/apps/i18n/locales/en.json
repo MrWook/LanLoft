@@ -8,8 +8,8 @@
     "edit": "Save",
     "close": "Close",
     "validation": {
-      "ipRequired": "IP address is required",
-      "ipInvalid": "Invalid IP address format",
+      "ipRequired": "IP address or hostname is required",
+      "ipInvalid": "Neither a valid IP address nor a valid hostname",
       "portRange": "Port must be between 1 and 65535",
       "gameRequired": "Game selection is required",
       "required": "This field is required.",
@@ -46,6 +46,7 @@
       "update": "Update entry"
     },
     "timetable": {
+      "today": "Today",
       "dialog": {
         "header": "Add event",
         "editHeader": "Edit event",
@@ -88,10 +89,13 @@
       "noDownloads": "There are no downloads yet.",
       "dialog": {
         "header": "Add download",
+        "editHeader": "Edit download",
         "name": "Name",
         "description": "Description",
         "file": "File",
+        "keepFile": "Without a new file, the current one stays.",
         "image": "Image",
+        "keepImage": "Without a new image, the current one stays.",
         "source": "Source",
         "sourceFile": "Upload",
         "sourceLink": "Link",
@@ -126,7 +130,11 @@
         "seatingPlans": "Seating plans",
         "sendAt": "Send time",
         "sendAtHint": "In the time zone of the party ({timeZone}). Leave empty to send it now.",
-        "sendAtIncomplete": "Enter the date and the time, or leave both empty."
+        "sendAtIncomplete": "Enter the date and the time, or leave both empty.",
+        "editHeader": "Edit scheduled announcement",
+        "sendAtEditHint": "In the time zone of the party ({timeZone}). Use \"Send now\" in the list to send it at once.",
+        "sendAtEditIncomplete": "Enter the date and the time.",
+        "targetsGone": "All recipients of this announcement were deleted. Without new ones it goes to everyone."
       },
       "strip": {
         "label": "Announcement",
@@ -156,7 +164,11 @@
       },
       "everyone": "Everyone",
       "noRecipientsLeft": "No recipients left",
-      "limited": "Only the newest {count} announcements are shown."
+      "useAsTemplate": "Use as template",
+      "limited": "Only the newest {count} announcements are shown.",
+      "sendNow": "Send now",
+      "sendNowHeader": "Send announcement now",
+      "sendNowText": "Send \"{message}\" now instead of at its scheduled time?"
     },
     "sponsorsAdmin": {
       "header": "Sponsors",
@@ -199,6 +211,9 @@
       "select": "Selection",
       "mergeHint": "Select two games to merge them: one with only a GameDig ID and one with only an ETI ID.",
       "cannotMerge": "These two games cannot be merged: one needs only a GameDig ID, the other only an ETI ID.",
+      "onlyUnmerged": "Only games without both ids",
+      "swap": "Swap",
+      "mergeDirection": "{keep} is kept and takes over the id of {remove}.",
       "table": {
         "name": "Name",
         "gamedigId": "GameDig ID",
@@ -232,6 +247,7 @@
       "closed": "Closed polls",
       "noPolls": "There are no polls yet.",
       "endsAt": "Ends on",
+      "closesIn": "closes in {time} h",
       "endedAt": "Ended on",
       "voters": "No votes yet | One person voted | {n} people voted",
       "multiSelect": "Multiple choice",
@@ -623,7 +639,14 @@
         "header": "Tournaments",
         "liveMatches": "Playing now",
         "against": "against {names}",
-        "server": "Server: {address}"
+        "server": "Server: {address}",
+        "copyServer": "Copy the server address"
+      },
+      "nextMatch": {
+        "header": "Your next match",
+        "against": "against {teams}",
+        "noOpponent": "The opponents are not known yet.",
+        "open": "Open match"
       }
     },
     "playing": {
@@ -639,6 +662,8 @@
     "gaming": {
       "playing": {
         "noGames": "No games are currently being played",
+        "filter": "Filter by game or player",
+        "noMatch": "No game or player matches.",
         "players": "{n} player | {n} players",
         "share": "{percent}% of all players",
         "sharePercent": "{percent}%",
@@ -655,7 +680,7 @@
           "addTitle": "Add Game Server",
           "editTitle": "Edit Game Server",
           "game": "Game",
-          "ip": "IP Address",
+          "ip": "IP Address or Hostname",
           "port": "Port",
           "customServer": "Custom Server",
           "customServerHint": "Disable GameDig polling for this server",
@@ -676,11 +701,13 @@
           "players": "Players",
           "map": "Map",
           "offlineHint": "The server is not responding right now",
+          "unknown": "Not checked yet",
+          "unknownHint": "The server is about to be checked for the first time",
           "noFurtherInformation": "No further server information available"
         },
         "history": {
           "header": "Last 24 hours",
-          "label": "Availability of the server in the last 24 hours, red where it did not answer",
+          "label": "Availability of the server in the last 24 hours: online {percent}% of the time, red where it did not answer",
           "start": "24 h ago",
           "now": "Now"
         }
@@ -695,8 +722,12 @@
         "createdAt": "Date",
         "username": "Name",
         "ip": "IP",
+        "handled": "Handled",
         "feedback": "Message"
-      }
+      },
+      "handled": "Handled",
+      "showHandled": "Show handled",
+      "markHandled": "Mark as handled"
     },
     "settings": {
       "header": "Settings",
@@ -795,6 +826,9 @@
       "quietHoursPair": "Set both times of the default night or leave both empty."
     },
     "users": {
+      "filters": {
+        "search": "Search by username or nickname"
+      },
       "pendingCount": "{count} waiting for approval",
       "approve": "Approve",
       "reject": "Reject",
@@ -802,6 +836,11 @@
       "approveMessage": {
         "approved": "{count} account approved. | {count} accounts approved.",
         "none": "Nobody approved: the selection was already approved or removed."
+      },
+      "rejectSelected": "Reject selected",
+      "rejectSelectedConfirm": "Reject {count} sign-up? The account is deleted. | Reject {count} sign-ups? The accounts are deleted.",
+      "rejectMessage": {
+        "rejected": "{count} sign-up rejected. | {count} sign-ups rejected."
       },
       "header": "Users",
       "table": {
@@ -898,6 +937,7 @@
       },
       "permissions": {
         "feedbackList": "See the feedback",
+        "feedbackHandle": "Mark feedback as handled",
         "auditLogList": "View the audit log",
         "gamesList": "See the games",
         "gamesMerge": "Merge games",
@@ -963,6 +1003,7 @@
         "tournamentDisputeResult": "Dispute reported results",
         "announcementsCreate": "Send announcements",
         "announcementsDelete": "Delete announcements",
+        "announcementsScheduledEdit": "Edit scheduled announcements and send them early",
         "announcementsScheduledDelete": "Delete scheduled announcements",
         "announcementsAdminList": "See all announcements with their recipients",
         "sponsorsAdminList": "See all sponsors",
@@ -970,6 +1011,7 @@
         "sponsorsEdit": "Edit and reorder sponsors and change their logo",
         "sponsorsDelete": "Delete sponsors",
         "downloadsCreate": "Add downloads",
+        "downloadsEdit": "Edit downloads",
         "downloadsDelete": "Delete downloads",
         "pollCreate": "Add polls",
         "pollEdit": "Edit polls",
@@ -1073,7 +1115,9 @@
         "confirmReject": "Reject the order?",
         "lockOpen": "Lock open orders",
         "confirmLockOpen": "Lock {count} open orders? They can't be canceled anymore.",
-        "empty": "No orders."
+        "empty": "No orders.",
+        "search": "Search (no., name, note)",
+        "noMatch": "No order matches the search."
       },
       "counter": {
         "card": "Tap a card or enter its id",
@@ -1255,15 +1299,17 @@
     },
     "checkIn": {
       "header": "Check-in",
-      "search": "Search by name",
+      "search": "Search by username or nickname",
+      "onlyOpen": "Only those not checked in",
       "checkedIn": "Checked in",
       "paid": "Paid",
       "noEntries": "Nobody found.",
-      "error": "Saving failed."
+      "error": "Saving failed.",
+      "pendingHeader": "Waiting for approval"
     },
     "attendees": {
       "header": "Attendees",
-      "search": "Search by name, clan tag or handle",
+      "search": "Search by name, clan tag, handle, seat or game",
       "noAttendees": "Nobody has registered yet.",
       "noMatch": "No attendee matches the search.",
       "copied": "Handle copied.",
@@ -1283,8 +1329,9 @@
       "seatTaken": "Seat {label}, {name}",
       "header": "Seating plan",
       "noPlan": "There is no seating plan yet.",
-      "search": "Find a person",
-      "searchEmpty": "Nobody sits here yet.",
+      "search": "Find a person or seat",
+      "mySeat": "My seat",
+      "searchEmpty": "No person or seat matches.",
       "free": "Seat {label} is free",
       "seat": "Seat {label}",
       "sitHere": "Sit here",
@@ -1400,7 +1447,9 @@
         "labelRequired": "The seat needs a number.",
         "duplicate": "Duplicate",
         "remove": "Delete"
-      }
+      },
+      "undo": "Undo (Ctrl+Z)",
+      "redo": "Redo (Ctrl+Shift+Z)"
     },
     "gameSearch": {
       "post": "Post a search",
@@ -1462,7 +1511,8 @@
       },
       "home": {
         "header": "Players wanted"
-      }
+      },
+      "copyServer": "Copy the address {address}"
     },
     "profile": {
       "header": "Profile",
@@ -1586,6 +1636,8 @@
       "filter": "Filter by kind",
       "allKinds": "All",
       "noPosts": "There are no posts yet.",
+      "noMatch": "No post of this kind.",
+      "showAll": "Show all",
       "kinds": {
         "lost": "Lost",
         "found": "Found",
@@ -1656,6 +1708,11 @@
       "money": "Money"
     },
     "duty": {
+      "onlyMine": "Only my shifts",
+      "yours": "Yours",
+      "showPast": "Show the past day | Show the {count} past days",
+      "hidePast": "Hide the past days",
+      "noneShown": "No shifts to show.",
       "upForGrabs": "Up for grabs",
       "offer": "Offer",
       "withdraw": "Withdraw",
@@ -1747,6 +1804,11 @@
       "noRuns": "Nobody has started a food run yet.",
       "deletedHost": "Deleted account",
       "deadline": "Order deadline",
+      "closesIn": "Closes in {time} h",
+      "sections": {
+        "running": "Running",
+        "finished": "Finished"
+      },
       "host": "Host",
       "participants": "Participants",
       "total": "Total",
@@ -1780,7 +1842,6 @@
       "detail": {
         "status": "Status",
         "back": "Back to the food runs",
-        "closesIn": "Closes in {time} h",
         "description": "Description",
         "edit": "Edit",
         "send": "Send the order",
@@ -2012,6 +2073,8 @@
     }
   },
   "fetch": {
+    "loadFailed": "Could not be loaded",
+    "retry": "Try again",
     "errors": {
       "headline": "An error has occurred",
       "authenticationNeeded": "You must be logged in to use this.",
@@ -2171,6 +2234,9 @@
   "toTop": "Back to top",
   "copyToClipboard": "Copy to clipboard",
   "layout": {
+    "account": "Account",
+    "offline": "Live updates are down, the page refreshes every few seconds",
+    "skipToContent": "Skip to content",
     "search": {
       "open": "Search",
       "label": "Search the pages",

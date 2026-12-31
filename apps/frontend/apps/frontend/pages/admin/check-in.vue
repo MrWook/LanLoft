@@ -24,6 +24,48 @@
         hide-details
         data-testid="check-in-search"
       />
+      <VSwitch
+        v-model="isOnlyOpen"
+        :label="$t('pages.checkIn.onlyOpen')"
+        color="primary"
+        density="compact"
+        hide-details
+        data-testid="check-in-only-open"
+      />
+    </VCol>
+
+    <!-- Above the attendees, as a sign-up at the desk needs its approval before the switches mean anything. -->
+    <VCol v-if="filteredPending.length" cols="12">
+      <h2 class="text-h6 mb-2" data-testid="check-in-pending-header">
+        {{ $t('pages.checkIn.pendingHeader') }}
+      </h2>
+      <LayoutWidgetGrid>
+        <VCard
+          v-for="signUp in filteredPending"
+          :key="signUp.id"
+          variant="outlined"
+          color="amber"
+          data-testid="check-in-pending"
+        >
+          <VCardTitle>{{ signUp.username }}</VCardTitle>
+          <VCardSubtitle v-if="signUp.nickname">
+            {{ signUp.nickname }}
+          </VCardSubtitle>
+          <VCardActions v-if="$attendance.isAllowedToApprove.value">
+            <!-- A saving button is read-only like a saving switch, so a second tap sends nothing. -->
+            <VBtn
+              :prepend-icon="mdiCheck"
+              :loading="isApproving(signUp.id)"
+              color="success"
+              variant="flat"
+              data-testid="check-in-approve"
+              @click="approve(signUp.id)"
+            >
+              {{ $t('pages.users.approve') }}
+            </VBtn>
+          </VCardActions>
+        </VCard>
+      </LayoutWidgetGrid>
     </VCol>
 
     <VCol v-if="filtered.length" cols="12">
@@ -34,6 +76,9 @@
           data-testid="check-in-entry"
         >
           <VCardTitle>{{ entry.username }}</VCardTitle>
+          <VCardSubtitle v-if="entry.nickname" data-testid="check-in-nickname">
+            {{ entry.nickname }}
+          </VCardSubtitle>
           <VCardText class="check-in-toggles">
             <!-- The order is fixed, as the entry changes after a tap and a swap would put the next tap on the other switch. -->
             <!-- A saving switch is read-only, which ignores a second tap without the dimming of a disabled one. -->
@@ -57,7 +102,7 @@
       </LayoutWidgetGrid>
     </VCol>
 
-    <VCol v-else-if="isLoaded" cols="12">
+    <VCol v-else-if="isLoaded && !filteredPending.length" cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
           <div class="text-center text-h6 text-grey-lighten-1">
@@ -70,7 +115,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiMagnify } from '@mdi/js'
+import { mdiCheck, mdiMagnify } from '@mdi/js'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useAttendance from '~/composables/pages/admin/useAttendance'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
@@ -90,7 +135,11 @@ const {
   getSwitchVersion,
   isPending,
   search,
+  isOnlyOpen,
   filtered,
+  filteredPending,
+  isApproving,
+  approve,
   setPaid,
   setCheckedIn,
 } = $attendance

@@ -85,6 +85,47 @@ describe('board page', () => {
     expect(screen.getByText('Keys')).toBeTruthy()
   })
 
+  it('tells that no post matches the filter and offers to show all', async () => {
+    mockList([post({ id: 1, kind: BoardPostKind.LOST, title: 'Headset' })])
+    await render()
+    await screen.findByText('Headset')
+
+    await userEvent.click(screen.getByTestId('board-filter-found'))
+
+    expect(await screen.findByTestId('board-no-match')).toHaveTextContent(
+      'pages.board.noMatch',
+    )
+    expect(screen.queryByText('pages.board.noPosts')).toBeNull()
+    await userEvent.click(screen.getByTestId('board-show-all'))
+    expect(await screen.findByText('Headset')).toBeTruthy()
+  })
+
+  it('tells an empty board apart from a filter without a match', async () => {
+    mockList([])
+    await render()
+
+    expect(await screen.findByText('pages.board.noPosts')).toBeTruthy()
+    expect(screen.queryByTestId('board-no-match')).toBeNull()
+  })
+
+  it('sorts the resolved posts last and keeps the order otherwise', async () => {
+    mockList([
+      post({ id: 1, title: 'Headset', resolvedAt: '2019-11-22T12:00:00.000Z' }),
+      post({ id: 2, title: 'Keys' }),
+      post({ id: 3, title: 'Mouse' }),
+    ])
+    await render()
+    await screen.findByText('Headset')
+
+    expect(
+      screen.getAllByTestId('board-post').map((card) =>
+        within(card)
+          .getByText(/Headset|Keys|Mouse/)
+          .textContent?.trim(),
+      ),
+    ).toEqual(['Keys', 'Mouse', 'Headset'])
+  })
+
   it('shows edit and delete on own posts only (and on all for a moderator)', async () => {
     grantPermissions('boardList', 'boardEdit', 'boardDelete')
     mockList([
@@ -119,7 +160,7 @@ describe('board page', () => {
     await render()
     await screen.findByText('Done')
 
-    const [done, open] = screen.getAllByTestId('board-post')
+    const [open, done] = screen.getAllByTestId('board-post')
     expect(within(done).queryByTestId('board-resolved-chip')).toBeTruthy()
     expect(done.classList.contains('board-post--resolved')).toBe(true)
     expect(within(open).queryByTestId('board-resolved-chip')).toBeNull()

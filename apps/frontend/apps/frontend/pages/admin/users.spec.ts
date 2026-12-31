@@ -78,6 +78,10 @@ const mockUsers = (permissions: Permissions = {}) => {
       // eslint-disable-next-line compat/compat
       return await Promise.resolve(ids)
     }),
+    reject: vi.fn(async (ids: number[]): Promise<number> => {
+      // eslint-disable-next-line compat/compat
+      return await Promise.resolve(ids.length)
+    }),
     statusFilter: ref<UserStatus | null>(null),
     isAllowedToApprove: computed(() => permissions.isAllowedToApprove ?? false),
     isAllowedToList: computed(() => true),
@@ -448,6 +452,48 @@ describe('users page', () => {
       expect($users.apiDelete).toHaveBeenCalledExactlyOnceWith(3)
     })
 
+    it('reject selected asks with the count, then rejects the selected sign-ups and reloads', async () => {
+      const $users = mockWithSignUp({
+        isAllowedToApprove: true,
+        isAllowedToDelete: true,
+      })
+      const t = vi.fn((key: string) => key)
+      await renderPage({ $t: t })
+      const bulk = screen.getByTestId('users-reject-selected')
+      expect(bulk).toBeDisabled()
+      await userEvent.click(within(getRow('gamer')).getByRole('checkbox'))
+      await userEvent.click(within(getRow('newbie')).getByRole('checkbox'))
+      await userEvent.click(within(getRow('newer')).getByRole('checkbox'))
+
+      await userEvent.click(bulk)
+      expect(t).toHaveBeenCalledWith(
+        'pages.users.rejectSelectedConfirm',
+        { count: 2 },
+        2,
+      )
+      expect($users.reject).not.toHaveBeenCalled()
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(
+        within(dialog).getByRole('button', {
+          name: 'pages.users.rejectSelected',
+        }),
+      )
+
+      expect($users.reject).toHaveBeenCalledExactlyOnceWith([3, 4])
+      expect($users.apiList).toHaveBeenCalledTimes(2)
+      expect(within(getRow('newbie')).getByRole('checkbox')).not.toBeChecked()
+    })
+
+    it('shows no reject selected without the delete permission', async () => {
+      mockWithSignUp({ isAllowedToApprove: true })
+
+      await renderPage()
+
+      expect(
+        screen.queryByTestId('users-reject-selected'),
+      ).not.toBeInTheDocument()
+    })
+
     it('the pending chip filters to registered', async () => {
       const $users = mockWithSignUp({ isAllowedToApprove: true })
       const t = vi.fn((key: string) => key)
@@ -468,6 +514,92 @@ describe('users page', () => {
         screen.queryByRole('cell', { name: 'gamer' }),
       ).not.toBeInTheDocument()
       expect(getRow('newbie')).toBeInTheDocument()
+    })
+  })
+
+  describe('filters', () => {
+    const typeInSearch = async (text: string) => {
+      await userEvent.type(
+        within(screen.getByTestId('users-search')).getByRole('textbox'),
+        text,
+      )
+    }
+
+    it('should find a user by the username, whatever the case', async () => {
+      mockUsers()
+      await renderPage()
+
+      await typeInSearch('GAM')
+
+      expect(table().getByRole('cell', { name: 'gamer' })).toBeInTheDocument()
+      expect(
+        table().queryByRole('cell', { name: 'admin' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should find a user by the nickname', async () => {
+      const $users = mockUsers()
+      $users.apiList.mockResolvedValue([
+        {
+          id: 1,
+          username: 'admin',
+          nickname: null,
+          status: UserStatus.ACTIVE,
+          isSuper: true,
+          permissionGroupId: 1,
+        },
+        {
+          id: 2,
+          username: 'gamer',
+          nickname: 'Frag Master',
+          status: UserStatus.ACTIVE,
+          isSuper: false,
+          permissionGroupId: 2,
+        },
+      ])
+      await renderPage()
+
+      await typeInSearch('frag')
+
+      expect(table().getByRole('cell', { name: 'gamer' })).toBeInTheDocument()
+      expect(
+        table().queryByRole('cell', { name: 'admin' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show the users of the chosen permission group only', async () => {
+      useTypes().types.value.permissionGroups = [
+        { id: 1, name: 'Admins' },
+        { id: 2, name: 'Gamers' },
+      ]
+      mockUsers()
+      await renderPage()
+
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: 'pages.users.table.permissionGroup',
+        }),
+      )
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'Gamers' }),
+      )
+
+      expect(table().getByRole('cell', { name: 'gamer' })).toBeInTheDocument()
+      expect(
+        table().queryByRole('cell', { name: 'admin' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should filter by the status the pending chip shares', async () => {
+      const $users = mockUsers()
+      await renderPage()
+
+      $users.statusFilter.value = UserStatus.BLOCKED
+      await flushPromises()
+
+      expect(
+        table().queryByRole('cell', { name: 'gamer' }),
+      ).not.toBeInTheDocument()
     })
   })
 

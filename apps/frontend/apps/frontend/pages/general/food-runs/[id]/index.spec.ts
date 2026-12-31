@@ -224,7 +224,7 @@ describe('food run page', () => {
     expect(screen.getAllByTestId('food-run-join-row')).toHaveLength(2)
     expect(screen.getAllByTestId('food-run-quantity-more')).toHaveLength(2)
     expect(screen.getByTestId('food-run-countdown')).toHaveTextContent(
-      `${detail}.closesIn {"time":"0:02"}`,
+      `pages.foodRuns.closesIn {"time":"0:02"}`,
     )
     expect(screen.queryByTestId('food-run-join-closed')).toBeNull()
 

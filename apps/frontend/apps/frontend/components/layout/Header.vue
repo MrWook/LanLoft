@@ -28,13 +28,60 @@
     <ClientOnly>
       <LayoutHeaderBalance class="d-none d-sm-flex" />
     </ClientOnly>
+    <!-- the pages fall back to polling while the live updates are down, so what they show may be a little behind -->
+    <ClientOnly>
+      <VIcon
+        v-if="isOffline"
+        :icon="mdiCloudOffOutline"
+        color="warning"
+        class="mx-2"
+        role="img"
+        :aria-label="$t('layout.offline')"
+        data-testid="header-offline"
+      >
+        <VTooltip activator="parent" location="bottom">
+          {{ $t('layout.offline') }}
+        </VTooltip>
+      </VIcon>
+    </ClientOnly>
     <AnnouncementSoundButton />
     <DialogFeedback />
     <!-- login and logout in the same place, at the end -->
     <DialogLogin />
+    <!-- On a phone the profile and the logout share one icon, which leaves the party's name room in the bar -->
+    <VMenu v-if="showProfileButton || showLogoutButton" location="bottom end">
+      <template #activator="{ props: menuProps }">
+        <VBtn
+          v-bind="menuProps"
+          icon
+          class="d-sm-none"
+          :aria-label="$t('layout.account')"
+          data-testid="header-account-menu"
+        >
+          <VIcon :icon="mdiAccount" />
+        </VBtn>
+      </template>
+      <VList density="compact">
+        <VListItem
+          v-if="showProfileButton"
+          to="/profile"
+          :prepend-icon="mdiAccount"
+          :title="$t('login.profile')"
+          data-testid="header-account-profile"
+        />
+        <VListItem
+          v-if="showLogoutButton"
+          :prepend-icon="mdiLogout"
+          :title="$t('login.logout')"
+          data-testid="header-account-logout"
+          @click="logout"
+        />
+      </VList>
+    </VMenu>
     <VBtn
       v-if="showProfileButton"
       icon
+      class="d-none d-sm-flex"
       nuxt
       to="/profile"
       :aria-label="$t('login.profile')"
@@ -49,6 +96,7 @@
     <VBtn
       v-if="showLogoutButton"
       icon
+      class="d-none d-sm-flex"
       :aria-label="$t('login.logout')"
       @click="logout"
     >
@@ -61,7 +109,8 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiAccount, mdiLogout } from '@mdi/js'
+import { mdiAccount, mdiCloudOffOutline, mdiLogout } from '@mdi/js'
+import { useTimeoutFn } from '@vueuse/core'
 import { format } from 'date-fns'
 import AnnouncementSoundButton from '~/components/layout/AnnouncementSoundButton.vue'
 import DialogFeedback from '~/components/dialogs/DialogFeedback.vue'
@@ -82,6 +131,34 @@ const { inTimeZone } = useTimeZone()
 // a tick a second, so the minute turns over on time; vueuse's useNow ticks on every frame without a scheduler
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, 1000),
+})
+// The connection opens a moment after the page loaded and reconnects after a short drop, neither of which is worth a
+// warning, so the marker shows only once it stayed down for a few seconds
+const offlineDelay = 5000
+const { $liveUpdates } = useNuxtApp()
+const isDisconnected = computed(() => !$liveUpdates.isConnected.value)
+const isOffline = ref(false)
+const offlineTimeout = useTimeoutFn(
+  () => {
+    isOffline.value = true
+  },
+  offlineDelay,
+  { immediate: false },
+)
+// in the browser only, where the connection lives
+onMounted(() => {
+  watch(
+    isDisconnected,
+    (isDown) => {
+      if (isDown) {
+        offlineTimeout.start()
+        return
+      }
+      offlineTimeout.stop()
+      isOffline.value = false
+    },
+    { immediate: true },
+  )
 })
 const { checkPermissionByRouteName } = usePermissions()
 // a flagged user may change the password whatever the group holds, the backend lets them through
@@ -115,6 +192,13 @@ const logout = () => {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+@media (max-width: 599.98px) {
+  .header-title {
+    font-size: 1.125rem;
+    letter-spacing: 0.04em;
+  }
 }
 
 .header-clock {

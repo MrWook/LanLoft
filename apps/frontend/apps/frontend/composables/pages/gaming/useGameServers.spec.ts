@@ -72,7 +72,13 @@ describe('useGameServers', () => {
     ['256.1.1.1', false],
     ['192.168.1', false],
     ['192.168.1.10.5', false],
-    ['localhost', false],
+    ['localhost', true],
+    ['cs.lan', true],
+    ['Game-Server.lan', true],
+    ['-cs.lan', false],
+    ['cs..lan', false],
+    ['cs lan', false],
+    ['cs.lan:27015', false],
     ['', false],
   ])('should validate the ip address %o: %s', (ip, isValid) => {
     expect(useGameServers().validateIpAddress(ip)).toBe(isValid)

@@ -19,6 +19,10 @@ const { apiList, apiAction } = vi.hoisted(() => ({
   apiAction: vi.fn(),
 }))
 // The requests are mocked, the permissions follow the logged in user like in the app
+// the cards' servers are no part of these specs
+vi.mock('~/composables/pages/gaming/useGameServers', () => ({
+  default: () => ({ apiList: vi.fn().mockResolvedValue([]) }),
+}))
 vi.mock('~/composables/pages/gaming/useGameSearch', async (importOriginal) => {
   const { default: useGameSearch } =
     await importOriginal<
@@ -154,12 +158,28 @@ describe('game search page', () => {
       expect(screen.queryAllByTestId('game-search-card')).toEqual([])
     })
 
-    it('should show the hint when the list could not be loaded', async () => {
+    it('should say so instead of the hint when the list could not be loaded', async () => {
       apiList.mockResolvedValue(null)
 
       await renderPage()
 
-      expect(screen.getByTestId('game-search-empty')).toBeInTheDocument()
+      expect(screen.getByTestId('load-failed')).toHaveTextContent(
+        'fetch.loadFailed',
+      )
+      expect(screen.queryByTestId('game-search-empty')).not.toBeInTheDocument()
+    })
+
+    it('should load the list again on a retry', async () => {
+      apiList.mockResolvedValue(null)
+      await renderPage()
+      apiList.mockResolvedValue(searches)
+
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(apiList).toHaveBeenCalledTimes(2)
+      expect(gameNames()).toHaveLength(3)
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
     })
   })
 
@@ -185,6 +205,34 @@ describe('game search page', () => {
       ).toBeInTheDocument()
       expect(
         screen.getByTestId('dialog-game-search-mounted'),
+      ).toBeInTheDocument()
+    })
+
+    it.each([GameSearchStatus.OPEN, GameSearchStatus.RUNNING])(
+      'should not offer it while the own search is %s',
+      async (status) => {
+        grantPermissions('gameSearchCreate')
+        useUser().user.value.userId = creator.id
+        apiList.mockResolvedValue([
+          createSearch(3, 'Rocket League', { status }),
+        ])
+
+        await renderPage()
+
+        expect(
+          screen.queryByRole('button', { name: 'pages.gameSearch.post' }),
+        ).not.toBeInTheDocument()
+      },
+    )
+
+    it('should offer it while only others have a search', async () => {
+      grantPermissions('gameSearchCreate')
+      useUser().user.value.userId = player.id
+
+      await renderPage()
+
+      expect(
+        screen.getByRole('button', { name: 'pages.gameSearch.post' }),
       ).toBeInTheDocument()
     })
 

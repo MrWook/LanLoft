@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, type Ref } from 'vue'
 import { fireEvent, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -172,6 +172,7 @@ describe('AdminOrderQueue', () => {
         OrderScope.OPEN,
         1,
         undefined,
+        undefined,
       )
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
     })
@@ -342,6 +343,7 @@ describe('AdminOrderQueue', () => {
         OrderScope.CLOSED,
         1,
         undefined,
+        undefined,
       )
       expect(orderIds()).toEqual(['#3', '#2', '#1'])
     })
@@ -358,6 +360,7 @@ describe('AdminOrderQueue', () => {
         OrderScope.OPEN,
         1,
         undefined,
+        undefined,
       )
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
     })
@@ -373,6 +376,7 @@ describe('AdminOrderQueue', () => {
       expect(api.apiList).toHaveBeenLastCalledWith(
         OrderScope.CLOSED,
         1,
+        undefined,
         undefined,
       )
     })
@@ -539,6 +543,7 @@ describe('AdminOrderQueue', () => {
           OrderScope.OPEN,
           1,
           undefined,
+          undefined,
         )
         expect(screen.getByTestId('admin-orders-scope-open')).toHaveAttribute(
           'aria-pressed',
@@ -578,7 +583,12 @@ describe('AdminOrderQueue', () => {
       await userEvent.click(chip('ready'))
       await flushPromises()
 
-      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN, 1, ORDERED)
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        ORDERED,
+        undefined,
+      )
       expect(orderIds()).toEqual(['#4', '#6', '#7'])
       expect(chip('ready')).toHaveAttribute('aria-checked', 'false')
     })
@@ -589,7 +599,12 @@ describe('AdminOrderQueue', () => {
       await userEvent.click(chip('ordered'))
       await flushPromises()
 
-      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN, 1, READY)
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        READY,
+        undefined,
+      )
       expect(orderIds()).toEqual(['#5'])
     })
 
@@ -605,6 +620,7 @@ describe('AdminOrderQueue', () => {
         OrderScope.OPEN,
         1,
         undefined,
+        undefined,
       )
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
     })
@@ -619,6 +635,94 @@ describe('AdminOrderQueue', () => {
 
       expect(chip('ordered')).toHaveAttribute('aria-checked', 'true')
       expect(orderIds()).toEqual(['#4', '#6', '#7'])
+    })
+  })
+
+  describe('the search', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const searchFor = async (text: string) => {
+      const field = within(screen.getByTestId('admin-orders-search')).getByRole(
+        'textbox',
+      )
+      await userEvent.clear(field)
+      if (text) {
+        await userEvent.type(field, text)
+      }
+      await vi.advanceTimersByTimeAsync(400)
+      await flushPromises()
+    }
+
+    it('should ask the route for the trimmed text once the counter stopped typing', async () => {
+      await renderQueue()
+
+      await searchFor('  anna ')
+
+      expect(api.apiList).toHaveBeenCalledTimes(2)
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        undefined,
+        'anna',
+      )
+    })
+
+    it('should start the search on the first page', async () => {
+      api.apiList.mockImplementation(
+        (scope: OrderScope, page: number, status?: OrderStatus) => ({
+          ...serve(scope, page, status),
+          total: ADMIN_ORDERS_PAGE_SIZE + 1,
+        }),
+      )
+      await renderQueue()
+      await userEvent.click(
+        within(screen.getByTestId('admin-orders-pagination')).getByRole(
+          'button',
+          { name: /2$/ },
+        ),
+      )
+      await flushPromises()
+
+      await searchFor('#4')
+
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        undefined,
+        '#4',
+      )
+    })
+
+    it('should say that nothing matches the search', async () => {
+      await renderQueue()
+      api.apiList.mockResolvedValue(listOf([]))
+
+      await searchFor('zora')
+
+      expect(screen.getByTestId('admin-orders-empty')).toHaveTextContent(
+        'pages.ordersAdmin.queue.noMatch',
+      )
+    })
+
+    it('should load every order again once the search is emptied', async () => {
+      await renderQueue()
+      await searchFor('anna')
+
+      await searchFor('')
+
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        undefined,
+        undefined,
+      )
+      expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
     })
   })
 
@@ -659,6 +763,7 @@ describe('AdminOrderQueue', () => {
         OrderScope.OPEN,
         3,
         undefined,
+        undefined,
       )
     })
 
@@ -673,6 +778,7 @@ describe('AdminOrderQueue', () => {
       expect(api.apiList).toHaveBeenLastCalledWith(
         OrderScope.OPEN,
         2,
+        undefined,
         undefined,
       )
     })
@@ -689,6 +795,7 @@ describe('AdminOrderQueue', () => {
         OrderScope.CLOSED,
         1,
         undefined,
+        undefined,
       )
       expect(api.apiList).toHaveBeenCalledTimes(3)
     })
@@ -701,7 +808,12 @@ describe('AdminOrderQueue', () => {
       await userEvent.click(screen.getByTestId('admin-orders-filter-ready'))
       await flushPromises()
 
-      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN, 1, ORDERED)
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        ORDERED,
+        undefined,
+      )
       expect(api.apiList).toHaveBeenCalledTimes(3)
     })
 
@@ -723,6 +835,7 @@ describe('AdminOrderQueue', () => {
       expect(api.apiList).toHaveBeenLastCalledWith(
         OrderScope.OPEN,
         1,
+        undefined,
         undefined,
       )
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
@@ -896,7 +1009,7 @@ describe('AdminOrderQueue', () => {
       expect(api.apiList).toHaveBeenCalledTimes(2)
     })
 
-    it('should send no change of another order either', async () => {
+    it('should send the change of another order meanwhile', async () => {
       const finish = holdStatusChange()
       await renderQueue()
 
@@ -905,7 +1018,9 @@ describe('AdminOrderQueue', () => {
       finish({})
       await flushPromises()
 
-      expect(api.apiUpdateStatus).toHaveBeenCalledExactlyOnceWith(4, READY)
+      expect(api.apiUpdateStatus).toHaveBeenCalledTimes(2)
+      expect(api.apiUpdateStatus).toHaveBeenCalledWith(4, READY)
+      expect(api.apiUpdateStatus).toHaveBeenCalledWith(7, DONE)
     })
 
     it('should send a second toggle of the paid switch only once', async () => {
@@ -921,21 +1036,24 @@ describe('AdminOrderQueue', () => {
       expect(api.apiSetPaid).toHaveBeenCalledExactlyOnceWith(4, true)
     })
 
-    it('should disable the buttons, the switches and the lock button until the change is over', async () => {
+    it('should disable the controls of the order and the lock button until the change is over', async () => {
       const finish = holdStatusChange()
       await renderQueue()
 
       await userEvent.click(order(4).getByTestId('admin-order-status-ready'))
 
-      for (const id of [4, 5, 6, 7]) {
-        expect(switchOf(id, 'paid')).toBeDisabled()
-        expect(switchOf(id, 'locked')).toBeDisabled()
-        expect(order(id).getByTestId('admin-order-remove')).toBeDisabled()
-        for (const button of order(id).getAllByTestId(/^admin-order-status-/)) {
-          expect(button).toBeDisabled()
-        }
+      expect(switchOf(4, 'paid')).toBeDisabled()
+      expect(switchOf(4, 'locked')).toBeDisabled()
+      expect(order(4).getByTestId('admin-order-remove')).toBeDisabled()
+      for (const button of order(4).getAllByTestId(/^admin-order-status-/)) {
+        expect(button).toBeDisabled()
       }
       expect(screen.getByTestId('admin-order-lock-open')).toBeDisabled()
+      // the other orders stay free
+      for (const id of [5, 6, 7]) {
+        expect(switchOf(id, 'paid')).toBeEnabled()
+        expect(order(id).getByTestId('admin-order-remove')).toBeEnabled()
+      }
 
       finish({})
       await flushPromises()
@@ -947,14 +1065,31 @@ describe('AdminOrderQueue', () => {
       expect(screen.getByTestId('admin-order-lock-open')).toBeEnabled()
     })
 
-    it('should disable the controls while a rejection or a delete that was confirmed runs', async () => {
+    it('should disable the controls of the order while a rejection that was confirmed runs', async () => {
       const finish = holdStatusChange()
       await renderQueue()
       await userEvent.click(order(4).getByTestId('admin-order-status-rejected'))
 
       await confirm('pages.ordersAdmin.queue.to.rejected')
 
-      expect(order(5).getByTestId('admin-order-remove')).toBeDisabled()
+      expect(order(4).getByTestId('admin-order-remove')).toBeDisabled()
+      expect(order(5).getByTestId('admin-order-remove')).toBeEnabled()
+      finish({})
+      await flushPromises()
+      expect(order(4).getByTestId('admin-order-remove')).toBeEnabled()
+    })
+
+    it('should disable every order while the open orders are locked', async () => {
+      const { request, finish } = holdRequest<unknown>()
+      api.apiLockOpen.mockReturnValueOnce(request)
+      await renderQueue()
+      await userEvent.click(screen.getByTestId('admin-order-lock-open'))
+
+      await confirm('pages.ordersAdmin.queue.lockOpen')
+
+      for (const id of [4, 5, 6, 7]) {
+        expect(order(id).getByTestId('admin-order-remove')).toBeDisabled()
+      }
       finish({})
       await flushPromises()
       expect(order(5).getByTestId('admin-order-remove')).toBeEnabled()

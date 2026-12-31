@@ -3,6 +3,7 @@ import usePermissions from '~/composables/usePermissions'
 import type { ListDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import type { CreateDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
 import type { RemoveDownloadsParamsSchema } from '@repo/shared/src/api/general/downloads/removeDownloads.schema'
+import type { EditDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/editDownloads.schema'
 
 export interface DownloadsCreateBody {
   name: string
@@ -22,12 +23,15 @@ export default function useDownloads() {
     return await useApiCall<ListDownloadsPayloadSchema>(apiBasePath, {})
   }
 
-  const apiCreate = async (body: DownloadsCreateBody) => {
+  const toFormData = (body: DownloadsCreateBody) => {
     const formData = new FormData()
     if (body.file) {
       formData.append('file', body.file)
     }
-    formData.append('image', body.image!)
+    // an edit without a new image keeps the old one
+    if (body.image) {
+      formData.append('image', body.image)
+    }
     formData.append('name', body.name)
     if (body.description.trim()) {
       formData.append('description', body.description)
@@ -39,11 +43,25 @@ export default function useDownloads() {
         formData.append(field, value)
       }
     }
+    return formData
+  }
 
+  const apiCreate = async (body: DownloadsCreateBody) => {
     return await useApiCall<CreateDownloadsPayloadSchema>(apiBasePath, {
       method: 'post',
-      body: formData,
+      body: toFormData(body),
     })
+  }
+
+  // Without a new file or link, the download keeps its file, and a description left out is cleared
+  const apiEdit = async (id: number, body: DownloadsCreateBody) => {
+    return await useApiCall<EditDownloadsPayloadSchema>(
+      `${apiBasePath}/${id}`,
+      {
+        method: 'put',
+        body: toFormData(body),
+      },
+    )
   }
 
   const apiDelete = async (id: number) => {
@@ -62,12 +80,17 @@ export default function useDownloads() {
   const isAllowedToAdd = computed(() => {
     return $permissions.checkPermissionByRouteName('downloadsCreate')
   })
+  const isAllowedToEdit = computed(() => {
+    return $permissions.checkPermissionByRouteName('downloadsEdit')
+  })
 
   return {
     apiList,
     apiCreate,
+    apiEdit,
     apiDelete,
     isAllowedToDelete,
     isAllowedToAdd,
+    isAllowedToEdit,
   }
 }

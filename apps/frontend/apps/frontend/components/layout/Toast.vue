@@ -4,11 +4,11 @@
     :timeout="timeout"
     :color="color"
     class="application"
-    right
+    location="bottom end"
     data-testid="toast"
     @click="toast.dismiss"
   >
-    <VIcon v-if="icon" :icon="icon" dark left />
+    <VIcon v-if="icon" :icon="icon" start />
     {{ message }}
   </VSnackbar>
 </template>

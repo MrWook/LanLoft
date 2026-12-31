@@ -255,7 +255,7 @@ test.describe('the entrance desk', () => {
     ).toBeChecked()
   })
 
-  test('a sign-up is not at the desk before an admin approved it', async ({
+  test('a sign-up waits for its approval at the desk, which makes it an attendee', async ({
     page,
   }) => {
     const username = await createUser('registered')
@@ -267,7 +267,17 @@ test.describe('the entrance desk', () => {
       .getByRole('textbox')
       .fill(username)
 
-    await expect(page.getByText(de.pages.checkIn.noEntries)).toBeVisible()
+    const pending = page
+      .getByTestId('check-in-pending')
+      .filter({ hasText: username })
+    await expect(pending).toBeVisible()
+    await expect(page.getByTestId('check-in-entry')).toHaveCount(0)
+
+    await pending.getByTestId('check-in-approve').click()
+    await expect(pending).toHaveCount(0)
+    await expect(
+      page.getByTestId('check-in-entry').filter({ hasText: username }),
+    ).toBeVisible()
   })
 
   test('an attendee without the permission is sent away from the desk', async ({

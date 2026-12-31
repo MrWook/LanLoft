@@ -39,13 +39,10 @@ describe('usePermissionGroups', () => {
     expect(useApiCall).toHaveBeenCalledWith('/admin/permission-groups', {})
   })
 
-  it('should list nothing when the request failed', async () => {
+  it('should resolve null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await usePermissionGroups().apiList()).toEqual({
-      permissionGroups: [],
-      grantablePermissions: [],
-    })
+    expect(await usePermissionGroups().apiList()).toBeNull()
   })
 
   // the update hands on the dialog's check for a group that changed meanwhile

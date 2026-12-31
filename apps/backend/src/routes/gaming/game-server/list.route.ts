@@ -3,6 +3,13 @@ import { Player } from 'gamedig'
 import { listGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import GameServersRepository from '../../../db/repository/GameServers'
 
+const stateRank = (online: boolean | null) => {
+  if (online === null) {
+    return 1
+  }
+  return online ? 0 : 2
+}
+
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'List game servers',
@@ -30,8 +37,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             port: entry.gameServers.port,
             customServer: entry.gameServers.customServer,
             info: {
-              // until its first poll a server has no info and counts as offline
-              online: entry.gameServerInfo?.online ?? false,
+              // unknown until its first poll, and always for a custom server, which is never polled
+              online: entry.gameServers.customServer
+                ? null
+                : (entry.gameServerInfo?.online ?? null),
               serverName: entry.gameServerInfo?.name ?? null,
               map: entry.gameServerInfo?.map ?? null,
               maxPlayers: entry.gameServerInfo?.maxPlayers ?? null,
@@ -47,12 +56,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             },
           }
         })
+        // The ones that answer first, the fullest on top, then the ones of unknown state, which may well be up, and
+        // last the ones that don't answer
         .sort((a, b) => {
-          if (a.info.online !== b.info.online) {
-            return a.info.online ? -1 : 1
-          }
-          if (!a.info.online) {
-            return 0
+          const rank = stateRank(a.info.online) - stateRank(b.info.online)
+          if (rank !== 0 || !a.info.online) {
+            return rank
           }
           return b.info.players.length - a.info.players.length
         })

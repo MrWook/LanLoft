@@ -33,6 +33,7 @@ class FeedbackRepository {
       ...result[0],
       ...data,
       userId: data.userId ?? null,
+      handledAt: data.handledAt ?? null,
     }
   }
 

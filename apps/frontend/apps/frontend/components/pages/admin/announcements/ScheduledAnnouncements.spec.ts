@@ -43,10 +43,15 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
   },
 ]
 
-const mockAnnouncements = (isAllowedToDeleteScheduled: boolean) => {
+const mockAnnouncements = (
+  isAllowedToDeleteScheduled: boolean,
+  isAllowedToEditScheduled = false,
+) => {
   const $announcements = {
     apiScheduledDelete: vi.fn().mockResolvedValue({}),
+    apiScheduledSend: vi.fn().mockResolvedValue({ id: 9 }),
     isAllowedToDeleteScheduled: computed(() => isAllowedToDeleteScheduled),
+    isAllowedToEditScheduled: computed(() => isAllowedToEditScheduled),
   }
   vi.mocked(useAnnouncements).mockReturnValue(
     $announcements as unknown as ReturnType<typeof useAnnouncements>,
@@ -109,6 +114,58 @@ describe('ScheduledAnnouncements', () => {
     renderComponent(ScheduledAnnouncements, { props: { items: entries } })
 
     expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('scheduled-send-now')).not.toBeInTheDocument()
+  })
+
+  it('should hand the entry to edit to the page', async () => {
+    mockAnnouncements(false, true)
+    const view = renderComponent(ScheduledAnnouncements, {
+      props: { items: entries },
+    })
+
+    await userEvent.click(table().getAllByTestId('button-edit')[1])
+
+    expect(view.emitted('edit')).toEqual([[entries[1]]])
+  })
+
+  it('should send an entry now after the confirmation and tell the page', async () => {
+    const $announcements = mockAnnouncements(false, true)
+    const view = renderComponent(ScheduledAnnouncements, {
+      props: { items: entries },
+    })
+
+    await userEvent.click(table().getAllByTestId('scheduled-send-now')[0])
+    expect(
+      await screen.findByText('pages.announcementsAdmin.sendNowText'),
+    ).toBeInTheDocument()
+    // the buttons of the rows carry the same name, so the one of the dialog is looked up in it
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'pages.announcementsAdmin.sendNow',
+      }),
+    )
+
+    expect($announcements.apiScheduledSend).toHaveBeenCalledExactlyOnceWith(4)
+    expect(view.emitted('sent')).toHaveLength(1)
+  })
+
+  it('should not tell the page when sending now failed', async () => {
+    const $announcements = mockAnnouncements(false, true)
+    $announcements.apiScheduledSend.mockResolvedValue(null)
+    const view = renderComponent(ScheduledAnnouncements, {
+      props: { items: entries },
+    })
+
+    await userEvent.click(table().getAllByTestId('scheduled-send-now')[0])
+    // the buttons of the rows carry the same name, so the one of the dialog is looked up in it
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'pages.announcementsAdmin.sendNow',
+      }),
+    )
+
+    expect(view.emitted('sent')).toBeUndefined()
   })
 
   it('should delete after the confirmation and tell the page', async () => {

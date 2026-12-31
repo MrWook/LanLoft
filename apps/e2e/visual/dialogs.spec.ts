@@ -126,7 +126,8 @@ const openSeatPopover = async (page: Page, label: string) => {
   const users = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/admin/users',
   )
-  await page.getByTestId(`seat-${label}`).click()
+  // the chair, not the seat's middle: a long name widens the seat's box, whose middle may then lie on the hall
+  await page.getByTestId(`seat-${label}`).locator('.seat__chair').click()
   const popover = page
     .locator('.v-overlay__content')
     .filter({ has: page.getByTestId('seat-popover-card') })

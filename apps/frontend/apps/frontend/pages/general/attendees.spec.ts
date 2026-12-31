@@ -79,6 +79,7 @@ describe('attendees page', () => {
     expect(
       screen.queryByText('pages.attendees.noAttendees'),
     ).not.toBeInTheDocument()
+    expect(screen.getByTestId('attendees-loading')).toBeInTheDocument()
   })
 
   it('should tell that nobody is there', async () => {
@@ -87,6 +88,7 @@ describe('attendees page', () => {
     await renderAsyncComponent(Attendees)
 
     expect(screen.getByText('pages.attendees.noAttendees')).toBeInTheDocument()
+    expect(screen.queryByTestId('attendees-loading')).not.toBeInTheDocument()
   })
 
   it('should narrow the cards down with the search', async () => {

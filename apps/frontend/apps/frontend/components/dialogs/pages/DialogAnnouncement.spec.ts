@@ -5,19 +5,27 @@ import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import { UserStatus } from '@repo/shared/src/api/userTypes'
+import type { ScheduledAnnouncementEntry } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import { tz } from '@date-fns/tz'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogAnnouncement from './DialogAnnouncement.vue'
 
-const { apiCreate, apiTargets, apiListUsers, isAllowedToListUsers } =
-  vi.hoisted(() => ({
-    apiCreate: vi.fn(),
-    apiTargets: vi.fn(),
-    apiListUsers: vi.fn(),
-    isAllowedToListUsers: { value: false },
-  }))
+const {
+  apiCreate,
+  apiScheduledEdit,
+  apiTargets,
+  apiListUsers,
+  isAllowedToListUsers,
+} = vi.hoisted(() => ({
+  apiCreate: vi.fn(),
+  apiScheduledEdit: vi.fn(),
+  apiTargets: vi.fn(),
+  apiListUsers: vi.fn(),
+  isAllowedToListUsers: { value: false },
+}))
 vi.mock('~/composables/pages/general/useAnnouncements', () => ({
-  default: () => ({ apiCreate, apiTargets }),
+  default: () => ({ apiCreate, apiScheduledEdit, apiTargets }),
 }))
 // the party sits in Berlin, whatever zone the machine of the test runs in
 vi.mock('~/composables/useTimeZone', () => ({
@@ -77,6 +85,7 @@ const pickRecipient = async (username: string) => {
 describe('DialogAnnouncement', () => {
   beforeEach(() => {
     apiCreate.mockReset()
+    apiScheduledEdit.mockReset()
     apiTargets.mockReset()
     apiTargets.mockResolvedValue({
       tournaments: [{ id: 2, name: 'Cup' }],
@@ -109,6 +118,15 @@ describe('DialogAnnouncement', () => {
     // the counter shows up once the field has the focus
     await userEvent.click(getMessageField())
     expect(screen.getByText(`0 / ${ANNOUNCEMENT_MAX_LENGTH}`)).toBeVisible()
+  })
+
+  it('should start from the message of the template', async () => {
+    renderComponent(DialogAnnouncement, {
+      props: { modelValue: true, template: 'Pizza ist da' },
+    })
+
+    await screen.findByText('pages.announcements.dialog.header')
+    expect(getMessageField()).toHaveValue('Pizza ist da')
   })
 
   it('should send the message and close', async () => {
@@ -325,6 +343,117 @@ describe('DialogAnnouncement', () => {
       )
 
       expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('editing a pending one', () => {
+    const entry: ScheduledAnnouncementEntry = {
+      id: 4,
+      message: 'Essen im Saal',
+      // 20:30 in Berlin
+      sendAt: '2026-12-01T19:30:00.000Z',
+      createdBy: 'anna',
+      isTargeted: true,
+      targets: [
+        { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },
+        { kind: AnnouncementTargetKind.USER, id: 3, name: 'gordon' },
+      ],
+    }
+
+    // Holds the open state and the entry like the page does
+    const EditHost = defineComponent({
+      props: { entry: { type: Object, default: null } },
+      emits: ['edit', 'save'],
+      setup: (props, { emit }) => {
+        const isOpen = ref(true)
+        return () =>
+          h(DialogAnnouncement, {
+            'modelValue': isOpen.value,
+            'data': props.entry as ScheduledAnnouncementEntry | null,
+            'onUpdate:modelValue': (value: boolean) => {
+              isOpen.value = value
+            },
+            'onEdit': () => {
+              emit('edit')
+            },
+          })
+      },
+    })
+
+    it('should start from the entry and save it with its targets kept', async () => {
+      apiScheduledEdit.mockResolvedValue({})
+      const view = renderComponent(EditHost, { props: { entry } })
+      await screen.findByText('pages.announcements.dialog.editHeader')
+
+      expect(getMessageField()).toHaveValue('Essen im Saal')
+      expect(
+        screen.getByLabelText('pages.announcements.dialog.sendAt'),
+      ).toHaveValue('2026-12-01T20:30')
+      await userEvent.type(getMessageField(), '!')
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      // the user stays a recipient even without the permission to list the users
+      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(4, {
+        message: 'Essen im Saal!',
+        userIds: [3],
+        targets: [{ kind: 'seatingPlan', id: 8 }],
+        sendAt: '2026-12-01T19:30:00.000Z',
+      })
+      expect(view.emitted('edit')).toHaveLength(1)
+      await waitFor(() => {
+        expect(getMessageField()).not.toBeVisible()
+      })
+    })
+
+    it('should not save without a send time', async () => {
+      renderComponent(EditHost, { props: { entry } })
+      await screen.findByText('pages.announcements.dialog.editHeader')
+
+      await fireEvent.update(
+        screen.getByLabelText('pages.announcements.dialog.sendAt'),
+        '',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(
+        await screen.findByText(
+          'pages.announcements.dialog.sendAtEditIncomplete',
+        ),
+      ).toBeTruthy()
+      expect(apiScheduledEdit).not.toHaveBeenCalled()
+    })
+
+    it('should stay open when the edit failed', async () => {
+      apiScheduledEdit.mockResolvedValue(null)
+      const view = renderComponent(EditHost, { props: { entry } })
+      await screen.findByText('pages.announcements.dialog.editHeader')
+
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(view.emitted('edit')).toBeUndefined()
+      expect(getMessageField()).toBeVisible()
+    })
+
+    it('should warn that an entry whose targets were all deleted goes to everyone', async () => {
+      renderComponent(EditHost, {
+        props: { entry: { ...entry, targets: [] } },
+      })
+      await screen.findByText('pages.announcements.dialog.editHeader')
+
+      expect(
+        screen.getByTestId('announcement-targets-gone'),
+      ).toBeInTheDocument()
+    })
+
+    it('should not warn for an entry for everyone', async () => {
+      renderComponent(EditHost, {
+        props: { entry: { ...entry, isTargeted: false, targets: [] } },
+      })
+      await screen.findByText('pages.announcements.dialog.editHeader')
+
+      expect(
+        screen.queryByTestId('announcement-targets-gone'),
+      ).not.toBeInTheDocument()
     })
   })
 })

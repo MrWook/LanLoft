@@ -1183,7 +1183,8 @@ const seedSeating = async (
 
 // Three searches before the fixed clock of the screenshots (14:00 Europe/Berlin, the instants are UTC): an open one with
 // a free place, which the home page lists, a full open one and a running one. The visual backend doesn't run the closer,
-// so none of them closes. The page is menu 11, which the menu seed activates like every entry.
+// so none of them closes. The admin created none, so the page offers them the add button, which a creator of an open or
+// running search doesn't get. The page is menu 11, which the menu seed activates like every entry.
 const seedGameSearches = async (
   db: MySql2Database,
   userId: (username: string) => number,
@@ -1223,12 +1224,12 @@ const seedGameSearches = async (
       note: 'Kampagne',
       maxPlayers: 4,
       status: GameSearchStatus.RUNNING,
-      creator: 'admin',
+      creator: 'anna',
       createdAt: new Date('2019-11-22T12:00:00Z'),
       statusChangedAt: new Date('2019-11-22T12:20:00Z'),
       players: [
-        { username: 'admin', joinedAt: new Date('2019-11-22T12:00:00Z') },
-        { username: 'anna', joinedAt: new Date('2019-11-22T12:05:00Z') },
+        { username: 'anna', joinedAt: new Date('2019-11-22T12:00:00Z') },
+        { username: 'admin', joinedAt: new Date('2019-11-22T12:05:00Z') },
         { username: 'ben', joinedAt: new Date('2019-11-22T12:10:00Z') },
       ],
     },

@@ -76,21 +76,23 @@ import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import usePermissionGroups from '~/composables/pages/admin/usePermissionGroups'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import type { ListPermissionGroupsEntry } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $permissionGroups = usePermissionGroups()
-const { data, refresh, status } = await useAsyncData(
-  'permission-group-list',
-  async () => {
-    return await $permissionGroups.apiList()
-  },
-  {
-    default() {
-      return { permissionGroups: [], grantablePermissions: [] }
-    },
-  },
-)
+const {
+  data: loaded,
+  refresh,
+  status,
+} = await useAsyncData('permission-group-list', async () => {
+  return await $permissionGroups.apiList()
+})
+// a failed reload keeps the list shown
+const data = useLastLoaded(loaded, {
+  permissionGroups: [],
+  grantablePermissions: [],
+})
 
 const $i18n = useI18n()
 useHead({

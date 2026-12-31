@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import AdminGamesFilter from './AdminGamesFilter.vue'
 
-const renderFilter = (filter: { search: string }) => {
+const renderFilter = (filter: { search: string; onlyUnmerged: boolean }) => {
   return renderComponent(AdminGamesFilter, {
     props: { modelValue: filter },
   })
@@ -18,19 +18,19 @@ const getSearchField = () => {
 
 describe('AdminGamesFilter', () => {
   it('should show the search field without opening anything first', () => {
-    renderFilter(reactive({ search: '' }))
+    renderFilter(reactive({ search: '', onlyUnmerged: false }))
 
     expect(getSearchField()).toBeVisible()
   })
 
   it('should show the search of the filter in the search field', () => {
-    renderFilter(reactive({ search: 'Doom' }))
+    renderFilter(reactive({ search: 'Doom', onlyUnmerged: false }))
 
     expect(getSearchField()).toHaveValue('Doom')
   })
 
   it('should write the typed search into the filter', async () => {
-    const filter = reactive({ search: '' })
+    const filter = reactive({ search: '', onlyUnmerged: false })
     renderFilter(filter)
 
     await userEvent.type(getSearchField(), 'Quake')
@@ -39,7 +39,7 @@ describe('AdminGamesFilter', () => {
   })
 
   it('should empty the search with the clear button', async () => {
-    const filter = reactive({ search: 'Doom' })
+    const filter = reactive({ search: 'Doom', onlyUnmerged: false })
     renderFilter(filter)
 
     await userEvent.click(

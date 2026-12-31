@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import type { ListFoodRunsEntry } from '@repo/shared/src/api/general/foodRuns/listFoodRuns.schema'
 import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
@@ -40,6 +40,10 @@ describe('food runs page', () => {
     grantPermissions('foodRunsList')
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('lists runs with deadline, host and own share', async () => {
     mockList([
       run(1),
@@ -74,6 +78,57 @@ describe('food runs page', () => {
       'pages.foodRuns.deletedHost',
     )
     expect(within(second).queryByTestId('food-run-own-share')).toBeNull()
+  })
+
+  it('keeps the running runs apart from the finished ones', async () => {
+    mockList([
+      run(1, { status: FoodRunStatus.DELIVERED }),
+      run(2, { status: FoodRunStatus.ORDERED }),
+      run(3, { status: FoodRunStatus.CANCELED }),
+      run(4),
+    ])
+    await renderAsyncComponent(FoodRunsPage)
+
+    const titles = (section: string) =>
+      within(screen.getByTestId(`food-runs-section-${section}`))
+        .getAllByTestId('food-run-card')
+        .map((card) =>
+          within(card)
+            .getByText(/^Run \d$/)
+            .textContent.trim(),
+        )
+    expect(titles('running')).toEqual(['Run 2', 'Run 4'])
+    expect(titles('finished')).toEqual(['Run 1', 'Run 3'])
+  })
+
+  it('leaves out a section without runs', async () => {
+    mockList([run(1)])
+    await renderAsyncComponent(FoodRunsPage)
+
+    expect(screen.getByTestId('food-runs-section-running')).toBeTruthy()
+    expect(screen.queryByTestId('food-runs-section-finished')).toBeNull()
+  })
+
+  it('counts down to the deadline while a run takes orders', async () => {
+    vi.useFakeTimers({
+      now: new Date('2026-11-24T17:55:00.000Z'),
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    })
+    mockList([run(1), run(2, { status: FoodRunStatus.ORDERED })])
+    await renderAsyncComponent(FoodRunsPage, {
+      global: {
+        mocks: {
+          $t: (key: string, argument?: unknown) =>
+            argument === undefined ? key : `${key} ${JSON.stringify(argument)}`,
+        },
+      },
+    })
+
+    const [open, ordered] = screen.getAllByTestId('food-run-card')
+    expect(within(open).getByTestId('food-run-countdown')).toHaveTextContent(
+      'pages.foodRuns.closesIn {"time":"1:05"}',
+    )
+    expect(within(ordered).queryByTestId('food-run-countdown')).toBeNull()
   })
 
   it('links every card to the page of its run', async () => {

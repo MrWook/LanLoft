@@ -41,7 +41,8 @@ const props = defineProps<Props>()
 const $emit = defineEmits<{
   select: [key: string, additive: boolean]
   clearSelection: []
-  change: [plan: DraftPlan]
+  // a drag is one step of the undo, however many moves it makes
+  change: [plan: DraftPlan, selectedKeys?: string[], mergeKey?: string]
 }>()
 
 // pixels per cm below which the names would be too small to read, as on the public page
@@ -63,12 +64,14 @@ const cornerOf = (plan: DraftPlan, keys: string[]) => {
 
 // A press on an element selects it, unless it belongs to the selection, which it then drags as a whole
 let drag: {
+  id: number
   pointerId: number
   keys: string[]
   pressedAt: { x: number; y: number }
   corner: { x: number; y: number }
 } | null = null
 let wasDragged = false
+let dragCount = 0
 
 // Every press starts afresh, also one whose drag ended without a click. Not a listener of Vue's, which would make Vue
 // skip the element's behind it while the clock stands still (the visual tests), see SeatingViewport.vue.
@@ -93,7 +96,9 @@ const onElementPointerdown = (key: string, event: PointerEvent) => {
   if (!props.selectedKeys.includes(key)) {
     $emit('select', key, false)
   }
+  dragCount += 1
   drag = {
+    id: dragCount,
     pointerId: event.pointerId,
     keys,
     pressedAt: { x: event.clientX, y: event.clientY },
@@ -122,6 +127,8 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
       drag.corner.x + dx / scale.value - corner.x,
       drag.corner.y + dy / scale.value - corner.y,
     ),
+    undefined,
+    `drag:${drag.id}`,
   )
 })
 

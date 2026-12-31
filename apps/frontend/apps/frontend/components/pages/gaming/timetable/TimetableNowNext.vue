@@ -17,6 +17,7 @@
           <TimetableAgendaEntry :event="event" :show-day="!isToday(event)" />
         </template>
       </LayoutWidgetList>
+      <LoadFailed v-else-if="isLoadFailed" :on-retry="refresh" />
       <LayoutWidget v-else :enable-header="false">
         <template #widget-content>
           <p class="text-medium-emphasis" data-testid="timetable-nothing-next">
@@ -30,6 +31,7 @@
 
 <script lang="ts" setup>
 import { isSameDay } from 'date-fns'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import TimetableAgendaEntry from '~/components/pages/gaming/timetable/TimetableAgendaEntry.vue'
 import toTimetableEvent from '~/components/pages/gaming/timetable/toTimetableEvent'
@@ -39,6 +41,8 @@ import useTimeZone from '~/composables/useTimeZone'
 import pollInterval from '~/utils/pollInterval'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 
 interface Props {
   showMoreLink?: string
@@ -56,6 +60,9 @@ const { data, refresh } = await useAsyncData('timetable-now-next', async () => {
   return await $timetable.apiList()
 })
 useLiveUpdates(LiveUpdateTopic.TIMETABLE, refresh)
+// a failed reload keeps the events shown
+const entries = useLastLoaded(data, [])
+const isLoadFailed = useLoadFailed(data)
 // The status follows the clock, so an event moves on from next to now without a reload
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
@@ -63,7 +70,7 @@ const now = useNow({
 
 // What is running right now first, then what comes next, without the past
 const shownEvents = computed(() => {
-  const events = (data.value ?? [])
+  const events = entries.value
     .map((entry) =>
       toTimetableEvent(entry, { editable: false, deletable: false }, now.value),
     )

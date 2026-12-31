@@ -13,6 +13,7 @@ describe('GET /admin/feedback/list', () => {
         username: 'user1',
         userId: null,
         createdAt: new Date(),
+        handledAt: null,
       },
     ]
 

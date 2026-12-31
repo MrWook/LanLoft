@@ -87,6 +87,7 @@ import DialogSponsor from '~/components/pages/admin/sponsors/DialogSponsor.vue'
 import useSponsorsAdmin from '~/composables/pages/admin/useSponsorsAdmin'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import sponsorLogoUrl from '~/utils/sponsorLogoUrl'
 
 const $i18n = useI18n()
@@ -95,17 +96,14 @@ useHead({
 })
 
 const $sponsors = useSponsorsAdmin()
-const { data, refresh } = await useAsyncData(
+const { data: loaded, refresh } = await useAsyncData(
   'sponsors-admin-list',
   async () => {
     return await $sponsors.apiList()
   },
-  {
-    default() {
-      return []
-    },
-  },
 )
+// a failed reload keeps the list shown
+const data = useLastLoaded(loaded, [])
 useLiveUpdates(LiveUpdateTopic.SPONSORS, refresh)
 
 // the list is in the order of the start page and the big screen, so no column sorts it

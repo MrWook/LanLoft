@@ -21,12 +21,8 @@
           >
             <template v-if="!server.customServer" #widget-title-prepend>
               <span
-                :class="isOnline(server) ? 'bg-success' : 'bg-error'"
-                :aria-label="
-                  isOnline(server)
-                    ? $t('pages.gaming.server.info.online')
-                    : $t('pages.gaming.server.info.offline')
-                "
+                :class="stripColors[stateOf(server)]"
+                :aria-label="$t(`pages.gaming.server.info.${stateOf(server)}`)"
                 role="img"
                 class="server-status"
                 data-testid="server-status"
@@ -73,6 +69,13 @@
                   {{ $t('pages.gaming.server.info.offlineHint') }}
                 </div>
 
+                <div
+                  v-else-if="isOnline(server) === null"
+                  class="text-medium-emphasis"
+                >
+                  {{ $t('pages.gaming.server.info.unknownHint') }}
+                </div>
+
                 <template v-else>
                   <div v-if="server.info.serverName" class="mb-1">
                     <strong>
@@ -89,6 +92,21 @@
                       server.info.maxPlayers ? `/${server.info.maxPlayers}` : ''
                     }}
                   </div>
+                  <!-- who is on it tells a friend's server apart from a stranger's at a glance -->
+                  <div
+                    v-if="playerNamesOf(server).length"
+                    class="server-players mb-1"
+                    data-testid="server-players"
+                  >
+                    <VChip
+                      v-for="(name, index) in playerNamesOf(server)"
+                      :key="index"
+                      size="x-small"
+                      variant="tonal"
+                    >
+                      {{ name }}
+                    </VChip>
+                  </div>
                   <div v-if="server.info.map">
                     <strong>{{ $t('pages.gaming.server.info.map') }}:</strong>
                     {{ server.info.map }}
@@ -104,8 +122,8 @@
                   {{ $t('pages.gaming.server.history.header') }}
                 </div>
                 <div
-                  :aria-label="$t('pages.gaming.server.history.label')"
-                  :title="$t('pages.gaming.server.history.label')"
+                  :aria-label="historyLabelOf(server.id)"
+                  :title="historyLabelOf(server.id)"
                   role="img"
                   class="server-history__strip"
                 >
@@ -229,13 +247,23 @@ const { data, refresh } = await useAsyncData('server-list', async () => {
 const servers = useLastLoaded(data, [])
 useLiveUpdates(LiveUpdateTopic.GAME_SERVERS, refresh)
 
-// A server can answer without a name, so the route tells whether it answered
+// A server can answer without a name, so the route tells whether it answered. Null until its first poll, and always
+// for a custom server, which is not polled.
 const isOnline = (server: ListGameServerEntry) => {
   return server.info.online
 }
-// Custom servers are not polled, so they have no status
+// GameDig names a player only where the game's query tells it, so an unnamed one counts but shows no chip
+const playerNamesOf = (server: ListGameServerEntry) =>
+  server.info.players.flatMap((player) => (player.name ? [player.name] : []))
 const isOffline = (server: ListGameServerEntry) => {
-  return !server.customServer && !isOnline(server)
+  return isOnline(server) === false
+}
+const stateOf = (server: ListGameServerEntry) => {
+  const online = isOnline(server)
+  if (online === null) {
+    return 'unknown'
+  }
+  return online ? 'online' : 'offline'
 }
 
 // The strip shows the last day; the route answers the state at its left edge, so it is drawn from there.
@@ -250,7 +278,7 @@ interface StripHistory {
   // the right edge of the strip, the time the history was loaded
   loadedAt: number
   // the state of the server in the list when the history was loaded, a change of it is a new event at the right edge
-  online: boolean
+  online: boolean | null
 }
 const histories = ref<Record<number, StripHistory>>({})
 // The number of the last request per server. The list updates on every poll that changes a server, so a slow answer
@@ -349,6 +377,17 @@ const stripOf = (serverId: number) => {
   return segments
 }
 
+const $i18n = useI18n()
+// The colours mean nothing to a screen reader, so the label says how much of the strip was online
+const historyLabelOf = (serverId: number) => {
+  const percent = stripOf(serverId)
+    .filter(({ color }) => color === stripColors.online)
+    .reduce((sum, segment) => sum + segment.percent, 0)
+  return $i18n.t('pages.gaming.server.history.label', {
+    percent: Math.round(percent),
+  })
+}
+
 const serversFiltered = computed(() => {
   if (servers.value && props.maxEntries) {
     return servers.value?.slice(0, props.maxEntries)
@@ -367,6 +406,12 @@ const onConfirmRemove = async (server: ListGameServerEntry) => {
 </script>
 
 <style lang="scss" scoped>
+.server-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .server-status {
   display: inline-block;
   width: 10px;

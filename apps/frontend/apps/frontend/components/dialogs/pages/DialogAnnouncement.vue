@@ -2,10 +2,23 @@
   <DialogEditAdd
     v-model="isDialogOpen"
     :title="$t('pages.announcements.dialog.header')"
+    :edit-title="$t('pages.announcements.dialog.editHeader')"
+    :is-edit="isEdit"
     @save="onSave"
+    @edit="onEdit"
   >
     <template #default>
       <VRow>
+        <VCol v-if="isTargetsGone" cols="12">
+          <VAlert
+            type="warning"
+            variant="tonal"
+            density="compact"
+            data-testid="announcement-targets-gone"
+          >
+            {{ $t('pages.announcements.dialog.targetsGone') }}
+          </VAlert>
+        </VCol>
         <VCol cols="12">
           <!-- a browser counts UTF-16 units, so an emoji takes two, the server has the last word -->
           <VTextarea
@@ -74,10 +87,21 @@
             name="sendAt"
             type="datetime-local"
             :label="$t('pages.announcements.dialog.sendAt')"
-            :hint="$t('pages.announcements.dialog.sendAtHint', { timeZone })"
-            :rules="[ruleCompleteDateTime]"
+            :hint="
+              $t(
+                isEdit
+                  ? 'pages.announcements.dialog.sendAtEditHint'
+                  : 'pages.announcements.dialog.sendAtHint',
+                { timeZone },
+              )
+            "
+            :rules="
+              isEdit
+                ? [ruleCompleteDateTime, ruleSendAtRequired]
+                : [ruleCompleteDateTime]
+            "
             persistent-hint
-            clearable
+            :clearable="!isEdit"
           />
         </VCol>
       </VRow>
@@ -97,9 +121,13 @@ import {
   type AnnouncementTarget,
   AnnouncementTargetKind,
 } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
-import type { AnnouncementTargetOptionsPayloadSchema } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
+import type {
+  AnnouncementTargetOptionsPayloadSchema,
+  ScheduledAnnouncementEntry,
+} from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import useTimeZone from '~/composables/useTimeZone'
 import { TZDate } from '@date-fns/tz'
+import { format } from 'date-fns'
 import { UserStatus } from '@repo/shared/src/api/userTypes'
 
 const $i18n = useI18n()
@@ -107,13 +135,30 @@ const { ruleRequire } = useFormRules()
 
 interface Props {
   modelValue: boolean
+  // the message of a sent announcement to start from
+  template?: string | null
+  // a pending announcement to edit
+  data?: ScheduledAnnouncementEntry | null
 }
 
-const props = defineProps<Props>()
-const $emit = defineEmits(['update:modelValue', 'save'])
+const props = withDefaults(defineProps<Props>(), {
+  template: null,
+  data: null,
+})
+const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 
 const message = ref('')
+// Only the message is copied: a sent announcement keeps the users its targets resolved to, not the targets
+watch(
+  isDialogOpen,
+  (isOpen) => {
+    if (isOpen && props.template !== null) {
+      message.value = props.template
+    }
+  },
+  { immediate: true },
+)
 // none of the pickers filled means everyone
 const userIds = ref<number[]>([])
 const tournamentIds = ref<number[]>([])
@@ -123,14 +168,61 @@ const seatingPlanIds = ref<number[]>([])
 const sendAt = ref('')
 const sendAtField = ref<{ $el: HTMLElement } | null>(null)
 
-const { timeZone } = useTimeZone()
+const { timeZone, inTimeZone } = useTimeZone()
+
+const isEdit = computed(() => props.data !== null)
+// targeted, but every target was deleted: saved without new ones, it would go to everyone instead of nobody
+const isTargetsGone = computed(() => {
+  return Boolean(props.data?.isTargeted && !props.data.targets.length)
+})
+
+const reset = () => {
+  message.value = ''
+  userIds.value = []
+  tournamentIds.value = []
+  permissionGroupIds.value = []
+  seatingPlanIds.value = []
+  sendAt.value = ''
+}
+const idsOf = (kind: AnnouncementTargetKind) => {
+  return (props.data?.targets ?? [])
+    .filter((target) => target.kind === kind)
+    .map(({ id }) => id)
+}
+// The form of an edit starts from the entry, an add after an edit starts empty again. The users fill `userIds` even
+// without the permission to list them, so an edit keeps them.
+let isFilledFromEntry = false
+watch(
+  isDialogOpen,
+  (isOpen) => {
+    if (!isOpen) {
+      return
+    }
+    if (props.data) {
+      message.value = props.data.message
+      userIds.value = idsOf(AnnouncementTargetKind.USER)
+      tournamentIds.value = idsOf(AnnouncementTargetKind.TOURNAMENT)
+      permissionGroupIds.value = idsOf(AnnouncementTargetKind.PERMISSION_GROUP)
+      seatingPlanIds.value = idsOf(AnnouncementTargetKind.SEATING_PLAN)
+      sendAt.value = format(new Date(props.data.sendAt), "yyyy-MM-dd'T'HH:mm", {
+        in: inTimeZone.value,
+      })
+      isFilledFromEntry = true
+    } else if (isFilledFromEntry) {
+      reset()
+      isFilledFromEntry = false
+    }
+  },
+  { immediate: true },
+)
 
 const $users = useUsers()
 const users = ref<ListUserPayloadSchema>([])
 const isLoadingUsers = ref(false)
 const loadUsers = async () => {
   isLoadingUsers.value = true
-  users.value = await $users.apiList()
+  // a failed load keeps the recipients of the last opening, its error toast says what went wrong
+  users.value = (await $users.apiList()) ?? users.value
   isLoadingUsers.value = false
 }
 // only those who can log in, the others would never see it
@@ -188,6 +280,14 @@ const ruleCompleteDateTime = () => {
   return true
 }
 
+// an edit keeps the entry pending, sending it at once is the button in the list
+const ruleSendAtRequired = () => {
+  if (!sendAt.value) {
+    return $i18n.t('pages.announcements.dialog.sendAtEditIncomplete')
+  }
+  return true
+}
+
 // The field holds a wall clock time without a zone, which is the one of the party, not of the device.
 const toSendAt = () => {
   if (!sendAt.value) {
@@ -231,12 +331,27 @@ const onSave = async () => {
   // an immediate one whose targets resolved to nobody answers without ids and counts as sent
   if (response) {
     $emit('save')
-    message.value = ''
-    userIds.value = []
-    tournamentIds.value = []
-    permissionGroupIds.value = []
-    seatingPlanIds.value = []
-    sendAt.value = ''
+    reset()
+    isDialogOpen.value = false
+  }
+}
+
+const onEdit = async () => {
+  const sendAtIso = toSendAt()
+  if (!props.data || !sendAtIso) {
+    return
+  }
+  const targets = toTargets()
+  const response = await $announcements.apiScheduledEdit(props.data.id, {
+    message: message.value,
+    ...(userIds.value.length ? { userIds: userIds.value } : {}),
+    ...(targets.length ? { targets } : {}),
+    sendAt: sendAtIso,
+  })
+  if (response) {
+    $emit('edit')
+    reset()
+    isFilledFromEntry = false
     isDialogOpen.value = false
   }
 }

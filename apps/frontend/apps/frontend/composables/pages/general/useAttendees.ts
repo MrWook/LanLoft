@@ -46,6 +46,9 @@ export default function useAttendees() {
         attendee.discord,
         attendee.battleNet,
         attendee.epic,
+        // someone looks for whoever sits at a seat or plays a game to join
+        attendee.seat?.label,
+        ...attendee.playing,
       ].some((value) => value?.toLowerCase().includes(needle)),
     )
   })

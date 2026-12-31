@@ -9,6 +9,24 @@ import type {
 type Removal = ReturnType<typeof removedOccupiedSeats>[number]
 type SaveResult = 'saved' | 'confirm' | 'failed'
 type SendResult = 'saved' | 'changed' | 'failed'
+type OccupantOf = (seatId?: number) => SeatingOccupant | null
+
+// the steps undo goes back, more would only hold old drafts in memory
+const HISTORY_LIMIT = 100
+
+const withOccupants = <Plan extends SeatingPlanEntry | DraftPlan>(
+  plan: Plan,
+  occupantOf: OccupantOf,
+): Plan => ({
+  ...plan,
+  elements: plan.elements.map((element) => ({
+    ...element,
+    seats: element.seats.map((seat) => ({
+      ...seat,
+      occupant: occupantOf(seat.id),
+    })),
+  })),
+})
 
 // The editor works on a draft of the plan and stores it as a whole. `saved` is the plan as stored, against which the
 // draft is compared and the seats it removes are found.
@@ -20,6 +38,18 @@ export default function useSeatingEditor(planId: number) {
   const selectedKeys = ref<string[]>([])
   // the occupants a save would unseat, which the admin is asked about
   const pendingRemovals = ref<Removal[]>([])
+  // The drafts before and after the current one. A change with the merge key of the one before it (a drag, typing into
+  // one field) adds no step of its own, so undo takes back the whole drag
+  const past = ref<DraftPlan[]>([])
+  const future = ref<DraftPlan[]>([])
+  let lastMergeKey: string | null = null
+  const canUndo = computed(() => past.value.length > 0)
+  const canRedo = computed(() => future.value.length > 0)
+  const clearHistory = () => {
+    past.value = []
+    future.value = []
+    lastMergeKey = null
+  }
 
   // only the layout counts, the occupants change under the editor
   const layoutOf = (plan: DraftPlan) => JSON.stringify(toEditBody(plan, []))
@@ -37,6 +67,7 @@ export default function useSeatingEditor(planId: number) {
     draft.value = plan ? toDraft(plan) : null
     selectedKeys.value = []
     pendingRemovals.value = []
+    clearHistory()
   }
 
   // Copies the occupants of the stored plan onto the saved one and the draft, by seat id, so the unsaved layout stays
@@ -54,38 +85,66 @@ export default function useSeatingEditor(planId: number) {
     const occupantOf = (seatId?: number) =>
       (seatId === undefined ? undefined : occupants.get(seatId)) ?? null
 
-    saved.value = {
-      ...saved.value,
-      elements: saved.value.elements.map((element) => ({
-        ...element,
-        seats: element.seats.map((seat) => ({
-          ...seat,
-          occupant: occupantOf(seat.id),
-        })),
-      })),
-    }
-    draft.value = {
-      ...draft.value,
-      elements: draft.value.elements.map((element) => ({
-        ...element,
-        seats: element.seats.map((seat) => ({
-          ...seat,
-          occupant: occupantOf(seat.id),
-        })),
-      })),
-    }
+    saved.value = withOccupants(saved.value, occupantOf)
+    draft.value = withOccupants(draft.value, occupantOf)
   }
 
   // a change that removes elements takes them out of the selection
-  const apply = (change: (plan: DraftPlan) => DraftPlan) => {
-    if (!draft.value) {
-      return
-    }
-    const plan = change(draft.value)
+  const show = (plan: DraftPlan) => {
     draft.value = plan
     selectedKeys.value = selectedKeys.value.filter((key) =>
       plan.elements.some((element) => element.key === key),
     )
+  }
+
+  const apply = (change: (plan: DraftPlan) => DraftPlan, mergeKey?: string) => {
+    if (!draft.value) {
+      return
+    }
+    if (!mergeKey || mergeKey !== lastMergeKey) {
+      past.value = [...past.value, draft.value].slice(-HISTORY_LIMIT)
+    }
+    future.value = []
+    lastMergeKey = mergeKey ?? null
+    show(change(draft.value))
+  }
+
+  // The occupants change under the editor, so a draft from the history gets the ones of the current draft
+  const restore = (plan: DraftPlan) => {
+    const occupants = new Map<number, SeatingOccupant | null>()
+    for (const seat of draft.value!.elements.flatMap(({ seats }) => seats)) {
+      if (seat.id !== undefined) {
+        occupants.set(seat.id, seat.occupant)
+      }
+    }
+    lastMergeKey = null
+    show(
+      withOccupants(
+        plan,
+        (seatId) =>
+          (seatId === undefined ? undefined : occupants.get(seatId)) ?? null,
+      ),
+    )
+  }
+
+  const undo = () => {
+    const previous = past.value.at(-1)
+    if (!previous || !draft.value) {
+      return
+    }
+    past.value = past.value.slice(0, -1)
+    future.value = [draft.value, ...future.value]
+    restore(previous)
+  }
+
+  const redo = () => {
+    const next = future.value[0]
+    if (!next || !draft.value) {
+      return
+    }
+    future.value = future.value.slice(1)
+    past.value = [...past.value, draft.value]
+    restore(next)
   }
 
   // a click selects one element, shift-click adds it or takes it out again
@@ -173,6 +232,7 @@ export default function useSeatingEditor(planId: number) {
     draft.value = saved.value ? toDraft(saved.value) : null
     selectedKeys.value = []
     pendingRemovals.value = []
+    clearHistory()
   }
 
   return {
@@ -183,6 +243,10 @@ export default function useSeatingEditor(planId: number) {
     load,
     refreshOccupants,
     apply,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
     select,
     pendingRemovals,
     save,

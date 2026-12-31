@@ -8,8 +8,8 @@
     "edit": "Speichern",
     "close": "Schließen",
     "validation": {
-      "ipRequired": "IP-Adresse ist erforderlich",
-      "ipInvalid": "Ungültiges IP-Adressformat",
+      "ipRequired": "IP-Adresse oder Hostname ist erforderlich",
+      "ipInvalid": "Keine gültige IP-Adresse und kein gültiger Hostname",
       "portRange": "Port muss zwischen 1 und 65535 liegen",
       "gameRequired": "Spielauswahl ist erforderlich",
       "required": "Das ist ein Pflichtfeld.",
@@ -46,6 +46,7 @@
       "update": "Eintrag aktualisieren"
     },
     "timetable": {
+      "today": "Heute",
       "dialog": {
         "header": "Event hinzufügen",
         "editHeader": "Event bearbeiten",
@@ -88,10 +89,13 @@
       "noDownloads": "Es gibt bisher keine Dateien zum Herunterladen.",
       "dialog": {
         "header": "Download hinzufügen",
+        "editHeader": "Download bearbeiten",
         "name": "Name",
         "description": "Beschreibung",
         "file": "Datei",
+        "keepFile": "Ohne neue Datei bleibt die bisherige.",
         "image": "Bild",
+        "keepImage": "Ohne neues Bild bleibt das bisherige.",
         "source": "Quelle",
         "sourceFile": "Hochladen",
         "sourceLink": "Link",
@@ -126,7 +130,11 @@
         "seatingPlans": "Sitzpläne",
         "sendAt": "Sendezeit",
         "sendAtHint": "In der Zeitzone der Party ({timeZone}). Leer lassen, um sie sofort zu senden.",
-        "sendAtIncomplete": "Datum und Uhrzeit angeben oder beides leer lassen."
+        "sendAtIncomplete": "Datum und Uhrzeit angeben oder beides leer lassen.",
+        "editHeader": "Geplante Ansage bearbeiten",
+        "sendAtEditHint": "In der Zeitzone der Party ({timeZone}). Zum sofortigen Senden „Jetzt senden“ in der Liste nutzen.",
+        "sendAtEditIncomplete": "Datum und Uhrzeit angeben.",
+        "targetsGone": "Alle Empfänger dieser Ansage wurden gelöscht. Ohne neue geht sie an alle."
       },
       "strip": {
         "label": "Ansage",
@@ -156,7 +164,11 @@
       },
       "everyone": "Alle",
       "noRecipientsLeft": "Keine Empfänger mehr",
-      "limited": "Es werden nur die neuesten {count} Ankündigungen angezeigt."
+      "useAsTemplate": "Als Vorlage nutzen",
+      "limited": "Es werden nur die neuesten {count} Ankündigungen angezeigt.",
+      "sendNow": "Jetzt senden",
+      "sendNowHeader": "Ansage jetzt senden",
+      "sendNowText": "„{message}“ jetzt statt zur geplanten Zeit senden?"
     },
     "sponsorsAdmin": {
       "header": "Sponsoren",
@@ -199,6 +211,9 @@
       "select": "Auswahl",
       "mergeHint": "Wähle zwei Spiele aus, um sie zusammenzuführen: eines nur mit GameDig-ID und eines nur mit ETI-ID.",
       "cannotMerge": "Diese beiden Spiele lassen sich nicht zusammenführen: eines braucht nur eine GameDig-ID, das andere nur eine ETI-ID.",
+      "onlyUnmerged": "Nur Spiele ohne beide IDs",
+      "swap": "Tauschen",
+      "mergeDirection": "{keep} bleibt und übernimmt die ID von {remove}.",
       "table": {
         "name": "Name",
         "gamedigId": "GameDig-ID",
@@ -232,6 +247,7 @@
       "closed": "Beendete Abstimmungen",
       "noPolls": "Es gibt noch keine Abstimmungen.",
       "endsAt": "Endet am",
+      "closesIn": "endet in {time} h",
       "endedAt": "Endete am",
       "voters": "Noch keine Stimme | Eine Person hat abgestimmt | {n} Personen haben abgestimmt",
       "multiSelect": "Mehrfachauswahl",
@@ -623,7 +639,14 @@
         "header": "Turniere",
         "liveMatches": "Läuft gerade",
         "against": "gegen {names}",
-        "server": "Server: {address}"
+        "server": "Server: {address}",
+        "copyServer": "Serveradresse kopieren"
+      },
+      "nextMatch": {
+        "header": "Euer nächstes Match",
+        "against": "gegen {teams}",
+        "noOpponent": "Die Gegner stehen noch nicht fest.",
+        "open": "Match öffnen"
       }
     },
     "playing": {
@@ -642,8 +665,12 @@
         "createdAt": "Datum",
         "username": "Name",
         "ip": "IP",
+        "handled": "Erledigt",
         "feedback": "Nachricht"
-      }
+      },
+      "handled": "Erledigt",
+      "showHandled": "Erledigte anzeigen",
+      "markHandled": "Als erledigt markieren"
     },
     "settings": {
       "header": "Einstellungen",
@@ -742,6 +769,9 @@
       "quietHoursPair": "Gib beide Zeiten der Standard-Nacht an oder lass beide leer."
     },
     "users": {
+      "filters": {
+        "search": "Nach Benutzername oder Nickname suchen"
+      },
       "pendingCount": "{count} wartet auf Freigabe | {count} warten auf Freigabe",
       "approve": "Freigeben",
       "reject": "Ablehnen",
@@ -749,6 +779,11 @@
       "approveMessage": {
         "approved": "{count} Konto freigegeben. | {count} Konten freigegeben.",
         "none": "Niemand freigegeben: Die Auswahl war schon freigegeben oder entfernt."
+      },
+      "rejectSelected": "Auswahl ablehnen",
+      "rejectSelectedConfirm": "{count} Anmeldung ablehnen? Das Konto wird gelöscht. | {count} Anmeldungen ablehnen? Die Konten werden gelöscht.",
+      "rejectMessage": {
+        "rejected": "{count} Anmeldung abgelehnt. | {count} Anmeldungen abgelehnt."
       },
       "header": "Benutzer",
       "table": {
@@ -845,6 +880,7 @@
       },
       "permissions": {
         "feedbackList": "Feedback ansehen",
+        "feedbackHandle": "Feedback als erledigt markieren",
         "auditLogList": "Das Änderungsprotokoll ansehen",
         "gamesList": "Spiele ansehen",
         "gamesMerge": "Spiele zusammenführen",
@@ -911,12 +947,14 @@
         "announcementsCreate": "Ansagen senden",
         "announcementsDelete": "Ansagen löschen",
         "announcementsAdminList": "Alle Ansagen mit Empfängern ansehen",
+        "announcementsScheduledEdit": "Geplante Ansagen bearbeiten und vorziehen",
         "announcementsScheduledDelete": "Geplante Ansagen löschen",
         "sponsorsAdminList": "Alle Sponsoren ansehen",
         "sponsorsCreate": "Sponsoren anlegen",
         "sponsorsEdit": "Sponsoren bearbeiten, sortieren und ihr Logo ändern",
         "sponsorsDelete": "Sponsoren löschen",
         "downloadsCreate": "Downloads hinzufügen",
+        "downloadsEdit": "Downloads bearbeiten",
         "downloadsDelete": "Downloads löschen",
         "pollCreate": "Abstimmungen hinzufügen",
         "pollEdit": "Abstimmungen bearbeiten",
@@ -1020,7 +1058,9 @@
         "confirmReject": "Bestellung ablehnen?",
         "lockOpen": "Offene sperren",
         "confirmLockOpen": "{count} offene Bestellungen sperren? Sie können dann nicht mehr storniert werden.",
-        "empty": "Keine Bestellungen."
+        "empty": "Keine Bestellungen.",
+        "search": "Suchen (Nr., Name, Notiz)",
+        "noMatch": "Keine Bestellung passt zur Suche."
       },
       "counter": {
         "card": "Karte auflegen oder ID eingeben",
@@ -1203,6 +1243,8 @@
     "gaming": {
       "playing": {
         "noGames": "Momentan werden keine Spiele gespielt",
+        "filter": "Spiel oder Spieler filtern",
+        "noMatch": "Kein Spiel und kein Spieler passt.",
         "players": "{n} Spieler",
         "share": "{percent} % aller Spieler",
         "sharePercent": "{percent} %",
@@ -1219,7 +1261,7 @@
           "addTitle": "Game-Server hinzufügen",
           "editTitle": "Game-Server bearbeiten",
           "game": "Spiel",
-          "ip": "IP-Adresse",
+          "ip": "IP-Adresse oder Hostname",
           "port": "Port",
           "customServer": "Benutzerdefinierter Server",
           "customServerHint": "GameDig-Polling für diesen Server deaktivieren",
@@ -1240,11 +1282,13 @@
           "players": "Spieler",
           "map": "Map",
           "offlineHint": "Der Server antwortet gerade nicht",
+          "unknown": "Noch nicht abgefragt",
+          "unknownHint": "Der Server wird gleich zum ersten Mal abgefragt",
           "noFurtherInformation": "Keine weiteren Serverinformationen verfügbar"
         },
         "history": {
           "header": "Letzte 24 Stunden",
-          "label": "Erreichbarkeit des Servers in den letzten 24 Stunden, rot wo er nicht geantwortet hat",
+          "label": "Erreichbarkeit des Servers in den letzten 24 Stunden: {percent} % online, rot wo er nicht geantwortet hat",
           "start": "vor 24 Std.",
           "now": "Jetzt"
         }
@@ -1255,15 +1299,17 @@
     },
     "checkIn": {
       "header": "Einlass",
-      "search": "Nach Name suchen",
+      "search": "Nach Benutzername oder Nickname suchen",
+      "onlyOpen": "Nur noch nicht Eingecheckte",
       "checkedIn": "Eingecheckt",
       "paid": "Bezahlt",
       "noEntries": "Niemand gefunden.",
-      "error": "Das Speichern ist fehlgeschlagen."
+      "error": "Das Speichern ist fehlgeschlagen.",
+      "pendingHeader": "Warten auf Freigabe"
     },
     "attendees": {
       "header": "Teilnehmer",
-      "search": "Nach Name, Clan-Tag oder Handle suchen",
+      "search": "Nach Name, Clan-Tag, Handle, Platz oder Spiel suchen",
       "noAttendees": "Noch hat sich niemand angemeldet.",
       "noMatch": "Niemand passt zur Suche.",
       "copied": "Handle kopiert.",
@@ -1283,8 +1329,9 @@
       "seatTaken": "Platz {label}, {name}",
       "header": "Sitzplan",
       "noPlan": "Es gibt noch keinen Sitzplan.",
-      "search": "Person suchen",
-      "searchEmpty": "Hier sitzt noch niemand.",
+      "search": "Person oder Platz finden",
+      "mySeat": "Mein Platz",
+      "searchEmpty": "Keine Person und kein Platz passt.",
       "free": "Platz {label} ist frei",
       "seat": "Platz {label}",
       "sitHere": "Hier sitzen",
@@ -1400,7 +1447,9 @@
         "labelRequired": "Der Platz braucht eine Nummer.",
         "duplicate": "Duplizieren",
         "remove": "Löschen"
-      }
+      },
+      "undo": "Rückgängig (Strg+Z)",
+      "redo": "Wiederholen (Strg+Umschalt+Z)"
     },
     "gameSearch": {
       "post": "Suche erstellen",
@@ -1462,7 +1511,8 @@
       },
       "home": {
         "header": "Mitspieler gesucht"
-      }
+      },
+      "copyServer": "Adresse {address} kopieren"
     },
     "profile": {
       "header": "Profil",
@@ -1586,6 +1636,8 @@
       "filter": "Art filtern",
       "allKinds": "Alle",
       "noPosts": "Es gibt noch keine Beiträge.",
+      "noMatch": "Kein Beitrag dieser Art.",
+      "showAll": "Alle zeigen",
       "kinds": {
         "lost": "Verloren",
         "found": "Gefunden",
@@ -1656,6 +1708,11 @@
       "money": "Geld"
     },
     "duty": {
+      "onlyMine": "Nur meine Schichten",
+      "yours": "Deine",
+      "showPast": "Den vergangenen Tag zeigen | Die {count} vergangenen Tage zeigen",
+      "hidePast": "Vergangene Tage ausblenden",
+      "noneShown": "Keine Schichten zu zeigen.",
       "upForGrabs": "Zu vergeben",
       "offer": "Abgeben",
       "withdraw": "Zurückziehen",
@@ -1747,6 +1804,11 @@
       "noRuns": "Noch hat niemand eine Sammelbestellung gestartet.",
       "deletedHost": "Gelöschter Account",
       "deadline": "Bestellschluss",
+      "closesIn": "Schließt in {time} h",
+      "sections": {
+        "running": "Laufend",
+        "finished": "Abgeschlossen"
+      },
       "host": "Bestellt von",
       "participants": "Teilnehmende",
       "total": "Gesamt",
@@ -1780,7 +1842,6 @@
       "detail": {
         "status": "Status",
         "back": "Zurück zu den Sammelbestellungen",
-        "closesIn": "Schließt in {time} h",
         "description": "Beschreibung",
         "edit": "Bearbeiten",
         "send": "Bestellung abschicken",
@@ -2012,6 +2073,8 @@
     }
   },
   "fetch": {
+    "loadFailed": "Konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
     "errors": {
       "headline": "Es ist ein Fehler aufgetreten",
       "authenticationNeeded": "Dafür musst du angemeldet sein.",
@@ -2171,6 +2234,9 @@
   "toTop": "Nach oben",
   "copyToClipboard": "In die Zwischenablage kopieren",
   "layout": {
+    "account": "Konto",
+    "offline": "Live-Updates unterbrochen, die Seite aktualisiert sich alle paar Sekunden",
+    "skipToContent": "Zum Inhalt springen",
     "search": {
       "open": "Suchen",
       "label": "Seiten durchsuchen",

@@ -18,6 +18,10 @@ const { apiList, apiAction } = vi.hoisted(() => ({
   apiAction: vi.fn(),
 }))
 // The requests are mocked, the permissions follow the logged in user like in the app
+// the cards' servers are no part of these specs
+vi.mock('~/composables/pages/gaming/useGameServers', () => ({
+  default: () => ({ apiList: vi.fn().mockResolvedValue([]) }),
+}))
 vi.mock('~/composables/pages/gaming/useGameSearch', async (importOriginal) => {
   const { default: useGameSearch } =
     await importOriginal<

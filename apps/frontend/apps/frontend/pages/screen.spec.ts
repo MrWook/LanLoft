@@ -251,6 +251,52 @@ describe('screen page', () => {
     expect(screen.queryByText('Welcome')).not.toBeInTheDocument()
   })
 
+  it('should leave out an announcement older than six hours', async () => {
+    configure(['announcement'])
+    data.announcements = [
+      { ...announcement(1, 'Welcome'), createdAt: '2019-11-22T06:59:00.000Z' },
+    ]
+
+    await renderPage()
+
+    expect(screen.queryByText('Welcome')).not.toBeInTheDocument()
+  })
+
+  it('should show a new announcement at once instead of waiting its turn', async () => {
+    configure(['nowNext', 'announcement'])
+    data.timetable = [running]
+    data.announcements = [announcement(1, 'Welcome')]
+    await renderPage()
+    expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+
+    data.announcements = [
+      { ...announcement(2, 'Pizza is here'), createdAt: now.toISOString() },
+      announcement(1, 'Welcome'),
+    ]
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+
+    await waitFor(() => {
+      expect(screen.getByText('Pizza is here')).toBeInTheDocument()
+    })
+  })
+
+  it('should not jump to an older announcement once the newest was deleted', async () => {
+    configure(['nowNext', 'announcement'])
+    data.timetable = [running]
+    data.announcements = [
+      { ...announcement(2, 'Pizza is here'), createdAt: now.toISOString() },
+      announcement(1, 'Welcome'),
+    ]
+    await renderPage()
+    expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+
+    data.announcements = [announcement(1, 'Welcome')]
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+  })
+
   it('should list the live matches of the running tournaments', async () => {
     configure(['tournaments'])
     data.tournaments = {
@@ -498,7 +544,12 @@ describe('screen page', () => {
               side: SeatingSide.LEFT,
               position: 0,
               label: '1',
-              occupant: { id: 4, username: 'anna', clanTag: 'LAN' },
+              occupant: {
+                id: 4,
+                username: 'anna',
+                nickname: null,
+                clanTag: 'LAN',
+              },
             },
           ],
         },

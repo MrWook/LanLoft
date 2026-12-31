@@ -6,7 +6,10 @@ import { flushPromises } from '@vue/test-utils'
 import userEvent from '@testing-library/user-event'
 import { UserStatus } from '@repo/shared/src/api/userTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import type { AttendanceEntry } from '@repo/shared/src/api/admin/attendance/listAttendance.schema'
+import type {
+  AttendanceEntry,
+  PendingSignUp,
+} from '@repo/shared/src/api/admin/attendance/listAttendance.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useAttendance from '~/composables/pages/admin/useAttendance'
@@ -25,6 +28,7 @@ const entry = (
 ): AttendanceEntry => ({
   id,
   username,
+  nickname: null,
   status: UserStatus.ACTIVE,
   paidAt: null,
   checkedInAt: null,
@@ -35,25 +39,33 @@ const mockAttendance = (
   list: AttendanceEntry[],
   counts = { active: 12, paid: 7, checkedIn: 5 },
   isAllowedToUpdate = true,
+  { pendingList = [] as PendingSignUp[], isAllowedToApprove = true } = {},
 ) => {
   const entries = ref(list)
+  const pendingSignUps = ref(pendingList)
   const switchVersions = ref<Record<string, number>>({})
-  const pending = ref(new Set<string>())
+  const pendingToggles = ref(new Set<string>())
   const $attendance = {
     switchVersions,
-    pending,
+    pendingToggles,
     isAllowedToList: computed(() => true),
     isAllowedToUpdate: computed(() => isAllowedToUpdate),
+    isAllowedToApprove: computed(() => isAllowedToApprove),
     load: vi.fn().mockResolvedValue(undefined),
     entries,
+    pending: pendingSignUps,
     counts: computed(() => counts),
     isLoaded: ref(true),
     getSwitchVersion: (id: number, toggle: string) =>
       switchVersions.value[`${id}-${toggle}`] ?? 0,
     isPending: (id: number, toggle: string) =>
-      pending.value.has(`${id}-${toggle}`),
+      pendingToggles.value.has(`${id}-${toggle}`),
     search: ref(''),
+    isOnlyOpen: ref(false),
     filtered: computed(() => entries.value),
+    filteredPending: computed(() => pendingSignUps.value),
+    isApproving: vi.fn().mockReturnValue(false),
+    approve: vi.fn().mockResolvedValue(undefined),
     setPaid: vi.fn().mockResolvedValue(undefined),
     setCheckedIn: vi.fn().mockResolvedValue(undefined),
   }
@@ -121,6 +133,7 @@ describe('check-in page', () => {
     vi.mocked(useApiCall).mockResolvedValue({
       users: [entry(1, 'Jürgen'), entry(2, 'anna')],
       counts: { active: 2, paid: 0, checkedIn: 0 },
+      pending: [],
     })
 
     await renderAsyncComponent(CheckIn)
@@ -254,7 +267,7 @@ describe('check-in page', () => {
 
   it('should ignore a tap on a switch whose save is on its way', async () => {
     const $attendance = mockAttendance([entry(4, 'anna')])
-    $attendance.pending.value = new Set(['4-paid'])
+    $attendance.pendingToggles.value = new Set(['4-paid'])
 
     await renderAsyncComponent(CheckIn)
     const paid = within(screen.getByTestId('check-in-paid')).getByRole(
@@ -297,6 +310,34 @@ describe('check-in page', () => {
     await renderAsyncComponent(CheckIn)
 
     expect(screen.getByText('pages.checkIn.noEntries')).toBeVisible()
+  })
+
+  it('should list a sign-up above the attendees and approve it', async () => {
+    const $attendance = mockAttendance([entry(1, 'anna')], undefined, true, {
+      pendingList: [{ id: 8, username: 'uwe', nickname: 'U' }],
+    })
+
+    await renderAsyncComponent(CheckIn)
+    const card = screen.getByTestId('check-in-pending')
+    expect(card).toHaveTextContent('uwe')
+    expect(card).toHaveTextContent('U')
+    await userEvent.click(within(card).getByTestId('check-in-approve'))
+
+    expect($attendance.approve).toHaveBeenCalledExactlyOnceWith(8)
+  })
+
+  it('should show a sign-up without the approve button to a desk that may not approve', async () => {
+    mockAttendance([], undefined, true, {
+      pendingList: [{ id: 8, username: 'uwe', nickname: null }],
+      isAllowedToApprove: false,
+    })
+
+    await renderAsyncComponent(CheckIn)
+
+    expect(screen.getByTestId('check-in-pending')).toBeVisible()
+    expect(screen.queryByTestId('check-in-approve')).toBeNull()
+    // A sign-up is a match, so the page does not say that nobody matches.
+    expect(screen.queryByText('pages.checkIn.noEntries')).toBeNull()
   })
 
   it('should reload on users updates', async () => {

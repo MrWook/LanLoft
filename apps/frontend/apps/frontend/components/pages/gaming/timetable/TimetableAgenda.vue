@@ -1,13 +1,38 @@
 <template>
   <!-- the timetable as a list, for screens too narrow for a column per day -->
-  <div class="timetable-agenda" data-testid="timetable-agenda">
+  <div ref="root" class="timetable-agenda" data-testid="timetable-agenda">
+    <!-- On the last day the list starts days back, so the button saves the scroll. It doesn't scroll on its own, which
+         would fight the scroll to a highlighted event. -->
+    <VBtn
+      v-if="isTodayLater"
+      class="agenda-today"
+      variant="tonal"
+      size="small"
+      :prepend-icon="mdiCalendarToday"
+      data-testid="timetable-agenda-today"
+      @click="scrollToToday"
+    >
+      {{ $t('pages.timetable.today') }}
+    </VBtn>
     <section
       v-for="day in days"
       :key="day.key"
+      :data-day="day.key"
       class="agenda-day"
       data-testid="timetable-agenda-day"
     >
-      <h2 class="agenda-day__title">{{ $d(day.date, 'dayHeading') }}</h2>
+      <h2 class="agenda-day__title">
+        {{ $d(day.date, 'dayHeading') }}
+        <VChip
+          v-if="day.key === todayKey"
+          color="primary"
+          size="x-small"
+          class="ml-1"
+          data-testid="timetable-agenda-today-chip"
+        >
+          {{ $t('pages.timetable.today') }}
+        </VChip>
+      </h2>
       <template v-for="(event, index) in day.events" :key="event.id">
         <VDivider v-if="index > 0" class="my-3" />
         <TimetableAgendaEntry
@@ -25,10 +50,12 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiCalendarToday } from '@mdi/js'
 import { format } from 'date-fns'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import TimetableAgendaEntry from '~/components/pages/gaming/timetable/TimetableAgendaEntry.vue'
 import useTimeZone from '~/composables/useTimeZone'
+import pollInterval from '~/utils/pollInterval'
 
 interface Props {
   events: TimetableEvent[]
@@ -66,6 +93,22 @@ const days = computed(() => {
     return grouped
   }, [])
 })
+
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
+const todayKey = computed(() =>
+  format(now.value, 'yyyy-MM-dd', { in: inTimeZone.value }),
+)
+const isTodayLater = computed(() =>
+  days.value.slice(1).some(({ key }) => key === todayKey.value),
+)
+const root = useTemplateRef<HTMLElement>('root')
+const scrollToToday = () => {
+  root.value
+    ?.querySelector(`[data-day="${todayKey.value}"]`)
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 </script>
 
 <style lang="scss" scoped>
@@ -73,6 +116,10 @@ const days = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+.agenda-today {
+  align-self: flex-start;
 }
 
 .agenda-day__title {

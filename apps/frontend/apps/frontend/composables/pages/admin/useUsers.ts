@@ -21,12 +21,9 @@ import type { UserStatus } from '@repo/shared/src/api/userTypes'
 export default function useUsers() {
   const apiBasePath = '/admin/users'
 
-  const apiList = async (): Promise<ListUserPayloadSchema> => {
-    const response = await useApiCall<ListUserPayloadSchema>(apiBasePath, {})
-    if (!response) {
-      return []
-    }
-    return response
+  // null when the request failed, so the page keeps the users it shows (useLastLoaded)
+  const apiList = async () => {
+    return await useApiCall<ListUserPayloadSchema>(apiBasePath, {})
   }
 
   const apiCreate = async (body: CreateUserBodySchema) => {
@@ -61,6 +58,33 @@ export default function useUsers() {
     return await useApiCall<RemoveUserPayloadSchema>(`${apiBasePath}/${id}`, {
       method: 'delete',
     })
+  }
+
+  // Rejecting deletes each sign-up on its own, as the delete route takes one user. The message path has no success
+  // text, so one toast counts them all instead of one per account. Resolves how many were rejected.
+  const reject = async (ids: number[]) => {
+    let rejected = 0
+    for (const id of ids) {
+      const result = await useApiCall<RemoveUserPayloadSchema>(
+        `${apiBasePath}/${id}`,
+        { method: 'delete' },
+        'pages.users.rejectMessage',
+      )
+      if (result) {
+        rejected++
+      }
+    }
+    if (rejected > 0) {
+      const { $i18n } = useNuxtApp()
+      useToast().success(
+        $i18n.t(
+          'pages.users.rejectMessage.rejected',
+          { count: rejected },
+          rejected,
+        ),
+      )
+    }
+    return rejected
   }
 
   // Resolves the ids that were approved, or null when a request failed. A selection longer than the schema allows is
@@ -127,6 +151,7 @@ export default function useUsers() {
     apiUpdate,
     apiDelete,
     approve,
+    reject,
     statusFilter,
     isAllowedToList,
     isAllowedToUpdate,

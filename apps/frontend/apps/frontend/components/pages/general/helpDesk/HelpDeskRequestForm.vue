@@ -38,6 +38,7 @@
       type="submit"
       color="primary"
       :prepend-icon="mdiSend"
+      :loading="isSending"
       data-testid="help-desk-submit"
     >
       {{ $t('pages.helpDesk.form.submit') }}
@@ -63,9 +64,13 @@ import {
 } from '~/utils/markdownHeadings'
 import matchFaqQuestions from '~/utils/faqMatches'
 
-const emit = defineEmits<{
-  submit: [body: CreateHelpDeskTicketBodySchema]
-}>()
+// The page's create comes in as a prop, not as an emit, so the form awaits it: the button stays disabled meanwhile, a
+// double click sends one ticket, and only a created ticket clears what was typed.
+interface Props {
+  onSend: (body: CreateHelpDeskTicketBodySchema) => Promise<boolean>
+}
+
+const props = defineProps<Props>()
 
 const $i18n = useI18n()
 
@@ -106,19 +111,28 @@ const categoryItems = computed(() =>
 const ruleFilled = (value: string) =>
   value.trim().length > 0 || $i18n.t('pages.helpDesk.form.textRequired')
 
+const isSending = ref(false)
+
 const onSubmit = async (event: SubmitEventPromise) => {
-  // A failed rule shows its message at the field.
-  const { valid } = await event
-  if (!valid) {
+  if (isSending.value) {
     return
   }
-  emit('submit', { category: category.value, text: text.value.trim() })
+  isSending.value = true
+  try {
+    // A failed rule shows its message at the field.
+    const { valid } = await event
+    if (!valid) {
+      return
+    }
+    const isCreated = await props.onSend({
+      category: category.value,
+      text: text.value.trim(),
+    })
+    if (isCreated) {
+      text.value = ''
+    }
+  } finally {
+    isSending.value = false
+  }
 }
-
-// The page clears the form once the ticket was created, a refused one keeps what was typed.
-const reset = () => {
-  text.value = ''
-}
-
-defineExpose({ reset })
 </script>

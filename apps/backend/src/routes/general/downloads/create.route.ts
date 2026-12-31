@@ -5,13 +5,10 @@ import {
   createDownloadsBodySchema,
   createDownloadsPayloadSchema,
 } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
-import {
-  DOWNLOAD_CHECKSUM_PATTERN,
-  isAllowedDownloadUrl,
-} from '@repo/shared/src/api/general/downloads/downloadUrl'
 import DownloadsRepository from '../../../db/repository/Downloads'
 import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
+import readDownloadSource from './helper/readDownloadSource'
 
 const NAME_INDEX = 'downloads_name_unique'
 
@@ -50,35 +47,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'downloadsCreate',
         })
 
-      // an empty field of the form counts as not given
-      const url = request.body.url?.value.trim() ?? ''
-      const typedSize = request.body.size?.value.trim() ?? ''
-      const typedChecksum = request.body.checksum?.value.trim() ?? ''
       const file = request.body.file as MultipartFile | undefined
       // exactly one of file and url, checked before anything is stored
-      if (Boolean(file) === (url !== '')) {
-        throw downloadSourceInvalid()
-      }
-      // a typed size or checksum belongs to a link, a file gets both computed and must not have them dropped silently
-      if (file && (typedSize !== '' || typedChecksum !== '')) {
-        throw downloadSourceInvalid()
-      }
-      if (url !== '' && !isAllowedDownloadUrl(url)) {
-        throw downloadSourceInvalid()
-      }
-      if (typedSize !== '' && !/^\d+$/.test(typedSize)) {
-        throw downloadSourceInvalid()
-      }
-      if (
-        typedChecksum !== '' &&
-        !DOWNLOAD_CHECKSUM_PATTERN.test(typedChecksum)
-      ) {
-        throw downloadSourceInvalid()
-      }
-      const linkChecksum =
-        typedChecksum === '' ? null : typedChecksum.toLowerCase()
-      const linkSize = typedSize === '' ? null : Number(typedSize)
-      if (linkSize !== null && !Number.isSafeInteger(linkSize)) {
+      const source = readDownloadSource(request.body, Boolean(file))
+      if (!source || (!file && source.url === null)) {
         throw downloadSourceInvalid()
       }
 
@@ -119,11 +91,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           imageId: storedImage.id,
           name,
           description: description === '' ? null : description,
-          url: storedFile ? null : url,
-          size: storedFile ? storedFile.size : linkSize,
+          url: source.url,
+          size: storedFile ? storedFile.size : source.size,
           checksum: storedFile
             ? storedFile.checksum.toLowerCase()
-            : linkChecksum,
+            : source.checksum,
         })
         return {
           ...result,

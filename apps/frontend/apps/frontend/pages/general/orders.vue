@@ -37,6 +37,10 @@
       </LayoutWidgetGrid>
     </VCol>
 
+    <VCol v-else-if="isCatalogLoadFailed" cols="12">
+      <LoadFailed :on-retry="refreshCatalog" />
+    </VCol>
+
     <VCol v-else cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
@@ -93,6 +97,7 @@
 
 <script lang="ts" setup>
 import { mdiStorefrontOutline } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogOrderCheckout from '~/components/dialogs/pages/DialogOrderCheckout.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
@@ -104,6 +109,7 @@ import useOrders from '~/composables/pages/general/useOrders'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useUser from '~/composables/useUser'
 import {
   addToCart,
@@ -186,6 +192,8 @@ const catalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
 // the newest first
 const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])
 
+// the offer is what the page is about, so only a failed catalog tells that it could not be loaded
+const isCatalogLoadFailed = useLoadFailed(catalogData)
 const hasOffer = computed(
   () => catalog.value.bundles.length > 0 || catalog.value.items.length > 0,
 )
@@ -209,9 +217,20 @@ const shownBalance = computed(() => {
     : null
 })
 
-// The cart lives in the page and is lost on a reload. Its rows follow the offer, so a line shows when its item sold
-// out or was switched off.
-const cart = ref<CartLine[]>([])
+// The cart outlives a look at another page but not a reload. It belongs to the viewer it was filled by, so whoever logs
+// in next, on this page or another, starts with an empty one. Its rows follow the offer, so a line shows when its item
+// sold out or was switched off.
+const cartState = useState<{ userId: number | null; lines: CartLine[] }>(
+  'orders-cart',
+  () => ({ userId: user.value.userId, lines: [] }),
+)
+const cart = computed<CartLine[]>({
+  get: () =>
+    cartState.value.userId === user.value.userId ? cartState.value.lines : [],
+  set: (lines) => {
+    cartState.value = { userId: user.value.userId, lines }
+  },
+})
 const rows = computed(() => cartRows(cart.value, catalog.value))
 
 const onAdd = (kind: OrderLineKind, entry: OfferItem | OfferBundle) => {
@@ -221,20 +240,14 @@ const onQuantity = (kind: OrderLineKind, id: number, quantity: number) => {
   cart.value = setCartQuantity(cart.value, kind, id, quantity)
 }
 
-// Logging in and out happens on the page, without a reload. The own orders and the cart belong to the viewer, so
-// whoever comes next starts without them: the orders are dropped at once, in case loading the next viewer's fails, and
-// loaded again if the viewer may list them. A change of the permissions alone keeps the cart.
-watch(
-  [() => user.value.userId, () => $orders.isAllowedToListOwn.value],
-  ([userId], [previousUserId]) => {
-    if (userId !== previousUserId) {
-      cart.value = []
-    }
-    ownData.value = []
-    void refreshOwn()
-    void refreshBalance()
-  },
-)
+// Logging in and out happens on the page, without a reload. The own orders belong to the viewer, so whoever comes next
+// starts without them: they are dropped at once, in case loading the next viewer's fails, and loaded again if the
+// viewer may list them.
+watch([() => user.value.userId, () => $orders.isAllowedToListOwn.value], () => {
+  ownData.value = []
+  void refreshOwn()
+  void refreshBalance()
+})
 
 const isCheckoutOpen = ref(false)
 // The new order and the stock it took show up at once, without waiting for the live update

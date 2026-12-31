@@ -59,7 +59,7 @@
         seat.occupant
           ? $t('pages.seating.seatTaken', {
               label: seat.label,
-              name: seat.occupant.username,
+              name: occupantName(seat.occupant),
             })
           : $t('pages.seating.seatFree', { label: seat.label })
       "
@@ -93,7 +93,7 @@
         class="seat__name"
         v-bind="seat.namePlacement"
       >
-        {{ shorten(seat.occupant.username) }}
+        {{ shorten(occupantName(seat.occupant)) }}
       </text>
     </g>
   </svg>
@@ -104,7 +104,11 @@ import {
   SeatingElementKind,
   SeatingSide,
 } from '@repo/shared/src/api/general/seating/seatingTypes'
-import type { DraftPlan, DraftSeat } from '~/utils/seating/draft'
+import {
+  occupantName,
+  type DraftPlan,
+  type DraftSeat,
+} from '~/utils/seating/draft'
 import {
   CHAIR_SIZE_CM,
   planBounds,

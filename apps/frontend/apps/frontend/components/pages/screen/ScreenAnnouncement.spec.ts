@@ -72,4 +72,35 @@ describe('screen announcement', () => {
 
     expect(screen.queryByTestId('screen-announcement')).not.toBeInTheDocument()
   })
+
+  it.each([
+    ['a short', 20, []],
+    ['a long', 200, ['screen-announcement__message--long']],
+    [
+      'a very long',
+      400,
+      [
+        'screen-announcement__message--long',
+        'screen-announcement__message--very-long',
+      ],
+    ],
+  ])('should shrink the font of %s message', (_, length, classes) => {
+    renderComponent(ScreenAnnouncement, {
+      props: {
+        announcement: {
+          id: 1,
+          message: 'a'.repeat(length),
+          createdAt: '2019-11-22T13:05:00.000Z',
+          personal: false,
+          silent: false,
+        },
+        now: new Date('2019-11-22T18:00:00.000Z'),
+      },
+    })
+
+    const message = screen.getByTestId('screen-announcement-message')
+    expect(
+      [...message.classList].filter((name) => name.includes('--')),
+    ).toEqual(classes)
+  })
 })

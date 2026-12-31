@@ -9,7 +9,7 @@
           {{ $t('pages.seating.seat', { label: seat.label }) }}
         </p>
         <p class="text-subtitle-1 font-weight-medium">
-          {{ seat.occupant.username }}
+          {{ occupantName(seat.occupant) }}
         </p>
       </template>
 
@@ -54,7 +54,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { DraftSeat } from '~/utils/seating/draft'
+import { occupantName, type DraftSeat } from '~/utils/seating/draft'
 
 interface Props {
   seat: DraftSeat

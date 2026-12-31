@@ -17,6 +17,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useSeating from '~/composables/pages/general/useSeating'
+import useUser from '~/composables/useUser'
 import type { DraftSeat } from '~/utils/seating/draft'
 import Seating from './seating.vue'
 
@@ -52,7 +53,7 @@ const plan: SeatingPlanEntry = {
           side: SeatingSide.LEFT,
           position: 0,
           label: '1',
-          occupant: { id: 4, username: 'anna', clanTag: null },
+          occupant: { id: 4, username: 'anna', nickname: null, clanTag: null },
         },
         {
           id: 11,
@@ -181,6 +182,25 @@ describe('seating page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'find anna' }))
 
     expect(screen.getByTestId('seat-1')).toHaveClass('seat--highlighted')
+  })
+
+  it('should bring the own seat into view', async () => {
+    mockSeating({ plan })
+    useUser().user.value.userId = 4
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('seating-my-seat'))
+
+    expect(screen.getByTestId('seat-1')).toHaveClass('seat--highlighted')
+  })
+
+  it('should offer no own seat to someone who sits nowhere', async () => {
+    mockSeating({ plan })
+    useUser().user.value.userId = 5
+
+    await renderPage()
+
+    expect(screen.queryByTestId('seating-my-seat')).not.toBeInTheDocument()
   })
 
   it('should highlight the seat from the query', async () => {

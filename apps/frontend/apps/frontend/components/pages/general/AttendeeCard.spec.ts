@@ -91,7 +91,9 @@ describe('AttendeeCard', () => {
       props: { attendee: { ...attendee, seat: null } },
     })
 
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /pages\.attendees\.seat/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('should show the games and tournaments', () => {
@@ -99,6 +101,15 @@ describe('AttendeeCard', () => {
 
     expect(screen.getByText('Counter-Strike')).toBeInTheDocument()
     expect(screen.getByText('Winter Cup')).toBeInTheDocument()
+  })
+
+  it('should link a tournament to its page', () => {
+    renderComponent(AttendeeCard, { props: { attendee } })
+
+    expect(screen.getByRole('link', { name: 'Winter Cup' })).toHaveAttribute(
+      'href',
+      '/gaming/tournaments/5',
+    )
   })
 
   it('should copy a handle with the legacy fallback for plain http', async () => {

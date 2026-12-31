@@ -73,6 +73,73 @@ class ScheduledAnnouncementsRepository {
     })
   }
 
+  // Replaces the message, the time and the targets in one go, so the scheduler never sees the new message with the old
+  // targets. False when the entry is gone, as it was sent or deleted meanwhile.
+  async update(
+    id: number,
+    entry: { message: string; sendAt: Date },
+    targets: AnnouncementTarget[],
+  ): Promise<boolean> {
+    return await this.db.transaction(async (transaction) => {
+      const rows = await transaction
+        .select({ id: scheduledAnnouncementsTable.id })
+        .from(scheduledAnnouncementsTable)
+        .where(eq(scheduledAnnouncementsTable.id, id))
+        .for('update')
+        .execute()
+      if (!rows.length) {
+        return false
+      }
+      await transaction
+        .update(scheduledAnnouncementsTable)
+        .set(entry)
+        .where(eq(scheduledAnnouncementsTable.id, id))
+        .execute()
+      await transaction
+        .delete(scheduledAnnouncementTargetsTable)
+        .where(
+          eq(scheduledAnnouncementTargetsTable.scheduledAnnouncementId, id),
+        )
+        .execute()
+      if (targets.length > 0) {
+        await transaction
+          .insert(scheduledAnnouncementTargetsTable)
+          .values(
+            targets.map((target) => ({
+              scheduledAnnouncementId: id,
+              kind: target.kind,
+              targetId: target.id,
+            })),
+          )
+          .execute()
+      }
+      return true
+    })
+  }
+
+  // One entry with its targets, for a route that sends it before its time; null when it is gone.
+  async findById(id: number): Promise<DueScheduledAnnouncement | null> {
+    const [entry] = await this.db
+      .select({
+        id: scheduledAnnouncementsTable.id,
+        message: scheduledAnnouncementsTable.message,
+      })
+      .from(scheduledAnnouncementsTable)
+      .where(eq(scheduledAnnouncementsTable.id, id))
+      .execute()
+    if (!entry) {
+      return null
+    }
+    const targets = await this.findTargets([id])
+    return {
+      ...entry,
+      targets: (targets.get(id) ?? []).map(({ kind, id: targetId }) => ({
+        kind,
+        id: targetId,
+      })),
+    }
+  }
+
   // The entries whose time has come, the longest waiting first.
   async findDue(now: Date): Promise<DueScheduledAnnouncement[]> {
     const entries = await this.db

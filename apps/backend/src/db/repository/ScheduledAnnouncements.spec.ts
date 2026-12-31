@@ -129,6 +129,82 @@ describe('ScheduledAnnouncementsRepository', () => {
     })
   })
 
+  describe('update', () => {
+    it('should replace the message, the time and the targets', async () => {
+      const firstUserId = await seedUser()
+      const secondUserId = await seedUser()
+      const { id } = await repository.create(
+        {
+          message: 'Doors open',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: await seedUser(),
+        },
+        [
+          { kind: USER, id: firstUserId },
+          { kind: TOURNAMENT, id: 99999 },
+        ],
+      )
+
+      const isUpdated = await repository.update(
+        id,
+        {
+          message: 'Doors open later',
+          sendAt: new Date('2025-10-10T13:00:00.000Z'),
+        },
+        [{ kind: USER, id: secondUserId }],
+      )
+
+      expect(isUpdated).toBe(true)
+      expect(await repository.findById(id)).toEqual({
+        id,
+        message: 'Doors open later',
+        targets: [{ kind: USER, id: secondUserId }],
+      })
+      const [pending] = own(await repository.findPending(), [id])
+      expect(pending.sendAt).toEqual(new Date('2025-10-10T13:00:00.000Z'))
+    })
+
+    it('should turn a targeted entry into one for everyone', async () => {
+      const { id } = await repository.create(
+        {
+          message: 'x',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: await seedUser(),
+        },
+        [{ kind: USER, id: await seedUser() }],
+      )
+
+      await repository.update(
+        id,
+        { message: 'x', sendAt: new Date('2025-10-10T12:00:00.000Z') },
+        [],
+      )
+
+      expect(await repository.countTargetsOf(id)).toBe(0)
+    })
+
+    it('should answer false for an entry that is gone', async () => {
+      const { id } = await repository.seedEntry()
+      await repository.remove(id)
+
+      const isUpdated = await repository.update(
+        id,
+        { message: 'x', sendAt: new Date('2025-10-10T12:00:00.000Z') },
+        [],
+      )
+
+      expect(isUpdated).toBe(false)
+    })
+  })
+
+  describe('findById', () => {
+    it('should answer null for an entry that is gone', async () => {
+      expect(await repository.findById(999999)).toBeNull()
+    })
+  })
+
   describe('findPending', () => {
     it('should list the soonest first with the names of the targets and leave out a target that is gone', async () => {
       const creator = await users.seedEntry({

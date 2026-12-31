@@ -33,6 +33,13 @@
           <time :datetime="poll.expires">
             {{ $d(new Date(poll.expires), 'dateDayTime') }}
           </time>
+          <template v-if="isOpen && now !== undefined">
+            ({{
+              $t('pages.poll.closesIn', {
+                time: formatTimeLeft(poll.expires, new Date(now)),
+              })
+            }})
+          </template>
         </span>
         <span data-testid="poll-voters">
           {{ $t('pages.poll.voters', poll.voters) }}
@@ -136,6 +143,7 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import PollResults from '~/components/pages/general/poll/PollResults.vue'
 import usePolls from '~/composables/pages/general/usePolls'
+import formatTimeLeft from '~/utils/formatTimeLeft'
 import useUser from '~/composables/useUser'
 import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 
@@ -143,6 +151,8 @@ interface Props {
   poll: PollEntry
   // by the clock of the server, see pages/general/poll.vue
   isOpen: boolean
+  // the server's time in milliseconds, for the countdown of an open poll
+  now?: number
 }
 
 const props = defineProps<Props>()
@@ -156,7 +166,12 @@ const $emit = defineEmits<{
 const $polls = usePolls()
 const { user } = useUser()
 
-const hasVoted = computed(() => props.poll.ownVotes.length > 0)
+// Set once the server took the vote, since the poll's ownVotes arrive only with the page's refresh: until then the
+// choices and the button would stay and take a second vote.
+const isVoteSent = ref(false)
+const hasVoted = computed(
+  () => isVoteSent.value || props.poll.ownVotes.length > 0,
+)
 // a vote is final, so the choices show only until the user voted
 const canVote = computed(
   () => props.isOpen && !hasVoted.value && $polls.isAllowedToVote.value,
@@ -195,6 +210,7 @@ const vote = async () => {
   })
   isVoting.value = false
   if (success) {
+    isVoteSent.value = true
     $emit('voted', props.poll)
   }
 }

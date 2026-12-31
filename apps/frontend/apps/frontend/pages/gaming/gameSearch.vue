@@ -7,7 +7,7 @@
       >
         <template #actions>
           <VBtn
-            v-if="$gameSearch.isAllowedToCreate.value"
+            v-if="$gameSearch.isAllowedToCreate.value && !hasOwnSearch"
             data-testid="dialog-open-add"
             @click="openPost"
           >
@@ -20,6 +20,10 @@
 
     <VCol v-if="searches.length" cols="12">
       <GameSearchGrid :searches="searches" @changed="refresh()" />
+    </VCol>
+
+    <VCol v-else-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
     </VCol>
 
     <VCol v-else cols="12">
@@ -50,12 +54,16 @@
 
 <script lang="ts" setup>
 import { mdiAccountSearch, mdiPlus } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogGameSearch from '~/components/dialogs/pages/DialogGameSearch.vue'
 import GameSearchGrid from '~/components/pages/gaming/gameSearch/GameSearchGrid.vue'
 import useGameSearch from '~/composables/pages/gaming/useGameSearch'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useUser from '~/composables/useUser'
 import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
@@ -72,6 +80,17 @@ useLiveUpdates(LiveUpdateTopic.GAME_SEARCH, refresh)
 
 // in the order of the route, open ones first
 const searches = useLastLoaded<GameSearchEntry[]>(data, [])
+const isLoadFailed = useLoadFailed(data)
+
+// The backend refuses a second open or running search of the same creator, so the button would only lead to an error
+const { user } = useUser()
+const hasOwnSearch = computed(() =>
+  searches.value.some(
+    (search) =>
+      search.creatorUserId === user.value.userId &&
+      search.status !== GameSearchStatus.DONE,
+  ),
+)
 
 const isDialogOpen = ref(false)
 const openPost = () => {

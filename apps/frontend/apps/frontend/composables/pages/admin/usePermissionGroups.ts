@@ -39,15 +39,9 @@ export default function usePermissionGroups() {
     return response
   }
 
-  const apiList = async (): Promise<ListPermissionGroupsPayloadSchema> => {
-    const response = await useApiCall<ListPermissionGroupsPayloadSchema>(
-      apiBasePath,
-      {},
-    )
-    if (!response) {
-      return { permissionGroups: [], grantablePermissions: [] }
-    }
-    return response
+  // null when the request failed, so the page keeps the groups it shows (useLastLoaded)
+  const apiList = async () => {
+    return await useApiCall<ListPermissionGroupsPayloadSchema>(apiBasePath, {})
   }
 
   const apiCreate = async (body: CreatePermissionGroupBodySchema) => {

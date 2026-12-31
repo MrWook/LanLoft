@@ -256,7 +256,20 @@ describe('orders page', () => {
 
       await renderPage()
 
-      expect(screen.getByTestId('orders-empty')).toBeInTheDocument()
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+      expect(screen.queryByTestId('orders-empty')).not.toBeInTheDocument()
+    })
+
+    it('should load the offer again on a retry', async () => {
+      apiCatalog.mockResolvedValue(null)
+      await renderPage()
+      apiCatalog.mockResolvedValue(catalog)
+
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(cardNames()).toHaveLength(4)
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
     })
   })
 
@@ -335,6 +348,28 @@ describe('orders page', () => {
       expect(screen.getByTestId('order-cart-quantity')).toHaveTextContent('1')
 
       await userEvent.click(screen.getByTestId('order-cart-less'))
+      expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+    })
+
+    it('should keep the cart after a look at another page', async () => {
+      const view = await renderPage()
+      await addToCart('Cola')
+      view.unmount()
+
+      await renderPage()
+
+      expect(screen.getByTestId('order-cart-quantity')).toHaveTextContent('1')
+    })
+
+    it('should not show the cart to whoever logs in next on another page', async () => {
+      useUser().user.value.userId = 3
+      const view = await renderPage()
+      await addToCart('Cola')
+      view.unmount()
+      useUser().user.value.userId = 4
+
+      await renderPage()
+
       expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
     })
 

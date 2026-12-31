@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -45,7 +45,7 @@ describe('TimetableAgenda', () => {
 
     const days = screen.getAllByTestId('timetable-agenda-day')
     expect(
-      days.map((day) => within(day).getByRole('heading').textContent),
+      days.map((day) => within(day).getByRole('heading').textContent?.trim()),
     ).toEqual([
       `dayHeading ${events[2].start.toISOString()}`,
       `dayHeading ${events[0].start.toISOString()}`,
@@ -94,4 +94,57 @@ describe('TimetableAgenda', () => {
       expect(view.emitted(eventName)).toEqual([[editableEvent]])
     },
   )
+
+  describe('today', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const renderOn = (now: string) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(now))
+      renderAgenda()
+    }
+
+    it('should mark today and offer to jump to it when it is not the first day', async () => {
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      renderOn('2026-10-17T12:00:00Z')
+
+      const days = screen.getAllByTestId('timetable-agenda-day')
+      expect(
+        within(days[1]).getByTestId('timetable-agenda-today-chip'),
+      ).toBeInTheDocument()
+      expect(
+        within(days[0]).queryByTestId('timetable-agenda-today-chip'),
+      ).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByTestId('timetable-agenda-today'))
+
+      expect(scrollIntoView).toHaveBeenCalledOnce()
+      expect(scrollIntoView.mock.contexts[0]).toBe(days[1])
+    })
+
+    it('should offer no jump on the first day', () => {
+      renderOn('2026-10-16T12:00:00Z')
+
+      expect(
+        screen.getByTestId('timetable-agenda-today-chip'),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('timetable-agenda-today'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should mark no day outside the party', () => {
+      renderOn('2026-11-01T12:00:00Z')
+
+      expect(
+        screen.queryByTestId('timetable-agenda-today-chip'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('timetable-agenda-today'),
+      ).not.toBeInTheDocument()
+    })
+  })
 })

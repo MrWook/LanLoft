@@ -16,6 +16,7 @@
           :key="poll.id"
           :poll="poll"
           :is-open="true"
+          :now="serverNow"
           @voted="refresh()"
           @edit="openEdit"
           @close="onClose"
@@ -38,7 +39,11 @@
       </LayoutWidgetGrid>
     </VCol>
 
-    <VCol v-if="polls.length === 0" cols="12">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+
+    <VCol v-else-if="polls.length === 0" cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
           <div class="text-center" data-testid="poll-empty">
@@ -85,6 +90,7 @@
 
 <script lang="ts" setup>
 import { mdiPoll } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogPoll from '~/components/dialogs/pages/DialogPoll.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
@@ -93,6 +99,7 @@ import usePolls from '~/composables/pages/general/usePolls'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useUser from '~/composables/useUser'
 import pollInterval from '~/utils/pollInterval'
 import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
@@ -109,6 +116,7 @@ const { data, refresh } = await useAsyncData('poll-list', async () => {
   return await $polls.apiList()
 })
 useLiveUpdates(LiveUpdateTopic.POLLS, refresh)
+const isLoadFailed = useLoadFailed(data)
 // the own votes and the results the user may see come with the list, they change with the login
 const { user } = useUser()
 watch(

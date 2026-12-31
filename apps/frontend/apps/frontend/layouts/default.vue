@@ -1,5 +1,9 @@
 <template>
   <VApp :class="{ 'layout--unmeasured': !isViewportMeasured }">
+    <!-- the first stop of the keyboard, so it doesn't have to tab through the whole menu on every page -->
+    <a href="#main-content" class="skip-link" data-testid="skip-link">
+      {{ $t('layout.skipToContent') }}
+    </a>
     <LayoutSidebar v-model="isDrawerOpen" :menu="userMenu" />
     <LayoutHeader
       :title="settings.config.name"
@@ -47,6 +51,23 @@ const isViewportMeasured = computed(() => width.value > 0)
 </script>
 
 <style lang="scss">
+// Out of sight until the keyboard reaches it
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 3000;
+  padding: 8px 16px;
+  border-radius: 4px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  transform: translateY(calc(-100% - 16px));
+
+  &:focus-visible {
+    transform: none;
+  }
+}
+
 // Mirrors the layout Vuetify computes on the client: the app bar (64px high by
 // default) is not measured during SSR, and from the lg breakpoint (1145px, the
 // thresholds in vuetify/lib/composables/display.js) on the sidebar (256px wide

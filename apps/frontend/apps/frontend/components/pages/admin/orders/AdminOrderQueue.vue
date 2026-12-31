@@ -49,11 +49,24 @@
         </VChip>
       </VChipGroup>
 
+      <VTextField
+        v-model="searchText"
+        :label="$t('pages.ordersAdmin.queue.search')"
+        :prepend-inner-icon="mdiMagnify"
+        maxlength="100"
+        density="compact"
+        variant="outlined"
+        hide-details
+        clearable
+        class="admin-queue__search"
+        data-testid="admin-orders-search"
+      />
+
       <VSpacer />
       <VBtn
         v-if="scope === OrderScope.OPEN && $orders.isAllowedToUpdate.value"
         :prepend-icon="mdiLockOutline"
-        :disabled="lockableCount === 0 || isBusy"
+        :disabled="lockableCount === 0 || isAnyBusy"
         variant="tonal"
         data-testid="admin-order-lock-open"
         @click="askLockOpen"
@@ -116,7 +129,7 @@
               :label="$t('pages.ordersAdmin.queue.paid')"
               color="primary"
               density="compact"
-              :disabled="isBusy"
+              :disabled="isOrderBusy(order)"
               hide-details
               data-testid="admin-order-paid"
               @update:model-value="onPaid(order, Boolean($event))"
@@ -127,7 +140,7 @@
               :label="$t('pages.ordersAdmin.queue.locked')"
               color="primary"
               density="compact"
-              :disabled="isBusy"
+              :disabled="isOrderBusy(order)"
               hide-details
               data-testid="admin-order-locked"
               @update:model-value="onLocked(order, Boolean($event))"
@@ -152,7 +165,7 @@
               :key="status"
               :color="status === OrderStatus.REJECTED ? 'error' : 'primary'"
               :variant="isForward(order, status) ? 'flat' : 'text'"
-              :disabled="isBusy"
+              :disabled="isOrderBusy(order)"
               :data-testid="`admin-order-status-${status}`"
               @click="onStatus(order, status)"
             >
@@ -164,7 +177,7 @@
             v-if="$orders.isAllowedToRemove.value"
             color="error"
             variant="text"
-            :disabled="isBusy"
+            :disabled="isOrderBusy(order)"
             data-testid="admin-order-remove"
             @click="askRemove(order)"
           >
@@ -191,7 +204,13 @@
         class="mb-4"
       />
       <div class="text-h6 text-grey-lighten-1">
-        {{ $t('pages.ordersAdmin.queue.empty') }}
+        {{
+          $t(
+            search
+              ? 'pages.ordersAdmin.queue.noMatch'
+              : 'pages.ordersAdmin.queue.empty',
+          )
+        }}
       </div>
     </div>
 
@@ -201,7 +220,7 @@
       v-model="page"
       :length="pageCount"
       :total-visible="5"
-      :disabled="isBusy"
+      :disabled="isAnyBusy"
       density="comfortable"
       class="mt-4"
       data-testid="admin-orders-pagination"
@@ -221,7 +240,8 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiClipboardTextOutline, mdiLockOutline } from '@mdi/js'
+import { mdiClipboardTextOutline, mdiLockOutline, mdiMagnify } from '@mdi/js'
+import { refDebounced } from '@vueuse/core'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import OrderLines from '~/components/pages/general/orders/OrderLines.vue'
@@ -257,11 +277,12 @@ interface Confirmation {
 const $i18n = useI18n()
 const $orders = useOrdersAdmin()
 
-// What is asked for: the scope, the status the chips narrow it to and the page
+// What is asked for: the scope, the status the chips narrow it to, the page and the search
 interface OrdersQuery {
   scope: OrderScope
   status?: OrderStatus
   page: number
+  search?: string
 }
 
 // The orders come with the query they were loaded for: the orders of another scope, status or page must not stand in
@@ -272,7 +293,10 @@ interface QueriedOrders {
 }
 
 const isSameQuery = (a: OrdersQuery, b: OrdersQuery) =>
-  a.scope === b.scope && a.status === b.status && a.page === b.page
+  a.scope === b.scope &&
+  a.status === b.status &&
+  a.page === b.page &&
+  a.search === b.search
 
 // The open orders are the queue, the closed ones the history
 const scope = ref<OrderScope>(OrderScope.OPEN)
@@ -286,14 +310,26 @@ const filterStatus = computed(() =>
     : undefined,
 )
 
-// Another scope or status starts on its first page. The watcher runs at once, so the query changes only once.
+// The route searches, since the browser only holds one page. It asks once the counter stopped typing, not per key.
+const searchText = ref<string | null>('')
+const debouncedSearch = refDebounced(searchText, 300)
+// an emptied field searches nothing
+const search = computed(() => {
+  const text = debouncedSearch.value?.trim()
+  return text === '' ? undefined : text
+})
+
+// Another scope, status or search starts on its first page. The watcher runs at once, so the query changes only once.
 const page = ref(1)
-watch([scope, filterStatus], () => (page.value = 1), { flush: 'sync' })
+watch([scope, filterStatus, search], () => (page.value = 1), {
+  flush: 'sync',
+})
 
 const query = computed<OrdersQuery>(() => ({
   scope: scope.value,
   status: filterStatus.value,
   page: page.value,
+  search: search.value,
 }))
 
 const { data, refresh } = await useAsyncData<QueriedOrders | null>(
@@ -305,6 +341,7 @@ const { data, refresh } = await useAsyncData<QueriedOrders | null>(
       requested.scope,
       requested.page,
       requested.status,
+      requested.search,
     )
     return payload && { query: requested, payload }
   },
@@ -336,11 +373,12 @@ const current = computed(() =>
 )
 const orders = computed(() => current.value?.orders ?? [])
 
-// The pages stay while another page of the same scope and status is on its way
+// The pages stay while another page of the same scope, status and search is on its way
 const pageCount = computed(() => {
   const isSameList =
     loaded.value?.query.scope === scope.value &&
-    loaded.value.query.status === filterStatus.value
+    loaded.value.query.status === filterStatus.value &&
+    loaded.value.query.search === search.value
   const total = isSameList ? (loaded.value?.payload.total ?? 0) : 0
   return Math.max(1, Math.ceil(total / ADMIN_ORDERS_PAGE_SIZE))
 })
@@ -379,8 +417,16 @@ const onConfirm = async (confirmation: Confirmation) => {
 }
 
 // A second click while a change is on its way would send the same change again, which the backend refuses with an error
-// after the success of the first. So all the controls wait for the change, also the ones of other orders.
-const isBusy = ref(false)
+// after the success of the first. So the controls of an order wait for its change, while the other orders stay free, so
+// that the counter can work on two orders at once. Locking the open orders touches every order, so it waits for every
+// change and every order waits for it.
+const busyOrderIds = ref<number[]>([])
+const isLockingOpen = ref(false)
+const isAnyBusy = computed(
+  () => isLockingOpen.value || busyOrderIds.value.length > 0,
+)
+const isOrderBusy = (order: OrderEntry) =>
+  isLockingOpen.value || busyOrderIds.value.includes(order.id)
 
 // Every change loads the orders again, also a refused one: another counter may have moved the order meanwhile, so what
 // is shown is out of date. The live update arrives as well, but only for the ones who are connected.
@@ -388,16 +434,23 @@ const isBusy = ref(false)
 // was, nothing re-renders the switch and it would keep showing the refused state, so it is created anew after a change.
 const changeCount = ref(0)
 const reloadAfter = async (change: () => Promise<unknown>) => {
-  if (isBusy.value) {
+  await change()
+  await refresh()
+  changeCount.value++
+}
+
+const changeOrder = async (
+  order: OrderEntry,
+  change: () => Promise<unknown>,
+) => {
+  if (isOrderBusy(order)) {
     return
   }
-  isBusy.value = true
+  busyOrderIds.value = [...busyOrderIds.value, order.id]
   try {
-    await change()
-    await refresh()
-    changeCount.value++
+    await reloadAfter(change)
   } finally {
-    isBusy.value = false
+    busyOrderIds.value = busyOrderIds.value.filter((id) => id !== order.id)
   }
 }
 
@@ -408,27 +461,29 @@ const onStatus = async (order: OrderEntry, status: OrderStatus) => {
       text: $i18n.t('pages.ordersAdmin.queue.confirmReject'),
       confirmText: $i18n.t('pages.ordersAdmin.queue.to.rejected'),
       action: async () => {
-        await reloadAfter(() => $orders.apiUpdateStatus(order.id, status))
+        await changeOrder(order, () =>
+          $orders.apiUpdateStatus(order.id, status),
+        )
       },
     })
     return
   }
-  await reloadAfter(() => $orders.apiUpdateStatus(order.id, status))
+  await changeOrder(order, () => $orders.apiUpdateStatus(order.id, status))
 }
 
 const onPaid = async (order: OrderEntry, isPaid: boolean) => {
-  await reloadAfter(() => $orders.apiSetPaid(order.id, isPaid))
+  await changeOrder(order, () => $orders.apiSetPaid(order.id, isPaid))
 }
 
 const onLocked = async (order: OrderEntry, isLocked: boolean) => {
-  await reloadAfter(() => $orders.apiSetLocked(order.id, isLocked))
+  await changeOrder(order, () => $orders.apiSetLocked(order.id, isLocked))
 }
 
 const askRemove = (order: OrderEntry) => {
   ask({
     itemName: `#${order.id}`,
     action: async () => {
-      await reloadAfter(() => $orders.apiRemove(order.id))
+      await changeOrder(order, () => $orders.apiRemove(order.id))
     },
   })
 }
@@ -442,7 +497,15 @@ const askLockOpen = () => {
     confirmText: $i18n.t('pages.ordersAdmin.queue.lockOpen'),
     confirmColor: 'primary',
     action: async () => {
-      await reloadAfter(() => $orders.apiLockOpen())
+      if (isAnyBusy.value) {
+        return
+      }
+      isLockingOpen.value = true
+      try {
+        await reloadAfter(() => $orders.apiLockOpen())
+      } finally {
+        isLockingOpen.value = false
+      }
     },
   })
 }
@@ -455,6 +518,12 @@ const askLockOpen = () => {
   align-items: center;
   gap: 8px 16px;
   margin-bottom: 16px;
+}
+
+.admin-queue__search {
+  // wide enough for a name, without pushing the lock button onto its own line
+  flex: 0 1 240px;
+  min-width: 180px;
 }
 
 .admin-queue__filter {

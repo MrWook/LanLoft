@@ -209,4 +209,29 @@ describe('GameSearchCard', () => {
       expect(view.emitted('action')).toEqual([['join']])
     })
   })
+
+  describe('servers', () => {
+    it('should show every server it is given with a button that copies its address', () => {
+      renderComponent(GameSearchCard, {
+        props: {
+          search,
+          actions: [],
+          servers: ['10.0.0.5:27015', '10.0.0.6:27016'],
+        },
+      })
+
+      const lines = screen.getAllByTestId('game-search-server')
+      expect(lines).toHaveLength(2)
+      expect(lines[0]).toHaveTextContent('10.0.0.5:27015')
+      expect(
+        within(lines[1]).getByTestId('copy-to-clipboard'),
+      ).toBeInTheDocument()
+    })
+
+    it('should show no server line without servers', () => {
+      renderCard()
+
+      expect(screen.queryByTestId('game-search-server')).not.toBeInTheDocument()
+    })
+  })
 })

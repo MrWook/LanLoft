@@ -23,6 +23,10 @@
           >
             <!-- in the header, away from the download button, so it is not hit by mistake -->
             <template #widget-header-action>
+              <ButtonEdit
+                v-if="$downloads.isAllowedToEdit.value"
+                @click.stop="openEdit(download)"
+              />
               <ButtonDelete
                 v-if="$downloads.isAllowedToDelete.value"
                 @click.stop="onDelete(download)"
@@ -165,8 +169,12 @@
         </LayoutWidgetGrid>
       </VCol>
 
+      <VCol v-if="isLoadFailed" cols="12">
+        <LoadFailed :on-retry="refresh" />
+      </VCol>
+
       <!-- Empty State for No Servers -->
-      <VCol v-if="!downloads || downloads.length === 0" cols="12">
+      <VCol v-else-if="downloads.length === 0" cols="12">
         <LayoutWidget :enable-header="false">
           <template #widget-content>
             <VRow class="align-center">
@@ -189,8 +197,9 @@
 
     <!-- Server Form Dialog -->
     <DialogDownloads
-      v-if="$downloads.isAllowedToAdd.value"
+      v-if="$downloads.isAllowedToAdd.value || $downloads.isAllowedToEdit.value"
       v-model="isDialogEditAddOpen"
+      :data="editData"
       @save="refresh"
       @edit="refresh"
     />
@@ -218,6 +227,7 @@ import useDownloads from '~/composables/pages/general/useDownloads'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
@@ -225,6 +235,8 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import formatBytes from '~/utils/formatBytes'
 import useCopy from '~/composables/utils/useCopy'
 import {
@@ -269,13 +281,15 @@ const imageLinkUrl = (download: ListDownloadsEntry) => {
   }
   return isOpenable(download) ? download.url! : undefined
 }
-const { openAdd, isDialogEditAddOpen } = useEditAddDialog<ListDownloadsEntry>()
+const { openAdd, openEdit, isDialogEditAddOpen, editData } =
+  useEditAddDialog<ListDownloadsEntry>()
 
 const { data, refresh } = await useAsyncData('downloads-list', async () => {
   return await $downloads.apiList()
 })
 // a failed reload keeps the downloads shown
 const downloads = useLastLoaded(data, [])
+const isLoadFailed = useLoadFailed(data)
 useLiveUpdates(LiveUpdateTopic.DOWNLOADS, refresh)
 const { highlightedId } = useHighlight(computed(() => Boolean(data.value)))
 

@@ -166,7 +166,12 @@ describe('rotateElement', () => {
         seats: [
           seat('sa', SeatingSide.LEFT, 0, 'a', {
             id: 5,
-            occupant: { id: 9, username: 'anna', clanTag: null },
+            occupant: {
+              id: 9,
+              username: 'anna',
+              nickname: null,
+              clanTag: null,
+            },
           }),
           seat('sb', SeatingSide.LEFT, 1, 'b'),
         ],
@@ -180,7 +185,7 @@ describe('rotateElement', () => {
     expect(rotated.seats).toEqual([
       seat('sa', SeatingSide.TOP, 1, 'a', {
         id: 5,
-        occupant: { id: 9, username: 'anna', clanTag: null },
+        occupant: { id: 9, username: 'anna', nickname: null, clanTag: null },
       }),
       seat('sb', SeatingSide.TOP, 0, 'b'),
     ])
@@ -285,7 +290,7 @@ describe('duplicateElements', () => {
       seats: [
         seat('s1', SeatingSide.LEFT, 0, '1', {
           id: 7,
-          occupant: { id: 9, username: 'anna', clanTag: null },
+          occupant: { id: 9, username: 'anna', nickname: null, clanTag: null },
         }),
         seat('s2', SeatingSide.LEFT, 1, '2', { id: 8 }),
       ],
@@ -502,7 +507,12 @@ describe('removedOccupiedSeats', () => {
             side: SeatingSide.LEFT,
             position: 0,
             label: '4',
-            occupant: { id: 9, username: 'anna', clanTag: null },
+            occupant: {
+              id: 9,
+              username: 'anna',
+              nickname: null,
+              clanTag: null,
+            },
           },
           {
             id: 11,
@@ -516,7 +526,12 @@ describe('removedOccupiedSeats', () => {
             side: SeatingSide.LEFT,
             position: 2,
             label: '6',
-            occupant: { id: 8, username: 'orga', clanTag: null },
+            occupant: {
+              id: 8,
+              username: 'orga',
+              nickname: null,
+              clanTag: null,
+            },
           },
         ],
       },
@@ -530,7 +545,12 @@ describe('removedOccupiedSeats', () => {
         seats: [
           seat('s12', SeatingSide.LEFT, 0, '6', {
             id: 12,
-            occupant: { id: 8, username: 'orga', clanTag: null },
+            occupant: {
+              id: 8,
+              username: 'orga',
+              nickname: null,
+              clanTag: null,
+            },
           }),
         ],
       }),
@@ -550,7 +570,12 @@ describe('toEditBody', () => {
         seats: [
           seat('s10', SeatingSide.LEFT, 0, ' 4 ', {
             id: 10,
-            occupant: { id: 9, username: 'anna', clanTag: null },
+            occupant: {
+              id: 9,
+              username: 'anna',
+              nickname: null,
+              clanTag: null,
+            },
           }),
           seat('s-new-1', SeatingSide.LEFT, 1, '5'),
         ],

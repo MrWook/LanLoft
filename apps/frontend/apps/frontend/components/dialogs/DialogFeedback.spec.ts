@@ -4,6 +4,7 @@ import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
+import useUser from '~/composables/useUser'
 import DialogFeedback from './DialogFeedback.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -36,6 +37,15 @@ describe('DialogFeedback', () => {
 
     expect(screen.getByLabelText('feedback.username')).toHaveValue('')
     expect(screen.getByLabelText('feedback.feedback')).toHaveValue('')
+  })
+
+  it('should fill in the name of a logged-in user', async () => {
+    useUser().user.value.username = 'gordon'
+    renderComponent(DialogFeedback)
+
+    await openDialog()
+
+    expect(screen.getByLabelText('feedback.username')).toHaveValue('gordon')
   })
 
   it('should require the feedback', async () => {

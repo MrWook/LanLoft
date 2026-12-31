@@ -53,13 +53,17 @@ export default function useGameServers() {
     })
   }
 
-  /**
-   * Validate IP address format
-   */
-  const validateIpAddress = (ip: string): boolean => {
-    const ipRegex =
+  // GameDig resolves a hostname as well, and a LAN often names its servers (cs.lan). An address of digits only is
+  // read as IPv4, so a typo like 192.168.1 is refused instead of taken for a hostname.
+  const validateIpAddress = (address: string): boolean => {
+    const ipv4Regex =
       /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/
-    return ipRegex.test(ip)
+    if (/^[\d.]+$/.test(address)) {
+      return ipv4Regex.test(address)
+    }
+    const hostnameRegex =
+      /^(?=.{1,253}$)[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i
+    return hostnameRegex.test(address)
   }
 
   /**

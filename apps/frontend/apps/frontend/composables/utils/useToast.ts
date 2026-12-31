@@ -16,13 +16,14 @@ export interface ToastState {
   message: string | null
 }
 
-const state = reactive<ToastState>({
-  active: false,
-  type: null,
-  message: null,
-})
-
 export default () => {
+  // Kept per Nuxt app, not per module: on the server a module's state would be shared by every request, so a toast of
+  // one user's request could show up in another user's page.
+  const state = useState<ToastState>('toast', () => ({
+    active: false,
+    type: null,
+    message: null,
+  })).value
   const show = ({ type, message }: ToastShow) => {
     state.active = true
     state.type = type

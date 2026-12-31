@@ -16,10 +16,10 @@ describe('useSponsorsAdmin', () => {
     expect(useApiCall).toHaveBeenCalledWith(base, {})
   })
 
-  it('should list no sponsors when the request failed', async () => {
+  it('should resolve null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useSponsorsAdmin().apiList()).toEqual([])
+    expect(await useSponsorsAdmin().apiList()).toBeNull()
   })
 
   it('should create a sponsor and return the new one', async () => {

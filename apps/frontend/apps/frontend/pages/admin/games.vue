@@ -23,7 +23,7 @@
         v-model="selectedGames"
         :headers="headers"
         :search="filter.search"
-        :items="data"
+        :items="filteredGames"
         item-value="name"
         :loading="status === 'pending'"
         show-select
@@ -47,9 +47,19 @@
                 }}
               </div>
               <div class="text-medium-emphasis" data-testid="games-merge-hint">
-                {{ $i18n.t(mergeHint) }}
+                {{ mergeHint }}
               </div>
             </div>
+            <!-- the first selected game is kept, so the order of the clicks would decide which name survives -->
+            <VBtn
+              v-if="canMergeSelected"
+              variant="text"
+              :prepend-icon="mdiSwapHorizontal"
+              data-testid="games-merge-swap"
+              @click="swapSelection"
+            >
+              {{ $i18n.t('pages.gamesAdmin.swap') }}
+            </VBtn>
             <VBtn
               v-if="selectedGames.length > 0"
               variant="outlined"
@@ -94,7 +104,7 @@
 
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
-import { mdiRefresh } from '@mdi/js'
+import { mdiRefresh, mdiSwapHorizontal } from '@mdi/js'
 import type { DataTableHeader } from '~/types'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogUpdateData from '~/components/dialogs/pages/DialogUpdateData.vue'
@@ -130,7 +140,7 @@ const maxSelection = 2
 const isUpdateDataDialogOpen = ref(false)
 const isMergeDialogOpen = ref(false)
 const mergeDialogData = ref<any>(null)
-const filter = ref({ search: '' })
+const filter = ref({ search: '', onlyUnmerged: false })
 
 // Table headers
 const emptyCell = '–'
@@ -160,12 +170,26 @@ const canMergeSelected = computed(() => {
 
   return $games.canMergeGames(game1, game2)
 })
-// says why two selected games cannot be merged, instead of only disabling the button
+// A game with both ids is merged already, so the filter leaves the games a merge can still pair
+const filteredGames = computed(() =>
+  filter.value.onlyUnmerged
+    ? data.value.filter((game) => !game.gamedigId || !game.etiId)
+    : data.value,
+)
+
+// says why two selected games cannot be merged, instead of only disabling the button, and which one stays when
+// they can
 const mergeHint = computed(() => {
-  if (selectedGames.value.length === maxSelection && !canMergeSelected.value) {
-    return 'pages.gamesAdmin.cannotMerge'
+  if (canMergeSelected.value) {
+    return $i18n.t('pages.gamesAdmin.mergeDirection', {
+      keep: selectedGames.value[0],
+      remove: selectedGames.value[1],
+    })
   }
-  return 'pages.gamesAdmin.mergeHint'
+  if (selectedGames.value.length === maxSelection) {
+    return $i18n.t('pages.gamesAdmin.cannotMerge')
+  }
+  return $i18n.t('pages.gamesAdmin.mergeHint')
 })
 const isMergeEnabled = computed(() => {
   return canMergeSelected.value && $games.isAllowedToMerge.value
@@ -178,6 +202,10 @@ const onSelectionChange = (selection: string[]) => {
   } else {
     selectedGames.value = selection
   }
+}
+
+const swapSelection = () => {
+  selectedGames.value = [...selectedGames.value].reverse()
 }
 
 const clearSelection = () => {

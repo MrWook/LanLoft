@@ -81,14 +81,16 @@
         <div class="text-caption text-medium-emphasis">
           {{ $t('pages.attendees.tournaments') }}
         </div>
-        <VChip
+        <NuxtLink
           v-for="tournament in attendee.tournaments"
           :key="tournament.id"
-          size="small"
-          class="mr-1 mt-1"
+          :to="`/gaming/tournaments/${tournament.id}`"
+          class="attendee-tournament"
         >
-          {{ tournament.name }}
-        </VChip>
+          <VChip size="small" class="mr-1 mt-1" link>
+            {{ tournament.name }}
+          </VChip>
+        </NuxtLink>
       </div>
     </template>
   </LayoutWidget>

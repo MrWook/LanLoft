@@ -10,6 +10,24 @@
           />
         </template>
         <template v-if="draft" #actions>
+          <VBtn
+            :icon="mdiUndo"
+            variant="text"
+            :disabled="!canUndo"
+            :aria-label="$t('pages.seatingEditor.undo')"
+            :title="$t('pages.seatingEditor.undo')"
+            data-testid="seating-editor-undo"
+            @click="$editor.undo()"
+          />
+          <VBtn
+            :icon="mdiRedo"
+            variant="text"
+            :disabled="!canRedo"
+            :aria-label="$t('pages.seatingEditor.redo')"
+            :title="$t('pages.seatingEditor.redo')"
+            data-testid="seating-editor-redo"
+            @click="$editor.redo()"
+          />
           <VBtn :disabled="!isDirty" @click="$editor.cancel()">
             {{ $t('form.cancel') }}
           </VBtn>
@@ -55,7 +73,7 @@
         />
       </VCol>
       <VCol cols="12">
-        <!-- tools on the left, the hall in the middle, the selection on the right -->
+        <!-- tools on the left, the hall in the middle, the selection on the right; on a tablet the hall on top -->
         <div class="seating-editor">
           <SeatingEditorTools :plan="draft" @change="onChange" />
           <VCard class="seating-editor__canvas" variant="flat">
@@ -94,7 +112,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiArrowLeft } from '@mdi/js'
+import { mdiArrowLeft, mdiRedo, mdiUndo } from '@mdi/js'
 import { SEATING_PLAN_NAME_MAX_LENGTH } from '@repo/shared/src/api/general/seating/seatingTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
@@ -113,7 +131,8 @@ useHead({
 
 const $route = useRoute()
 const $editor = useSeatingEditor(Number($route.params.id))
-const { draft, selectedKeys, pendingRemovals, isDirty } = $editor
+const { draft, selectedKeys, pendingRemovals, isDirty, canUndo, canRedo } =
+  $editor
 
 // Loaded in the browser: the draft lives in the editor's state, which the server doesn't hand over
 const isLoading = ref(true)
@@ -124,15 +143,15 @@ onMounted(async () => {
 // someone sat down or left, the unsaved layout stays
 useLiveUpdates(LiveUpdateTopic.SEATING, $editor.refreshOccupants)
 
-const onChange = (plan: DraftPlan, keys?: string[]) => {
-  $editor.apply(() => plan)
+const onChange = (plan: DraftPlan, keys?: string[], mergeKey?: string) => {
+  $editor.apply(() => plan, mergeKey)
   if (keys) {
     selectedKeys.value = keys
   }
 }
 
 const onRename = (name: string) => {
-  $editor.apply((plan) => ({ ...plan, name }))
+  $editor.apply((plan) => ({ ...plan, name }), 'name')
 }
 
 // the server takes no empty name and no two chairs with one label
@@ -173,6 +192,25 @@ onBeforeRouteLeave(
     !isDirty.value ||
     window.confirm($i18n.t('pages.seatingEditor.leaveConfirm')),
 )
+// Ctrl+Z and Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac), but not in a text field, which undoes its own typing
+useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+  const target = event.target as HTMLElement | null
+  if (
+    !(event.ctrlKey || event.metaKey) ||
+    event.altKey ||
+    target?.closest('input, textarea, [contenteditable="true"]')
+  ) {
+    return
+  }
+  const key = event.key.toLowerCase()
+  if (key === 'z' && !event.shiftKey) {
+    event.preventDefault()
+    $editor.undo()
+  } else if ((key === 'z' && event.shiftKey) || key === 'y') {
+    event.preventDefault()
+    $editor.redo()
+  }
+})
 useEventListener(window, 'beforeunload', (event: BeforeUnloadEvent) => {
   if (isDirty.value) {
     event.preventDefault()
@@ -184,8 +222,42 @@ useEventListener(window, 'beforeunload', (event: BeforeUnloadEvent) => {
 .seating-editor {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr) 300px;
+  grid-template-areas: 'tools canvas properties';
   gap: 16px;
   height: max(520px, calc(100dvh - 280px));
+}
+
+.seating-editor > :nth-child(1) {
+  grid-area: tools;
+}
+
+.seating-editor > :nth-child(2) {
+  grid-area: canvas;
+}
+
+.seating-editor > :nth-child(3) {
+  grid-area: properties;
+}
+
+// Next to the sidebar a tablet has no room for three columns: the hall takes the width, the panels go below it and
+// grow with their content
+@media (max-width: 1279.98px) {
+  .seating-editor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: max(420px, 60dvh) auto;
+    grid-template-areas:
+      'canvas canvas'
+      'tools properties';
+    height: auto;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .seating-editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max(360px, 60dvh) auto auto;
+    grid-template-areas: 'canvas' 'properties' 'tools';
+  }
 }
 
 .seating-editor__canvas {

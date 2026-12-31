@@ -10,7 +10,19 @@
         />
       </VCol>
 
-      <VCol v-if="playing && playing.length > 0" cols="12">
+      <!-- the preview of the home page shows a few games, the filter belongs to the whole list -->
+      <VCol v-if="!maxEntries && playing.length > 0" cols="12" sm="6" md="4">
+        <VTextField
+          v-model="filter"
+          :label="$t('pages.gaming.playing.filter')"
+          :prepend-inner-icon="mdiMagnify"
+          clearable
+          hide-details
+          data-testid="playing-filter"
+        />
+      </VCol>
+
+      <VCol v-if="playingFiltered.length > 0" cols="12">
         <LayoutWidgetGrid>
           <LayoutWidget
             v-for="game in playingFiltered"
@@ -141,19 +153,27 @@
           </LayoutWidget>
         </LayoutWidgetGrid>
       </VCol>
-      <template v-else>
-        <VCol cols="12" class="text-center">
-          <VIcon
-            :icon="mdiGamepadVariantOutline"
-            size="64"
-            color="grey-lighten-1"
-            class="mb-4"
-          />
-          <div class="text-h6 text-grey-lighten-1">
-            {{ $t('pages.gaming.playing.noGames') }}
-          </div>
-        </VCol>
-      </template>
+      <VCol v-else cols="12">
+        <LayoutWidget :enable-header="false">
+          <template #widget-content>
+            <div class="text-center" data-testid="playing-empty">
+              <VIcon
+                :icon="mdiGamepadVariantOutline"
+                size="64"
+                color="grey-lighten-1"
+                class="mb-4"
+              />
+              <div class="text-h6 text-grey-lighten-1">
+                {{
+                  playing.length > 0
+                    ? $t('pages.gaming.playing.noMatch')
+                    : $t('pages.gaming.playing.noGames')
+                }}
+              </div>
+            </div>
+          </template>
+        </LayoutWidget>
+      </VCol>
     </VRow>
 
     <DialogConfirm
@@ -178,6 +198,7 @@ import {
   mdiAccountRemove,
   mdiGamepadVariantOutline,
   mdiLinkOff,
+  mdiMagnify,
 } from '@mdi/js'
 import type {
   GamesListPayloadSchema,
@@ -217,11 +238,21 @@ const { data, refresh } = await useAsyncData('playing-list', async () => {
 const playing = useLastLoaded(data, [] as GamesListPayloadSchema)
 useLiveUpdates(LiveUpdateTopic.PLAYING, refresh)
 
+// matches the game or one of its players, as someone looks either for a game to join or for a friend
+const filter = ref<string | null>('')
 const playingFiltered = computed(() => {
-  if (playing.value && props.maxEntries) {
-    return playing.value?.slice(0, props.maxEntries)
+  if (props.maxEntries) {
+    return playing.value.slice(0, props.maxEntries)
   }
-  return playing.value
+  const query = filter.value?.trim().toLowerCase() ?? ''
+  if (!query) {
+    return playing.value
+  }
+  return playing.value.filter(
+    (game) =>
+      game.gameName.toLowerCase().includes(query) ||
+      game.players.some(({ name }) => name.toLowerCase().includes(query)),
+  )
 })
 
 // Reactive data

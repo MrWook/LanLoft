@@ -204,10 +204,20 @@ const next = computed(
     null,
 )
 
-// the newest first, and only public ones were asked for
-const announcement = computed(
-  () => announcementList.value?.announcements[0] ?? null,
-)
+const SCREEN_ANNOUNCEMENT_MAX_AGE = 6 * 60 * 60_000
+// The newest first, and only public ones were asked for. An old one leaves the panel, so the hall does not read
+// yesterday's news all night.
+const announcement = computed(() => {
+  const newest = announcementList.value?.announcements[0] ?? null
+  if (
+    !newest ||
+    now.value.getTime() - new Date(newest.createdAt).getTime() >
+      SCREEN_ANNOUNCEMENT_MAX_AGE
+  ) {
+    return null
+  }
+  return newest
+})
 // picked with the screen's clock, so a result turns empty at the hour and an open poll turns into its result when it
 // ends, without a reload
 const shownPoll = computed(() =>
@@ -291,10 +301,29 @@ const isEmpty = (panel: ScreenPanel) => {
   }
 }
 
-const { current } = useScreenRotation(
+const { current, show } = useScreenRotation(
   computed(() => settings.value.config.screenPanels),
   computed(() => settings.value.config.screenInterval),
   isEmpty,
+)
+
+// A new announcement does not wait for its turn. What the first load brings is no news and rotates as usual, and
+// an older one that comes back on show (the newest was deleted) is no news either.
+let newestSeenAt: number | null = null
+watch(
+  () => announcementList.value?.announcements[0]?.createdAt,
+  (createdAt) => {
+    if (createdAt === undefined) {
+      return
+    }
+    const time = new Date(createdAt).getTime()
+    const isNews = newestSeenAt !== null && time > newestSeenAt
+    newestSeenAt = Math.max(newestSeenAt ?? time, time)
+    if (isNews) {
+      show('announcement')
+    }
+  },
+  { immediate: true },
 )
 </script>
 

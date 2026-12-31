@@ -3,6 +3,11 @@
     <VCol cols="12">
       <LayoutWidgetPageHeader name="profile" />
     </VCol>
+    <!-- what a visitor changes most sits on top, but a password that has to be changed comes first, as nothing
+         else can be saved meanwhile -->
+    <VCol cols="12" :order="user.mustChangePassword ? 1 : 0">
+      <ProfileCard />
+    </VCol>
     <VCol cols="12">
       <!-- remounted after a change, as emptying the fields would show them as invalid -->
       <LayoutWidgetForm
@@ -69,9 +74,6 @@
           </VCol>
         </VRow>
       </LayoutWidgetForm>
-    </VCol>
-    <VCol cols="12">
-      <ProfileCard />
     </VCol>
     <VCol cols="12">
       <NotificationCard />

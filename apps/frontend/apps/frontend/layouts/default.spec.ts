@@ -59,6 +59,17 @@ describe('default layout', () => {
     setWindowWidth(jsdomWidth)
   })
 
+  it('should offer a skip link to the content as the first stop of the keyboard', async () => {
+    renderLayout()
+
+    await userEvent.tab()
+
+    const link = screen.getByTestId('skip-link')
+    expect(link).toHaveFocus()
+    expect(link).toHaveAttribute('href', '#main-content')
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
+  })
+
   it('should show the page in the content area', () => {
     renderLayout()
 

@@ -21,14 +21,26 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // Blocked and deleted users are no attendees, so they are neither listed nor counted.
       const users = await usersRepository.findByStatus(UserStatus.ACTIVE)
+      // Listed apart and never counted, as they are no attendees until approved.
+      const registered = await usersRepository.findByStatus(
+        UserStatus.REGISTERED,
+      )
 
       return {
-        users: users.map(({ id, username, status, paidAt, checkedInAt }) => ({
+        users: users.map(
+          ({ id, username, nickname, status, paidAt, checkedInAt }) => ({
+            id,
+            username,
+            nickname,
+            status,
+            paidAt,
+            checkedInAt,
+          }),
+        ),
+        pending: registered.map(({ id, username, nickname }) => ({
           id,
           username,
-          status,
-          paidAt,
-          checkedInAt,
+          nickname,
         })),
         counts: {
           active: users.length,

@@ -50,11 +50,16 @@ const votedPoll: PollEntry = {
 interface RenderOptions {
   poll?: PollEntry
   isOpen?: boolean
+  now?: number
 }
 
-const renderCard = ({ poll = openPoll, isOpen = true }: RenderOptions = {}) => {
+const renderCard = ({
+  poll = openPoll,
+  isOpen = true,
+  now,
+}: RenderOptions = {}) => {
   return renderComponent(PollCard, {
-    props: { poll, isOpen },
+    props: { poll, isOpen, now },
     global: {
       mocks: {
         // with the arguments, e.g. the count of a plural
@@ -92,6 +97,26 @@ describe('PollCard', () => {
     )
   })
 
+  it('should count down to the end of an open poll', () => {
+    renderCard({ now: Date.parse('2019-11-22T13:35:00.000Z') })
+
+    expect(screen.getByTestId('poll-expires')).toHaveTextContent(
+      'pages.poll.closesIn {"time":"1:25"}',
+    )
+  })
+
+  it('should count down nothing on a closed poll', () => {
+    renderCard({
+      poll: votedPoll,
+      isOpen: false,
+      now: Date.parse('2019-11-22T16:00:00.000Z'),
+    })
+
+    expect(screen.getByTestId('poll-expires')).not.toHaveTextContent(
+      'pages.poll.closesIn',
+    )
+  })
+
   it('should leave out an empty description', () => {
     renderCard({ poll: { ...openPoll, description: '' } })
 
@@ -123,6 +148,19 @@ describe('PollCard', () => {
       expect(apiVote).toHaveBeenCalledOnce()
       expect(apiVote).toHaveBeenCalledWith(4, { itemIds: [1] })
       expect(view.emitted('voted')).toEqual([[openPoll]])
+    })
+
+    it('should take no second vote before the page refreshed', async () => {
+      grantPermissions('pollVote')
+      apiVote.mockResolvedValue(true)
+      renderCard()
+
+      await userEvent.click(screen.getByLabelText('CS2'))
+      await userEvent.click(voteButton())
+
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('poll-vote')).not.toBeInTheDocument()
+      expect(screen.getByTestId('poll-voted')).toBeInTheDocument()
     })
 
     it('should offer several choices of a multiple choice poll', async () => {

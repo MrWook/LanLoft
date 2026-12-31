@@ -4,6 +4,8 @@ import { SeatingElementKind, SeatingSide } from './seatingTypes'
 export const seatingOccupantTypebox = Type.Object({
   id: Type.Number(),
   username: Type.String(),
+  // the name the attendees know each other by, which the plan shows in place of the username when set
+  nickname: Type.Union([Type.String(), Type.Null()]),
   clanTag: Type.Union([Type.String(), Type.Null()]),
 })
 export type SeatingOccupant = Static<typeof seatingOccupantTypebox>

@@ -11,7 +11,7 @@
         data-testid="help-desk-form-section"
       >
         <template #widget-content>
-          <HelpDeskRequestForm ref="requestForm" @submit="onCreate" />
+          <HelpDeskRequestForm :on-send="$helpDesk.create" />
         </template>
       </LayoutWidget>
     </VCol>
@@ -90,7 +90,6 @@ import useHelpDesk from '~/composables/pages/general/useHelpDesk'
 import useUser from '~/composables/useUser'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import type { HelpDeskTicketEntry } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
-import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
@@ -104,15 +103,6 @@ const $user = useUser()
 // the lists sit behind the login, so the browser loads them and the server renders none
 onMounted($helpDesk.load)
 useLiveUpdates(LiveUpdateTopic.HELP_DESK, $helpDesk.load)
-
-const requestForm = ref<InstanceType<typeof HelpDeskRequestForm>>()
-
-const onCreate = async (body: CreateHelpDeskTicketBodySchema) => {
-  const isCreated = await $helpDesk.create(body)
-  if (isCreated) {
-    requestForm.value?.reset()
-  }
-}
 
 // The ticket the dialog is about. The dialog is built when a ticket is picked, so its form starts from that ticket.
 const faqTicket = ref<HelpDeskTicketEntry>()

@@ -2,7 +2,10 @@
   <DialogEditAdd
     v-model="isDialogOpen"
     :title="$t('pages.downloads.dialog.header')"
+    :edit-title="$t('pages.downloads.dialog.editHeader')"
+    :is-edit="isEdit"
     @save="onSave"
+    @edit="onEdit"
   >
     <template #default>
       <VRow>
@@ -49,7 +52,9 @@
             v-model="model.file"
             name="file"
             :label="$t('pages.downloads.dialog.file')"
-            :rules="[ruleRequire]"
+            :hint="isFileKept ? $t('pages.downloads.dialog.keepFile') : ''"
+            :persistent-hint="isFileKept"
+            :rules="isFileKept ? [] : [ruleRequire]"
           />
         </VCol>
         <template v-else>
@@ -90,7 +95,9 @@
             v-model="model.image"
             name="image"
             :label="$t('pages.downloads.dialog.image')"
-            :rules="[ruleRequire]"
+            :hint="isEdit ? $t('pages.downloads.dialog.keepImage') : ''"
+            :persistent-hint="isEdit"
+            :rules="isEdit ? [] : [ruleRequire]"
             accept="image/png,image/jpeg,image/bmp,image/webp"
           />
         </VCol>
@@ -99,6 +106,11 @@
             v-if="imagePreview && model.image"
             :key="model.image.name"
             :src="imagePreview"
+          />
+          <VImg
+            v-else-if="data"
+            :src="$config.public.publicUrl + data.imagePath"
+            data-testid="current-image"
           />
         </VCol>
       </VRow>
@@ -118,14 +130,18 @@ import {
   isAllowedDownloadUrl,
 } from '@repo/shared/src/api/general/downloads/downloadUrl'
 import { DOWNLOAD_NAME_MAX_LENGTH } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
+import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 
 const { ruleRequire } = useFormRules()
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
+  data?: ListDownloadsEntry
 }
 
 const props = defineProps<Props>()
+const isEdit = computed(() => Boolean(props.data))
+const $config = useRuntimeConfig()
 const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 
@@ -149,6 +165,32 @@ const resetForm = () => {
   model.value = emptyModel()
   source.value = 'file'
 }
+
+// An edit starts from the download as it is, the files stay unless a new one is chosen
+watch(
+  () => props.data,
+  (download) => {
+    if (!download) {
+      resetForm()
+      return
+    }
+    model.value = {
+      ...emptyModel(),
+      name: download.name,
+      description: download.description ?? '',
+      url: download.url ?? '',
+      size:
+        download.url !== null && download.size !== null
+          ? String(download.size)
+          : '',
+      checksum: download.url !== null ? (download.checksum ?? '') : '',
+    }
+    source.value = download.url === null ? 'file' : 'link'
+  },
+  { immediate: true },
+)
+// a file download keeps its file without a new one, a link turned into a file needs one
+const isFileKept = computed(() => props.data?.url === null)
 
 const $i18n = useI18n()
 // The example path goes into the message as a parameter, since the compiled messages turn its two leading backslashes
@@ -180,22 +222,25 @@ const ruleChecksum = (value: string) =>
   $i18n.t('pages.downloads.dialog.checksumInvalid')
 
 const $downloads = useDownloads()
-// add
-const onSave = async () => {
-  // only the fields of the chosen source are sent, so a hidden field cannot make the download both
+// only the fields of the chosen source are sent, so a hidden field cannot make the download both
+const formBody = () => {
   const { description, image } = model.value
   const name = model.value.name.trim()
-  const body =
-    source.value === 'file'
-      ? { name, description, file: model.value.file, image }
-      : {
-          name,
-          description,
-          url: model.value.url.trim(),
-          size: model.value.size.trim(),
-          checksum: model.value.checksum.trim(),
-          image,
-        }
+  return source.value === 'file'
+    ? { name, description, file: model.value.file, image }
+    : {
+        name,
+        description,
+        url: model.value.url.trim(),
+        size: model.value.size.trim(),
+        checksum: model.value.checksum.trim(),
+        image,
+      }
+}
+
+// add
+const onSave = async () => {
+  const body = formBody()
   const response = await $downloads.apiCreate(body)
   if (response) {
     $emit('save', {
@@ -203,6 +248,14 @@ const onSave = async () => {
       id: response.id,
     })
     resetForm()
+    dialogClose()
+  }
+}
+
+const onEdit = async () => {
+  const response = await $downloads.apiEdit(props.data!.id, formBody())
+  if (response) {
+    $emit('edit')
     dialogClose()
   }
 }

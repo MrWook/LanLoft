@@ -145,6 +145,8 @@ const { inTimeZone } = useTimeZone()
 
 .agenda-entry__content {
   margin: 4px 0 0;
+  // keeps the line breaks of the details
+  white-space: pre-line;
 }
 
 .agenda-entry__actions {

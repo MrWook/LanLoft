@@ -7,6 +7,7 @@ import {
   ref,
   toRefs,
   useSlots,
+  useTemplateRef,
   watch,
   type Ref,
 } from 'vue'
@@ -35,6 +36,7 @@ Object.assign(globalThis, {
   ref,
   toRefs,
   useSlots,
+  useTemplateRef,
   watch,
   // auto-imported by @vueuse/nuxt
   useDocumentVisibility,

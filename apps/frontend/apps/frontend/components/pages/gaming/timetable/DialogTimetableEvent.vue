@@ -18,11 +18,13 @@
           />
         </VCol>
         <VCol cols="12">
-          <VTextField
+          <!-- optional, since an entry like dinner needs no more than its title -->
+          <VTextarea
             v-model="model.details"
             name="details"
             :label="$t('pages.timetable.dialog.details')"
-            :rules="[ruleRequire]"
+            rows="2"
+            auto-grow
           />
         </VCol>
       </VRow>

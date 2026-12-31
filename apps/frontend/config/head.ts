@@ -2,7 +2,7 @@ import type { AppHeadMetaObject } from 'nuxt/schema'
 import pkg from '../../../package.json'
 
 export default {
-  title: pkg.name,
+  title: 'LanLoft',
   meta: [
     {
       charset: 'utf-8',
@@ -14,7 +14,8 @@ export default {
 
     {
       name: 'description',
-      content: pkg.description,
+      content:
+        'Timetable, servers, tournaments, orders and news of the LAN party',
     },
     {
       name: 'author',
@@ -25,8 +26,8 @@ export default {
       content: pkg.version,
     },
     {
-      name: 'keywords',
-      content: 'default, superSite, rofl',
+      name: 'theme-color',
+      content: '#0B0D12',
     },
     {
       name: 'robots',

@@ -40,7 +40,7 @@
         />
       </template>
       <template #widget-content>
-        {{ typedEvent.content }}
+        <div class="timetable-event__details">{{ typedEvent.content }}</div>
       </template>
       <template #widget-content-action>
         <VBtn color="secondary" @click="cancel">
@@ -130,5 +130,10 @@ const onDelete = (timeTableEvent: TimetableEvent) => {
 
 .timetable-event__content {
   white-space: normal;
+}
+
+// keeps the line breaks of the details
+.timetable-event__details {
+  white-space: pre-line;
 }
 </style>

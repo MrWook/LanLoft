@@ -24,6 +24,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         request.query.scope,
         request.query.status,
         request.query.page,
+        request.query.search,
       ),
   )
 }

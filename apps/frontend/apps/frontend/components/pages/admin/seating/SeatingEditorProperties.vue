@@ -163,8 +163,8 @@ type Axis = 'widthCm' | 'depthCm'
 
 const props = defineProps<Props>()
 const $emit = defineEmits<{
-  // the changed plan, and what to select in it
-  change: [plan: DraftPlan, selectedKeys?: string[]]
+  // the changed plan, what to select in it, and the key that makes changes in a row one step of the undo
+  change: [plan: DraftPlan, selectedKeys?: string[], mergeKey?: string]
 }>()
 const $i18n = useI18n()
 
@@ -267,7 +267,13 @@ const labelErrorOf = (seat: DraftSeat) => {
 }
 
 const onLabel = (label: string) => {
-  $emit('change', setElementLabel(props.plan, element.value!.key, label))
+  const { key } = element.value!
+  $emit(
+    'change',
+    setElementLabel(props.plan, key, label),
+    undefined,
+    `label:${key}`,
+  )
 }
 
 const onSize = () => {
@@ -281,7 +287,12 @@ const onSize = () => {
   ) {
     return
   }
-  $emit('change', resizeElement(props.plan, current.key, { widthCm, depthCm }))
+  $emit(
+    'change',
+    resizeElement(props.plan, current.key, { widthCm, depthCm }),
+    undefined,
+    `size:${current.key}`,
+  )
 }
 
 const onRotate = () => {
@@ -297,7 +308,12 @@ const onCount = (side: SeatingSide, value: string) => {
 }
 
 const onRename = (seatKey: string, label: string) => {
-  $emit('change', renameSeat(props.plan, seatKey, label))
+  $emit(
+    'change',
+    renameSeat(props.plan, seatKey, label),
+    undefined,
+    `seat:${seatKey}`,
+  )
 }
 
 const onDuplicate = () => {

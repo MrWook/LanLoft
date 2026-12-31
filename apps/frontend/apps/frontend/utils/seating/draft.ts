@@ -18,6 +18,10 @@ export interface DraftSeat {
   occupant: SeatingOccupant | null
 }
 
+// the name the attendees know each other by, the username for whoever set no nickname
+export const occupantName = (occupant: SeatingOccupant) =>
+  occupant.nickname ?? occupant.username
+
 export interface DraftElement {
   id?: number
   key: string

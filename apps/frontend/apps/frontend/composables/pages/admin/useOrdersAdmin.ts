@@ -31,8 +31,9 @@ export default function useOrdersAdmin() {
     scope: OrderScope,
     page: number,
     status?: OrderStatus,
+    search?: string,
   ) => {
-    const query: AdminOrdersQuery = { scope, status, page }
+    const query: AdminOrdersQuery = { scope, status, page, search }
     return await useApiCall<AdminOrderListPayload>(apiBasePath, { query })
   }
 

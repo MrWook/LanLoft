@@ -51,6 +51,17 @@
         </template>
       </LayoutWidget>
     </VCol>
+
+    <!-- holds the place of the cards, so the page does not jump once the list arrived -->
+    <VCol v-else cols="12" data-testid="attendees-loading">
+      <LayoutWidgetGrid>
+        <VSkeletonLoader
+          v-for="index in 6"
+          :key="index"
+          type="list-item-avatar-two-line"
+        />
+      </LayoutWidgetGrid>
+    </VCol>
   </VRow>
 </template>
 

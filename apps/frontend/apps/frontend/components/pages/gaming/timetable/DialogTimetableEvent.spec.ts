@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
-import { screen } from '@testing-library/vue'
+import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -145,15 +145,27 @@ describe('DialogTimetableEvent', () => {
     expect(getDetails()).toHaveValue('')
   })
 
-  it.each([
-    ['title', getTitle],
-    ['details', getDetails],
-  ])('should not create an event without %s', async (_name, getField) => {
+  it('should create an event without details', async () => {
     const $timetable = mockTimetable()
     renderDialog()
     await fillForm()
 
-    await userEvent.clear(getField())
+    await userEvent.clear(getDetails())
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    await waitFor(() => {
+      expect($timetable.apiCreate).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ title: 'LAN opening', details: '' }),
+      )
+    })
+  })
+
+  it('should not create an event without title', async () => {
+    const $timetable = mockTimetable()
+    renderDialog()
+    await fillForm()
+
+    await userEvent.clear(getTitle())
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
     expect($timetable.apiCreate).not.toHaveBeenCalled()

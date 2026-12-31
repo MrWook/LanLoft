@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
@@ -135,7 +136,7 @@ describe('TimetableNowNext', () => {
     expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
   })
 
-  it.each([[[entries[2]]], [[]], [null]])(
+  it.each([[[entries[2]]], [[]]])(
     'should say that nothing is running or next for the list %j',
     async (list) => {
       mockTimetable(list)
@@ -147,6 +148,48 @@ describe('TimetableNowNext', () => {
       )
     },
   )
+
+  it('should say so instead when the list could not be loaded', async () => {
+    mockTimetable(null)
+
+    await renderNowNext()
+
+    expect(screen.getByTestId('load-failed')).toHaveTextContent(
+      'fetch.loadFailed',
+    )
+    expect(
+      screen.queryByTestId('timetable-nothing-next'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should load the list again on a retry', async () => {
+    const $timetable = mockTimetable(null)
+    await renderNowNext()
+    $timetable.apiList.mockResolvedValue(entries)
+
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+    expect(shownTitles()).toEqual([
+      'CS2 Tournament',
+      'Quake Duel',
+      'Award ceremony',
+    ])
+  })
+
+  it('should keep the events when reloading them fails', async () => {
+    const $timetable = mockTimetable()
+    await renderNowNext()
+    $timetable.apiList.mockResolvedValue(null)
+
+    publishLiveUpdate(LiveUpdateTopic.TIMETABLE)
+    await flushPromises()
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+    expect(shownTitles()).toHaveLength(3)
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
 
   it('should head the section with a link to the timetable', async () => {
     mockTimetable()

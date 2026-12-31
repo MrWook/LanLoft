@@ -311,9 +311,10 @@ test('the admin adds a sold out item with an image, which the shop shows, and de
   // the image loads once it is scrolled into view
   await offer.scrollIntoViewIfNeeded()
   const image = offer.getByTestId('order-offer-image').locator('img')
+  // an image is stored under its name with a random suffix
   await expect(image).toHaveAttribute(
     'src',
-    new RegExp(`/${imageName.replaceAll('.', '\\.')}$`),
+    new RegExp(`/${imageName.replace(/\.png$/, '')}-[0-9a-f]+\\.png$`),
   )
   const imageUrl = (await image.getAttribute('src'))!
   expect((await request.get(imageUrl)).status()).toBe(200)

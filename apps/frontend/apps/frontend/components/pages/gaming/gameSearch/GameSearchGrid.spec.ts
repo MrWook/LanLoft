@@ -4,13 +4,20 @@ import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
+import type { ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useUser from '~/composables/useUser'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import renderComponent from '~~/tests/utils/renderComponent'
 import GameSearchGrid from './GameSearchGrid.vue'
 
-const { apiAction } = vi.hoisted(() => ({
+const { apiAction, apiServers } = vi.hoisted(() => ({
   apiAction: vi.fn(),
+  apiServers: vi.fn(),
+}))
+vi.mock('~/composables/pages/gaming/useGameServers', () => ({
+  default: () => ({ apiList: apiServers }),
 }))
 // The requests are mocked, the permissions follow the logged in user like in the app
 vi.mock('~/composables/pages/gaming/useGameSearch', async (importOriginal) => {
@@ -61,6 +68,7 @@ const confirmDialog = async () => within(await screen.findByRole('dialog'))
 describe('GameSearchGrid', () => {
   beforeEach(() => {
     apiAction.mockReset().mockResolvedValue({})
+    apiServers.mockReset().mockResolvedValue([])
   })
 
   it('should show a card per search in the order it was given', () => {
@@ -167,6 +175,24 @@ describe('GameSearchGrid', () => {
       await waitFor(() => {
         expect(view.emitted('changed')).toHaveLength(1)
       })
+    })
+
+    it('should show the pressed button as loading and hold back the other buttons', async () => {
+      logIn(creator.id, 'gameSearchUpdateStatus')
+      const finish = holdRequest()
+      renderGrid([open, { ...open, id: 7, gameName: 'Quake Live' }])
+      const [pressed, other] = screen.getAllByTestId('game-search-start')
+
+      await userEvent.click(pressed)
+
+      expect(pressed).toHaveClass('v-btn--loading')
+      expect(other).toBeDisabled()
+      expect(other).not.toHaveClass('v-btn--loading')
+      finish({})
+      await waitFor(() => {
+        expect(other).toBeEnabled()
+      })
+      expect(pressed).not.toHaveClass('v-btn--loading')
     })
 
     it('should send an action again once the request is over, also a failed one', async () => {
@@ -296,6 +322,80 @@ describe('GameSearchGrid', () => {
       )
 
       expect(apiAction).toHaveBeenCalledExactlyOnceWith(6, 'remove')
+    })
+  })
+
+  describe('servers', () => {
+    const server = (
+      id: number,
+      gameName: string,
+      online: boolean | null,
+    ): ListGameServerEntry => ({
+      id,
+      gamedigId: 'counterstrike2',
+      ip: '10.0.0.5',
+      port: String(27014 + id),
+      customServer: online === null,
+      gameName,
+      info: {
+        online,
+        map: null,
+        maxPlayers: null,
+        serverName: null,
+        socketAddress: '',
+        players: [],
+        bots: [],
+      },
+    })
+
+    it('should show the online servers of its game on each card', async () => {
+      apiServers.mockResolvedValue([
+        server(1, 'Counter-Strike 2', true),
+        server(2, 'Counter-Strike 2', false),
+        server(3, 'Counter-Strike 2', null),
+        server(4, 'Rocket League', true),
+      ])
+
+      renderGrid([open, running])
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('game-search-server')).toHaveLength(2)
+      })
+      const [csCard, rlCard] = screen.getAllByTestId('game-search-card')
+      expect(
+        within(csCard).getByTestId('game-search-server'),
+      ).toHaveTextContent('10.0.0.5:27015')
+      expect(
+        within(rlCard).getByTestId('game-search-server'),
+      ).toHaveTextContent('10.0.0.5:27018')
+    })
+
+    it('should reload the servers on their live update', async () => {
+      renderGrid()
+      await waitFor(() => {
+        expect(apiServers).toHaveBeenCalledOnce()
+      })
+      apiServers.mockResolvedValue([server(1, 'Counter-Strike 2', true)])
+
+      publishLiveUpdate(LiveUpdateTopic.GAME_SERVERS)
+
+      expect(
+        await screen.findByTestId('game-search-server'),
+      ).toBeInTheDocument()
+    })
+
+    it('should keep the shown servers when a reload fails', async () => {
+      apiServers.mockResolvedValue([server(1, 'Counter-Strike 2', true)])
+      renderGrid()
+      await screen.findByTestId('game-search-server')
+      apiServers.mockResolvedValue(null)
+
+      publishLiveUpdate(LiveUpdateTopic.GAME_SERVERS)
+      await waitFor(() => {
+        expect(apiServers).toHaveBeenCalledTimes(2)
+      })
+
+      expect(screen.getByTestId('game-search-server')).toBeInTheDocument()
     })
   })
 })

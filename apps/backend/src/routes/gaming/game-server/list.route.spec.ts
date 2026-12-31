@@ -120,7 +120,7 @@ describe('GET /gaming/game-server/list', () => {
       const payload = await listServers([server(1, '27015', null)])
 
       expect(payload[0].info).toEqual({
-        online: false,
+        online: null,
         serverName: null,
         map: null,
         maxPlayers: null,
@@ -130,7 +130,16 @@ describe('GET /gaming/game-server/list', () => {
       })
     })
 
-    it('should list reachable servers first, the fullest one on top', async () => {
+    it('should leave the state of a custom server unknown', async () => {
+      const custom = server(1, '27015', null)
+      custom.gameServers.customServer = true
+
+      const payload = await listServers([custom])
+
+      expect(payload[0].info.online).toBeNull()
+    })
+
+    it('should list reachable servers first, the fullest one on top, then the unknown ones', async () => {
       const payload = await listServers([
         server(1, '27015', null),
         server(2, '27016', { name: 'Small', playerCount: 1 }),
@@ -138,9 +147,10 @@ describe('GET /gaming/game-server/list', () => {
         server(4, '27018', { name: 'Full', playerCount: 5 }),
         server(5, '27019', { name: '', playerCount: 3 }),
         server(6, '27020', { name: '', playerCount: 0, online: false }),
+        server(7, '27021', null),
       ])
 
-      expect(payload.map((entry) => entry.id)).toEqual([4, 5, 2, 1, 3, 6])
+      expect(payload.map((entry) => entry.id)).toEqual([4, 5, 2, 1, 3, 7, 6])
     })
 
     it('should only add the port to the socket address when one is set', async () => {

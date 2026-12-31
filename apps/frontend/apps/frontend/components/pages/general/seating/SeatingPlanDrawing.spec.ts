@@ -53,7 +53,7 @@ const plan: DraftPlan = {
           side: SeatingSide.LEFT,
           position: 0,
           label: '1',
-          occupant: { id: 4, username: 'anna', clanTag: null },
+          occupant: { id: 4, username: 'anna', nickname: null, clanTag: null },
         },
         {
           id: 11,
@@ -91,6 +91,27 @@ describe('SeatingPlanDrawing', () => {
       'aria-label',
       'pages.seating.seatFree',
     )
+  })
+
+  it('should name the occupant by the nickname', () => {
+    const table = plan.elements[2]
+    const seat = table.seats[0]
+    renderDrawing({
+      plan: {
+        ...plan,
+        elements: [
+          {
+            ...table,
+            seats: [
+              { ...seat, occupant: { ...seat.occupant!, nickname: 'Ace' } },
+            ],
+          },
+        ],
+      },
+    })
+
+    expect(screen.getByText('Ace')).toBeInTheDocument()
+    expect(screen.queryByText('anna')).not.toBeInTheDocument()
   })
 
   it('should hide the names when asked to', () => {

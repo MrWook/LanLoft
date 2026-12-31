@@ -40,10 +40,10 @@ describe('useUsers', () => {
     expect(useApiCall).toHaveBeenCalledWith('/admin/users', {})
   })
 
-  it('should list no users when the request failed', async () => {
+  it('should resolve null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useUsers().apiList()).toEqual([])
+    expect(await useUsers().apiList()).toBeNull()
   })
 
   it.each([
@@ -148,6 +148,37 @@ describe('useUsers', () => {
     expect(await useUsers().approve([])).toEqual([])
 
     expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should reject each sign-up on its own and tell how many in one toast', async () => {
+    vi.mocked(useApiCall)
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({})
+
+    expect(await useUsers().reject([3, 4, 5])).toBe(2)
+
+    expect(vi.mocked(useApiCall).mock.calls).toEqual(
+      [3, 4, 5].map((id) => [
+        `/admin/users/${id}`,
+        { method: 'delete' },
+        'pages.users.rejectMessage',
+      ]),
+    )
+    expect(useToast().type.value).toBe(ToastType.SUCCESS)
+    expect(useNuxtApp().$i18n.t).toHaveBeenCalledWith(
+      'pages.users.rejectMessage.rejected',
+      { count: 2 },
+      2,
+    )
+  })
+
+  it('should show no success when no sign-up was rejected', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useUsers().reject([3])).toBe(0)
+
+    expect(useToast().active.value).toBe(false)
   })
 
   it('should filter by status, unfiltered at first', () => {

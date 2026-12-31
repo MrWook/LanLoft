@@ -198,7 +198,24 @@
               color="grey-lighten-1"
               class="mb-4"
             />
-            <div class="text-h6 text-grey-lighten-1">
+            <template v-if="isFilteredEmpty">
+              <div
+                class="text-h6 text-grey-lighten-1"
+                data-testid="board-no-match"
+              >
+                {{ $t('pages.board.noMatch') }}
+              </div>
+              <VBtn
+                variant="text"
+                color="primary"
+                class="mt-2"
+                data-testid="board-show-all"
+                @click="$board.kindFilter.value = null"
+              >
+                {{ $t('pages.board.showAll') }}
+              </VBtn>
+            </template>
+            <div v-else class="text-h6 text-grey-lighten-1">
               {{ $t('pages.board.noPosts') }}
             </div>
           </div>
@@ -284,6 +301,11 @@ const openLend = (post: BoardPostEntry) => {
   lendData.value = post
   isLendDialogOpen.value = true
 }
+
+// The board has posts, only none of the chosen kind, so the way out is the filter, not a first post
+const isFilteredEmpty = computed(
+  () => $board.kindFilter.value !== null && $board.allPosts.value.length > 0,
+)
 
 const hasLoans = computed(
   () =>

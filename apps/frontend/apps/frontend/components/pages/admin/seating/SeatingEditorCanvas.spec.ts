@@ -94,7 +94,7 @@ describe('SeatingEditorCanvas', () => {
     })
 
     expect(view.emitted('change')).toEqual([
-      [moveElements(plan, ['e1'], 47, 12)],
+      [moveElements(plan, ['e1'], 47, 12), undefined, 'drag:1'],
     ])
     expect(plan.elements[0].x).toBe(100)
   })
@@ -114,7 +114,7 @@ describe('SeatingEditorCanvas', () => {
     })
 
     expect(view.emitted('change')).toEqual([
-      [moveElements(plan, ['e1', 'e2'], 0, 100)],
+      [moveElements(plan, ['e1', 'e2'], 0, 100), undefined, 'drag:1'],
     ])
   })
 

@@ -66,7 +66,12 @@ describe('GET /admin/orders', () => {
         total: 1,
         lockable: 0,
       })
-      expect(findPageMock).toHaveBeenCalledExactlyOnceWith(scope, undefined, 1)
+      expect(findPageMock).toHaveBeenCalledExactlyOnceWith(
+        scope,
+        undefined,
+        1,
+        undefined,
+      )
     },
   )
 
@@ -84,6 +89,23 @@ describe('GET /admin/orders', () => {
       OrderScope.OPEN,
       OrderStatus.READY,
       2,
+      undefined,
+    )
+  })
+
+  it('should pass the search on', async () => {
+    const findPageMock = vi
+      .spyOn(OrdersRepository.prototype, 'findPage')
+      .mockResolvedValue({ orders: [], total: 0, lockable: 0 })
+
+    const response = await list(`?scope=${OrderScope.OPEN}&search=%2312`)
+
+    expect(response.statusCode).toBe(200)
+    expect(findPageMock).toHaveBeenCalledExactlyOnceWith(
+      OrderScope.OPEN,
+      undefined,
+      1,
+      '#12',
     )
   })
 
@@ -92,6 +114,10 @@ describe('GET /admin/orders', () => {
     ['the scope all', '?scope=all'],
     ['page 0', `?scope=${OrderScope.OPEN}&page=0`],
     ['an unknown status', `?scope=${OrderScope.OPEN}&status=lost`],
+    [
+      'a search too long',
+      `?scope=${OrderScope.OPEN}&search=${'a'.repeat(101)}`,
+    ],
   ])('should reject %s', async (_name, query) => {
     const findPageMock = vi.spyOn(OrdersRepository.prototype, 'findPage')
 

@@ -23,7 +23,10 @@ const seat = (id: number, side: SeatingSide, position: number) => ({
   side,
   position,
   label: String(id),
-  occupant: id === 2 ? { id: 7, username: 'anna', clanTag: null } : null,
+  occupant:
+    id === 2
+      ? { id: 7, username: 'anna', nickname: null, clanTag: null }
+      : null,
 })
 
 const plan = toDraft({
@@ -93,6 +96,8 @@ describe('SeatingEditorProperties', () => {
 
     expect(lastChange(view)).toEqual([
       resizeElement(plan, 'e1', { widthCm: 200, depthCm: 80 }),
+      undefined,
+      'size:e1',
     ])
   })
 
@@ -136,7 +141,11 @@ describe('SeatingEditorProperties', () => {
 
     await userEvent.type(labels.getByDisplayValue('3'), 'A')
 
-    expect(lastChange(view)).toEqual([renameSeat(plan, 's3', '3A')])
+    expect(lastChange(view)).toEqual([
+      renameSeat(plan, 's3', '3A'),
+      undefined,
+      'seat:s3',
+    ])
   })
 
   it('should mark both chairs that have the same label', async () => {

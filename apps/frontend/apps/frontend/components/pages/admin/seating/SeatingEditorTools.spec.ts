@@ -58,7 +58,11 @@ describe('SeatingEditorTools', () => {
     await userEvent.clear(field('hallDepth'))
     await userEvent.type(field('hallDepth'), '25.5')
 
-    expect(lastChange(view)).toEqual([{ ...plan, depthCm: 2550 }])
+    expect(lastChange(view)).toEqual([
+      { ...plan, depthCm: 2550 },
+      undefined,
+      'hall',
+    ])
   })
 
   it('should refuse a hall that an element does not fit in', async () => {

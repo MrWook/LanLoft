@@ -80,6 +80,25 @@ describe('useDownloads', () => {
     },
   )
 
+  it('should edit a download and leave out the files it keeps', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ id: 3, name: 'Patch' })
+
+    expect(
+      await useDownloads().apiEdit(3, {
+        name: 'Patch',
+        description: '',
+        file: null,
+        image: null,
+      }),
+    ).toEqual({ id: 3, name: 'Patch' })
+
+    const [url, options] = vi.mocked(useApiCall).mock.calls[0]
+    expect(url).toBe('/general/downloads/3')
+    expect(options.method).toBe('put')
+    const formData = options.body as FormData
+    expect([...formData.keys()]).toEqual(['name'])
+  })
+
   it('should delete a download', async () => {
     vi.mocked(useApiCall).mockResolvedValue(true)
 
@@ -91,6 +110,7 @@ describe('useDownloads', () => {
 
   it.each([
     ['isAllowedToAdd', 'downloadsCreate'],
+    ['isAllowedToEdit', 'downloadsEdit'],
     ['isAllowedToDelete', 'downloadsDelete'],
   ] as const)('should grant %s with %s', (permission, routeName) => {
     const downloads = useDownloads()

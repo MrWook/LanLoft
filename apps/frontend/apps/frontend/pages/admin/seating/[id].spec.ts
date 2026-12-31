@@ -51,7 +51,7 @@ const plan: SeatingPlanEntry = {
           side: SeatingSide.BOTTOM,
           position: 0,
           label: '4',
-          occupant: { id: 7, username: 'anna', clanTag: null },
+          occupant: { id: 7, username: 'anna', nickname: null, clanTag: null },
         },
       ],
     },
@@ -64,6 +64,8 @@ const mockEditor = (saved: SeatingPlanEntry | null = plan) => {
   const selectedKeys = ref<string[]>([])
   // whether the draft has changes, set by the specs
   const dirty = ref(true)
+  // whether a redo is possible, set by the specs
+  const redoable = ref(false)
   const $editor = {
     saved: ref(saved),
     draft,
@@ -86,9 +88,13 @@ const mockEditor = (saved: SeatingPlanEntry | null = plan) => {
     save: vi.fn().mockResolvedValue('saved'),
     confirmAndSave: vi.fn().mockResolvedValue('saved'),
     cancel: vi.fn(),
+    undo: vi.fn(),
+    redo: vi.fn(),
+    canUndo: computed(() => true),
+    canRedo: computed(() => redoable.value),
   }
   vi.mocked(useSeatingEditor).mockReturnValue($editor)
-  return { ...$editor, dirty }
+  return { ...$editor, dirty, redoable }
 }
 
 const renderPage = async () => {
@@ -233,6 +239,36 @@ describe('seating plan editor page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'form.cancel' }))
 
     expect($editor.cancel).toHaveBeenCalledOnce()
+  })
+
+  it('should undo and redo from the buttons, which follow the history', async () => {
+    const $editor = mockEditor()
+    await renderPage()
+    const redo = screen.getByTestId('seating-editor-redo')
+    expect(redo).toBeDisabled()
+
+    await userEvent.click(screen.getByTestId('seating-editor-undo'))
+    expect($editor.undo).toHaveBeenCalledOnce()
+
+    $editor.redoable.value = true
+    await nextTick()
+    await userEvent.click(redo)
+    expect($editor.redo).toHaveBeenCalledOnce()
+  })
+
+  it('should undo and redo with the keyboard, but not in a text field', async () => {
+    const $editor = mockEditor()
+    await renderPage()
+
+    await userEvent.keyboard('{Control>}z{/Control}')
+    expect($editor.undo).toHaveBeenCalledOnce()
+    await userEvent.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}')
+    await userEvent.keyboard('{Control>}y{/Control}')
+    expect($editor.redo).toHaveBeenCalledTimes(2)
+
+    await userEvent.click(screen.getByDisplayValue('Halle'))
+    await userEvent.keyboard('{Control>}z{/Control}')
+    expect($editor.undo).toHaveBeenCalledOnce()
   })
 
   it('should ask before leaving with unsaved changes', async () => {

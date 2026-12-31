@@ -117,6 +117,7 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useSeatingPlans from '~/composables/pages/admin/useSeatingPlans'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $i18n = useI18n()
@@ -125,17 +126,14 @@ useHead({
 })
 
 const $seatingPlans = useSeatingPlans()
-const { data, refresh } = await useAsyncData(
+const { data: loaded, refresh } = await useAsyncData(
   'seating-plans-admin-list',
   async () => {
     return await $seatingPlans.apiList()
   },
-  {
-    default() {
-      return []
-    },
-  },
 )
+// a failed reload keeps the list shown
+const data = useLastLoaded(loaded, [])
 useLiveUpdates(LiveUpdateTopic.SEATING, refresh)
 
 const headers: DataTableHeader[] = [

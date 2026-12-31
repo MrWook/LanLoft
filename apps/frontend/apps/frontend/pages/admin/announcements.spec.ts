@@ -20,33 +20,57 @@ vi.mock('~/composables/pages/general/useAnnouncements', () => ({
   default: vi.fn(),
 }))
 
-// Shows whether it is mounted and open, and lets a test emit its save
+// Shows whether it is mounted and open, the template it got, and lets a test emit its save
 const DialogAnnouncement = defineComponent({
-  props: { modelValue: { type: Boolean, default: false } },
-  emits: ['save'],
+  props: {
+    modelValue: { type: Boolean, default: false },
+    template: { type: String, default: null },
+    data: { type: Object, default: null },
+  },
+  emits: ['save', 'edit'],
   setup: (props, { emit }) => {
     const save = () => {
       emit('save')
+    }
+    const saveEdit = () => {
+      emit('edit')
     }
     return () =>
       h('div', [
         'announcement dialog mounted',
         props.modelValue
           ? h('div', { 'data-testid': 'dialog-announcement' }, [
+              h(
+                'span',
+                { 'data-testid': 'dialog-template' },
+                props.template ?? 'no template',
+              ),
+              h(
+                'span',
+                { 'data-testid': 'dialog-edit-id' },
+                props.data ? String(props.data.id) : 'no entry',
+              ),
               h('button', { onClick: save }, 'dialog save'),
+              h('button', { onClick: saveEdit }, 'dialog edit'),
             ])
           : null,
       ])
   },
 })
 
-// Shows the pending ones it got and lets a test emit that one was deleted
+// Shows the pending ones it got and lets a test emit that one was deleted, sent or is to be edited
 const ScheduledAnnouncements = defineComponent({
   props: { items: { type: Array, default: () => [] } },
-  emits: ['deleted'],
+  emits: ['deleted', 'sent', 'edit'],
   setup: (props, { emit }) => {
     const deleted = () => {
       emit('deleted')
+    }
+    const sent = () => {
+      emit('sent')
+    }
+    const editFirst = () => {
+      emit('edit', props.items[0])
     }
     return () =>
       h('div', { 'data-testid': 'scheduled' }, [
@@ -56,6 +80,8 @@ const ScheduledAnnouncements = defineComponent({
           String(props.items.length),
         ),
         h('button', { onClick: deleted }, 'scheduled deleted'),
+        h('button', { onClick: sent }, 'scheduled sent'),
+        h('button', { onClick: editFirst }, 'scheduled edit'),
       ])
   },
 })
@@ -109,6 +135,8 @@ const mockAnnouncements = (permissions: Permissions = {}) => {
     apiAdminList: vi.fn().mockResolvedValue(announcements),
     apiScheduledList: vi.fn().mockResolvedValue(scheduled),
     apiScheduledDelete: vi.fn(),
+    apiScheduledEdit: vi.fn(),
+    apiScheduledSend: vi.fn(),
     apiTargets: vi.fn(),
     apiCreate: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),
@@ -116,6 +144,7 @@ const mockAnnouncements = (permissions: Permissions = {}) => {
     isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
     isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
     isAllowedToDeleteScheduled: computed(() => false),
+    isAllowedToEditScheduled: computed(() => false),
   }
   vi.mocked(useAnnouncements).mockReturnValue($announcements)
   return $announcements
@@ -221,6 +250,47 @@ describe('announcements admin page', () => {
     expect($announcements.apiScheduledList).toHaveBeenCalledTimes(2)
   })
 
+  it('should reload the pending ones after one was sent early', async () => {
+    const $announcements = mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'scheduled sent' }),
+    )
+
+    expect($announcements.apiScheduledList).toHaveBeenCalledTimes(2)
+    expect($announcements.apiAdminList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should open the dialog with a pending one to edit and reload after the edit', async () => {
+    const $announcements = mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'scheduled edit' }),
+    )
+    expect(screen.getByTestId('dialog-edit-id')).toHaveTextContent('4')
+    expect(screen.getByTestId('dialog-template')).toHaveTextContent(
+      'no template',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'dialog edit' }))
+
+    expect($announcements.apiScheduledList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should open the dialog to add without the entry edited before', async () => {
+    mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'scheduled edit' }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'dialog edit' }))
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    expect(screen.getByTestId('dialog-edit-id')).toHaveTextContent('no entry')
+  })
+
   it('should reload the pending ones after saving and on a live update', async () => {
     const $announcements = mockAnnouncements({ isAllowedToAdd: true })
     await renderPage()
@@ -246,6 +316,9 @@ describe('announcements admin page', () => {
     expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
     expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
     expect(
+      screen.queryByTestId('announcement-use-template'),
+    ).not.toBeInTheDocument()
+    expect(
       screen.queryByText('announcement dialog mounted'),
     ).not.toBeInTheDocument()
   })
@@ -258,6 +331,35 @@ describe('announcements admin page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'dialog save' }))
 
     expect($announcements.apiAdminList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should open the dialog with the message of a sent announcement as the template', async () => {
+    mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getRow('Pizza ist da')).getByRole('button', {
+        name: 'pages.announcementsAdmin.useAsTemplate',
+      }),
+    )
+    expect(screen.getByTestId('dialog-template')).toHaveTextContent(
+      'Pizza ist da',
+    )
+  })
+
+  it('should open the dialog without a template from the add button', async () => {
+    mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+    await userEvent.click(
+      within(getRow('Pizza ist da')).getByTestId('announcement-use-template'),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'dialog save' }))
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    expect(screen.getByTestId('dialog-template')).toHaveTextContent(
+      'no template',
+    )
   })
 
   it('should delete an announcement after the confirmation and reload', async () => {

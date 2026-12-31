@@ -8,9 +8,34 @@
       />
     </VCol>
 
-    <template v-if="$duty.shiftsByDay.value.length">
+    <VCol v-if="$duty.shiftsByDay.value.length" cols="12" class="duty-filters">
+      <VSwitch
+        v-if="user.userId !== null"
+        v-model="isOnlyMine"
+        :label="$t('pages.duty.onlyMine')"
+        color="primary"
+        density="compact"
+        hide-details
+        data-testid="duty-only-mine"
+      />
+      <VBtn
+        v-if="pastDayCount"
+        variant="text"
+        size="small"
+        data-testid="duty-toggle-past"
+        @click="isPastShown = !isPastShown"
+      >
+        {{
+          isPastShown
+            ? $t('pages.duty.hidePast')
+            : $t('pages.duty.showPast', { count: pastDayCount }, pastDayCount)
+        }}
+      </VBtn>
+    </VCol>
+
+    <template v-if="shownDays.length">
       <VCol
-        v-for="{ day, shifts } in $duty.shiftsByDay.value"
+        v-for="{ day, shifts } in shownDays"
         :key="day"
         cols="12"
         data-testid="duty-day"
@@ -25,7 +50,10 @@
                 v-for="shift in shifts"
                 :key="shift.id"
                 class="duty-shift"
-                :class="{ 'duty-shift--running': isRunning(shift) }"
+                :class="{
+                  'duty-shift--running': isRunning(shift),
+                  'duty-shift--own': isOwn(shift),
+                }"
                 data-testid="duty-shift"
               >
                 <div class="duty-shift__time text-body-2">
@@ -35,6 +63,15 @@
                   <div class="text-subtitle-1">{{ shift.title }}</div>
                   <div class="text-body-2">
                     {{ shift.user?.displayName ?? $t('pages.duty.open') }}
+                    <VChip
+                      v-if="isOwn(shift)"
+                      color="secondary"
+                      size="x-small"
+                      class="ml-1"
+                      data-testid="duty-own-chip"
+                    >
+                      {{ $t('pages.duty.yours') }}
+                    </VChip>
                   </div>
                   <div
                     v-if="shift.note"
@@ -106,6 +143,19 @@
         </LayoutWidget>
       </VCol>
     </template>
+
+    <VCol v-else-if="$duty.shiftsByDay.value.length" cols="12">
+      <LayoutWidget :enable-header="false">
+        <template #widget-content>
+          <div
+            class="text-center text-h6 text-grey-lighten-1"
+            data-testid="duty-none-shown"
+          >
+            {{ $t('pages.duty.noneShown') }}
+          </div>
+        </template>
+      </LayoutWidget>
+    </VCol>
 
     <VCol v-else-if="$duty.isLoaded.value" cols="12">
       <LayoutWidget :enable-header="false">
@@ -206,6 +256,28 @@ const canTake = (shift: DutyShiftEntry) =>
   !isOwn(shift) &&
   (shift.user === null || shift.offered)
 
+// A day whose every shift has ended is history, which the plan folds away so today comes first.
+const isOverDay = (shifts: DutyShiftEntry[]) =>
+  shifts.every(({ end }) => new Date(end) <= now.value)
+const isOnlyMine = ref(false)
+const isPastShown = ref(false)
+const ownDays = computed(() =>
+  $duty.shiftsByDay.value
+    .map(({ day, shifts }) => ({
+      day,
+      shifts: isOnlyMine.value ? shifts.filter(isOwn) : shifts,
+    }))
+    .filter(({ shifts }) => shifts.length > 0),
+)
+const pastDayCount = computed(
+  () => ownDays.value.filter(({ shifts }) => isOverDay(shifts)).length,
+)
+const shownDays = computed(() =>
+  isPastShown.value
+    ? ownDays.value
+    : ownDays.value.filter(({ shifts }) => !isOverDay(shifts)),
+)
+
 const formatTime = (iso: string) =>
   format(new Date(iso), 'HH:mm', { in: inTimeZone.value })
 </script>
@@ -225,6 +297,18 @@ const formatTime = (iso: string) =>
   padding: 8px;
   border-radius: 4px;
   border-left: 4px solid transparent;
+}
+
+.duty-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.duty-shift--own {
+  border-left-color: rgb(var(--v-theme-secondary));
 }
 
 .duty-shift--running {

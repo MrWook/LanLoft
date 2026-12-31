@@ -10,6 +10,8 @@ import {
   gte,
   inArray,
   isNotNull,
+  like,
+  or,
   sql,
 } from 'drizzle-orm'
 import ordersTable from '../schema/orders/orders'
@@ -22,6 +24,7 @@ import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import usersTable from '../schema/users'
 import BalanceRepository, { centsOf } from './Balance'
 import isMissingReference from '../isMissingReference'
+import toLikePattern from '../../services/search/likePattern'
 import OrderError from '../../services/orders/OrderError'
 import {
   type CatalogBundleRow,
@@ -68,6 +71,25 @@ const lockableOrder = () =>
     eq(ordersTable.status, OrderStatus.ORDERED),
     eq(ordersTable.isLocked, false),
   )
+
+// The orders a search of the queue finds: a number (`#12` or `12`) is the order's id, which the counter calls out,
+// and any text is looked for in the user's name, nickname and the note. No search finds every order.
+const searchedOrder = (search: string | undefined) => {
+  const text = search?.trim() ?? ''
+  if (!text) {
+    return undefined
+  }
+  const pattern = toLikePattern(text)
+  const textMatch = or(
+    like(usersTable.username, pattern),
+    like(usersTable.nickname, pattern),
+    like(ordersTable.note, pattern),
+  )
+  const id = /^#?(\d{1,9})$/.exec(text)?.[1]
+  return id === undefined
+    ? textMatch
+    : or(eq(ordersTable.id, Number(id)), textMatch)
+}
 
 // The orders' foreign key on their payment method
 const PAYMENT_METHOD_FOREIGN_KEY =
@@ -252,11 +274,12 @@ class OrdersRepository {
 
   // A page of the counter's queue: the open orders oldest first, as they are to be prepared; the closed ones newest
   // status change first. A status narrows the scope, one outside of it finds nothing. The lockable orders are counted
-  // over every page and status, since the lock catches all of them.
+  // over every page and status, since the lock catches all of them. A search narrows both further.
   async findPage(
     scope: OrderScope,
     status: OrderStatus | undefined,
     page: number,
+    search?: string,
   ): Promise<AdminOrderListPayload> {
     const isOpen = scope === OrderScope.OPEN
     const scopeStatuses = isOpen ? OPEN_ORDER_STATUSES : CLOSED_ORDER_STATUSES
@@ -269,7 +292,10 @@ class OrdersRepository {
       return { orders: [], total: 0, lockable }
     }
 
-    const where = inArray(ordersTable.status, statuses)
+    const where = and(
+      inArray(ordersTable.status, statuses),
+      searchedOrder(search),
+    )
     const total = await this.countOrders(where)
     const orders = await this.findEntries(
       where,
@@ -876,6 +902,8 @@ class OrdersRepository {
     const rows = await this.db
       .select({ total: count() })
       .from(ordersTable)
+      // the search compares the user's names, so the count joins them as the page does
+      .leftJoin(usersTable, eq(usersTable.id, ordersTable.userId))
       .where(where)
       .execute()
     return rows[0]?.total ?? 0

@@ -122,7 +122,7 @@ const seating: ListSeatingPayloadSchema = {
             side: SeatingSide.TOP,
             position: 1,
             label: 'A1',
-            occupant: { id: me, username: 'me', clanTag: null },
+            occupant: { id: me, username: 'me', nickname: null, clanTag: null },
           },
         ],
       },

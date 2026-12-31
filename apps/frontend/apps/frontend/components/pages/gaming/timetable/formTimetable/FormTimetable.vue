@@ -1,34 +1,51 @@
 <template>
-  <ClientOnly>
-    <VCalendar
-      ref="calendar"
-      type="4day"
-      class="timetable-calendar"
-      :start="start"
-      :end="end"
-      :events="events"
-      :first-interval="shownHours.first"
-      :interval-count="shownHours.count"
-      :locale="settings.config.language"
+  <div>
+    <p
+      v-if="events.length === 0"
+      class="text-medium-emphasis"
+      data-testid="timetable-calendar-empty"
     >
-      <template #event="{ event }">
-        <FormTimetableEventMenu
-          :event="event"
-          @edit="onEdit"
-          @delete="onDelete"
-          @remind="onRemind"
+      {{ $t('pages.timetable.empty') }}
+    </p>
+    <ClientOnly>
+      <VCalendar
+        ref="calendar"
+        type="4day"
+        class="timetable-calendar"
+        :start="start"
+        :end="end"
+        :events="events"
+        :first-interval="shownHours.first"
+        :interval-count="shownHours.count"
+        :locale="settings.config.language"
+      >
+        <template #event="{ event }">
+          <FormTimetableEventMenu
+            :event="event"
+            @edit="onEdit"
+            @delete="onDelete"
+            @remind="onRemind"
+          />
+        </template>
+        <template #day-body="{ date, week }">
+          <div
+            v-if="nowTop"
+            :class="{ first: date === week[0].date }"
+            :style="{ top: nowTop }"
+            class="v-current-time"
+          ></div>
+        </template>
+      </VCalendar>
+      <!-- VCalendar knows no time zone and renders in the browser only, so the server's page holds its place -->
+      <template #fallback>
+        <VSkeletonLoader
+          type="image"
+          height="480"
+          data-testid="timetable-calendar-loading"
         />
       </template>
-      <template #day-body="{ date, week }">
-        <div
-          v-if="nowTop"
-          :class="{ first: date === week[0].date }"
-          :style="{ top: nowTop }"
-          class="v-current-time"
-        ></div>
-      </template>
-    </VCalendar>
-  </ClientOnly>
+    </ClientOnly>
+  </div>
 </template>
 
 <script lang="ts" setup>

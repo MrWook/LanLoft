@@ -6,6 +6,11 @@
         :key="search.id"
         :search="search"
         :actions="actionsOf(search)"
+        :pending-action="
+          pending?.searchId === search.id ? pending.action : null
+        "
+        :is-busy="pending !== null"
+        :servers="serversOf(search)"
         @action="(action) => onAction(search, action)"
       />
     </LayoutWidgetGrid>
@@ -25,12 +30,17 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import GameSearchCard from '~/components/pages/gaming/gameSearch/GameSearchCard.vue'
 import useGameSearch from '~/composables/pages/gaming/useGameSearch'
+import useGameServers from '~/composables/pages/gaming/useGameServers'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useUser from '~/composables/useUser'
 import gameSearchActions, {
   type GameSearchAction,
 } from '~/utils/gameSearchActions'
 import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import type { ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 interface Props {
   searches: GameSearchEntry[]
@@ -53,22 +63,45 @@ const actionsOf = (search: GameSearchEntry) =>
     canRemove: $gameSearch.isAllowedToRemove.value,
   })
 
+// The server list is public and names the game like the search does, so a card shows where its game runs. It loads
+// in the browser only, a card without servers is complete while it waits; a failed reload keeps the shown servers.
+const $gameServers = useGameServers()
+const servers = ref<ListGameServerPayloadSchema>([])
+const newestServers = useNewestRequest()
+const loadServers = async () => {
+  const list = await newestServers(async () => await $gameServers.apiList())
+  if (list) {
+    servers.value = list
+  }
+}
+onMounted(loadServers)
+useLiveUpdates(LiveUpdateTopic.GAME_SERVERS, loadServers)
+
+// only the servers that answered the last poll, an offline or unknown one is no place to meet
+const serversOf = (search: GameSearchEntry) =>
+  servers.value
+    .filter(
+      (server) =>
+        server.gameName === search.gameName && server.info.online === true,
+    )
+    .map((server) => `${server.ip}:${server.port}`)
+
 // A second click while a call is on its way would send the same change again, which the backend refuses with an error
-// after the success of the first
-const isBusy = ref(false)
+// after the success of the first. The card shows which of its buttons is on its way.
+const pending = ref<{ searchId: number; action: GameSearchAction } | null>(null)
 
 // Reports a change after every call, a refused one too: a join that came too late means the search filled up meanwhile,
 // which the cards of the refetched list show. The refused call has toasted its error already.
 const run = async (search: GameSearchEntry, action: GameSearchAction) => {
-  if (isBusy.value) {
+  if (pending.value) {
     return
   }
-  isBusy.value = true
+  pending.value = { searchId: search.id, action }
   try {
     await $gameSearch.apiAction(search.id, action)
     $emit('changed')
   } finally {
-    isBusy.value = false
+    pending.value = null
   }
 }
 

@@ -48,6 +48,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       return {
         id: user.id,
         username: user.username,
+        nickname: user.nickname,
         status: user.status,
         paidAt: user.paidAt,
         checkedInAt: user.checkedInAt,

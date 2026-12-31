@@ -7,6 +7,13 @@ import type {
 import downloadsTable from '../schema/independent/downloads'
 import filesTable from '../schema/independent/files'
 
+export interface DownloadFiles {
+  fileId: number | null
+  imageId: number
+  filePath: string | null
+  imagePath: string | null
+}
+
 const fileAlias = aliasedTable(filesTable, 'file')
 const imageAlias = aliasedTable(filesTable, 'image')
 class DownloadsRepository {
@@ -87,16 +94,37 @@ class DownloadsRepository {
     }
   }
 
-  async update(
+  // Changes the download and returns the files it held before, so the route deletes the ones the edit replaced. Null when
+  // the download is gone. The row is locked first, so of two edits at once the second sees the files of the first one
+  // and neither deletes a file the other one keeps.
+  async edit(
     id: number,
     data: Partial<DownloadsTableNew>,
-  ): Promise<DownloadsTable | null> {
-    await this.db
-      .update(downloadsTable)
-      .set(data)
-      .where(eq(downloadsTable.id, id))
-      .execute()
-    return await this.findById(id)
+  ): Promise<DownloadFiles | null> {
+    return await this.db.transaction(async (transaction) => {
+      const rows = await transaction
+        .select({
+          fileId: downloadsTable.fileId,
+          imageId: downloadsTable.imageId,
+          filePath: fileAlias.filePath,
+          imagePath: imageAlias.filePath,
+        })
+        .from(downloadsTable)
+        .leftJoin(fileAlias, eq(downloadsTable.fileId, fileAlias.id))
+        .leftJoin(imageAlias, eq(downloadsTable.imageId, imageAlias.id))
+        .where(eq(downloadsTable.id, id))
+        .for('update')
+        .execute()
+      if (!rows.length) {
+        return null
+      }
+      await transaction
+        .update(downloadsTable)
+        .set(data)
+        .where(eq(downloadsTable.id, id))
+        .execute()
+      return rows[0]
+    })
   }
 
   // Removes the download and its file rows together, the download first, since it references them. False when the

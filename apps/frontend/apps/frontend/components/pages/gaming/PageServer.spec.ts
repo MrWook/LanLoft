@@ -8,6 +8,7 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import pollInterval from '~/utils/pollInterval'
 import PageServer from './PageServer.vue'
@@ -48,7 +49,7 @@ const servers = [
     port: '25565',
     gameName: 'Minecraft',
     info: {
-      online: false,
+      online: null,
       map: null,
       maxPlayers: null,
       serverName: null,
@@ -64,7 +65,7 @@ const servers = [
     customServer: true,
     gameName: 'Terraria',
     info: {
-      online: false,
+      online: null,
       map: null,
       maxPlayers: null,
       serverName: null,
@@ -158,6 +159,18 @@ describe('PageServer', () => {
     expect(widget).toHaveTextContent('pages.gaming.server.info.map: de_dust2')
   })
 
+  it('should name the players of a polled server', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    const players = within(getServerWidget('Counter-Strike 2')).getByTestId(
+      'server-players',
+    )
+    expect(players).toHaveTextContent('Alice')
+    expect(players).toHaveTextContent('Bob')
+  })
+
   it('should mark a polled server as online in the header', async () => {
     mockGameServers()
 
@@ -172,7 +185,7 @@ describe('PageServer', () => {
     expect(widget).not.toHaveClass('server--offline')
   })
 
-  it('should grey out a server that was not polled yet and only show its address', async () => {
+  it('should mark a server that was not polled yet as unknown, not as offline, and only show its address', async () => {
     mockGameServers()
 
     await renderPage()
@@ -180,14 +193,14 @@ describe('PageServer', () => {
     const widget = getServerWidget('Minecraft')
     expect(
       within(widget).getByRole('img', {
-        name: 'pages.gaming.server.info.offline',
+        name: 'pages.gaming.server.info.unknown',
       }),
-    ).toHaveClass('bg-error')
-    expect(widget).toHaveClass('server--offline')
+    ).toHaveClass('bg-grey-lighten-1')
+    expect(widget).not.toHaveClass('server--offline')
     expect(within(widget).getByTestId('server-address')).toHaveTextContent(
       '10.0.0.2:25565',
     )
-    expect(widget).toHaveTextContent('pages.gaming.server.info.offlineHint')
+    expect(widget).toHaveTextContent('pages.gaming.server.info.unknownHint')
     expect(widget).not.toHaveTextContent('pages.gaming.server.info.serverName')
     expect(widget).not.toHaveTextContent('pages.gaming.server.info.players')
     expect(widget).not.toHaveTextContent('pages.gaming.server.info.map')
@@ -215,6 +228,11 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Quake 3')
+    expect(
+      within(widget).getByRole('img', {
+        name: 'pages.gaming.server.info.offline',
+      }),
+    ).toHaveClass('bg-error')
     expect(widget).toHaveClass('server--offline')
     expect(widget).toHaveTextContent('pages.gaming.server.info.offlineHint')
   })
@@ -533,6 +551,30 @@ describe('PageServer', () => {
       expect(classes[1]).toContain('bg-error')
       expect(classes[2]).toContain('bg-success')
       expect($gameServers.apiHistory).toHaveBeenCalledWith(1, 24)
+    })
+
+    it('should tell a screen reader how much of the day the server was online', async () => {
+      vi.mocked(useI18n().t).mockImplementation(
+        (key: string | number, params?: Record<string, unknown>) =>
+          translateWithParams(String(key), params),
+      )
+      const $gameServers = mockGameServers()
+      $gameServers.apiHistory.mockResolvedValue({
+        events: [
+          { online: false, at: hoursAgo(6) },
+          { online: true, at: hoursAgo(3) },
+        ],
+        onlineBefore: true,
+      })
+
+      await renderPage()
+      await flushPromises()
+
+      expect(
+        within(getServerWidget('Counter-Strike 2')).getByRole('img', {
+          name: 'pages.gaming.server.history.label {"percent":88}',
+        }),
+      ).toBeInTheDocument()
     })
 
     it('should start the strip at the first event when the state before is unknown', async () => {

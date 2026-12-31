@@ -206,13 +206,8 @@ test('the creator cannot leave their search, posts no second one and cancels it'
   await expect(card.getByTestId('game-search-creator')).toBeVisible()
   await expect(card.getByTestId('game-search-leave')).toHaveCount(0)
 
-  const dialog = await fillPostDialog(attendee, `${note}-second`)
-  await dialog.getByRole('button', { name: de.form.submit }).click()
-  await expect(attendee.getByTestId('toast')).toContainText(
-    de.fetch.errors.gameSearchAlreadyCreated,
-  )
-  await dialog.getByRole('button', { name: de.form.cancel }).click()
-  await expect(dialog).toHaveCount(0)
+  // the backend would refuse a second search, so the page offers none
+  await expect(attendee.getByTestId('dialog-open-add')).toHaveCount(0)
 
   // cancelling ends the search for the others as well, so it asks first
   await card.getByTestId('game-search-cancel').click()

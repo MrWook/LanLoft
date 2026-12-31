@@ -57,6 +57,20 @@
           {{ $t('pages.gameSearch.since', { time: postedAt }) }}
         </time>
       </div>
+      <!-- the running servers of the game, so the players know where to meet -->
+      <div
+        v-for="server in servers"
+        :key="server"
+        class="game-search-card__line"
+        data-testid="game-search-server"
+      >
+        <VIcon :icon="mdiServerNetwork" size="small" />
+        <span>{{ server }}</span>
+        <CopyToClipboard
+          :model-value="server"
+          :label="$t('pages.gameSearch.copyServer', { address: server })"
+        />
+      </div>
       <!-- in the order they joined, so the creator is the first -->
       <ul class="game-search-card__players">
         <li
@@ -85,6 +99,8 @@
         :key="action"
         :color="buttonStyles[action].color"
         :variant="buttonStyles[action].variant"
+        :loading="pendingAction === action"
+        :disabled="isBusy && pendingAction !== action"
         :data-testid="`game-search-${action}`"
         @click="$emit('action', action)"
       >
@@ -100,7 +116,9 @@ import {
   mdiAccountGroupOutline,
   mdiClockOutline,
   mdiCrownOutline,
+  mdiServerNetwork,
 } from '@mdi/js'
+import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import useTimeZone from '~/composables/useTimeZone'
 import getGameImage from '~/utils/getGameImage'
@@ -112,9 +130,19 @@ interface Props {
   search: GameSearchEntry
   // what the viewer may do, see gameSearchActions
   actions: GameSearchAction[]
+  // the action of this card whose call is on its way
+  pendingAction?: GameSearchAction | null
+  // a call of any card is on its way, the grid takes no second one meanwhile
+  isBusy?: boolean
+  // the addresses (ip:port) of the game's servers that are online
+  servers?: string[]
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  pendingAction: null,
+  isBusy: false,
+  servers: () => [],
+})
 defineEmits<{
   action: [action: GameSearchAction]
 }>()

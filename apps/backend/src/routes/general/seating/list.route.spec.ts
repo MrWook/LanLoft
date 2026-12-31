@@ -31,7 +31,7 @@ const plan: SeatingPlanEntry = {
           side: SeatingSide.LEFT,
           position: 0,
           label: '1',
-          occupant: { id: 4, username: 'anna', clanTag: 'CLN' },
+          occupant: { id: 4, username: 'anna', nickname: null, clanTag: 'CLN' },
         },
         {
           id: 5,

@@ -98,18 +98,39 @@ describe('DownloadsRepository', () => {
     expect(entry?.checksum).toBe('ef'.repeat(32))
   })
 
-  it('should update a download', async () => {
+  it('should edit a download and return the files it held before', async () => {
     const file = await filesRepository.seedEntry()
+    const image = await filesRepository.seedEntry()
+    const newImage = await filesRepository.seedEntry()
     const seeded = await downloadsRepository.seedEntry({
       name: randomUUID(),
       fileId: file.id,
-      imageId: file.id,
+      imageId: image.id,
     })
     const newName = randomUUID()
-    const newData = await downloadsRepository.update(seeded.id, {
+    const previous = await downloadsRepository.edit(seeded.id, {
       name: newName,
+      fileId: null,
+      imageId: newImage.id,
+      url: 'smb://nas/games',
     })
-    expect(newData?.name).toBe(newName)
+    expect(previous).toEqual({
+      fileId: file.id,
+      imageId: image.id,
+      filePath: file.filePath,
+      imagePath: image.filePath,
+    })
+    const entry = await downloadsRepository.findById(seeded.id)
+    expect(entry?.name).toBe(newName)
+    expect(entry?.fileId).toBeNull()
+    expect(entry?.imageId).toBe(newImage.id)
+    expect(entry?.url).toBe('smb://nas/games')
+  })
+
+  it('should edit nothing when the download is gone', async () => {
+    expect(
+      await downloadsRepository.edit(2_000_000_000, { name: randomUUID() }),
+    ).toBeNull()
   })
 
   it('should remove a download with its file rows', async () => {

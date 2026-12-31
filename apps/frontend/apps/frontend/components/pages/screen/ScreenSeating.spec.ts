@@ -47,16 +47,34 @@ describe('screen seating', () => {
   it('should show the clan tag before the name', () => {
     renderComponent(ScreenSeating, {
       props: {
-        plan: plan([{ id: 4, username: 'anna', clanTag: 'LAN' }]),
+        plan: plan([
+          { id: 4, username: 'anna', nickname: null, clanTag: 'LAN' },
+        ]),
       },
     })
 
     expect(names()).toEqual(['[LAN] anna'])
   })
 
+  it('should show the nickname in place of the username', () => {
+    renderComponent(ScreenSeating, {
+      props: {
+        plan: plan([
+          { id: 4, username: 'anna', nickname: 'Ace', clanTag: 'LAN' },
+        ]),
+      },
+    })
+
+    expect(names()).toEqual(['[LAN] Ace'])
+  })
+
   it('should show only the name without a clan tag, with no empty brackets', () => {
     renderComponent(ScreenSeating, {
-      props: { plan: plan([{ id: 4, username: 'anna', clanTag: null }]) },
+      props: {
+        plan: plan([
+          { id: 4, username: 'anna', nickname: null, clanTag: null },
+        ]),
+      },
     })
 
     expect(names()).toEqual(['anna'])
@@ -65,7 +83,10 @@ describe('screen seating', () => {
   it('should draw a free seat without a name', () => {
     renderComponent(ScreenSeating, {
       props: {
-        plan: plan([null, { id: 4, username: 'anna', clanTag: null }]),
+        plan: plan([
+          null,
+          { id: 4, username: 'anna', nickname: null, clanTag: null },
+        ]),
       },
     })
 
@@ -80,6 +101,7 @@ describe('screen seating', () => {
           {
             id: 4,
             username: 'averyveryverylongusernameindeed',
+            nickname: null,
             clanTag: 'LAN',
           },
         ]),

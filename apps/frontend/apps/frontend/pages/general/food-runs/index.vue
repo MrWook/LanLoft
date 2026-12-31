@@ -8,61 +8,85 @@
       />
     </VCol>
 
-    <VCol v-if="$foodRuns.runs.value.length" cols="12">
-      <LayoutWidgetGrid>
-        <NuxtLink
-          v-for="run in $foodRuns.runs.value"
-          :key="run.id"
-          :to="`/general/food-runs/${run.id}`"
-          class="food-run-link"
-          data-testid="food-run-link"
-        >
-          <LayoutWidget
-            :title="run.title"
-            wrap-title
-            data-testid="food-run-card"
+    <!-- a run that still takes orders or is on its way stays on top, the finished ones only show what was paid -->
+    <template v-if="$foodRuns.runs.value.length">
+      <VCol
+        v-for="section in sections"
+        :key="section.key"
+        cols="12"
+        :data-testid="`food-runs-section-${section.key}`"
+      >
+        <h2 class="food-runs-section-title">
+          {{ $t(`pages.foodRuns.sections.${section.key}`) }}
+        </h2>
+        <LayoutWidgetGrid>
+          <NuxtLink
+            v-for="run in section.runs"
+            :key="run.id"
+            :to="`/general/food-runs/${run.id}`"
+            class="food-run-link"
+            data-testid="food-run-link"
           >
-            <template #widget-header-action>
-              <VChip
-                :color="foodRunStatusColors[run.status]"
-                size="small"
-                class="mr-4"
-                data-testid="food-run-status"
-              >
-                {{ $t(`pages.foodRuns.statuses.${run.status}`) }}
-              </VChip>
-            </template>
-            <template #widget-content>
-              <dl class="food-run-facts">
-                <dt>{{ $t('pages.foodRuns.deadline') }}</dt>
-                <dd data-testid="food-run-deadline">
-                  {{ $d(new Date(run.deadline), 'dateDayTime') }}
-                </dd>
-                <dt>{{ $t('pages.foodRuns.host') }}</dt>
-                <dd data-testid="food-run-host">
-                  {{ run.hostDisplayName ?? $t('pages.foodRuns.deletedHost') }}
-                </dd>
-                <dt>{{ $t('pages.foodRuns.participants') }}</dt>
-                <dd data-testid="food-run-participants">
-                  {{ run.participantCount }}
-                </dd>
-                <dt>{{ $t('pages.foodRuns.total') }}</dt>
-                <dd data-testid="food-run-total">
-                  {{ $n(run.total / 100, 'currency') }}
-                </dd>
-                <!-- only for a run the viewer ordered from -->
-                <template v-if="run.ownShare > 0">
-                  <dt>{{ $t('pages.foodRuns.ownShare') }}</dt>
-                  <dd data-testid="food-run-own-share">
-                    {{ $n(run.ownShare / 100, 'currency') }}
+            <LayoutWidget
+              :title="run.title"
+              wrap-title
+              data-testid="food-run-card"
+            >
+              <template #widget-header-action>
+                <VChip
+                  :color="foodRunStatusColors[run.status]"
+                  size="small"
+                  class="mr-4"
+                  data-testid="food-run-status"
+                >
+                  {{ $t(`pages.foodRuns.statuses.${run.status}`) }}
+                </VChip>
+              </template>
+              <template #widget-content>
+                <dl class="food-run-facts">
+                  <dt>{{ $t('pages.foodRuns.deadline') }}</dt>
+                  <dd data-testid="food-run-deadline">
+                    {{ $d(new Date(run.deadline), 'dateDayTime') }}
+                    <span
+                      v-if="isFoodRunAcceptingLines(run, now)"
+                      class="text-medium-emphasis"
+                      data-testid="food-run-countdown"
+                    >
+                      ({{
+                        $t('pages.foodRuns.closesIn', {
+                          time: formatTimeLeft(run.deadline, now),
+                        })
+                      }})
+                    </span>
                   </dd>
-                </template>
-              </dl>
-            </template>
-          </LayoutWidget>
-        </NuxtLink>
-      </LayoutWidgetGrid>
-    </VCol>
+                  <dt>{{ $t('pages.foodRuns.host') }}</dt>
+                  <dd data-testid="food-run-host">
+                    {{
+                      run.hostDisplayName ?? $t('pages.foodRuns.deletedHost')
+                    }}
+                  </dd>
+                  <dt>{{ $t('pages.foodRuns.participants') }}</dt>
+                  <dd data-testid="food-run-participants">
+                    {{ run.participantCount }}
+                  </dd>
+                  <dt>{{ $t('pages.foodRuns.total') }}</dt>
+                  <dd data-testid="food-run-total">
+                    {{ $n(run.total / 100, 'currency') }}
+                  </dd>
+                  <!-- only for a run the viewer ordered from -->
+                  <template v-if="run.ownShare > 0">
+                    <dt>{{ $t('pages.foodRuns.ownShare') }}</dt>
+                    <dd data-testid="food-run-own-share">
+                      {{ $n(run.ownShare / 100, 'currency') }}
+                    </dd>
+                  </template>
+                </dl>
+              </template>
+            </LayoutWidget>
+          </NuxtLink>
+        </LayoutWidgetGrid>
+      </VCol>
+    </template>
 
     <VCol v-else-if="$foodRuns.isLoaded.value" cols="12">
       <LayoutWidget :enable-header="false">
@@ -97,6 +121,12 @@ import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import foodRunStatusColors from '~/utils/foodRunStatusColors'
+import formatTimeLeft from '~/utils/formatTimeLeft'
+import pollInterval from '~/utils/pollInterval'
+import {
+  FoodRunStatus,
+  isFoodRunAcceptingLines,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
@@ -111,9 +141,41 @@ onMounted($foodRuns.refresh)
 useLiveUpdates([LiveUpdateTopic.FOOD_RUNS], $foodRuns.refresh)
 
 const isDialogOpen = ref(false)
+
+// The deadline passes without a push, so the countdowns follow a clock.
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
+
+const FINISHED_STATUSES = new Set([
+  FoodRunStatus.DELIVERED,
+  FoodRunStatus.CANCELED,
+])
+const sections = computed(() =>
+  [
+    {
+      key: 'running',
+      runs: $foodRuns.runs.value.filter(
+        (run) => !FINISHED_STATUSES.has(run.status),
+      ),
+    },
+    {
+      key: 'finished',
+      runs: $foodRuns.runs.value.filter((run) =>
+        FINISHED_STATUSES.has(run.status),
+      ),
+    },
+  ].filter((section) => section.runs.length > 0),
+)
 </script>
 
 <style lang="scss" scoped>
+.food-runs-section-title {
+  margin-bottom: 12px;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
 .food-run-link {
   color: inherit;
   text-decoration: none;

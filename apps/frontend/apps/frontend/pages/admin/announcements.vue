@@ -4,13 +4,18 @@
       <LayoutWidgetPageHeader
         name="announcementsAdmin"
         :allowed="$announcements.isAllowedToAdd.value"
-        @add="isDialogOpen = true"
+        @add="openDialog(null)"
       />
     </VCol>
     <!-- the pending ones are listed by the route of sending, so a viewer who may not send sees only the sent ones -->
     <VCol v-if="$announcements.isAllowedToAdd.value" cols="12">
       <h2 class="text-h6 mb-2">{{ $t('pages.announcementsAdmin.pending') }}</h2>
-      <ScheduledAnnouncements :items="pending" @deleted="refreshAll" />
+      <ScheduledAnnouncements
+        :items="pending"
+        @deleted="refreshAll"
+        @sent="refreshAll"
+        @edit="openEditDialog"
+      />
     </VCol>
     <VCol cols="12" class="entry-row">
       <h2 v-if="$announcements.isAllowedToAdd.value" class="text-h6 mb-2">
@@ -46,6 +51,15 @@
           </span>
         </template>
         <template #[`item.actions`]="{ item }">
+          <VBtn
+            v-if="$announcements.isAllowedToAdd.value"
+            :icon="mdiContentCopy"
+            :aria-label="$t('pages.announcementsAdmin.useAsTemplate')"
+            data-testid="announcement-use-template"
+            density="compact"
+            variant="plain"
+            @click.stop="openDialog(item.message)"
+          />
           <ButtonDelete
             v-if="$announcements.isAllowedToDelete.value"
             @click.stop="onDelete(item)"
@@ -68,7 +82,10 @@
     <DialogAnnouncement
       v-if="$announcements.isAllowedToAdd.value"
       v-model="isDialogOpen"
+      :template="template"
+      :data="editData"
       @save="refreshAll"
+      @edit="refreshAll"
     />
     <DialogConfirm
       v-model="isConfirmDialogOpen"
@@ -80,6 +97,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiContentCopy } from '@mdi/js'
 import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
 import {
@@ -88,12 +106,14 @@ import {
 } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import type { ScheduledAnnouncementEntry } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import ScheduledAnnouncements from '~/components/pages/admin/announcements/ScheduledAnnouncements.vue'
 import DialogAnnouncement from '~/components/dialogs/pages/DialogAnnouncement.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $i18n = useI18n()
@@ -102,19 +122,16 @@ useHead({
 })
 
 const $announcements = useAnnouncements()
-const { data, refresh } = await useAsyncData(
+const { data: loaded, refresh } = await useAsyncData(
   'announcements-admin-list',
   async () => {
     return await $announcements.apiAdminList()
   },
-  {
-    default() {
-      return []
-    },
-  },
 )
+// a failed reload keeps the list shown
+const data = useLastLoaded(loaded, [])
 
-const { data: pending, refresh: refreshPending } = await useAsyncData(
+const { data: loadedPending, refresh: refreshPending } = await useAsyncData(
   'announcements-admin-scheduled',
   async () => {
     if (!$announcements.isAllowedToAdd.value) {
@@ -122,12 +139,8 @@ const { data: pending, refresh: refreshPending } = await useAsyncData(
     }
     return await $announcements.apiScheduledList()
   },
-  {
-    default() {
-      return []
-    },
-  },
 )
+const pending = useLastLoaded(loadedPending, [])
 // a new one is pending or sent, a deleted one is gone from either list, and the scheduler moves one from the first to the second
 const refreshAll = async () => {
   // both requests run at once
@@ -158,7 +171,7 @@ const headers: DataTableHeader[] = [
   {
     title: $i18n.t('pages.announcementsAdmin.table.actions'),
     key: 'actions',
-    width: 80,
+    width: 110,
     sortable: false,
   },
 ]
@@ -179,6 +192,18 @@ const getRecipients = (announcement: AdminAnnouncementEntry) => {
 }
 
 const isDialogOpen = ref(false)
+const template = ref<string | null>(null)
+const editData = ref<ScheduledAnnouncementEntry | null>(null)
+const openDialog = (message: string | null) => {
+  editData.value = null
+  template.value = message
+  isDialogOpen.value = true
+}
+const openEditDialog = (announcement: ScheduledAnnouncementEntry) => {
+  editData.value = announcement
+  template.value = null
+  isDialogOpen.value = true
+}
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<AdminAnnouncementEntry>()

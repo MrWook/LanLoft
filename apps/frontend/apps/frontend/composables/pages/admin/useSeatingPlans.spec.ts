@@ -45,10 +45,10 @@ describe('useSeatingPlans', () => {
     expect(useApiCall).toHaveBeenCalledWith('/admin/seating', {})
   })
 
-  it('should list no plans when the request failed', async () => {
+  it('should resolve null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useSeatingPlans().apiList()).toEqual([])
+    expect(await useSeatingPlans().apiList()).toBeNull()
   })
 
   it('should load a plan', async () => {

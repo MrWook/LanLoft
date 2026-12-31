@@ -50,6 +50,17 @@
         </span>
       </template>
       <template #[`item.actions`]="{ item }">
+        <template v-if="$announcements.isAllowedToEditScheduled.value">
+          <VBtn
+            :icon="mdiSend"
+            :aria-label="$t('pages.announcementsAdmin.sendNow')"
+            data-testid="scheduled-send-now"
+            density="compact"
+            variant="plain"
+            @click.stop="openSendNow(item)"
+          />
+          <ButtonEdit @click.stop="$emit('edit', item)" />
+        </template>
         <ButtonDelete
           v-if="$announcements.isAllowedToDeleteScheduled.value"
           @click.stop="onDelete(item)"
@@ -65,12 +76,27 @@
       :item-name="confirmDialogData?.message"
       @confirm="onConfirmRemove"
     />
+    <DialogConfirm
+      v-model="isSendNowOpen"
+      :data="sendNowData"
+      :title="$t('pages.announcementsAdmin.sendNowHeader')"
+      :text="
+        $t('pages.announcementsAdmin.sendNowText', {
+          message: sendNowData?.message,
+        })
+      "
+      :confirm-text="$t('pages.announcementsAdmin.sendNow')"
+      confirm-color="primary"
+      @confirm="onConfirmSendNow"
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
+import { mdiSend } from '@mdi/js'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import type { DataTableHeader } from '~/types'
 import type { ScheduledAnnouncementEntry } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
@@ -83,7 +109,11 @@ interface Props {
 }
 
 defineProps<Props>()
-const $emit = defineEmits<{ deleted: [] }>()
+const $emit = defineEmits<{
+  deleted: []
+  sent: []
+  edit: [announcement: ScheduledAnnouncementEntry]
+}>()
 
 const $i18n = useI18n()
 const $announcements = useAnnouncements()
@@ -113,7 +143,7 @@ const headers: DataTableHeader[] = [
   {
     title: $i18n.t('pages.announcementsAdmin.pendingTable.actions'),
     key: 'actions',
-    width: 80,
+    width: 130,
     sortable: false,
   },
 ]
@@ -128,6 +158,19 @@ const onConfirmRemove = async (announcement: ScheduledAnnouncementEntry) => {
   const success = await $announcements.apiScheduledDelete(announcement.id)
   if (success) {
     $emit('deleted')
+  }
+}
+
+const isSendNowOpen = ref(false)
+const sendNowData = ref<ScheduledAnnouncementEntry | null>(null)
+const openSendNow = (announcement: ScheduledAnnouncementEntry) => {
+  sendNowData.value = announcement
+  isSendNowOpen.value = true
+}
+const onConfirmSendNow = async (announcement: ScheduledAnnouncementEntry) => {
+  const response = await $announcements.apiScheduledSend(announcement.id)
+  if (response) {
+    $emit('sent')
   }
 }
 </script>

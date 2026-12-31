@@ -53,6 +53,7 @@ const downloads: ListDownloadsEntry[] = [
 const DialogDownloads = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
+    data: { type: Object, default: undefined },
   },
   emits: ['save', 'edit'],
   setup: (props, { emit }) => {
@@ -64,16 +65,24 @@ const DialogDownloads = defineComponent({
     }
     return () =>
       props.modelValue
-        ? h('div', { 'data-testid': 'dialog-downloads' }, [
-            h('button', { onClick: save }, 'dialog save'),
-            h('button', { onClick: edit }, 'dialog edit'),
-          ])
+        ? h(
+            'div',
+            {
+              'data-testid': 'dialog-downloads',
+              'data-edit-name': props.data?.name,
+            },
+            [
+              h('button', { onClick: save }, 'dialog save'),
+              h('button', { onClick: edit }, 'dialog edit'),
+            ],
+          )
         : null
   },
 })
 
 interface Permissions {
   isAllowedToAdd?: boolean
+  isAllowedToEdit?: boolean
   isAllowedToDelete?: boolean
 }
 
@@ -81,8 +90,10 @@ const mockDownloads = (permissions: Permissions = {}) => {
   const $downloads = {
     apiList: vi.fn().mockResolvedValue(downloads),
     apiCreate: vi.fn(),
+    apiEdit: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),
     isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
+    isAllowedToEdit: computed(() => permissions.isAllowedToEdit ?? false),
     isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
   }
   vi.mocked(useDownloads).mockReturnValue($downloads)
@@ -362,6 +373,34 @@ describe('downloads page', () => {
     expect(screen.getByText('pages.downloads.noDownloads')).toBeInTheDocument()
   })
 
+  it('should say so instead of the hint when the downloads could not be loaded', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue(null)
+
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toHaveTextContent(
+      'fetch.loadFailed',
+    )
+    expect(
+      screen.queryByText('pages.downloads.noDownloads'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should load the downloads again on a retry', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue(null)
+    await renderPage()
+    $downloads.apiList.mockResolvedValue(downloads)
+
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect($downloads.apiList).toHaveBeenCalledTimes(2)
+    expect(getDownloadWidget('Map Pack')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
   it('should not render the hint while downloads exist', async () => {
     mockDownloads()
 
@@ -417,6 +456,21 @@ describe('downloads page', () => {
 
     expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
     expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+  })
+
+  it('should open the dialog with the download to edit', async () => {
+    mockDownloads({ isAllowedToEdit: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getDownloadWidget('Voice Client')).getByTestId('button-edit'),
+    )
+
+    expect(screen.getByTestId('dialog-downloads')).toHaveAttribute(
+      'data-edit-name',
+      'Voice Client',
+    )
   })
 
   it('should show a delete button for every download with permission', async () => {

@@ -70,6 +70,7 @@ describe('PUT /admin/attendance/:id', () => {
     expect(response.json()).toEqual({
       id: 5,
       username: 'user5',
+      nickname: null,
       status: 'active',
       paidAt: null,
       checkedInAt: checkedInAt.toISOString(),

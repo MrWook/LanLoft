@@ -36,10 +36,15 @@ export default function useBoard() {
     }
   }
 
+  // A resolved post stays as a record of what happened, but below the posts that still ask for something. The sort is
+  // stable, so the server's order holds within both groups.
   const posts = computed(() =>
-    kindFilter.value === null
-      ? allPosts.value
-      : allPosts.value.filter(({ kind }) => kind === kindFilter.value),
+    (kindFilter.value === null
+      ? [...allPosts.value]
+      : allPosts.value.filter(({ kind }) => kind === kindFilter.value)
+    ).sort(
+      (a, b) => Number(a.resolvedAt !== null) - Number(b.resolvedAt !== null),
+    ),
   )
 
   // independent of the filter, so a loan is never hidden by looking at another kind

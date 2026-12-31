@@ -31,6 +31,7 @@ const storedFeedback = {
   username: 'user1',
   userId: null,
   createdAt: new Date('2024-01-01T00:00:00.000Z'),
+  handledAt: null,
 }
 
 describe('POST /admin/feedback/create', () => {
@@ -43,6 +44,7 @@ describe('POST /admin/feedback/create', () => {
       username: 'user1',
       userId: null,
       createdAt: mockDate,
+      handledAt: null,
     }
 
     const createMock = vi

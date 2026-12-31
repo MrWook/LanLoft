@@ -4,12 +4,9 @@ import {
   createAnnouncementBodySchema,
   createAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
-import {
-  AnnouncementTargetKind,
-  type AnnouncementTarget,
-} from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import ScheduledAnnouncementsRepository from '../../../db/repository/ScheduledAnnouncements'
 import sendAnnouncement from '../../../services/announcements/sendAnnouncement'
+import collectTargets from '../../../services/announcements/collectTargets'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const MINUTE_MS = 60_000
@@ -43,18 +40,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { userIds, sendAt } = request.body
       const message = request.body.message.trim()
 
-      // The picked users are targets of the kind user, and a user named twice is one target.
-      const targets = new Map<string, AnnouncementTarget>()
-      for (const target of [
-        ...(userIds ?? []).map((id) => ({
-          kind: AnnouncementTargetKind.USER,
-          id,
-        })),
-        ...(request.body.targets ?? []),
-      ]) {
-        targets.set(`${target.kind}:${target.id}`, target)
-      }
-      const targetList = [...targets.values()]
+      const targetList = collectTargets(userIds, request.body.targets)
 
       // Both paths refuse a target that does not exist, so a typo in the dialog never becomes an announcement that
       // reaches nobody.

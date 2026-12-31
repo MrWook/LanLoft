@@ -103,9 +103,7 @@
                   class="text-medium-emphasis"
                   data-testid="food-run-countdown"
                 >
-                  ({{
-                    $t('pages.foodRuns.detail.closesIn', { time: timeLeft })
-                  }})
+                  ({{ $t('pages.foodRuns.closesIn', { time: timeLeft }) }})
                 </span>
               </dd>
               <dt>{{ $t('pages.foodRuns.host') }}</dt>
@@ -395,6 +393,7 @@ import useRestaurants from '~/composables/pages/general/useRestaurants'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import foodRunStatusColors from '~/utils/foodRunStatusColors'
+import formatTimeLeft from '~/utils/formatTimeLeft'
 import pollInterval from '~/utils/pollInterval'
 import type {
   FoodRunPerson,
@@ -483,17 +482,9 @@ const now = useNow({
 const isAccepting = computed(
   () => run.value !== null && isFoodRunAcceptingLines(run.value, now.value),
 )
-const timeLeft = computed(() => {
-  if (!run.value) {
-    return ''
-  }
-  // Rounded up, so the last minute before the deadline does not read 0:00.
-  const minutes = Math.max(
-    0,
-    Math.ceil((Date.parse(run.value.deadline) - now.value.getTime()) / 60000),
-  )
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
-})
+const timeLeft = computed(() =>
+  run.value ? formatTimeLeft(run.value.deadline, now.value) : '',
+)
 
 // Once the run is ordered, the own lines show in the summary only.
 const isJoinShown = computed(

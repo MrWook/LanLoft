@@ -1,0 +1,118 @@
+import { describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import ScheduledAnnouncementsRepository from '../../../../db/repository/ScheduledAnnouncements'
+import {
+  injectAs,
+  routeConfigsOf,
+} from '../../../../../tests/tournament/routeHarness'
+import editScheduledRoute from './edit.route'
+
+const SEND_AT = '2019-11-22T18:00:00.000Z'
+
+const put = async (id: string, payload: object) =>
+  await injectAs(
+    editScheduledRoute,
+    { method: 'PUT', url: `/scheduled/${id}`, payload },
+    undefined,
+    '/scheduled',
+  )
+
+describe('PUT /admin/announcements/scheduled/:id', () => {
+  const mockMissing = (
+    missing: { kind: AnnouncementTargetKind; id: number }[] = [],
+  ) =>
+    vi
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'findMissingTargets')
+      .mockResolvedValue(missing)
+  const mockUpdate = (isUpdated = true) =>
+    vi
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'update')
+      .mockResolvedValue(isUpdated)
+
+  it('should need its own permission and publish the announcements topic', async () => {
+    expect(await routeConfigsOf(editScheduledRoute)).toEqual([
+      {
+        method: 'PUT',
+        config: {
+          name: 'announcementsScheduledEdit',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.ANNOUNCEMENTS],
+        },
+      },
+    ])
+  })
+
+  it('should replace the trimmed message, the time and the targets, the users among them', async () => {
+    mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: '  Doors open later ',
+      userIds: [3, 5],
+      targets: [
+        { kind: AnnouncementTargetKind.TOURNAMENT, id: 2 },
+        { kind: AnnouncementTargetKind.USER, id: 3 },
+      ],
+      sendAt: SEND_AT,
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(update).toHaveBeenCalledExactlyOnceWith(
+      4,
+      { message: 'Doors open later', sendAt: new Date(SEND_AT) },
+      [
+        { kind: AnnouncementTargetKind.USER, id: 3 },
+        { kind: AnnouncementTargetKind.USER, id: 5 },
+        { kind: AnnouncementTargetKind.TOURNAMENT, id: 2 },
+      ],
+    )
+  })
+
+  it('should send it to everyone without targets', async () => {
+    const missing = mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', { message: 'x', sendAt: SEND_AT })
+
+    expect(response.statusCode).toBe(200)
+    expect(missing).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledWith(4, expect.anything(), [])
+  })
+
+  it('should refuse a target that does not exist', async () => {
+    mockMissing([{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }])
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: 'x',
+      targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
+      sendAt: SEND_AT,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('announcementRecipientNotFound')
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for one that was sent or deleted meanwhile', async () => {
+    mockUpdate(false)
+
+    const response = await put('4', { message: 'x', sendAt: SEND_AT })
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json().code).toBe('notFound')
+  })
+
+  it.each([
+    ['without a time', { message: 'x' }],
+    ['with a blank message', { message: '   ', sendAt: SEND_AT }],
+  ])('should reject a body %s', async (_name, payload) => {
+    const update = mockUpdate()
+
+    const response = await put('4', payload)
+
+    expect(response.statusCode).toBe(400)
+    expect(update).not.toHaveBeenCalled()
+  })
+})

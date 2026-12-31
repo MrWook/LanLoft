@@ -91,6 +91,70 @@ describe('duty page', () => {
     expect(screen.queryByTestId('dialog-open-add')).toBeTruthy()
   })
 
+  describe('own shifts and past days', () => {
+    beforeEach(() => {
+      useUser().user.value.userId = 2
+    })
+
+    const plan = () => [
+      shift(1, '2019-11-21T09:00:00.000Z', '2019-11-21T11:00:00.000Z'),
+      shift(2, '2019-11-22T16:00:00.000Z', '2019-11-22T18:00:00.000Z'),
+      shift(3, '2019-11-22T18:00:00.000Z', '2019-11-22T20:00:00.000Z', {
+        user: { id: 5, displayName: 'Barney' },
+      }),
+    ]
+
+    it('marks the shifts of the viewer', async () => {
+      mockList(plan())
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 2')
+
+      const [own, other] = screen.getAllByTestId('duty-shift')
+      expect(own.classList.contains('duty-shift--own')).toBe(true)
+      expect(within(own).getByTestId('duty-own-chip')).toBeTruthy()
+      expect(within(other).queryByTestId('duty-own-chip')).toBeNull()
+    })
+
+    it('folds away the days that are over until asked for', async () => {
+      mockList(plan())
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 2')
+
+      expect(screen.queryByText('Shift 1')).toBeNull()
+      expect(screen.getAllByTestId('duty-day')).toHaveLength(1)
+
+      await fireEvent.click(screen.getByTestId('duty-toggle-past'))
+
+      expect(screen.getByText('Shift 1')).toBeTruthy()
+      expect(screen.getAllByTestId('duty-day')).toHaveLength(2)
+    })
+
+    it('shows only the own shifts when asked to', async () => {
+      mockList(plan())
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 2')
+
+      await fireEvent.click(
+        within(screen.getByTestId('duty-only-mine')).getByRole('checkbox'),
+      )
+
+      expect(screen.getByText('Shift 2')).toBeTruthy()
+      expect(screen.queryByText('Shift 3')).toBeNull()
+    })
+
+    it('tells when the viewer has no shift to show', async () => {
+      mockList([plan()[2]])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 3')
+
+      await fireEvent.click(
+        within(screen.getByTestId('duty-only-mine')).getByRole('checkbox'),
+      )
+
+      expect(screen.getByTestId('duty-none-shown')).toBeTruthy()
+    })
+  })
+
   describe('swapping', () => {
     const upcoming = [
       '2019-11-22T16:00:00.000Z',

@@ -47,10 +47,10 @@ describe('useAnnouncements', () => {
     expect(useApiCall).toHaveBeenCalledWith('/admin/announcements', {})
   })
 
-  it('should list no announcements for the admin page when the request failed', async () => {
+  it('should resolve null for the admin page when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useAnnouncements().apiAdminList()).toEqual([])
+    expect(await useAnnouncements().apiAdminList()).toBeNull()
   })
 
   it('should list the pending announcements', async () => {
@@ -73,10 +73,10 @@ describe('useAnnouncements', () => {
     )
   })
 
-  it('should list no pending announcements when the request failed', async () => {
+  it('should resolve null for the pending ones when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useAnnouncements().apiScheduledList()).toEqual([])
+    expect(await useAnnouncements().apiScheduledList()).toBeNull()
   })
 
   it('should delete a pending announcement', async () => {
@@ -88,6 +88,27 @@ describe('useAnnouncements', () => {
       {
         method: 'delete',
       },
+    )
+  })
+
+  it('should replace a pending announcement', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({})
+    const editBody = { message: 'x', sendAt: '2026-12-01T20:00:00.000Z' }
+
+    expect(await useAnnouncements().apiScheduledEdit(4, editBody)).toEqual({})
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/announcements/scheduled/4',
+      { method: 'put', body: editBody },
+    )
+  })
+
+  it('should send a pending announcement now', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ id: 7 })
+
+    expect(await useAnnouncements().apiScheduledSend(4)).toEqual({ id: 7 })
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/announcements/scheduled/4/send',
+      { method: 'post' },
     )
   })
 
@@ -128,6 +149,7 @@ describe('useAnnouncements', () => {
     ['isAllowedToAdd', 'announcementsCreate'],
     ['isAllowedToDelete', 'announcementsDelete'],
     ['isAllowedToDeleteScheduled', 'announcementsScheduledDelete'],
+    ['isAllowedToEditScheduled', 'announcementsScheduledEdit'],
   ] as const)('should grant %s with %s', (permission, routeName) => {
     const announcements = useAnnouncements()
 

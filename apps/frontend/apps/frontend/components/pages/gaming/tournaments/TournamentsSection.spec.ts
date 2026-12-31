@@ -158,6 +158,22 @@ describe('TournamentsSection', () => {
       expect(
         within(match).getByTestId('tournaments-match-server'),
       ).toHaveTextContent(`${home}.server {"address":"10.0.0.6:27016"}`)
+      // beside the link, as a click on it opens the tournament
+      const copy = within(liveCard()).getByTestId('copy-to-clipboard')
+      expect(match).not.toContainElement(copy)
+    })
+
+    it('should offer no copy button for a match without a server', async () => {
+      mockCurrent({
+        ...empty,
+        liveMatches: [createSummary({ server: null })],
+      })
+
+      await renderSection()
+
+      expect(
+        within(liveCard()).queryByTestId('copy-to-clipboard'),
+      ).not.toBeInTheDocument()
     })
 
     it('should name every team of a free-for-all heat', async () => {

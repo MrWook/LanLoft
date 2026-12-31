@@ -1143,6 +1143,78 @@ describe('OrdersRepository', () => {
           .lockable,
       ).toBe(before.lockable - 1)
     })
+
+    describe('search', () => {
+      const placeNoted = async (note: string) => {
+        const user = await seedUser()
+        const paymentMethodId = await seedPaymentMethod()
+        const colaId = await seedItem()
+        const order = await place(
+          user.id,
+          { paymentMethodId, note, lines: [item(colaId, 1)] },
+          nowInSeconds(),
+        )
+        return { order, user }
+      }
+
+      it('should find an order by its note and count only the found ones', async () => {
+        const note = uniqueName('Ketchup')
+        const { order } = await placeNoted(note)
+        await placeNoted(uniqueName('Mayo'))
+
+        const result = await repository.findPage(
+          OrderScope.OPEN,
+          undefined,
+          1,
+          `  ${note}  `,
+        )
+
+        expect(result.orders.map(({ id }) => id)).toEqual([order.id])
+        expect(result.total).toBe(1)
+      })
+
+      it('should find an order by the name of its user', async () => {
+        const { order, user } = await placeNoted('')
+
+        const result = await repository.findPage(
+          OrderScope.OPEN,
+          undefined,
+          1,
+          user.username.toUpperCase(),
+        )
+
+        expect(result.orders.map(({ id }) => id)).toContain(order.id)
+      })
+
+      it.each(['', '#'])(
+        'should find an order by its number with the prefix "%s"',
+        async (prefix) => {
+          const { order } = await placeNoted('')
+
+          const result = await repository.findPage(
+            OrderScope.OPEN,
+            undefined,
+            1,
+            `${prefix}${order.id}`,
+          )
+
+          expect(result.orders.map(({ id }) => id)).toContain(order.id)
+        },
+      )
+
+      it('should take a percent sign as itself', async () => {
+        await placeNoted(uniqueName('Cola'))
+
+        const result = await repository.findPage(
+          OrderScope.OPEN,
+          undefined,
+          1,
+          `%${randomUUID()}`,
+        )
+
+        expect(result).toMatchObject({ orders: [], total: 0 })
+      })
+    })
   })
 
   describe('findOwner', () => {

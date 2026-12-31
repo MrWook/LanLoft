@@ -189,12 +189,14 @@ test('an image pasted into the editor is uploaded and shown in the preview', asy
   const response = await uploaded
   expect(response.status()).toBe(200)
   uploadedFileId = ((await response.json()) as { fileId: number }).fileId
+  // an image is stored under its name with a random suffix
+  const storedName = new RegExp(`^${name}-[0-9a-f]+\\.png$`)
   await expect(editor.getByRole('textbox')).toHaveValue(
-    new RegExp(`!\\[${fileName}\\]\\(.+/${fileName}\\)`),
+    new RegExp(`!\\[(${name}-[0-9a-f]+\\.png)\\]\\(.+/\\1\\)`),
   )
   const image = page
     .getByTestId('markdown-view')
-    .getByRole('img', { name: fileName })
+    .getByRole('img', { name: storedName })
   await expect(image).toBeVisible()
   await expect
     .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))

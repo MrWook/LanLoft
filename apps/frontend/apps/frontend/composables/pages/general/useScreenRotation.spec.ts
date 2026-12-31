@@ -128,6 +128,36 @@ describe('useScreenRotation', () => {
     expect(current.value).toBe('playing')
   })
 
+  it('should show a panel at once and keep it its whole time', () => {
+    const { current, show } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing']),
+      ref(10),
+      () => false,
+    )
+    vi.advanceTimersByTime(4_000)
+
+    show('playing')
+    expect(current.value).toBe('playing')
+    vi.advanceTimersByTime(9_000)
+    expect(current.value).toBe('playing')
+    vi.advanceTimersByTime(1_000)
+
+    expect(current.value).toBe('nowNext')
+  })
+
+  it('should not show a panel that is empty or not in the list', () => {
+    const { current, show } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'announcement']),
+      ref(10),
+      (panel) => panel === 'announcement',
+    )
+
+    show('announcement')
+    show('playing')
+
+    expect(current.value).toBe('nowNext')
+  })
+
   it('should start over at the first panel when the one on show left the list', async () => {
     const panels = ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing'])
     const { current } = useScreenRotation(panels, ref(10), () => false)

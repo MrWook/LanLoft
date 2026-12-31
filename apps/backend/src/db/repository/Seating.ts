@@ -563,6 +563,7 @@ class SeatingRepository {
         label: seatingSeatsTable.label,
         occupantId: usersTable.id,
         occupantName: usersTable.username,
+        occupantNickname: usersTable.nickname,
         occupantClanTag: usersTable.clanTag,
       })
       .from(seatingSeatsTable)
@@ -586,6 +587,7 @@ class SeatingRepository {
       elementId,
       occupantId,
       occupantName,
+      occupantNickname,
       occupantClanTag,
       ...seat
     } of seatRows) {
@@ -596,6 +598,7 @@ class SeatingRepository {
             ? {
                 id: occupantId,
                 username: occupantName,
+                nickname: occupantNickname,
                 clanTag: occupantClanTag,
               }
             : null,

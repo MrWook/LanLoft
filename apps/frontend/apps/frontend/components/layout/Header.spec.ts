@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { h } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { VLayout } from 'vuetify/components'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import { setLiveUpdatesConnected } from '~~/tests/utils/liveUpdates'
 import useUser from '~/composables/useUser'
 import Header from './Header.vue'
 
@@ -159,5 +160,67 @@ describe('Header', () => {
       'dialog-feedback-stub',
       'dialog-login-stub',
     ])
+  })
+
+  describe('account menu of a phone', () => {
+    it('should offer the profile and the logout', async () => {
+      grantPermissions('profileUpdate')
+      const onLogout = vi.fn()
+      renderHeader({ showLogoutButton: true, onLogout })
+
+      await userEvent.click(screen.getByTestId('header-account-menu'))
+
+      expect(
+        await screen.findByTestId('header-account-profile'),
+      ).toHaveAttribute('href', '/profile')
+      await userEvent.click(screen.getByTestId('header-account-logout'))
+      expect(onLogout).toHaveBeenCalledOnce()
+    })
+
+    it('should not be there for a guest', () => {
+      renderHeader()
+
+      expect(
+        screen.queryByTestId('header-account-menu'),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('offline marker', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('should not warn about a connection that is still opening', async () => {
+      vi.useFakeTimers()
+      renderHeader()
+
+      await vi.advanceTimersByTimeAsync(4000)
+
+      expect(screen.queryByTestId('header-offline')).not.toBeInTheDocument()
+    })
+
+    it('should warn once the live updates stayed down for a few seconds', async () => {
+      vi.useFakeTimers()
+      renderHeader()
+
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(screen.getByTestId('header-offline')).toHaveAttribute(
+        'aria-label',
+        'layout.offline',
+      )
+    })
+
+    it('should hide the warning once the live updates are back', async () => {
+      vi.useFakeTimers()
+      renderHeader()
+      await vi.advanceTimersByTimeAsync(5000)
+
+      setLiveUpdatesConnected(true)
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(screen.queryByTestId('header-offline')).not.toBeInTheDocument()
+    })
   })
 })

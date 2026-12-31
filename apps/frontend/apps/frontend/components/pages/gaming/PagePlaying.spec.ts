@@ -176,6 +176,64 @@ describe('PagePlaying', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('should filter the games by their name', async () => {
+    mockPlaying()
+    await renderPage()
+
+    await userEvent.type(
+      within(screen.getByTestId('playing-filter')).getByRole('textbox'),
+      'mine',
+    )
+
+    expect(screen.getByText('Minecraft')).toBeInTheDocument()
+    expect(screen.queryByText('Counter-Strike 2')).not.toBeInTheDocument()
+    expect(screen.queryByText('Factorio')).not.toBeInTheDocument()
+  })
+
+  it('should filter the games by a player', async () => {
+    mockPlaying()
+    await renderPage()
+
+    await userEvent.type(
+      within(screen.getByTestId('playing-filter')).getByRole('textbox'),
+      'bob',
+    )
+
+    expect(screen.getByText('Counter-Strike 2')).toBeInTheDocument()
+    expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
+  })
+
+  it('should tell when nothing matches the filter', async () => {
+    mockPlaying()
+    await renderPage()
+
+    await userEvent.type(
+      within(screen.getByTestId('playing-filter')).getByRole('textbox'),
+      'tetris',
+    )
+
+    expect(screen.getByTestId('playing-empty')).toHaveTextContent(
+      'pages.gaming.playing.noMatch',
+    )
+  })
+
+  it('should offer no filter in the preview of the home page', async () => {
+    mockPlaying()
+
+    await renderPage({ maxEntries: 2 })
+
+    expect(screen.queryByTestId('playing-filter')).not.toBeInTheDocument()
+  })
+
+  it('should offer no filter while nothing is played', async () => {
+    const $playing = mockPlaying()
+    $playing.apiList.mockResolvedValue([])
+
+    await renderPage()
+
+    expect(screen.queryByTestId('playing-filter')).not.toBeInTheDocument()
+  })
+
   it('should reload the games every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $playing = mockPlaying()

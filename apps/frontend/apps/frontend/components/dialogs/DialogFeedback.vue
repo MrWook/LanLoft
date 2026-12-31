@@ -48,6 +48,7 @@ import {
   FEEDBACK_USERNAME_MAX_LENGTH,
 } from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
 import useApiCall from '~/composables/utils/useApiCall'
+import useUser from '~/composables/useUser'
 
 const { ruleRequire } = useFormRules()
 
@@ -67,6 +68,14 @@ const resetForm = () => {
     feedback: '',
   }
 }
+
+// The name is only a hint for the orga, so a logged-in user gets theirs filled in and may still change it
+const { user } = useUser()
+watch(dialog, (isOpen) => {
+  if (isOpen && !model.value.username && user.value.username) {
+    model.value.username = user.value.username
+  }
+})
 
 const save = async () => {
   // thanks for the feedback instead of the generic "adding was successful"

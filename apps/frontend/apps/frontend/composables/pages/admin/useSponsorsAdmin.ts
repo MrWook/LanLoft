@@ -16,9 +16,10 @@ interface LogoPayload {
 export default function useSponsorsAdmin() {
   const apiBasePath = '/admin/sponsors'
 
-  const apiList = async (): Promise<SponsorEntry[]> => {
+  // null when the request failed, so the page keeps the sponsors it shows (useLastLoaded)
+  const apiList = async (): Promise<SponsorEntry[] | null> => {
     const response = await useApiCall<ListSponsorsPayload>(apiBasePath, {})
-    return response?.sponsors ?? []
+    return response?.sponsors ?? null
   }
 
   // Without an id the sponsor is new (POST) and the backend answers with it. With one it is changed (PUT), which

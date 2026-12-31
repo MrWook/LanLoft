@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -105,6 +105,38 @@ describe('FormTimetable', () => {
     } finally {
       vi.unstubAllEnvs()
     }
+  })
+
+  it('should tell that there are no events', () => {
+    renderComponent(FormTimetable, { props: { events: [] } })
+
+    expect(screen.getByTestId('timetable-calendar-empty')).toHaveTextContent(
+      'pages.timetable.empty',
+    )
+  })
+
+  it('should not tell that there are no events when there are some', () => {
+    renderTimetable()
+
+    expect(screen.queryByTestId('timetable-calendar-empty')).toBeNull()
+  })
+
+  it('should hold the place of the calendar until it renders in the browser', () => {
+    renderComponent(FormTimetable, {
+      props: { events },
+      global: {
+        stubs: {
+          ClientOnly: defineComponent({
+            setup:
+              (_, { slots }) =>
+              () =>
+                slots.fallback?.(),
+          }),
+        },
+      },
+    })
+
+    expect(screen.getByTestId('timetable-calendar-loading')).toBeInTheDocument()
   })
 
   it('should render the events of the shown days', () => {

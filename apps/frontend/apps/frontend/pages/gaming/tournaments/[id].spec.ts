@@ -21,6 +21,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import {
   createDetails,
   createMatch,
+  createMatchTeam,
   createMember,
   createTeam,
 } from '~~/tests/utils/tournamentDetails'
@@ -1058,6 +1059,26 @@ describe('tournament page', () => {
       expect(dialog).toHaveAttribute('data-match-id', '6')
       expect(dialog).toHaveAttribute('data-match-status', 'reported')
       expect(dialog).toHaveAttribute('data-tournament', 'CS2 Cup')
+    })
+
+    it('should open the dialog for the next match of the own team from the banner', async () => {
+      api.apiDetails.mockResolvedValue(
+        createDetails({
+          tournament: { status: RUNNING },
+          ownTeamId: 1,
+          matches: [
+            createMatch(5, { status: READY, teams: [createMatchTeam(1, 0)] }),
+          ],
+        }),
+      )
+      await renderPage()
+
+      await userEvent.click(screen.getByTestId('tournament-next-match-open'))
+
+      expect(screen.getByTestId('dialog-match')).toHaveAttribute(
+        'data-match-id',
+        '5',
+      )
     })
 
     it('should open the dialog again for another match once it was closed', async () => {

@@ -13,12 +13,9 @@ export default function useSeatingPlans() {
   // success texts that say what happened to the seats
   const messagePath = 'pages.seatingAdmin.messages'
 
-  const apiList = async (): Promise<ListSeatingPlansPayloadSchema> => {
-    const response = await useApiCall<ListSeatingPlansPayloadSchema>(
-      apiBasePath,
-      {},
-    )
-    return response ?? []
+  // null when the request failed, so the page keeps the plans it shows (useLastLoaded)
+  const apiList = async () => {
+    return await useApiCall<ListSeatingPlansPayloadSchema>(apiBasePath, {})
   }
 
   const apiGet = async (id: number) => {

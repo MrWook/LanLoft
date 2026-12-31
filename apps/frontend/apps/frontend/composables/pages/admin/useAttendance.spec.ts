@@ -7,9 +7,14 @@ import useAttendance from './useAttendance'
 
 vi.mock('~/composables/utils/useApiCall')
 
-const entry = (id: number, username: string) => ({
+const entry = (
+  id: number,
+  username: string,
+  nickname: string | null = null,
+) => ({
   id,
   username,
+  nickname,
   status: UserStatus.ACTIVE,
   paidAt: null,
   checkedInAt: null,
@@ -20,10 +25,14 @@ const paidAt = '2019-11-22T10:00:00.000Z'
 const payload: ListAttendancePayloadSchema = {
   users: [
     entry(1, 'Jürgen'),
-    entry(2, 'anna'),
+    entry(2, 'anna', 'Ace'),
     { ...entry(3, 'Zoë'), paidAt, checkedInAt: paidAt },
   ],
   counts: { active: 3, paid: 1, checkedIn: 1 },
+  pending: [
+    { id: 8, username: 'Uwe', nickname: null },
+    { id: 9, username: 'bernd', nickname: 'Jürgen2' },
+  ],
 }
 
 // The first request answers only when the test says so, every later one at once.
@@ -111,7 +120,36 @@ describe('useAttendance', () => {
 
     $attendance.search.value = null
 
-    expect($attendance.filtered.value).toEqual(payload.users)
+    expect($attendance.filtered.value).toHaveLength(3)
+  })
+
+  it('should sort by name, whatever the case', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+
+    expect($attendance.filtered.value.map(({ id }) => id)).toEqual([2, 1, 3])
+  })
+
+  it('should find an entry by the nickname', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+
+    $attendance.search.value = 'ace'
+
+    expect($attendance.filtered.value.map(({ id }) => id)).toEqual([2])
+  })
+
+  it('should leave out the checked-in entries when only the open ones are asked for', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+
+    $attendance.isOnlyOpen.value = true
+
+    expect($attendance.filtered.value.map(({ id }) => id)).toEqual([2, 1])
+    expect($attendance.counts.value.checkedIn).toBe(1)
   })
 
   it('should send only the paid key when toggling paid', async () => {
@@ -217,6 +255,91 @@ describe('useAttendance', () => {
     await $attendance.setCheckedIn(2, true)
 
     expect(useApiCall).toHaveBeenCalledTimes(2)
+  })
+
+  it('should list the sign-ups by name and find them like the attendees', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+
+    expect($attendance.filteredPending.value.map(({ id }) => id)).toEqual([
+      9, 8,
+    ])
+
+    $attendance.search.value = 'jurgen'
+    expect($attendance.filteredPending.value.map(({ id }) => id)).toEqual([9])
+
+    // A sign-up is open in any case.
+    $attendance.search.value = ''
+    $attendance.isOnlyOpen.value = true
+    expect($attendance.filteredPending.value).toHaveLength(2)
+  })
+
+  it('should approve a sign-up and move it to the attendees at once', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+    vi.mocked(useApiCall).mockResolvedValueOnce({ approved: [8] })
+
+    await $attendance.approve(8)
+
+    expect(useApiCall).toHaveBeenLastCalledWith(
+      '/admin/users/approve',
+      { method: 'post', body: { userIds: [8] } },
+      'pages.users.approveMessage',
+    )
+    expect($attendance.pending.value.map(({ id }) => id)).toEqual([9])
+    expect($attendance.entries.value).toContainEqual(entry(8, 'Uwe'))
+    expect($attendance.counts.value.active).toBe(4)
+    expect($attendance.isApproving(8)).toBe(false)
+  })
+
+  it('should reload when another desk handled the sign-up first', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+    vi.mocked(useApiCall)
+      .mockResolvedValueOnce({ approved: [] })
+      .mockResolvedValueOnce({ ...payload, pending: [payload.pending[1]] })
+
+    await $attendance.approve(8)
+
+    expect(useApiCall).toHaveBeenLastCalledWith('/admin/attendance', {})
+    expect($attendance.pending.value.map(({ id }) => id)).toEqual([9])
+  })
+
+  it('should keep a sign-up waiting when its approval failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+
+    await $attendance.approve(8)
+
+    expect($attendance.pending.value).toHaveLength(2)
+    expect($attendance.entries.value).toHaveLength(3)
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+  })
+
+  it('should ignore a second tap on approve while the first is on its way', async () => {
+    // The approval never answers.
+    // eslint-disable-next-line compat/compat
+    vi.mocked(useApiCall).mockReturnValueOnce(new Promise(vi.fn()))
+    const $attendance = useAttendance()
+
+    void $attendance.approve(8)
+    await $attendance.approve(8)
+
+    expect($attendance.isApproving(8)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledTimes(1)
+  })
+
+  it('should tell whether the user may approve a sign-up', () => {
+    expect(useAttendance().isAllowedToApprove.value).toBe(false)
+
+    grantPermissions('usersApprove')
+
+    expect(useAttendance().isAllowedToApprove.value).toBe(true)
   })
 
   it('should tell whether the user may list the attendance', () => {

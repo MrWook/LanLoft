@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useUser from '~/composables/useUser'
@@ -49,8 +49,12 @@ const fillForm = async ({
 }
 
 const save = async () => {
-  // the password card comes first, the profile card has a save button too
-  await userEvent.click(screen.getAllByRole('button', { name: 'form.save' })[0])
+  // the profile card has a save button too
+  await userEvent.click(
+    within(screen.getByTestId('profile-password')).getByRole('button', {
+      name: 'form.save',
+    }),
+  )
 }
 
 describe('profile page', () => {
@@ -106,17 +110,26 @@ describe('profile page', () => {
     },
   )
 
-  it('should render the password card before the profile card', () => {
+  it('should render the profile card before the password card', () => {
+    renderComponent(Profile)
+
+    const password = screen.getByTestId('profile-password')
+    const profileColumn = screen.getByTestId('profile-card').closest('.v-col')
+    expect(profileColumn).not.toHaveClass('order-1')
+    expect(
+      profileColumn!.compareDocumentPosition(password) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('should move the profile card behind the password card while the password has to be changed', () => {
     useUser().user.value.mustChangePassword = true
 
     renderComponent(Profile)
 
-    const password = screen.getByTestId('profile-username')
-    const profile = screen.getByTestId('profile-card')
-    expect(
-      password.compareDocumentPosition(profile) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(screen.getByTestId('profile-card').closest('.v-col')).toHaveClass(
+      'order-1',
+    )
   })
 
   it('should hide the passwords and let password managers fill them', () => {

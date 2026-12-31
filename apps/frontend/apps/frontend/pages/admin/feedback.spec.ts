@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/vue'
+import { fireEvent, screen, within } from '@testing-library/vue'
 import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
@@ -8,6 +8,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
 import pollInterval from '~/utils/pollInterval'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import Feedback from './feedback.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -19,6 +20,7 @@ const feedback: ListFeedbackPayloadSchema = [
     username: 'Gordon',
     feedback: 'More pizza please',
     createdAt: '2026-10-14T18:00:00.000Z',
+    handledAt: null,
   },
   {
     id: 2,
@@ -26,8 +28,17 @@ const feedback: ListFeedbackPayloadSchema = [
     username: 'Alyx',
     feedback: 'Louder music',
     createdAt: '2026-10-14T19:00:00.000Z',
+    handledAt: null,
   },
 ]
+const handled = {
+  id: 3,
+  ip: '10.0.0.7',
+  username: 'Barney',
+  feedback: 'Fix the door',
+  createdAt: '2026-10-14T17:00:00.000Z',
+  handledAt: '2026-10-14T20:00:00.000Z',
+}
 
 // The cards for a phone repeat every row, so a query of a row looks into the table.
 const table = () => within(screen.getByTestId('data-table'))
@@ -88,6 +99,7 @@ describe('feedback page', () => {
       'pages.feedback.table.createdAt',
       'pages.feedback.table.username',
       'pages.feedback.table.ip',
+      'pages.feedback.table.handled',
       'pages.feedback.table.feedback',
     ])
   })
@@ -107,12 +119,14 @@ describe('feedback page', () => {
         'dateDayTime 2026-10-14T19:00:00.000Z',
         'Alyx',
         '10.0.0.6',
+        '',
         'Louder music',
       ],
       [
         'dateDayTime 2026-10-14T18:00:00.000Z',
         'Gordon',
         '10.0.0.5',
+        '',
         'More pizza please',
       ],
     ])
@@ -136,7 +150,7 @@ describe('feedback page', () => {
     await renderAsyncComponent(Feedback)
 
     expect(screen.getByText('pages.feedback.header')).toBeInTheDocument()
-    expect(screen.getAllByRole('columnheader')).toHaveLength(4)
+    expect(screen.getAllByRole('columnheader')).toHaveLength(5)
     expect(screen.queryByText('Gordon')).not.toBeInTheDocument()
   })
 
@@ -164,5 +178,75 @@ describe('feedback page', () => {
     expect(useApiCall).toHaveBeenCalledTimes(2)
     expect(screen.queryByText('More pizza please')).not.toBeInTheDocument()
     expect(table().getByText('Louder music')).toBeInTheDocument()
+  })
+
+  it('should hide the handled feedback until the switch shows it', async () => {
+    vi.mocked(useApiCall).mockResolvedValue([...feedback, handled])
+    await renderAsyncComponent(Feedback)
+
+    expect(table().queryByText('Fix the door')).not.toBeInTheDocument()
+
+    await fireEvent.click(
+      within(screen.getByTestId('feedback-show-handled')).getByRole('checkbox'),
+    )
+
+    expect(table().getByText('Fix the door')).toBeInTheDocument()
+    expect(table().getByLabelText('pages.feedback.handled')).toBeInTheDocument()
+  })
+
+  it('should offer no box without the permission', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+
+    await renderAsyncComponent(Feedback)
+
+    expect(screen.queryByTestId('feedback-handled')).not.toBeInTheDocument()
+  })
+
+  it('should mark a feedback as handled and reload', async () => {
+    grantPermissions('feedbackList', 'feedbackHandle')
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    await renderAsyncComponent(Feedback)
+    vi.mocked(useApiCall).mockClear()
+    vi.mocked(useApiCall).mockResolvedValueOnce({
+      id: 2,
+      handledAt: '2026-10-14T20:00:00.000Z',
+    })
+    vi.mocked(useApiCall).mockResolvedValueOnce([
+      feedback[0],
+      { ...feedback[1], handledAt: '2026-10-14T20:00:00.000Z' },
+    ])
+
+    await fireEvent.click(
+      table().getAllByLabelText('pages.feedback.markHandled')[0],
+    )
+    await flushPromises()
+
+    expect(vi.mocked(useApiCall).mock.calls).toEqual([
+      [
+        '/admin/feedback/2/handled',
+        { method: 'put', body: { isHandled: true } },
+      ],
+      ['/admin/feedback', { method: 'get' }],
+    ])
+    expect(table().queryByText('Louder music')).not.toBeInTheDocument()
+    expect(table().getByText('More pizza please')).toBeInTheDocument()
+  })
+
+  it('should open a handled feedback again', async () => {
+    grantPermissions('feedbackList', 'feedbackHandle')
+    vi.mocked(useApiCall).mockResolvedValue([handled])
+    await renderAsyncComponent(Feedback)
+    await fireEvent.click(
+      within(screen.getByTestId('feedback-show-handled')).getByRole('checkbox'),
+    )
+    vi.mocked(useApiCall).mockClear()
+
+    await fireEvent.click(table().getByLabelText('pages.feedback.markHandled'))
+    await flushPromises()
+
+    expect(useApiCall).toHaveBeenCalledWith('/admin/feedback/3/handled', {
+      method: 'put',
+      body: { isHandled: false },
+    })
   })
 })

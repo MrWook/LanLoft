@@ -18,8 +18,42 @@
         :hide-default-footer="fitsOnFirstPage(data)"
         :loading="status === 'pending'"
       >
-        <template v-if="$users.isAllowedToApprove.value" #top>
-          <div class="approval-bar" data-testid="users-approval-bar">
+        <template #top>
+          <!-- the list holds every account of the party, so the counter finds one by its names, its group or status -->
+          <div class="users-filters">
+            <VTextField
+              v-model="search"
+              :label="$t('pages.users.filters.search')"
+              :prepend-inner-icon="mdiMagnify"
+              clearable
+              hide-details
+              density="compact"
+              data-testid="users-search"
+            />
+            <VSelect
+              v-model="$users.statusFilter.value"
+              :items="statusItems"
+              :label="$t('pages.users.table.status')"
+              clearable
+              hide-details
+              density="compact"
+              data-testid="users-status-filter"
+            />
+            <VSelect
+              v-model="groupFilter"
+              :items="groupItems"
+              :label="$t('pages.users.table.permissionGroup')"
+              clearable
+              hide-details
+              density="compact"
+              data-testid="users-group-filter"
+            />
+          </div>
+          <div
+            v-if="$users.isAllowedToApprove.value"
+            class="approval-bar"
+            data-testid="users-approval-bar"
+          >
             <VChip
               v-if="pendingCount > 0 || isFilteredToPending"
               :color="isFilteredToPending ? 'amber' : undefined"
@@ -43,6 +77,16 @@
               @click="onApprove(selectedPendingIds)"
             >
               {{ $t('pages.users.approveSelected') }}
+            </VBtn>
+            <VBtn
+              v-if="$users.isAllowedToDelete.value"
+              color="error"
+              variant="outlined"
+              :disabled="selectedPendingIds.length === 0"
+              data-testid="users-reject-selected"
+              @click="isRejectDialogOpen = true"
+            >
+              {{ $t('pages.users.rejectSelected') }}
             </VBtn>
           </div>
         </template>
@@ -104,6 +148,19 @@
       :item-name="confirmDialogData?.username"
       @confirm="onConfirmRemove"
     />
+    <DialogConfirm
+      v-model="isRejectDialogOpen"
+      :data="null"
+      :text="
+        $t(
+          'pages.users.rejectSelectedConfirm',
+          { count: selectedPendingIds.length },
+          selectedPendingIds.length,
+        )
+      "
+      :confirm-text="$t('pages.users.rejectSelected')"
+      @confirm="onRejectSelected"
+    />
   </VRow>
 </template>
 
@@ -120,9 +177,10 @@ import useTypes from '~/composables/useTypes'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import type { ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/userTypes'
-import { mdiCheck, mdiClose } from '@mdi/js'
+import { mdiCheck, mdiClose, mdiMagnify } from '@mdi/js'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const statusColors: Record<UserStatus, string> = {
@@ -140,17 +198,15 @@ const getPermissionGroup = (item: ListUserEntry) => {
   return $types.getPermissionName(item.permissionGroupId)
 }
 const $users = useUsers()
-const { data, refresh, status } = await useAsyncData(
-  'user-list',
-  async () => {
-    return await $users.apiList()
-  },
-  {
-    default() {
-      return []
-    },
-  },
-)
+const {
+  data: loaded,
+  refresh,
+  status,
+} = await useAsyncData('user-list', async () => {
+  return await $users.apiList()
+})
+// a failed reload keeps the list shown
+const data = useLastLoaded(loaded, [])
 
 // Another admin may approve or reject while this page is open.
 useLiveUpdates(LiveUpdateTopic.USERS, refresh)
@@ -168,11 +224,35 @@ const togglePendingFilter = () => {
     ? null
     : UserStatus.REGISTERED
 }
+const statusItems = computed(() =>
+  Object.values(UserStatus).map((value) => ({
+    value,
+    title: $i18n.t(`pages.users.status.${value}`),
+  })),
+)
+const groupItems = computed(() =>
+  $types.types.value.permissionGroups.map((group) => ({
+    value: group.id,
+    title: group.name,
+  })),
+)
+const groupFilter = ref<number | null>(null)
+// The username and the nickname, since an attendee at the desk may give either
+const search = ref<string | null>('')
+const matchesSearch = (user: ListUserEntry, text: string) =>
+  [user.username, user.nickname].some((name) =>
+    name?.toLowerCase().includes(text),
+  )
 const visibleUsers = computed(() => {
-  const filter = $users.statusFilter.value
-  return filter
-    ? data.value.filter((user) => user.status === filter)
-    : data.value
+  const statusFilter = $users.statusFilter.value
+  const groupId = groupFilter.value
+  const text = (search.value ?? '').trim().toLowerCase()
+  return data.value.filter(
+    (user) =>
+      (!statusFilter || user.status === statusFilter) &&
+      (groupId === null || user.permissionGroupId === groupId) &&
+      (!text || matchesSearch(user, text)),
+  )
 })
 
 const selectedIds = ref<number[]>([])
@@ -198,6 +278,15 @@ const onApprove = async (ids: number[]) => {
   if (approved.length < ids.length) {
     await refresh()
   }
+}
+
+// Rejecting deletes the accounts, so it asks first like the reject of a single row.
+const isRejectDialogOpen = ref(false)
+const onRejectSelected = async () => {
+  await $users.reject(selectedPendingIds.value)
+  // Some may have failed or been handled by another admin, so the list reloads whatever came back.
+  selectedIds.value = []
+  await refresh()
 }
 
 const $i18n = useI18n()
@@ -237,6 +326,13 @@ const onConfirmRemove = async (event: ListUserEntry) => {
 </script>
 
 <style lang="scss" scoped>
+.users-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  padding: 8px 16px 0;
+}
+
 .approval-bar {
   display: flex;
   flex-wrap: wrap;

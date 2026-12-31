@@ -83,6 +83,7 @@ import {
   SeatingElementKind,
   SeatingSide,
 } from '@repo/shared/src/api/general/seating/seatingTypes'
+import { occupantName } from '~/utils/seating/draft'
 import {
   CHAIR_SIZE_CM,
   planBounds,
@@ -98,7 +99,7 @@ const props = defineProps<Props>()
 
 const NAME_GAP_CM = 6
 // An SVG text cannot be cut off by the browser, so the line is shortened by characters. The tag stays whole, the
-// username gives way, but keeps a few letters.
+// name gives way, but keeps a few letters.
 const TEXT_MAX_LENGTH = 22
 const NAME_MIN_LENGTH = 4
 
@@ -110,10 +111,9 @@ const viewBox = computed(() => {
 const occupantText = (occupant: SeatingOccupant) => {
   const prefix = occupant.clanTag ? `[${occupant.clanTag}] ` : ''
   const room = Math.max(NAME_MIN_LENGTH, TEXT_MAX_LENGTH - prefix.length)
+  const fullName = occupantName(occupant)
   const name =
-    occupant.username.length > room
-      ? `${occupant.username.slice(0, room - 1)}…`
-      : occupant.username
+    fullName.length > room ? `${fullName.slice(0, room - 1)}…` : fullName
   return `${prefix}${name}`
 }
 

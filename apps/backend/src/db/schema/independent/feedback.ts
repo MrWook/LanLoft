@@ -21,6 +21,8 @@ const feedbackTable = mysqlTable('feedback', {
   }),
   feedback: mediumtext('feedback').notNull(),
   createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+  // set once staff dealt with it, so the page can hide what needs nothing more
+  handledAt: datetime('handledAt', { mode: 'date' }),
 })
 
 export default feedbackTable
@@ -35,4 +37,5 @@ export const insertFeedbackSchema = createInsertSchema(feedbackTable, {
 // Schema for selecting a user - can be used to validate API responses
 export const listFeedbackSchemaEntry = createSelectSchema(feedbackTable, {
   createdAt: Type.String({ format: 'date-time' }),
+  handledAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
 })
