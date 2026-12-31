@@ -17,6 +17,10 @@ const tournamentMatchSummary = Type.Object({
   stage: Type.Enum(TournamentMatchStage),
   group: Type.Union([Type.Number(), Type.Null()]),
   round: Type.Number(),
+  // the rounds of the match's stage, which tell a bracket's final, semi-final and quarter-final
+  roundCount: Type.Number(),
+  // a grand final follows the bracket, so the bracket's last round is the winners final
+  hasGrandFinal: Type.Boolean(),
   status: Type.Enum(TournamentMatchStatus),
   // ip:port of the game server of the match
   server: Type.Union([Type.String(), Type.Null()]),

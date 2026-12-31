@@ -44,18 +44,21 @@ const listRow = (
   ...overrides,
 })
 
-const mockData = (rows: TournamentListRow[]) => {
+const mockData = (rows: TournamentListRow[], tournament = engine) => {
   const findAllMock = vi
     .spyOn(TournamentRepository.prototype, 'findAll')
     .mockResolvedValue(rows)
   const findTeamsMock = vi
     .spyOn(TournamentTeamsRepository.prototype, 'findByTournament')
     .mockImplementation(async (id) =>
-      storedTeams(engine, id).map((team) => ({ ...team, tournamentId: id })),
+      storedTeams(tournament, id).map((team) => ({
+        ...team,
+        tournamentId: id,
+      })),
     )
   const findMatchesMock = vi
     .spyOn(TournamentMatchesRepository.prototype, 'findByTournament')
-    .mockResolvedValue(storedMatches(engine))
+    .mockResolvedValue(storedMatches(tournament))
 
   return { findAllMock, findTeamsMock, findMatchesMock }
 }
@@ -110,6 +113,8 @@ describe('GET /gaming/tournaments/current', () => {
       stage: TournamentMatchStage.BRACKET,
       group: null,
       round: 1,
+      roundCount: 2,
+      hasGrandFinal: false,
       status: TournamentMatchStatus.READY,
       server: null,
       teams: [
@@ -129,6 +134,35 @@ describe('GET /gaming/tournaments/current', () => {
         },
       ],
     })
+  })
+
+  it('should tell the rounds of the bracket and that a grand final follows it in a double elimination', async () => {
+    mockData(
+      [listRow({ mode: TournamentMode.DOUBLE_ELIMINATION })],
+      tournamentOf(TournamentMode.DOUBLE_ELIMINATION, 4),
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/tournaments/current',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().liveMatches).toEqual([
+      expect.objectContaining({
+        stage: TournamentMatchStage.BRACKET,
+        round: 1,
+        roundCount: 2,
+        hasGrandFinal: true,
+      }),
+      expect.objectContaining({
+        stage: TournamentMatchStage.BRACKET,
+        round: 1,
+        roundCount: 2,
+        hasGrandFinal: true,
+      }),
+    ])
   })
 
   it('should show a logged in user their next match and mark their team in the live ones', async () => {

@@ -17,7 +17,7 @@ import {
   type CurrentTournamentData,
 } from './toMatchSummaries'
 
-const { BRACKET, ROUND, GROUP } = TournamentMatchStage
+const { BRACKET, LOSERS, ROUND, GROUP } = TournamentMatchStage
 const { READY, PENDING, REPORTED, DISPUTED, DONE } = TournamentMatchStatus
 
 const dataOf = (
@@ -70,6 +70,8 @@ describe('findLiveMatches', () => {
       stage: BRACKET,
       group: null,
       round: 1,
+      roundCount: 3,
+      hasGrandFinal: false,
       status: READY,
       server: null,
       teams: [
@@ -89,6 +91,28 @@ describe('findLiveMatches', () => {
         },
       ],
     })
+  })
+
+  it('should count the rounds of the stage of every match and tell when a grand final follows', () => {
+    let tournament = tournamentOf(TournamentMode.DOUBLE_ELIMINATION, 8)
+    tournament = playFirst(tournament, BRACKET, 1, 0)
+    tournament = playFirst(tournament, BRACKET, 1, 1)
+
+    const live = findLiveMatches([dataOf(tournament)], null)
+
+    expect(
+      live.map(({ stage, round, roundCount, hasGrandFinal }) => ({
+        stage,
+        round,
+        roundCount,
+        hasGrandFinal,
+      })),
+    ).toEqual([
+      { stage: BRACKET, round: 1, roundCount: 3, hasGrandFinal: true },
+      { stage: BRACKET, round: 1, roundCount: 3, hasGrandFinal: true },
+      { stage: BRACKET, round: 2, roundCount: 3, hasGrandFinal: true },
+      { stage: LOSERS, round: 1, roundCount: 4, hasGrandFinal: true },
+    ])
   })
 
   it('should mark the team of the user as own', () => {

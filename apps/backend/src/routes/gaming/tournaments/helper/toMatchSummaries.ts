@@ -54,7 +54,7 @@ const teamOfUser = (
       )
 
 const toSummary = (
-  { tournament, teams }: CurrentTournamentData,
+  { tournament, teams, matches }: CurrentTournamentData,
   match: StoredMatch,
   ownTeamId: number | null,
 ): TournamentMatchSummary => ({
@@ -64,6 +64,14 @@ const toSummary = (
   stage: match.stage,
   group: match.group,
   round: match.round,
+  roundCount: Math.max(
+    ...matches
+      .filter(({ stage }) => stage === match.stage)
+      .map(({ round }) => round),
+  ),
+  hasGrandFinal: matches.some(
+    ({ stage }) => stage === TournamentMatchStage.GRAND_FINAL,
+  ),
   status: match.status,
   server: match.server ? `${match.server.ip}:${match.server.port}` : null,
   teams: [...match.teams]

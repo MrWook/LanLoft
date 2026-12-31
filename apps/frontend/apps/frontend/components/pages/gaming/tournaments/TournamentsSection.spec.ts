@@ -36,7 +36,7 @@ const team = (teamId: number, name: string, isOwn = false): SummaryTeam => ({
   isOwn,
 })
 
-// A match of round 2 of the CS2 Cup that is ready to be played, between the team of the user and Bravo
+// A match of round 2 of the 5 rounds of the CS2 Cup that is ready to be played, between the team of the user and Bravo
 const createSummary = (
   overrides: Partial<TournamentMatchSummary> = {},
 ): TournamentMatchSummary => ({
@@ -46,6 +46,8 @@ const createSummary = (
   stage: TournamentMatchStage.BRACKET,
   group: null,
   round: 2,
+  roundCount: 5,
+  hasGrandFinal: false,
   status: TournamentMatchStatus.READY,
   server: null,
   teams: [team(1, 'Alpha', true), team(2, 'Bravo')],
