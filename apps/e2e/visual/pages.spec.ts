@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { waitForHydration } from '../support/nuxt'
 import { offerCard, scanCard } from '../support/orders'
 import { visual } from './env'
+import { loadLazyImages } from './lazyImages'
 
 // Every page as the admin sees it, i.e. with all add/edit/delete controls.
 // The content is the seed plus apps/backend/tests/visual/seedExampleData.ts.
@@ -85,34 +86,15 @@ const pages: {
   { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
 
-// VImg loads its image only once it is scrolled into view, which the full page screenshot does not do. It notices that
-// it is in view only with the next frame, so each one stays in view until then: the last image of a page would
-// otherwise be scrolled out again before it noticed, and show up in some screenshots and not in others.
-const loadLazyImages = async (page: Page) => {
-  for (const image of await page.locator('.v-img').all()) {
-    await image.scrollIntoViewIfNeeded()
-    await page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(resolve))
-        }),
-    )
-  }
-  await page.waitForFunction(() =>
-    [...document.images].every((image) => image.complete),
-  )
-  await page.evaluate(() => {
-    window.scrollTo(0, 0)
-  })
-}
-
 test.beforeEach(async ({ page }) => {
   // the frontend server runs with the same time, see fixedClock.mts
   await page.clock.setFixedTime(visual.fixedTime)
 })
 
-// The drawer scrolls on its own, so whatever of the sidebar is below the viewport is missing from every screenshot
-test('the whole sidebar fits into the viewport', async ({ page }) => {
+// The drawer scrolls on its own, so whatever of the sidebar is below the viewport is missing from every screenshot.
+// A phone shows no sidebar next to the page, only the drawer of the next test.
+test('the whole sidebar fits into the viewport', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sidebar is a drawer on a phone')
   await page.goto('/')
   await waitForHydration(page)
 
@@ -127,6 +109,17 @@ test('the whole sidebar fits into the viewport', async ({ page }) => {
     scrollHeight,
     'the sidebar needs a taller viewport in playwright.visual.config.ts',
   ).toBeLessThanOrEqual(clientHeight)
+})
+
+// On a phone the sidebar is a drawer over the page, opened from the app bar
+test('the menu drawer looks as before', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the sidebar is in every desktop screenshot')
+  await page.goto('/')
+  await waitForHydration(page)
+  await page.getByTestId('drawer-icon').click()
+  await expect(page.getByTestId('layout-sidebar')).toBeInViewport()
+
+  await expect(page).toHaveScreenshot(['pages', 'menu.png'])
 })
 
 for (const { name, path, readyTestId, prepare } of pages) {

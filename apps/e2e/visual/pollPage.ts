@@ -44,11 +44,19 @@ export const openPollPage = async (page: Page) => {
       },
     })
   })
-  await page
-    .getByTestId('layout-sidebar')
-    .getByText(de.menu.general.poll, { exact: true })
-    .click()
+  // below Vuetify's lg breakpoint (1145px) the sidebar is a drawer, closed until the app bar's button opens it
+  const sidebar = page.getByTestId('layout-sidebar')
+  const isDrawer = (page.viewportSize()?.width ?? 0) < 1145
+  if (isDrawer) {
+    await page.getByTestId('drawer-icon').click()
+    await expect(sidebar).toBeInViewport()
+  }
+  await sidebar.getByText(de.menu.general.poll, { exact: true }).click()
   await expect(page).toHaveURL('/general/poll')
+  // the drawer slides shut after the navigation, and would show behind a dialog's corners
+  if (isDrawer) {
+    await expect(sidebar).not.toBeInViewport()
+  }
   await expect(page.getByTestId('poll-section-open')).toBeVisible()
   await expect(page.getByTestId('poll-section-closed')).toBeVisible()
 }

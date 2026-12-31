@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import de from '../support/i18n'
 import { waitForHydration } from '../support/nuxt'
@@ -14,8 +15,10 @@ import { offerCard, queueOrder, scanCard } from '../support/orders'
 interface Dialog {
   name: string
   path: string
-  // opens the dialog and returns it once its content is loaded
-  open: (page: Page) => Promise<Locator>
+  // opens the dialog and returns it once its content is loaded, on a phone (the mobile project) too
+  open: (page: Page, isMobile: boolean) => Promise<Locator>
+  // why the dialog does not exist on a phone
+  skipOnMobile?: string
 }
 
 // a game information, a game server and an event of the seed and seedExampleData.ts
@@ -56,20 +59,27 @@ const waitForOpenAnimation = async (content: Locator) => {
   await content.evaluate(async (element) => {
     // the content of the overlay is what moves, e.g. around the card of the timetable event
     const overlay = element.closest('.v-overlay__content') ?? element
+    // the scrim fades in next to the content and shows through the dialog's rounded corners
+    const scrim = overlay.parentElement?.querySelector('.v-overlay__scrim')
     const isAnimating = () =>
-      overlay
-        .getAnimations({ subtree: true })
-        .some(
-          (animation) =>
-            animation.effect?.getComputedTiming().iterations !== Infinity,
-        )
+      [
+        ...overlay.getAnimations({ subtree: true }),
+        ...(scrim?.getAnimations() ?? []),
+      ].some(
+        (animation) =>
+          animation.effect?.getComputedTiming().iterations !== Infinity,
+      )
     while (getComputedStyle(overlay).opacity !== '1' || isAnimating()) {
       await new Promise(requestAnimationFrame)
     }
   })
 }
 
-// The card of the dialog, without the scrim and the page behind it
+// The card of the dialog, without the page behind it, so a change of the page shows up in pages.spec.ts alone. On a
+// phone's fractional pixel ratio the screenshot's edge takes in part of a pixel next to the dialog, which shows the
+// page beyond the scrim, depending on how far it scrolled.
+const dialogOnly = { stylePath: join(__dirname, 'dialogOnly.css') }
+
 const openDialog = async (page: Page, opener: Locator) => {
   await opener.click()
   const dialog = page.getByRole('dialog').locator('.v-overlay__content')
@@ -244,11 +254,20 @@ const dialogs: Dialog[] = [
     name: 'timetable-event-details',
     path: '/gaming/timetable',
     open: openTimetableEvent,
+    skipOnMobile: 'a phone shows the agenda, whose entries open no details',
   },
   {
     name: 'timetable-event-edit',
     path: '/gaming/timetable',
-    open: async (page) => {
+    open: async (page, isMobile) => {
+      // a phone shows the agenda instead of the calendar, with the edit button on the entry itself
+      if (isMobile) {
+        const entry = page
+          .getByTestId('timetable-agenda-entry')
+          .filter({ hasText: timetableEvent })
+          .first()
+        return openDialog(page, entry.getByTestId('button-edit'))
+      }
       const details = await openTimetableEvent(page)
       return openDialog(page, details.getByTestId('button-edit'))
     },
@@ -512,14 +531,15 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(visual.fixedTime)
 })
 
-for (const { name, path, open } of dialogs) {
-  test(`the ${name} dialog looks as before`, async ({ page }) => {
+for (const { name, path, open, skipOnMobile } of dialogs) {
+  test(`the ${name} dialog looks as before`, async ({ page, isMobile }) => {
+    test.skip(isMobile && skipOnMobile !== undefined, skipOnMobile)
     await page.goto(path)
     await waitForHydration(page)
 
-    const dialog = await open(page)
+    const dialog = await open(page, isMobile)
 
-    await expect(dialog).toHaveScreenshot(`dialog-${name}.png`)
+    await expect(dialog).toHaveScreenshot(`dialog-${name}.png`, dialogOnly)
   })
 }
 
@@ -537,6 +557,6 @@ test.describe('logged out', () => {
         .getByRole('button', { name: de.login.login }),
     )
 
-    await expect(dialog).toHaveScreenshot('dialog-login.png')
+    await expect(dialog).toHaveScreenshot('dialog-login.png', dialogOnly)
   })
 })

@@ -1,0 +1,6 @@
+/* The page behind a dialog, hidden for its screenshot (see dialogs.spec.ts) */
+.v-main,
+.v-app-bar,
+.v-navigation-drawer {
+  visibility: hidden;
+}

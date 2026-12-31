@@ -38,9 +38,21 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         // the width of Lighthouse's desktop preset, which shows the sidebar next to the content, and tall enough for
         // the admin's whole sidebar (see pages.spec.ts)
-        viewport: { width: 1350, height: 1200 },
+        viewport: { width: 1350, height: 1250 },
         storageState: VISUAL_ADMIN_STORAGE_STATE,
       },
+      dependencies: ['setup'],
+    },
+    {
+      // every page and dialog again on a phone, in Chromium like the desktop screenshots, with the baselines in their
+      // own folder so the desktop ones keep their names
+      name: 'mobile',
+      use: {
+        ...devices['Pixel 5'],
+        storageState: VISUAL_ADMIN_STORAGE_STATE,
+      },
+      snapshotPathTemplate:
+        '{testDir}/__screenshots__/{platform}/mobile/{arg}{ext}',
       dependencies: ['setup'],
     },
   ],
