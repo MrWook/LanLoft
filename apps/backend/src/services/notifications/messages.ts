@@ -1,0 +1,70 @@
+import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
+
+export enum NotificationKey {
+  ORDER_READY = 'orderReady',
+  ORDER_REJECTED = 'orderRejected',
+  MATCH_READY = 'matchReady',
+  RESULT_REPORTED = 'resultReported',
+  RESULT_SETTLED = 'resultSettled',
+  GAME_SEARCH_CLOSED = 'gameSearchClosed',
+  SEAT_ASSIGNED = 'seatAssigned',
+  SIGN_UP_APPROVED = 'signUpApproved',
+}
+
+type Language = 'de' | 'en'
+
+// The placeholders are written as {name} and are filled from the params of the notification.
+const texts: Record<Language, Record<NotificationKey, string>> = {
+  de: {
+    [NotificationKey.ORDER_READY]: 'Deine Bestellung #{order} ist abholbereit.',
+    [NotificationKey.ORDER_REJECTED]:
+      'Deine Bestellung #{order} wurde abgelehnt.',
+    [NotificationKey.MATCH_READY]: 'Dein Match in {tournament} ist bereit.',
+    [NotificationKey.RESULT_REPORTED]:
+      'Für dein Match in {tournament} wurde ein Ergebnis gemeldet.',
+    [NotificationKey.RESULT_SETTLED]:
+      'Das Ergebnis deines Matches in {tournament} steht fest.',
+    [NotificationKey.GAME_SEARCH_CLOSED]:
+      'Die Spielersuche für {game} ist geschlossen.',
+    [NotificationKey.SEAT_ASSIGNED]: 'Dir wurde der Platz {seat} zugewiesen.',
+    [NotificationKey.SIGN_UP_APPROVED]: 'Deine Anmeldung wurde freigegeben.',
+  },
+  en: {
+    [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
+    [NotificationKey.ORDER_REJECTED]: 'Your order #{order} was rejected.',
+    [NotificationKey.MATCH_READY]: 'Your match in {tournament} is ready.',
+    [NotificationKey.RESULT_REPORTED]:
+      'A result was reported for your match in {tournament}.',
+    [NotificationKey.RESULT_SETTLED]:
+      'The result of your match in {tournament} is settled.',
+    [NotificationKey.GAME_SEARCH_CLOSED]:
+      'The player search for {game} is closed.',
+    [NotificationKey.SEAT_ASSIGNED]: 'You have been assigned seat {seat}.',
+    [NotificationKey.SIGN_UP_APPROVED]: 'Your sign-up has been approved.',
+  },
+}
+
+export function notificationText(
+  language: string,
+  key: NotificationKey,
+  params: Record<string, string | number>,
+): string {
+  // Every language without a text of its own gets the english one.
+  const lang: Language = language === 'de' ? 'de' : 'en'
+  const text = texts[lang][key].replace(
+    /\{(\w+)\}/g,
+    (placeholder, name: string) =>
+      name in params ? String(params[name]) : placeholder,
+  )
+
+  if (text.length <= ANNOUNCEMENT_MAX_LENGTH) {
+    return text
+  }
+  // The limit counts UTF-16 units like the schema does, so the cut must not split a surrogate pair.
+  let cut = ANNOUNCEMENT_MAX_LENGTH - 1
+  const lastCode = text.charCodeAt(cut - 1)
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    cut -= 1
+  }
+  return `${text.slice(0, cut)}…`
+}
