@@ -545,7 +545,7 @@ const copyToken = async () => {
 // The tree fills it on mount as well; starting from the stored menu keeps the menu tab from showing as unsaved before.
 const selectedMenuEntries = ref<string[]>(activeMenuKeys(menu.value))
 
-// Whether a value differs, compared as JSON, since the form holds plain values and arrays.
+// Whether both records hold the same values, compared as JSON per key, since the form holds plain values and arrays.
 const isSameRecord = (record: object, other: object) => {
   const otherValues = new Map(Object.entries(other))
   const entries = Object.entries(record)
