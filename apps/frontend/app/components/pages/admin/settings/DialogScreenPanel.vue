@@ -16,7 +16,7 @@
             :label="$t('pages.settings.customPanels.dialog.title')"
             :counter="SCREEN_PANEL_TITLE_MAX_LENGTH"
             :maxlength="SCREEN_PANEL_TITLE_MAX_LENGTH"
-            :rules="[ruleTitle]"
+            :rules="[ruleFilled]"
           />
         </VCol>
         <VCol cols="12">
@@ -25,6 +25,8 @@
             v-model="model.markup"
             name="markup"
             :label="$t('pages.settings.customPanels.dialog.markup')"
+            :counter="SCREEN_PANEL_MARKUP_MAX_LENGTH"
+            :maxlength="SCREEN_PANEL_MARKUP_MAX_LENGTH"
             auto-grow
           />
         </VCol>
@@ -58,6 +60,7 @@
         </VCol>
         <VCol cols="12" sm="6">
           <VTextField
+            ref="showUntilField"
             v-model="model.showUntil"
             name="showUntil"
             type="datetime-local"
@@ -75,9 +78,12 @@ import { format } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
 import useScreenPanelsAdmin from '~/composables/pages/admin/useScreenPanelsAdmin'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
+import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 import {
+  SCREEN_PANEL_MARKUP_MAX_LENGTH,
   SCREEN_PANEL_TITLE_MAX_LENGTH,
   type EditScreenPanelBody,
 } from '@repo/shared/src/api/admin/screen/editScreenPanel.schema'
@@ -105,6 +111,7 @@ const $emit = defineEmits<{
 }>()
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
+const { ruleFilled } = useFormRules()
 const $panels = useScreenPanelsAdmin()
 
 const isEdit = computed(() => {
@@ -117,26 +124,22 @@ const toLocalInput = (value: string | null) =>
 const toIso = (value: string) =>
   value === '' ? null : new Date(value).toISOString()
 
-const createForm = (): ScreenPanelForm => ({
-  title: props.data?.title ?? '',
-  markup: props.data?.markup ?? '',
+const createForm = (
+  data: ScreenPanelItem | null | undefined,
+): ScreenPanelForm => ({
+  title: data?.title ?? '',
+  markup: data?.markup ?? '',
   image: null,
   removeImage: false,
-  showFrom: toLocalInput(props.data?.showFrom ?? null),
-  showUntil: toLocalInput(props.data?.showUntil ?? null),
+  showFrom: toLocalInput(data?.showFrom ?? null),
+  showUntil: toLocalInput(data?.showUntil ?? null),
 })
-const model = ref<ScreenPanelForm>(createForm())
+const model = ref<ScreenPanelForm>(createForm(props.data))
 
 // The form shows the panel whenever the dialog opens, not what was left in it when it closed
-watch(isDialogOpen, (isOpen) => {
-  if (isOpen) {
-    model.value = createForm()
-  }
+useFillOnOpen(props, (data) => {
+  model.value = createForm(data)
 })
-
-// the backend refuses a title of only spaces as well
-const ruleTitle = (value: string) =>
-  value.trim() === '' ? $i18n.t('form.validation.required') : true
 const isWindowValid = () => {
   const { showFrom, showUntil } = model.value
   return (
@@ -149,6 +152,20 @@ const ruleWindow = () =>
   isWindowValid()
     ? true
     : $i18n.t('pages.settings.customPanels.dialog.windowInvalid')
+
+// A field is validated when its own value changes, so an error under "Show until" would stay after "Show from" is
+// moved before it, and a "Show from" moved past it would show none until the save.
+const showUntilField = useTemplateRef<{ validate: () => Promise<string[]> }>(
+  'showUntilField',
+)
+watch(
+  () => model.value.showFrom,
+  () => {
+    if (model.value.showUntil) {
+      void showUntilField.value?.validate()
+    }
+  },
+)
 
 // null for a form the rules refuse
 const toBody = (): EditScreenPanelBody | null => {

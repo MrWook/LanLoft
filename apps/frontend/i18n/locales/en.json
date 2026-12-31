@@ -1394,7 +1394,6 @@
         "permissionGroupsCreate": "Add groups",
         "permissionGroupsEdit": "Edit groups and their permissions",
         "permissionGroupsDelete": "Delete groups",
-        "screenPanelsEdit": "Create, edit and delete the custom panels of the big screen",
         "settingsEdit": "Change the settings",
         "settingsExportDatabase": "Export the database",
         "settingsVersion": "See the version and new releases",

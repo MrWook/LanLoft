@@ -73,9 +73,9 @@ export default function useScreenPanelsAdmin() {
   }
 
   const $permissions = usePermissions()
-  // creating, editing and deleting share one permission
+  // the panels have no permission of their own: the routes share the settings' one
   const isAllowedToEdit = computed(() => {
-    return $permissions.checkPermissionByRouteName('screenPanelsEdit')
+    return $permissions.checkPermissionByRouteName('settingsEdit')
   })
 
   return {

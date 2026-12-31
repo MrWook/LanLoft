@@ -768,7 +768,7 @@ describe('settings page', () => {
     }
 
     it('should create a panel and list it in the picker', async () => {
-      grantPermissions('settingsEdit', 'screenPanelsEdit')
+      grantPermissions('settingsEdit')
       answerPanels([])
       await renderPage()
 
@@ -805,7 +805,7 @@ describe('settings page', () => {
     })
 
     it('should list the custom panels after the fixed ones by their title', async () => {
-      grantPermissions('settingsEdit', 'screenPanelsEdit')
+      grantPermissions('settingsEdit')
       answerPanels([
         { ...wifi, id: 4, title: 'Quiet hours' },
         { ...wifi, id: 5, title: 'Hall' },
@@ -820,7 +820,7 @@ describe('settings page', () => {
     })
 
     it('should save a custom panel picked in the order it was picked', async () => {
-      grantPermissions('settingsEdit', 'screenPanelsEdit')
+      grantPermissions('settingsEdit')
       answerPanels([wifi])
       await renderPage([], { screenPanels: ['playing'] })
       await screen.findByTestId('custom-panel-title-3')

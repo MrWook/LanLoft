@@ -1326,7 +1326,6 @@
         "permissionGroupsCreate": "Gruppen hinzufügen",
         "permissionGroupsEdit": "Gruppen und ihre Berechtigungen bearbeiten",
         "permissionGroupsDelete": "Gruppen löschen",
-        "screenPanelsEdit": "Eigene Panels des großen Bildschirms anlegen, bearbeiten und löschen",
         "settingsEdit": "Einstellungen ändern",
         "settingsExportDatabase": "Datenbank exportieren",
         "settingsVersion": "Version und neue Releases ansehen",
