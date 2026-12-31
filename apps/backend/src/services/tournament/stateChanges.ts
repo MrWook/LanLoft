@@ -1,0 +1,293 @@
+import {
+  TournamentMatchStatus,
+  TournamentStatus,
+  TournamentTeamStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
+import { checkStart, generateMatches } from './generateMatches'
+import { applyResult, normalizeResult } from './results'
+import { cloneMatches } from './settle'
+import { isTournamentFinished } from './standings'
+import TournamentError from './TournamentError'
+import type {
+  EngineMatch,
+  EngineTournament,
+  MatchResultEntry,
+  ResultInput,
+  StateChange,
+  StateTeam,
+  TournamentState,
+} from './types'
+
+const { REGISTRATION, CHECK_IN, RUNNING } = TournamentStatus
+const { REGISTERED, CHECKED_IN, PLAYING, NOT_STARTED } = TournamentTeamStatus
+const { PENDING, READY, REPORTED, DISPUTED } = TournamentMatchStatus
+
+// The state changes are pure: they read the state, throw a TournamentError when the change is not allowed and
+// otherwise return what to store, the matches as their complete new list. The repository runs one in a locked
+// transaction and stores the difference.
+
+// The engine's view of the tournament: the teams that play, with their seeds
+export const toEngineTournament = (
+  state: TournamentState,
+): EngineTournament => ({
+  mode: state.mode,
+  settings: state.settings,
+  teams: state.teams
+    .filter((team) => team.status === PLAYING)
+    // A team that plays got its seed when the tournament started
+    .map((team) => ({ id: team.id, seed: team.seed! })),
+  matches: state.matches,
+})
+
+const shuffle = <T>(items: T[], random: () => number): T[] => {
+  const shuffled = [...items]
+
+  // Fisher-Yates
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1))
+    const swapped = shuffled[index]
+
+    shuffled[index] = shuffled[other]
+    shuffled[other] = swapped
+  }
+
+  return shuffled
+}
+
+// The complete teams (and, when started from the check-in, the checked in ones) start to play, the rest does not. The
+// seeded teams get the first seeds by their seed, the unseeded ones follow in an order drawn with random. They are
+// sorted before they are shuffled, so the draw does not depend on the order the teams were read in.
+export const startTournament = (
+  state: TournamentState,
+  random: () => number,
+): StateChange => {
+  if (state.status !== REGISTRATION && state.status !== CHECK_IN) {
+    throw new TournamentError(ErrorCodes.tournamentNotOpen)
+  }
+
+  const needsCheckIn = state.status === CHECK_IN
+  const playing = state.teams.filter(
+    (team) =>
+      team.memberUserIds.length >= state.minTeamSize &&
+      (!needsCheckIn || team.status === CHECKED_IN),
+  )
+  const error = checkStart(state.mode, state.settings, playing.length)
+
+  if (error) {
+    throw new TournamentError(error)
+  }
+
+  const seeded = playing
+    .filter((team) => team.seed !== null)
+    .sort((a, b) => a.seed! - b.seed! || a.id - b.id)
+  const unseeded = playing
+    .filter((team) => team.seed === null)
+    .sort((a, b) => a.id - b.id)
+  const ordered = [...seeded, ...shuffle(unseeded, random)]
+  const seeds = new Map(ordered.map((team, index) => [team.id, index + 1]))
+
+  return {
+    status: RUNNING,
+    teams: state.teams.map((team) => {
+      const seed = seeds.get(team.id)
+
+      return seed === undefined
+        ? { id: team.id, status: NOT_STARTED, seed: null }
+        : { id: team.id, status: PLAYING, seed }
+    }),
+    matches: generateMatches(
+      state.mode,
+      state.settings,
+      ordered.map((team) => team.id),
+    ),
+  }
+}
+
+const statusAfterReset = (team: StateTeam) => {
+  switch (team.status) {
+    case PLAYING:
+      return CHECKED_IN
+    case NOT_STARTED:
+      return REGISTERED
+    default:
+      return team.status
+  }
+}
+
+// Takes the tournament back to the check-in: no matches, the teams that played checked in and keeping their seeds
+export const resetTournament = (state: TournamentState): StateChange => {
+  if (state.status !== RUNNING && state.status !== TournamentStatus.DONE) {
+    throw new TournamentError(ErrorCodes.tournamentNotRunning)
+  }
+
+  return {
+    status: CHECK_IN,
+    matches: [],
+    teams: state.teams.map((team) => ({
+      id: team.id,
+      status: statusAfterReset(team),
+      seed: team.seed,
+    })),
+  }
+}
+
+const assertRunning = (state: TournamentState) => {
+  if (state.status !== RUNNING) {
+    throw new TournamentError(ErrorCodes.tournamentNotRunning)
+  }
+}
+
+const findMatch = (state: TournamentState, matchKey: string): EngineMatch => {
+  const match = state.matches.find((candidate) => candidate.key === matchKey)
+
+  if (!match) {
+    throw new TournamentError(ErrorCodes.notFound)
+  }
+
+  return match
+}
+
+// The id of the team in the match that the user is a member of. A guest is a member without a user, so no user is
+// ever matched to one.
+const teamOfUser = (
+  state: TournamentState,
+  match: EngineMatch,
+  userId: number,
+): number => {
+  const team = state.teams.find(
+    (candidate) =>
+      candidate.memberUserIds.includes(userId) &&
+      match.teams.some((entry) => entry.teamId === candidate.id),
+  )
+
+  if (!team) {
+    throw new TournamentError(ErrorCodes.tournamentNotParticipant)
+  }
+
+  return team.id
+}
+
+// What confirming and disputing have in common: a user of the other team than the one that reported the result
+const findReportedMatch = (
+  state: TournamentState,
+  matchKey: string,
+  userId: number,
+): EngineMatch => {
+  assertRunning(state)
+
+  const match = findMatch(state, matchKey)
+  const teamId = teamOfUser(state, match, userId)
+
+  if (match.status !== REPORTED) {
+    throw new TournamentError(ErrorCodes.tournamentMatchNotReady)
+  }
+
+  if (match.reportedByTeamId === teamId) {
+    throw new TournamentError(ErrorCodes.tournamentOwnReport)
+  }
+
+  return match
+}
+
+// A team of the match reports its result, which waits for the other team to confirm or dispute it. The reporting team
+// can report again until then.
+export const reportResult = (
+  state: TournamentState,
+  matchKey: string,
+  userId: number,
+  input: ResultInput[],
+): StateChange => {
+  assertRunning(state)
+
+  const match = findMatch(state, matchKey)
+  const teamId = teamOfUser(state, match, userId)
+
+  if (
+    match.status !== READY &&
+    !(match.status === REPORTED && match.reportedByTeamId === teamId)
+  ) {
+    throw new TournamentError(ErrorCodes.tournamentMatchNotReady)
+  }
+
+  const result = normalizeResult(toEngineTournament(state), match, input)
+  const matches = cloneMatches(state.matches)
+  const reported = matches.find((candidate) => candidate.key === matchKey)!
+
+  reported.teams.forEach((team) => {
+    const entry = result.find((candidate) => candidate.teamId === team.teamId)
+
+    team.score = entry?.score ?? null
+    team.rank = entry?.rank ?? null
+  })
+  reported.status = REPORTED
+  reported.reportedByTeamId = teamId
+
+  return { matches }
+}
+
+// The other team agrees with the reported result: it counts, the teams move on
+export const confirmResult = (
+  state: TournamentState,
+  matchKey: string,
+  userId: number,
+): StateChange => {
+  const match = findReportedMatch(state, matchKey, userId)
+  const tournament = toEngineTournament(state)
+  // The result was normalized when it was reported, so every team has its rank
+  const result: MatchResultEntry[] = match.teams.map((team) => ({
+    teamId: team.teamId,
+    score: team.score,
+    rank: team.rank!,
+  }))
+  const matches = applyResult(tournament, matchKey, result)
+
+  return isTournamentFinished({ ...tournament, matches })
+    ? { status: TournamentStatus.DONE, matches }
+    : { matches }
+}
+
+// The other team does not agree: the match waits for an admin to set the result
+export const disputeResult = (
+  state: TournamentState,
+  matchKey: string,
+  userId: number,
+): StateChange => {
+  findReportedMatch(state, matchKey, userId)
+
+  const matches = cloneMatches(state.matches)
+
+  matches.find((candidate) => candidate.key === matchKey)!.status = DISPUTED
+
+  return { matches }
+}
+
+// An admin sets the result of a match, whatever it waits for, or corrects the result of a done one. A correction can
+// finish a tournament that was not finished yet, or reopen one that was.
+export const setResult = (
+  state: TournamentState,
+  matchKey: string,
+  input: ResultInput[],
+): StateChange => {
+  if (state.status !== RUNNING && state.status !== TournamentStatus.DONE) {
+    throw new TournamentError(ErrorCodes.tournamentNotRunning)
+  }
+
+  const match = findMatch(state, matchKey)
+
+  // Without both of its teams a result of the match would be called invalid
+  if (match.status === PENDING || match.isBye) {
+    throw new TournamentError(ErrorCodes.tournamentMatchNotReady)
+  }
+
+  const tournament = toEngineTournament(state)
+  const result = normalizeResult(tournament, match, input)
+  const matches = applyResult(tournament, matchKey, result)
+
+  return {
+    status: isTournamentFinished({ ...tournament, matches })
+      ? TournamentStatus.DONE
+      : RUNNING,
+    matches,
+  }
+}

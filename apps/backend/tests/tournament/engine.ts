@@ -1,5 +1,7 @@
 import {
   TournamentMatchStatus,
+  TournamentStatus,
+  TournamentTeamStatus,
   type TournamentMatchStage,
   type TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -10,9 +12,12 @@ import {
 import { generateMatches } from '../../src/services/tournament/generateMatches'
 import { newMatchKey } from '../../src/services/tournament/matchKey'
 import { applyResult } from '../../src/services/tournament/results'
+import TournamentError from '../../src/services/tournament/TournamentError'
+import type { ErrorCodes } from '../../src/fastify/errors/customErrors'
 import type {
   EngineMatch,
   EngineTournament,
+  TournamentState,
 } from '../../src/services/tournament/types'
 
 // A started tournament of the engine, team id = 100 + seed, so seed 1 is id 101
@@ -115,4 +120,40 @@ export const playOut = (
   }
 
   throw new Error('the tournament does not end')
+}
+
+// The user of the one member of a team in stateOf: the team id times 10, so team 101 has user 1010
+export const userOf = (teamId: number) => teamId * 10
+
+// The stored state of a started engine tournament: every team plays and has one member
+export const stateOf = (
+  tournament: EngineTournament,
+  status: TournamentStatus = TournamentStatus.RUNNING,
+): TournamentState => ({
+  mode: tournament.mode,
+  status,
+  settings: tournament.settings,
+  minTeamSize: 1,
+  teams: tournament.teams.map((team) => ({
+    id: team.id,
+    status: TournamentTeamStatus.PLAYING,
+    seed: team.seed,
+    memberUserIds: [userOf(team.id)],
+  })),
+  matches: tournament.matches,
+})
+
+// The code of the TournamentError the action throws, undefined when it does not throw
+export const errorOf = (action: () => unknown): ErrorCodes | undefined => {
+  try {
+    action()
+  } catch (error) {
+    if (error instanceof TournamentError) {
+      return error.code
+    }
+
+    throw error
+  }
+
+  return undefined
 }
