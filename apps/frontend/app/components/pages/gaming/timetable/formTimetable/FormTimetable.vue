@@ -55,7 +55,10 @@
 
 <script lang="ts" setup>
 import FormTimetableEventMenu from '~/components/pages/gaming/timetable/formTimetable/FormTimetableEventMenu.vue'
-import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import type {
+  TimetableEntryEvent,
+  TimetableEvent,
+} from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import getShownHours from '~/components/pages/gaming/timetable/formTimetable/getShownHours'
 import useSettings from '~/composables/useSettings'
 import useTimeZone from '~/composables/useTimeZone'
@@ -109,13 +112,18 @@ const calendarEvents = computed(() =>
 )
 const nowWallClock = computed(() => toWallClock(props.now, timeZone.value))
 
-const $emit = defineEmits(['edit', 'delete', 'remind'])
+const $emit = defineEmits<{
+  // a tournament is edited on its own page, so only an entry is edited or deleted here
+  edit: [event: TimetableEntryEvent]
+  delete: [event: TimetableEntryEvent]
+  remind: [event: TimetableEvent]
+}>()
 
-const onEdit = (timeTableEvent: TimetableEvent) => {
+const onEdit = (timeTableEvent: TimetableEntryEvent) => {
   $emit('edit', timeTableEvent)
 }
 
-const onDelete = (timeTableEvent: TimetableEvent) => {
+const onDelete = (timeTableEvent: TimetableEntryEvent) => {
   $emit('delete', timeTableEvent)
 }
 

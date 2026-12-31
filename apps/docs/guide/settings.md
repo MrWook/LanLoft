@@ -62,6 +62,13 @@ Drag a section by its handle or move it with the arrows; **Reset to the shipped 
 change the order for themselves and hide sections in their profile, and what you set here stays the order of everyone
 who has not. A section whose page you switched off on the **Menu** tab is hidden for everyone, whatever the order says.
 
+## Timetable
+
+**Tournaments in the timetable** lists the start of every [tournament](./tournaments) that has one in the
+[timetable](./timetable#tournaments), the calendar subscription and **Now & next**, and lets attendees set a reminder
+for it. It is on by default. Switched off, the tournaments leave all of these and their reminders are no longer sent;
+the reminders attendees set stay and are sent again once you switch it back on.
+
 ## Notifications
 
 **Quiet hours from** and **Quiet hours until** set the party's quiet hours, e.g. `02:00` to `09:00`. In that time nobody

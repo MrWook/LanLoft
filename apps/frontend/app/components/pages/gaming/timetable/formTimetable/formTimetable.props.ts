@@ -1,12 +1,13 @@
 /* istanbul ignore file */
 import type { TimetableEventStatus } from '~/components/pages/gaming/timetable/timetableEventColors'
 
-export interface TimetableEvent {
-  id: number
+interface TimetableEventBase {
+  // unique across the kinds, an entry and a tournament can share their id
+  key: string
   start: Date
+  // a tournament has no end, it is drawn for TOURNAMENT_DRAWN_MINUTES (utils/timetableNowNext) from its start
   end: Date
   title: string
-  content: string
   deletable?: boolean
   editable?: boolean
   // the bell: the user may set reminders and the event is not over yet
@@ -18,3 +19,18 @@ export interface TimetableEvent {
   status?: TimetableEventStatus
   timed: boolean
 }
+
+export interface TimetableEntryEvent extends TimetableEventBase {
+  kind: 'entry'
+  id: number
+  content: string
+}
+
+export interface TimetableTournamentEvent extends TimetableEventBase {
+  kind: 'tournament'
+  tournamentId: number
+  checkInOpen: boolean
+  gameName: string | null
+}
+
+export type TimetableEvent = TimetableEntryEvent | TimetableTournamentEvent

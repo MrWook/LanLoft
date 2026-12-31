@@ -109,7 +109,10 @@
       },
       "empty": "No entries have been added yet.",
       "nowNext": "Now & next",
-      "nothingNext": "Nothing is running and nothing else is coming up."
+      "nothingNext": "Nothing is running and nothing else is coming up.",
+      "checkInOpen": "Check-in open",
+      "tournament": "Tournament",
+      "openTournament": "Open the tournament"
     },
     "downloads": {
       "header": "Downloads",
@@ -1015,6 +1018,8 @@
       "screenQrCornerHint": "Shows a small QR code of LanLoft in the bottom right corner of every panel. While self registration is on, it leads to the sign-up.",
       "chatFeatureGroups": "Chat groups for teams and game searches",
       "chatFeatureGroupsHint": "Opens a chat group for every team of a tournament and every game search as soon as it has a second member. Its members are the team's or the search's, nobody edits them by hand. Teams and searches that exist when you switch this on get their chat group at their next change.",
+      "timetableShowTournaments": "Tournaments in the timetable",
+      "timetableShowTournamentsHint": "Lists the start of every tournament that has one in the timetable, the calendar subscription and now and next, and reminds those who ask for it before the start. Switched off, the tournaments leave the timetable and their reminders are no longer sent.",
       "announcementsChatRoom": "Announcement room",
       "announcementsChatRoomHint": "Announcements to everyone are also posted into this read-only chat room, as their author. Empty posts none.",
       "announcementsChatRoomNone": "None",
@@ -1213,6 +1218,7 @@
         "accounts": "Accounts",
         "screen": "Big screen",
         "home": "Home page",
+        "timetable": "Timetable",
         "notifications": "Notifications",
         "chat": "Chat",
         "integrations": "Integrations",

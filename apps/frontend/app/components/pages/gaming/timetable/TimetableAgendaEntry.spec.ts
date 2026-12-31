@@ -4,10 +4,15 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
-import type { TimetableEvent } from './formTimetable/formTimetable.props'
+import type {
+  TimetableEntryEvent,
+  TimetableTournamentEvent,
+} from './formTimetable/formTimetable.props'
 import TimetableAgendaEntry from './TimetableAgendaEntry.vue'
 
-const event: TimetableEvent = {
+const event: TimetableEntryEvent = {
+  kind: 'entry',
+  key: 'entry-3',
   id: 3,
   title: 'Tournament',
   content: 'Bring your own mouse',
@@ -22,7 +27,7 @@ const event: TimetableEvent = {
 }
 
 const renderEntry = (
-  overrides: Partial<TimetableEvent> = {},
+  overrides: Partial<TimetableEntryEvent> = {},
   props: { showDay?: boolean } = {},
 ) => {
   return renderComponent(TimetableAgendaEntry, {
@@ -132,6 +137,83 @@ describe('TimetableAgendaEntry', () => {
       'aria-pressed',
       'false',
     )
+  })
+})
+
+// 18:00 in Berlin, drawn half an hour long
+const tournament: TimetableTournamentEvent = {
+  kind: 'tournament',
+  key: 'tournament-7',
+  tournamentId: 7,
+  title: 'Rocket League Cup',
+  gameName: 'Rocket League',
+  checkInOpen: false,
+  start: new Date('2026-10-16T16:00:00Z'),
+  end: new Date('2026-10-16T16:30:00Z'),
+  editable: false,
+  deletable: false,
+  color: 'event-upcoming',
+  status: 'upcoming',
+  timed: true,
+}
+
+const renderTournament = (
+  overrides: Partial<TimetableTournamentEvent> = {},
+) => {
+  return renderComponent(TimetableAgendaEntry, {
+    props: { event: { ...tournament, ...overrides } },
+  })
+}
+
+describe('TimetableAgendaEntry of a tournament', () => {
+  it('should show a tournament with a trophy and link it', () => {
+    renderTournament()
+
+    expect(screen.getByTestId('timetable-agenda-trophy')).toHaveAttribute(
+      'aria-label',
+      'pages.timetable.tournament',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Rocket League Cup' }),
+    ).toHaveAttribute('href', '/gaming/tournaments/7')
+    expect(screen.getByText('Rocket League')).toBeInTheDocument()
+    // a tournament has a start and no end
+    expect(screen.getByTestId('timetable-agenda-time')).toHaveTextContent(
+      /^18:00$/,
+    )
+    // the search leads to the tournament's own page, not to its start in the timetable
+    expect(screen.getByTestId('timetable-agenda-entry')).not.toHaveAttribute(
+      'data-highlight-id',
+    )
+  })
+
+  it('should show check-in open instead of the status', () => {
+    renderTournament({ checkInOpen: true, status: 'running' })
+
+    expect(screen.getByTestId('timetable-agenda-check-in')).toHaveTextContent(
+      'pages.timetable.checkInOpen',
+    )
+    expect(
+      screen.queryByTestId('timetable-agenda-status'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should not show check-in open while it is closed', () => {
+    renderTournament()
+
+    expect(
+      screen.queryByTestId('timetable-agenda-check-in'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should emit remind from the bell of a tournament', async () => {
+    const view = renderTournament({ remindable: true })
+
+    await userEvent.click(screen.getByTestId('timetable-remind'))
+
+    expect(view.emitted('remind')).toEqual([
+      [{ ...tournament, remindable: true }],
+    ])
   })
 })
 

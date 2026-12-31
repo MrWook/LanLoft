@@ -11,7 +11,7 @@
       <LayoutWidgetList
         v-if="shownEvents.length"
         :items="shownEvents"
-        item-key="id"
+        item-key="key"
       >
         <template #default="{ item: event }">
           <TimetableAgendaEntry :event="event" :show-day="!isToday(event)" />
@@ -59,7 +59,11 @@ const $timetable = useTimetable()
 const { data, refresh } = await useAsyncData('timetable-now-next', async () => {
   return await $timetable.apiList()
 })
-useLiveUpdates(LiveUpdateTopic.TIMETABLE, refresh)
+// the starts of the tournaments follow their own topic
+useLiveUpdates(
+  [LiveUpdateTopic.TIMETABLE, LiveUpdateTopic.TOURNAMENTS],
+  refresh,
+)
 // a failed reload keeps the events shown
 const entries = useLastLoaded(data, [])
 const isLoadFailed = useLoadFailed(data)
@@ -68,7 +72,8 @@ const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
 
-// What is running right now first, then what comes next, without the past
+// What is running right now first, then what comes next, without the past. A tournament is now while its check-in is
+// open, so the players see it in time to check in.
 const shownEvents = computed(() => {
   const events = entries.value
     .map((entry) =>

@@ -46,6 +46,7 @@ const renderPage = async (
     screenInterval: 20,
     screenQrCorner: false,
     chatFeatureGroups: false,
+    timetableShowTournaments: true,
     announcementsChatRoomId: '',
     homeSections: [...HOME_SECTIONS],
     quietHoursStart: '01:00',
@@ -222,6 +223,7 @@ describe('settings page', () => {
           screenInterval: '20',
           screenQrCorner: 'false',
           chatFeatureGroups: 'false',
+          timetableShowTournaments: 'true',
           announcementsChatRoomId: '',
           homeSections: HOME_SECTIONS.join(','),
           quietHoursStart: '01:00',
@@ -270,6 +272,7 @@ describe('settings page', () => {
       screenInterval: '20',
       screenQrCorner: 'false',
       chatFeatureGroups: 'false',
+      timetableShowTournaments: 'true',
       homeSections: HOME_SECTIONS.join(','),
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
@@ -649,6 +652,17 @@ describe('settings page', () => {
     expect(sentBody().settings.chatFeatureGroups).toBe('true')
   })
 
+  it('should save timetableShowTournaments', async () => {
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.timetableShowTournaments'),
+    )
+    await save()
+
+    expect(sentBody().settings.timetableShowTournaments).toBe('false')
+  })
+
   it('should list only read-only rooms for the announcement room', async () => {
     grantPermissions('chatRoomsManage')
     const chatRoom = (id: number, name: string, isReadOnly: boolean) => ({
@@ -935,6 +949,7 @@ describe('settings page', () => {
       'settings-group-screen',
       'settings-group-shop',
       'settings-group-home',
+      'settings-group-timetable',
       'settings-group-notifications',
       'settings-group-chat',
       'settings-group-integrations',

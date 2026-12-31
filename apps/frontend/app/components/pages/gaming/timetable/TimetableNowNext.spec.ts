@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type {
+  ListTimetablePayloadSchema,
+  TimetableActivity,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -51,7 +54,7 @@ const entries = [
   ),
 ]
 
-const mockTimetable = (list: TimetableActivity[] | null = entries) => {
+const mockTimetable = (list: ListTimetablePayloadSchema | null = entries) => {
   const $timetable = {
     apiList: vi.fn().mockResolvedValue(list),
     apiListReminders: vi.fn(),
@@ -62,9 +65,12 @@ const mockTimetable = (list: TimetableActivity[] | null = entries) => {
     isAllowedToUpdate: computed(() => true),
     isAllowedToDelete: computed(() => true),
     isAllowedToRemind: computed(() => false),
+    isAllowedToRemindTournament: computed(() => false),
     reminders: ref(new Set<number>()),
+    tournamentReminders: ref(new Set<number>()),
     loadReminders: vi.fn(),
     toggleReminder: vi.fn(),
+    toggleTournamentReminder: vi.fn(),
   }
   vi.mocked(useTimetable).mockReturnValue($timetable)
   return $timetable
@@ -107,6 +113,39 @@ describe('TimetableNowNext', () => {
     expect(
       screen.getByText('pages.timetable.legend.running'),
     ).toBeInTheDocument()
+  })
+
+  it('should show a tournament as now during its check-in, before its start', async () => {
+    mockTimetable([
+      ...entries,
+      {
+        kind: 'tournament',
+        tournamentId: 7,
+        title: 'Rocket League Cup',
+        start: '2026-10-16T15:00:00.000Z',
+        checkInOpen: true,
+        gameName: 'Rocket League',
+      },
+    ])
+
+    await renderNowNext()
+
+    expect(shownTitles()).toEqual([
+      'CS2 Tournament',
+      'Rocket League Cup',
+      'Quake Duel',
+    ])
+    expect(screen.getAllByTestId('timetable-agenda-check-in')).toHaveLength(1)
+  })
+
+  it('should reload the events on a live update of the tournaments', async () => {
+    const $timetable = mockTimetable()
+    await renderNowNext()
+
+    publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+    await flushPromises()
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
   })
 
   it('should only show as many events as maxEntries', async () => {

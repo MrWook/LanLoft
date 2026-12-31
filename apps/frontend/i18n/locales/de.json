@@ -109,7 +109,10 @@
       },
       "empty": "Es sind noch keine Termine eingetragen.",
       "nowNext": "Jetzt & gleich",
-      "nothingNext": "Gerade läuft nichts und es steht nichts mehr an."
+      "nothingNext": "Gerade läuft nichts und es steht nichts mehr an.",
+      "checkInOpen": "Check-in offen",
+      "tournament": "Turnier",
+      "openTournament": "Zum Turnier"
     },
     "downloads": {
       "header": "Downloads",
@@ -947,6 +950,8 @@
       "screenQrCornerHint": "Zeigt auf jedem Panel unten rechts einen kleinen QR-Code von LanLoft. Solange die Selbstregistrierung an ist, führt er zur Registrierung.",
       "chatFeatureGroups": "Chatgruppen für Teams und Spielsuchen",
       "chatFeatureGroupsHint": "Öffnet für jedes Team eines Turniers und jede Spielsuche eine Chatgruppe, sobald sie ein zweites Mitglied haben. Die Mitglieder sind die des Teams oder der Suche, niemand ändert sie von Hand. Teams und Suchen, die es beim Einschalten schon gibt, bekommen ihre Chatgruppe erst bei ihrer nächsten Änderung.",
+      "timetableShowTournaments": "Turniere im Zeitplan",
+      "timetableShowTournamentsHint": "Zeigt den Start jedes Turniers, das einen hat, im Zeitplan, im Kalender-Abo und bei Jetzt und gleich, und erinnert vor dem Start, wer darum bittet. Ausgeschaltet verschwinden die Turniere aus dem Zeitplan und ihre Erinnerungen werden nicht mehr verschickt.",
       "announcementsChatRoom": "Ansageraum",
       "announcementsChatRoomHint": "Ansagen an alle werden zusätzlich in diesen schreibgeschützten Chatraum gepostet, im Namen ihres Autors. Leer postet nichts.",
       "announcementsChatRoomNone": "Keiner",
@@ -1145,6 +1150,7 @@
         "accounts": "Konten",
         "screen": "Großbildschirm",
         "home": "Startseite",
+        "timetable": "Zeitplan",
         "notifications": "Benachrichtigungen",
         "chat": "Chat",
         "integrations": "Integrationen",

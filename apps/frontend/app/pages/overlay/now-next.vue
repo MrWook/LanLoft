@@ -11,6 +11,7 @@ import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import pollInterval from '~/utils/pollInterval'
+import { getTimetableNowNext } from '~/utils/timetableNowNext'
 
 definePageMeta({ layout: 'overlay' })
 
@@ -18,28 +19,19 @@ const timetable = await useAsyncData('overlay-timetable', () =>
   useTimetable().apiList(),
 )
 const entries = useLastLoaded(timetable.data, [])
-useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
+// the starts of the tournaments follow their own topic
+useLiveUpdates(
+  [LiveUpdateTopic.TIMETABLE, LiveUpdateTopic.TOURNAMENTS],
+  timetable.refresh,
+)
 
 // a clock, not a refetch: what is running changes without any data changing
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
 
-const sortedEntries = computed(() =>
-  [...entries.value].sort(
-    (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
-  ),
-)
-// several entries may run side by side, e.g. two tournaments
-const running = computed(() =>
-  sortedEntries.value.filter(
-    (entry) =>
-      new Date(entry.start) <= now.value && now.value <= new Date(entry.end),
-  ),
-)
-const next = computed(
-  () =>
-    sortedEntries.value.find((entry) => new Date(entry.start) > now.value) ??
-    null,
-)
+// the entries and the starts of the tournaments, several of which may run side by side
+const nowNext = computed(() => getTimetableNowNext(entries.value, now.value))
+const running = computed(() => nowNext.value.running)
+const next = computed(() => nowNext.value.next)
 </script>

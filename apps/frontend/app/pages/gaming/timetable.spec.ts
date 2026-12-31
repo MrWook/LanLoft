@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, ref, type PropType } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type {
+  ListTimetablePayloadSchema,
+  TimetableActivity,
+  TimetableTournament,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -49,6 +53,16 @@ const entries: TimetableActivity[] = [
   },
 ]
 
+// starts at 17:00, after the now of the tests
+const tournament: TimetableTournament = {
+  kind: 'tournament',
+  tournamentId: 7,
+  title: 'Rocket League Cup',
+  start: '2026-10-16T17:00:00.000Z',
+  checkInOpen: false,
+  gameName: 'Rocket League',
+}
+
 const addedEntry: TimetableActivity = {
   kind: 'entry',
   id: 4,
@@ -87,8 +101,9 @@ const FormTimetable = defineComponent({
           h(
             'li',
             {
-              'data-testid': `event-${event.id}`,
-              'data-highlight-id': event.id,
+              'data-testid': `event-${event.key}`,
+              'data-highlight-id':
+                event.kind === 'entry' ? event.id : undefined,
             },
             [
               h('span', { 'data-testid': 'event-data' }, JSON.stringify(event)),
@@ -167,12 +182,17 @@ interface Permissions {
   isAllowedToUpdate?: boolean
   isAllowedToDelete?: boolean
   isAllowedToRemind?: boolean
+  isAllowedToRemindTournament?: boolean
   reminders?: number[]
+  tournamentReminders?: number[]
 }
 
-const mockTimetable = (permissions: Permissions = {}) => {
+const mockTimetable = (
+  permissions: Permissions = {},
+  list: ListTimetablePayloadSchema = entries,
+) => {
   const $timetable = {
-    apiList: vi.fn().mockResolvedValue(entries),
+    apiList: vi.fn().mockResolvedValue(list),
     apiListReminders: vi.fn(),
     apiCreate: vi.fn(),
     apiUpdate: vi.fn(),
@@ -181,9 +201,14 @@ const mockTimetable = (permissions: Permissions = {}) => {
     isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
     isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
     isAllowedToRemind: computed(() => permissions.isAllowedToRemind ?? false),
+    isAllowedToRemindTournament: computed(
+      () => permissions.isAllowedToRemindTournament ?? false,
+    ),
     reminders: ref(new Set(permissions.reminders ?? [])),
+    tournamentReminders: ref(new Set(permissions.tournamentReminders ?? [])),
     loadReminders: vi.fn().mockResolvedValue(undefined),
     toggleReminder: vi.fn().mockResolvedValue(undefined),
+    toggleTournamentReminder: vi.fn().mockResolvedValue(undefined),
   }
   vi.mocked(useTimetable).mockReturnValue($timetable)
   return $timetable
@@ -233,10 +258,12 @@ const renderPage = () =>
     global: { stubs: { FormTimetable, TimetableAgenda, DialogTimetableEvent } },
   })
 
-type ShownEvent = Omit<TimetableEvent, 'start' | 'end'> & {
-  start: string
-  end: string
-}
+// as JSON, with the dates as strings, for each kind on its own
+type ShownEvent = TimetableEvent extends infer Event
+  ? Event extends TimetableEvent
+    ? Omit<Event, 'start' | 'end'> & { start: string; end: string }
+    : never
+  : never
 
 const shownEvents = () => {
   return screen
@@ -245,7 +272,9 @@ const shownEvents = () => {
 }
 
 const shownEvent = (id: number) => {
-  return shownEvents().find((event) => event.id === id)
+  return shownEvents().find(
+    (event) => event.kind === 'entry' && event.id === id,
+  )
 }
 
 const deleteOpening = async () => {
@@ -280,6 +309,8 @@ describe('timetable page', () => {
 
     expect(shownEvents()).toEqual([
       {
+        kind: 'entry',
+        key: 'entry-1',
         id: 1,
         title: 'Opening',
         content: 'Welcome',
@@ -412,6 +443,64 @@ describe('timetable page', () => {
     ])
   })
 
+  it('should reload the entries on a live update of the tournaments', async () => {
+    const $timetable = mockTimetable()
+    await renderPage()
+    $timetable.apiList.mockResolvedValue([tournament])
+
+    publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+    await flushPromises()
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+    expect(shownEvents()).toEqual([
+      expect.objectContaining({ kind: 'tournament', tournamentId: 7 }),
+    ])
+  })
+
+  it('should show a tournament with a trophy and link it', async () => {
+    mockTimetable({ isAllowedToUpdate: true, isAllowedToDelete: true }, [
+      tournament,
+    ])
+
+    await renderPage()
+
+    // the calendar draws a tournament half an hour long, it has a start and no end of its own
+    expect(shownEvents()).toEqual([
+      {
+        kind: 'tournament',
+        key: 'tournament-7',
+        tournamentId: 7,
+        title: 'Rocket League Cup',
+        gameName: 'Rocket League',
+        checkInOpen: false,
+        start: '2026-10-16T17:00:00.000Z',
+        end: '2026-10-16T17:30:00.000Z',
+        deletable: false,
+        editable: false,
+        remindable: false,
+        reminded: false,
+        highlighted: false,
+        color: 'event-upcoming',
+        status: 'upcoming',
+        timed: true,
+      },
+    ])
+  })
+
+  it('should show a tournament as running while its check-in is open', async () => {
+    mockTimetable({}, [{ ...tournament, checkInOpen: true }])
+
+    await renderPage()
+
+    expect(shownEvents()).toEqual([
+      expect.objectContaining({
+        checkInOpen: true,
+        status: 'running',
+        color: 'event-running',
+      }),
+    ])
+  })
+
   it('should remove all events once the reloaded list is empty', async () => {
     vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     const $timetable = mockTimetable()
@@ -440,7 +529,7 @@ describe('timetable page', () => {
 
     await renderPage()
 
-    expect(screen.getByTestId('event-1').closest('ul')).toHaveAttribute(
+    expect(screen.getByTestId('event-entry-1').closest('ul')).toHaveAttribute(
       'data-now',
       now.toISOString(),
     )
@@ -456,7 +545,7 @@ describe('timetable page', () => {
     expect(shownEvents()).toEqual([])
     await userEvent.click(screen.getByTestId('load-failed-retry'))
 
-    expect(await screen.findByTestId('event-1')).toBeInTheDocument()
+    expect(await screen.findByTestId('event-entry-1')).toBeInTheDocument()
     expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
   })
 
@@ -503,6 +592,8 @@ describe('timetable page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'dialog save' }))
 
     expect(shownEvent(4)).toEqual({
+      kind: 'entry',
+      key: 'entry-4',
       id: 4,
       title: 'Pizza',
       content: 'Margherita',
@@ -618,7 +709,10 @@ describe('timetable page', () => {
     await deleteOpening()
 
     expect($timetable.apiDelete).toHaveBeenCalledExactlyOnceWith(1)
-    expect(shownEvents().map((event) => event.id)).toEqual([2, 3])
+    expect(shownEvents().map((event) => event.key)).toEqual([
+      'entry-2',
+      'entry-3',
+    ])
   })
 
   it('should keep the event when deleting fails', async () => {
@@ -698,6 +792,40 @@ describe('timetable page', () => {
         expect($timetable.toggleReminder).toHaveBeenCalledExactlyOnceWith(3)
       },
     )
+
+    it('should set a reminder on a tournament with its own permission', async () => {
+      const $timetable = mockTimetable(
+        { isAllowedToRemindTournament: true, tournamentReminders: [7] },
+        [...entries, tournament],
+      )
+      await renderPage()
+
+      const bell = screen.getByRole('button', {
+        name: 'bell Rocket League Cup',
+      })
+      expect(bell).toHaveAttribute('aria-pressed', 'true')
+      // the permission of the tournaments rings no bell on an entry
+      expect(
+        screen.queryByRole('button', { name: 'bell Quake Duel' }),
+      ).not.toBeInTheDocument()
+
+      await userEvent.click(bell)
+
+      expect(
+        $timetable.toggleTournamentReminder,
+      ).toHaveBeenCalledExactlyOnceWith(7)
+      expect($timetable.toggleReminder).not.toHaveBeenCalled()
+    })
+
+    it('should ring no bell on a tournament with the permission of the entries alone', async () => {
+      mockTimetable({ isAllowedToRemind: true, reminders: [7] }, [tournament])
+
+      await renderPage()
+
+      expect(
+        screen.queryByRole('button', { name: 'bell Rocket League Cup' }),
+      ).not.toBeInTheDocument()
+    })
 
     it('should take the bell away once the entry has started', async () => {
       vi.useFakeTimers({

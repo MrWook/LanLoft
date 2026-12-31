@@ -34,6 +34,8 @@ export interface Config {
   screenQrCorner: boolean
   // the teams of a tournament and the searches of a game open a chat group of their own
   chatFeatureGroups: boolean
+  // the timetable lists the starts of the tournaments, which also decides whether their starts are reminded of
+  timetableShowTournaments: boolean
   // the id of the read-only chat room that announcements to everyone are posted into, empty for none
   announcementsChatRoomId: string
   // the party's order of the sections of the home page, the order of a player who set none
@@ -91,6 +93,7 @@ interface SettingsResponse {
     screenInterval?: string
     screenQrCorner?: string
     chatFeatureGroups?: string
+    timetableShowTournaments?: string
     announcementsChatRoomId?: string
     homeSections?: string
     quietHoursStart?: string
@@ -124,6 +127,7 @@ export default () => {
         screenInterval: parseScreenInterval(undefined),
         screenQrCorner: false,
         chatFeatureGroups: false,
+        timetableShowTournaments: true,
         announcementsChatRoomId: '',
         homeSections: parseHomeSections(undefined),
         quietHoursStart: '',
@@ -209,6 +213,9 @@ export default () => {
         response.settings.screenQrCorner === 'true'
       settings.value.config.chatFeatureGroups =
         response.settings.chatFeatureGroups === 'true'
+      // on unless turned off, like the backend's default
+      settings.value.config.timetableShowTournaments =
+        response.settings.timetableShowTournaments !== 'false'
       settings.value.config.announcementsChatRoomId =
         response.settings.announcementsChatRoomId ?? ''
       settings.value.config.homeSections = parseHomeSections(

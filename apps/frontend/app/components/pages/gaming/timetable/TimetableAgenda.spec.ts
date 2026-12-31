@@ -4,15 +4,17 @@ import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
-import type { TimetableEvent } from './formTimetable/formTimetable.props'
+import type { TimetableEntryEvent } from './formTimetable/formTimetable.props'
 import TimetableAgenda from './TimetableAgenda.vue'
 
 const createEvent = (
   id: number,
   title: string,
   start: Date,
-  overrides: Partial<TimetableEvent> = {},
-): TimetableEvent => ({
+  overrides: Partial<TimetableEntryEvent> = {},
+): TimetableEntryEvent => ({
+  kind: 'entry',
+  key: `entry-${String(id)}`,
   id,
   title,
   content: '',

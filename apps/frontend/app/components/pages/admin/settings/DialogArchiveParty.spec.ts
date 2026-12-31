@@ -113,6 +113,7 @@ const renderDialog = async ({ withDates = true } = {}) => {
     screenInterval: 20,
     screenQrCorner: false,
     chatFeatureGroups: false,
+    timetableShowTournaments: true,
     announcementsChatRoomId: '',
     homeSections: [...HOME_SECTIONS],
     quietHoursStart: '',

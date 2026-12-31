@@ -164,6 +164,7 @@ import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useOfflineSince from '~/composables/utils/useOfflineSince'
 import pickScreenPoll from '~/utils/pickScreenPoll'
 import pollInterval from '~/utils/pollInterval'
+import { getTimetableNowNext } from '~/utils/timetableNowNext'
 
 definePageMeta({ layout: 'screen' })
 
@@ -217,7 +218,11 @@ const duty = useLastLoaded(dutyNow.data, null)
 const polls = useLastLoaded(pollList.data, null)
 const seating = useLastLoaded(seatingList.data, null)
 
-useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
+// the timetable holds the starts of the tournaments, so it follows their topic as well
+useLiveUpdates(
+  [LiveUpdateTopic.TIMETABLE, LiveUpdateTopic.TOURNAMENTS],
+  timetable.refresh,
+)
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, announcements.refresh)
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, tournaments.refresh)
 useLiveUpdates(LiveUpdateTopic.PLAYING, playingGames.refresh)
@@ -269,23 +274,10 @@ watch(now, (current) => {
   void dutyNow.refresh()
 })
 
-const sortedEntries = computed(() =>
-  [...entries.value].sort(
-    (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
-  ),
-)
-// several entries may run side by side, e.g. two tournaments
-const running = computed(() =>
-  sortedEntries.value.filter(
-    (entry) =>
-      new Date(entry.start) <= now.value && now.value <= new Date(entry.end),
-  ),
-)
-const next = computed(
-  () =>
-    sortedEntries.value.find((entry) => new Date(entry.start) > now.value) ??
-    null,
-)
+// the entries and the starts of the tournaments, several of which may run side by side
+const nowNext = computed(() => getTimetableNowNext(entries.value, now.value))
+const running = computed(() => nowNext.value.running)
+const next = computed(() => nowNext.value.next)
 
 const SCREEN_ANNOUNCEMENT_MAX_AGE = 6 * 60 * 60_000
 // The newest first, and only public ones were asked for. An old one leaves the panel, so the hall does not read

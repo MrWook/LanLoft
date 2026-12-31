@@ -22,7 +22,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 
 - **[Rules](./rules-faq#rules)** as a numbered list, and a **[FAQ](./rules-faq#faq)** written in Markdown, each in the
   language of the party.
-- **[Timetable](./timetable)** with a reminder per entry and a calendar subscription for the phone.
+- **[Timetable](./timetable)** with a reminder per entry and a calendar subscription for the phone. It lists the
+  tournaments' starts too, with a link and a reminder of their own.
 - **[Seating plan](./seating):** attendees pick and change their seat and search for a person or a seat; the organizers
   draw the hall in an editor.
 - **[Attendees](./check-in#the-attendees-page):** everyone at the party with their seat, the game they play and a dot that shows whether they are around.

@@ -70,13 +70,20 @@ import toTimetableEvent, {
   withTimetableEventStatus,
 } from '~/components/pages/gaming/timetable/toTimetableEvent'
 import { useI18n } from 'vue-i18n'
-import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import type {
+  TimetableEntryEvent,
+  TimetableEvent,
+} from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogTimetableEvent from '~/components/pages/gaming/timetable/DialogTimetableEvent.vue'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
-import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type {
+  TimetableActivity,
+  TimetableEntry,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import { isAfter } from 'date-fns'
 import pollInterval from '~/utils/pollInterval'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useHighlight from '~/composables/utils/useHighlight'
@@ -90,9 +97,7 @@ useHead({
 const $timetable = useTimetable()
 
 const events = ref<TimetableEvent[]>([])
-const parseBackendEventToCalendar = (
-  entry: TimetableActivity,
-): TimetableEvent => {
+const parseBackendEventToCalendar = (entry: TimetableEntry): TimetableEvent => {
   return toTimetableEvent(entry, {
     editable: $timetable.isAllowedToUpdate.value,
     deletable: $timetable.isAllowedToDelete.value,
@@ -102,7 +107,11 @@ const parseBackendEventToCalendar = (
 const { data, refresh } = await useAsyncData('timetable', async () => {
   return await $timetable.apiList()
 })
-useLiveUpdates(LiveUpdateTopic.TIMETABLE, refresh)
+// the starts of the tournaments follow their own topic
+useLiveUpdates(
+  [LiveUpdateTopic.TIMETABLE, LiveUpdateTopic.TOURNAMENTS],
+  refresh,
+)
 const isLoadFailed = useLoadFailed(data)
 watch(
   data,
@@ -127,26 +136,61 @@ const { highlightedId } = useHighlight(
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
-const shownEvents = computed(() => {
-  return events.value.map((event) => {
-    const withStatus = withTimetableEventStatus(event, now.value)
-    return {
-      ...withStatus,
-      // a reminder is sent before the start, so only an event that has not started gets a bell
-      remindable:
-        $timetable.isAllowedToRemind.value && withStatus.status === 'upcoming',
-      reminded: $timetable.reminders.value.has(event.id),
-      highlighted: String(event.id) === highlightedId.value,
+// The bell of each kind with its own permission and its own reminders. A reminder is sent before the start, so only
+// an event that has not started gets a bell; a tournament whose check-in is open already counts as running, so it
+// goes by its start.
+const toShownEvent = (event: TimetableEvent): TimetableEvent => {
+  const withStatus = withTimetableEventStatus(event, now.value)
+  switch (withStatus.kind) {
+    case 'entry':
+      return {
+        ...withStatus,
+        remindable:
+          $timetable.isAllowedToRemind.value &&
+          withStatus.status === 'upcoming',
+        reminded: $timetable.reminders.value.has(withStatus.id),
+        highlighted: String(withStatus.id) === highlightedId.value,
+      }
+    case 'tournament':
+      return {
+        ...withStatus,
+        remindable:
+          $timetable.isAllowedToRemindTournament.value &&
+          isAfter(withStatus.start, now.value),
+        reminded: $timetable.tournamentReminders.value.has(
+          withStatus.tournamentId,
+        ),
+        // the search leads to the tournament's own page
+        highlighted: false,
+      }
+    default: {
+      const exhaustive: never = withStatus
+      return exhaustive
     }
-  })
-})
+  }
+}
+const shownEvents = computed(() => events.value.map(toShownEvent))
 
 // the reminders load in the browser only: with the permission known during SSR the bells render unreminded and flip once
 // they are loaded; the permission may also arrive after the page is mounted
 onMounted($timetable.loadReminders)
-watch($timetable.isAllowedToRemind, () => $timetable.loadReminders())
+watch(
+  [$timetable.isAllowedToRemind, $timetable.isAllowedToRemindTournament],
+  () => $timetable.loadReminders(),
+)
 const onRemind = async (event: TimetableEvent) => {
-  await $timetable.toggleReminder(event.id)
+  switch (event.kind) {
+    case 'entry':
+      await $timetable.toggleReminder(event.id)
+      return
+    case 'tournament':
+      await $timetable.toggleTournamentReminder(event.tournamentId)
+      return
+    default: {
+      const exhaustive: never = event
+      return exhaustive
+    }
+  }
 }
 
 const { openEditAddDialog, openAdd, isDialogEditAddOpen, editData } =
@@ -158,14 +202,14 @@ const onAdded = (newEvent: TimetableActivity) => {
 
 const onEdited = (event: TimetableActivity) => {
   const foundEventIndex = events.value.findIndex((entry) => {
-    return entry.id === event.id
+    return entry.kind === 'entry' && entry.id === event.id
   })
   // anew, so its status and color follow the new times as well
   if (foundEventIndex !== -1) {
     events.value[foundEventIndex] = parseBackendEventToCalendar(event)
   }
 }
-const onEditEvent = (event: TimetableEvent) => {
+const onEditEvent = (event: TimetableEntryEvent) => {
   editData.value = {
     kind: 'entry',
     id: event.id,
@@ -178,12 +222,12 @@ const onEditEvent = (event: TimetableEvent) => {
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
-  useConfirmationDialog<TimetableEvent>()
-const onConfirmRemove = async (event: TimetableEvent) => {
+  useConfirmationDialog<TimetableEntryEvent>()
+const onConfirmRemove = async (event: TimetableEntryEvent) => {
   const success = await $timetable.apiDelete(event.id)
   if (success) {
     events.value = events.value.filter((entry) => {
-      return entry.id !== event.id
+      return entry.kind !== 'entry' || entry.id !== event.id
     })
   }
 }

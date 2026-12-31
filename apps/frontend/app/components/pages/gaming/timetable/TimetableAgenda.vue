@@ -33,7 +33,7 @@
           {{ $t('pages.timetable.today') }}
         </VChip>
       </h2>
-      <template v-for="(event, index) in day.events" :key="event.id">
+      <template v-for="(event, index) in day.events" :key="event.key">
         <VDivider v-if="index > 0" class="my-3" />
         <TimetableAgendaEntry
           :event="event"
@@ -52,7 +52,10 @@
 <script lang="ts" setup>
 import { mdiCalendarToday } from '@mdi/js'
 import { format } from 'date-fns'
-import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import type {
+  TimetableEntryEvent,
+  TimetableEvent,
+} from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import TimetableAgendaEntry from '~/components/pages/gaming/timetable/TimetableAgendaEntry.vue'
 import useTimeZone from '~/composables/useTimeZone'
 import pollInterval from '~/utils/pollInterval'
@@ -64,8 +67,9 @@ interface Props {
 const props = defineProps<Props>()
 
 defineEmits<{
-  edit: [event: TimetableEvent]
-  delete: [event: TimetableEvent]
+  // a tournament is edited on its own page, so only an entry is edited or deleted here
+  edit: [event: TimetableEntryEvent]
+  delete: [event: TimetableEntryEvent]
   remind: [event: TimetableEvent]
 }>()
 

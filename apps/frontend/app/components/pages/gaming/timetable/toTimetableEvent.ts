@@ -1,5 +1,6 @@
 import { isAfter, isBefore } from 'date-fns'
-import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import { getTournamentDrawnEnd } from '~/utils/timetableNowNext'
+import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import timetableEventColors, {
   type TimetableEventStatus,
@@ -19,6 +20,44 @@ export const getTimetableEventStatus = (
   return 'upcoming'
 }
 
+// A tournament is now while its check-in is open, even before its start, as the players
+// have to check in then. Otherwise it goes by the half hour it is drawn with.
+const getEventStatus = (
+  start: Date,
+  end: Date,
+  isCheckInOpen: boolean,
+  now: Date,
+): TimetableEventStatus => {
+  if (isCheckInOpen) {
+    return 'running'
+  }
+  return getTimetableEventStatus(start, end, now)
+}
+
+// The entry or tournament of the api as now or next: now while it runs or, for a tournament,
+// while its check-in is open
+export const getTimetableEntryStatus = (
+  entry: TimetableEntry,
+  now: Date,
+): TimetableEventStatus => {
+  const start = new Date(entry.start)
+  switch (entry.kind) {
+    case 'entry':
+      return getTimetableEventStatus(start, new Date(entry.end), now)
+    case 'tournament':
+      return getEventStatus(
+        start,
+        getTournamentDrawnEnd(start),
+        entry.checkInOpen,
+        now,
+      )
+    default: {
+      const exhaustive: never = entry
+      return exhaustive
+    }
+  }
+}
+
 interface Permissions {
   editable: boolean
   deletable: boolean
@@ -29,7 +68,12 @@ export const withTimetableEventStatus = (
   event: TimetableEvent,
   now: Date,
 ): TimetableEvent => {
-  const status = getTimetableEventStatus(event.start, event.end, now)
+  const status = getEventStatus(
+    event.start,
+    event.end,
+    event.kind === 'tournament' && event.checkInOpen,
+    now,
+  )
   return {
     ...event,
     color: timetableEventColors[status],
@@ -37,26 +81,50 @@ export const withTimetableEventStatus = (
   }
 }
 
-// An entry of the api as the timetable shows it, with its status as of now
+// An entry or a tournament of the api as the timetable shows it, with its status as of now.
+// A tournament is edited on its own page, never in the timetable.
 const toTimetableEvent = (
-  entry: TimetableActivity,
+  entry: TimetableEntry,
   { editable, deletable }: Permissions,
   now = new Date(),
 ): TimetableEvent => {
   const start = new Date(entry.start)
-  const end = new Date(entry.end)
-  const status = getTimetableEventStatus(start, end, now)
-  return {
-    id: entry.id,
+  const status = getTimetableEntryStatus(entry, now)
+  const shown = {
     start,
-    end,
     title: entry.title,
-    content: entry.details,
-    deletable,
-    editable,
     color: timetableEventColors[status],
     status,
     timed: true,
+  }
+  switch (entry.kind) {
+    case 'entry':
+      return {
+        ...shown,
+        kind: 'entry',
+        key: `entry-${String(entry.id)}`,
+        id: entry.id,
+        end: new Date(entry.end),
+        content: entry.details,
+        deletable,
+        editable,
+      }
+    case 'tournament':
+      return {
+        ...shown,
+        kind: 'tournament',
+        key: `tournament-${String(entry.tournamentId)}`,
+        tournamentId: entry.tournamentId,
+        end: getTournamentDrawnEnd(start),
+        checkInOpen: entry.checkInOpen,
+        gameName: entry.gameName,
+        deletable: false,
+        editable: false,
+      }
+    default: {
+      const exhaustive: never = entry
+      return exhaustive
+    }
   }
 }
 

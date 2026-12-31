@@ -15,6 +15,11 @@ themselves, and the players report their results.
 5. Under **Settings**, set what the mode offers: best of how many games, a third place match, the groups, the points.
 6. Save. The tournament starts as a **Draft**, which only your team sees.
 
+Once it is no longer a draft, its start shows in the [timetable](./timetable#tournaments), the calendar subscription and
+**Now & next**, with a link to its page; moving the start moves it there too. Attendees can set a reminder for the start
+there, and the players of its teams get one without asking. **Tournaments in the timetable** in the
+[settings](./settings#timetable) turns this off.
+
 ## Templates
 
 A template keeps a tournament's settings, and unlike the tournaments it survives the [archive](./after-the-party) of a

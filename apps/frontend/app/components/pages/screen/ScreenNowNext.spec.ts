@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type {
+  TimetableActivity,
+  TimetableTournament,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
 import ScreenNowNext from './ScreenNowNext.vue'
@@ -85,6 +88,45 @@ describe('screen now and next', () => {
     expect(screen.getByTestId('screen-now-more')).toHaveTextContent(
       'pages.screen.more',
     )
+  })
+
+  it('should show a tournament in now and next with its start alone', () => {
+    const tournament: TimetableTournament = {
+      kind: 'tournament',
+      tournamentId: 7,
+      title: 'Rocket League Cup',
+      start: '2019-11-22T13:30:00.000Z',
+      checkInOpen: true,
+      gameName: 'Rocket League',
+    }
+    const nextTournament: TimetableTournament = {
+      ...tournament,
+      tournamentId: 8,
+      title: 'Trackmania Cup',
+      start: '2019-11-22T17:00:00.000Z',
+      checkInOpen: false,
+      gameName: null,
+    }
+
+    renderComponent(ScreenNowNext, {
+      props: { running: [tournament], next: nextTournament, now },
+    })
+
+    const nowSlot = screen.getByTestId('screen-now')
+    expect(within(nowSlot).getByText('Rocket League Cup')).toBeInTheDocument()
+    expect(within(nowSlot).getByText('14:30')).toBeInTheDocument()
+    expect(within(nowSlot).getByText('Rocket League')).toBeInTheDocument()
+    expect(
+      within(nowSlot).getByText('pages.timetable.checkInOpen'),
+    ).toBeInTheDocument()
+    expect(within(nowSlot).getByTestId('screen-tournament')).toBeInTheDocument()
+    const upNext = screen.getByTestId('screen-next')
+    expect(within(upNext).getByText('Trackmania Cup')).toBeInTheDocument()
+    expect(within(upNext).getByText('18:00')).toBeInTheDocument()
+    expect(within(upNext).getByTestId('screen-tournament')).toBeInTheDocument()
+    expect(
+      within(upNext).queryByText('pages.timetable.checkInOpen'),
+    ).not.toBeInTheDocument()
   })
 
   it('should add the day to a next entry of tomorrow', () => {

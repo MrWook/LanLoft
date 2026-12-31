@@ -20,6 +20,7 @@ const settingsResponse = {
     screenInterval: '45',
     screenQrCorner: 'true',
     chatFeatureGroups: 'true',
+    timetableShowTournaments: 'false',
     homeSections: 'faq,nowNext',
   },
   menu: ['general', 'rules', 'downloads', 'admin', 'settings'],
@@ -53,6 +54,7 @@ describe('useSettings', () => {
       screenInterval: 20,
       screenQrCorner: false,
       chatFeatureGroups: false,
+      timetableShowTournaments: true,
     })
     expect(menu.value).toEqual([])
   })
@@ -80,6 +82,7 @@ describe('useSettings', () => {
         screenInterval: 45,
         screenQrCorner: true,
         chatFeatureGroups: true,
+        timetableShowTournaments: false,
         announcementsChatRoomId: '',
         // the sections the setting lacks follow the one before them in the default order
         homeSections: [
@@ -127,6 +130,20 @@ describe('useSettings', () => {
         screenQrCorner: false,
         homeSections: HOME_SECTIONS,
       })
+    })
+
+    it('should show the tournaments in the timetable while the setting is missing', async () => {
+      const response: {
+        settings: Partial<typeof settingsResponse.settings>
+        menu: string[]
+      } = structuredClone(settingsResponse)
+      delete response.settings.timetableShowTournaments
+      vi.mocked(useApiCall).mockResolvedValue(response)
+      const { settings: state, getSettings } = useSettings()
+
+      await getSettings()
+
+      expect(state.value.config.timetableShowTournaments).toBe(true)
     })
 
     it('should keep signing up off and ask for the approval while the settings are missing', async () => {

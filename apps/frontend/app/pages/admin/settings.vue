@@ -321,6 +321,21 @@
             </VBtn>
           </VCol>
           <VCol cols="12">
+            <h2 class="settings-group" data-testid="settings-group-timetable">
+              {{ $t('pages.settings.groups.timetable') }}
+            </h2>
+          </VCol>
+          <VCol cols="12" md="8">
+            <VSwitch
+              v-model="form.timetableShowTournaments"
+              name="timetableShowTournaments"
+              color="primary"
+              :label="$t('pages.settings.timetableShowTournaments')"
+              :hint="$t('pages.settings.timetableShowTournamentsHint')"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12">
             <h2
               class="settings-group"
               data-testid="settings-group-notifications"
@@ -1174,6 +1189,7 @@ const save = async () => {
         screenInterval: String(form.value.screenInterval),
         screenQrCorner: String(form.value.screenQrCorner),
         chatFeatureGroups: String(form.value.chatFeatureGroups),
+        timetableShowTournaments: String(form.value.timetableShowTournaments),
         announcementsChatRoomId: form.value.announcementsChatRoomId,
         homeSections: form.value.homeSections.join(','),
         quietHoursStart: form.value.quietHoursStart,
