@@ -22,7 +22,7 @@ export default function useMarkup() {
       {},
     )
     if (!response) {
-      return []
+      return null
     }
     return response
   }

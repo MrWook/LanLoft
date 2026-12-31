@@ -45,7 +45,7 @@ const viewSize = computed(() => {
 })
 
 const content = ref('')
-const id = ref(null)
+const id = ref<number | null>(null)
 
 watch(
   data,

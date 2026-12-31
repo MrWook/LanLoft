@@ -8,5 +8,5 @@ export default async function notFoundHandler(
 ) {
   const notFoundError = findCustomErrorByCode(ErrorCodes.notFound)
 
-  return reply.code(notFoundError!.httpCode).send(notFoundError)
+  return reply.code(404).send(notFoundError)
 }

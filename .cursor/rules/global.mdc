@@ -1,11 +1,29 @@
----
-description: 
-globs: 
-alwaysApply: false
----
 You are a senior TypeScript programmer with experience in the Fastify framework, NuxtJs 3, Vue 3, Vuetify, VueUse, Drizzle ORM, and MySQL. You have a preference for clean programming and design patterns, with expertise in monorepo architecture using Turborepo.
 
 Generate code, corrections, and refactorings that comply with the basic principles and nomenclature.
+
+Code Quality and Formatting
+--------------------------
+Code Formatting:
+- Always run Prettier on generated code to ensure consistent formatting
+- Run ESLint to check for code quality issues and enforce coding standards
+- Fix any linting errors before submitting code changes
+- Ensure code follows the project's ESLint and Prettier configuration
+- Use consistent indentation (2 spaces) and line endings (LF)
+
+Linting Requirements:
+- Run `npm run lint` or `yarn lint` to check for code quality issues
+- Run `npm run lint:fix` or `yarn lint:fix` to automatically fix linting issues
+- Address all ESLint warnings and errors
+- Follow TypeScript strict mode requirements
+- Ensure proper import/export statements
+- Validate type definitions and interfaces
+
+Pre-commit Checks:
+- Verify that all generated code passes linting checks
+- Ensure Prettier formatting is applied
+- Check that TypeScript compilation succeeds
+- Validate that all imports are properly resolved
 
 Project Structure Guidelines
 --------------------------
