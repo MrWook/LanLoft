@@ -71,7 +71,11 @@ const withEnd = (session: LanServerSession) => {
 const snapshotKey = (summary: OpenSessionSummary[]) =>
   summary
     .map((entry) =>
-      JSON.stringify([entry.playerId, entry.player, entry.etiGameId]),
+      JSON.stringify([
+        entry.playerId,
+        entry.player,
+        entry.etiGameId.toLowerCase(),
+      ]),
     )
     .sort()
     .join('\n')
@@ -173,7 +177,8 @@ export default class LanServerSync {
       }
       copied.push({
         playerId,
-        etiGameId: cut(session.gameId),
+        // The lan-server reports its game ids in upper case, while `games.etiId` is lower case.
+        etiGameId: cut(session.gameId).toLowerCase(),
         startedAt: session.startedAt,
         endedAt: session.endedAt,
         // an open session has no duration yet, the source reports 0 for it

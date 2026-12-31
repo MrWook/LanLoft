@@ -140,7 +140,7 @@ describe('LanServerSync', () => {
     expect(summary).toContainEqual({
       playerId: anna?.id,
       player: 'Anna',
-      etiGameId: 'CSGO',
+      etiGameId: 'csgo',
     })
     const session = await findSession(1)
     expect(session.startedAt).toEqual(new Date('2026-11-26T08:26:21.634Z'))
@@ -237,7 +237,7 @@ describe('LanServerSync', () => {
 
     const summary = await sessions.findOpenSummary()
     expect(summary).toHaveLength(1)
-    expect(summary[0]).toMatchObject({ player: 'Anna', etiGameId: 'ROCKET' })
+    expect(summary[0]).toMatchObject({ player: 'Anna', etiGameId: 'rocket' })
     const wc3 = await findSession(1)
     expect(wc3.endedAt).toEqual(new Date('2026-11-26T09:39:00Z'))
     expect(wc3.durationSeconds).toBe(4380)
@@ -308,7 +308,7 @@ describe('LanServerSync', () => {
 
     const summary = await sessions.findOpenSummary()
     expect(summary).toHaveLength(1)
-    expect(summary[0]).toMatchObject({ player: 'Anna', etiGameId: 'ROCKET' })
+    expect(summary[0]).toMatchObject({ player: 'Anna', etiGameId: 'rocket' })
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
@@ -431,7 +431,7 @@ describe('LanServerSync', () => {
 
     const summary = await sessions.findOpenSummary()
     expect(summary).toHaveLength(1)
-    expect(summary[0]).toMatchObject({ player: 'Anna', etiGameId: 'ROCKET' })
+    expect(summary[0]).toMatchObject({ player: 'Anna', etiGameId: 'rocket' })
     expect(await allSessions()).toHaveLength(1)
     expect(log.warn).toHaveBeenCalledTimes(1)
     expect(log.info).not.toHaveBeenCalled()
