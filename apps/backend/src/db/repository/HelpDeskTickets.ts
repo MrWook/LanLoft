@@ -51,6 +51,7 @@ interface HelpDeskTicketBaseRow {
   claimedByUserId: number | null
   claimedAt: Date | null
   closedAt: Date | null
+  answer: string | null
   imageFileId: number | null
   askerUsername: string
   askerNickname: string | null
@@ -70,6 +71,7 @@ const rowColumns = {
   claimedByUserId: helpDeskTicketsTable.claimedByUserId,
   claimedAt: helpDeskTicketsTable.claimedAt,
   closedAt: helpDeskTicketsTable.closedAt,
+  answer: helpDeskTicketsTable.answer,
   imageFileId: helpDeskTicketsTable.imageFileId,
   askerUsername: usersTable.username,
   askerNickname: usersTable.nickname,
@@ -305,11 +307,13 @@ class HelpDeskTicketsRepository {
     return result[0].affectedRows > 0
   }
 
+  // The answer is the duty's word to the asker, null for a withdrawal or a close without one.
   // Null when the ticket is gone or already closed. Returns the claimer of the moment of the close, read under the lock,
   // so a claim or a release in between can't send the withdrawal to the wrong orga.
   async close(
     id: number,
     now: Date,
+    answer: string | null,
   ): Promise<{ claimedByUserId: number | null } | null> {
     return await this.db.transaction(
       async (transaction) => {
@@ -328,7 +332,7 @@ class HelpDeskTicketsRepository {
         }
         await transaction
           .update(helpDeskTicketsTable)
-          .set({ closedAt: now })
+          .set({ closedAt: now, answer })
           .where(eq(helpDeskTicketsTable.id, id))
           .execute()
         return { claimedByUserId: ticket.claimedByUserId }

@@ -177,7 +177,7 @@ describe('HelpDeskTicketsRepository', () => {
     const u1 = await seedUser()
     const ticket = await seed(asker.id)
 
-    await repository.close(ticket.id, at('11:00'))
+    await repository.close(ticket.id, at('11:00'), null)
 
     expect(await repository.claim(ticket.id, u1.id, at('11:05'))).toBe(false)
   })
@@ -221,7 +221,7 @@ describe('HelpDeskTicketsRepository', () => {
     const u1 = await seedUser()
     const ticket = await seed(asker.id)
     await repository.claim(ticket.id, u1.id, at('11:00'))
-    await repository.close(ticket.id, at('11:05'))
+    await repository.close(ticket.id, at('11:05'), null)
 
     expect(await repository.release(ticket.id, u1.id)).toBe(false)
     expect((await repository.findById(ticket.id))?.claimedByUserId).toBe(u1.id)
@@ -231,13 +231,22 @@ describe('HelpDeskTicketsRepository', () => {
     const asker = await seedUser()
     const ticket = await seed(asker.id)
 
-    expect(await repository.close(ticket.id, at('11:00'))).toEqual({
+    expect(await repository.close(ticket.id, at('11:00'), null)).toEqual({
       claimedByUserId: null,
     })
-    expect(await repository.close(ticket.id, at('11:05'))).toBeNull()
+    expect(await repository.close(ticket.id, at('11:05'), null)).toBeNull()
     expect((await repository.findById(ticket.id))?.closedAt).toEqual(
       at('11:00'),
     )
+  })
+
+  it('stores the answer of the close', async () => {
+    const asker = await seedUser()
+    const ticket = await seed(asker.id)
+
+    await repository.close(ticket.id, at('11:00'), 'Restart it.')
+
+    expect((await repository.findById(ticket.id))?.answer).toBe('Restart it.')
   })
 
   it('close returns the claimer of the moment', async () => {
@@ -246,13 +255,13 @@ describe('HelpDeskTicketsRepository', () => {
     const ticket = await seed(asker.id)
     await repository.claim(ticket.id, orga.id, at('10:30'))
 
-    expect(await repository.close(ticket.id, at('11:00'))).toEqual({
+    expect(await repository.close(ticket.id, at('11:00'), null)).toEqual({
       claimedByUserId: orga.id,
     })
   })
 
   it('close of a missing ticket returns null', async () => {
-    expect(await repository.close(2_000_000_000, at('11:00'))).toBeNull()
+    expect(await repository.close(2_000_000_000, at('11:00'), null)).toBeNull()
   })
 
   it('a ticket whose claimer was deleted is open again', async () => {

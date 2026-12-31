@@ -79,6 +79,8 @@ import EtiPlayerLinksTestRepository from '~/tests/db/repositories/EtiPlayerLinks
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import TournamentTemplatesTestRepository from '~/tests/db/repositories/TournamentTemplatesTest'
 import tournamentTemplatesTable from '~/src/db/schema/tournament/tournamentTemplates'
+import helpDeskRepliesTable from '~/src/db/schema/independent/helpDeskReplies'
+import HelpDeskRepliesTestRepository from '~/tests/db/repositories/HelpDeskRepliesTest'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
@@ -162,6 +164,7 @@ const KEPT: Record<string, MySqlTable> = {
   launcherSettings: launcherSettingsTable,
   chatBlocks: chatBlocksTable,
   tournamentTemplates: tournamentTemplatesTable,
+  helpDeskReplies: helpDeskRepliesTable,
 }
 
 // A database of its own: the wipe empties whole tables, which the specs on the shared one would lose
@@ -481,6 +484,20 @@ describe('wipeParty', () => {
     })
 
     expect(await templates.findAll()).toEqual(before)
+  })
+
+  // The saved answers are the orga's own wording, which the next party starts with
+  it('keeps the replies through the wipe', async () => {
+    const replies = new HelpDeskRepliesTestRepository(isolated.db)
+    const reply = await replies.seedEntry({ title: 'Kept reply' })
+    const before = await replies.findByLanguage('de')
+    expect(before.map(({ id }) => id)).toContain(reply.id)
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await replies.findByLanguage('de')).toEqual(before)
   })
 
   it('empties the clicks and keeps the sponsors', async () => {

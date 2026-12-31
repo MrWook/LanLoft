@@ -1149,6 +1149,7 @@
         "adminChatRooms": "Chat rooms",
         "adminFeedback": "Feedback",
         "adminGames": "Games",
+        "adminHelpDeskReplies": "Saved answers of the help desk",
         "adminLauncherSettings": "Launcher settings",
         "adminOrders": "Manage orders",
         "adminOrdersBalance": "Balances",
@@ -1344,6 +1345,7 @@
         "helpDeskClose": "Close or withdraw own help requests",
         "helpDeskQueue": "View the help desk queue",
         "helpDeskClaim": "Take care of help requests",
+        "helpDeskRepliesManage": "Manage the saved answers of the help desk",
         "partiesArchive": "Archive a party and set up the next one",
         "simulationStatus": "See the state of the party simulation"
       },
@@ -2650,6 +2652,7 @@
       "orderImageType": "The image must be a PNG, JPEG or WebP file.",
       "sponsorLogoType": "The logo must be a PNG, JPEG or WebP file.",
       "ruleOrderMismatch": "The order must list every rule of the language exactly once.",
+      "helpDeskReplyOrderMismatch": "The order must list every saved answer of the language exactly once.",
       "sponsorOrderMismatch": "The order must list every sponsor exactly once.",
       "launcherSettingDuplicateKey": "A key of the launcher settings can be used only once.",
       "launcherSettingBaseKeyMissing": "The launcher settings must keep every base key.",

@@ -1,4 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import { HELP_DESK_REPLY_TEXT_MAX_LENGTH } from '../../admin/helpDeskReplies/helpDeskReplies.schema'
 
 export enum HelpDeskCategory {
   HARDWARE = 'hardware',
@@ -24,6 +25,19 @@ export const HELP_DESK_IMAGE_MAX_BYTES = 8 * 1024 * 1024
 
 export const helpDeskTicketParamsSchema = Type.Object({ id: Type.Number() })
 
+// The orga on duty may answer when closing. A client that sends no body is served too: the route fills in an empty one.
+export const helpDeskCloseBodySchema = Type.Object(
+  {
+    answer: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: HELP_DESK_REPLY_TEXT_MAX_LENGTH,
+      }),
+    ),
+  },
+  { additionalProperties: false },
+)
+
 const helpDeskPerson = Type.Object({
   id: Type.Number(),
   // the nickname, or the username without one
@@ -40,6 +54,8 @@ export const helpDeskTicketEntry = Type.Object({
   createdAt: Type.String({ format: 'date-time' }),
   claimedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   closedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  // what the orga on duty answered when closing, null for a close without one and for a withdrawal
+  answer: Type.Union([Type.String(), Type.Null()]),
   // where the picture of the ticket is served, null without one; only the asker and the orga on duty may open it
   imageUrl: Type.Union([Type.String(), Type.Null()]),
   asker: helpDeskPerson,

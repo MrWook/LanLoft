@@ -10,6 +10,7 @@ import {
   HELP_DESK_TEXT_MAX_LENGTH,
   HelpDeskCategory,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import { HELP_DESK_REPLY_TEXT_MAX_LENGTH } from '@repo/shared/src/api/admin/helpDeskReplies/helpDeskReplies.schema'
 import usersTable from './users'
 import filesTable from './independent/files'
 
@@ -37,6 +38,8 @@ const helpDeskTicketsTable = mysqlTable(
     }),
     claimedAt: datetime('claimedAt', { mode: 'date' }),
     closedAt: datetime('closedAt', { mode: 'date' }),
+    // What the orga on duty answered when they closed the ticket, null for a withdrawal or a close without a word
+    answer: varchar('answer', { length: HELP_DESK_REPLY_TEXT_MAX_LENGTH }),
     // The picture the asker attached, stored outside the public uploads (see services/helpDesk/helpDeskImages.ts). The
     // file row goes with the picture, which leaves the ticket without one.
     imageFileId: int('imageFileId').references(() => filesTable.id, {

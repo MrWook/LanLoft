@@ -1081,6 +1081,7 @@
         "adminChatRooms": "Chat-Räume",
         "adminFeedback": "Feedback",
         "adminGames": "Spiele",
+        "adminHelpDeskReplies": "Gespeicherte Antworten des Helpdesks",
         "adminLauncherSettings": "Launcher-Einstellungen",
         "adminOrders": "Bestellungen verwalten",
         "adminOrdersBalance": "Guthaben",
@@ -1276,6 +1277,7 @@
         "helpDeskClose": "Eigene Hilfeanfragen schließen oder zurückziehen",
         "helpDeskQueue": "Die Warteschlange des Helpdesks ansehen",
         "helpDeskClaim": "Hilfeanfragen übernehmen",
+        "helpDeskRepliesManage": "Gespeicherte Antworten des Helpdesks verwalten",
         "partiesArchive": "Eine Party archivieren und die nächste anlegen",
         "simulationStatus": "Den Stand der Party-Simulation ansehen"
       },
@@ -2650,6 +2652,7 @@
       "orderImageType": "Das Bild muss eine PNG-, JPEG- oder WebP-Datei sein.",
       "sponsorLogoType": "Das Logo muss eine PNG-, JPEG- oder WebP-Datei sein.",
       "ruleOrderMismatch": "Die Reihenfolge muss jede Regel der Sprache genau einmal nennen.",
+      "helpDeskReplyOrderMismatch": "Die Reihenfolge muss jede gespeicherte Antwort der Sprache genau einmal nennen.",
       "sponsorOrderMismatch": "Die Reihenfolge muss jeden Sponsor genau einmal nennen.",
       "launcherSettingDuplicateKey": "Ein Schlüssel der Launcher-Einstellungen darf nur einmal vorkommen.",
       "launcherSettingBaseKeyMissing": "Die Launcher-Einstellungen müssen jeden Basisschlüssel behalten.",

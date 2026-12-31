@@ -34,6 +34,7 @@ describe('GET /general/help-desk/:id/image', () => {
         claimedByUserId: null,
         claimedAt: null,
         closedAt: null,
+        answer: null,
         imageFileId: 31,
       },
     )

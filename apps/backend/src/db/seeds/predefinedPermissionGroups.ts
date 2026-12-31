@@ -46,6 +46,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'seatingClear',
     'helpDeskQueue',
     'helpDeskClaim',
+    'helpDeskRepliesManage',
     'faqQuestionAdd',
   ],
   content: [

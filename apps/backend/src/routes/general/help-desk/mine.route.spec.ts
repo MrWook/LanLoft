@@ -18,6 +18,24 @@ describe('GET /general/help-desk/mine', () => {
     }
   })
 
+  it('returns the answer', async () => {
+    vi.spyOn(
+      HelpDeskTicketsRepository.prototype,
+      'findByUser',
+    ).mockResolvedValue([
+      ticketRow({ closedAt: new Date(), answer: 'Restart it.' }),
+    ])
+
+    const response = await injectAs(mineRoute, {
+      method: 'GET',
+      url: '/tournaments/mine',
+    })
+
+    expect(response.json<ListHelpDeskPayloadSchema>().tickets[0]?.answer).toBe(
+      'Restart it.',
+    )
+  })
+
   it('returns the tickets of the requesting user and returns the image url', async () => {
     const findByUser = vi
       .spyOn(HelpDeskTicketsRepository.prototype, 'findByUser')

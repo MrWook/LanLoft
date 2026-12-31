@@ -126,6 +126,7 @@ export enum ErrorCodes {
   helpDeskTicketClosed = 'helpDeskTicketClosed',
   helpDeskNotClaimed = 'helpDeskNotClaimed',
   helpDeskImageTooLarge = 'helpDeskImageTooLarge',
+  helpDeskReplyOrderMismatch = 'helpDeskReplyOrderMismatch',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
   backupInvalid = 'backupInvalid',
@@ -570,6 +571,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.helpDeskTicketClosed]: {
     message: 'The help desk ticket is already closed',
+  },
+  [ErrorCodes.helpDeskReplyOrderMismatch]: {
+    message:
+      'The order must list every saved answer of the language exactly once',
+    httpCode: 409,
   },
   [ErrorCodes.helpDeskNotClaimed]: {
     message: 'Nobody holds the help desk ticket',

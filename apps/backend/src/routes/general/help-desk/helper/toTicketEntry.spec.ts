@@ -21,6 +21,7 @@ describe('toTicketEntry', () => {
       createdAt: '2026-11-21T10:00:00.000Z',
       claimedAt: null,
       closedAt: null,
+      answer: null,
       imageUrl: null,
       asker: { id: 5, displayName: 'user1' },
       claimer: null,
@@ -44,6 +45,12 @@ describe('toTicketEntry', () => {
       closedAt: '2026-11-21T10:30:00.000Z',
       claimer: { id: 7, displayName: 'orga' },
     })
+  })
+
+  it('returns the answer of a closed ticket', () => {
+    expect(toTicketEntry(ticketRow({ answer: 'Restart it.' })).answer).toBe(
+      'Restart it.',
+    )
   })
 
   it('links the picture of a ticket that has one', () => {

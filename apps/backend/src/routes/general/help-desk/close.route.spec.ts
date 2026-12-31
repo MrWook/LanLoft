@@ -19,10 +19,14 @@ import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const ORGA = { ...ATTENDEE, userId: 6, username: 'orga' }
 
-const send = (user = ATTENDEE, prepare?: Parameters<typeof injectAs>[4]) =>
+const send = (
+  user = ATTENDEE,
+  prepare?: Parameters<typeof injectAs>[4],
+  payload?: { answer: string },
+) =>
   injectAs(
     closeRoute,
-    { method: 'POST', url: '/help-desk/9/close' },
+    { method: 'POST', url: '/help-desk/9/close', payload },
     user,
     '/help-desk',
     prepare,
@@ -67,7 +71,7 @@ describe('POST /general/help-desk/:id/close', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(200)
-    expect(closeMock).toHaveBeenCalledExactlyOnceWith(9, expect.any(Date))
+    expect(closeMock).toHaveBeenCalledExactlyOnceWith(9, expect.any(Date), null)
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [6],
       NotificationKey.HELP_DESK_WITHDRAWN,
@@ -122,6 +126,73 @@ describe('POST /general/help-desk/:id/close', () => {
       NotificationKey.HELP_DESK_CLOSED,
       {},
       6,
+    )
+  })
+
+  it('stores the answer', async () => {
+    canHandleMock.mockResolvedValue(true)
+
+    const response = await send(ORGA, undefined, { answer: 'Restart it.' })
+
+    expect(response.statusCode).toBe(200)
+    expect(closeMock).toHaveBeenCalledExactlyOnceWith(
+      9,
+      expect.any(Date),
+      'Restart it.',
+    )
+  })
+
+  it('closes without an answer', async () => {
+    canHandleMock.mockResolvedValue(true)
+
+    const response = await send(ORGA)
+
+    expect(response.statusCode).toBe(200)
+    expect(closeMock).toHaveBeenCalledExactlyOnceWith(9, expect.any(Date), null)
+  })
+
+  it('sends the answer with HELP_DESK_CLOSED_ANSWER', async () => {
+    canHandleMock.mockResolvedValue(true)
+
+    await send(ORGA, undefined, { answer: 'Restart it.' })
+
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [5],
+      NotificationKey.HELP_DESK_CLOSED_ANSWER,
+      { answer: 'Restart it.' },
+      6,
+    )
+  })
+
+  it('cuts a long answer in the notification', async () => {
+    canHandleMock.mockResolvedValue(true)
+    const answer = 'a'.repeat(500)
+
+    await send(ORGA, undefined, { answer })
+
+    expect(closeMock).toHaveBeenCalledExactlyOnceWith(
+      9,
+      expect.any(Date),
+      answer,
+    )
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [5],
+      NotificationKey.HELP_DESK_CLOSED_ANSWER,
+      { answer: `${'a'.repeat(199)}…` },
+      6,
+    )
+  })
+
+  it('ignores an answer of the asker who withdraws', async () => {
+    const response = await send(ATTENDEE, undefined, { answer: 'Mine' })
+
+    expect(response.statusCode).toBe(200)
+    expect(closeMock).toHaveBeenCalledExactlyOnceWith(9, expect.any(Date), null)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [6],
+      NotificationKey.HELP_DESK_WITHDRAWN,
+      { displayName: 'user1' },
+      5,
     )
   })
 

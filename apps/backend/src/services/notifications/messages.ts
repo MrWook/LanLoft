@@ -39,6 +39,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{displayName} kümmert sich um deine Anfrage.',
     [NotificationKey.HELP_DESK_CLOSED]:
       'Deine Anfrage an den Helpdesk wurde geschlossen.',
+    [NotificationKey.HELP_DESK_CLOSED_ANSWER]:
+      'Deine Anfrage an den Helpdesk wurde geschlossen: {answer}',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} hat die Anfrage zurückgezogen.',
     [NotificationKey.HELP_DESK_HANDED_BACK]:
@@ -88,6 +90,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.HELP_DESK_CLAIMED]:
       '{displayName} is taking care of your request.',
     [NotificationKey.HELP_DESK_CLOSED]: 'Your help desk request was closed.',
+    [NotificationKey.HELP_DESK_CLOSED_ANSWER]:
+      'Your help desk request was closed: {answer}',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} withdrew their request.',
     [NotificationKey.HELP_DESK_HANDED_BACK]:

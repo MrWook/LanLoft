@@ -34,6 +34,7 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_CLAIMED]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_CLOSED]: NotificationArea.HELP_DESK,
+  [NotificationKey.HELP_DESK_CLOSED_ANSWER]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_WITHDRAWN]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_HANDED_BACK]: NotificationArea.HELP_DESK,
   [NotificationKey.FOOD_RUN_ARRIVED]: NotificationArea.FOOD_RUNS,

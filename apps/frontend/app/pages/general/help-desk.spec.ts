@@ -30,6 +30,7 @@ const ticket = (
   createdAt: '2019-11-22T10:00:00.000Z',
   claimedAt: null,
   closedAt: null,
+  answer: null,
   asker: { id: 1, displayName: 'Gordon' },
   claimer: null,
   imageUrl: null,

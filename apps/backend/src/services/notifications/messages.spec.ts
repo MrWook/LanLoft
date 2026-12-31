@@ -63,6 +63,7 @@ describe('notificationText', () => {
         name: 'Quake (10.0.0.1:27960)',
         author: 'Alice',
         conversation: 'Lobby',
+        answer: 'Restart it',
       }
 
       for (const key of Object.values(NotificationKey)) {
@@ -94,6 +95,7 @@ describe('notificationText', () => {
       'Anna braucht Hilfe: Kabel',
       'Anna kümmert sich um deine Anfrage.',
       'Deine Anfrage an den Helpdesk wurde geschlossen.',
+      'Deine Anfrage an den Helpdesk wurde geschlossen: Neustart',
       'Anna hat die Anfrage zurückgezogen.',
       'Anna hat eine Anfrage, um die du dich gekümmert hast, zurück in die Warteschlange gegeben.',
     ],
@@ -103,13 +105,28 @@ describe('notificationText', () => {
       'Anna needs help: Kabel',
       'Anna is taking care of your request.',
       'Your help desk request was closed.',
+      'Your help desk request was closed: Neustart',
       'Anna withdrew their request.',
       'Anna put a request you were taking care of back in the queue.',
     ],
   ])(
     'fills the help desk texts in %s',
-    (language, request, noSeat, claimed, closed, withdrawn, handedBack) => {
-      const params = { displayName: 'Anna', seat: 'A3', text: 'Kabel' }
+    (
+      language,
+      request,
+      noSeat,
+      claimed,
+      closed,
+      closedAnswer,
+      withdrawn,
+      handedBack,
+    ) => {
+      const params = {
+        displayName: 'Anna',
+        seat: 'A3',
+        text: 'Kabel',
+        answer: 'Neustart',
+      }
 
       expect(
         notificationText(language, NotificationKey.HELP_DESK_REQUEST, params),
@@ -127,6 +144,13 @@ describe('notificationText', () => {
       expect(
         notificationText(language, NotificationKey.HELP_DESK_CLOSED, params),
       ).toBe(closed)
+      expect(
+        notificationText(
+          language,
+          NotificationKey.HELP_DESK_CLOSED_ANSWER,
+          params,
+        ),
+      ).toBe(closedAnswer)
       expect(
         notificationText(language, NotificationKey.HELP_DESK_WITHDRAWN, params),
       ).toBe(withdrawn)

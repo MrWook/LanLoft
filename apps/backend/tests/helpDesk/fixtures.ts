@@ -14,6 +14,7 @@ export const ticketRow = (
   claimedByUserId: null,
   claimedAt: null,
   closedAt: null,
+  answer: null,
   imageFileId: null,
   askerUsername: 'user1',
   askerNickname: null,
