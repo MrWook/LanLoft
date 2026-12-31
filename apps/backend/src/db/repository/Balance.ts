@@ -6,6 +6,8 @@ import {
   eq,
   inArray,
   isNotNull,
+  ne,
+  or,
   sql,
 } from 'drizzle-orm'
 import balanceCardsTable from '../schema/orders/balanceCards'
@@ -18,6 +20,7 @@ import {
   BalanceTransactionKind,
   normalizeCardUid,
 } from '@repo/shared/src/api/general/orders/orderTypes'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import type {
   BalanceTransaction,
   OwnBalancePayload,
@@ -70,14 +73,16 @@ class BalanceRepository {
     }
   }
 
-  // Every user with the card and the balance, sorted by username
+  // The active users with the card and the balance, sorted by username. A registered, blocked or deleted user is
+  // listed only while money is left on their balance, so the cashier can still pay it out.
   async findAccounts(): Promise<BalanceAccount[]> {
+    const balance = centsOf(balanceTransactionsTable.amount)
     return await this.db
       .select({
         userId: usersTable.id,
         username: usersTable.username,
         cardUid: balanceCardsTable.uid,
-        balance: centsOf(balanceTransactionsTable.amount),
+        balance,
       })
       .from(usersTable)
       .leftJoin(balanceCardsTable, eq(balanceCardsTable.userId, usersTable.id))
@@ -85,7 +90,13 @@ class BalanceRepository {
         balanceTransactionsTable,
         eq(balanceTransactionsTable.userId, usersTable.id),
       )
-      .groupBy(usersTable.id, usersTable.username, balanceCardsTable.uid)
+      .groupBy(
+        usersTable.id,
+        usersTable.username,
+        usersTable.status,
+        balanceCardsTable.uid,
+      )
+      .having(or(eq(usersTable.status, UserStatus.ACTIVE), ne(balance, 0)))
       .orderBy(asc(usersTable.username), asc(usersTable.id))
       .execute()
   }

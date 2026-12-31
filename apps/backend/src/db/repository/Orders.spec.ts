@@ -1,3 +1,4 @@
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import {
   afterAll,
   afterEach,
@@ -2631,6 +2632,26 @@ describe('BalanceRepository', () => {
         ],
       })
       expect(await repository.findAccount(gone.id)).toBeNull()
+    })
+
+    it('should list a user who is not active only while their balance holds money', async () => {
+      const blocked = await usersRepository.seedEntry({
+        permissionGroupId,
+        status: UserStatus.BLOCKED,
+      })
+      const registered = await usersRepository.seedEntry({
+        permissionGroupId,
+        status: UserStatus.REGISTERED,
+      })
+      userIds.push(blocked.id, registered.id)
+      await repository.seedTransaction(blocked.id, 300)
+
+      const listed = (await repository.findAccounts()).map(
+        ({ userId }) => userId,
+      )
+
+      expect(listed).toContain(blocked.id)
+      expect(listed).not.toContain(registered.id)
     })
   })
 
