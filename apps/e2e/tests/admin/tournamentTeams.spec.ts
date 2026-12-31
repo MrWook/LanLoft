@@ -431,9 +431,7 @@ test('admin seeds the teams, checks one in, starts with the checked in teams, se
   await expect(page.getByTestId('toast')).toContainText(
     labels.messages.setServer.success,
   )
-  // the dialog closes once the server is set, opened again it shows the address
-  await expect(match).toHaveCount(0)
-  await tournamentMatch(page, seeded).click()
+  // the dialog stays open once the server is set, so a result typed meanwhile is kept, and shows the address
   await expect(match.getByTestId('match-dialog-address')).toHaveText(
     serverAddress,
   )

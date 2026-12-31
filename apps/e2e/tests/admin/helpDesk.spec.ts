@@ -248,6 +248,12 @@ test('an attendee cannot ask a fourth time while three requests are open', async
     helpDeskTicket(attendee.getByTestId('help-desk-mine'), text),
   ).toHaveCount(3)
 
+  // the form starts without a category, so the request would stop at its rule before reaching the backend
+  await selectOption(
+    attendee.getByTestId('help-desk-form'),
+    labels.form.category,
+    labels.categories.hardware,
+  )
   await attendee.getByLabel(labels.form.text).fill(`${text}-4`)
   await attendee.getByTestId('help-desk-submit').click()
   await expect(attendee.getByTestId('toast')).toContainText(

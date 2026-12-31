@@ -49,7 +49,8 @@ test('sidebar navigates to the tournaments page', async ({ page }) => {
     .click()
 
   await expect(page).toHaveURL('/gaming/tournaments')
-  await expect(page.getByTestId('page-header-title')).toHaveText(
+  // the page's own title is its only h1, the sections of the home page it comes from carry h2 titles
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     de.menu.gaming.tournaments,
   )
 })

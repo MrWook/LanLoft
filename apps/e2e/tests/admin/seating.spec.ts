@@ -12,7 +12,7 @@ import {
   uniqueName,
 } from '../../support/api'
 import { createAttendee, loginAsAttendee } from '../../support/attendee'
-import de from '../../support/i18n'
+import de, { labelPattern } from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 import {
   activateSeatingPlan,
@@ -301,9 +301,14 @@ test.describe.serial('seating plan', () => {
         .filter({ has: page.getByRole('cell', { name, exact: true }) })
     }
 
-    await page.getByRole('button', { name: adminLabels.clearAll }).click()
+    // the button and the dialog name how many seats are taken, which the other tests of the plan change as well
+    await page
+      .getByRole('button', { name: labelPattern(adminLabels.clearAll) })
+      .click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog).toContainText(adminLabels.clearDialog.text)
+    await expect(dialog).toContainText(
+      labelPattern(adminLabels.clearDialog.text),
+    )
     await dialog
       .getByRole('button', { name: adminLabels.clearDialog.confirm })
       .click()

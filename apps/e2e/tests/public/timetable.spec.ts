@@ -153,7 +153,8 @@ test('the timetable feed is a calendar with the events', async ({
   const body = await response.text()
   expect(body.startsWith('BEGIN:VCALENDAR')).toBe(true)
   expect(body).toContain('BEGIN:VEVENT')
-  expect(body).toContain(`UID:timetable-${id}@lanloft`)
+  // the party and the host name the event apart from the same entry id of another party or LanLoft
+  expect(body).toMatch(new RegExp(`UID:timetable-\\d+-${id}@[^\\r\\n]+\\r\\n`))
   // long lines are folded by RFC 5545, a fold is a CRLF followed by a space or tab
   expect(body.replace(/\r\n[ \t]/g, '')).toContain(`SUMMARY:${base}-feed`)
   // every line ends with CRLF, none with a bare LF

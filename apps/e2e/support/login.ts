@@ -6,7 +6,8 @@ export const submitLogin = async (
   username: string,
   password: string,
 ) => {
-  await page.getByRole('button', { name: de.login.login, exact: true }).click()
+  // the header's button, since a page that needs an account offers a login button of its own as well
+  await page.getByTestId('login-button').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(de.login.username).fill(username)
   await dialog.getByLabel(de.login.password).fill(password)

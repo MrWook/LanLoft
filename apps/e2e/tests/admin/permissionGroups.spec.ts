@@ -60,8 +60,16 @@ const groupRow = (page: Page, name: string) =>
     }),
   })
 
-const permissionCountOf = (page: Page, name: string) =>
-  groupRow(page, name).getByRole('cell').nth(2)
+// the cell shows the granted permissions out of the grantable ones, e.g. "1 / 152"
+const expectPermissionCount = async (
+  page: Page,
+  name: string,
+  count: number,
+) => {
+  await expect(groupRow(page, name).getByRole('cell').nth(2)).toHaveText(
+    new RegExp(`^${count} / \\d+$`),
+  )
+}
 
 // The predefined groups and the groups of the tests running alongside may push a group past the first page. Their
 // count changes while the page loads, so the page itself tells: once the row or the footer, which a table shows only
@@ -113,6 +121,11 @@ test('admin adds a permission group and deletes it again', async ({ page }) => {
   await page.getByTestId('dialog-open-add').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(labels.dialog.name).fill(groupName)
+  // the areas start folded, so the timetable's permissions are shown first
+  await dialog
+    .getByTestId('permission-area-gamingTimetable')
+    .getByTestId('area-permissions-toggle')
+    .click()
   await dialog.getByLabel(labels.permissions.timetableCreate).check()
   await dialog.getByRole('button', { name: de.form.submit }).click()
 
@@ -120,7 +133,7 @@ test('admin adds a permission group and deletes it again', async ({ page }) => {
     de.server.API_POST_SUCCEED,
   )
   await showGroup(page, groupName)
-  await expect(permissionCountOf(page, groupName)).toHaveText('1')
+  await expectPermissionCount(page, groupName, 1)
   const { permissionGroups } = await listPermissionGroups()
   expect(
     permissionGroups.find((group) => group.name === groupName)?.routeNames,
@@ -155,7 +168,7 @@ test('admin grants a group every permission of an area at once', async ({
   await waitForHydration(page)
   await showGroup(page, groupName)
 
-  await expect(permissionCountOf(page, groupName)).toHaveText('0')
+  await expectPermissionCount(page, groupName, 0)
   await groupRow(page, groupName).getByTestId('button-edit').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel(labels.dialog.name)).toHaveValue(groupName)
@@ -169,9 +182,7 @@ test('admin grants a group every permission of an area at once', async ({
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_PUT_SUCCEED,
   )
-  await expect(permissionCountOf(page, groupName)).toHaveText(
-    String(timetablePermissions.length),
-  )
+  await expectPermissionCount(page, groupName, timetablePermissions.length)
   const { permissionGroups } = await listPermissionGroups()
   expect(
     permissionGroups.find((group) => group.name === groupName)?.routeNames,

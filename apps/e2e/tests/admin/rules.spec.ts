@@ -10,6 +10,10 @@ interface RuleEntry {
 
 let text: string
 
+// Moving a rule sends every rule of the language, so these tests run one after the other: otherwise a rule another test
+// added meanwhile would be missing from the move, and the backend refuses that order
+test.describe.configure({ mode: 'default' })
+
 test.beforeEach(() => {
   text = uniqueName('rule')
 })

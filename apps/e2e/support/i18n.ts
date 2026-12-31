@@ -3,3 +3,12 @@
 import de from '@lan-loft/frontend/i18n/locales/de.json'
 
 export default de
+
+// A label whose placeholders, like `{count}`, stand for whatever the page fills in
+export const labelPattern = (label: string): RegExp =>
+  new RegExp(
+    label
+      .split(/\{\w+\}/)
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.+'),
+  )

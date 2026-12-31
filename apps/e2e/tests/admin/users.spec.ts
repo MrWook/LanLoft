@@ -75,7 +75,7 @@ test('admin creates a user and deletes it again', async ({ page }) => {
   // a user the admin creates starts active, not as a sign-up waiting for approval, whose row would reject it
   await expect(
     dialog.getByRole('combobox', { name: de.pages.users.dialog.status }),
-  ).toContainText(de.pages.users.status.active)
+  ).toHaveValue(de.pages.users.status.active)
   // the admin chose the password, so the user replaces it at the first login
   await expect(
     dialog.getByLabel(de.pages.users.dialog.mustChangePassword),
