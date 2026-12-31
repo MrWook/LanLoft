@@ -11,15 +11,9 @@ interface TypeList {
 export const attendeePassword = 'E2e-Password-1234!'
 
 // An attendee in the user group, who may take part (vote, sign up, report) but not manage anything, or a user of the
-// group `permissionGroupName`. The request needs the admin session, the attendee logs in through the page in a
-// browser context of their own, which the caller closes.
-// A test removes the user afterwards, so it names it (`username`, e.g. by `uniqueName()`) in a way its cleanup finds,
-// even when the login fails: the user exists as soon as the request returned, the context is closed here when the login
-// throws.
-export const loginAsAttendee = async (
-  browser: Browser,
+// group `permissionGroupName`, created through a request with the admin session. The test removes the user afterwards.
+export const createAttendee = async (
   request: APIRequestContext,
-  path: string,
   username: string,
   permissionGroupName = 'user',
 ) => {
@@ -46,6 +40,21 @@ export const loginAsAttendee = async (
     },
   })
   expect(response.status()).toBe(200)
+}
+
+// An attendee of createAttendee, who logs in through the page in a browser context of their own, which the caller
+// closes.
+// A test removes the user afterwards, so it names it (`username`, e.g. by `uniqueName()`) in a way its cleanup finds,
+// even when the login fails: the user exists as soon as the request returned, the context is closed here when the login
+// throws.
+export const loginAsAttendee = async (
+  browser: Browser,
+  request: APIRequestContext,
+  path: string,
+  username: string,
+  permissionGroupName = 'user',
+) => {
+  await createAttendee(request, username, permissionGroupName)
 
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },

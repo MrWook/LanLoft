@@ -103,3 +103,76 @@ export const matchTeamRow = (page: Page, inMatchOf: string, teamName: string) =>
   tournamentMatch(page, inMatchOf)
     .getByTestId('tournament-match-team')
     .filter({ has: page.getByText(teamName, { exact: true }) })
+
+export interface TournamentDetailsMatch {
+  id: number
+  stage: string
+  status: string
+  isBye: boolean
+  teams: { teamId: number; slot: number; score: number | null }[]
+}
+
+export interface TournamentDetails {
+  tournament: { status: string }
+  teams: { id: number; name: string }[]
+  matches: TournamentDetailsMatch[]
+}
+
+export const tournamentDetails = async (
+  request: APIRequestContext,
+  id: number,
+) => {
+  const response = await request.get(apiUrl(tournamentsPath(id)))
+  expect(response.status()).toBe(200)
+  return (await response.json()) as TournamentDetails
+}
+
+// The admin puts the seeds in the order of the names, so the draw of the start is the same on every run
+export const seedByName = async (request: APIRequestContext, id: number) => {
+  const { teams } = await tournamentDetails(request, id)
+  const teamIds = [...teams]
+    .sort((first, second) => first.name.localeCompare(second.name))
+    .map((team) => team.id)
+  const response = await request.put(
+    apiUrl(`${tournamentsPath(id)}/admin/seeds`),
+    { data: { teamIds } },
+  )
+  expect(response.status()).toBe(200)
+}
+
+// The admin plays every match that is ready until the tournament is over. The team whose name comes first wins
+// each match 2:1, so the places follow the order of the names.
+export const playToEnd = async (request: APIRequestContext, id: number) => {
+  // a tournament of four teams is over after a handful of rounds, the limit only keeps a broken one from looping
+  for (let round = 0; round < 20; round++) {
+    const { tournament, teams, matches } = await tournamentDetails(request, id)
+    if (tournament.status === 'done') {
+      return
+    }
+    const nameOf = (teamId: number) =>
+      teams.find((team) => team.id === teamId)?.name ?? ''
+    const ready = matches.filter(
+      (match) => match.status === 'ready' && !match.isBye,
+    )
+    expect(ready.length).toBeGreaterThan(0)
+    for (const match of ready) {
+      const [winner] = [...match.teams].sort((first, second) =>
+        nameOf(first.teamId).localeCompare(nameOf(second.teamId)),
+      )
+      const response = await request.put(
+        apiUrl(`${tournamentsPath(id)}/matches/${match.id}/result`),
+        {
+          data: {
+            teams: match.teams.map(({ teamId }) => ({
+              teamId,
+              score: teamId === winner.teamId ? 2 : 1,
+              rank: null,
+            })),
+          },
+        },
+      )
+      expect(response.status()).toBe(200)
+    }
+  }
+  throw new Error(`Tournament ${id} did not end`)
+}

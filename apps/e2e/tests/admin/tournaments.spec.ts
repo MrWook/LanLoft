@@ -11,6 +11,7 @@ import {
   apiUrl,
   newAdminRequest,
   removeLeftovers,
+  runAll,
   uniqueName,
 } from '../../support/api'
 import { loginAsAttendee } from '../../support/attendee'
@@ -58,21 +59,6 @@ test.beforeEach(async () => {
   adminRequest = await newAdminRequest()
   contexts = []
 })
-
-// Runs every step, also when one of the steps before failed, and fails with all the failures
-const runAll = async (...steps: (() => Promise<unknown>)[]) => {
-  const errors: unknown[] = []
-  for (const step of steps) {
-    try {
-      await step()
-    } catch (error) {
-      errors.push(error)
-    }
-  }
-  if (errors.length > 0) {
-    throw new AggregateError(errors, 'The cleanup of the test failed')
-  }
-}
 
 test.afterEach(async () => {
   await runAll(

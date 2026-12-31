@@ -36,3 +36,18 @@ export const removeLeftovers = async <Entry>(
     await request.delete(apiUrl(deletePath(entry)))
   }
 }
+
+// Runs every step, also when one of the steps before failed, and fails with all the failures
+export const runAll = async (...steps: (() => Promise<unknown>)[]) => {
+  const errors: unknown[] = []
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'The cleanup of the test failed')
+  }
+}

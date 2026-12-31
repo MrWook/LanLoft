@@ -11,7 +11,7 @@ import {
   removeLeftovers,
   uniqueName,
 } from '../../support/api'
-import { loginAsAttendee } from '../../support/attendee'
+import { createAttendee, loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 import {
@@ -21,7 +21,7 @@ import {
   type LayoutElement,
   seatButton,
 } from '../../support/seating'
-import { typeOption } from '../../support/vuetify'
+import { showAllRows, typeOption } from '../../support/vuetify'
 
 interface NamedEntry {
   id: number
@@ -33,7 +33,14 @@ interface UserEntry {
   username: string
 }
 
+interface SeatingPayload {
+  plan: {
+    elements: { seats: { id: number; label: string; occupant: unknown }[] }[]
+  } | null
+}
+
 const labels = de.pages.seating
+const adminLabels = de.pages.seatingAdmin
 const editorLabels = de.pages.seatingEditor
 const seatFree = (label: string) => labels.seatFree.replace('{label}', label)
 const seatTaken = (label: string, name: string) =>
@@ -56,6 +63,17 @@ const layout: LayoutElement[] = [
     ],
   },
 ]
+
+// The occupant of a seat of the active plan by its label, null when it is free
+const occupantOf = async (request: APIRequestContext, label: string) => {
+  const response = await request.get(apiUrl('/general/seating'))
+  expect(response.status()).toBe(200)
+  const { plan } = (await response.json()) as SeatingPayload
+  const seat = plan?.elements
+    .flatMap((element) => element.seats)
+    .find((entry) => entry.label === label)
+  return { seatId: seat?.id, occupant: seat?.occupant ?? null }
+}
 
 const openSeatingPage = async (page: Page) => {
   await page.goto('/general/seating')
@@ -246,5 +264,88 @@ test.describe.serial('seating plan', () => {
         seatFree(label),
       )
     }
+  })
+
+  test('the admin adds a plan in the dialog, frees every seat, activates the plan and deletes the old one', async ({
+    page,
+  }) => {
+    // someone sits on the active plan of this test
+    const username = `${base}-dora`
+    await createAttendee(adminRequest, username)
+    const usersResponse = await adminRequest.get(apiUrl('/admin/users'))
+    const users = (await usersResponse.json()) as UserEntry[]
+    const userId = users.find((user) => user.username === username)?.id
+    const { seatId } = await occupantOf(adminRequest, '1')
+    const assigned = await adminRequest.put(
+      apiUrl(`/general/seating/seats/${seatId}/occupant`),
+      { data: { userId } },
+    )
+    expect(assigned.status()).toBe(200)
+    expect((await occupantOf(adminRequest, '1')).occupant).not.toBeNull()
+
+    const newName = `${base}-new`
+    await page.goto('/admin/seating')
+    await waitForHydration(page)
+    const planRow = async (name: string) => {
+      const response = await adminRequest.get(apiUrl('/admin/seating'))
+      const plans = (await response.json()) as NamedEntry[]
+      await showAllRows(page.getByRole('main'), plans.length)
+      return page
+        .getByRole('row')
+        .filter({ has: page.getByRole('cell', { name, exact: true }) })
+    }
+
+    await page.getByRole('button', { name: adminLabels.clearAll }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(adminLabels.clearDialog.text)
+    await dialog
+      .getByRole('button', { name: adminLabels.clearDialog.confirm })
+      .click()
+    await expect(page.getByTestId('toast')).toContainText(
+      adminLabels.messages.clear.success,
+    )
+    await expect
+      .poll(async () => (await occupantOf(adminRequest, '1')).occupant)
+      .toBeNull()
+
+    await page.getByTestId('dialog-open-add').click()
+    await dialog
+      .getByLabel(adminLabels.dialog.name, { exact: true })
+      .fill(newName)
+    await dialog
+      .getByLabel(adminLabels.dialog.width, { exact: true })
+      .fill('12')
+    await dialog
+      .getByLabel(adminLabels.dialog.depth, { exact: true })
+      .fill('19.6')
+    await dialog.getByRole('button', { name: de.form.submit }).click()
+    await expect(dialog).toBeHidden()
+    // The cells: name, hall, seats, status, actions
+    const newRow = await planRow(newName)
+    await expect(newRow.getByRole('cell').nth(1)).toHaveText('12,0 × 19,6 m')
+    await expect(newRow.getByRole('cell').nth(2)).toHaveText('0')
+    await expect(newRow.getByTestId('seating-plan-active')).toHaveCount(0)
+
+    await newRow.getByRole('button', { name: adminLabels.activate }).click()
+    await expect(dialog).toContainText(
+      adminLabels.activateDialog.text.replace('{name}', newName),
+    )
+    await dialog
+      .getByRole('button', { name: adminLabels.activateDialog.confirm })
+      .click()
+    await expect(page.getByTestId('toast')).toContainText(
+      adminLabels.messages.activate.success,
+    )
+    await expect(newRow.getByTestId('seating-plan-active')).toBeVisible()
+    const oldRow = await planRow(base)
+    await expect(oldRow.getByTestId('seating-plan-active')).toHaveCount(0)
+
+    await oldRow.getByTestId('button-delete').click()
+    await expect(dialog).toContainText(base)
+    await dialog.getByRole('button', { name: de.form.delete }).click()
+    await expect(page.getByTestId('toast')).toContainText(
+      de.server.API_DELETE_SUCCEED,
+    )
+    await expect(oldRow).toHaveCount(0)
   })
 })

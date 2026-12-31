@@ -12,7 +12,7 @@ import {
 } from '../../support/api'
 import { attendeePassword, loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
-import { waitForHydration } from '../../support/nuxt'
+import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 
 interface UserEntry {
   id: number
@@ -132,6 +132,78 @@ test.describe('the sign-ups on the users page', () => {
       de.server.API_DELETE_SUCCEED,
     )
     await expect(userRow(page, username)).toBeHidden()
+  })
+})
+
+test.describe('the count of the sign-ups', () => {
+  // The count is the environment's, which the tests running next to this one change, so the badge is held against
+  // what the backend counts at that moment
+  const pendingCount = async () => {
+    const response = await adminRequest.get(
+      apiUrl('/admin/users/pending-count'),
+    )
+    expect(response.status()).toBe(200)
+    return ((await response.json()) as { count: number }).count
+  }
+
+  const expectBadgeToFollow = async (page: Page) => {
+    const badge = page
+      .getByTestId('layout-sidebar')
+      .getByTestId('sidebar-pending-badge')
+    await expect
+      .poll(async () => {
+        const count = await pendingCount()
+        const shown = (await badge.count()) > 0 ? await badge.innerText() : '0'
+        return shown.trim() === String(count)
+      })
+      .toBe(true)
+  }
+
+  test('the badge of the users entry counts a new sign-up live and drops it once it is approved', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await waitForHydration(page)
+    await waitForLiveUpdates(page)
+    await expectBadgeToFollow(page)
+
+    const username = await createUser('registered')
+    await expect(
+      page.getByTestId('layout-sidebar').getByTestId('sidebar-pending-badge'),
+    ).toBeVisible()
+    await expectBadgeToFollow(page)
+
+    const usersResponse = await adminRequest.get(apiUrl('/admin/users'))
+    const users = (await usersResponse.json()) as UserEntry[]
+    const userId = users.find((user) => user.username === username)?.id
+    const approved = await adminRequest.post(apiUrl('/admin/users/approve'), {
+      data: { userIds: [userId] },
+    })
+    expect(approved.status()).toBe(200)
+    await expectBadgeToFollow(page)
+  })
+
+  test('the chip of the users page shows only the sign-ups and back all users', async ({
+    page,
+  }) => {
+    const pending = await createUser('registered')
+    const active = await createUser('active')
+    await page.goto('/admin/users')
+    await waitForHydration(page)
+
+    const chip = page.getByTestId('users-pending-chip')
+    await expect(chip).toBeVisible()
+    await chip.click()
+    await expect(userRow(page, pending)).toBeVisible()
+    await expect(userRow(page, active)).toBeHidden()
+    await expect(
+      page
+        .getByRole('row')
+        .getByRole('cell', { name: de.pages.users.status.active, exact: true }),
+    ).toHaveCount(0)
+
+    await chip.click()
+    await expect(userRow(page, active)).toBeVisible()
   })
 })
 
