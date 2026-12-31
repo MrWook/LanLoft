@@ -24,6 +24,7 @@ const plans = [
     depthCm: 1960,
     isActive: true,
     seatCount: 54,
+    occupiedCount: 12,
   },
   {
     id: 2,
@@ -32,6 +33,7 @@ const plans = [
     depthCm: 3000,
     isActive: false,
     seatCount: 0,
+    occupiedCount: 0,
   },
 ]
 
@@ -130,6 +132,21 @@ describe('seating plans admin page', () => {
     expect(
       rowOf('Turnhalle').queryByText('pages.seatingAdmin.active'),
     ).not.toBeInTheDocument()
+    expect(
+      rowOf('Turnhalle').getByText('pages.seatingAdmin.inactive'),
+    ).toBeInTheDocument()
+  })
+
+  it('should offer a retry instead of an empty list when the plans failed to load', async () => {
+    const $plans = mockPlans()
+    $plans.apiList.mockResolvedValueOnce(null)
+    await renderPage()
+
+    expect(screen.queryByTestId('data-table')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(rowOf('Halle').getByText('54')).toBeInTheDocument()
   })
 
   it('should show no action without a permission', async () => {
@@ -138,9 +155,7 @@ describe('seating plans admin page', () => {
     await renderPage()
 
     expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'pages.seatingAdmin.clearAll' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('seating-clear-all')).not.toBeInTheDocument()
     expect(rowOf('Turnhalle').queryAllByRole('button')).toEqual([])
     expect(rowOf('Turnhalle').queryAllByRole('link')).toEqual([])
   })
@@ -198,22 +213,41 @@ describe('seating plans admin page', () => {
     expect($plans.apiList).toHaveBeenCalledTimes(2)
   })
 
-  it('should clear every seat only once confirmed', async () => {
+  it('should clear every seat only once confirmed, naming the taken seats of the active plan', async () => {
     const $plans = mockPlans(['clear'])
     await renderPage()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'pages.seatingAdmin.clearAll' }),
+      screen.getByRole('button', {
+        name: 'pages.seatingAdmin.clearAll {"count":12}',
+      }),
     )
     expect($plans.apiClear).not.toHaveBeenCalled()
+    expect(
+      await screen.findByText(
+        'pages.seatingAdmin.clearDialog.text {"count":12}',
+      ),
+    ).toBeInTheDocument()
     await userEvent.click(
-      await screen.findByRole('button', {
+      screen.getByRole('button', {
         name: 'pages.seatingAdmin.clearDialog.confirm',
       }),
     )
     await flushPromises()
 
     expect($plans.apiClear).toHaveBeenCalledOnce()
+    expect($plans.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should disable clearing every seat while no seat is taken', async () => {
+    const $plans = mockPlans(['clear'])
+    $plans.apiList.mockResolvedValue(
+      plans.map((plan) => ({ ...plan, occupiedCount: 0 })),
+    )
+
+    await renderPage()
+
+    expect(screen.getByTestId('seating-clear-all')).toBeDisabled()
   })
 
   it('should offer to delete every plan but the active one', async () => {

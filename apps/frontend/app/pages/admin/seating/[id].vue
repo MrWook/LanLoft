@@ -14,8 +14,8 @@
             :icon="mdiUndo"
             variant="text"
             :disabled="!canUndo"
-            :aria-label="$t('pages.seatingEditor.undo')"
-            :title="$t('pages.seatingEditor.undo')"
+            :aria-label="undoLabel"
+            :title="undoLabel"
             data-testid="seating-editor-undo"
             @click="$editor.undo()"
           />
@@ -23,13 +23,18 @@
             :icon="mdiRedo"
             variant="text"
             :disabled="!canRedo"
-            :aria-label="$t('pages.seatingEditor.redo')"
-            :title="$t('pages.seatingEditor.redo')"
+            :aria-label="redoLabel"
+            :title="redoLabel"
             data-testid="seating-editor-redo"
             @click="$editor.redo()"
           />
-          <VBtn :disabled="!isDirty" @click="$editor.cancel()">
-            {{ $t('form.cancel') }}
+          <!-- one step of the history, so an undo brings the changes back -->
+          <VBtn
+            :disabled="!isDirty"
+            data-testid="seating-editor-discard"
+            @click="$editor.discard()"
+          >
+            {{ $t('pages.seatingEditor.discard') }}
           </VBtn>
           <VBtn
             color="primary"
@@ -44,8 +49,12 @@
       </LayoutWidgetPageHeader>
     </VCol>
 
-    <VCol v-if="isLoading" cols="12">
+    <VCol v-if="loadState === 'loading'" cols="12">
       <VProgressLinear indeterminate color="primary" />
+    </VCol>
+
+    <VCol v-else-if="loadState === 'failed'" cols="12">
+      <LoadFailed :on-retry="onRetry" />
     </VCol>
 
     <VCol v-else-if="!draft" cols="12">
@@ -59,6 +68,20 @@
     </VCol>
 
     <template v-else>
+      <VCol v-if="isStale" cols="12">
+        <VAlert
+          type="warning"
+          variant="tonal"
+          data-testid="seating-editor-stale"
+        >
+          {{ $t('pages.seatingEditor.stale.text') }}
+          <template #append>
+            <VBtn variant="text" @click="$editor.discard()">
+              {{ $t('pages.seatingEditor.stale.loadStored') }}
+            </VBtn>
+          </template>
+        </VAlert>
+      </VCol>
       <VCol cols="12" md="6">
         <VTextField
           :model-value="draft.name"
@@ -115,6 +138,7 @@
 import { mdiArrowLeft, mdiRedo, mdiUndo } from '@mdi/js'
 import { SEATING_PLAN_NAME_MAX_LENGTH } from '@repo/shared/src/api/general/seating/seatingTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import SeatingEditorCanvas from '~/components/pages/admin/seating/SeatingEditorCanvas.vue'
 import SeatingEditorProperties from '~/components/pages/admin/seating/SeatingEditorProperties.vue'
@@ -131,15 +155,37 @@ useHead({
 
 const $route = useRoute()
 const $editor = useSeatingEditor(Number($route.params.id))
-const { draft, selectedKeys, pendingRemovals, isDirty, canUndo, canRedo } =
-  $editor
+const {
+  draft,
+  loadState,
+  isStale,
+  selectedKeys,
+  pendingRemovals,
+  isDirty,
+  canUndo,
+  canRedo,
+} = $editor
 
 // Loaded in the browser: the draft lives in the editor's state, which the server doesn't hand over
-const isLoading = ref(true)
-onMounted(async () => {
-  await $editor.load()
-  isLoading.value = false
+onMounted($editor.load)
+// The failed state stays on screen until the answer arrives, so the retry button keeps the focus
+const onRetry = $editor.load
+
+// A Mac names the shortcuts with ⌘, known only in the browser, so the server renders the default
+const isMac = ref(false)
+onMounted(() => {
+  isMac.value = /Mac|iPhone|iPad/.test(navigator.userAgent)
 })
+const undoLabel = computed(() =>
+  $i18n.t(
+    isMac.value ? 'pages.seatingEditor.undoMac' : 'pages.seatingEditor.undo',
+  ),
+)
+const redoLabel = computed(() =>
+  $i18n.t(
+    isMac.value ? 'pages.seatingEditor.redoMac' : 'pages.seatingEditor.redo',
+  ),
+)
 // someone sat down or left, the unsaved layout stays
 useLiveUpdates(LiveUpdateTopic.SEATING, $editor.refreshOccupants)
 

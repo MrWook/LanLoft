@@ -87,6 +87,21 @@ describe('DialogConfirm', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('should keep the note that it cannot be undone next to a text of its own when asked to', async () => {
+    renderComponent(DialogConfirm, {
+      props: {
+        modelValue: true,
+        data: null,
+        text: 'Merge these two games?',
+        irreversible: true,
+      },
+    })
+
+    expect(
+      await screen.findByText('dialog.confirm.irreversible'),
+    ).toBeInTheDocument()
+  })
+
   it('should show what the slot lists below the text', async () => {
     renderComponent(DialogConfirm, {
       props: { modelValue: true, data: null, text: 'They lose their seat:' },

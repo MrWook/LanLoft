@@ -56,11 +56,28 @@ describe('DialogUser', () => {
     expect(screen.getByLabelText('pages.users.dialog.password')).toHaveValue('')
     expect(screen.getByText('user')).toBeInTheDocument()
     expect(
-      screen.getByText(`pages.users.status.${UserStatus.REGISTERED}`),
+      screen.getByText(`pages.users.status.${UserStatus.ACTIVE}`),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'form.submit' }),
     ).toBeInTheDocument()
+  })
+
+  it('should say on an edit that an empty password keeps the current one', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true, data: user } })
+
+    expect(
+      await screen.findByText('pages.users.dialog.passwordKeepHint'),
+    ).toBeInTheDocument()
+  })
+
+  it('should not show the hint about keeping the password when adding', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true } })
+
+    await screen.findByText('pages.users.dialog.header')
+    expect(
+      screen.queryByText('pages.users.dialog.passwordKeepHint'),
+    ).not.toBeInTheDocument()
   })
 
   it('should hide the password', async () => {
@@ -364,7 +381,7 @@ describe('DialogUser', () => {
 
     expect(usernameField).toHaveValue('')
     expect(
-      screen.getByText(`pages.users.status.${UserStatus.REGISTERED}`),
+      screen.getByText(`pages.users.status.${UserStatus.ACTIVE}`),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'form.submit' }),

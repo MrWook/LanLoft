@@ -23,6 +23,8 @@ export const listAuditLogQuerystringSchema = Type.Object({
   ),
   targetId: Type.Optional(Type.Integer({ minimum: 1 })),
   scope: Type.Optional(auditScopeSchema),
+  // the entries up to this moment, so an organizer jumps to the night something went wrong instead of paging there
+  until: Type.Optional(Type.String({ format: 'date-time' })),
   beforeId: Type.Optional(Type.Integer({ minimum: 1 })),
 })
 

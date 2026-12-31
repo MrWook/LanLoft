@@ -7,16 +7,10 @@
         @add="isDialogOpen = true"
       />
     </VCol>
-    <VCol v-if="$seatingPlans.isAllowedToClear.value" cols="12">
-      <VBtn
-        :prepend-icon="mdiSeatOutline"
-        variant="tonal"
-        @click="isClearDialogOpen = true"
-      >
-        {{ $t('pages.seatingAdmin.clearAll') }}
-      </VBtn>
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
     </VCol>
-    <VCol cols="12" class="entry-row">
+    <VCol v-else cols="12" class="entry-row">
       <!-- no loading bar: the list reloads on every live update, it would flash each time -->
       <DataTableCards
         :headers="headers"
@@ -38,6 +32,13 @@
           >
             {{ $t('pages.seatingAdmin.active') }}
           </VChip>
+          <span
+            v-else
+            class="text-medium-emphasis"
+            data-testid="seating-plan-inactive"
+          >
+            {{ $t('pages.seatingAdmin.inactive') }}
+          </span>
         </template>
         <template #[`item.actions`]="{ item }">
           <div class="d-flex justify-end ga-1">
@@ -51,12 +52,14 @@
             />
             <VBtn
               v-if="$seatingPlans.isAllowedToActivate.value && !item.isActive"
-              :icon="mdiPlayCircleOutline"
-              :aria-label="$t('pages.seatingAdmin.activate')"
               density="compact"
-              variant="plain"
+              size="small"
+              variant="text"
+              color="primary"
               @click.stop="onActivate(item)"
-            />
+            >
+              {{ $t('pages.seatingAdmin.activate') }}
+            </VBtn>
             <ButtonDelete
               v-if="$seatingPlans.isAllowedToDelete.value && !item.isActive"
               :label="item.name"
@@ -65,6 +68,23 @@
           </div>
         </template>
       </DataTableCards>
+    </VCol>
+    <!-- Below the list and quiet, as it frees every seat of the party at once; the count says what it would undo -->
+    <VCol
+      v-if="$seatingPlans.isAllowedToClear.value && !isLoadFailed"
+      cols="12"
+    >
+      <VBtn
+        :prepend-icon="mdiSeatOutline"
+        :disabled="!occupiedCount"
+        variant="text"
+        color="error"
+        size="small"
+        data-testid="seating-clear-all"
+        @click="isClearDialogOpen = true"
+      >
+        {{ $t('pages.seatingAdmin.clearAll', { count: occupiedCount }) }}
+      </VBtn>
     </VCol>
     <DialogSeatingPlan
       v-if="$seatingPlans.isAllowedToAdd.value"
@@ -88,7 +108,9 @@
       v-model="isClearDialogOpen"
       :data="null"
       :title="$t('pages.seatingAdmin.clearDialog.header')"
-      :text="$t('pages.seatingAdmin.clearDialog.text')"
+      :text="
+        $t('pages.seatingAdmin.clearDialog.text', { count: occupiedCount })
+      "
       :confirm-text="$t('pages.seatingAdmin.clearDialog.confirm')"
       @confirm="onConfirmClear"
     />
@@ -103,12 +125,7 @@
 
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
-import {
-  mdiCheckCircleOutline,
-  mdiPencil,
-  mdiPlayCircleOutline,
-  mdiSeatOutline,
-} from '@mdi/js'
+import { mdiCheckCircleOutline, mdiPencil, mdiSeatOutline } from '@mdi/js'
 import type { DataTableHeader } from '~/types'
 import type { SeatingPlanSummaryEntry } from '@repo/shared/src/api/admin/seating/listSeatingPlans.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -119,6 +136,8 @@ import useSeatingPlans from '~/composables/pages/admin/useSeatingPlans'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $i18n = useI18n()
@@ -135,6 +154,11 @@ const { data: loaded, refresh } = await useAsyncData(
 )
 // a failed reload keeps the list shown
 const data = useLastLoaded(loaded, [])
+const isLoadFailed = useLoadFailed(loaded)
+// Occupants sit only on the active plan, so its count is every seat "Clear every seat" frees
+const occupiedCount = computed(
+  () => data.value.find((plan) => plan.isActive)?.occupiedCount ?? 0,
+)
 useLiveUpdates(LiveUpdateTopic.SEATING, refresh)
 
 const headers: DataTableHeader[] = [
@@ -193,7 +217,10 @@ const onConfirmActivate = async (plan: SeatingPlanSummaryEntry) => {
 
 const isClearDialogOpen = ref(false)
 const onConfirmClear = async () => {
-  await $seatingPlans.apiClear()
+  const success = await $seatingPlans.apiClear()
+  if (success) {
+    await refresh()
+  }
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =

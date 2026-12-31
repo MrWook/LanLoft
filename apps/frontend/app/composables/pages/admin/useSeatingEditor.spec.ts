@@ -90,28 +90,63 @@ describe('useSeatingEditor', () => {
   it('should load the plan as the draft', async () => {
     const editor = await loadEditor()
 
-    expect(apiGet).toHaveBeenCalledWith(5)
+    expect(apiGet).toHaveBeenCalledWith(5, expect.any(Function))
+    expect(editor.loadState.value).toBe('loaded')
     expect(editor.saved.value).toEqual(createPlan())
     expect(editor.draft.value).toEqual(toDraft(createPlan()))
     expect(editor.isDirty.value).toBe(false)
   })
 
-  it('should leave the draft empty when the plan is gone', async () => {
-    const editor = await loadEditor(null)
+  it('should say the plan is gone without a toast when it does not exist', async () => {
+    apiGet.mockImplementationOnce(
+      async (_id: number, onError: (code: unknown) => boolean) => {
+        expect(onError('notFound')).toBe(true)
+        return null
+      },
+    )
+    const editor = useSeatingEditor(5)
+    await editor.load()
 
+    expect(editor.loadState.value).toBe('notFound')
     expect(editor.saved.value).toBeNull()
     expect(editor.draft.value).toBeNull()
   })
 
-  it('should be dirty after a change and not after cancelling it', async () => {
+  it('should report a failed load apart from a missing plan, with the toast', async () => {
+    apiGet.mockImplementationOnce(
+      async (_id: number, onError: (code: unknown) => boolean) => {
+        expect(onError('internalServerError')).toBe(false)
+        return null
+      },
+    )
+    const editor = useSeatingEditor(5)
+    await editor.load()
+
+    expect(editor.loadState.value).toBe('failed')
+    expect(editor.draft.value).toBeNull()
+  })
+
+  it('should be dirty after a change and not after discarding it', async () => {
     const editor = await loadEditor()
 
     editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
     expect(editor.isDirty.value).toBe(true)
 
-    editor.cancel()
+    editor.discard()
     expect(editor.isDirty.value).toBe(false)
     expect(editor.draft.value).toEqual(toDraft(createPlan()))
+  })
+
+  it('should bring the discarded changes back with an undo', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
+    const changed = editor.draft.value
+
+    editor.discard()
+    editor.undo()
+
+    expect(editor.draft.value).toEqual(changed)
+    expect(editor.isDirty.value).toBe(true)
   })
 
   it('should count a new name as a change', async () => {
@@ -229,12 +264,8 @@ describe('useSeatingEditor', () => {
       ])
     })
 
-    it('should forget the history on cancel and after a save', async () => {
+    it('should forget the history after a save', async () => {
       const editor = await loadEditor()
-      editor.apply((plan) => moveElements(plan, ['e1'], 200, 0))
-      editor.cancel()
-      expect(editor.canUndo.value).toBe(false)
-
       editor.apply((plan) => moveElements(plan, ['e2'], 0, 100))
       apiEdit.mockResolvedValue(true)
       apiGet.mockResolvedValueOnce(createPlan())
@@ -259,7 +290,40 @@ describe('useSeatingEditor', () => {
     expect(apiGet).toHaveBeenCalledTimes(2)
   })
 
-  it('should load the stored plan and drop the draft when another save came in meanwhile', async () => {
+  it('should keep the draft and mark it stale when another save came in meanwhile', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => moveElements(plan, ['e2'], 0, 100))
+    const changed = editor.draft.value
+    apiEdit.mockImplementation(
+      async (
+        _id: number,
+        _body: unknown,
+        onError: (code: unknown) => boolean,
+      ) => {
+        // the banner says so instead of a toast
+        expect(onError('seatingPlanChanged')).toBe(true)
+        return null
+      },
+    )
+    apiGet.mockResolvedValueOnce({ ...createPlan(), version: 4 })
+
+    expect(await editor.save()).toBe('failed')
+    expect(editor.saved.value!.version).toBe(4)
+    expect(editor.draft.value).toEqual(changed)
+    expect(editor.isDirty.value).toBe(true)
+    expect(editor.isStale.value).toBe(true)
+    expect(editor.canUndo.value).toBe(true)
+
+    // the next save carries the stored version and overwrites
+    apiEdit.mockReset()
+    apiEdit.mockResolvedValue(true)
+    apiGet.mockResolvedValueOnce({ ...createPlan(), version: 5 })
+    expect(await editor.save()).toBe('saved')
+    expect(apiEdit.mock.calls[0][1]).toMatchObject({ version: 4 })
+    expect(editor.isStale.value).toBe(false)
+  })
+
+  it('should load the stored plan as one undoable step when the stale draft is discarded', async () => {
     const editor = await loadEditor()
     editor.apply((plan) => moveElements(plan, ['e2'], 0, 100))
     apiEdit.mockImplementation(
@@ -268,16 +332,19 @@ describe('useSeatingEditor', () => {
         _body: unknown,
         onError: (code: unknown) => boolean,
       ) => {
-        // the toast tells the admin to apply the changes again
-        expect(onError('seatingPlanChanged')).toBe(false)
+        onError('seatingPlanChanged')
         return null
       },
     )
-    apiGet.mockResolvedValueOnce({ ...createPlan(), version: 4 })
+    const stored = { ...createPlan(), name: 'Turnhalle', version: 4 }
+    apiGet.mockResolvedValueOnce(stored)
+    await editor.save()
 
-    expect(await editor.save()).toBe('failed')
-    expect(editor.saved.value!.version).toBe(4)
-    expect(editor.isDirty.value).toBe(false)
+    editor.discard()
+
+    expect(editor.draft.value).toEqual(toDraft(stored))
+    expect(editor.isStale.value).toBe(false)
+    expect(editor.canUndo.value).toBe(true)
   })
 
   it('should not ask about removals again when another save came in meanwhile', async () => {
@@ -299,9 +366,9 @@ describe('useSeatingEditor', () => {
     expect(await editor.confirmAndSave()).toBe('failed')
     expect(apiGet).toHaveBeenCalledTimes(2)
     expect(editor.pendingRemovals.value).toEqual([])
-    expect(editor.draft.value).toEqual(
-      toDraft(createPlan({ 12: bob, 14: anna })),
-    )
+    expect(editor.saved.value).toEqual(createPlan({ 12: bob, 14: anna }))
+    // the next save asks again, about the seats of the stored plan
+    expect(editor.draft.value!.elements.map(({ key }) => key)).toEqual(['e2'])
   })
 
   it('should ask before saving a layout that removes a taken seat', async () => {

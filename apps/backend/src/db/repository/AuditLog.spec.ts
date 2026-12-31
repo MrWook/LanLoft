@@ -122,6 +122,30 @@ describe('AuditLogRepository', () => {
     expect(second.hasMore).toBe(false)
   })
 
+  it('finds the entries up to a moment with until, combined with beforeId', async () => {
+    const oldest = await repository.seedEntry({
+      createdAt: new Date('2026-06-01T20:00:00Z'),
+    })
+    const atTheMoment = await repository.seedEntry({
+      createdAt: new Date('2026-06-01T22:00:00Z'),
+    })
+    await repository.seedEntry({ createdAt: new Date('2026-06-01T23:00:00Z') })
+
+    const first = await repository.find(
+      { until: '2026-06-01T22:00:00.000Z' },
+      1,
+    )
+    expect(first.entries.map((row) => row.id)).toEqual([atTheMoment.id])
+    expect(first.hasMore).toBe(true)
+
+    const second = await repository.find(
+      { until: '2026-06-01T22:00:00.000Z', beforeId: atTheMoment.id },
+      1,
+    )
+    expect(second.entries.map((row) => row.id)).toEqual([oldest.id])
+    expect(second.hasMore).toBe(false)
+  })
+
   it('keeps the rows of a deleted user by username', async () => {
     const user = await usersRepository.seedEntry({
       permissionGroupId: attendeeGroupId,

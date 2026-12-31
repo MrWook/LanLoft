@@ -9,6 +9,7 @@ import type {
 type Removal = ReturnType<typeof removedOccupiedSeats>[number]
 type SaveResult = 'saved' | 'confirm' | 'failed'
 type SendResult = 'saved' | 'changed' | 'failed'
+type LoadState = 'loading' | 'loaded' | 'notFound' | 'failed'
 type OccupantOf = (seatId?: number) => SeatingOccupant | null
 
 // the steps undo goes back, more would only hold old drafts in memory
@@ -35,6 +36,11 @@ export default function useSeatingEditor(planId: number) {
 
   const saved = ref<SeatingPlanEntry | null>(null)
   const draft = ref<DraftPlan | null>(null)
+  // A plan that doesn't exist needs no retry, a request that failed does, so the page tells them apart
+  const loadState = ref<LoadState>('loading')
+  // Another organizer saved the plan after the draft was started: `saved` is their plan by now, the draft still the
+  // admin's, and a save overwrites theirs
+  const isStale = ref(false)
   const selectedKeys = ref<string[]>([])
   // the occupants a save would unseat, which the admin is asked about
   const pendingRemovals = ref<Removal[]>([])
@@ -62,11 +68,23 @@ export default function useSeatingEditor(planId: number) {
   )
 
   const load = async () => {
-    const plan = await $seatingPlans.apiGet(planId)
+    // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+    const refusal = { isNotFound: false }
+    const plan = await $seatingPlans.apiGet(planId, (code) => {
+      refusal.isNotFound = code === 'notFound'
+      // the page says the plan doesn't exist, a toast would only repeat it
+      return refusal.isNotFound
+    })
+    if (plan) {
+      loadState.value = 'loaded'
+    } else {
+      loadState.value = refusal.isNotFound ? 'notFound' : 'failed'
+    }
     saved.value = plan
     draft.value = plan ? toDraft(plan) : null
     selectedKeys.value = []
     pendingRemovals.value = []
+    isStale.value = false
     clearHistory()
   }
 
@@ -160,8 +178,19 @@ export default function useSeatingEditor(planId: number) {
     }
   }
 
-  // The save carries the version the editor loaded. When another save came in since, the draft was built on a layout
-  // that is gone, so the editor loads the stored plan and the toast asks to apply the changes again.
+  // The draft stays when another organizer saved meanwhile, as the admin's changes would be lost otherwise. `saved`
+  // becomes the stored plan, so the next save carries its version and asks about the seats it would take from them;
+  // a draft that still names an element they removed is refused by the server, and the banner offers to load theirs.
+  const takeStoredPlan = async () => {
+    const plan = await $seatingPlans.apiGet(planId)
+    if (plan) {
+      saved.value = plan
+    }
+    pendingRemovals.value = []
+    isStale.value = true
+  }
+
+  // The save carries the version the editor loaded. When another save came in since, the server refuses it
   const send = async (confirmedRemovals: Removal[]): Promise<SendResult> => {
     if (!draft.value || !saved.value) {
       return 'failed'
@@ -179,11 +208,12 @@ export default function useSeatingEditor(planId: number) {
       },
       (code) => {
         refusal.isChanged = code === 'seatingPlanChanged'
-        return false
+        // the banner says so
+        return refusal.isChanged
       },
     )
     if (refusal.isChanged) {
-      await load()
+      await takeStoredPlan()
       return 'changed'
     }
     if (response) {
@@ -236,16 +266,25 @@ export default function useSeatingEditor(planId: number) {
       : 'failed'
   }
 
-  const cancel = () => {
-    draft.value = saved.value ? toDraft(saved.value) : null
+  // Goes back to the stored plan as one step of the history, so an undo brings the changes back instead of a press of
+  // the wrong button losing an evening's work
+  const discard = () => {
+    const stored = saved.value
+    if (!stored) {
+      return
+    }
+    apply(() => toDraft(stored))
     selectedKeys.value = []
     pendingRemovals.value = []
-    clearHistory()
+    // the draft is the stored plan now, so there is nothing left to overwrite
+    isStale.value = false
   }
 
   return {
     saved,
     draft,
+    loadState,
+    isStale,
     selectedKeys,
     isDirty,
     load,
@@ -259,6 +298,6 @@ export default function useSeatingEditor(planId: number) {
     pendingRemovals,
     save,
     confirmAndSave,
-    cancel,
+    discard,
   }
 }

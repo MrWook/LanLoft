@@ -218,15 +218,35 @@ describe('games page', () => {
     })
   })
 
-  it('should keep only the last two selected games', async () => {
+  it('should refuse a third game and say why instead of dropping the first', async () => {
     mockGames()
     await renderPage()
 
     await selectGames('Quake', 'Quake III', 'Doom')
 
-    expect(getCheckbox('Quake')).not.toBeChecked()
+    expect(getCheckbox('Quake')).toBeChecked()
     expect(getCheckbox('Quake III')).toBeChecked()
-    expect(getCheckbox('Doom')).toBeChecked()
+    expect(getCheckbox('Doom')).not.toBeChecked()
+    expect(screen.getByTestId('games-merge-hint')).toHaveTextContent(
+      'pages.gamesAdmin.selectionLimit',
+    )
+
+    await selectGames('Quake')
+
+    expect(screen.getByTestId('games-merge-hint')).not.toHaveTextContent(
+      'pages.gamesAdmin.selectionLimit',
+    )
+  })
+
+  it('should offer a retry when the games fail to load', async () => {
+    const $games = mockGames()
+    $games.apiList.mockResolvedValueOnce(null)
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await table().findByText('Doom')).toBeInTheDocument()
+    expect($games.apiList).toHaveBeenCalledTimes(2)
   })
 
   it('should clear the selection', async () => {
@@ -309,6 +329,8 @@ describe('games page', () => {
     await userEvent.click(queryMergeButton()!)
     const dialog = await screen.findByTestId('dialog-wrapper')
     expect(dialog).toHaveTextContent('pages.gamesAdmin.merge.title')
+    // the merged game is gone for good, so the dialog keeps saying so next to its own text
+    expect(dialog).toHaveTextContent('dialog.confirm.irreversible')
     expect(useI18n().t).toHaveBeenCalledWith('pages.gamesAdmin.merge.message', {
       game1: 'Quake III',
       game2: 'Quake',

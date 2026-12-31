@@ -149,4 +149,18 @@ describe('DataTableCards', () => {
 
     expect(cardsView().getByText('No data available')).toBeInTheDocument()
   })
+
+  it('should say that the items are loading instead of that there are none', () => {
+    renderCards({ items: [], loading: true })
+
+    expect(cardsView().getByText('Loading items...')).toBeInTheDocument()
+    expect(cardsView().queryByText('No data available')).not.toBeInTheDocument()
+  })
+
+  it('should show the given text without items', () => {
+    renderCards({ items: [], noDataText: 'No feedback yet' })
+
+    expect(cardsView().getByText('No feedback yet')).toBeInTheDocument()
+    expect(tableView().getByText('No feedback yet')).toBeInTheDocument()
+  })
 })

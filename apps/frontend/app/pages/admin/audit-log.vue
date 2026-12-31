@@ -5,7 +5,7 @@
     </VCol>
     <VCol cols="12">
       <VRow density="compact">
-        <VCol cols="12" sm="6" md="3">
+        <VCol cols="12" sm="6" md="4">
           <VSelect
             v-model="filter.scope"
             :items="scopeItems"
@@ -14,7 +14,7 @@
             data-testid="audit-log-scope"
           />
         </VCol>
-        <VCol cols="12" sm="6" md="3">
+        <VCol cols="12" sm="6" md="4">
           <VAutocomplete
             v-model="filter.username"
             :items="usernames"
@@ -24,7 +24,7 @@
             data-testid="audit-log-username"
           />
         </VCol>
-        <VCol cols="12" sm="6" md="3">
+        <VCol cols="12" sm="6" md="4">
           <VSelect
             v-model="filter.routeName"
             :items="routeNameItems"
@@ -34,20 +34,35 @@
             data-testid="audit-log-route-name"
           />
         </VCol>
-        <VCol cols="12" sm="6" md="3">
+        <VCol cols="12" sm="6">
           <VTextField
             v-model="targetIdInput"
             :label="$t('pages.auditLog.filter.targetId')"
+            :hint="$t('pages.auditLog.filter.targetIdHint')"
+            persistent-hint
             type="number"
             min="1"
             clearable
-            hide-details
             data-testid="audit-log-target-id"
+          />
+        </VCol>
+        <VCol cols="12" sm="6">
+          <VTextField
+            v-model="untilInput"
+            :label="$t('pages.auditLog.filter.until')"
+            :hint="$t('pages.auditLog.filter.untilHint', { timeZone })"
+            persistent-hint
+            type="datetime-local"
+            clearable
+            data-testid="audit-log-until"
           />
         </VCol>
       </VRow>
     </VCol>
-    <VCol cols="12" class="entry-row">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="reload" />
+    </VCol>
+    <VCol v-else cols="12" class="entry-row">
       <!-- the server pages, so the table shows every loaded row on one page -->
       <DataTableCards
         :headers="headers"
@@ -82,7 +97,7 @@
         </template>
       </DataTableCards>
     </VCol>
-    <VCol cols="12" class="d-flex ga-2">
+    <VCol v-if="!isLoadFailed" cols="12" class="d-flex ga-2">
       <VBtn
         :loading="isLoading"
         :prepend-icon="mdiReload"
@@ -106,9 +121,12 @@
 <script lang="ts" setup>
 import { mdiReload } from '@mdi/js'
 import DataTableCards from '~/components/common/DataTableCards.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import type { DataTableHeader } from '~/types'
 import useAuditLog from '~/composables/admin/useAuditLog'
 import debounce from '~/utils/debounce'
+import useTimeZone from '~/composables/useTimeZone'
+import { fromWallClock } from '~/utils/wallClock'
 
 const $i18n = useI18n()
 useHead({
@@ -122,6 +140,7 @@ const {
   filter,
   hasMore,
   isLoading,
+  isLoadFailed,
   reload,
   loadMore,
 } = useAuditLog()
@@ -164,6 +183,18 @@ const applyTargetId = debounce(
   false,
 )
 watch(targetIdInput, applyTargetId)
+
+// The field holds a wall clock without a zone, which is the one of the party, not of the device. A cleared or
+// incomplete field is an empty string or null, which is no filter.
+const { timeZone } = useTimeZone()
+const untilInput = ref<string | null>(null)
+watch(untilInput, (value) => {
+  const until = value
+    ? fromWallClock(value.replace('T', ' '), timeZone.value)
+    : undefined
+  filter.value.until =
+    until && !Number.isNaN(until.getTime()) ? until.toISOString() : undefined
+})
 
 const headers: DataTableHeader[] = [
   {

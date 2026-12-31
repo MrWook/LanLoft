@@ -14,6 +14,7 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useAttendance from '~/composables/pages/admin/useAttendance'
 import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import CheckIn from './check-in.vue'
 
 vi.mock('~/composables/pages/admin/useAttendance', () => ({
@@ -56,6 +57,8 @@ const mockAttendance = (
     pending: pendingSignUps,
     counts: computed(() => counts),
     isLoaded: ref(true),
+    isLoadFailed: ref(false),
+    isKept: vi.fn().mockReturnValue(false),
     getSwitchVersion: (id: number, toggle: string) =>
       switchVersions.value[`${id}-${toggle}`] ?? 0,
     isPending: (id: number, toggle: string) =>
@@ -67,15 +70,44 @@ const mockAttendance = (
     isApproving: vi.fn().mockReturnValue(false),
     approve: vi.fn().mockResolvedValue(undefined),
     setPaid: vi.fn().mockResolvedValue(undefined),
-    setCheckedIn: vi.fn().mockResolvedValue(undefined),
+    setCheckedIn: vi.fn().mockResolvedValue(true),
   }
   vi.mocked(useAttendance).mockReturnValue($attendance)
   return $attendance
 }
 
+const paidAt = '2019-11-22T10:00:00.000Z'
+
+// A list load answers with the list, a toggle with the next saved entry, whichever loads the page starts meanwhile.
+const answerAttendance = (
+  list: AttendanceEntry[],
+  saved: AttendanceEntry[],
+) => {
+  vi.mocked(useApiCall).mockImplementation((_url, options) =>
+    Promise.resolve(
+      options.method === 'put'
+        ? saved.shift()
+        : {
+            users: list,
+            counts: { active: list.length, paid: 0, checkedIn: 0 },
+            pending: [],
+          },
+    ),
+  )
+}
+
+const useActualAttendance = async () => {
+  const actual = await vi.importActual<
+    typeof import('~/composables/pages/admin/useAttendance')
+  >('~/composables/pages/admin/useAttendance')
+  vi.mocked(useAttendance).mockImplementation(actual.default)
+  grantPermissions('attendanceList', 'attendanceUpdate')
+}
+
 describe('check-in page', () => {
   beforeEach(() => {
     vi.mocked(useAttendance).mockReset()
+    vi.mocked(useApiCall).mockReset()
   })
 
   afterEach(() => {
@@ -126,10 +158,7 @@ describe('check-in page', () => {
 
   it('should show only the entries that match the search', async () => {
     // The real composable filters, so the search field is checked to reach it.
-    const actual = await vi.importActual<
-      typeof import('~/composables/pages/admin/useAttendance')
-    >('~/composables/pages/admin/useAttendance')
-    vi.mocked(useAttendance).mockImplementation(actual.default)
+    await useActualAttendance()
     vi.mocked(useApiCall).mockResolvedValue({
       users: [entry(1, 'Jürgen'), entry(2, 'anna')],
       counts: { active: 2, paid: 0, checkedIn: 0 },
@@ -338,6 +367,108 @@ describe('check-in page', () => {
     expect(screen.queryByTestId('check-in-approve')).toBeNull()
     // A sign-up is a match, so the page does not say that nobody matches.
     expect(screen.queryByText('pages.checkIn.noEntries')).toBeNull()
+  })
+
+  it('should offer a retry instead of "0 / 0" when the list failed to load', async () => {
+    await useActualAttendance()
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+
+    await renderAsyncComponent(CheckIn)
+    await flushPromises()
+
+    expect(screen.queryByTestId('check-in-count')).toBeNull()
+    expect(screen.queryByText('pages.checkIn.noEntries')).toBeNull()
+    vi.mocked(useApiCall).mockResolvedValueOnce({
+      users: [entry(1, 'anna')],
+      counts: { active: 1, paid: 0, checkedIn: 0 },
+      pending: [],
+    })
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.getByTestId('check-in-count-checked-in')).toHaveTextContent(
+      '0 / 1',
+    )
+    expect(screen.queryByTestId('load-failed')).toBeNull()
+  })
+
+  it('should keep a checked-in card dimmed with an undo and select the search text', async () => {
+    await useActualAttendance()
+    answerAttendance(
+      [entry(1, 'anna', { paidAt }), entry(2, 'anton', { paidAt })],
+      [
+        entry(1, 'anna', { paidAt, checkedInAt: paidAt }),
+        entry(1, 'anna', { paidAt }),
+      ],
+    )
+    await renderAsyncComponent(CheckIn)
+    await flushPromises()
+    await userEvent.click(
+      within(screen.getByTestId('check-in-only-open')).getByRole('checkbox'),
+    )
+    const input = within(screen.getByTestId('check-in-search')).getByRole(
+      'textbox',
+    )
+    await userEvent.type(input, 'an')
+
+    await userEvent.click(
+      within(
+        within(screen.getAllByTestId('check-in-entry')[0]).getByTestId(
+          'check-in-checked-in',
+        ),
+      ).getByRole('checkbox'),
+    )
+    await flushPromises()
+
+    const cards = screen.getAllByTestId('check-in-entry')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]).toHaveClass('check-in-kept')
+    expect(cards[1]).not.toHaveClass('check-in-kept')
+    expect(document.activeElement).toBe(input)
+    expect(input).toHaveProperty('selectionStart', 0)
+    expect(input).toHaveProperty('selectionEnd', 2)
+
+    await userEvent.click(within(cards[0]).getByTestId('check-in-undo'))
+    await flushPromises()
+
+    expect(useApiCall).toHaveBeenLastCalledWith(
+      '/admin/attendance/1',
+      { method: 'put', body: { checkedIn: false } },
+      'pages.checkIn',
+    )
+    expect(screen.queryByTestId('check-in-undo')).toBeNull()
+    expect(screen.getAllByTestId('check-in-entry')).toHaveLength(2)
+  })
+
+  it('should drop a kept card once the search changes', async () => {
+    await useActualAttendance()
+    answerAttendance(
+      [entry(1, 'anna', { paidAt }), entry(2, 'anton', { paidAt })],
+      [entry(1, 'anna', { paidAt, checkedInAt: paidAt })],
+    )
+    await renderAsyncComponent(CheckIn)
+    await flushPromises()
+    await userEvent.click(
+      within(screen.getByTestId('check-in-only-open')).getByRole('checkbox'),
+    )
+    await userEvent.click(
+      within(
+        within(screen.getAllByTestId('check-in-entry')[0]).getByTestId(
+          'check-in-checked-in',
+        ),
+      ).getByRole('checkbox'),
+    )
+    await flushPromises()
+    expect(screen.getAllByTestId('check-in-entry')).toHaveLength(2)
+
+    await userEvent.type(
+      within(screen.getByTestId('check-in-search')).getByRole('textbox'),
+      'an',
+    )
+
+    const cards = screen.getAllByTestId('check-in-entry')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]).toHaveTextContent('anton')
   })
 
   it('should reload on users updates', async () => {

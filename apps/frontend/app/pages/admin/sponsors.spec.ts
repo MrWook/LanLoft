@@ -67,6 +67,44 @@ describe('sponsors admin page', () => {
     expect(rowOf('Gamma').queryByTestId('sponsor-logo')).toBeNull()
   })
 
+  it('should say a sponsor has no logo instead of leaving the cell empty', async () => {
+    await renderPage()
+
+    expect(
+      rowOf('Gamma').getByTestId('sponsor-logo-missing'),
+    ).toHaveTextContent('pages.sponsorsAdmin.noLogo')
+    expect(rowOf('Beta').queryByTestId('sponsor-logo-missing')).toBeNull()
+  })
+
+  it('should open the link in a new tab', async () => {
+    await renderPage()
+
+    const link = rowOf('Alpha').getByRole('link', {
+      name: 'https://alpha.example',
+    })
+    expect(link).toHaveAttribute('href', 'https://alpha.example')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(rowOf('Beta').queryByTestId('sponsor-link')).toBeNull()
+  })
+
+  it('should say the list failed to load and retry', async () => {
+    const isFailing = { value: true }
+    vi.mocked(useApiCall).mockImplementation(async (url: string) => {
+      if (url === '/admin/sponsors') {
+        return isFailing.value ? null : { sponsors: list }
+      }
+      return true
+    })
+    await renderPage()
+
+    expect(screen.queryByTestId('data-table')).toBeNull()
+    isFailing.value = false
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await screen.findByTestId('data-table')).toHaveTextContent('Alpha')
+  })
+
   it('should show no action without a permission', async () => {
     await renderPage()
 

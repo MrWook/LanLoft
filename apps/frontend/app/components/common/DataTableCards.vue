@@ -17,6 +17,8 @@
         :items-per-page="itemsPerPage"
         :search="search"
         :show-select="showSelect"
+        :loading="loading"
+        :no-data-text="noDataText"
       >
         <template v-for="name in tableSlots" #[name]="slotProps">
           <slot :name="name" v-bind="slotProps ?? {}" />
@@ -35,7 +37,14 @@
         :search="search"
         :filter-keys="headers.map((header) => header.key)"
         :custom-key-sort="customKeySort"
+        :loading="loading"
       >
+        <template #loader>
+          <VProgressLinear indeterminate color="primary" />
+          <p class="data-table-cards__empty text-medium-emphasis">
+            {{ t('$vuetify.dataIterator.loadingText') }}
+          </p>
+        </template>
         <template #default="{ items: entries, isSelected, toggleSelect }">
           <ul class="data-table-cards__list">
             <li
@@ -77,7 +86,7 @@
         </template>
         <template #no-data>
           <p class="data-table-cards__empty text-medium-emphasis">
-            {{ t('$vuetify.noDataText') }}
+            {{ noDataText ?? t('$vuetify.noDataText') }}
           </p>
         </template>
         <template #footer="{ pageCount }">
@@ -116,6 +125,10 @@ interface Props {
   showSelect?: boolean
   // the column a card shows as its title, the first titled one by default
   titleKey?: string
+  // props of their own instead of $attrs, so the cards follow them too and a phone does not say "no data" while
+  // the items are still on their way
+  loading?: boolean
+  noDataText?: string
 }
 
 defineOptions({ inheritAttrs: false })
@@ -125,6 +138,8 @@ const props = withDefaults(defineProps<Props>(), {
   search: undefined,
   showSelect: false,
   titleKey: undefined,
+  loading: false,
+  noDataText: undefined,
 })
 
 // the selection, the sorting and the page are shared, so turning the phone keeps them

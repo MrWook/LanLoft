@@ -7,7 +7,10 @@
         @add="openAdd"
       />
     </VCol>
-    <VCol cols="12" class="entry-row">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else cols="12" class="entry-row">
       <DataTableCards
         v-model="selectedIds"
         :headers="headers"
@@ -90,6 +93,17 @@
             </VBtn>
           </div>
         </template>
+        <!-- the search finds nicknames as well, so the list shows them -->
+        <template #[`item.username`]="{ item }">
+          <span>{{ item.username }}</span>
+          <span
+            v-if="item.nickname"
+            class="d-block text-caption text-medium-emphasis"
+            data-testid="user-nickname"
+          >
+            {{ item.nickname }}
+          </span>
+        </template>
         <template #[`item.status`]="{ item }">
           <VChip
             :color="statusColors[item.status]"
@@ -118,7 +132,7 @@
             :label="item.username"
             @click.stop="openEdit(item)"
           />
-          <!-- Rejecting a sign-up deletes the account, so it asks like a delete. -->
+          <!-- Rejecting a sign-up deletes the account, so it asks first, worded as a rejection. -->
           <VBtn
             v-if="isPending(item) && $users.isAllowedToDelete.value"
             :icon="mdiClose"
@@ -127,7 +141,7 @@
             data-testid="button-reject"
             density="compact"
             variant="plain"
-            @click.stop="onDelete(item)"
+            @click.stop="openReject(item)"
           />
           <ButtonDelete
             v-else-if="$users.isAllowedToDelete.value && !item.isSuper"
@@ -144,11 +158,20 @@
       @save="refresh"
       @edit="refresh"
     />
+    <!-- names what goes with the account and points to Blocked, which keeps it -->
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
-      :item-name="confirmDialogData?.username"
+      :text="deleteText"
+      irreversible
       @confirm="onConfirmRemove"
+    />
+    <DialogConfirm
+      v-model="isRejectOneDialogOpen"
+      :data="rejectData"
+      :text="rejectText"
+      :confirm-text="$t('pages.users.reject')"
+      @confirm="onRejectOne"
     />
     <DialogConfirm
       v-model="isRejectDialogOpen"
@@ -183,6 +206,8 @@ import { mdiCheck, mdiClose, mdiMagnify } from '@mdi/js'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const statusColors: Record<UserStatus, string> = {
@@ -192,10 +217,11 @@ const statusColors: Record<UserStatus, string> = {
   [UserStatus.DELETED]: 'grey',
 }
 
+const $i18n = useI18n()
 const $types = useTypes()
 const getPermissionGroup = (item: ListUserEntry) => {
   if (item.isSuper) {
-    return 'superadmin'
+    return $i18n.t('pages.users.superUser')
   }
   return $types.getPermissionName(item.permissionGroupId)
 }
@@ -209,6 +235,7 @@ const {
 })
 // a failed reload keeps the list shown
 const data = useLastLoaded(loaded, [])
+const isLoadFailed = useLoadFailed(loaded)
 
 // Another admin may approve or reject while this page is open.
 useLiveUpdates(LiveUpdateTopic.USERS, refresh)
@@ -291,7 +318,24 @@ const onRejectSelected = async () => {
   await refresh()
 }
 
-const $i18n = useI18n()
+const rejectData = ref<ListUserEntry | null>(null)
+const isRejectOneDialogOpen = ref(false)
+const openReject = (item: ListUserEntry) => {
+  rejectData.value = item
+  isRejectOneDialogOpen.value = true
+}
+const rejectText = computed(() =>
+  $i18n.t('pages.users.rejectConfirm', {
+    name: rejectData.value?.username ?? '',
+  }),
+)
+const onRejectOne = async (item: ListUserEntry) => {
+  const rejected = await $users.reject([item.id])
+  if (rejected > 0) {
+    await refresh()
+  }
+}
+
 useHead({
   title: $i18n.t('menu.system.users'),
 })
@@ -319,6 +363,11 @@ const { openAdd, openEdit, isDialogEditAddOpen, editData } =
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListUserEntry>()
+const deleteText = computed(() =>
+  $i18n.t('pages.users.deleteConfirm', {
+    name: confirmDialogData.value?.username ?? '',
+  }),
+)
 const onConfirmRemove = async (event: ListUserEntry) => {
   const success = await $users.apiDelete(event.id)
   if (success) {

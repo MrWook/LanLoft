@@ -170,7 +170,7 @@ describe('users page', () => {
 
     await renderPage()
 
-    expect(getRow('admin')).toHaveTextContent('superadmin')
+    expect(getRow('admin')).toHaveTextContent('pages.users.superUser')
     expect(getRow('gamer')).toHaveTextContent('Gamers')
   })
 
@@ -266,18 +266,29 @@ describe('users page', () => {
     },
   )
 
-  it('should name the user in the delete confirmation', async () => {
+  it('should name the user and what goes with them in the delete confirmation', async () => {
     mockUsers({ isAllowedToDelete: true })
     await renderPage()
 
     await userEvent.click(within(getRow('gamer')).getByTestId('button-delete'))
 
     expect(
-      await screen.findByText('dialog.confirm.textNamed'),
+      await screen.findByText('pages.users.deleteConfirm'),
     ).toBeInTheDocument()
-    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+    expect(useI18n().t).toHaveBeenCalledWith('pages.users.deleteConfirm', {
       name: 'gamer',
     })
+    expect(screen.getByText('dialog.confirm.irreversible')).toBeInTheDocument()
+  })
+
+  it('should offer a retry instead of an empty list when the users fail to load', async () => {
+    const $users = mockUsers()
+    $users.apiList.mockResolvedValue(null)
+
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('data-table')).not.toBeInTheDocument()
   })
 
   it('should delete a user after confirming and reload the users', async () => {
@@ -442,12 +453,19 @@ describe('users page', () => {
       await userEvent.click(
         within(getRow('newbie')).getByTestId('button-reject'),
       )
-      expect($users.apiDelete).not.toHaveBeenCalled()
+      expect($users.reject).not.toHaveBeenCalled()
+      expect(useI18n().t).toHaveBeenCalledWith('pages.users.rejectConfirm', {
+        name: 'newbie',
+      })
       await userEvent.click(
-        await screen.findByRole('button', { name: 'form.delete' }),
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'pages.users.reject',
+        }),
       )
 
-      expect($users.apiDelete).toHaveBeenCalledExactlyOnceWith(3)
+      expect($users.reject).toHaveBeenCalledExactlyOnceWith([3])
+      expect($users.apiDelete).not.toHaveBeenCalled()
+      expect($users.apiList).toHaveBeenCalledTimes(2)
     })
 
     it('reject selected asks with the count, then rejects the selected sign-ups and reloads', async () => {
@@ -557,9 +575,14 @@ describe('users page', () => {
       ])
       await renderPage()
 
+      // the list shows the nickname it found
+      expect(table().getByText('Frag Master')).toBeInTheDocument()
+
       await typeInSearch('frag')
 
-      expect(table().getByRole('cell', { name: 'gamer' })).toBeInTheDocument()
+      expect(
+        table().getByRole('cell', { name: /^gamer\s*Frag Master$/ }),
+      ).toBeInTheDocument()
       expect(
         table().queryByRole('cell', { name: 'admin' }),
       ).not.toBeInTheDocument()

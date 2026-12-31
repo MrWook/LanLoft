@@ -18,10 +18,12 @@ export default function useSeatingPlans() {
     return await useApiCall<ListSeatingPlansPayloadSchema>(apiBasePath, {})
   }
 
-  const apiGet = async (id: number) => {
+  const apiGet = async (id: number, onError?: (code: unknown) => boolean) => {
     return await useApiCall<GetSeatingPlanPayloadSchema>(
       `${apiBasePath}/${id}`,
       {},
+      undefined,
+      onError,
     )
   }
 

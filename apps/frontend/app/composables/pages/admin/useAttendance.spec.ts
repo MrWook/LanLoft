@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { UserStatus } from '@repo/shared/src/api/userTypes'
 import type { ListAttendancePayloadSchema } from '@repo/shared/src/api/admin/attendance/listAttendance.schema'
 import useApiCall from '~/composables/utils/useApiCall'
@@ -79,6 +80,33 @@ describe('useAttendance', () => {
     expect($attendance.entries.value).toEqual(payload.users)
   })
 
+  it('should tell a failed first load apart from an empty list', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    const $attendance = useAttendance()
+
+    await $attendance.load()
+
+    expect($attendance.isLoadFailed.value).toBe(true)
+    expect($attendance.isLoaded.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    await $attendance.load()
+
+    expect($attendance.isLoadFailed.value).toBe(false)
+    expect($attendance.isLoaded.value).toBe(true)
+  })
+
+  it('should not call a failed reload a failed load while a list is shown', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    await $attendance.load()
+
+    expect($attendance.isLoadFailed.value).toBe(false)
+  })
+
   it('should drop an older answer that arrives after a newer one', async () => {
     const answerFirst = holdFirstAnswer()
     const newer = { ...payload, users: payload.users.slice(0, 1) }
@@ -149,6 +177,59 @@ describe('useAttendance', () => {
 
     expect($attendance.filtered.value.map(({ id }) => id)).toEqual([2, 1])
     expect($attendance.counts.value.checkedIn).toBe(1)
+  })
+
+  it('should keep a check-in of this desk in the open list until the search changes', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+    $attendance.isOnlyOpen.value = true
+    await nextTick()
+    const saved = { ...entry(2, 'anna', 'Ace'), paidAt, checkedInAt: paidAt }
+    vi.mocked(useApiCall).mockResolvedValueOnce(saved)
+
+    const isSaved = await $attendance.setCheckedIn(2, true)
+
+    expect(isSaved).toBe(true)
+    expect($attendance.filtered.value.map(({ id }) => id)).toEqual([2, 1])
+    expect($attendance.isKept(saved)).toBe(true)
+    expect($attendance.isKept(payload.users[0])).toBe(false)
+
+    $attendance.search.value = 'an'
+    await nextTick()
+
+    expect($attendance.filtered.value.map(({ id }) => id)).toEqual([])
+    expect($attendance.isKept(saved)).toBe(false)
+  })
+
+  it('should keep a check-in of another desk out of the open list', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+    $attendance.isOnlyOpen.value = true
+    await nextTick()
+
+    vi.mocked(useApiCall).mockResolvedValueOnce({
+      ...payload,
+      users: payload.users.map((user) =>
+        user.id === 2 ? { ...user, paidAt, checkedInAt: paidAt } : user,
+      ),
+    })
+    await $attendance.load()
+
+    expect($attendance.filtered.value.map(({ id }) => id)).toEqual([1])
+  })
+
+  it('should not keep an entry whose check-in failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload)
+
+    const isSaved = await $attendance.setCheckedIn(2, true)
+
+    expect(isSaved).toBe(false)
   })
 
   it('should send only the paid key when toggling paid', async () => {

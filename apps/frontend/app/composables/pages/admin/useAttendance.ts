@@ -53,6 +53,9 @@ export default function useAttendance() {
   const search = ref<string | null>('')
   // It tells the empty list of the first load apart from a list nobody is on.
   const isLoaded = ref(false)
+  // Only a load that failed before any list arrived, as a failed reload keeps the list that is shown. Without it the
+  // desk would read "0 / 0" as nobody being there.
+  const isLoadFailed = ref(false)
   // The page keys a switch by its version. A failed toggle leaves the list as it was, so the switch the user flipped
   // would stay flipped without a new key. Each switch has its own, so the others keep their state and focus.
   const switchVersions = ref<Record<string, number>>({})
@@ -76,11 +79,25 @@ export default function useAttendance() {
       entries.value = payload.users
       pending.value = payload.pending
       isLoaded.value = true
+      isLoadFailed.value = false
+      return
+    }
+    if (payload === null && !isLoaded.value) {
+      isLoadFailed.value = true
     }
   }
 
   // During a rush the desk hides who is in already, so the queue's names are the only ones left.
   const isOnlyOpen = ref(false)
+  // The attendees checked in at this desk since the search last changed. They stay in the list, dimmed, even when only
+  // the open ones are shown: a card that vanished at once would slide the next one under the finger, and a second tap
+  // would check in the wrong person. The undo stays at hand too.
+  const keptIds = ref(new Set<number>())
+  const isKept = (entry: AttendanceEntry) =>
+    entry.checkedInAt !== null && keptIds.value.has(entry.id)
+  watch([search, isOnlyOpen], () => {
+    keptIds.value = new Set()
+  })
 
   // An attendee at the door gives the name they are known by, which may be the nickname.
   const matches = (entry: PendingSignUp, needle: string) =>
@@ -97,7 +114,9 @@ export default function useAttendance() {
   const filtered = computed(() =>
     sorted.value.filter(
       (entry) =>
-        (!isOnlyOpen.value || entry.checkedInAt === null) &&
+        (!isOnlyOpen.value ||
+          entry.checkedInAt === null ||
+          keptIds.value.has(entry.id)) &&
         (!needle.value || matches(entry, needle.value)),
     ),
   )
@@ -150,15 +169,16 @@ export default function useAttendance() {
     }
   }
 
-  // Only the changed key is sent, so a second desk toggling the other one is not overwritten.
+  // Only the changed key is sent, so a second desk toggling the other one is not overwritten. It resolves whether the
+  // value was saved.
   const update = async (
     id: number,
     toggle: AttendanceToggle,
     value: boolean,
-  ) => {
+  ): Promise<boolean> => {
     const key = toggleKey(id, toggle)
     if (pendingToggles.value.has(key)) {
-      return
+      return false
     }
     pendingToggles.value.add(key)
     try {
@@ -177,23 +197,25 @@ export default function useAttendance() {
         entries.value = entries.value.map((entry) =>
           entry.id === id ? result : entry,
         )
-        return
+        if (toggle === 'checkedIn' && value) {
+          keptIds.value = new Set(keptIds.value).add(id)
+        }
+        return true
       }
       switchVersions.value[key] = getSwitchVersion(id, toggle) + 1
       // The entry may have changed meanwhile, e.g. been blocked, which made the request fail.
       await load()
+      return false
     } finally {
       pendingToggles.value.delete(key)
     }
   }
 
-  const setPaid = async (id: number, value: boolean) => {
+  const setPaid = async (id: number, value: boolean) =>
     await update(id, 'paid', value)
-  }
 
-  const setCheckedIn = async (id: number, value: boolean) => {
+  const setCheckedIn = async (id: number, value: boolean) =>
     await update(id, 'checkedIn', value)
-  }
 
   return {
     isAllowedToList,
@@ -204,6 +226,8 @@ export default function useAttendance() {
     pending,
     counts,
     isLoaded,
+    isLoadFailed,
+    isKept,
     getSwitchVersion,
     isPending,
     search,

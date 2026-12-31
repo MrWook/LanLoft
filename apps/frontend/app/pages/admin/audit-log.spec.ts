@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { screen, within } from '@testing-library/vue'
+import { fireEvent, screen, within } from '@testing-library/vue'
 import type { AuditLogEntry } from '@repo/shared/src/api/admin/auditLog/listAuditLog.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useAuditLog from '~/composables/admin/useAuditLog'
 import AuditLog from './audit-log.vue'
 
 vi.mock('~/composables/admin/useAuditLog', () => ({ default: vi.fn() }))
+// the party sits in Berlin, whatever zone the machine of the test runs in
+vi.mock('~/composables/useTimeZone', () => ({
+  default: () => ({ timeZone: { value: 'Europe/Berlin' } }),
+}))
 
 const entry = (
   id: number,
@@ -29,14 +33,16 @@ const mockAuditLog = (
   list: AuditLogEntry[],
   hasMore = false,
   isLoading = false,
+  isLoadFailed = false,
 ) => {
   const log = {
     entries: ref(list),
     usernames: ref(['Gordon']),
     routeNames: ref(['tournamentDelete']),
-    filter: ref({ scope: 'staff' as const }),
+    filter: ref<{ scope: 'staff'; until?: string }>({ scope: 'staff' }),
     hasMore: ref(hasMore),
     isLoading: ref(isLoading),
+    isLoadFailed: ref(isLoadFailed),
     reload: vi.fn().mockResolvedValue(undefined),
     loadMore: vi.fn().mockResolvedValue(undefined),
   }
@@ -147,5 +153,38 @@ describe('audit log page', () => {
     screen.getByTestId('audit-log-load-more').click()
 
     expect(log.loadMore).toHaveBeenCalledOnce()
+  })
+
+  it('shows the failed load with a retry instead of the table and its buttons', async () => {
+    const log = mockAuditLog([], false, false, true)
+    await render()
+
+    expect(screen.queryByTestId('data-table')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('audit-log-reload')).not.toBeInTheDocument()
+    screen.getByTestId('load-failed-retry').click()
+
+    expect(log.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('explains the target id', async () => {
+    mockAuditLog([entry(1)])
+    await render()
+
+    expect(
+      screen.getByText('pages.auditLog.filter.targetIdHint'),
+    ).toBeInTheDocument()
+  })
+
+  it('filters up to a time in the zone of the party, and an empty field is no filter', async () => {
+    const log = mockAuditLog([entry(1)])
+    await render()
+    const until = screen.getByLabelText('pages.auditLog.filter.until')
+
+    // 20:30 in Berlin in winter is 19:30 UTC
+    await fireEvent.update(until, '2026-12-01T20:30')
+    expect(log.filter.value.until).toBe('2026-12-01T19:30:00.000Z')
+
+    await fireEvent.update(until, '')
+    expect(log.filter.value.until).toBeUndefined()
   })
 })

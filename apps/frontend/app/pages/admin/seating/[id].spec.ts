@@ -59,8 +59,12 @@ const plan: SeatingPlanEntry = {
 }
 
 // the editor's state with apply and select doing what the real ones do
-const mockEditor = (saved: SeatingPlanEntry | null = plan) => {
+const mockEditor = (
+  saved: SeatingPlanEntry | null = plan,
+  loaded: 'loaded' | 'notFound' | 'failed' = saved ? 'loaded' : 'notFound',
+) => {
   const draft = ref<DraftPlan | null>(null)
+  const loadState = ref<'loading' | 'loaded' | 'notFound' | 'failed'>('loading')
   const selectedKeys = ref<string[]>([])
   // whether the draft has changes, set by the specs
   const dirty = ref(true)
@@ -69,6 +73,8 @@ const mockEditor = (saved: SeatingPlanEntry | null = plan) => {
   const $editor = {
     saved: ref(saved),
     draft,
+    loadState,
+    isStale: ref(false),
     selectedKeys,
     isDirty: computed(() => dirty.value),
     pendingRemovals: ref<
@@ -76,6 +82,7 @@ const mockEditor = (saved: SeatingPlanEntry | null = plan) => {
     >([]),
     load: vi.fn(async () => {
       draft.value = saved ? toDraft(saved) : null
+      loadState.value = loaded
       await nextTick()
     }),
     refreshOccupants: vi.fn().mockResolvedValue(undefined),
@@ -87,7 +94,7 @@ const mockEditor = (saved: SeatingPlanEntry | null = plan) => {
     }),
     save: vi.fn().mockResolvedValue('saved'),
     confirmAndSave: vi.fn().mockResolvedValue('saved'),
-    cancel: vi.fn(),
+    discard: vi.fn(),
     undo: vi.fn(),
     redo: vi.fn(),
     canUndo: computed(() => true),
@@ -135,6 +142,79 @@ describe('seating plan editor page', () => {
     await renderPage()
 
     expect(screen.getByText('pages.seatingEditor.notFound')).toBeInTheDocument()
+  })
+
+  it('should offer a retry when the plan failed to load', async () => {
+    const $editor = mockEditor(null, 'failed')
+    await renderPage()
+
+    expect(
+      screen.queryByText('pages.seatingEditor.notFound'),
+    ).not.toBeInTheDocument()
+    // The retry hangs until the spec answers it, so the spec sees what is shown meanwhile
+    const answer: { resolve?: () => void } = {}
+    $editor.load.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          answer.resolve = resolve
+        }),
+    )
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect($editor.load).toHaveBeenCalledTimes(2)
+    // the failed state stays until the answer arrives, so the retry button keeps the focus
+    expect(screen.getByTestId('load-failed-retry')).toBeInTheDocument()
+    answer.resolve?.()
+    await flushPromises()
+  })
+
+  it('should warn that another organizer saved and offer their plan', async () => {
+    const $editor = mockEditor()
+    await renderPage()
+    expect(screen.queryByTestId('seating-editor-stale')).not.toBeInTheDocument()
+
+    $editor.isStale.value = true
+    await nextTick()
+    const banner = within(screen.getByTestId('seating-editor-stale'))
+    expect(
+      banner.getByText('pages.seatingEditor.stale.text'),
+    ).toBeInTheDocument()
+    await userEvent.click(
+      banner.getByRole('button', {
+        name: 'pages.seatingEditor.stale.loadStored',
+      }),
+    )
+
+    expect($editor.discard).toHaveBeenCalledOnce()
+  })
+
+  it('should name the shortcuts with ⌘ on a Mac', async () => {
+    const userAgent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)')
+    mockEditor()
+    await renderPage()
+
+    expect(screen.getByTestId('seating-editor-undo')).toHaveAttribute(
+      'title',
+      'pages.seatingEditor.undoMac',
+    )
+    expect(screen.getByTestId('seating-editor-redo')).toHaveAttribute(
+      'title',
+      'pages.seatingEditor.redoMac',
+    )
+    userAgent.mockRestore()
+  })
+
+  it('should name the shortcuts with Ctrl elsewhere', async () => {
+    mockEditor()
+    await renderPage()
+
+    expect(screen.getByTestId('seating-editor-undo')).toHaveAttribute(
+      'title',
+      'pages.seatingEditor.undo',
+    )
   })
 
   it('should rename the plan', async () => {
@@ -232,13 +312,21 @@ describe('seating plan editor page', () => {
     expect(saveButton()).toBeDisabled()
   })
 
-  it('should cancel the changes', async () => {
+  it('should discard the changes', async () => {
     const $editor = mockEditor()
     await renderPage()
 
-    await userEvent.click(screen.getByRole('button', { name: 'form.cancel' }))
+    await userEvent.click(screen.getByTestId('seating-editor-discard'))
 
-    expect($editor.cancel).toHaveBeenCalledOnce()
+    expect($editor.discard).toHaveBeenCalledOnce()
+  })
+
+  it('should have nothing to discard without changes', async () => {
+    const $editor = mockEditor()
+    $editor.dirty.value = false
+    await renderPage()
+
+    expect(screen.getByTestId('seating-editor-discard')).toBeDisabled()
   })
 
   it('should undo and redo from the buttons, which follow the history', async () => {

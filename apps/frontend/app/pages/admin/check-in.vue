@@ -6,7 +6,8 @@
 
     <!-- It stays in view while the list scrolls, so the desk always sees the count and the search. -->
     <VCol cols="12" class="check-in-sticky">
-      <div class="check-in-count" data-testid="check-in-count">
+      <!-- Hidden until a list arrived, as "0 / 0" would say nobody is there -->
+      <div v-if="isLoaded" class="check-in-count" data-testid="check-in-count">
         <VChip size="large" data-testid="check-in-count-checked-in">
           {{ $t('pages.checkIn.checkedIn') }}: {{ counts.checkedIn }} /
           {{ counts.active }}
@@ -16,6 +17,7 @@
         </VChip>
       </div>
       <VTextField
+        ref="searchField"
         v-model="search"
         :label="$t('pages.checkIn.search')"
         :prepend-inner-icon="mdiMagnify"
@@ -32,6 +34,10 @@
         hide-details
         data-testid="check-in-only-open"
       />
+    </VCol>
+
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="load" />
     </VCol>
 
     <!-- Above the attendees, as a sign-up at the desk needs its approval before the switches mean anything. -->
@@ -73,6 +79,7 @@
         <VCard
           v-for="entry in filtered"
           :key="entry.id"
+          :class="{ 'check-in-kept': isKept(entry) }"
           data-testid="check-in-entry"
         >
           <VCardTitle>{{ entry.username }}</VCardTitle>
@@ -98,6 +105,18 @@
               @update:model-value="toggle.set(entry.id, $event === true)"
             />
           </VCardText>
+          <VCardActions v-if="isKept(entry)">
+            <VBtn
+              :prepend-icon="mdiUndo"
+              :disabled="isPending(entry.id, 'checkedIn')"
+              variant="text"
+              size="small"
+              data-testid="check-in-undo"
+              @click="setCheckedIn(entry.id, false)"
+            >
+              {{ $t('pages.checkIn.undo') }}
+            </VBtn>
+          </VCardActions>
         </VCard>
       </LayoutWidgetGrid>
     </VCol>
@@ -115,7 +134,8 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiCheck, mdiMagnify } from '@mdi/js'
+import { mdiCheck, mdiMagnify, mdiUndo } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useAttendance from '~/composables/pages/admin/useAttendance'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
@@ -132,6 +152,8 @@ const {
   load,
   counts,
   isLoaded,
+  isLoadFailed,
+  isKept,
   getSwitchVersion,
   isPending,
   search,
@@ -143,6 +165,17 @@ const {
   setPaid,
   setCheckedIn,
 } = $attendance
+
+const searchField = ref<{ $el: HTMLElement } | null>(null)
+// The next attendee in the queue gets typed over the last name at once, without clearing the field first.
+const onCheckedIn = async (id: number, value: boolean) => {
+  const isSaved = await setCheckedIn(id, value)
+  if (isSaved && value) {
+    const input = searchField.value?.$el.querySelector('input')
+    input?.focus()
+    input?.select()
+  }
+}
 
 const getToggles = (entry: AttendanceEntry) => {
   const paid = {
@@ -158,7 +191,7 @@ const getToggles = (entry: AttendanceEntry) => {
     testId: 'check-in-checked-in',
     isOn: entry.checkedInAt !== null,
     isNext: entry.paidAt !== null && entry.checkedInAt === null,
-    set: setCheckedIn,
+    set: onCheckedIn,
   }
   return [paid, checkedIn]
 }
@@ -183,6 +216,11 @@ useLiveUpdates(LiveUpdateTopic.USERS, load)
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+/* A check-in of this session stays in view until the search changes, dimmed so the open cards stand out. */
+.check-in-kept {
+  opacity: 0.6;
 }
 
 .check-in-toggles {

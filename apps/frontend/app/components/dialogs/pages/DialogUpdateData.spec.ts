@@ -185,10 +185,14 @@ describe('DialogUpdateData', () => {
     expect(
       screen.getByText('pages.gamesAdmin.updateData.title'),
     ).not.toBeVisible()
-    // the result stays until the closing animation is done
+    // the result stays during the closing animation
     expect(
       screen.getByText('pages.gamesAdmin.updateData.completed'),
     ).toBeInTheDocument()
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
     await waitFor(() => {
       expect(
         screen.getByText('pages.gamesAdmin.updateData.description'),
@@ -197,5 +201,45 @@ describe('DialogUpdateData', () => {
     expect(
       screen.queryByText('pages.gamesAdmin.updateData.completed'),
     ).not.toBeInTheDocument()
+  })
+
+  it('should start without the old result when it was closed beside the dialog', async () => {
+    apiUpdateData.mockResolvedValue(result)
+    const view = renderComponent(DialogUpdateData, {
+      props: { modelValue: true },
+    })
+    await startUpdate()
+    await screen.findByText('pages.gamesAdmin.updateData.completed')
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    expect(
+      await screen.findByText('pages.gamesAdmin.updateData.description'),
+    ).toBeInTheDocument()
+  })
+
+  it('should not close on escape or beside the dialog while the import runs', async () => {
+    // an import that never ends, so the dialog stays in its loading state
+    apiUpdateData.mockReturnValue(new Promise(vi.fn()))
+    const view = renderComponent(DialogUpdateData, {
+      props: { modelValue: true },
+    })
+    await startUpdate()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('should close on escape before the import starts', async () => {
+    const view = renderComponent(DialogUpdateData, {
+      props: { modelValue: true },
+    })
+    await screen.findByText('pages.gamesAdmin.updateData.description')
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 })

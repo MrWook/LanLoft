@@ -131,7 +131,7 @@
         "header": "Ansage senden",
         "message": "Nachricht",
         "recipients": "Empfänger",
-        "recipientsHint": "Leer lassen, um die Ansage an alle zu senden",
+        "recipientsHint": "Alle Empfängerfelder leer lassen, um die Ansage an alle zu senden.",
         "tournaments": "Turniere",
         "permissionGroups": "Berechtigungsgruppen",
         "seatingPlans": "Sitzpläne",
@@ -141,7 +141,10 @@
         "editHeader": "Geplante Ansage bearbeiten",
         "sendAtEditHint": "In der Zeitzone der Party ({timeZone}). Zum sofortigen Senden „Jetzt senden“ in der Liste nutzen.",
         "sendAtEditIncomplete": "Datum und Uhrzeit angeben.",
-        "targetsGone": "Alle Empfänger dieser Ansage wurden gelöscht. Ohne neue geht sie an alle."
+        "targetsGone": "Alle Empfänger dieser Ansage wurden gelöscht. Ohne neue geht sie an alle.",
+        "sendToEveryoneNow": "Jetzt an alle senden",
+        "sendNow": "Jetzt senden",
+        "scheduleFor": "Für {time} planen"
       },
       "strip": {
         "label": "Ansage",
@@ -175,7 +178,8 @@
       "limited": "Es werden nur die neuesten {count} Ansagen angezeigt.",
       "sendNow": "Jetzt senden",
       "sendNowHeader": "Ansage jetzt senden",
-      "sendNowText": "„{message}“ jetzt statt zur geplanten Zeit senden?"
+      "sendNowText": "„{message}“ jetzt statt zur geplanten Zeit senden?",
+      "moreRecipients": "und {count} weitere"
     },
     "sponsorsAdmin": {
       "header": "Sponsoren",
@@ -195,7 +199,8 @@
         "linkInvalid": "Gib einen Link ein, der mit http:// oder https:// beginnt.",
         "logo": "Logo (PNG, JPEG oder WebP)",
         "removeLogo": "Logo entfernen"
-      }
+      },
+      "noLogo": "Kein Logo"
     },
     "sponsors": {
       "header": "Sponsoren"
@@ -249,7 +254,8 @@
         "mergedEntries": "Zusammengeführte Einträge",
         "errors": "Fehler",
         "start": "Aktualisieren"
-      }
+      },
+      "selectionLimit": "Es lassen sich nur zwei Spiele auf einmal zusammenführen. Wähle erst eines ab."
     },
     "server": {
       "header": "Game-Server"
@@ -742,7 +748,9 @@
       },
       "handled": "Erledigt",
       "showHandled": "Erledigte anzeigen",
-      "markHandled": "Als erledigt markieren"
+      "markHandledOf": "Feedback von {username} als erledigt markieren: {message}",
+      "markedHandled": "Als erledigt markiert",
+      "undo": "Rückgängig"
     },
     "settings": {
       "header": "Einstellungen",
@@ -970,14 +978,18 @@
         "permissionGroupId": "Berechtigungsgruppe",
         "password": "Passwort",
         "mustChangePassword": "Muss bei der nächsten Anmeldung ein neues Passwort wählen",
-        "isSuper": "Superuser, hat alle Berechtigungen"
+        "isSuper": "Superuser, hat alle Berechtigungen",
+        "passwordKeepHint": "Leer lassen, um das aktuelle Passwort zu behalten"
       },
       "status": {
-        "registered": "Registriert",
+        "registered": "Wartet auf Freigabe",
         "active": "Aktiv",
         "blocked": "Gesperrt",
         "deleted": "Gelöscht"
-      }
+      },
+      "superUser": "Superuser",
+      "deleteConfirm": "„{name}“ löschen? Sitzplatz, Teamplätze, Gesuche, Stimmen in Abstimmungen, Karte, Beiträge am Schwarzen Brett, Hilfeanfragen und Teilnahmen an Sammelbestellungen gehen mit dem Konto; Bestellungen, Zahlungen und Dienste bleiben ohne Namen. Um die Person nur auszusperren, setze den Status stattdessen auf Gesperrt.",
+      "rejectConfirm": "Die Anmeldung von „{name}“ ablehnen? Das Konto wird gelöscht."
     },
     "permissionGroups": {
       "header": "Berechtigungsgruppen",
@@ -1006,7 +1018,10 @@
         "permissions": "Berechtigungen",
         "fromAttendees": "Jede Gruppe hat die Berechtigungen der Teilnehmer.",
         "allOfArea": "Alle Berechtigungen für {area}",
-        "fullAdmin": "Volle Admin-Rechte: der Export enthält die Passwort-Hashes aller Nutzer."
+        "fullAdmin": "Volle Admin-Rechte: der Export enthält die Passwort-Hashes aller Nutzer.",
+        "filter": "Berechtigungen filtern",
+        "filterEmpty": "Keine Berechtigung passt zum Filter",
+        "toggleArea": "Berechtigungen von {area} ein- oder ausblenden"
       },
       "areas": {
         "adminAnnouncements": "Ansagen-Übersicht",
@@ -1201,6 +1216,10 @@
         "helpDeskClaim": "Hilfeanfragen übernehmen",
         "partiesArchive": "Eine Party archivieren und die nächste anlegen",
         "simulationStatus": "Den Stand der Party-Simulation ansehen"
+      },
+      "keep": {
+        "predefined": "Die vorgegebenen Gruppen admin und user können nicht gelöscht werden",
+        "hasUsers": "Erst den Benutzer in eine andere Gruppe verschieben, dann löschen | Erst die {count} Benutzer in eine andere Gruppe verschieben, dann löschen"
       }
     },
     "ordersAdmin": {
@@ -1547,7 +1566,8 @@
       "paid": "Bezahlt",
       "noEntries": "Niemand gefunden.",
       "error": "Das Speichern ist fehlgeschlagen.",
-      "pendingHeader": "Warten auf Freigabe"
+      "pendingHeader": "Warten auf Freigabe",
+      "undo": "Einchecken rückgängig machen"
     },
     "attendees": {
       "header": "Teilnehmer",
@@ -1619,7 +1639,7 @@
       "header": "Sitzpläne",
       "active": "Aktiv",
       "activate": "Aktivieren",
-      "clearAll": "Alle Plätze freigeben",
+      "clearAll": "Alle Plätze freigeben ({count} belegt)",
       "table": {
         "name": "Name",
         "size": "Halle",
@@ -1642,7 +1662,7 @@
       },
       "clearDialog": {
         "header": "Alle Plätze freigeben",
-        "text": "Alle Teilnehmer verlieren ihren Platz im aktiven Sitzplan.",
+        "text": "Alle Teilnehmer verlieren ihren Platz im aktiven Sitzplan, {count} Plätze sind belegt.",
         "confirm": "Freigeben"
       },
       "messages": {
@@ -1652,7 +1672,8 @@
         "clear": {
           "success": "Alle Plätze sind frei."
         }
-      }
+      },
+      "inactive": "Inaktiv"
     },
     "seatingEditor": {
       "header": "Sitzplan bearbeiten",
@@ -1680,7 +1701,7 @@
         "newArea": "Bereich"
       },
       "properties": {
-        "noSelection": "Klicke ein Element an, um es zu bearbeiten. Mit Shift-Klick wählst du mehrere aus, mit den Pfeiltasten verschiebst du sie.",
+        "noSelection": "Klicke ein Element an, um es zu bearbeiten. Mit Shift-Klick oder „Mehrere auswählen“ wählst du weitere aus, ziehe sie oder verschiebe sie mit den Pfeiltasten.",
         "several": "{count} Elemente ausgewählt",
         "kinds": {
           "table": "Tisch",
@@ -1707,7 +1728,15 @@
         "remove": "Löschen"
       },
       "undo": "Rückgängig (Strg+Z)",
-      "redo": "Wiederholen (Strg+Umschalt+Z)"
+      "redo": "Wiederholen (Strg+Umschalt+Z)",
+      "multiSelect": "Mehrere auswählen",
+      "discard": "Änderungen verwerfen",
+      "undoMac": "Rückgängig (⌘Z)",
+      "redoMac": "Wiederholen (⇧⌘Z)",
+      "stale": {
+        "text": "Jemand aus der Orga hat den Plan gespeichert, während du ihn bearbeitet hast. Speichern überschreibt diese Änderungen.",
+        "loadStored": "Gespeicherten Plan laden"
+      }
     },
     "gameSearch": {
       "post": "Suche erstellen",
@@ -2234,7 +2263,10 @@
         "scope": "Wer",
         "username": "Benutzer",
         "routeName": "Aktion",
-        "targetId": "Ziel-ID"
+        "targetId": "Ziel-ID",
+        "targetIdHint": "Die Nummer des Eintrags, den die Aktion geändert hat, z. B. des Benutzers oder des Turniers",
+        "until": "Bis",
+        "untilHint": "Zeigt die Einträge bis zu diesem Zeitpunkt ({timeZone})"
       },
       "scope": {
         "staff": "Team",
@@ -2443,7 +2475,7 @@
       "seatingOccupantChanged": "Auf dem Platz sitzt inzwischen jemand anderes. Sieh dir den Plan noch einmal an.",
       "seatingSeatNotActive": "Der Platz gehört nicht zum aktuellen Sitzplan.",
       "seatingLayoutInvalid": "Der Sitzplan ist ungültig.",
-      "seatingPlanChanged": "Der Sitzplan wurde inzwischen geändert. Der Editor zeigt den aktuellen Stand, übernimm deine Änderungen erneut.",
+      "seatingPlanChanged": "Der Sitzplan wurde inzwischen geändert. Deine Änderungen bleiben: Speichere erneut, um den gespeicherten Plan zu überschreiben.",
       "seatingOccupiedSeatRemoved": "Auf einem entfernten Platz sitzt inzwischen jemand.",
       "seatingPlanActive": "Der aktive Sitzplan kann nicht gelöscht werden. Aktiviere zuerst einen anderen.",
       "gameSearchNotOpen": "Die Suche ist nicht mehr offen.",

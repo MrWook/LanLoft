@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -135,7 +135,11 @@ describe('DialogAnnouncement', () => {
     await screen.findByText('pages.announcements.dialog.header')
 
     await userEvent.type(getMessageField(), 'Pizza ist da')
-    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.announcements.dialog.sendToEveryoneNow',
+      }),
+    )
 
     expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
       message: 'Pizza ist da',
@@ -153,7 +157,9 @@ describe('DialogAnnouncement', () => {
     })
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'form.submit' }),
+      await screen.findByRole('button', {
+        name: 'pages.announcements.dialog.sendToEveryoneNow',
+      }),
     )
 
     expect(
@@ -171,7 +177,11 @@ describe('DialogAnnouncement', () => {
     await screen.findByText('pages.announcements.dialog.header')
 
     await userEvent.type(getMessageField(), 'Pizza ist da')
-    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.announcements.dialog.sendToEveryoneNow',
+      }),
+    )
 
     expect(apiCreate).toHaveBeenCalledOnce()
     expect(view.emitted('save')).toBeUndefined()
@@ -216,9 +226,17 @@ describe('DialogAnnouncement', () => {
       await userEvent.type(getMessageField(), 'Deine Pizza ist fertig')
       await pickRecipient('gordon')
       await pickRecipient('alyx')
-      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendNow',
+        }),
+      )
       await userEvent.type(getMessageField(), 'Pizza ist da')
-      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendToEveryoneNow',
+        }),
+      )
 
       expect(apiCreate).toHaveBeenNthCalledWith(1, {
         message: 'Deine Pizza ist fertig',
@@ -231,6 +249,16 @@ describe('DialogAnnouncement', () => {
   })
 
   describe('targets and send time', () => {
+    // the send times of these tests lie ahead, whenever the test runs
+    beforeEach(() => {
+      vi.spyOn(Date, 'now').mockReturnValue(
+        new Date('2026-06-01T10:00:00.000Z').getTime(),
+      )
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
     const pickTarget = async (field: string, name: string) => {
       await userEvent.click(
         screen.getByRole('combobox', {
@@ -254,7 +282,11 @@ describe('DialogAnnouncement', () => {
         screen.getByLabelText('pages.announcements.dialog.sendAt'),
         '2026-12-01T20:30',
       )
-      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.scheduleFor',
+        }),
+      )
 
       expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
         message: 'Essen im Saal',
@@ -274,7 +306,11 @@ describe('DialogAnnouncement', () => {
         screen.getByLabelText('pages.announcements.dialog.sendAt'),
         '2026-07-01T20:30',
       )
-      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.scheduleFor',
+        }),
+      )
 
       expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
         message: 'Essen im Saal',
@@ -293,7 +329,11 @@ describe('DialogAnnouncement', () => {
         'validity',
         { value: { badInput: true } },
       )
-      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendToEveryoneNow',
+        }),
+      )
 
       expect(
         await screen.findByText('pages.announcements.dialog.sendAtIncomplete'),
@@ -309,7 +349,11 @@ describe('DialogAnnouncement', () => {
       await userEvent.type(getMessageField(), 'Finale')
       await pickTarget('permissionGroups', 'Orga')
       await pickTarget('tournaments', 'Cup')
-      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendNow',
+        }),
+      )
 
       expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
         message: 'Finale',
@@ -326,9 +370,58 @@ describe('DialogAnnouncement', () => {
       await screen.findByText('pages.announcements.dialog.header')
 
       await userEvent.type(getMessageField(), 'Finale')
-      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendToEveryoneNow',
+        }),
+      )
 
       expect(view.emitted('save')).toHaveLength(1)
+    })
+
+    it('should name the time on the button of a scheduled one', async () => {
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await fireEvent.update(
+        screen.getByLabelText('pages.announcements.dialog.sendAt'),
+        '2026-12-01T20:30',
+      )
+
+      expect(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.scheduleFor',
+        }),
+      ).toBeInTheDocument()
+      expect(useI18n().t).toHaveBeenCalledWith(
+        'pages.announcements.dialog.scheduleFor',
+        { time: 'dateDayTime 2026-12-01T19:30:00.000Z' },
+      )
+    })
+
+    it('should say "send now" for a time that has passed, which the server sends at once', async () => {
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await fireEvent.update(
+        screen.getByLabelText('pages.announcements.dialog.sendAt'),
+        '2026-05-01T20:30',
+      )
+
+      expect(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendToEveryoneNow',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('should say that empty pickers mean everyone, without the users picker too', async () => {
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      expect(
+        screen.getByTestId('announcement-recipients-hint'),
+      ).toHaveTextContent('pages.announcements.dialog.recipientsHint')
     })
 
     it('should offer no targets when they could not be loaded', async () => {

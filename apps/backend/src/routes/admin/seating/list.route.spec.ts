@@ -31,6 +31,7 @@ describe('GET /admin/seating', () => {
         depthCm: 1960,
         isActive: true,
         seatCount: 54,
+        occupiedCount: 12,
       },
     ]
     vi.spyOn(SeatingRepository.prototype, 'findPlans').mockResolvedValue(plans)

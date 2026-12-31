@@ -7,6 +7,7 @@ export const seatingPlanSummaryTypebox = Type.Object({
   depthCm: Type.Number(),
   isActive: Type.Boolean(),
   seatCount: Type.Number(),
+  occupiedCount: Type.Number(),
 })
 export type SeatingPlanSummaryEntry = Static<typeof seatingPlanSummaryTypebox>
 

@@ -4,6 +4,7 @@
     :title="$t('pages.announcements.dialog.header')"
     :edit-title="$t('pages.announcements.dialog.editHeader')"
     :is-edit="isEdit"
+    :primary-text="primaryText"
     @save="onSave"
     @edit="onEdit"
   >
@@ -39,9 +40,7 @@
             name="userIds"
             :items="recipientOptions"
             :label="$t('pages.announcements.dialog.recipients')"
-            :hint="$t('pages.announcements.dialog.recipientsHint')"
             :loading="isLoadingUsers"
-            persistent-hint
             multiple
             chips
             closable-chips
@@ -79,6 +78,15 @@
             chips
             closable-chips
           />
+        </VCol>
+        <!-- below every picker, not only the users', since the users' picker is missing without the permission to list them -->
+        <VCol cols="12" class="pt-0">
+          <div
+            class="text-caption text-medium-emphasis"
+            data-testid="announcement-recipients-hint"
+          >
+            {{ $t('pages.announcements.dialog.recipientsHint') }}
+          </div>
         </VCol>
         <VCol cols="12">
           <VTextField
@@ -317,6 +325,24 @@ const toTargets = () => {
     ...ofKind(AnnouncementTargetKind.SEATING_PLAN, seatingPlanIds.value),
   ]
 }
+
+// The button says what a save does, as empty pickers mean everyone and an empty or past time means now. An edit keeps
+// "Edit", since it stays pending.
+const primaryText = computed(() => {
+  if (isEdit.value) {
+    return undefined
+  }
+  const sendAtIso = toSendAt()
+  if (sendAtIso && new Date(sendAtIso).getTime() > Date.now()) {
+    return $i18n.t('pages.announcements.dialog.scheduleFor', {
+      time: $i18n.d(new Date(sendAtIso), 'dateDayTime'),
+    })
+  }
+  if (!userIds.value.length && !toTargets().length) {
+    return $i18n.t('pages.announcements.dialog.sendToEveryoneNow')
+  }
+  return $i18n.t('pages.announcements.dialog.sendNow')
+})
 
 const onSave = async () => {
   const targets = toTargets()

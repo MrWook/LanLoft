@@ -47,6 +47,7 @@ export interface SeatingPlanSummary {
   depthCm: number
   isActive: boolean
   seatCount: number
+  occupiedCount: number
 }
 
 class SeatingRepository {
@@ -69,6 +70,8 @@ class SeatingRepository {
         depthCm: seatingPlansTable.depthCm,
         isActive: seatingPlansTable.isActive,
         seatCount: count(seatingSeatsTable.id),
+        // An occupant's primary key is its seat, so this join adds no row and the seats stay counted once
+        occupiedCount: count(seatingOccupantsTable.userId),
       })
       .from(seatingPlansTable)
       .leftJoin(
@@ -78,6 +81,10 @@ class SeatingRepository {
       .leftJoin(
         seatingSeatsTable,
         eq(seatingSeatsTable.elementId, seatingElementsTable.id),
+      )
+      .leftJoin(
+        seatingOccupantsTable,
+        eq(seatingOccupantsTable.seatId, seatingSeatsTable.id),
       )
       .groupBy(seatingPlansTable.id)
       .orderBy(asc(seatingPlansTable.name), asc(seatingPlansTable.id))

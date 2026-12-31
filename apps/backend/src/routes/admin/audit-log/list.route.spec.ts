@@ -31,7 +31,7 @@ describe('GET /admin/audit-log', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/audit-log?username=admin&routeName=tournamentDelete&targetId=3&scope=staff&beforeId=50',
+      url: '/audit-log?username=admin&routeName=tournamentDelete&targetId=3&scope=staff&until=2031-06-15T10:00:00.000Z&beforeId=50',
     })
 
     expect(response.statusCode).toBe(200)
@@ -41,6 +41,7 @@ describe('GET /admin/audit-log', () => {
         routeName: 'tournamentDelete',
         targetId: 3,
         scope: 'staff',
+        until: '2031-06-15T10:00:00.000Z',
         beforeId: 50,
       },
       100,
@@ -112,7 +113,7 @@ describe('GET /admin/audit-log', () => {
     })
   })
 
-  it.each(['targetId=0', 'scope=everyone', 'beforeId=0'])(
+  it.each(['targetId=0', 'scope=everyone', 'beforeId=0', 'until=yesterday'])(
     'refuses %s',
     async (query) => {
       const find = vi

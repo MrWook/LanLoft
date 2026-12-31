@@ -1,5 +1,6 @@
 <template>
-  <VDialog v-model="isOpen" max-width="600px">
+  <!-- the import runs on in the backend, so a click beside the dialog doesn't close it and lose the result -->
+  <VDialog v-model="isOpen" max-width="600px" :persistent="isLoading">
     <VCard>
       <VCardTitle>
         {{ $i18n.t('pages.gamesAdmin.updateData.title') }}
@@ -113,11 +114,15 @@ const result = ref<UpdateGamesDataResponseSchema | null>(null)
 
 const close = () => {
   isOpen.value = false
-  setTimeout(() => {
-    result.value = null
-    isLoading.value = false
-  }, 300)
 }
+
+// The result is cleared when the dialog opens instead of when it closes, so it stays during the closing animation and
+// a close by Escape or beside the dialog doesn't bring the old result back next time
+watch(isOpen, (isNowOpen) => {
+  if (isNowOpen && !isLoading.value) {
+    result.value = null
+  }
+})
 
 const onUpdateData = async () => {
   isLoading.value = true

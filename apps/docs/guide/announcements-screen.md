@@ -9,10 +9,13 @@ a page for a TV or projector in the hall that shows what is going on.
 
 1. Open **Organisation → Announcements** and click **Add**. The dialog **Send announcement** opens.
 2. Type the message.
-3. Pick the **Recipients**. Leave the field empty to reach everyone. You can also pick the players of a tournament, a
-   permission group (e.g. all `orga` members) or everyone seated in a seating plan.
+3. Pick the **Recipients**. Leave all recipient fields empty to reach everyone. You can also pick the players of a
+   tournament, a permission group (e.g. all `orga` members) or everyone seated in a seating plan.
 4. Pick a **Send time**, or leave it empty to send it now.
-5. Send.
+5. Send. The button says what happens: **Send to everyone now**, **Send now** to the picked recipients, or **Schedule
+   for** the picked time.
+
+A sent announcement lists its first five recipients and counts the rest; hover the cell for all of them.
 
 The list shows what is **Pending** and what was **Sent**. A pending announcement can be changed, deleted or sent with
 **Send now**. **Use as template** copies the message of a sent one into a new announcement.

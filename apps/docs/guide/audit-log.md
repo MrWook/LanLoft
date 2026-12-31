@@ -6,8 +6,11 @@ when something changed and nobody knows who did it.
 **Who can do it:** the `admin`.
 
 1. Open **System → Audit log**.
-2. Filter by **Who** (Staff, Attendees or Everyone), **User**, **Action** or **Target ID**.
-3. **Load more** shows older entries, **Reload** the newest.
+2. Filter by **Who** (Staff, Attendees or Everyone), **User**, **Action** or **Target ID**, the number of the entry
+   the action changed, e.g. of the user or the tournament.
+3. **Until** jumps to a time, in the time zone of the party: the log shows the entries up to it, e.g. those of Saturday
+   night.
+4. **Load more** shows older entries, **Reload** the newest.
 
 ![The audit log](../../e2e/visual/__screenshots__/darwin/pages/admin-audit-log.png)
 

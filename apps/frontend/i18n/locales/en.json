@@ -131,7 +131,7 @@
         "header": "Send announcement",
         "message": "Message",
         "recipients": "Recipients",
-        "recipientsHint": "Leave empty to send the announcement to everyone",
+        "recipientsHint": "Leave all recipient fields empty to send the announcement to everyone.",
         "tournaments": "Tournaments",
         "permissionGroups": "Permission groups",
         "seatingPlans": "Seating plans",
@@ -141,7 +141,10 @@
         "editHeader": "Edit scheduled announcement",
         "sendAtEditHint": "In the time zone of the party ({timeZone}). Use \"Send now\" in the list to send it at once.",
         "sendAtEditIncomplete": "Enter the date and the time.",
-        "targetsGone": "All recipients of this announcement were deleted. Without new ones it goes to everyone."
+        "targetsGone": "All recipients of this announcement were deleted. Without new ones it goes to everyone.",
+        "sendToEveryoneNow": "Send to everyone now",
+        "sendNow": "Send now",
+        "scheduleFor": "Schedule for {time}"
       },
       "strip": {
         "label": "Announcement",
@@ -175,7 +178,8 @@
       "limited": "Only the newest {count} announcements are shown.",
       "sendNow": "Send now",
       "sendNowHeader": "Send announcement now",
-      "sendNowText": "Send \"{message}\" now instead of at its scheduled time?"
+      "sendNowText": "Send \"{message}\" now instead of at its scheduled time?",
+      "moreRecipients": "and {count} more"
     },
     "sponsorsAdmin": {
       "header": "Sponsors",
@@ -195,7 +199,8 @@
         "linkInvalid": "Enter a link that starts with http:// or https://.",
         "logo": "Logo (PNG, JPEG or WebP)",
         "removeLogo": "Remove the logo"
-      }
+      },
+      "noLogo": "No logo"
     },
     "sponsors": {
       "header": "Sponsors"
@@ -249,7 +254,8 @@
         "mergedEntries": "Merged entries",
         "errors": "Errors",
         "start": "Update"
-      }
+      },
+      "selectionLimit": "Only two games can be merged at once. Untick one first."
     },
     "server": {
       "header": "Game servers"
@@ -810,7 +816,9 @@
       },
       "handled": "Handled",
       "showHandled": "Show handled",
-      "markHandled": "Mark as handled"
+      "markHandledOf": "Mark the feedback of {username} as handled: {message}",
+      "markedHandled": "Marked as handled",
+      "undo": "Undo"
     },
     "settings": {
       "header": "Settings",
@@ -1038,14 +1046,18 @@
         "permissionGroupId": "Permission group",
         "password": "Password",
         "mustChangePassword": "Has to choose a new password at the next login",
-        "isSuper": "Super user, holds every permission"
+        "isSuper": "Super user, holds every permission",
+        "passwordKeepHint": "Leave empty to keep the current password"
       },
       "status": {
-        "registered": "Registered",
+        "registered": "Waiting for approval",
         "active": "Active",
         "blocked": "Blocked",
         "deleted": "Deleted"
-      }
+      },
+      "superUser": "Super user",
+      "deleteConfirm": "Delete “{name}”? Their seat, team memberships, game searches, poll votes, card, board posts, help requests and food run participations go with the account; their orders, payments and duty shifts stay without a name. To only keep them out, set the status to Blocked instead.",
+      "rejectConfirm": "Reject the sign-up of “{name}”? The account is deleted."
     },
     "permissionGroups": {
       "header": "Permission groups",
@@ -1074,7 +1086,10 @@
         "permissions": "Permissions",
         "fromAttendees": "Every group holds the permissions of the attendees.",
         "allOfArea": "All permissions of {area}",
-        "fullAdmin": "Full admin rights: the export holds every user's password hash."
+        "fullAdmin": "Full admin rights: the export holds every user's password hash.",
+        "filter": "Filter permissions",
+        "filterEmpty": "No permission matches the filter",
+        "toggleArea": "Show or hide the permissions of {area}"
       },
       "areas": {
         "adminAnnouncements": "Announcement overview",
@@ -1269,6 +1284,10 @@
         "helpDeskClaim": "Take care of help requests",
         "partiesArchive": "Archive a party and set up the next one",
         "simulationStatus": "See the state of the party simulation"
+      },
+      "keep": {
+        "predefined": "The predefined groups admin and user cannot be deleted",
+        "hasUsers": "Move its user to another group before deleting it | Move its {count} users to another group before deleting it"
       }
     },
     "ordersAdmin": {
@@ -1547,7 +1566,8 @@
       "paid": "Paid",
       "noEntries": "Nobody found.",
       "error": "Saving failed.",
-      "pendingHeader": "Waiting for approval"
+      "pendingHeader": "Waiting for approval",
+      "undo": "Undo check-in"
     },
     "attendees": {
       "header": "Attendees",
@@ -1619,7 +1639,7 @@
       "header": "Seating plans",
       "active": "Active",
       "activate": "Activate",
-      "clearAll": "Clear every seat",
+      "clearAll": "Clear every seat ({count} taken)",
       "table": {
         "name": "Name",
         "size": "Hall",
@@ -1642,7 +1662,7 @@
       },
       "clearDialog": {
         "header": "Clear every seat",
-        "text": "Every attendee loses their seat on the active plan.",
+        "text": "Every attendee loses their seat on the active plan, {count} seats are taken.",
         "confirm": "Clear"
       },
       "messages": {
@@ -1652,7 +1672,8 @@
         "clear": {
           "success": "Every seat is free."
         }
-      }
+      },
+      "inactive": "Inactive"
     },
     "seatingEditor": {
       "header": "Edit seating plan",
@@ -1680,7 +1701,7 @@
         "newArea": "Area"
       },
       "properties": {
-        "noSelection": "Click an element to edit it. Shift-click selects several, the arrow keys move them.",
+        "noSelection": "Click an element to edit it. Shift-click or \"Select several\" selects more, drag them or move them with the arrow keys.",
         "several": "{count} elements selected",
         "kinds": {
           "table": "Table",
@@ -1707,7 +1728,15 @@
         "remove": "Delete"
       },
       "undo": "Undo (Ctrl+Z)",
-      "redo": "Redo (Ctrl+Shift+Z)"
+      "redo": "Redo (Ctrl+Shift+Z)",
+      "multiSelect": "Select several",
+      "discard": "Discard changes",
+      "undoMac": "Undo (⌘Z)",
+      "redoMac": "Redo (⇧⌘Z)",
+      "stale": {
+        "text": "Another organizer saved this plan while you were editing it. Saving now overwrites their changes.",
+        "loadStored": "Load the stored plan"
+      }
     },
     "gameSearch": {
       "post": "Post a search",
@@ -2234,7 +2263,10 @@
         "scope": "Who",
         "username": "User",
         "routeName": "Action",
-        "targetId": "Target ID"
+        "targetId": "Target ID",
+        "targetIdHint": "The number of the entry the action changed, e.g. of the user or the tournament",
+        "until": "Until",
+        "untilHint": "Shows the entries up to this time ({timeZone})"
       },
       "scope": {
         "staff": "Staff",
@@ -2443,7 +2475,7 @@
       "seatingOccupantChanged": "Someone else sits on this seat by now. Look at the plan again.",
       "seatingSeatNotActive": "The seat is not on the current seating plan.",
       "seatingLayoutInvalid": "The seating plan is invalid.",
-      "seatingPlanChanged": "The seating plan was changed meanwhile. The editor shows the current state, apply your changes again.",
+      "seatingPlanChanged": "The seating plan was changed meanwhile. Your changes are kept: save again to overwrite the stored plan.",
       "seatingOccupiedSeatRemoved": "Someone now sits on a removed seat.",
       "seatingPlanActive": "The active seating plan can't be removed. Activate another one first.",
       "gameSearchNotOpen": "This search isn't open anymore.",

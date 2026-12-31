@@ -17,7 +17,10 @@
         @edit="openEditDialog"
       />
     </VCol>
-    <VCol cols="12" class="entry-row">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else cols="12" class="entry-row">
       <h2 v-if="$announcements.isAllowedToAdd.value" class="text-h6 mb-2">
         {{ $t('pages.announcementsAdmin.sent') }}
       </h2>
@@ -31,12 +34,9 @@
         :hide-default-footer="fitsOnFirstPage(data)"
       >
         <template #[`item.createdAt`]="{ item }">
-          <!-- in the time zone of the browser, which the server does not know -->
-          <ClientOnly>
-            <span class="text-no-wrap">
-              {{ $d(new Date(item.createdAt), 'dateDayTime') }}
-            </span>
-          </ClientOnly>
+          <span class="text-no-wrap">
+            {{ $d(new Date(item.createdAt), 'dateDayTime') }}
+          </span>
         </template>
         <template #[`item.message`]="{ item }">
           <!-- typed into a textarea, so it keeps its line breaks -->
@@ -45,6 +45,7 @@
         <template #[`item.recipients`]="{ item }">
           <span
             :class="{ 'text-medium-emphasis': !item.recipients.length }"
+            :title="getAllRecipients(item)"
             data-testid="announcement-recipients"
           >
             {{ getRecipients(item) }}
@@ -115,6 +116,8 @@ import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $i18n = useI18n()
@@ -131,6 +134,7 @@ const { data: loaded, refresh } = await useAsyncData(
 )
 // a failed reload keeps the list shown
 const data = useLastLoaded(loaded, [])
+const isLoadFailed = useLoadFailed(loaded)
 
 const { data: loadedPending, refresh: refreshPending } = await useAsyncData(
   'announcements-admin-scheduled',
@@ -181,6 +185,8 @@ const sortBy = ref<{ key: string; order: 'asc' | 'desc' }[]>([
   { key: 'createdAt', order: 'desc' },
 ])
 
+// An announcement to a tournament or a group reaches dozens, and a cell of 80 names pushes the next row off the screen.
+const SHOWN_RECIPIENTS = 5
 // a targeted one whose recipients were all deleted reaches nobody, it doesn't turn into one for everyone
 const getRecipients = (announcement: AdminAnnouncementEntry) => {
   if (!announcement.isTargeted) {
@@ -188,6 +194,20 @@ const getRecipients = (announcement: AdminAnnouncementEntry) => {
   }
   if (!announcement.recipients.length) {
     return $i18n.t('pages.announcementsAdmin.noRecipientsLeft')
+  }
+  const usernames = announcement.recipients.map(({ username }) => username)
+  if (usernames.length <= SHOWN_RECIPIENTS) {
+    return usernames.join(', ')
+  }
+  return `${usernames.slice(0, SHOWN_RECIPIENTS).join(', ')} ${$i18n.t(
+    'pages.announcementsAdmin.moreRecipients',
+    { count: usernames.length - SHOWN_RECIPIENTS },
+  )}`
+}
+// the whole list as the cell's tooltip, only when the cell cuts it
+const getAllRecipients = (announcement: AdminAnnouncementEntry) => {
+  if (announcement.recipients.length <= SHOWN_RECIPIENTS) {
+    return undefined
   }
   return announcement.recipients.map(({ username }) => username).join(', ')
 }

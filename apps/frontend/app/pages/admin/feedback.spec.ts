@@ -217,7 +217,7 @@ describe('feedback page', () => {
     ])
 
     await fireEvent.click(
-      table().getAllByLabelText('pages.feedback.markHandled')[0],
+      table().getAllByLabelText('pages.feedback.markHandledOf')[0],
     )
     await flushPromises()
 
@@ -225,6 +225,7 @@ describe('feedback page', () => {
       [
         '/admin/feedback/2/handled',
         { method: 'put', body: { isHandled: true } },
+        'pages.feedback.save',
       ],
       ['/admin/feedback', { method: 'get' }],
     ])
@@ -241,12 +242,109 @@ describe('feedback page', () => {
     )
     vi.mocked(useApiCall).mockClear()
 
-    await fireEvent.click(table().getByLabelText('pages.feedback.markHandled'))
+    await fireEvent.click(
+      table().getByLabelText('pages.feedback.markHandledOf'),
+    )
     await flushPromises()
 
-    expect(useApiCall).toHaveBeenCalledWith('/admin/feedback/3/handled', {
-      method: 'put',
-      body: { isHandled: false },
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/feedback/3/handled',
+      { method: 'put', body: { isHandled: false } },
+      'pages.feedback.save',
+    )
+    // the entry stays in the list, so its box shows the change and no undo is offered
+    expect(
+      screen.queryByTestId('feedback-handled-undo'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should undo marking a feedback as handled while the handled ones are hidden', async () => {
+    grantPermissions('feedbackList', 'feedbackHandle')
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    await renderAsyncComponent(Feedback)
+    vi.mocked(useApiCall).mockResolvedValueOnce({
+      id: 2,
+      handledAt: '2026-10-14T20:00:00.000Z',
     })
+    vi.mocked(useApiCall).mockResolvedValueOnce([
+      feedback[0],
+      { ...feedback[1], handledAt: '2026-10-14T20:00:00.000Z' },
+    ])
+    await fireEvent.click(
+      table().getAllByLabelText('pages.feedback.markHandledOf')[0],
+    )
+    await flushPromises()
+    vi.mocked(useApiCall).mockClear()
+    vi.mocked(useApiCall).mockResolvedValueOnce({ id: 2, handledAt: null })
+    vi.mocked(useApiCall).mockResolvedValueOnce(feedback)
+
+    await fireEvent.click(await screen.findByTestId('feedback-handled-undo'))
+    await flushPromises()
+
+    expect(vi.mocked(useApiCall).mock.calls).toEqual([
+      [
+        '/admin/feedback/2/handled',
+        { method: 'put', body: { isHandled: false } },
+        'pages.feedback.save',
+      ],
+      ['/admin/feedback', { method: 'get' }],
+    ])
+    expect(table().getByText('Louder music')).toBeInTheDocument()
+  })
+
+  it('should offer no undo when marking it failed', async () => {
+    grantPermissions('feedbackList', 'feedbackHandle')
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    await renderAsyncComponent(Feedback)
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+
+    await fireEvent.click(
+      table().getAllByLabelText('pages.feedback.markHandledOf')[0],
+    )
+    await flushPromises()
+
+    expect(
+      screen.queryByTestId('feedback-handled-undo'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should name the author and the start of the message on every box', async () => {
+    grantPermissions('feedbackList', 'feedbackHandle')
+    const long = { ...feedback[0], feedback: 'x'.repeat(50) }
+    vi.mocked(useApiCall).mockResolvedValue([long, feedback[1]])
+
+    await renderAsyncComponent(Feedback)
+
+    const { t } = useI18n()
+    expect(t).toHaveBeenCalledWith('pages.feedback.markHandledOf', {
+      username: 'Gordon',
+      message: `${'x'.repeat(40)}…`,
+    })
+    expect(t).toHaveBeenCalledWith('pages.feedback.markHandledOf', {
+      username: 'Alyx',
+      message: 'Louder music',
+    })
+  })
+
+  it('should put the message at the top of a phone card', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+
+    await renderAsyncComponent(Feedback)
+
+    const card = screen.getAllByTestId('data-table-card')[0]
+    expect(card.querySelector('.data-table-cards__title')).toHaveTextContent(
+      'Louder music',
+    )
+  })
+
+  it('should offer a retry when the feedback fails to load', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    await renderAsyncComponent(Feedback)
+
+    await fireEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(table().getByText('Louder music')).toBeInTheDocument()
   })
 })

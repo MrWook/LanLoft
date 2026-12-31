@@ -449,4 +449,62 @@ describe('DialogPermissionGroup', () => {
       await screen.findByLabelText('pages.permissionGroups.dialog.name'),
     ).toHaveValue('Helpers')
   })
+
+  it('should fold the areas until one is opened', async () => {
+    renderDialog()
+
+    expect(
+      await area('generalPoll').findByLabelText('pollVote'),
+    ).not.toBeVisible()
+    expect(
+      area('generalPoll').getByTestId('area-permission-count'),
+    ).toHaveTextContent('0/2')
+
+    await userEvent.click(
+      area('generalPoll').getByRole('button', {
+        name: 'pages.permissionGroups.dialog.toggleArea',
+      }),
+    )
+
+    expect(area('generalPoll').getByLabelText('pollVote')).toBeVisible()
+    expect(
+      area('gamingTimetable').getByLabelText('timetableCreate'),
+    ).not.toBeVisible()
+  })
+
+  it('should show only the permissions the filter finds, unfolded', async () => {
+    renderDialog()
+
+    await userEvent.type(
+      await screen.findByLabelText('pages.permissionGroups.dialog.filter'),
+      'vote',
+    )
+
+    expect(area('generalPoll').getByLabelText('pollVote')).toBeVisible()
+    expect(
+      area('generalPoll').queryByLabelText('pollCreate'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('permission-area-gamingTimetable'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should say when the filter finds nothing', async () => {
+    renderDialog()
+
+    await userEvent.type(
+      await screen.findByLabelText('pages.permissionGroups.dialog.filter'),
+      'nothing like this',
+    )
+
+    expect(screen.getByTestId('permission-filter-empty')).toBeInTheDocument()
+  })
+
+  it('should count the held permissions of an area', async () => {
+    renderDialog(helpers)
+
+    expect(
+      await area('generalPoll').findByTestId('area-permission-count'),
+    ).toHaveTextContent('1/2')
+  })
 })

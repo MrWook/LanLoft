@@ -14,9 +14,14 @@ The seating plan shows the hall with its tables. Attendees pick their own seat, 
 6. Save.
 
 ::: tip Editor shortcuts
-Shift-click selects several elements. The arrow keys move the selection. **Duplicate** copies a table with its chairs.
-Ctrl+Z undoes, Ctrl+Shift+Z redoes.
+Shift-click selects several elements; on a tablet or phone, switch on **Select several** in the corner of the plan, and
+every tap adds an element or takes it out. The arrow keys move the selection. **Duplicate** copies a table with its
+chairs. Ctrl+Z undoes, Ctrl+Shift+Z redoes (⌘Z and ⇧⌘Z on a Mac). **Discard changes** goes back to the saved plan, and
+an undo brings the changes back.
 :::
+
+If another organizer saves the plan while you edit it, your save is refused and a banner says so. Your changes stay:
+**Save** again to overwrite theirs, or **Load the stored plan** to take theirs (an undo brings yours back).
 
 Every chair gets a number automatically. Change the numbers under **Seat numbers** if your hall uses its own.
 
@@ -44,6 +49,7 @@ You can keep several plans, e.g. one per hall you rent.
 - The legend below the plan explains the colours: free, taken, your seat and found.
 - To zoom, hold Ctrl (⌘ on a Mac) and scroll, or use the buttons; on a phone, move and zoom with two fingers, so one
   finger still scrolls the page.
-- **Clear every seat** in the list of plans frees all seats at once.
+- **Clear every seat** below the list of plans frees all seats at once; it names how many seats are taken and is
+  greyed out while none is.
 
 ![The seating plan](../../e2e/visual/__screenshots__/darwin/pages/seating.png)

@@ -129,11 +129,11 @@ test.describe('the sign-ups on the users page', () => {
     await userRow(page, username).getByTestId('button-reject').click()
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: de.form.delete })
+      .getByRole('button', { name: de.pages.users.reject })
       .click()
 
     await expect(page.getByTestId('toast')).toContainText(
-      de.server.API_DELETE_SUCCEED,
+      plural(de.pages.users.rejectMessage.rejected, 1),
     )
     await expect(userRow(page, username)).toBeHidden()
   })

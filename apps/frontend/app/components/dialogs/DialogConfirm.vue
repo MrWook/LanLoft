@@ -13,7 +13,7 @@
       <!-- what the confirmation concerns, e.g. the people who lose their seat -->
       <slot />
       <p
-        v-if="!text"
+        v-if="irreversible ?? !text"
         class="text-medium-emphasis mt-2"
         data-testid="dialog-confirm-irreversible"
       >
@@ -40,6 +40,9 @@ interface Props {
   // Names the way out when "Cancel" would read like the action itself, e.g. when an order is canceled
   cancelText?: string
   confirmColor?: string
+  // A text of its own replaces the default question and with it the note that the step cannot be undone, which a
+  // delete with a text of its own sets again
+  irreversible?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -49,6 +52,7 @@ const props = withDefaults(defineProps<Props>(), {
   confirmText: undefined,
   cancelText: undefined,
   confirmColor: 'error',
+  irreversible: undefined,
 })
 const $emit = defineEmits(['update:modelValue', 'confirm'])
 const isDialogOpen = useModelWrapper<boolean>(props)

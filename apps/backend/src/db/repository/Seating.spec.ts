@@ -138,8 +138,25 @@ describe('SeatingRepository', () => {
         depthCm: 1960,
         isActive: false,
         seatCount: 2,
+        occupiedCount: 0,
       })
       expect(plans.find((plan) => plan.id === empty.id)?.seatCount).toBe(0)
+    })
+
+    it('should count the occupied seats of every plan', async () => {
+      const plan = await seedPlan({ name: 'occupiedCount' })
+      const { seatIds } = await repository.seedTable(plan.id, {
+        seats: leftSeats,
+      })
+      const user = await seedUser()
+      await repository.seatUser(seatIds[0], user.id)
+
+      const plans = await repository.findPlans()
+
+      expect(plans.find((entry) => entry.id === plan.id)).toMatchObject({
+        seatCount: 2,
+        occupiedCount: 1,
+      })
     })
 
     it('should order the plans by name', async () => {

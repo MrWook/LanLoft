@@ -63,6 +63,30 @@ describe('SeatingEditorCanvas', () => {
     ])
   })
 
+  // a touch screen has no Shift key
+  it('should add to the selection on every press and chair tap while selecting several', async () => {
+    const view = renderCanvas(['e1'])
+    const toggle = screen.getByTestId('seating-editor-multi-select')
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+
+    await fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await fireEvent.pointerDown(screen.getByTestId('element-e2'), {
+      pointerId: 1,
+    })
+    await fireEvent.pointerDown(screen.getByTestId('element-e1'), {
+      pointerId: 2,
+    })
+    await fireEvent.click(screen.getByTestId('seat-2'))
+
+    expect(view.emitted('select')).toEqual([
+      ['e2', true],
+      ['e1', true],
+      ['e2', true],
+    ])
+    expect(view.emitted('clearSelection')).toBeUndefined()
+  })
+
   it('should keep the selection when pressing one of its elements, to drag them all', async () => {
     const view = renderCanvas(['e1', 'e2'])
 

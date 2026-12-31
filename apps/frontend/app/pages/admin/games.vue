@@ -17,10 +17,13 @@
     </VCol>
 
     <!-- Games Table -->
-    <VCol cols="12" class="entry-row">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else cols="12" class="entry-row">
       <AdminGamesFilter v-model="filter" class="mb-4" />
       <DataTableCards
-        v-model="selectedGames"
+        :model-value="selectedGames"
         :headers="headers"
         :search="filter.search"
         :items="filteredGames"
@@ -46,7 +49,10 @@
                   })
                 }}
               </div>
-              <div class="text-medium-emphasis" data-testid="games-merge-hint">
+              <div
+                :class="isOverLimit ? 'text-warning' : 'text-medium-emphasis'"
+                data-testid="games-merge-hint"
+              >
                 {{ mergeHint }}
               </div>
             </div>
@@ -97,6 +103,7 @@
       :title="mergeDialogData?.title"
       :text="mergeDialogData?.message"
       :confirm-text="$i18n.t('pages.gamesAdmin.merge.action')"
+      irreversible
       @confirm="onConfirmMerge"
     />
   </VRow>
@@ -104,6 +111,7 @@
 
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
+import { nextTick } from 'vue'
 import { mdiRefresh, mdiSwapHorizontal } from '@mdi/js'
 import type { DataTableHeader } from '~/types'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
@@ -112,6 +120,8 @@ import useGames from '~/composables/admin/useGames'
 import AdminGamesFilter from '~/components/pages/admin/AdminGamesFilter.vue'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 
 // Composables
 const $games = useGames()
@@ -131,10 +141,13 @@ const {
   return await $games.apiList()
 })
 const data = useLastLoaded<ListGamesPayloadSchema>(loadedGames, [])
+const isLoadFailed = useLoadFailed(loadedGames)
 
 // Selection state
 const selectedGames = ref<string[]>([])
 const maxSelection = 2
+// set by a tick beyond the two, which is refused instead of silently dropping a game ticked before
+const isOverLimit = ref(false)
 
 // Dialog state
 const isUpdateDataDialogOpen = ref(false)
@@ -184,6 +197,9 @@ const filteredGames = computed(() =>
 // says why two selected games cannot be merged, instead of only disabling the button, and which one stays when
 // they can
 const mergeHint = computed(() => {
+  if (isOverLimit.value) {
+    return $i18n.t('pages.gamesAdmin.selectionLimit')
+  }
   if (canMergeSelected.value) {
     return $i18n.t('pages.gamesAdmin.mergeDirection', {
       keep: selectedGames.value[0],
@@ -199,20 +215,27 @@ const isMergeEnabled = computed(() => {
   return canMergeSelected.value && $games.isAllowedToMerge.value
 })
 
-const onSelectionChange = (selection: string[]) => {
-  // Limit selection to maxSelection items
-  if (selection.length > maxSelection) {
-    selectedGames.value = selection.slice(-maxSelection)
-  } else {
+const onSelectionChange = async (selection: string[]) => {
+  isOverLimit.value = selection.length > maxSelection
+  if (!isOverLimit.value) {
     selectedGames.value = selection
+    return
   }
+  // The box was ticked in the page already, and a selection that stays the same would not render it unticked again, so
+  // the tick is taken for one render and then taken back
+  const kept = selectedGames.value
+  selectedGames.value = selection
+  await nextTick()
+  selectedGames.value = kept
 }
 
 const swapSelection = () => {
+  isOverLimit.value = false
   selectedGames.value = [...selectedGames.value].reverse()
 }
 
 const clearSelection = () => {
+  isOverLimit.value = false
   selectedGames.value = []
 }
 

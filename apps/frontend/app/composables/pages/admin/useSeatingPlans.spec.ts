@@ -37,6 +37,7 @@ describe('useSeatingPlans', () => {
         depthCm: 1960,
         isActive: true,
         seatCount: 54,
+        occupiedCount: 12,
       },
     ]
     vi.mocked(useApiCall).mockResolvedValue(payload)
@@ -54,8 +55,14 @@ describe('useSeatingPlans', () => {
   it('should load a plan', async () => {
     vi.mocked(useApiCall).mockResolvedValue({ id: 3 })
 
-    expect(await useSeatingPlans().apiGet(3)).toEqual({ id: 3 })
-    expect(useApiCall).toHaveBeenCalledWith('/admin/seating/3', {})
+    const onError = vi.fn()
+    expect(await useSeatingPlans().apiGet(3, onError)).toEqual({ id: 3 })
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/seating/3',
+      {},
+      undefined,
+      onError,
+    )
   })
 
   it.each([

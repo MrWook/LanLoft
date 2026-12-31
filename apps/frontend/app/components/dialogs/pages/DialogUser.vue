@@ -26,6 +26,10 @@
             autocomplete="new-password"
             :rules="passwordFieldRules"
             :maxlength="PASSWORD_MAX_LENGTH"
+            :hint="
+              isEdit ? $t('pages.users.dialog.passwordKeepHint') : undefined
+            "
+            :persistent-hint="isEdit"
             type="password"
           />
         </VCol>
@@ -134,11 +138,12 @@ const attendeeGroupId = () => {
   )
 }
 
+// A user the organizers create is meant to log in right away, not to wait for an approval of their own
 const model = ref<CreateUserBodySchema>({
   username: '',
   password: '',
   permissionGroupId: attendeeGroupId(),
-  status: UserStatus.REGISTERED,
+  status: UserStatus.ACTIVE,
   mustChangePassword: true,
   isSuper: false,
 })
@@ -148,7 +153,7 @@ const resetForm = () => {
     username: '',
     password: '',
     permissionGroupId: attendeeGroupId(),
-    status: UserStatus.REGISTERED,
+    status: UserStatus.ACTIVE,
     mustChangePassword: true,
     isSuper: false,
   }

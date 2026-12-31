@@ -34,30 +34,70 @@
           >
             {{ $t('pages.permissionGroups.dialog.fromAttendees') }}
           </p>
+          <!-- the areas start folded, so the dialog is a list of them instead of every permission at once -->
+          <VTextField
+            v-model="filter"
+            :label="$t('pages.permissionGroups.dialog.filter')"
+            :prepend-inner-icon="mdiMagnify"
+            clearable
+            hide-details
+            density="compact"
+            class="mb-2"
+            data-testid="permission-filter"
+          />
+          <p
+            v-if="!shownAreas.length"
+            class="text-body-2 text-medium-emphasis"
+            data-testid="permission-filter-empty"
+          >
+            {{ $t('pages.permissionGroups.dialog.filterEmpty') }}
+          </p>
           <section
-            v-for="area in areas"
+            v-for="area in shownAreas"
             :key="area.area"
             class="permission-area"
             :data-testid="`permission-area-${area.area}`"
           >
-            <!-- checks all permissions of the area, partly checked while only some of them are -->
-            <VCheckbox
-              class="permission-area-checkbox"
-              :model-value="isAreaChecked(area)"
-              :indeterminate="isAreaPartlyChecked(area)"
-              :disabled="isAreaInherited(area)"
-              :label="area.label"
-              :aria-label="
-                $t('pages.permissionGroups.dialog.allOfArea', {
-                  area: area.label,
-                })
-              "
-              density="compact"
-              hide-details
-              @update:model-value="checkArea(area, Boolean($event))"
-            />
-            <div class="permission-list">
-              <template v-for="permission in area.permissions">
+            <div class="permission-area-head">
+              <!-- checks all permissions of the area, partly checked while only some of them are -->
+              <VCheckbox
+                class="permission-area-checkbox"
+                :model-value="isAreaChecked(area)"
+                :indeterminate="isAreaPartlyChecked(area)"
+                :disabled="isAreaInherited(area)"
+                :label="area.label"
+                :aria-label="
+                  $t('pages.permissionGroups.dialog.allOfArea', {
+                    area: area.label,
+                  })
+                "
+                density="compact"
+                hide-details
+                @update:model-value="checkArea(area, Boolean($event))"
+              />
+              <span
+                class="text-body-2 text-medium-emphasis"
+                data-testid="area-permission-count"
+              >
+                {{ heldCount(area) }}/{{ area.permissions.length }}
+              </span>
+              <VBtn
+                :icon="isExpanded(area) ? mdiChevronUp : mdiChevronDown"
+                :aria-label="
+                  $t('pages.permissionGroups.dialog.toggleArea', {
+                    area: area.label,
+                  })
+                "
+                :aria-expanded="isExpanded(area)"
+                :disabled="isFiltering"
+                density="compact"
+                variant="plain"
+                data-testid="area-permissions-toggle"
+                @click="toggleArea(area)"
+              />
+            </div>
+            <div v-show="isExpanded(area)" class="permission-list">
+              <template v-for="permission in shownPermissions(area)">
                 <!-- held through the attendee group, so it can't be taken from this one -->
                 <VCheckbox
                   v-if="isInherited(permission.name)"
@@ -106,6 +146,7 @@ import type {
 } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import type { CreatePermissionGroupBodySchema } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
 import { FULL_ADMIN_PERMISSIONS } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import { mdiChevronDown, mdiChevronUp, mdiMagnify } from '@mdi/js'
 
 const { ruleRequire } = useFormRules()
 
@@ -136,6 +177,29 @@ const areas = computed(() => {
   return $permissionGroups.groupByArea(props.grantablePermissions)
 })
 
+// The areas start folded; a filter unfolds the areas it finds something in, showing only what it found
+const filter = ref<string | null>('')
+const expandedAreas = ref<string[]>([])
+const filterText = computed(() => (filter.value ?? '').trim().toLowerCase())
+const isFiltering = computed(() => filterText.value !== '')
+const matches = (text: string) => text.toLowerCase().includes(filterText.value)
+const isShown = (
+  area: PermissionArea,
+  permission: PermissionArea['permissions'][number],
+) => !isFiltering.value || matches(area.label) || matches(permission.label)
+const shownPermissions = (area: PermissionArea) =>
+  area.permissions.filter((permission) => isShown(area, permission))
+const shownAreas = computed(() =>
+  areas.value.filter((area) => shownPermissions(area).length > 0),
+)
+const isExpanded = (area: PermissionArea) =>
+  isFiltering.value || expandedAreas.value.includes(area.area)
+const toggleArea = (area: PermissionArea) => {
+  expandedAreas.value = expandedAreas.value.includes(area.area)
+    ? expandedAreas.value.filter((name) => name !== area.area)
+    : [...expandedAreas.value, area.area]
+}
+
 const model = ref<CreatePermissionGroupBodySchema>({
   name: '',
   routeNames: [],
@@ -163,6 +227,9 @@ const namesOf = (area: PermissionArea) => {
 // the inherited permissions count as checked, but stay out of the form
 const isHeld = (name: string) => {
   return isInherited(name) || model.value.routeNames.includes(name)
+}
+const heldCount = (area: PermissionArea) => {
+  return namesOf(area).filter(isHeld).length
 }
 const isAreaChecked = (area: PermissionArea) => {
   return namesOf(area).every(isHeld)
@@ -209,7 +276,15 @@ const fillForm = (group: typeof props.data) => {
     ),
   }
 }
-useFillOnOpen(props, fillForm)
+useFillOnOpen(props, (group: typeof props.data) => {
+  filter.value = ''
+  // An area with a permission that amounts to full admin rights stays open, so its warning is read before the area's
+  // checkbox grants it
+  expandedAreas.value = areas.value
+    .filter((area) => namesOf(area).some(isFullAdmin))
+    .map((area) => area.area)
+  fillForm(group)
+})
 watch(
   [() => props.grantablePermissions, () => props.attendeeRouteNames],
   () => {
@@ -258,6 +333,16 @@ const onEdit = async () => {
 
 .permission-area + .permission-area {
   margin-top: 8px;
+}
+
+.permission-area-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .permission-area-checkbox {
+    flex: 1 1 auto;
+  }
 }
 
 .permission-area-checkbox :deep(.v-label) {

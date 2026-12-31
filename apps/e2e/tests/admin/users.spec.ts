@@ -72,12 +72,10 @@ test('admin creates a user and deletes it again', async ({ page }) => {
     .getByLabel(de.pages.users.dialog.password, { exact: true })
     .fill(password)
   await selectOption(dialog, de.pages.users.dialog.permissionGroupId, 'user')
-  // a new user starts as a sign-up, whose row rejects it instead of deleting it
-  await selectOption(
-    dialog,
-    de.pages.users.dialog.status,
-    de.pages.users.status.active,
-  )
+  // a user the admin creates starts active, not as a sign-up waiting for approval, whose row would reject it
+  await expect(
+    dialog.getByRole('combobox', { name: de.pages.users.dialog.status }),
+  ).toContainText(de.pages.users.status.active)
   // the admin chose the password, so the user replaces it at the first login
   await expect(
     dialog.getByLabel(de.pages.users.dialog.mustChangePassword),
@@ -265,10 +263,13 @@ test('the super user can be edited but not deleted', async ({ page }) => {
   await page.goto('/admin/users')
   await waitForHydration(page)
 
-  // Matched by the group column, which names the super user only "superadmin": other tests move their users into the
+  // Matched by the group column, which names the super user only "Superuser": other tests move their users into the
   // permission group "admin", so a cell "admin" doesn't tell the rows apart
   const row = page.getByRole('row').filter({
-    has: page.getByRole('cell', { name: 'superadmin', exact: true }),
+    has: page.getByRole('cell', {
+      name: de.pages.users.superUser,
+      exact: true,
+    }),
   })
   await expect(row).toContainText(env.adminUsername)
   await expect(row.getByTestId('button-delete')).toBeHidden()

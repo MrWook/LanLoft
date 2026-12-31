@@ -8,7 +8,10 @@
         @add="openAdd"
       />
     </VCol>
-    <VCol cols="12" class="entry-row">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else cols="12" class="entry-row">
       <DataTableCards
         :headers="headers"
         :items="data.permissionGroups"
@@ -28,7 +31,7 @@
           </div>
         </template>
         <template #[`item.permissions`]="{ item }">
-          {{ countGrantable(item) }}
+          {{ countGrantable(item) }} / {{ data.grantablePermissions.length }}
         </template>
         <template #[`item.actions`]="{ item }">
           <ButtonEdit
@@ -44,6 +47,25 @@
             :label="item.name"
             @click.stop="onDelete(item)"
           />
+          <!-- says why a group has no delete button instead of leaving its row a gap -->
+          <VTooltip
+            v-else-if="$permissionGroups.isAllowedToDelete.value"
+            :text="keepReason(item)"
+            location="top"
+          >
+            <template #activator="{ props: tooltip }">
+              <VIcon
+                v-bind="tooltip"
+                :icon="mdiLockOutline"
+                :aria-label="keepReason(item)"
+                role="img"
+                tabindex="0"
+                size="small"
+                class="ml-1 text-medium-emphasis"
+                data-testid="permission-group-keep-reason"
+              />
+            </template>
+          </VTooltip>
         </template>
       </DataTableCards>
     </VCol>
@@ -79,6 +101,10 @@ import usePermissionGroups from '~/composables/pages/admin/usePermissionGroups'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
+import { mdiLockOutline } from '@mdi/js'
+import { isUnremovablePermissionGroup } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import type { ListPermissionGroupsEntry } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -97,6 +123,7 @@ const data = useLastLoaded(loaded, {
   permissionGroups: [],
   grantablePermissions: [],
 })
+const isLoadFailed = useLoadFailed(loaded)
 
 const $i18n = useI18n()
 useHead({
@@ -122,11 +149,24 @@ const headers: DataTableHeader[] = [
   },
 ]
 
-// the ones seeded for routes that don't exist yet can't be granted in the dialog either
+// The page shows the count next to the total, which tells a group holding a few permissions from one holding nearly
+// all. The ones seeded for routes that don't exist yet can't be granted in the dialog either, so neither counts them.
 const countGrantable = (group: ListPermissionGroupsEntry) => {
   return data.value.grantablePermissions.filter((permission) =>
     group.routeNames.includes(permission.name),
   ).length
+}
+
+// the backend keeps admin and user, and a group with users needs them moved first
+const keepReason = (group: ListPermissionGroupsEntry) => {
+  if (isUnremovablePermissionGroup(group.name)) {
+    return $i18n.t('pages.permissionGroups.keep.predefined')
+  }
+  return $i18n.t(
+    'pages.permissionGroups.keep.hasUsers',
+    { count: group.userCount },
+    group.userCount,
+  )
 }
 
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =

@@ -21,10 +21,24 @@
         </div>
       </template>
     </SeatingViewport>
+    <!-- a touch screen has no Shift key, so a switch makes every press add to the selection -->
+    <VBtn
+      class="seating-editor-canvas__multi-select"
+      :prepend-icon="mdiSelectMultiple"
+      size="small"
+      :variant="isMultiSelect ? 'flat' : 'tonal'"
+      :color="isMultiSelect ? 'primary' : undefined"
+      :aria-pressed="isMultiSelect"
+      data-testid="seating-editor-multi-select"
+      @click="isMultiSelect = !isMultiSelect"
+    >
+      {{ $t('pages.seatingEditor.multiSelect') }}
+    </VBtn>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { mdiSelectMultiple } from '@mdi/js'
 import { SEATING_GRID_CM } from '@repo/shared/src/api/general/seating/seatingTypes'
 import SeatingPlanDrawing from '~/components/pages/general/seating/SeatingPlanDrawing.vue'
 import SeatingViewport from '~/components/pages/general/seating/SeatingViewport.vue'
@@ -52,6 +66,8 @@ const DRAG_THRESHOLD_PX = 3
 
 const root = ref<HTMLElement | null>(null)
 const scale = ref(1)
+// while on, a press adds an element to the selection or takes it out, as Shift does
+const isMultiSelect = ref(false)
 
 // the top-left corner of the elements' block
 const cornerOf = (plan: DraftPlan, keys: string[]) => {
@@ -88,7 +104,7 @@ const onElementPointerdown = (key: string, event: PointerEvent) => {
   // no pan of the view
   event.stopPropagation()
   root.value?.focus({ preventScroll: true })
-  if (event.shiftKey) {
+  if (event.shiftKey || isMultiSelect.value) {
     $emit('select', key, true)
     return
   }
@@ -146,7 +162,7 @@ const onSeatClick = (seatKey: string) => {
     entry.seats.some((seat) => seat.key === seatKey),
   )
   if (element) {
-    $emit('select', element.key, false)
+    $emit('select', element.key, isMultiSelect.value)
   }
 }
 
@@ -194,6 +210,7 @@ const onKeydown = (event: KeyboardEvent) => {
 
 <style lang="scss" scoped>
 .seating-editor-canvas {
+  position: relative;
   height: 100%;
   outline: none;
 
@@ -204,6 +221,12 @@ const onKeydown = (event: KeyboardEvent) => {
 
 .seating-editor-canvas__plan {
   height: 100%;
+}
+
+.seating-editor-canvas__multi-select {
+  position: absolute;
+  top: 8px;
+  left: 8px;
 }
 
 .seating-editor-canvas :deep(.element) {

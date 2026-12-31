@@ -174,10 +174,10 @@ describe('permission groups page', () => {
       Array.from(getRow(name).cells)
         .slice(1)
         .map((cell) => cell.textContent)
-    expect(countsOf('admin')).toEqual(['1', '0', ''])
+    expect(countsOf('admin')).toEqual(['1', '0 / 2', ''])
     // the permission of the route that does not exist yet is not counted
-    expect(countsOf('user')).toEqual(['0', '1', ''])
-    expect(countsOf('Helpers')).toEqual(['0', '2', ''])
+    expect(countsOf('user')).toEqual(['0', '1 / 2', ''])
+    expect(countsOf('Helpers')).toEqual(['0', '2 / 2', ''])
   })
 
   it('should show no pagination below the few groups', async () => {
@@ -248,6 +248,53 @@ describe('permission groups page', () => {
     expect(
       within(getRow('Helpers')).getByTestId('button-delete'),
     ).toBeInTheDocument()
+  })
+
+  it('should say why a group cannot be deleted where its delete button is missing', async () => {
+    mockPermissionGroups({ isAllowedToDelete: true })
+
+    await renderPage()
+
+    const reasonOf = (name: string) =>
+      within(getRow(name)).queryByTestId('permission-group-keep-reason')
+    expect(reasonOf('admin')).toHaveAttribute(
+      'aria-label',
+      'pages.permissionGroups.keep.predefined',
+    )
+    expect(reasonOf('user')).toHaveAttribute(
+      'aria-label',
+      'pages.permissionGroups.keep.predefined',
+    )
+    expect(reasonOf('orders')).toHaveAttribute(
+      'aria-label',
+      'pages.permissionGroups.keep.hasUsers',
+    )
+    expect(reasonOf('Helpers')).not.toBeInTheDocument()
+  })
+
+  it('should give no reason without the permission to delete', async () => {
+    mockPermissionGroups()
+
+    await renderPage()
+
+    expect(
+      table().queryByTestId('permission-group-keep-reason'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should offer a retry when the groups fail to load', async () => {
+    mockPermissionGroups()
+    apiList.mockReset().mockResolvedValueOnce(null).mockResolvedValue({
+      permissionGroups,
+      grantablePermissions,
+    })
+
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await screen.findByTestId('data-table')).toBeInTheDocument()
+    expect(apiList).toHaveBeenCalledTimes(2)
   })
 
   it.each([

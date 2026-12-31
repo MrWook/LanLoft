@@ -415,4 +415,56 @@ describe('announcements admin page', () => {
       'pages.announcementsAdmin.limited',
     )
   })
+  it('should name the first five recipients and count the rest, with the whole list as the tooltip', async () => {
+    const $announcements = mockAnnouncements()
+    const usernames = Array.from({ length: 8 }, (_, index) => `user${index}`)
+    $announcements.apiAdminList.mockResolvedValue([
+      {
+        ...announcements[0],
+        recipients: usernames.map((username, index) => ({
+          id: index + 10,
+          username,
+        })),
+      },
+    ])
+
+    await renderPage()
+
+    const cell = table().getByTestId('announcement-recipients')
+    expect(cell).toHaveTextContent(
+      'user0, user1, user2, user3, user4 pages.announcementsAdmin.moreRecipients',
+    )
+    expect(useI18n().t).toHaveBeenCalledWith(
+      'pages.announcementsAdmin.moreRecipients',
+      { count: 3 },
+    )
+    expect(cell).toHaveAttribute('title', usernames.join(', '))
+  })
+
+  it('should show no tooltip while every recipient is named', async () => {
+    mockAnnouncements()
+
+    await renderPage()
+
+    expect(
+      within(getRow('Deine Pizza ist fertig')).getByTestId(
+        'announcement-recipients',
+      ),
+    ).not.toHaveAttribute('title')
+  })
+
+  it('should say the list failed to load instead of showing it empty and retry', async () => {
+    const $announcements = mockAnnouncements()
+    $announcements.apiAdminList.mockResolvedValueOnce(null)
+
+    await renderPage()
+
+    expect(screen.queryByTestId('data-table')).toBeNull()
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await screen.findByTestId('data-table')).toHaveTextContent(
+      'Pizza ist da',
+    )
+    expect(screen.queryByTestId('load-failed')).toBeNull()
+  })
 })

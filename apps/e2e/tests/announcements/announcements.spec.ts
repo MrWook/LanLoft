@@ -69,7 +69,11 @@ test('an announcement pops up for everyone and is listed on the home page', asyn
   await section.getByTestId('dialog-open-add').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(de.pages.announcements.dialog.message).fill(message)
-  await dialog.getByRole('button', { name: de.form.submit }).click()
+  await dialog
+    .getByRole('button', {
+      name: de.pages.announcements.dialog.sendToEveryoneNow,
+    })
+    .click()
 
   const strip = attendee.getByTestId('announcement-strip')
   await expect(strip).toContainText(message)
@@ -216,7 +220,9 @@ test('an announcement for specific users pops up only for them', async ({
     }),
     recipientName,
   )
-  await dialog.getByRole('button', { name: de.form.submit }).click()
+  await dialog
+    .getByRole('button', { name: de.pages.announcements.dialog.sendNow })
+    .click()
 
   await expect(
     recipient.attendee.getByTestId('announcement-strip'),

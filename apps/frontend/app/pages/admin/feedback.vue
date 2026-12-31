@@ -13,11 +13,16 @@
         data-testid="feedback-show-handled"
       />
     </VCol>
-    <VCol cols="12" class="entry-row">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else cols="12" class="entry-row">
       <!-- no loading bar: the list is polled, it would flash on every reload -->
+      <!-- the message is what a phone card is about, so it is the card's title instead of its last field -->
       <DataTableCards
         v-model:sort-by="sortBy"
         :headers="headers"
+        title-key="feedback"
         :items="shown"
         item-value="id"
         :items-per-page="itemsPerPage"
@@ -29,7 +34,7 @@
             v-if="isAllowedToHandle"
             :model-value="item.handledAt !== null"
             :readonly="pendingIds.has(item.id)"
-            :aria-label="$t('pages.feedback.markHandled')"
+            :aria-label="handleLabel(item)"
             color="success"
             data-testid="feedback-handled"
             @update:model-value="setHandled(item.id, $event === true)"
@@ -42,12 +47,9 @@
           />
         </template>
         <template #[`item.createdAt`]="{ item }">
-          <!-- in the time zone of the browser, which the server does not know -->
-          <ClientOnly>
-            <span class="text-no-wrap">
-              {{ $d(new Date(item.createdAt), 'dateDayTime') }}
-            </span>
-          </ClientOnly>
+          <span class="text-no-wrap">
+            {{ $d(new Date(item.createdAt), 'dateDayTime') }}
+          </span>
         </template>
         <template #[`item.feedback`]="{ item }">
           <!-- sent from a textarea, so it keeps its line breaks -->
@@ -55,6 +57,24 @@
         </template>
       </DataTableCards>
     </VCol>
+    <!-- a handled entry leaves the list at once while the handled ones are hidden, so a slip is undone here -->
+    <VSnackbar
+      v-model="isUndoOpen"
+      :timeout="UNDO_TIMEOUT"
+      location="bottom"
+      data-testid="feedback-handled-undo-bar"
+    >
+      {{ $t('pages.feedback.markedHandled') }}
+      <template #actions>
+        <VBtn
+          variant="text"
+          data-testid="feedback-handled-undo"
+          @click="onUndo"
+        >
+          {{ $t('pages.feedback.undo') }}
+        </VBtn>
+      </template>
+    </VSnackbar>
   </VRow>
 </template>
 
@@ -70,6 +90,8 @@ import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 import usePermissions from '~/composables/usePermissions'
 import type { HandleFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/handleFeedback.schema'
 import { mdiCheck } from '@mdi/js'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 
 const $i18n = useI18n()
 useHead({
@@ -85,6 +107,7 @@ const { data: loaded, refresh } = await useAsyncData(
 )
 // a failed reload keeps the list shown
 const data = useLastLoaded(loaded, [])
+const isLoadFailed = useLoadFailed(loaded)
 useLiveUpdates(LiveUpdateTopic.FEEDBACK, refresh)
 
 // The handled ones are hidden by default, so the list shows what still needs someone
@@ -99,16 +122,49 @@ const { checkPermissionByRouteName } = usePermissions()
 const isAllowedToHandle = computed(() =>
   checkPermissionByRouteName('feedbackHandle'),
 )
+// Every box names its entry, so a screen reader tells the rows apart; the start of the message is enough for that
+const LABEL_MESSAGE_LENGTH = 40
+const handleLabel = (entry: ListFeedbackPayloadSchema[number]) => {
+  const message =
+    entry.feedback.length > LABEL_MESSAGE_LENGTH
+      ? `${entry.feedback.slice(0, LABEL_MESSAGE_LENGTH)}…`
+      : entry.feedback
+  return $i18n.t('pages.feedback.markHandledOf', {
+    username: entry.username,
+    message,
+  })
+}
+
+const UNDO_TIMEOUT = 10000
+const isUndoOpen = ref(false)
+const lastHandledId = ref<number | null>(null)
+
 const pendingIds = ref(new Set<number>())
 const setHandled = async (id: number, isHandled: boolean) => {
   pendingIds.value.add(id)
-  await useApiCall<HandleFeedbackPayloadSchema>(
+  // The message path has no success text: the box or the undo bar shows the result, a toast would cover the bar
+  const result = await useApiCall<HandleFeedbackPayloadSchema>(
     `/admin/feedback/${id}/handled`,
     { method: 'put', body: { isHandled } },
+    'pages.feedback.save',
   )
   pendingIds.value.delete(id)
+  if (result !== null && isHandled && !isHandledShown.value) {
+    lastHandledId.value = id
+    isUndoOpen.value = true
+  }
   // A failure reloads too, so the box shows the stored state again
   await refresh()
+}
+
+const onUndo = async () => {
+  const id = lastHandledId.value
+  isUndoOpen.value = false
+  if (id === null) {
+    return
+  }
+  lastHandledId.value = null
+  await setHandled(id, false)
 }
 
 // the columns next to the message get a fixed width, so the message takes the rest of the row
@@ -147,5 +203,7 @@ const sortBy = ref<{ key: string; order: 'asc' | 'desc' }[]>([
 <style lang="scss" scoped>
 .feedback-message {
   white-space: pre-line;
+  // a long link breaks anywhere instead of widening the table
+  overflow-wrap: anywhere;
 }
 </style>

@@ -11,7 +11,9 @@ everyone at the party, so attendees can find each other.
 2. Search the attendee by username or nickname.
 3. Switch on **Checked in**, and **Paid** once they paid.
 
-**Only those not checked in** hides everyone who has arrived already, so the list gets shorter during the day.
+**Only those not checked in** hides everyone who has arrived already, so the list gets shorter during the day. Whoever
+you check in stays in the list, greyed out with **Undo check-in**, until you change the search, so the next card never
+slides under your finger. The search text is selected after each check-in: type the next name right away.
 
 If new accounts need your approval (see [Accounts](./accounts#let-attendees-sign-up)), they wait under **Waiting for
 approval** at the top. Approve them right there.

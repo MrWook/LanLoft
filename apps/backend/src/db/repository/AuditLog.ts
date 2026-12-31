@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, desc, eq, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, lt, lte, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type {
   AuditLogFilter,
@@ -62,6 +62,8 @@ class AuditLogRepository {
       conditions.push(eq(auditLogTable.targetId, filter.targetId))
     if (filter.scope !== undefined)
       conditions.push(eq(auditLogTable.scope, filter.scope))
+    if (filter.until !== undefined)
+      conditions.push(lte(auditLogTable.createdAt, new Date(filter.until)))
     if (filter.beforeId !== undefined)
       conditions.push(lt(auditLogTable.id, filter.beforeId))
 

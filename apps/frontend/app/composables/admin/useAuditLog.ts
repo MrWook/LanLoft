@@ -17,17 +17,19 @@ export default function useAuditLog() {
   const routeNames = ref<string[]>([])
   const hasMore = ref(false)
   const isLoading = ref(false)
+  const isLoadFailed = ref(false)
   // The attendees' own actions are the bulk of the log, so the page starts with the staff's.
   const filter = ref<Filter>({ scope: 'staff' })
 
   // An empty field is no filter, and the scope all is a missing one, as the route reads a missing scope as both.
   const buildQuery = (beforeId?: number): AuditLogFilter => {
-    const { scope, username, routeName, targetId } = filter.value
+    const { scope, username, routeName, targetId, until } = filter.value
     return {
       ...(scope !== 'all' && { scope }),
       ...(username && { username }),
       ...(routeName && { routeName }),
       ...(targetId && { targetId }),
+      ...(until && { until }),
       ...(beforeId && { beforeId }),
     }
   }
@@ -50,14 +52,27 @@ export default function useAuditLog() {
     }
   }
 
-  // A failed call is null and keeps what is shown, so the list neither empties nor claims there is nothing.
+  // The query the shown rows answer. A failed reload of it keeps them, as they are still what was asked for, but the
+  // rows of another filter would pass for its result, so a failed reload of a new filter empties the list and says so.
+  let shownQuery: string | undefined
   const reload = async () => {
     generation += 1
     const own = generation
+    const query = JSON.stringify(buildQuery())
     const response = await fetchPage()
-    if (!response || own !== generation) {
+    if (own !== generation) {
       return
     }
+    if (!response) {
+      if (query !== shownQuery) {
+        entries.value = []
+        hasMore.value = false
+        isLoadFailed.value = true
+      }
+      return
+    }
+    shownQuery = query
+    isLoadFailed.value = false
     entries.value = response.entries
     // Only the first page brings the options, a page after it leaves them as they are.
     usernames.value = response.usernames ?? usernames.value
@@ -88,6 +103,7 @@ export default function useAuditLog() {
     filter,
     hasMore,
     isLoading,
+    isLoadFailed,
     reload,
     loadMore,
   }

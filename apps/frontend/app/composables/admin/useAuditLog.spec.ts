@@ -166,6 +166,49 @@ describe('useAuditLog', () => {
     expect(log.entries.value.map(({ id }) => id)).toEqual([1])
     expect(log.hasMore.value).toBe(true)
     expect(log.isLoading.value).toBe(false)
+    expect(log.isLoadFailed.value).toBe(false)
+  })
+
+  it('a failed first load is a failed load', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    const log = useAuditLog()
+
+    await log.reload()
+
+    expect(log.isLoadFailed.value).toBe(true)
+    expect(log.entries.value).toEqual([])
+  })
+
+  it('a failed reload under a new filter drops the rows of the old one and a later answer clears the failure', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload([entry(1)], true))
+    const log = useAuditLog()
+    await log.reload()
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+
+    log.filter.value.username = 'Alyx'
+    await vi.waitFor(() => {
+      expect(log.isLoadFailed.value).toBe(true)
+    })
+    expect(log.entries.value).toEqual([])
+    expect(log.hasMore.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload([entry(4)]))
+    await log.reload()
+
+    expect(log.isLoadFailed.value).toBe(false)
+    expect(log.entries.value.map(({ id }) => id)).toEqual([4])
+  })
+
+  it('sends until as it is', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload([]))
+    const log = useAuditLog()
+
+    log.filter.value.until = '2026-10-14T20:00:00.000Z'
+    await nextTick()
+
+    expect(useApiCall).toHaveBeenCalledExactlyOnceWith('/admin/audit-log', {
+      query: { scope: 'staff', until: '2026-10-14T20:00:00.000Z' },
+    })
   })
 
   it('reloads when a filter changes', async () => {

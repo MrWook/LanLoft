@@ -7,7 +7,10 @@
         @add="onAdd"
       />
     </VCol>
-    <VCol cols="12" class="entry-row">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else cols="12" class="entry-row">
       <!-- no loading bar: the list reloads on every live update, it would flash each time -->
       <DataTableCards
         :headers="headers"
@@ -24,9 +27,28 @@
             class="sponsor-logo"
             data-testid="sponsor-logo"
           />
+          <!-- the start page and the big screen show the name in its place, the row says so instead of an empty cell -->
+          <div
+            v-else
+            class="sponsor-logo-missing text-caption text-medium-emphasis"
+            data-testid="sponsor-logo-missing"
+          >
+            <VIcon :icon="mdiImageOffOutline" size="small" />
+            {{ $t('pages.sponsorsAdmin.noLogo') }}
+          </div>
         </template>
         <template #[`item.link`]="{ item }">
-          <span class="sponsor-link">{{ item.link }}</span>
+          <!-- the schema lets only http and https links through, so the link can be opened as it is -->
+          <a
+            v-if="item.link"
+            :href="item.link"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="sponsor-link"
+            data-testid="sponsor-link"
+          >
+            {{ item.link }}
+          </a>
         </template>
         <template #[`item.actions`]="{ item }">
           <div class="d-flex justify-end ga-1">
@@ -76,7 +98,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiArrowDown, mdiArrowUp } from '@mdi/js'
+import { mdiArrowDown, mdiArrowUp, mdiImageOffOutline } from '@mdi/js'
 import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
 import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
@@ -89,6 +111,8 @@ import useSponsorsAdmin from '~/composables/pages/admin/useSponsorsAdmin'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import sponsorLogoUrl from '~/utils/sponsorLogoUrl'
 
 const $i18n = useI18n()
@@ -105,6 +129,7 @@ const { data: loaded, refresh } = await useAsyncData(
 )
 // a failed reload keeps the list shown
 const data = useLastLoaded(loaded, [])
+const isLoadFailed = useLoadFailed(loaded)
 useLiveUpdates(LiveUpdateTopic.SPONSORS, refresh)
 
 // the list is in the order of the start page and the big screen, so no column sorts it
@@ -184,6 +209,12 @@ const onConfirmRemove = async (sponsor: SponsorEntry) => {
   max-width: 96px;
   max-height: 48px;
   object-fit: contain;
+}
+
+.sponsor-logo-missing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .sponsor-link {
