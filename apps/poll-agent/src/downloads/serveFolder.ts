@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { lstat } from 'node:fs/promises'
 import {
   createServer,
   type IncomingMessage,
@@ -7,9 +7,9 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { PART_SUFFIX } from './scanFolder'
+import { isLooseName, isPlainName, META_NAME } from './fileNames'
 
 const FILES_PREFIX = '/files/'
 
@@ -27,16 +27,6 @@ const sendEmpty = (
   response.end()
 }
 
-// The decoded name must be one plain file name, so no separator, dot segment or part file gets through.
-const isPlainName = (name: string): boolean =>
-  name !== '' &&
-  name !== '.' &&
-  name !== '..' &&
-  basename(name) === name &&
-  !name.includes('\\') &&
-  !name.includes('\0') &&
-  !name.endsWith(PART_SUFFIX)
-
 // Reads the part of a request URL after /files/ into a name and the id of its download, which is null for a loose file
 // at the top of the folder. Anything else gives undefined.
 const parseTarget = (
@@ -50,17 +40,16 @@ const parseTarget = (
   try {
     if (segments.length === 1) {
       const name = decodeURIComponent(segments[0])
-      // a dotfile in the folder is nothing the organizers put there to share
-      return isPlainName(name) && !name.startsWith('.')
-        ? { downloadId: null, name }
-        : undefined
+      return isLooseName(name) ? { downloadId: null, name } : undefined
     }
     const [idText, encodedName] = segments
     if (segments.length !== 2 || !/^\d+$/.test(idText)) {
       return undefined
     }
     const name = decodeURIComponent(encodedName)
-    return isPlainName(name) ? { downloadId: Number(idText), name } : undefined
+    return isPlainName(name) && name !== META_NAME
+      ? { downloadId: Number(idText), name }
+      : undefined
   } catch {
     return undefined
   }
@@ -116,13 +105,14 @@ async function handle(
     target.downloadId === null
       ? join(folder, target.name)
       : join(folder, String(target.downloadId), target.name)
-  const stats = await stat(path).catch(() => undefined)
+  // The file is looked at with lstat, so a symlink in the folder is no way to read a file outside it.
+  const stats = await lstat(path).catch(() => undefined)
   if (!stats?.isFile()) {
     sendEmpty(response, 404)
     return
   }
   const { size } = stats
-  // a loose file has no checksum known, so it goes out without an ETag
+  // A loose file has no checksum known, so it goes out without an ETag.
   const checksum =
     target.downloadId === null ? null : readChecksum(target.downloadId)
   const etag = checksum === null ? null : `"${checksum}"`
@@ -177,15 +167,21 @@ const encodeRfc5987 = (name: string): string =>
   )
 
 // Serves <folder>/<downloadId>/<name> as /files/<downloadId>/<name> and a loose file of the folder's top level as
-// /files/<name> to anyone in the LAN. A file whose checksum is unknown goes out without an ETag.
+// /files/<name> to anyone in the LAN. A file whose checksum is unknown goes out without an ETag. Resolves once the
+// server listens and rejects when it cannot, e.g. because the port is taken. The port is a socket path in the specs.
 export function serveFolder(
   folder: string,
-  port: number,
+  port: number | string,
   readChecksum: (downloadId: number) => string | null,
-): Server {
+): Promise<Server> {
   const server = createServer(createFileListener(folder, readChecksum))
-  server.listen(port)
-  return server
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, () => {
+      server.off('error', reject)
+      resolve(server)
+    })
+  })
 }
 
 // Split from serveFolder so a spec can listen on a socket file, since a sandbox may refuse connections to a port.
@@ -195,7 +191,7 @@ export function createFileListener(
 ): RequestListener {
   return (request, response) => {
     handle(folder, readChecksum, request, response).catch(() => {
-      // a client that hangs up mid-file ends the stream with an error, and nothing is left to answer
+      // A client that hangs up mid-file ends the stream with an error, and nothing is left to answer.
       if (!response.headersSent) {
         sendEmpty(response, 500)
       } else {

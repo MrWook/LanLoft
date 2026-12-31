@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createFileListener } from './serveFolder'
+import { createFileListener, serveFolder } from './serveFolder'
 
 const content = '0123456789'
 const checksum = createHash('sha256').update(content).digest('hex')
@@ -222,5 +222,42 @@ describe('serveFolder', () => {
     expect(answer.status).toBe(200)
     expect(answer.headers['content-length']).toBe('10')
     expect(answer.text).toBe('')
+  })
+
+  it('refuses a symlink, even one to a file inside the folder', async () => {
+    await symlink(join(folder, 'secret.txt'), join(folder, '1', 'link.zip'))
+    await symlink(join(folder, 'secret.txt'), join(folder, 'link.iso'))
+
+    expect((await send('/files/1/link.zip')).status).toBe(404)
+    expect((await send('/files/link.iso')).status).toBe(404)
+  })
+
+  it('does not serve the sidecar of a download', async () => {
+    await writeFile(join(folder, '1', '.meta.json'), '{}')
+
+    expect((await send('/files/1/.meta.json')).status).toBe(404)
+  })
+
+  it('rejects when it cannot listen', async () => {
+    // the socket path of the running server is taken
+    const taken = createServer()
+    await new Promise<void>((resolve) =>
+      taken.listen(join(folder, 't.sock'), resolve),
+    )
+    const result = serveFolder(folder, join(folder, 't.sock'), () => null)
+
+    await expect(result).rejects.toThrow()
+    taken.close()
+  })
+
+  it('resolves with a server that listens', async () => {
+    const listening = await serveFolder(
+      folder,
+      join(folder, 'u.sock'),
+      () => null,
+    )
+
+    expect(listening.listening).toBe(true)
+    listening.close()
   })
 })

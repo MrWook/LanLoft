@@ -10,7 +10,9 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AgentWanted } from '@repo/shared/src/api/general/downloads/agent/agentWanted.schema'
 import type { AgentConfig } from '../config'
+import { buildMeta, writeMeta } from './downloadMeta'
 import { nodeFs } from './folderFs'
 import { runDownloadRound } from './runDownloadRound'
 
@@ -44,6 +46,14 @@ const wantedItem = (downloadId: number, name = 'game.zip') => ({
   source: `https://lan.example/api/files/${name}`,
 })
 
+// A finished download as an earlier round left it: the file and the sidecar that vouches for it.
+const writeReady = async (item: AgentWanted, text = content) => {
+  const directory = join(folder, String(item.downloadId))
+  await mkdir(directory, { recursive: true })
+  await writeFile(join(directory, item.name), text)
+  await writeMeta(nodeFs, directory, buildMeta(item, sha256(text)))
+}
+
 const deps = (fetchMock: typeof fetch, log = vi.fn()) => ({
   fetch: fetchMock,
   fs: nodeFs,
@@ -61,8 +71,7 @@ const reportOf = (fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) => {
 
 describe('runDownloadRound', () => {
   it('records the checksum of a ready download', async () => {
-    await mkdir(join(folder, '1'))
-    await writeFile(join(folder, '1', 'game.zip'), content)
+    await writeReady(wantedItem(1))
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -113,8 +122,7 @@ describe('runDownloadRound', () => {
   })
 
   it('posts ready, fetching and the loose files', async () => {
-    await mkdir(join(folder, '1'))
-    await writeFile(join(folder, '1', 'game.zip'), content)
+    await writeReady(wantedItem(1))
     await writeFile(join(folder, 'map.bsp'), 'xyz')
     // both not ready ones fail, a failure does not end the round
     const fetchMock = vi
@@ -198,7 +206,10 @@ describe('runDownloadRound', () => {
 
     await runDownloadRound(config, deps(fetchMock))
 
-    expect(await readdir(join(folder, '1'))).toEqual(['new.zip'])
+    expect((await readdir(join(folder, '1'))).sort()).toEqual([
+      '.meta.json',
+      'new.zip',
+    ])
     expect(reportOf(fetchMock)).toMatchObject({
       downloads: [{ downloadId: 1, status: 'ready', bytes: content.length }],
     })
@@ -222,5 +233,73 @@ describe('runDownloadRound', () => {
         { downloadId: 2, status: 'ready' },
       ],
     })
+  })
+
+  it('keeps the checksum of a ready download without a wanted one across a restart', async () => {
+    const item = { ...wantedItem(1), size: null, checksum: null }
+    await writeReady(item)
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [item]))
+      .mockResolvedValueOnce(answer(204))
+    const checksums = new Map<number, string>()
+
+    await runDownloadRound(config, { ...deps(fetchMock), checksums })
+
+    expect(checksums).toEqual(new Map([[1, sha256(content)]]))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('fetches a file again when the link points to another address', async () => {
+    await writeReady({
+      ...wantedItem(1),
+      source: 'https://old.example/game.zip',
+    })
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [wantedItem(1)]))
+      .mockResolvedValueOnce(new Response(content))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      wantedItem(1).source,
+      expect.anything(),
+    )
+  })
+
+  it('fetches an upload again that was replaced under the same name and size', async () => {
+    const replaced = 'HELLO LAN PARTY'
+    await writeReady(wantedItem(1), content)
+    const item = { ...wantedItem(1), checksum: sha256(replaced) }
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [item]))
+      .mockResolvedValueOnce(new Response(replaced))
+      .mockResolvedValueOnce(answer(204))
+    const checksums = new Map<number, string>()
+
+    await runDownloadRound(config, { ...deps(fetchMock), checksums })
+
+    expect(await readFile(join(folder, '1', 'game.zip'), 'utf8')).toBe(replaced)
+    expect(checksums.get(1)).toBe(sha256(replaced))
+  })
+
+  it('fetches a file again that has no sidecar', async () => {
+    await mkdir(join(folder, '1'))
+    await writeFile(join(folder, '1', 'game.zip'), content)
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [wantedItem(1)]))
+      .mockResolvedValueOnce(new Response(content))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      wantedItem(1).source,
+      expect.anything(),
+    )
   })
 })

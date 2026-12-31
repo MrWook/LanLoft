@@ -69,7 +69,7 @@ export function readConfig(
     allowNegative: true,
   })
   const url = values.url ?? env.LANLOFT_URL
-  // a token copied into an env file or a shell often brings a space or a line break along, which the header loses
+  // A token copied into an env file or a shell often brings a space or a line break along, which the header loses.
   const token = (values.token ?? env.LANLOFT_AGENT_TOKEN)?.trim()
   if (!url) {
     throw new Error('The option --url (or LANLOFT_URL) is missing')
@@ -80,7 +80,7 @@ export function readConfig(
   if (!/^https?:\/\//.test(url)) {
     throw new Error(`The url must start with http:// or https://, got ${url}`)
   }
-  // the existing command line only polls, so the poll is on unless it is switched off
+  // The existing command line only polls, so the poll is on unless it is switched off.
   const poll = values.poll ?? readFlag('LANLOFT_POLL', env.LANLOFT_POLL, true)
   const isDownloads =
     values.downloads ??
@@ -88,7 +88,7 @@ export function readConfig(
   if (!poll && !isDownloads) {
     throw new Error('At least one of --poll and --downloads must be on')
   }
-  // the routes are appended with a leading slash
+  // The routes are appended with a leading slash.
   const base = { url: url.replace(/\/$/, ''), token, poll }
   if (!isDownloads) {
     return { ...base, downloads: null }

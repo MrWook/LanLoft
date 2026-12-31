@@ -10,6 +10,8 @@ export interface FolderFs {
   stat: typeof fsPromises.stat
   statfs: (path: string) => Promise<{ bavail: number; bsize: number }>
   open: typeof fsPromises.open
+  readFile: typeof fsPromises.readFile
+  writeFile: typeof fsPromises.writeFile
   readStream: (path: string) => AsyncIterable<Uint8Array>
 }
 
@@ -21,6 +23,8 @@ export const nodeFs: FolderFs = {
   stat: fsPromises.stat,
   statfs: (path) => fsPromises.statfs(path),
   open: fsPromises.open,
+  readFile: fsPromises.readFile,
+  writeFile: fsPromises.writeFile,
   readStream: (path) => createReadStream(path),
 }
 

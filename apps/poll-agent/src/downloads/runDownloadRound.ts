@@ -13,8 +13,10 @@ import {
   REQUEST_TIMEOUT_MS,
 } from '../requestHelpers'
 import { fetchDownload } from './fetchDownload'
+import { isMetaOf, readMeta, type DownloadMeta } from './downloadMeta'
+import { PART_SUFFIX } from './fileNames'
 import { readFreeBytes, type FolderFs } from './folderFs'
-import { PART_SUFFIX, scanFolder, type FolderScan } from './scanFolder'
+import { scanFolder, type FolderScan } from './scanFolder'
 
 export interface DownloadRoundDeps {
   fetch: typeof fetch
@@ -32,21 +34,37 @@ const AGENT_PATH = '/api/general/downloads/agent'
 // A fetch of a big file outlasts the time after which the LanLoft shows the agent as offline, so it reports on the way.
 const PROGRESS_REPORT_INTERVAL_MS = 10_000
 
+// The sidecar of each wanted download that has one, by its id.
+type Metas = ReadonlyMap<number, DownloadMeta>
+
+// A file is only ready when its sidecar says it came from what is wanted now, since a link edited to another address
+// or an upload replaced under the same name leaves a file of the same name and often the same size.
 const findReadySize = (
   wanted: AgentWanted,
   scan: FolderScan,
+  metas: Metas,
 ): number | undefined => {
   const file = scan.files
     .get(wanted.downloadId)
     ?.find((candidate) => candidate.name === wanted.name)
-  if (file && (wanted.size === null || wanted.size === file.size)) {
+  const meta = metas.get(wanted.downloadId)
+  if (
+    file &&
+    meta &&
+    meta.sha256 !== null &&
+    isMetaOf(meta, wanted) &&
+    (wanted.size === null || wanted.size === file.size)
+  ) {
     return file.size
   }
   return undefined
 }
 
-const isReady = (wanted: AgentWanted, scan: FolderScan): boolean =>
-  findReadySize(wanted, scan) !== undefined
+const isReady = (
+  wanted: AgentWanted,
+  scan: FolderScan,
+  metas: Metas,
+): boolean => findReadySize(wanted, scan, metas) !== undefined
 
 const readPartBytes = async (
   fs: Pick<FolderFs, 'stat'>,
@@ -95,7 +113,7 @@ export async function runDownloadRound(
     const wanted: AgentWantedPayload = payload
     const wantedIds = new Set(wanted.map((item) => item.downloadId))
     let scan = await scanFolder(downloads.folder, deps.fs)
-    // loose files stay, only the folders of downloads that were removed online go
+    // Loose files stay, only the folders of downloads that were removed online go.
     for (const downloadId of scan.files.keys()) {
       if (!wantedIds.has(downloadId)) {
         await deps.fs.rm(join(downloads.folder, String(downloadId)), {
@@ -105,7 +123,7 @@ export async function runDownloadRound(
         deps.log(`Removed download ${downloadId}, it is no longer wanted`)
       }
     }
-    // a replaced download keeps its id, so a file of another name is a stale one
+    // A replaced download keeps its id, so a file of another name is a stale one.
     for (const item of wanted) {
       for (const file of scan.files.get(item.downloadId) ?? []) {
         if (
@@ -122,6 +140,33 @@ export async function runDownloadRound(
         }
       }
     }
+    const metas = new Map<number, DownloadMeta>()
+    for (const item of wanted) {
+      const meta = await readMeta(
+        deps.fs,
+        join(downloads.folder, String(item.downloadId)),
+      )
+      if (meta) {
+        metas.set(item.downloadId, meta)
+      }
+    }
+    // A file that nobody vouches for for what is wanted now is dropped, so it is fetched again.
+    for (const item of wanted) {
+      const meta = metas.get(item.downloadId)
+      const hasFile = (scan.files.get(item.downloadId) ?? []).some(
+        (file) => file.name === item.name,
+      )
+      if (hasFile && (!meta || !isMetaOf(meta, item))) {
+        await deps.fs.rm(join(downloads.folder, String(item.downloadId)), {
+          recursive: true,
+          force: true,
+        })
+        metas.delete(item.downloadId)
+        deps.log(
+          `Removed ${item.name} of download ${item.downloadId}, it is not the file that is wanted now`,
+        )
+      }
+    }
     scan = await scanFolder(downloads.folder, deps.fs)
     const { checksums } = deps
     if (checksums) {
@@ -131,17 +176,19 @@ export async function runDownloadRound(
         }
       }
       for (const item of wanted) {
-        // a file that is not ready or was replaced has no known hash until its fetch is done
-        if (!isReady(item, scan)) {
+        // A file that is not ready or was replaced has no known hash until its fetch is done.
+        const hash =
+          item.checksum?.toLowerCase() ?? metas.get(item.downloadId)?.sha256
+        if (!isReady(item, scan, metas) || !hash) {
           checksums.delete(item.downloadId)
-        } else if (item.checksum !== null) {
-          checksums.set(item.downloadId, item.checksum.toLowerCase())
+        } else {
+          checksums.set(item.downloadId, hash)
         }
       }
     }
 
     const outcomes = new Map<number, ReportedDownload>()
-    const pending = wanted.filter((item) => !isReady(item, scan))
+    const pending = wanted.filter((item) => !isReady(item, scan, metas))
     const freeBytes = await readFreeBytes(deps.fs, downloads.folder)
     const buildReport = async (): Promise<AgentDownloadReportBody> => {
       const reported: ReportedDownload[] = []
@@ -149,11 +196,11 @@ export async function runDownloadRound(
         const outcome = outcomes.get(item.downloadId)
         if (outcome) {
           reported.push(outcome)
-        } else if (isReady(item, scan)) {
+        } else if (isReady(item, scan, metas)) {
           reported.push({
             downloadId: item.downloadId,
             status: 'ready',
-            bytes: findReadySize(item, scan) ?? 0,
+            bytes: findReadySize(item, scan, metas) ?? 0,
           })
         } else {
           reported.push({
@@ -210,9 +257,18 @@ export async function runDownloadRound(
         status: result,
         bytes: await readPartBytes(deps.fs, downloads.folder, item),
       })
-      // a file that fails or does not fit must not hold back the ones behind it
+      // A file that fails or does not fit must not hold back the ones behind it.
     }
     scan = await scanFolder(downloads.folder, deps.fs)
+    for (const item of wanted) {
+      const meta = await readMeta(
+        deps.fs,
+        join(downloads.folder, String(item.downloadId)),
+      )
+      if (meta) {
+        metas.set(item.downloadId, meta)
+      }
+    }
     await postReport(config, deps, await buildReport())
   } catch (error) {
     deps.log(`The download round failed: ${describeError(error)}`)

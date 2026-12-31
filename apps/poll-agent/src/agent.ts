@@ -6,6 +6,7 @@ import { readConfig, USAGE, type AgentConfig } from './config'
 import { runDownloadRound } from './downloads/runDownloadRound'
 import { serveFolder } from './downloads/serveFolder'
 import { nodeFs } from './downloads/folderFs'
+import { describeError } from './requestHelpers'
 import { runRound } from './runRound'
 import { skipWhileRunning } from './skipWhileRunning'
 
@@ -41,19 +42,28 @@ if (config.downloads) {
   )
   // The round fills the map, the file server reads it for the ETag.
   const checksums = new Map<number, string>()
+  const { downloads } = config
   serveFolder(
-    config.downloads.folder,
-    config.downloads.port,
+    downloads.folder,
+    downloads.port,
     (id) => checksums.get(id) ?? null,
   )
-  log(`Serving the downloads on port ${config.downloads.port}`)
-  startRole(() =>
-    runDownloadRound(config, {
-      fetch,
-      fs: nodeFs,
-      log,
-      now: Date.now,
-      checksums,
-    }),
-  )
+    .then(() => {
+      log(`Serving the downloads on port ${downloads.port}`)
+      startRole(() =>
+        runDownloadRound(config, {
+          fetch,
+          fs: nodeFs,
+          log,
+          now: Date.now,
+          checksums,
+        }),
+      )
+    })
+    .catch((error: unknown) => {
+      // The poll role keeps running, only the downloads cannot start.
+      log(
+        `The file server could not listen on port ${downloads.port}: ${describeError(error)}`,
+      )
+    })
 }
