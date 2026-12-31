@@ -76,6 +76,7 @@ export enum ErrorCodes {
   userHasBalance = 'userHasBalance',
   tooManyRequests = 'tooManyRequests',
   usernameTaken = 'usernameTaken',
+  nicknameTaken = 'nicknameTaken',
   registrationClosed = 'registrationClosed',
   downloadNameTaken = 'downloadNameTaken',
   permissionNotHeld = 'permissionNotHeld',
@@ -321,6 +322,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.usernameTaken]: {
     message: 'The username is taken',
+  },
+  [ErrorCodes.nicknameTaken]: {
+    message: 'The nickname is taken',
   },
   [ErrorCodes.registrationClosed]: {
     message: 'Signing up is turned off',

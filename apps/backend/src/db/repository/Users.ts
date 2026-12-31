@@ -1,7 +1,14 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq } from 'drizzle-orm'
+import { and, eq, ne, or, sql } from 'drizzle-orm'
+import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
+
+// A blank value is no value
+const toNullable = (value: string | null): string | null => {
+  const trimmed = value?.trim() ?? ''
+  return trimmed.length > 0 ? trimmed : null
+}
 
 class UsersRepository {
   constructor(protected db: MySql2Database) {
@@ -66,6 +73,55 @@ class UsersRepository {
       .where(eq(usersTable.id, id))
       .execute()
     return await this.findById(id)
+  }
+
+  // The nickname must differ from every other nickname and username, whatever the case. The matching rows are locked, so
+  // two users can't take the same nickname between the check and the update.
+  async updateProfile(
+    id: number,
+    fields: ProfileFields,
+  ): Promise<'ok' | 'nicknameTaken'> {
+    const values = {
+      nickname: toNullable(fields.nickname),
+      clanTag: toNullable(fields.clanTag),
+      steam: toNullable(fields.steam),
+      discord: toNullable(fields.discord),
+      battleNet: toNullable(fields.battleNet),
+      epic: toNullable(fields.epic),
+    }
+
+    return await this.db.transaction(
+      async (transaction) => {
+        if (values.nickname !== null) {
+          const lowered = values.nickname.toLowerCase()
+          const taken = await transaction
+            .select({ id: usersTable.id })
+            .from(usersTable)
+            .where(
+              and(
+                ne(usersTable.id, id),
+                or(
+                  sql`LOWER(${usersTable.nickname}) = ${lowered}`,
+                  sql`LOWER(${usersTable.username}) = ${lowered}`,
+                ),
+              ),
+            )
+            .for('update')
+            .execute()
+          if (taken.length) {
+            return 'nicknameTaken'
+          }
+        }
+
+        await transaction
+          .update(usersTable)
+          .set(values)
+          .where(eq(usersTable.id, id))
+          .execute()
+        return 'ok'
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   async remove(id: number): Promise<boolean> {

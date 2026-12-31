@@ -701,6 +701,7 @@
         "adminSeating": "Seating plans",
         "adminSettings": "Settings",
         "adminUsers": "Users",
+        "attendees": "Attendees",
         "files": "Files",
         "gamingGameInformation": "Game information",
         "gamingGameSearch": "Game search",
@@ -813,7 +814,10 @@
         "ordersAdminSell": "Sell at the counter",
         "profileUpdate": "Change own password",
         "profilePushSubscribe": "Turn push notifications on for a browser",
-        "profilePushUnsubscribe": "Turn push notifications off for a browser"
+        "profilePushUnsubscribe": "Turn push notifications off for a browser",
+        "profileDetail": "View the own profile",
+        "profileEdit": "Edit the own profile",
+        "attendeesList": "View the attendee list"
       }
     },
     "ordersAdmin": {
@@ -1360,6 +1364,7 @@
       "userHasBalance": "The user still has a balance. Pay it out first.",
       "tooManyRequests": "Too many attempts. Wait a little and try again.",
       "usernameTaken": "This username is taken already.",
+      "nicknameTaken": "This nickname is taken already.",
       "downloadNameTaken": "A download with this name already exists.",
       "permissionNotHeld": "You can only hand out the permissions your own group holds.",
       "passwordChangeRequired": "Choose a new password first.",

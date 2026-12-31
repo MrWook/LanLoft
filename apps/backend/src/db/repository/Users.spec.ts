@@ -165,4 +165,126 @@ describe('UsersRepository', () => {
     const user = await usersRepository.findById(seeded.id)
     expect(user).toBeNull()
   })
+
+  describe('updateProfile', () => {
+    const emptyFields = {
+      nickname: null,
+      clanTag: null,
+      steam: null,
+      discord: null,
+      battleNet: null,
+      epic: null,
+    }
+
+    it('should store trimmed values and empty strings as null', async () => {
+      const seeded = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+
+      const result = await usersRepository.updateProfile(seeded.id, {
+        ...emptyFields,
+        nickname: `  ${randomUUID().slice(0, 8)}  `,
+        clanTag: ' CLAN ',
+        steam: '   ',
+        discord: '',
+      })
+
+      expect(result).toBe('ok')
+      const user = await usersRepository.findById(seeded.id)
+      expect(user?.nickname).toMatch(/^[0-9a-f-]{8}$/)
+      expect(user).toMatchObject({
+        clanTag: 'CLAN',
+        steam: null,
+        discord: null,
+        battleNet: null,
+        epic: null,
+      })
+    })
+
+    it("should reject another user's username as nickname", async () => {
+      const other = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const seeded = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+
+      const result = await usersRepository.updateProfile(seeded.id, {
+        ...emptyFields,
+        nickname: other.username,
+      })
+
+      expect(result).toBe('nicknameTaken')
+      expect((await usersRepository.findById(seeded.id))?.nickname).toBeNull()
+    })
+
+    it('should reject a nickname taken in another case', async () => {
+      const name = `Nick${randomUUID().slice(0, 8)}`
+      const first = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const second = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      await usersRepository.updateProfile(first.id, {
+        ...emptyFields,
+        nickname: name,
+      })
+
+      const result = await usersRepository.updateProfile(second.id, {
+        ...emptyFields,
+        nickname: name.toUpperCase(),
+      })
+
+      expect(result).toBe('nicknameTaken')
+    })
+
+    it("should allow keeping one's own nickname and username", async () => {
+      const name = `Own${randomUUID().slice(0, 8)}`
+      const seeded = await usersRepository.seedEntry({
+        username: `user${randomUUID().slice(0, 8)}`,
+        permissionGroupId: permissionGroup.id,
+      })
+      await usersRepository.updateProfile(seeded.id, {
+        ...emptyFields,
+        nickname: name,
+      })
+
+      expect(
+        await usersRepository.updateProfile(seeded.id, {
+          ...emptyFields,
+          nickname: name.toLowerCase(),
+          clanTag: 'X',
+        }),
+      ).toBe('ok')
+      expect(
+        await usersRepository.updateProfile(seeded.id, {
+          ...emptyFields,
+          nickname: seeded.username,
+        }),
+      ).toBe('ok')
+    })
+
+    it('should free the nickname when it is cleared', async () => {
+      const name = `Free${randomUUID().slice(0, 8)}`
+      const first = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const second = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      await usersRepository.updateProfile(first.id, {
+        ...emptyFields,
+        nickname: name,
+      })
+      await usersRepository.updateProfile(first.id, emptyFields)
+
+      expect(
+        await usersRepository.updateProfile(second.id, {
+          ...emptyFields,
+          nickname: name,
+        }),
+      ).toBe('ok')
+    })
+  })
 })

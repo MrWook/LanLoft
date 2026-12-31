@@ -650,6 +650,7 @@
         "adminSeating": "Sitzpläne",
         "adminSettings": "Einstellungen",
         "adminUsers": "Benutzer",
+        "attendees": "Teilnehmer",
         "files": "Dateien",
         "gamingGameInformation": "Spielinformationen",
         "gamingGameSearch": "Mitspielersuche",
@@ -762,7 +763,10 @@
         "ordersAdminSell": "An der Theke verkaufen",
         "profileUpdate": "Eigenes Passwort ändern",
         "profilePushSubscribe": "Push-Benachrichtigungen für einen Browser einschalten",
-        "profilePushUnsubscribe": "Push-Benachrichtigungen für einen Browser ausschalten"
+        "profilePushUnsubscribe": "Push-Benachrichtigungen für einen Browser ausschalten",
+        "profileDetail": "Das eigene Profil ansehen",
+        "profileEdit": "Das eigene Profil bearbeiten",
+        "attendeesList": "Die Teilnehmerliste ansehen"
       }
     },
     "ordersAdmin": {
@@ -1360,6 +1364,7 @@
       "userHasBalance": "Der Nutzer hat noch Guthaben. Zahle es erst aus.",
       "tooManyRequests": "Zu viele Versuche. Warte etwas und versuche es dann noch einmal.",
       "usernameTaken": "Diesen Benutzernamen gibt es schon.",
+      "nicknameTaken": "Diesen Spitznamen gibt es schon.",
       "downloadNameTaken": "Einen Download mit diesem Namen gibt es schon.",
       "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
