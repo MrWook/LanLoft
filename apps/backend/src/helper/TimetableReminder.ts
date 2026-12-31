@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify'
 import type TimetableRemindersRepository from '../db/repository/TimetableReminders'
 import type Notifier from '../services/notifications/Notifier'
+import formatTime from '../services/notifications/formatTime'
 import { NotificationKey } from '../services/notifications/messages'
 
 export const REMINDER_LEAD_MINUTES = 10
@@ -86,11 +87,3 @@ export default class TimetableReminder {
     await this.running
   }
 }
-
-const formatTime = (date: Date, timeZone: string) =>
-  new Intl.DateTimeFormat('de-DE', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date)

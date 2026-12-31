@@ -922,6 +922,9 @@
         "dutyCreate": "Eine Schicht einplanen",
         "dutyEdit": "Eine Schicht bearbeiten",
         "dutyDelete": "Eine Schicht löschen",
+        "dutyOffer": "Eine Schicht abgeben",
+        "dutyWithdraw": "Eine abgegebene Schicht zurückziehen",
+        "dutyTake": "Eine abgegebene Schicht übernehmen",
         "helpDeskCreate": "Die Orga um Hilfe bitten",
         "helpDeskMine": "Eigene Hilfeanfragen ansehen",
         "helpDeskClose": "Eigene Hilfeanfragen schließen oder zurückziehen",
@@ -1426,6 +1429,7 @@
           "timetable": "Zeitplan",
           "helpDesk": "Hilfe-Schalter",
           "foodRuns": "Essenstouren",
+          "duty": "Dienstplan",
           "account": "Konto"
         }
       },
@@ -1903,6 +1907,8 @@
       "boardLoanActive": "Das Ding ist verliehen. Trage erst die Rückgabe ein.",
       "boardNotLent": "Das Ding ist nicht verliehen, es gibt nichts zurückzugeben.",
       "dutyShiftInvalid": "Eine Schicht muss nach ihrem Beginn enden.",
+      "dutyShiftNotHeld": "Nur wer die Schicht hat, kann sie abgeben, und nur bevor sie beginnt.",
+      "dutyShiftTaken": "Die Schicht wurde schon übernommen oder hat begonnen.",
       "timetableEntryInvalid": "Ein Termin muss nach seinem Beginn enden.",
       "helpDeskTooManyOpen": "Du hast schon zu viele offene Hilfeanfragen. Warte, bis eine geschlossen wurde.",
       "helpDeskTicketTaken": "Ein anderes Orga-Mitglied kümmert sich schon um diese Anfrage.",

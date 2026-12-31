@@ -80,6 +80,7 @@ const shift: DutyShiftEntry = {
   start: at(-1),
   end: at(1),
   note: null,
+  offered: false,
 }
 
 const loan: BoardPostEntry = {

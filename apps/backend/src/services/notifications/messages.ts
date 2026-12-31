@@ -48,6 +48,14 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '"{title}" ist bestellt. Bitte bezahle deinen Anteil bar.',
     [NotificationKey.FOOD_RUN_REPRICED]:
       'In "{title}" hat sich der Preis von etwas geändert, das du bestellt hast. Prüfe deinen Anteil.',
+    [NotificationKey.DUTY_SHIFT_OFFERED]:
+      '"{title}" {start}–{end} ist abzugeben.',
+    [NotificationKey.DUTY_SHIFT_TAKEN]:
+      '{name} hat deine Schicht "{title}" übernommen.',
+    [NotificationKey.DUTY_SHIFT_TAKEN_ORGA]:
+      '{name} hat "{title}" von {previous} übernommen.',
+    [NotificationKey.DUTY_SHIFT_CLAIMED]:
+      '{name} hat die offene Schicht "{title}" übernommen.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -83,6 +91,13 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '"{title}" is ordered. Please pay your share in cash.',
     [NotificationKey.FOOD_RUN_REPRICED]:
       'The price of something you ordered in "{title}" changed. Check your share.',
+    [NotificationKey.DUTY_SHIFT_OFFERED]:
+      '"{title}" {start}–{end} is up for grabs.',
+    [NotificationKey.DUTY_SHIFT_TAKEN]: '{name} took your shift "{title}".',
+    [NotificationKey.DUTY_SHIFT_TAKEN_ORGA]:
+      '{name} took "{title}" from {previous}.',
+    [NotificationKey.DUTY_SHIFT_CLAIMED]:
+      '{name} took the open shift "{title}".',
   },
 }
 

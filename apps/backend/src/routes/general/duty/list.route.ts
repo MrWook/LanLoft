@@ -34,6 +34,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           start: row.start.toISOString(),
           end: row.end.toISOString(),
           note: row.note,
+          offered: row.offeredAt !== null,
         })),
       }
     },

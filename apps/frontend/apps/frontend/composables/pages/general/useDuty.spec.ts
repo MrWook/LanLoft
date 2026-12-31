@@ -19,6 +19,7 @@ const shift = (
   start,
   end,
   note: null,
+  offered: false,
 })
 
 // UTC instants, the party is in Berlin, one hour ahead in November

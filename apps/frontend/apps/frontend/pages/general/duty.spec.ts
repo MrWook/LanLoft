@@ -23,6 +23,7 @@ const shift = (
   start,
   end,
   note: null,
+  offered: false,
   ...overrides,
 })
 

@@ -15,6 +15,8 @@ const dutyShiftEntry = Type.Object({
   start: Type.String({ format: 'date-time' }),
   end: Type.String({ format: 'date-time' }),
   note: Type.Union([Type.String(), Type.Null()]),
+  // whether the holder put the shift up for another to take
+  offered: Type.Boolean(),
 })
 export type DutyShiftEntry = Static<typeof dutyShiftEntry>
 

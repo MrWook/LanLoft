@@ -975,6 +975,9 @@
         "dutyCreate": "Plan a duty shift",
         "dutyEdit": "Edit a duty shift",
         "dutyDelete": "Delete a duty shift",
+        "dutyOffer": "Offer a duty shift",
+        "dutyWithdraw": "Withdraw an offered duty shift",
+        "dutyTake": "Take an offered duty shift",
         "helpDeskCreate": "Ask the orga for help",
         "helpDeskMine": "View own help requests",
         "helpDeskClose": "Close or withdraw own help requests",
@@ -1426,6 +1429,7 @@
           "timetable": "Timetable",
           "helpDesk": "Help desk",
           "foodRuns": "Food runs",
+          "duty": "Duty rota",
           "account": "Account"
         }
       },
@@ -1903,6 +1907,8 @@
       "boardLoanActive": "It is lent out. Mark it as returned first.",
       "boardNotLent": "It is not lent out, so there is nothing to return.",
       "dutyShiftInvalid": "A duty shift must end after it starts.",
+      "dutyShiftNotHeld": "Only the holder can offer a shift, and only before it starts.",
+      "dutyShiftTaken": "The shift was already taken or has started.",
       "timetableEntryInvalid": "A timetable entry must end after it starts.",
       "helpDeskTooManyOpen": "You already have too many open help requests. Wait until one is closed.",
       "helpDeskTicketTaken": "Another orga member already takes care of this request.",

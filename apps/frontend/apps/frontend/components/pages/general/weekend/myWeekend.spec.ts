@@ -42,6 +42,7 @@ const shift = (
   start: at(start),
   end: at(end),
   note: null,
+  offered: false,
 })
 
 const post = (

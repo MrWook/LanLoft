@@ -10,6 +10,7 @@ export enum NotificationArea {
   TIMETABLE = 'timetable',
   HELP_DESK = 'helpDesk',
   FOOD_RUNS = 'foodRuns',
+  DUTY = 'duty',
   ACCOUNT = 'account',
 }
 
@@ -36,6 +37,10 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.FOOD_RUN_CANCELED]: NotificationArea.FOOD_RUNS,
   [NotificationKey.FOOD_RUN_PAY_CASH]: NotificationArea.FOOD_RUNS,
   [NotificationKey.FOOD_RUN_REPRICED]: NotificationArea.FOOD_RUNS,
+  [NotificationKey.DUTY_SHIFT_OFFERED]: NotificationArea.DUTY,
+  [NotificationKey.DUTY_SHIFT_TAKEN]: NotificationArea.DUTY,
+  [NotificationKey.DUTY_SHIFT_TAKEN_ORGA]: NotificationArea.DUTY,
+  [NotificationKey.DUTY_SHIFT_CLAIMED]: NotificationArea.DUTY,
 }
 
 // A time of day as HH:mm on a 24 hour clock.

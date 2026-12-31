@@ -93,6 +93,8 @@ export enum ErrorCodes {
   boardLoanActive = 'boardLoanActive',
   boardNotLent = 'boardNotLent',
   dutyShiftInvalid = 'dutyShiftInvalid',
+  dutyShiftNotHeld = 'dutyShiftNotHeld',
+  dutyShiftTaken = 'dutyShiftTaken',
   timetableEntryInvalid = 'timetableEntryInvalid',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
@@ -411,6 +413,15 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.dutyShiftInvalid]: {
     message: 'A duty shift must end after it starts',
+  },
+  // A conflict with the state of the shift, which a reload of the rota shows
+  [ErrorCodes.dutyShiftNotHeld]: {
+    message: 'Only the holder can offer an upcoming shift',
+    httpCode: 409,
+  },
+  [ErrorCodes.dutyShiftTaken]: {
+    message: 'The shift was taken or has started',
+    httpCode: 409,
   },
   [ErrorCodes.timetableEntryInvalid]: {
     message: 'A timetable entry must end after it starts',

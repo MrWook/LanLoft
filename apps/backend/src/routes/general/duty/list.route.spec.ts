@@ -20,7 +20,12 @@ describe('GET /general/duty', () => {
   it('should list the shifts with the nickname, else the username, and the note', async () => {
     vi.spyOn(DutyShiftsRepository.prototype, 'findAll').mockResolvedValue([
       dutyShiftRow(),
-      dutyShiftRow({ id: 4, userNickname: 'Nick', note: null }),
+      dutyShiftRow({
+        id: 4,
+        userNickname: 'Nick',
+        note: null,
+        offeredAt: new Date('2026-11-20T10:00:00.000Z'),
+      }),
     ])
 
     const response = await injectAs(listDutyRoute, {
@@ -38,6 +43,7 @@ describe('GET /general/duty', () => {
           start: '2026-11-21T10:00:00.000Z',
           end: '2026-11-21T12:00:00.000Z',
           note: 'Bring the cash box',
+          offered: false,
         },
         {
           id: 4,
@@ -46,6 +52,7 @@ describe('GET /general/duty', () => {
           start: '2026-11-21T10:00:00.000Z',
           end: '2026-11-21T12:00:00.000Z',
           note: null,
+          offered: true,
         },
       ],
     })

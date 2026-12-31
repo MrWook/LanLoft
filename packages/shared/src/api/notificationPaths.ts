@@ -20,6 +20,10 @@ export enum NotificationKey {
   FOOD_RUN_CANCELED = 'foodRunCanceled',
   FOOD_RUN_PAY_CASH = 'foodRunPayCash',
   FOOD_RUN_REPRICED = 'foodRunRepriced',
+  DUTY_SHIFT_OFFERED = 'dutyShiftOffered',
+  DUTY_SHIFT_TAKEN = 'dutyShiftTaken',
+  DUTY_SHIFT_TAKEN_ORGA = 'dutyShiftTakenOrga',
+  DUTY_SHIFT_CLAIMED = 'dutyShiftClaimed',
 }
 
 // The frontend page a click on the push notification opens, with {name} placeholders the backend fills from the params
@@ -47,4 +51,8 @@ export const NOTIFICATION_PATHS: Record<NotificationKey, string> = {
   [NotificationKey.FOOD_RUN_CANCELED]: '/general/food-runs/{foodRunId}',
   [NotificationKey.FOOD_RUN_PAY_CASH]: '/general/food-runs/{foodRunId}',
   [NotificationKey.FOOD_RUN_REPRICED]: '/general/food-runs/{foodRunId}',
+  [NotificationKey.DUTY_SHIFT_OFFERED]: '/general/duty',
+  [NotificationKey.DUTY_SHIFT_TAKEN]: '/general/duty',
+  [NotificationKey.DUTY_SHIFT_TAKEN_ORGA]: '/general/duty',
+  [NotificationKey.DUTY_SHIFT_CLAIMED]: '/general/duty',
 }
