@@ -7,13 +7,24 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { exportDatabasePayloadSchema } from '@repo/shared/src/api/admin/settings/exportDatabase.schema'
 import type { Config } from '../../../fastify/plugins/env'
 
-// Runs mysqldump without a shell and hands the password over via MYSQL_PWD,
+// MariaDB's dump tool, which the image installs, and MySQL's mysqldump as a fallback where only that one is installed
+// (e.g. a development machine). The latter needs --column-statistics=0 against MariaDB, the former doesn't know it.
+const dumpCommands = [
+  { command: 'mariadb-dump', flags: [] },
+  { command: 'mysqldump', flags: ['--column-statistics=0'] },
+]
+
+// Runs the dump tool without a shell and hands the password over via MYSQL_PWD,
 // so it shows up neither in a shell command nor in the process list
-const dumpDatabase = async (config: Config, filePath: string) => {
+const runDump = async (
+  { command, flags }: (typeof dumpCommands)[number],
+  config: Config,
+  filePath: string,
+) => {
   const child = spawn(
-    'mysqldump',
+    command,
     [
-      '--column-statistics=0',
+      ...flags,
       `--user=${config.APP_MYSQL_USER}`,
       `--host=${config.APP_MYSQL_HOST}`,
       `--port=${config.APP_MYSQL_PORT.toString()}`,
@@ -31,7 +42,7 @@ const dumpDatabase = async (config: Config, filePath: string) => {
       if (code === 0) {
         resolve()
       } else {
-        reject(new Error(`mysqldump exited with code ${code}: ${stderr}`))
+        reject(new Error(`${command} exited with code ${code}: ${stderr}`))
       }
     })
   })
@@ -40,6 +51,21 @@ const dumpDatabase = async (config: Config, filePath: string) => {
     pipeline(child.stdout, fs.createWriteStream(filePath)),
     exited,
   ])
+}
+
+const isMissingCommand = (error: unknown) =>
+  (error as NodeJS.ErrnoException).code === 'ENOENT'
+
+const dumpDatabase = async (config: Config, filePath: string) => {
+  const [preferred, fallback] = dumpCommands
+  try {
+    await runDump(preferred, config, filePath)
+  } catch (error) {
+    if (!isMissingCommand(error)) {
+      throw error
+    }
+    await runDump(fallback, config, filePath)
+  }
 }
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {

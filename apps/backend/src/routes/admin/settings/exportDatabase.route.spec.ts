@@ -9,17 +9,37 @@ import exportDatabaseRoute from './exportDatabase.route'
 const spawnMock = vi.hoisted(() => vi.fn())
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 
-// A fake mysqldump process that prints `output` and exits with `exitCode`
-const mockMysqldump = (output: string, exitCode = 0, stderr = '') => {
+const createChild = () =>
+  Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  })
+
+// A fake dump process that prints `output` and exits with `exitCode`
+const mockDump = (output: string, exitCode = 0, stderr = '') => {
   spawnMock.mockImplementation(() => {
-    const child = Object.assign(new EventEmitter(), {
-      stdout: new PassThrough(),
-      stderr: new PassThrough(),
-    })
+    const child = createChild()
     setImmediate(() => {
       child.stderr.end(stderr)
       child.stdout.end(output)
       child.stdout.on('end', () => child.emit('close', exitCode))
+    })
+    return child
+  })
+}
+
+// The first spawn fails like a command that isn't installed, as spawn reports it
+const mockMissingCommandOnce = () => {
+  spawnMock.mockImplementationOnce(() => {
+    const child = createChild()
+    setImmediate(() => {
+      child.emit(
+        'error',
+        Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }),
+      )
+      child.stdout.end()
+      child.stderr.end()
+      child.emit('close', -2)
     })
     return child
   })
@@ -40,7 +60,7 @@ const spyOnDumpDirectory = () => {
 
 describe('GET /admin/settings/export-database', () => {
   it('should send the dump and delete it afterwards', async () => {
-    mockMysqldump('CREATE TABLE `users`;')
+    mockDump('CREATE TABLE `users`;')
     const getDumpDirectory = spyOnDumpDirectory()
     const app = await setupApp()
 
@@ -60,15 +80,14 @@ describe('GET /admin/settings/export-database', () => {
   })
 
   it('should pass the password via environment instead of the arguments', async () => {
-    mockMysqldump('')
+    mockDump('')
     const app = await setupApp()
 
     await app.inject({ method: 'GET', url: '/export-database' })
 
     const [command, args, options] = spawnMock.mock.calls[0]
-    expect(command).toBe('mysqldump')
+    expect(command).toBe('mariadb-dump')
     expect(args).toEqual([
-      '--column-statistics=0',
       '--user=test',
       '--host=127.0.0.1',
       '--port=3306',
@@ -78,8 +97,25 @@ describe('GET /admin/settings/export-database', () => {
     expect(options.env.MYSQL_PWD).toBe('test')
   })
 
-  it('should answer with a generic error and delete the dump when mysqldump fails', async () => {
-    mockMysqldump('partial', 2, 'Access denied for user')
+  it('should fall back to mysqldump when mariadb-dump is not installed', async () => {
+    mockDump('CREATE TABLE `users`;')
+    mockMissingCommandOnce()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/export-database',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.body).toBe('CREATE TABLE `users`;')
+    const [command, args] = spawnMock.mock.calls[1]
+    expect(command).toBe('mysqldump')
+    expect(args[0]).toBe('--column-statistics=0')
+  })
+
+  it('should answer with a generic error and delete the dump when the dump fails', async () => {
+    mockDump('partial', 2, 'Access denied for user')
     const getDumpDirectory = spyOnDumpDirectory()
     const app = await setupApp()
 

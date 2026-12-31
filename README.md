@@ -49,9 +49,8 @@ docker compose exec -T mysql sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" lanl
 docker run --rm -v lan-loft2_backend_uploads:/data -v "$PWD":/backup alpine tar xzf /backup/uploads.tgz -C /data
 ```
 
-A dump holds every password hash, so keep it off shared drives. The export under Admin → Settings
-runs `mysqldump` in the backend container, which the image doesn't contain yet, so use the commands
-above.
+The export under Admin → Settings gives the same database dump through the browser. A dump holds
+every password hash, so keep it off shared drives.
 
 ### Update
 

@@ -9,6 +9,8 @@ ENV NODE_ENV=production
 ENV APP_PORT=3000
 # the uploads, apart from the assets in src/public, see docker-compose.yml for the volume
 ENV APP_UPLOAD_DIR=/data/uploads
+# mariadb-dump for the database export under Admin → Settings
+RUN apt-get update && apt-get install -y --no-install-recommends mariadb-client && rm -rf /var/lib/apt/lists/*
 COPY package.json /app/
 COPY yarn.lock /app/
 COPY /apps/backend /app/apps/backend
