@@ -71,6 +71,7 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import pollInterval from '~/utils/pollInterval'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 const $i18n = useI18n()
@@ -103,6 +104,14 @@ watch(
   },
   { immediate: true, deep: true },
 )
+// The calendar renders in the browser only, so the link waits for the mount, or it would find the hidden list alone.
+const isMounted = ref(false)
+onMounted(() => {
+  isMounted.value = true
+})
+const { highlightedId } = useHighlight(
+  computed(() => isMounted.value && Boolean(data.value)),
+)
 // The status follows the clock, so an event moves on from upcoming to running without a reload
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
@@ -116,6 +125,7 @@ const shownEvents = computed(() => {
       remindable:
         $timetable.isAllowedToRemind.value && withStatus.status === 'upcoming',
       reminded: $timetable.reminders.value.has(event.id),
+      highlighted: String(event.id) === highlightedId.value,
     }
   })
 })

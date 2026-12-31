@@ -6,7 +6,11 @@
     location="end"
   >
     <template #activator>
-      <div class="timetable-event">
+      <div
+        :class="{ 'is-highlighted': typedEvent.highlighted }"
+        :data-highlight-id="typedEvent.id"
+        class="timetable-event"
+      >
         <p class="timetable-event__line">
           <b>{{ typedEvent.title }}</b>
         </p>

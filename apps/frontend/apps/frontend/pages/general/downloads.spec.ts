@@ -487,3 +487,18 @@ describe('downloads page', () => {
     expect($downloads.apiList).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('downloads page highlight', () => {
+  it('should mark the download of the highlight query', async () => {
+    mockDownloads()
+    useRoute().query.highlight = '2'
+
+    await renderPage()
+    await flushPromises()
+
+    const widget = getDownloadWidget('Voice Client')
+    expect(widget).toHaveAttribute('data-highlight-id', '2')
+    expect(widget).toHaveClass('is-highlighted')
+    expect(getDownloadWidget('Map Pack')).not.toHaveClass('is-highlighted')
+  })
+})

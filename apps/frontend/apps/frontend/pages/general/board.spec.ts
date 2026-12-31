@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
+import { flushPromises } from '@vue/test-utils'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -314,5 +315,47 @@ describe('board page', () => {
     expect(within(cards[1]).queryByTestId('board-borrow-request')).toBeNull()
     expect(within(cards[2]).queryByTestId('board-borrow-request')).toBeNull()
     expect(within(cards[3]).queryByTestId('board-borrow-request')).toBeNull()
+  })
+})
+
+describe('board page highlight', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+    setLiveUpdatesConnected(false)
+    grantPermissions('boardList')
+  })
+
+  it('should mark the post of the highlight query', async () => {
+    mockList([
+      post({ id: 1, title: 'Headset' }),
+      post({ id: 2, title: 'Keys' }),
+    ])
+    useRoute().query.highlight = '2'
+
+    await render()
+    await screen.findByText('Keys')
+    await flushPromises()
+
+    const cards = screen.getAllByTestId('board-post')
+    expect(cards[1]).toHaveAttribute('data-highlight-id', '2')
+    expect(cards[1]).toHaveClass('is-highlighted')
+    expect(cards[0]).not.toHaveClass('is-highlighted')
+  })
+
+  it('should show all kinds when a highlight is set', async () => {
+    mockList([
+      post({ id: 1, kind: BoardPostKind.LOST, title: 'Headset' }),
+      post({ id: 2, kind: BoardPostKind.FOUND, title: 'Keys' }),
+    ])
+    useRoute().query.highlight = '1'
+    await render()
+    await screen.findByText('Headset')
+    await userEvent.click(screen.getByTestId('board-filter-found'))
+    expect(screen.queryByText('Headset')).toBeNull()
+
+    useRoute().query.highlight = '2'
+    await flushPromises()
+
+    expect(screen.getByText('Headset')).toBeTruthy()
   })
 })

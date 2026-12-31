@@ -326,3 +326,29 @@ describe('PageRules', () => {
     expect($rules.apiList).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('PageRules highlight', () => {
+  it('should mark the rule of the highlight query', async () => {
+    mockRules()
+    useRoute().query.highlight = '2'
+
+    await renderPage()
+    await flushPromises()
+
+    const row = getRow('No cheating').querySelector('[data-highlight-id]')
+    expect(row).toHaveAttribute('data-highlight-id', '2')
+    expect(row).toHaveClass('is-highlighted')
+    expect(getRow('Be nice')).not.toHaveClass('is-highlighted')
+  })
+
+  it('should not scroll on the home page preview', async () => {
+    mockRules()
+    useRoute().query.highlight = '2'
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+    await renderPage({ isPreview: true })
+    await flushPromises()
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+})

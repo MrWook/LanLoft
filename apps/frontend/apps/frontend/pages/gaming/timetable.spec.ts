@@ -80,40 +80,47 @@ const FormTimetable = defineComponent({
       h(
         'ul',
         props.events.map((event) =>
-          h('li', { 'data-testid': `event-${event.id}` }, [
-            h('span', { 'data-testid': 'event-data' }, JSON.stringify(event)),
-            h(
-              'button',
-              {
-                onClick: () => {
-                  edit(event)
-                },
-              },
-              `edit ${event.title}`,
-            ),
-            h(
-              'button',
-              {
-                onClick: () => {
-                  remove(event)
-                },
-              },
-              `delete ${event.title}`,
-            ),
-            // the bell of the real calendar, in the state the page hands it
-            event.remindable
-              ? h(
-                  'button',
-                  {
-                    'aria-pressed': event.reminded,
-                    'onClick': () => {
-                      emit('remind', event)
-                    },
+          h(
+            'li',
+            {
+              'data-testid': `event-${event.id}`,
+              'data-highlight-id': event.id,
+            },
+            [
+              h('span', { 'data-testid': 'event-data' }, JSON.stringify(event)),
+              h(
+                'button',
+                {
+                  onClick: () => {
+                    edit(event)
                   },
-                  `bell ${event.title}`,
-                )
-              : null,
-          ]),
+                },
+                `edit ${event.title}`,
+              ),
+              h(
+                'button',
+                {
+                  onClick: () => {
+                    remove(event)
+                  },
+                },
+                `delete ${event.title}`,
+              ),
+              // the bell of the real calendar, in the state the page hands it
+              event.remindable
+                ? h(
+                    'button',
+                    {
+                      'aria-pressed': event.reminded,
+                      'onClick': () => {
+                        emit('remind', event)
+                      },
+                    },
+                    `bell ${event.title}`,
+                  )
+                : null,
+            ],
+          ),
         ),
       )
   },
@@ -278,6 +285,7 @@ describe('timetable page', () => {
         editable: false,
         remindable: false,
         reminded: false,
+        highlighted: false,
         color: 'event-past',
         status: 'past',
         timed: true,
@@ -475,6 +483,7 @@ describe('timetable page', () => {
       editable: false,
       remindable: false,
       reminded: false,
+      highlighted: false,
       color: 'event-upcoming',
       status: 'upcoming',
       timed: true,
@@ -681,5 +690,27 @@ describe('timetable page', () => {
 
       expect(shownEvent(3)?.remindable).toBe(false)
     })
+  })
+})
+
+describe('timetable page highlight', () => {
+  it('should mark the event of the highlight query', async () => {
+    mockTimetable()
+    useRoute().query.highlight = '2'
+
+    await renderPage()
+    await flushPromises()
+
+    expect(shownEvent(2)?.highlighted).toBe(true)
+    expect(shownEvent(1)?.highlighted).toBe(false)
+  })
+
+  it('should mark no event without a highlight', async () => {
+    mockTimetable()
+
+    await renderPage()
+    await flushPromises()
+
+    expect(shownEvent(2)?.highlighted).toBe(false)
   })
 })

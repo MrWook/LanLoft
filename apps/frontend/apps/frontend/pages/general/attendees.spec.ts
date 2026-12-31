@@ -145,3 +145,22 @@ describe('attendees page', () => {
     expect($attendees.load).toHaveBeenCalledOnce()
   })
 })
+
+describe('attendees page highlight', () => {
+  it('should mark the attendee of the highlight query', async () => {
+    mockAttendees([entry(1, 'anna'), entry(2, 'bernd')])
+    useRoute().query.highlight = '2'
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+    await renderAsyncComponent(Attendees)
+    await flushPromises()
+
+    const cards = screen.getAllByTestId('attendee-card')
+    expect(cards[1]).toHaveAttribute('data-highlight-id', '2')
+    expect(cards[1]).toHaveClass('is-highlighted')
+    expect(cards[0]).not.toHaveClass('is-highlighted')
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: 'center',
+    })
+  })
+})

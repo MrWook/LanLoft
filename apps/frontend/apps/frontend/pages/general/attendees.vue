@@ -21,6 +21,8 @@
           v-for="attendee in filtered"
           :key="attendee.id"
           :attendee="attendee"
+          :data-highlight-id="attendee.id"
+          :class="{ 'is-highlighted': highlightedId === String(attendee.id) }"
         />
       </LayoutWidgetGrid>
     </VCol>
@@ -57,6 +59,7 @@ import { mdiAccountOff, mdiMagnify, mdiMagnifyClose } from '@mdi/js'
 import AttendeeCard from '~/components/pages/general/AttendeeCard.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useAttendees from '~/composables/pages/general/useAttendees'
+import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
@@ -69,6 +72,7 @@ const { load, isLoaded, attendees, search, filtered } = useAttendees()
 
 // the list sits behind the login, so the browser loads it and the server renders no list
 onMounted(load)
+const { highlightedId } = useHighlight(isLoaded)
 // the games come from the ETI reports, the seats from the seating plan, the tournaments from their sign-ups and the
 // rest from profiles and users. A seat or tournament change publishes its own topic and ATTENDEES, so the topics share
 // one call, which loads once per change.

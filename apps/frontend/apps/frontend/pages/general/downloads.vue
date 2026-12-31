@@ -17,6 +17,8 @@
             :title="download.name"
             :enable-content-actions="true"
             wrap-title
+            :data-highlight-id="download.id"
+            :class="{ 'is-highlighted': highlightedId === String(download.id) }"
             class="download"
           >
             <!-- in the header, away from the download button, so it is not hit by mistake -->
@@ -220,6 +222,7 @@ import { type ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import formatBytes from '~/utils/formatBytes'
 import useCopy from '~/composables/utils/useCopy'
@@ -274,6 +277,7 @@ const { data: downloads, refresh } = await useAsyncData(
   },
 )
 useLiveUpdates(LiveUpdateTopic.DOWNLOADS, refresh)
+const { highlightedId } = useHighlight(computed(() => Boolean(downloads.value)))
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListDownloadsEntry>()

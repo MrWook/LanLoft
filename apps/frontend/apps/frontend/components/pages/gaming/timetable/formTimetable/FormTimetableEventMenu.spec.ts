@@ -167,3 +167,21 @@ describe('FormTimetableEventMenu', () => {
     expect(screen.getByTestId('layout-widget')).toBeVisible()
   })
 })
+
+describe('FormTimetableEventMenu highlight', () => {
+  it('should carry the id for the highlight link', () => {
+    renderMenu()
+
+    const entry = screen.getByText('Tournament').closest('.timetable-event')
+    expect(entry).toHaveAttribute('data-highlight-id', '3')
+    expect(entry).not.toHaveClass('is-highlighted')
+  })
+
+  it('should be marked while the event is highlighted', () => {
+    renderMenu({ highlighted: true })
+
+    expect(
+      screen.getByText('Tournament').closest('.timetable-event'),
+    ).toHaveClass('is-highlighted')
+  })
+})

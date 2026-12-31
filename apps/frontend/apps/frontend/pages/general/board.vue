@@ -83,7 +83,11 @@
           :title="post.title"
           :enable-content-actions="hasActions(post)"
           wrap-title
-          :class="{ 'board-post--resolved': post.resolvedAt !== null }"
+          :data-highlight-id="post.id"
+          :class="{
+            'board-post--resolved': post.resolvedAt !== null,
+            'is-highlighted': highlightedId === String(post.id),
+          }"
           class="board-post"
           data-testid="board-post"
         >
@@ -239,6 +243,7 @@ import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useBoard from '~/composables/pages/general/useBoard'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
+import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { BOARD_KIND_LIST, BOARD_KINDS } from '~/utils/boardKinds'
 import { type BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
@@ -254,6 +259,19 @@ const $board = useBoard()
 // the list sits behind the login, so the browser loads it and the server renders no list
 onMounted($board.load)
 useLiveUpdates(LiveUpdateTopic.BOARD, $board.load)
+
+// a post of another kind than the filter's would not be on the page to scroll to
+const route = useRoute()
+watch(
+  () => route.query.highlight,
+  (highlight) => {
+    if (highlight) {
+      $board.kindFilter.value = null
+    }
+  },
+  { immediate: true },
+)
+const { highlightedId } = useHighlight($board.isLoaded)
 
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<BoardPostEntry>()

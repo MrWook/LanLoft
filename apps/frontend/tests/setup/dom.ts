@@ -25,6 +25,9 @@ if (typeof window !== 'undefined') {
     }),
   })
 
+  // jsdom has no layout, so it has no scrollIntoView either
+  Element.prototype.scrollIntoView = vi.fn()
+
   // Vitest runs without globals, so Testing Library can't unmount on its own
   afterEach(() => {
     cleanup()

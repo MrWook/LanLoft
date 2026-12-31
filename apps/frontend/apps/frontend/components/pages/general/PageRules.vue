@@ -12,7 +12,11 @@
     <VCol v-if="dataFiltered?.length" cols="12">
       <LayoutWidgetList :items="dataFiltered" item-key="id">
         <template #default="{ item: row, index }">
-          <div class="d-flex align-center">
+          <div
+            :data-highlight-id="row.id"
+            :class="{ 'is-highlighted': highlightedId === String(row.id) }"
+            class="d-flex align-center"
+          >
             <!-- numbered, so that a rule can be referred to, e.g. "rule 6" -->
             <span class="rule-number text-medium-emphasis">
               {{ index + 1 }}.
@@ -59,6 +63,7 @@ import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 // Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
@@ -94,6 +99,10 @@ const { data, refresh } = await useAsyncData('rules-list', async () => {
   }
 })
 useLiveUpdates(LiveUpdateTopic.RULES, refresh)
+// the preview on the home page has no use for a link to one rule
+const { highlightedId } = useHighlight(
+  computed(() => !props.isPreview && Boolean(data.value)),
+)
 
 const dataFiltered = computed(() => {
   if (data.value && props.maxEntries) {

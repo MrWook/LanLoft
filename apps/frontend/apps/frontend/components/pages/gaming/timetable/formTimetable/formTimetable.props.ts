@@ -12,6 +12,8 @@ export interface TimetableEvent {
   // the bell: the user may set reminders and the event is not over yet
   remindable?: boolean
   reminded?: boolean
+  // the event that the global search pointed to, for a few seconds
+  highlighted?: boolean
   color?: string
   status?: TimetableEventStatus
   timed: boolean

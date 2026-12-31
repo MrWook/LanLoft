@@ -1,6 +1,10 @@
 <template>
   <div
-    :class="`agenda-entry--${status}`"
+    :class="[
+      `agenda-entry--${status}`,
+      { 'is-highlighted': event.highlighted },
+    ]"
+    :data-highlight-id="event.id"
     class="agenda-entry"
     data-testid="timetable-agenda-entry"
   >

@@ -134,3 +134,21 @@ describe('TimetableAgendaEntry', () => {
     )
   })
 })
+
+describe('TimetableAgendaEntry highlight', () => {
+  it('should carry the id for the highlight link', () => {
+    renderEntry()
+
+    const entry = screen.getByTestId('timetable-agenda-entry')
+    expect(entry).toHaveAttribute('data-highlight-id', '3')
+    expect(entry).not.toHaveClass('is-highlighted')
+  })
+
+  it('should be marked while the event is highlighted', () => {
+    renderEntry({ highlighted: true })
+
+    expect(screen.getByTestId('timetable-agenda-entry')).toHaveClass(
+      'is-highlighted',
+    )
+  })
+})
