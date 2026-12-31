@@ -186,6 +186,42 @@ describe('notificationText', () => {
     },
   )
 
+  it.each([
+    [
+      'de',
+      'Anna hat das Passwort vergessen: Reihe 3',
+      'Anna hat das Passwort vergessen.',
+    ],
+    [
+      'en',
+      'Anna forgot their password: Reihe 3',
+      'Anna forgot their password.',
+    ],
+  ])(
+    'words the forgotten-password request in %s with and without a place',
+    (language, withText, withoutText) => {
+      const params = { displayName: 'Anna', text: 'Reihe 3' }
+
+      expect(
+        notificationText(
+          language,
+          NotificationKey.HELP_DESK_PASSWORD_REQUEST,
+          params,
+        ),
+      ).toBe(withText)
+      expect(
+        notificationText(
+          language,
+          NotificationKey.HELP_DESK_PASSWORD_REQUEST_NO_TEXT,
+          params,
+        ),
+      ).toBe(withoutText)
+      expect(
+        notificationPath(NotificationKey.HELP_DESK_PASSWORD_REQUEST, params),
+      ).toBe('/general/help-desk')
+    },
+  )
+
   it('links the storage warning to the maintenance tab', () => {
     expect(notificationPath(NotificationKey.STORAGE_LOW, {})).toBe(
       '/admin/settings?tab=maintenance',

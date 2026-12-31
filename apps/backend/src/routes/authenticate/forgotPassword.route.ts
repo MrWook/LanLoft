@@ -11,7 +11,6 @@ import findHelpDeskRecipients from '../general/help-desk/helper/findHelpDeskReci
 
 // Requests beyond this stay unstored, so that the open ones of someone without a login can't fill the duty's queue.
 const MAX_OPEN_PASSWORD_REQUESTS = 20
-const FALLBACK_TEXT = 'password'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -65,10 +64,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         name,
       )
       const match = matches.length === 1 ? matches.at(0) : undefined
+      const seats = new SeatingRepository(fastify.db)
       const seat =
-        match === undefined
-          ? null
-          : await new SeatingRepository(fastify.db).findSeatLabelOf(match.id)
+        match === undefined ? null : await seats.findSeatLabelOf(match.id)
 
       await tickets.createPasswordRequest({
         claimedName: name,
@@ -83,13 +81,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         null,
       )
       if (recipients.length > 0) {
-        const text = where === '' ? FALLBACK_TEXT : where
+        // The text is the place the asker gave, so without one the message ends after the name.
         await fastify.notifier.notify(
           recipients,
-          seat === null
-            ? NotificationKey.HELP_DESK_REQUEST_NO_SEAT
-            : NotificationKey.HELP_DESK_REQUEST,
-          { displayName: name, seat: seat ?? '', text },
+          where === ''
+            ? NotificationKey.HELP_DESK_PASSWORD_REQUEST_NO_TEXT
+            : NotificationKey.HELP_DESK_PASSWORD_REQUEST,
+          { displayName: name, text: where },
         )
       }
 

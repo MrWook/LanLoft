@@ -35,6 +35,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{displayName} braucht Hilfe am Platz {seat}: {text}',
     [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]:
       '{displayName} braucht Hilfe: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REQUEST]:
+      '{displayName} hat das Passwort vergessen: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REQUEST_NO_TEXT]:
+      '{displayName} hat das Passwort vergessen.',
     [NotificationKey.HELP_DESK_CLAIMED]:
       '{displayName} kümmert sich um deine Anfrage.',
     [NotificationKey.HELP_DESK_CLOSED]:
@@ -104,6 +108,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{displayName} needs help at seat {seat}: {text}',
     [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]:
       '{displayName} needs help: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REQUEST]:
+      '{displayName} forgot their password: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REQUEST_NO_TEXT]:
+      '{displayName} forgot their password.',
     [NotificationKey.HELP_DESK_CLAIMED]:
       '{displayName} is taking care of your request.',
     [NotificationKey.HELP_DESK_CLOSED]: 'Your help desk request was closed.',

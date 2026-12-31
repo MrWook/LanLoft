@@ -201,19 +201,19 @@ describe('POST /authenticate/forgot-password', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
-  it('notifies the duty', async () => {
+  it('notifies the duty with the place', async () => {
     const app = await setupApp()
 
     await ask(app)
 
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [7],
-      NotificationKey.HELP_DESK_REQUEST,
-      { displayName: 'alice', seat: 'A3', text: 'row 3' },
+      NotificationKey.HELP_DESK_PASSWORD_REQUEST,
+      { displayName: 'alice', text: 'row 3' },
     )
   })
 
-  it('notifies the duty of an unknown name without a seat', async () => {
+  it('notifies the duty without a dangling place when there is none', async () => {
     findUsersMock.mockResolvedValue([])
     const app = await setupApp()
 
@@ -221,8 +221,17 @@ describe('POST /authenticate/forgot-password', () => {
 
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [7],
-      NotificationKey.HELP_DESK_REQUEST_NO_SEAT,
-      { displayName: 'nobody', seat: '', text: 'password' },
+      NotificationKey.HELP_DESK_PASSWORD_REQUEST_NO_TEXT,
+      { displayName: 'nobody', text: '' },
     )
+  })
+
+  it('refuses a name of spaces only', async () => {
+    const app = await setupApp()
+
+    const response = await ask(app, { name: '   ', where: 'row 3' })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
   })
 })
