@@ -11,6 +11,7 @@ import useApiCall from '~/composables/utils/useApiCall'
 import useToast, { ToastType } from '~/composables/utils/useToast'
 import download from '~/utils/download'
 import { Language } from '~/types'
+import type { VersionPayloadSchema } from '@repo/shared/src/api/admin/settings/version.schema'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import Settings from './settings.vue'
 import setMenu from '~~/tests/utils/setMenu'
@@ -566,6 +567,74 @@ describe('settings page', () => {
       'pages.settings.tabs.archive',
       'pages.settings.tabs.simulation',
     ])
+  })
+
+  describe('update notice', () => {
+    const upToDate: VersionPayloadSchema = {
+      current: '1.4.0',
+      latest: '1.4.0',
+      isUpdateAvailable: false,
+      releaseUrl: null,
+    }
+    const outdated: VersionPayloadSchema = {
+      current: '1.4.0',
+      latest: '1.5.0',
+      isUpdateAvailable: true,
+      releaseUrl: null,
+    }
+    const answerVersion = (version: VersionPayloadSchema) => {
+      const urls: string[] = []
+      vi.mocked(useApiCall).mockImplementation((url) => {
+        urls.push(url)
+        return Promise.resolve(
+          url === '/admin/settings/version' ? version : null,
+        )
+      })
+      return urls
+    }
+
+    it('should point to the maintenance on the general tab when an update is available', async () => {
+      grantPermissions('settingsEdit', 'settingsVersion')
+      answerVersion(outdated)
+      await renderPage()
+
+      const notice = await screen.findByTestId('settings-update-notice')
+      expect(notice).toBeVisible()
+      expect(notice).toHaveTextContent('pages.settings.updateNotice')
+      expect(
+        screen.queryByTestId('settings-maintenance'),
+      ).not.toBeInTheDocument()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'pages.settings.updateNoticeOpen' }),
+      )
+
+      expect(await screen.findByTestId('settings-maintenance')).toBeVisible()
+    })
+
+    it('should show no update notice without an update', async () => {
+      grantPermissions('settingsEdit', 'settingsVersion')
+      const urls = answerVersion(upToDate)
+      await renderPage()
+
+      await waitFor(() => {
+        expect(urls).toContain('/admin/settings/version')
+      })
+      expect(
+        screen.queryByTestId('settings-update-notice'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show no update notice without the permission', async () => {
+      grantPermissions('settingsEdit')
+      const urls = answerVersion(outdated)
+      await renderPage()
+
+      expect(urls).not.toContain('/admin/settings/version')
+      expect(
+        screen.queryByTestId('settings-update-notice'),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('should open the general settings without a tab in the address', async () => {

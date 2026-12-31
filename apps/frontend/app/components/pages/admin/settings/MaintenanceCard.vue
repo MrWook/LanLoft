@@ -13,8 +13,10 @@
             })
           }}
         </p>
-        <div
+        <VAlert
           v-if="version?.latest && version.isUpdateAvailable"
+          type="info"
+          variant="tonal"
           class="mt-4"
           data-testid="maintenance-update"
         >
@@ -52,7 +54,7 @@
               />
             </div>
           </div>
-        </div>
+        </VAlert>
         <p v-if="canBackup" class="mt-4">
           {{ $t('pages.settings.maintenance.backupDescription') }}
         </p>
@@ -88,26 +90,28 @@
 <script lang="ts" setup>
 import { mdiBackupRestore, mdiContentCopy, mdiDownload } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
+import type { VersionPayloadSchema } from '@repo/shared/src/api/admin/settings/version.schema'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import DialogRestoreBackup from '~/components/pages/admin/settings/DialogRestoreBackup.vue'
 import useBackup from '~/composables/admin/useBackup'
-import useLanLoftVersion from '~/composables/admin/useLanLoftVersion'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import useToast from '~/composables/utils/useToast'
+
+// the page loads the version once, the general tab shows its notice from the same answer
+const props = defineProps<{ version: VersionPayloadSchema | null }>()
 
 const $i18n = useI18n()
 const toast = useToast()
 const { user } = useUser()
 const { checkPermissionByRouteName } = usePermissions()
-const { version } = useLanLoftVersion()
 const { downloadBackup } = useBackup()
 
 const canBackup = computed(() => checkPermissionByRouteName('settingsBackup'))
 const isRestoreOpen = ref(false)
 
 const commands = computed(() => {
-  const latest = version.value?.latest
+  const latest = props.version?.latest
   if (!latest) {
     return []
   }

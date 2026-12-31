@@ -21,6 +21,21 @@
     </VCol>
     <!-- The two forms stay rendered, so an unsaved edit in one survives a look at the other. -->
     <VCol v-show="activeTab === 'general'" cols="12">
+      <!-- the update itself is run from the maintenance tab -->
+      <VAlert
+        v-if="version?.isUpdateAvailable && version.latest"
+        type="info"
+        variant="tonal"
+        class="mb-4"
+        data-testid="settings-update-notice"
+      >
+        {{ $t('pages.settings.updateNotice', { version: version.latest }) }}
+        <template #append>
+          <VBtn variant="text" @click="selectTab('maintenance')">
+            {{ $t('pages.settings.updateNoticeOpen') }}
+          </VBtn>
+        </template>
+      </VAlert>
       <LayoutWidgetForm
         :title="$t(`pages.settings.general`)"
         :btn-secondary-show="false"
@@ -256,7 +271,7 @@
     </VCol>
     <!-- the version and the full backup, the restore is for super users only -->
     <VCol v-if="activeTab === 'maintenance'" cols="12">
-      <MaintenanceCard />
+      <MaintenanceCard :version="version" />
     </VCol>
     <!-- not a setting either: it empties the data of the party and starts the next one -->
     <VCol v-if="activeTab === 'archive'" cols="12">
@@ -311,6 +326,7 @@ import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import type { Config } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
+import useLanLoftVersion from '~/composables/admin/useLanLoftVersion'
 import useQueryTab from '~/composables/utils/useQueryTab'
 import { findClipboard } from '~/composables/utils/useCopy'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
@@ -346,6 +362,8 @@ const canMaintain = computed(
     checkPermissionByRouteName('settingsBackup') ||
     user.value.isSuper,
 )
+// one request for the card of the maintenance tab and the notice of the general tab
+const { version } = useLanLoftVersion()
 // the card asks for the status, which the backend refuses without the permission
 const canSimulate = computed(() =>
   checkPermissionByRouteName('simulationStatus'),

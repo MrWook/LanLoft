@@ -867,6 +867,8 @@
       },
       "openScreen": "Open big screen",
       "openScreenHint": "Over plain http the browser cannot keep the screen awake: turn off the sleep of the display in the operating system or the kiosk browser. With https or localhost the screen stays awake on its own.",
+      "updateNotice": "LanLoft {version} is available.",
+      "updateNoticeOpen": "Go to maintenance",
       "simulation": {
         "header": "Party simulation",
         "description": "Simulates attendees who check in, take seats, play, order and more. It changes party data.",

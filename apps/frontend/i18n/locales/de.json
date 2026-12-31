@@ -809,6 +809,8 @@
       },
       "openScreen": "Großbildschirm öffnen",
       "openScreenHint": "Über http kann der Browser den Bildschirm nicht wachhalten: Schalte den Ruhezustand des Anzeigegeräts im Betriebssystem oder Kiosk-Browser aus. Mit https oder localhost bleibt der Bildschirm von selbst an.",
+      "updateNotice": "LanLoft {version} ist verfügbar.",
+      "updateNoticeOpen": "Zur Wartung",
       "simulation": {
         "header": "Party-Simulation",
         "description": "Simuliert Teilnehmer, die einchecken, Plätze belegen, spielen, bestellen und mehr. Sie verändert Partydaten.",

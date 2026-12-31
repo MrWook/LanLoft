@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/vue'
+import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { VersionPayloadSchema } from '@repo/shared/src/api/admin/settings/version.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -25,8 +25,7 @@ const outdated: VersionPayloadSchema = {
 }
 
 const renderCard = async (version: VersionPayloadSchema) => {
-  vi.mocked(useApiCall).mockResolvedValue(version)
-  renderComponent(MaintenanceCard)
+  renderComponent(MaintenanceCard, { props: { version } })
   await screen.findByTestId('maintenance-version')
 }
 
@@ -55,6 +54,23 @@ describe('MaintenanceCard', () => {
     expect(
       screen.queryByTestId('maintenance-command-unix'),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows the update as an info box', async () => {
+    await renderCard(outdated)
+
+    const update = screen.getByTestId('maintenance-update')
+    // the test setup stubs the transition of the alert, which then carries the test id instead of the alert
+    expect(within(update).getByRole('alert')).toHaveClass('v-alert')
+    expect(
+      within(update).getByTestId('maintenance-release-link'),
+    ).toBeInTheDocument()
+    expect(
+      within(update).getByTestId('maintenance-command-unix'),
+    ).toBeInTheDocument()
+    expect(
+      within(update).getByTestId('maintenance-command-windows'),
+    ).toBeInTheDocument()
   })
 
   it('shows the release link and the update commands with copy buttons', async () => {
