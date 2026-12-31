@@ -130,6 +130,17 @@ describe('settingsAndPermissions plugin', () => {
     expect(navigateTo).toHaveBeenCalledWith('/')
   })
 
+  it('should keep a guest on the error page of a refused page, which offers the login', async () => {
+    checkIfRouteIsAllowed.mockReturnValue(false)
+    useError().value = createError({ status: 403 })
+
+    listeners.get(LiveUpdateTopic.SETTINGS)!()
+    await flushPromises()
+
+    expect(navigateTo).not.toHaveBeenCalled()
+    expect(useToast().active.value).toBe(false)
+  })
+
   it('should keep the viewer on a page that is still allowed', async () => {
     listeners.get(LiveUpdateTopic.PERMISSIONS)!()
     listeners.get(LiveUpdateTopic.SETTINGS)!()
