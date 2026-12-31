@@ -264,6 +264,27 @@ describe('food run page', () => {
     })
   })
 
+  // The host's own lines are never booked, so a payment choice would mean nothing to them.
+  it('offers the host no payment choice and no balance warning', async () => {
+    get.mockResolvedValue(
+      createRun({
+        host: { id: ownUserId, displayName: 'Zoe' },
+        people: [bob, { ...own, payment: FoodRunPayment.BALANCE }],
+      }),
+    )
+    await renderPage()
+
+    expect(screen.getAllByTestId('food-run-join-row')).toHaveLength(2)
+    expect(
+      screen.queryByLabelText('pages.foodRuns.join.payment.balance'),
+    ).toBeNull()
+    expect(
+      screen.queryByLabelText('pages.foodRuns.join.payment.cash'),
+    ).toBeNull()
+    // 9.50 is more than the 5.00 on the balance, which does not matter to the host.
+    expect(screen.queryByTestId('food-run-balance-low')).toBeNull()
+  })
+
   it('hides the own balance without ordersList', async () => {
     canList.value = false
     await renderPage()

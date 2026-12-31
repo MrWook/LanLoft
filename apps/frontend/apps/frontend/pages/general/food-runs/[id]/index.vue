@@ -175,6 +175,7 @@
             </div>
 
             <VRadioGroup
+              v-if="!isHost"
               v-model="form.payment"
               :label="$t('pages.foodRuns.join.paymentLabel')"
               :disabled="!isAccepting"
@@ -456,8 +457,14 @@ const formTotal = computed(() =>
 )
 
 // The server falls back to cash when the balance does not cover the share at send time, so this only warns.
+// The host's own lines are never booked, so the host neither chooses a payment nor runs short of balance.
+const isHost = computed(
+  () => !!run.value?.host && run.value.host.id === user.value.userId,
+)
+
 const isBalanceLow = computed(
   () =>
+    !isHost.value &&
     form.value.payment === FoodRunPayment.BALANCE &&
     balance.value !== null &&
     balance.value < formTotal.value,
