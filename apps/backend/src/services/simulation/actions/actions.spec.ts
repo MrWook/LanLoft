@@ -520,6 +520,41 @@ describe('simulation actions', () => {
     ).toEqual([])
   }, 120_000)
 
+  it('chat writes and replies into no read-only room', async () => {
+    const [general] = await fastify.db
+      .select()
+      .from(chatConversationsTable)
+      .where(eq(chatConversationsTable.name, 'general'))
+    const countGeneral = async () =>
+      (await fastify.db.select().from(chatMessagesTable)).filter(
+        (message) => message.conversationId === general.id,
+      ).length
+    const before = await countGeneral()
+    await fastify.db
+      .update(chatConversationsTable)
+      .set({ isReadOnly: true })
+      .where(eq(chatConversationsTable.id, general.id))
+    try {
+      const results: ActionResult[] = []
+      for (let call = 0; call < 60; call++) {
+        results.push(await chat.run(context))
+      }
+
+      // a refused send would answer 403 chatRoomReadOnly
+      expect(
+        results.filter(
+          (result) => typeof result === 'object' && result.statusCode === 403,
+        ),
+      ).toEqual([])
+      expect(await countGeneral()).toBe(before)
+    } finally {
+      await fastify.db
+        .update(chatConversationsTable)
+        .set({ isReadOnly: false })
+        .where(eq(chatConversationsTable.id, general.id))
+    }
+  }, 120_000)
+
   it('chat skips while the chat is switched off', async () => {
     const menu = new MenuRepository(fastify.db)
     const entry = (await menu.findAll()).find((row) => row.titleKey === 'chat')

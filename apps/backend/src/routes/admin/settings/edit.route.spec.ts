@@ -391,6 +391,7 @@ describe('PUT /admin/settings/edit', () => {
       ['a room that is not read-only', '3'],
       ['a room that does not exist', '8'],
     ])('should refuse %s', async (_name, announcementsChatRoomId) => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue('4')
       vi.spyOn(
         ChatConversationsRepository.prototype,
         'findRooms',
@@ -406,7 +407,29 @@ describe('PUT /admin/settings/edit', () => {
       expect(updateSettingMock).not.toHaveBeenCalled()
     })
 
+    it('should save an invalid room that is the stored one', async () => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue('3')
+      const findRoomsMock = vi.spyOn(
+        ChatConversationsRepository.prototype,
+        'findRooms',
+      )
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ announcementsChatRoomId: '3' })
+
+      expect(response.statusCode).toBe(200)
+      expect(findRoomsMock).not.toHaveBeenCalled()
+      expect(updateSettingMock).toHaveBeenCalledWith(
+        'announcementsChatRoomId',
+        '3',
+      )
+    })
+
     it('should accept a read-only room', async () => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue('')
       vi.spyOn(
         ChatConversationsRepository.prototype,
         'findRooms',

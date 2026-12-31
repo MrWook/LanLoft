@@ -5,6 +5,7 @@ import {
   ChatConversationKind,
   chatRoomBody,
 } from '@repo/shared/src/api/general/chat/chat.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import { auditRequest } from '../../../services/auditLog/auditContext'
 import publishChatEvent from '../../../services/chat/publishChatEvent'
@@ -39,10 +40,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: ROUTE_NAME })
       }
 
-      await new ChatConversationsRepository(fastify.db).editRoom(id, {
-        name,
-        isReadOnly: request.body.isReadOnly ?? room.isReadOnly,
-      })
+      const { isAnnouncementsRoomCleared } =
+        await new ChatConversationsRepository(fastify.db).editRoom(id, {
+          name,
+          isReadOnly: request.body.isReadOnly ?? room.isReadOnly,
+        })
+      // The settings page shows the announcement room, so it learns that the room made writable is no longer it.
+      if (isAnnouncementsRoomCleared) {
+        fastify.liveUpdates.publish([LiveUpdateTopic.SETTINGS])
+      }
       auditRequest(request, { targetId: id })
       await publishChatEvent(
         fastify,

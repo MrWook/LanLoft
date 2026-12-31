@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import {
   ATTENDEE,
@@ -20,7 +21,7 @@ const setup = (rooms = [conversationRow(ChatConversationKind.ROOM, 8)]) => {
   ).mockResolvedValue(rooms)
   return vi
     .spyOn(ChatConversationsRepository.prototype, 'editRoom')
-    .mockResolvedValue()
+    .mockResolvedValue({ isAnnouncementsRoomCleared: false })
 }
 
 const edit = async (
@@ -77,6 +78,27 @@ describe('PUT /admin/chat-rooms/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(editMock).toHaveBeenCalledWith(8, { name: 'new', isReadOnly: true })
+  })
+
+  it('publishes the settings topic when the room stopped being the announcement room', async () => {
+    const editMock = setup()
+    editMock.mockResolvedValue({ isAnnouncementsRoomCleared: true })
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const publishMock = vi.spyOn(liveUpdates, 'publish')
+
+    await edit({ name: 'new', isReadOnly: false }, prepare)
+
+    expect(publishMock).toHaveBeenCalledWith([LiveUpdateTopic.SETTINGS])
+  })
+
+  it('publishes no settings topic when the setting stays', async () => {
+    setup()
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const publishMock = vi.spyOn(liveUpdates, 'publish')
+
+    await edit({ name: 'new' }, prepare)
+
+    expect(publishMock).not.toHaveBeenCalled()
   })
 
   it('keeps the flag of the room when the body has none', async () => {

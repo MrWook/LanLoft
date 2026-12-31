@@ -749,8 +749,8 @@ describe('ChatConversationsRepository', () => {
       await repository.editRoom(first, { name: 'renamed', isReadOnly: false })
       expect((await repository.findEntry(first))?.name).toBe('renamed')
 
-      expect(await repository.removeRoom(first)).toBe(true)
-      expect(await repository.removeRoom(first)).toBe(false)
+      expect((await repository.removeRoom(first)).isRemoved).toBe(true)
+      expect((await repository.removeRoom(first)).isRemoved).toBe(false)
     })
 
     it('should not rename or remove a group as a room', async () => {
@@ -759,7 +759,8 @@ describe('ChatConversationsRepository', () => {
       await repository.editRoom(group.id, { name: 'renamed', isReadOnly: true })
 
       expect((await repository.findEntry(group.id))?.name).toBe('someGroup')
-      expect(await repository.removeRoom(group.id)).toBe(false)
+      expect((await repository.findEntry(group.id))?.isReadOnly).toBe(false)
+      expect((await repository.removeRoom(group.id)).isRemoved).toBe(false)
     })
 
     it('should store and list isReadOnly of a room', async () => {
@@ -805,10 +806,18 @@ describe('ChatConversationsRepository', () => {
         conversationIds.push(room)
         await setSetting(String(room))
 
-        await repository.editRoom(room, { name: 'news', isReadOnly: true })
+        const kept = await repository.editRoom(room, {
+          name: 'news',
+          isReadOnly: true,
+        })
+        expect(kept.isAnnouncementsRoomCleared).toBe(false)
         expect(await readSetting()).toBe(String(room))
 
-        await repository.editRoom(room, { name: 'news', isReadOnly: false })
+        const cleared = await repository.editRoom(room, {
+          name: 'news',
+          isReadOnly: false,
+        })
+        expect(cleared.isAnnouncementsRoomCleared).toBe(true)
         expect(await readSetting()).toBe('')
       })
 
@@ -826,7 +835,10 @@ describe('ChatConversationsRepository', () => {
         const room = await repository.createRoom('news', true)
         await setSetting(String(room))
 
-        expect(await repository.removeRoom(room)).toBe(true)
+        expect(await repository.removeRoom(room)).toEqual({
+          isRemoved: true,
+          isAnnouncementsRoomCleared: true,
+        })
 
         expect(await readSetting()).toBe('')
       })

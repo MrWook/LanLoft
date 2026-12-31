@@ -9,7 +9,8 @@ import publishChatEvent from '../chat/publishChatEvent'
 
 const ELLIPSIS = '…'
 
-// An announcement may be longer than a chat message, so it is cut with an ellipsis that fits into the limit.
+// A guard only: an announcement is at most ANNOUNCEMENT_MAX_LENGTH (280) characters, below the limit of a chat message,
+// but the limits are separate constants, so a message that ever outgrows the chat is cut with an ellipsis that fits.
 const fitToChat = (message: string): string => {
   if (message.length <= CHAT_BODY_MAX_LENGTH) {
     return message

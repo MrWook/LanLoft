@@ -275,10 +275,12 @@ const reply = async (
   )
 }
 
+// Reacting works in a read-only room too, so it takes every room and the writable ones for its fallback.
 const react = async (
   context: ActionContext,
   actor: LiveUser,
   rooms: ChatConversation[],
+  writableRooms: ChatConversation[],
   attendees: LiveUser[],
 ): Promise<ActionResult> => {
   const room = pick(context.random, rooms)
@@ -292,7 +294,7 @@ const react = async (
   const target = pick(context.random, loaded.messages)
   const emoji = pick(context.random, [...SIM_CHAT_EMOJIS])
   if (!target || emoji === undefined) {
-    return await writeToRoom(context, actor, rooms, attendees)
+    return await writeToRoom(context, actor, writableRooms, attendees)
   }
   // the route answers a second reaction of the same emoji with a conflict
   const isReacted = target.reactions.some(
@@ -414,6 +416,10 @@ const chat: SimulationAction = {
     if (rooms.length === 0) {
       return 'skipped'
     }
+    // Only a holder of chatModerate writes into a read-only room, which no simulated attendee is.
+    const writableRooms = rooms.filter(
+      (conversation) => !conversation.isReadOnly,
+    )
     const groups = loaded.data.conversations.filter(
       (conversation) =>
         conversation.kind === ChatConversationKind.GROUP &&
@@ -422,13 +428,13 @@ const chat: SimulationAction = {
 
     const roll = context.random()
     if (roll < 0.55) {
-      return await writeToRoom(context, actor, rooms, attendees)
+      return await writeToRoom(context, actor, writableRooms, attendees)
     }
     if (roll < 0.7) {
-      return await reply(context, actor, rooms, attendees)
+      return await reply(context, actor, writableRooms, attendees)
     }
     if (roll < 0.85) {
-      return await react(context, actor, rooms, attendees)
+      return await react(context, actor, rooms, writableRooms, attendees)
     }
     if (roll < 0.95) {
       return await writeDirect(context, actor, attendees)

@@ -636,8 +636,8 @@ class ChatConversationsRepository {
   async editRoom(
     id: number,
     change: { name: string; isReadOnly: boolean },
-  ): Promise<void> {
-    await this.db.transaction(async (transaction) => {
+  ): Promise<{ isAnnouncementsRoomCleared: boolean }> {
+    return await this.db.transaction(async (transaction) => {
       await transaction
         .update(chatConversationsTable)
         .set({ name: change.name, isReadOnly: change.isReadOnly })
@@ -648,18 +648,24 @@ class ChatConversationsRepository {
           ),
         )
         .execute()
-      if (!change.isReadOnly) {
-        await this.clearAnnouncementsRoom(transaction, id)
+      if (change.isReadOnly) {
+        return { isAnnouncementsRoomCleared: false }
       }
+      const isAnnouncementsRoomCleared = await this.clearAnnouncementsRoom(
+        transaction,
+        id,
+      )
+      return { isAnnouncementsRoomCleared }
     })
   }
 
-  // The setting row exists once the announcements feature is migrated, until then the update matches nothing.
+  // The setting row exists once the announcements feature is migrated, until then the update matches nothing. The
+  // answer tells whether the setting held this room, so the caller can tell the settings page.
   private async clearAnnouncementsRoom(
     executor: Executor,
     id: number,
-  ): Promise<void> {
-    await executor
+  ): Promise<boolean> {
+    const [result] = await executor
       .update(settingsTable)
       .set({ value: '' })
       .where(
@@ -669,9 +675,12 @@ class ChatConversationsRepository {
         ),
       )
       .execute()
+    return result.affectedRows > 0
   }
 
-  async removeRoom(id: number): Promise<boolean> {
+  async removeRoom(
+    id: number,
+  ): Promise<{ isRemoved: boolean; isAnnouncementsRoomCleared: boolean }> {
     return await this.db.transaction(async (transaction) => {
       const [result] = await transaction
         .delete(chatConversationsTable)
@@ -683,10 +692,13 @@ class ChatConversationsRepository {
         )
         .execute()
       if (result.affectedRows === 0) {
-        return false
+        return { isRemoved: false, isAnnouncementsRoomCleared: false }
       }
-      await this.clearAnnouncementsRoom(transaction, id)
-      return true
+      const isAnnouncementsRoomCleared = await this.clearAnnouncementsRoom(
+        transaction,
+        id,
+      )
+      return { isRemoved: true, isAnnouncementsRoomCleared }
     })
   }
 

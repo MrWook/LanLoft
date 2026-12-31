@@ -91,9 +91,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
-      // Announcements are posted into this room as their author, so only a room that is read-only can hold them.
+      // Announcements are posted into this room as their author, so only a room that is read-only can hold them. The
+      // page sends every setting with each save, so only a room that differs from the stored one is checked: a stale
+      // tab or a race must not refuse every other change.
       const { announcementsChatRoomId } = request.body.settings
-      if (announcementsChatRoomId !== undefined && announcementsChatRoomId) {
+      const storedRoomId = announcementsChatRoomId
+        ? await settingsRepository.findValue('announcementsChatRoomId')
+        : undefined
+      if (announcementsChatRoomId && announcementsChatRoomId !== storedRoomId) {
         const rooms = await new ChatConversationsRepository(
           fastify.db,
         ).findRooms()
