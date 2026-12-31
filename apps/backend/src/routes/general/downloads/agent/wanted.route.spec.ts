@@ -89,12 +89,24 @@ describe('GET /general/downloads/agent/wanted', () => {
       },
       {
         downloadId: 2,
-        name: 'Download 2',
+        name: 'a.iso',
         size: null,
         checksum: null,
         source: 'https://example.com/a.iso',
       },
     ])
+  })
+
+  it('should name a link by a plain file name even when its address has none', async () => {
+    const app = await setupApp([
+      download(1, { name: 'Maps/Pack.part', url: 'https://example.com/dl/' }),
+    ])
+
+    const response = await get(app)
+
+    expect(
+      response.json<{ name: string }[]>().map((item) => item.name),
+    ).toEqual(['Maps_Pack'])
   })
 
   it('should never want a download of the agent itself', async () => {
