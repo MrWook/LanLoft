@@ -45,9 +45,11 @@
 
     <!-- Games Table -->
     <VCol cols="12" class="entry-row">
+      <AdminGamesFilter v-model="filter" />
       <VDataTable
         v-model="selectedGames"
         :headers="headers"
+        :search="filter.search"
         :items="data || []"
         item-value="name"
         :loading="status === 'pending'"
@@ -76,6 +78,7 @@ import type { DataTableHeader } from '~/types'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogUpdateData from '~/components/dialogs/pages/DialogUpdateData.vue'
 import useGames from '~/composables/admin/useGames'
+import AdminGamesFilter from '~/components/pages/admin/AdminGamesFilter.vue'
 
 // Composables
 const $games = useGames()
@@ -99,6 +102,7 @@ const maxSelection = 2
 const isUpdateDataDialogOpen = ref(false)
 const isMergeDialogOpen = ref(false)
 const mergeDialogData = ref<any>(null)
+const filter = ref({ search: '' })
 
 // Table headers
 const headers: DataTableHeader[] = [
@@ -110,12 +114,10 @@ const headers: DataTableHeader[] = [
   {
     title: $i18n.t('pages.games.table.gamedigId'),
     key: 'gamedigId',
-    sortable: false,
   },
   {
     title: $i18n.t('pages.games.table.etiId'),
     key: 'etiId',
-    sortable: false,
   },
 ]
 
