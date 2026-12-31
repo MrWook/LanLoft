@@ -119,4 +119,31 @@ describe('notificationText', () => {
       ).toBe(withdrawn)
     },
   )
+
+  it.each([
+    [
+      'de',
+      'Das Essen von "Pizza" ist da!',
+      '"Pizza" wurde abgesagt. Bezahltes Guthaben ist zurückgebucht.',
+      '"Pizza" ist bestellt. Bitte bezahle deinen Anteil bar.',
+    ],
+    [
+      'en',
+      'The food of "Pizza" is here!',
+      '"Pizza" was canceled. Balance payments have been refunded.',
+      '"Pizza" is ordered. Please pay your share in cash.',
+    ],
+  ])('fills the food run texts in %s', (language, arrived, canceled, cash) => {
+    const params = { title: 'Pizza' }
+
+    expect(
+      notificationText(language, NotificationKey.FOOD_RUN_ARRIVED, params),
+    ).toBe(arrived)
+    expect(
+      notificationText(language, NotificationKey.FOOD_RUN_CANCELED, params),
+    ).toBe(canceled)
+    expect(
+      notificationText(language, NotificationKey.FOOD_RUN_PAY_CASH, params),
+    ).toBe(cash)
+  })
 })

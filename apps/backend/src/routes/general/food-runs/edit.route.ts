@@ -1,0 +1,52 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import { editFoodRunBodySchema } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
+import { foodRunParamsSchema } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
+import FoodRunRepository from '../../../db/repository/FoodRuns'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
+import { FOOD_RUNS_MANAGE_PERMISSION } from './helper/canManageFoodRun'
+import loadManagedRun from './helper/loadManagedRun'
+import rethrowFoodRunError from './helper/rethrowFoodRunError'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description:
+      'Change an open food run and its menu. Only the host or whoever manages food runs may',
+    tags: ['food-runs'],
+    params: foodRunParamsSchema,
+    body: editFoodRunBodySchema,
+    response: {
+      200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
+      403: { $ref: 'HttpError' },
+      404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
+    },
+  }
+  fastify.put(
+    '/:id',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'foodRunsHost',
+        checkedPermissions: [FOOD_RUNS_MANAGE_PERMISSION],
+        liveUpdateTopics: [LiveUpdateTopic.FOOD_RUNS],
+      },
+    },
+    async (request) => {
+      const user = requireRequestUser(fastify, request, 'foodRunsHost')
+      const { id } = request.params
+      await loadManagedRun(fastify, user, id, 'foodRunsHost')
+
+      try {
+        await new FoodRunRepository(fastify.db).edit(id, request.body)
+      } catch (error) {
+        rethrowFoodRunError(fastify, error, 'foodRunsHost')
+      }
+    },
+  )
+}
+
+export default routes

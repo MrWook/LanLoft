@@ -17,6 +17,9 @@ export enum NotificationKey {
   HELP_DESK_CLAIMED = 'helpDeskClaimed',
   HELP_DESK_CLOSED = 'helpDeskClosed',
   HELP_DESK_WITHDRAWN = 'helpDeskWithdrawn',
+  FOOD_RUN_ARRIVED = 'foodRunArrived',
+  FOOD_RUN_CANCELED = 'foodRunCanceled',
+  FOOD_RUN_PAY_CASH = 'foodRunPayCash',
 }
 
 type Language = 'de' | 'en'
@@ -51,6 +54,11 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Deine Anfrage an den Helpdesk wurde geschlossen.',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} hat die Anfrage zurückgezogen.',
+    [NotificationKey.FOOD_RUN_ARRIVED]: 'Das Essen von "{title}" ist da!',
+    [NotificationKey.FOOD_RUN_CANCELED]:
+      '"{title}" wurde abgesagt. Bezahltes Guthaben ist zurückgebucht.',
+    [NotificationKey.FOOD_RUN_PAY_CASH]:
+      '"{title}" ist bestellt. Bitte bezahle deinen Anteil bar.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -77,6 +85,11 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.HELP_DESK_CLOSED]: 'Your help desk request was closed.',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} withdrew their request.',
+    [NotificationKey.FOOD_RUN_ARRIVED]: 'The food of "{title}" is here!',
+    [NotificationKey.FOOD_RUN_CANCELED]:
+      '"{title}" was canceled. Balance payments have been refunded.',
+    [NotificationKey.FOOD_RUN_PAY_CASH]:
+      '"{title}" is ordered. Please pay your share in cash.',
   },
 }
 

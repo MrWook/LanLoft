@@ -1,0 +1,236 @@
+import { describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import FoodRunRepository from '../../../db/repository/FoodRuns'
+import PermissionsRepository from '../../../db/repository/Permissions'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import FoodRunError from '../../../services/foodRuns/FoodRunError'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
+import {
+  ATTENDEE,
+  injectAs,
+  routeConfigsOf,
+} from '../../../../tests/tournament/routeHarness'
+import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
+import statusRoute from './status.route'
+
+const setStatus = (status: string, user = ATTENDEE as typeof ATTENDEE | null) =>
+  injectAs(
+    statusRoute,
+    { method: 'PUT', url: '/tournaments/4/status', payload: { status } },
+    user,
+  )
+
+const booking = { userId: 7, amount: -1600, balance: { from: 2000, to: 400 } }
+
+describe('PUT /general/food-runs/:id/status', () => {
+  it('should need the foodRunsHost permission, check foodRunsManage and publish the food runs topic', async () => {
+    expect(await routeConfigsOf(statusRoute)).toEqual([
+      {
+        method: 'PUT',
+        config: {
+          name: 'foodRunsHost',
+          isPermissionNeeded: true,
+          checkedPermissions: ['foodRunsManage'],
+          liveUpdateTopics: [LiveUpdateTopic.FOOD_RUNS],
+        },
+      },
+    ])
+  })
+
+  it('status ordered sends and notifies the cash payers', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    const sendMock = vi
+      .spyOn(FoodRunRepository.prototype, 'send')
+      .mockResolvedValue({
+        cash: [7],
+        participantIds: [ATTENDEE.userId, 7],
+        bookings: [booking],
+      })
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+
+    const response = await setStatus(FoodRunStatus.ORDERED)
+
+    expect(response.statusCode).toBe(200)
+    expect(sendMock).toHaveBeenCalledExactlyOnceWith(
+      4,
+      ATTENDEE.userId,
+      expect.any(Date),
+    )
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [7],
+      NotificationKey.FOOD_RUN_PAY_CASH,
+      { title: 'Pizza' },
+      ATTENDEE.userId,
+    )
+  })
+
+  it('status delivered notifies all participants except the actor', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
+      foodRun({ status: FoodRunStatus.ORDERED }),
+    )
+    const setStatusMock = vi
+      .spyOn(FoodRunRepository.prototype, 'setStatus')
+      .mockResolvedValue()
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+
+    const response = await setStatus(FoodRunStatus.DELIVERED)
+
+    expect(response.statusCode).toBe(200)
+    expect(setStatusMock).toHaveBeenCalledExactlyOnceWith(
+      4,
+      FoodRunStatus.DELIVERED,
+      expect.any(Date),
+    )
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [ATTENDEE.userId, 7],
+      NotificationKey.FOOD_RUN_ARRIVED,
+      { title: 'Pizza' },
+      ATTENDEE.userId,
+    )
+  })
+
+  it('status canceled refunds and notifies the participants except the actor', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
+      foodRun({ status: FoodRunStatus.ORDERED }),
+    )
+    const cancelMock = vi
+      .spyOn(FoodRunRepository.prototype, 'cancel')
+      .mockResolvedValue({
+        participantIds: [ATTENDEE.userId, 7],
+        bookings: [{ ...booking, amount: 1600 }],
+      })
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+
+    const response = await setStatus(FoodRunStatus.CANCELED)
+
+    expect(response.statusCode).toBe(200)
+    expect(cancelMock).toHaveBeenCalledExactlyOnceWith(
+      4,
+      ATTENDEE.userId,
+      expect.any(Date),
+    )
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [ATTENDEE.userId, 7],
+      NotificationKey.FOOD_RUN_CANCELED,
+      { title: 'Pizza' },
+      ATTENDEE.userId,
+    )
+  })
+
+  // The audit-log plan has not landed, so there is no auditRequest to spy on yet.
+  it.todo('send and cancel hand each booking to auditRequest')
+
+  it.each([
+    [FoodRunStatus.OPEN, FoodRunStatus.OPEN],
+    [FoodRunStatus.OPEN, FoodRunStatus.DELIVERED],
+    [FoodRunStatus.ORDERED, FoodRunStatus.ORDERED],
+    [FoodRunStatus.DELIVERED, FoodRunStatus.CANCELED],
+    [FoodRunStatus.CANCELED, FoodRunStatus.ORDERED],
+  ])(
+    'should refuse a change from %s to %s before touching the run',
+    async (from, to) => {
+      vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
+        foodRun({ status: from }),
+      )
+      const sendMock = vi.spyOn(FoodRunRepository.prototype, 'send')
+      const cancelMock = vi.spyOn(FoodRunRepository.prototype, 'cancel')
+      const setStatusMock = vi.spyOn(FoodRunRepository.prototype, 'setStatus')
+      const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+
+      const response = await setStatus(to)
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe('foodRunStatusInvalid')
+      expect(sendMock).not.toHaveBeenCalled()
+      expect(cancelMock).not.toHaveBeenCalled()
+      expect(setStatusMock).not.toHaveBeenCalled()
+      expect(notifyMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should answer with the code the repository refuses with and tell nobody', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'send').mockRejectedValue(
+      new FoodRunError(ErrorCodes.foodRunEmpty),
+    )
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+
+    const response = await setStatus(FoodRunStatus.ORDERED)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('foodRunEmpty')
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('should still answer 200 when notifying fails', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
+      foodRun({ status: FoodRunStatus.ORDERED }),
+    )
+    vi.spyOn(FoodRunRepository.prototype, 'setStatus').mockResolvedValue()
+    vi.spyOn(Notifier.prototype, 'notify').mockRejectedValue(
+      new Error('database gone'),
+    )
+
+    const response = await setStatus(FoodRunStatus.DELIVERED)
+
+    expect(response.statusCode).toBe(200)
+  })
+
+  it('should refuse a user who neither hosts nor holds foodRunsManage', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue(null)
+    const sendMock = vi.spyOn(FoodRunRepository.prototype, 'send')
+
+    const response = await setStatus(FoodRunStatus.ORDERED, OTHER_ATTENDEE)
+
+    expect(response.statusCode).toBe(403)
+    expect(response.json().code).toBe('accessDenied')
+    expect(sendMock).not.toHaveBeenCalled()
+  })
+
+  it("should let a holder of foodRunsManage cancel another's run", async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 9,
+      routeName: 'foodRunsManage',
+      permissionGroupId: 2,
+    })
+    const cancelMock = vi
+      .spyOn(FoodRunRepository.prototype, 'cancel')
+      .mockResolvedValue({ participantIds: [ATTENDEE.userId, 7], bookings: [] })
+
+    const response = await setStatus(FoodRunStatus.CANCELED, OTHER_ATTENDEE)
+
+    expect(response.statusCode).toBe(200)
+    expect(cancelMock).toHaveBeenCalledExactlyOnceWith(
+      4,
+      OTHER_ATTENDEE.userId,
+      expect.any(Date),
+    )
+  })
+
+  it('should answer 404 for an unknown run', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(null)
+
+    const response = await setStatus(FoodRunStatus.ORDERED)
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it('should reject an unknown status', async () => {
+    const getMock = vi.spyOn(FoodRunRepository.prototype, 'get')
+
+    const response = await setStatus('eaten')
+
+    expect(response.statusCode).toBe(400)
+    expect(getMock).not.toHaveBeenCalled()
+  })
+})
