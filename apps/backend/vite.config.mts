@@ -10,10 +10,12 @@ export default defineConfig({
     environment: 'node',
     coverage: {
       reporter: ['text', 'json', 'html'],
-      reportsDirectory: './specs/coverage',
+      reportsDirectory: './tests/coverage',
       include: ['src/**/*.ts'],
     },
     reporters: ['default', 'junit'],
-    outputFile: './specs/reports/junit.xml',
+    outputFile: './tests/reports/junit.xml',
+    globalSetup: 'tests/setup/setupVitest.ts',
+    mockReset: true,
   },
 })

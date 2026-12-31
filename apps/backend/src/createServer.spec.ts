@@ -1,5 +1,5 @@
 import { it, describe, expect } from 'vitest'
-import createServer from '../src/server'
+import createServer from './createServer'
 
 describe('Error', () => {
   it('should render 403 error', async () => {
