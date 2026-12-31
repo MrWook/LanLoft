@@ -72,6 +72,12 @@ describe('assertPublicAddress', () => {
       '::a00:1',
       // 6to4 of 127.0.0.1
       '2002:7f00:1::1',
+      // NAT64 of 10.0.0.1, the well-known and the local-use prefix
+      '64:ff9b::a00:1',
+      '64:ff9b:1::a00:1',
+      '64:ff9b:1:ffff::1',
+      // the 6to4 relay anycast
+      '192.88.99.1',
       // Teredo
       '2001:0:4136:e378:8000:63bf:3fff:fdd2',
       // site-local
@@ -86,7 +92,12 @@ describe('assertPublicAddress', () => {
     await expect(
       assertPublicAddress(
         'hooks.example.com',
-        resolvingTo('2001:4860:4860::8888', '2003::1'),
+        resolvingTo(
+          '2001:4860:4860::8888',
+          '2003::1',
+          '64:ff9b:2::1',
+          '192.88.100.1',
+        ),
       ),
     ).resolves.toBeUndefined()
   })

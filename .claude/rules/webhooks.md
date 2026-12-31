@@ -23,7 +23,8 @@ last 4 characters), the edit keeps the stored URL when the body has none, and cr
 (`webhookUrlNotHttps`), one with a user name or password (`webhookUrlCredentials`: fetch refuses to send it and quotes
 the URL, password and all, in its error) and one whose host resolves to a private, loopback or link-local address
 (`webhookUrlNotPublic`, `services/webhooks/assertPublicAddress.ts`, which also blocks the IPv6 ranges that carry an
-IPv4 address: IPv4-compatible, 6to4, Teredo, and site-local); a failed lookup is refused too. The test sends
+IPv4 address: IPv4-compatible, NAT64 (the well-known `64:ff9b::/96` and the local-use `64:ff9b:1::/48`), 6to4
+and its relay range `192.88.99.0/24`, Teredo, and site-local); a failed lookup is refused too. The test sends
 "This is a test message from LanLoft." as an announcement through `fastify.webhook.send` (no delivery, no retry) and
 answers `{ outcome: 'answered', status }` or `{ outcome: 'failed', error }`. The webhooks publish no live-update topic.
 

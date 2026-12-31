@@ -29,6 +29,7 @@ const IPV4_RANGES: readonly [string, number][] = [
   ['172.16.0.0', 12], // private
   ['192.0.0.0', 24], // IETF protocol assignments
   ['192.0.2.0', 24], // documentation
+  ['192.88.99.0', 24], // 6to4 relay anycast, deprecated, which relays to an IPv4 address
   ['192.168.0.0', 16], // private
   ['198.18.0.0', 15], // benchmarking
   ['198.51.100.0', 24], // documentation
@@ -41,6 +42,7 @@ const IPV6_RANGES: readonly [string, number][] = [
   ['::1', 128], // loopback
   ['::', 96], // IPv4-compatible (::127.0.0.1), deprecated, which carries an IPv4 address
   ['64:ff9b::', 96], // NAT64, which reaches IPv4 addresses
+  ['64:ff9b:1::', 48], // local-use NAT64 (RFC 8215), which reaches the IPv4 addresses of the LAN
   ['100::', 64], // discard
   ['2001::', 32], // Teredo, which tunnels to an IPv4 address
   ['2001:db8::', 32], // documentation

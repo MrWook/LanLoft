@@ -73,13 +73,14 @@ describe('GET /general/help-desk/:id/image', () => {
     app: Awaited<ReturnType<typeof setupApp>>,
     userId: number,
     isSuper = false,
+    mustChangePassword = false,
   ) => {
     vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
       status: UserStatus.ACTIVE,
       username: `user${userId.toString()}`,
       permissionGroupId: 2,
       isSuper,
-      mustChangePassword: false,
+      mustChangePassword,
       passwordChangedAt: null,
     })
     await app.ready()
@@ -98,9 +99,15 @@ describe('GET /general/help-desk/:id/image', () => {
     }
   }
 
-  const get = async (userId: number | null, isSuper = false) => {
+  const get = async (
+    userId: number | null,
+    isSuper = false,
+    mustChangePassword = false,
+  ) => {
     const app = await setupApp()
-    const cookies = await (userId === null ? {} : asUser(app, userId, isSuper))
+    const cookies = await (userId === null
+      ? {}
+      : asUser(app, userId, isSuper, mustChangePassword))
     return await app.inject({
       method: 'GET',
       url: '/help-desk/9/image',
@@ -175,6 +182,34 @@ describe('GET /general/help-desk/:id/image', () => {
 
   it('answers 401 without a session', async () => {
     const response = await get(null)
+
+    expect(response.statusCode).toBe(401)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.authenticationNeeded,
+    )
+  })
+
+  it('answers 401 to a handler who must change the password', async () => {
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 1,
+      permissionGroupId: 2,
+      routeName: 'helpDeskClaim',
+    })
+
+    const response = await get(8, false, true)
+
+    expect(response.statusCode).toBe(401)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.authenticationNeeded,
+    )
+  })
+
+  // a forgotten password's reset sets the flag on the asker, whose own ticket must stay held back as well
+  it('answers 401 to the asker who must change the password', async () => {
+    const response = await get(5, false, true)
 
     expect(response.statusCode).toBe(401)
     expect(response.json<ErrorBody>().code).toBe(
