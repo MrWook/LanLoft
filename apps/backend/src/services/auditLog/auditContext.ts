@@ -47,6 +47,10 @@ export const auditRequest = (
   }
 }
 
+// The group an admin views the app as, if the request runs in a view.
+export const readViewAsGroupId = (request: FastifyRequest): number | null =>
+  request.user?.viewAs?.permissionGroupId ?? null
+
 export const readAudit = (request: FastifyRequest): AuditState | undefined =>
   states.get(request)
 

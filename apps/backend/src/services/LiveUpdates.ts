@@ -1,5 +1,6 @@
 import type { WebSocket } from '@fastify/websocket'
 import type { RequestUser } from '../fastify/plugins/authenticate/findRequestUser'
+import type { ViewAs } from '../fastify/plugins/authenticate/effectivePermissions'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
 import { CHAT_PRESENCE_GRACE_MS } from '@repo/shared/src/api/general/chat/chat.schema'
 import {
@@ -59,8 +60,11 @@ class LiveUpdatesService {
   constructor(
     private delay = 1000,
     private heartbeatInterval = 30_000,
+    // While the session views the app as a group, the second argument names the view and the permissions are those
+    // the group and the admin both hold.
     private loadHeldPermissions: (
       permissionGroupId: number,
+      viewAs?: ViewAs,
     ) => Promise<readonly string[]> = async () => [],
     private presenceGrace = CHAT_PRESENCE_GRACE_MS,
   ) {}
@@ -231,9 +235,13 @@ class LiveUpdatesService {
     session.heldRequests += 1
     const request = session.heldRequests
     const groupId = session.user.permissionGroupId
+    const viewAs = session.user.viewAs ?? null
     let held: ReadonlySet<string> | null = null
     try {
-      held = new Set(await this.loadHeldPermissions(groupId))
+      const loaded = viewAs
+        ? await this.loadHeldPermissions(groupId, viewAs)
+        : await this.loadHeldPermissions(groupId)
+      held = new Set(loaded)
     } catch {
       // Handled below, the same way for the sockets that closed meanwhile
     }
@@ -299,8 +307,11 @@ class LiveUpdatesService {
       client.close(SESSION_ENDED_CODE)
       return
     }
+    // A view started or ended, or changed to another group, changes what the session holds like a move does.
     const hasMovedGroup =
-      user.permissionGroupId !== current.user.permissionGroupId
+      user.permissionGroupId !== current.user.permissionGroupId ||
+      (user.viewAs?.permissionGroupId ?? null) !==
+        (current.user.viewAs?.permissionGroupId ?? null)
     current.user = user
     if (hasMovedGroup) {
       current.held = new Set()

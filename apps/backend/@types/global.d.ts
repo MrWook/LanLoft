@@ -3,6 +3,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { CustomErrors } from '../src/fastify/errors/customErrors'
 import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
+import type { ViewAs } from '../src/fastify/plugins/authenticate/effectivePermissions'
 import PlayingService from '../src/services/Playing'
 import type GamedigGameServerPoll from '../src/helper/GamedigGameServerPoll'
 import type LanServerSync from '../src/helper/LanServerSync'
@@ -62,6 +63,9 @@ declare module 'fastify' {
     // only a super user may call the route, whatever the groups hold; it is no permission to grant, see
     // authentication.ts and getGrantablePermissions.ts
     isSuperOnly?: boolean
+    // the route is checked against the permissions the user really has while they view the app as a group, so the
+    // logout, `me` and the routes of the view stay reachable whatever the group holds, see authentication.ts
+    isViewAsExempt?: boolean
     // overrides whether the route is audited: false opts a write out, true audits a read, see plugins/auditLog.ts
     audit?: boolean
   }
@@ -87,7 +91,9 @@ declare module '@fastify/jwt' {
       userId: number
       exp: Date
       permissionGroupId: number
+      // false while the user views the app as a group
       isSuper: boolean
+      viewAs?: ViewAs | null
     } | null
   }
 }

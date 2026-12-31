@@ -1142,6 +1142,7 @@
         "toggleArea": "Show or hide the permissions of {area}"
       },
       "areas": {
+        "authenticate": "Sign-in",
         "adminAnnouncements": "Announcement overview",
         "adminAnnouncementsScheduled": "Scheduled announcements",
         "adminAttendance": "Attendance",
@@ -1265,6 +1266,7 @@
         "sponsorsEdit": "Edit and reorder sponsors and change their logo",
         "sponsorsDelete": "Delete sponsors",
         "launcherSettingsList": "See the launcher settings",
+        "viewAsGroup": "View the app as a permission group, with at most your own permissions",
         "launcherSettingsEdit": "Edit the launcher settings",
         "downloadsCreate": "Add downloads",
         "downloadsEdit": "Edit downloads",
@@ -2713,6 +2715,7 @@
       "tournamentTemplateNotFound": "The tournament template no longer exists. Reload the list.",
       "userChanged": "The user was changed meanwhile. The list shows the current state.",
       "permissionGroupNotFound": "The permission group no longer exists. Reload the page and pick another one.",
+      "viewAsGroupInvalid": "The app cannot be viewed as this permission group. Pick another one.",
       "gameServerNotFound": "The game server no longer exists. Reload the page and pick another one.",
       "agentTokenInvalid": "The token of the poll agent is missing or wrong.",
       "timetableEntryInvalid": "A timetable entry must end after it starts.",

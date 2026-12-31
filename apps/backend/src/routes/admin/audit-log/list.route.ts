@@ -43,6 +43,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           scope: entry.scope,
           targetId: entry.targetId,
           change: entry.change,
+          viewAsGroupId: entry.viewAsGroupId,
+          viewAsGroupName: entry.viewAsGroupName,
         })),
         hasMore,
         ...options,

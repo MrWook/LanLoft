@@ -17,6 +17,8 @@ export interface JwtContent {
   passwordChangedAt?: number | null
   // the serverSecrets row of the same name at the time of issue, see sessionEpoch.ts; null when none was loaded
   sessionEpoch?: string | null
+  // the group the admin views the app as, see effectivePermissions.ts; absent or null without a view
+  viewAsGroupId?: number | null
   aud: string
   sub: string
   iat: number

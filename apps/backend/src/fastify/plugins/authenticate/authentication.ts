@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import fastifyPlugin from 'fastify-plugin'
-import PermissionsRepository from '../../../db/repository/Permissions'
 import findSessionUser from './findSessionUser'
+import { holdsEffectivePermission, withoutView } from './effectivePermissions'
 import { JwtContent } from '../../../types'
 
 export const PASSWORD_CHANGE_ROUTE_NAME = 'profileUpdate'
@@ -31,9 +31,16 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
         return
       }
 
-      // no group can be granted such a route, so a super user is the only one who passes
+      // While the user views the app as a group, the routes are checked against what the group and the user both hold,
+      // except those that must stay reachable whatever the group holds (the logout, `me` and the view itself), which
+      // are checked against what the user really has.
+      const checked = request.routeOptions.config.isViewAsExempt
+        ? withoutView(user)
+        : user
+
+      // no group can be granted such a route, so a super user is the only one who passes, and not while viewing
       if (request.routeOptions.config.isSuperOnly) {
-        if (!user.isSuper) {
+        if (!checked.isSuper) {
           throw fastify.customErrors.accessDenied({
             origin: 'Authentication middleware',
           })
@@ -41,22 +48,15 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
         return
       }
 
-      if (user.isSuper) {
-        return
-      }
-
       // the group's own permissions and those of the user group, for the route's own permission or any of those that
       // also grant it
-      const permissionsRepository = new PermissionsRepository(fastify.db)
       const { name, alsoGrantedBy = [] } = request.routeOptions.config
-      for (const permissionName of [name, ...alsoGrantedBy]) {
-        const foundPermission = await permissionsRepository.findRoutePermission(
-          user.permissionGroupId,
-          permissionName,
-        )
-        if (foundPermission) {
-          return
-        }
+      const isAllowed = await holdsEffectivePermission(fastify.db, checked, [
+        name,
+        ...alsoGrantedBy,
+      ])
+      if (isAllowed) {
+        return
       }
 
       throw fastify.customErrors.accessDenied({

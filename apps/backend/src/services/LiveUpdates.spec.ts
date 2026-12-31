@@ -255,6 +255,38 @@ describe('LiveUpdatesService', () => {
       expect(guest.send).not.toHaveBeenCalled()
     })
 
+    it('sends a holders event only within the intersection', async () => {
+      // the loader answers the intersection of the group and the admin, as the plugin computes it
+      const loadHeld = vi
+        .fn<
+          (
+            id: number,
+            viewAs?: { permissionGroupId: number },
+          ) => Promise<readonly string[]>
+        >()
+        .mockImplementation(async (_id, viewAs) => (viewAs ? [] : ['chatList']))
+      const service = createService(loadHeld)
+      // a super user viewing as a group: isSuper is false in the session while the view lasts
+      const viewing = await addUserClient(service, {
+        userId: 4,
+        permissionGroupId: 1,
+        isSuper: false,
+        viewAs: { permissionGroupId: 7, name: 'crew', isViewerSuper: true },
+      })
+      const plain = await addUserClient(service, attendee)
+      viewing.send.mockClear()
+      plain.send.mockClear()
+
+      service.sendToHolders('chatList', event)
+
+      expect(loadHeld).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ permissionGroupId: 7 }),
+      )
+      expect(viewing.send).not.toHaveBeenCalled()
+      expect(plain.send).toHaveBeenCalledOnce()
+    })
+
     it('should stop sending room events after the group loses chatList', async () => {
       const loadHeld = vi
         .fn<(id: number) => Promise<readonly string[]>>()

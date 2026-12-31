@@ -1074,6 +1074,7 @@
         "toggleArea": "Berechtigungen von {area} ein- oder ausblenden"
       },
       "areas": {
+        "authenticate": "Anmeldung",
         "adminAnnouncements": "Ansagen-Übersicht",
         "adminAnnouncementsScheduled": "Geplante Ansagen",
         "adminAttendance": "Anwesenheit",
@@ -1197,6 +1198,7 @@
         "sponsorsEdit": "Sponsoren bearbeiten, sortieren und ihr Logo ändern",
         "sponsorsDelete": "Sponsoren löschen",
         "launcherSettingsList": "Launcher-Einstellungen ansehen",
+        "viewAsGroup": "Die App als Berechtigungsgruppe ansehen, höchstens mit den eigenen Berechtigungen",
         "launcherSettingsEdit": "Launcher-Einstellungen bearbeiten",
         "downloadsCreate": "Downloads hinzufügen",
         "downloadsEdit": "Downloads bearbeiten",
@@ -2713,6 +2715,7 @@
       "tournamentTemplateNotFound": "Die Turniervorlage gibt es nicht mehr. Lade die Liste neu.",
       "userChanged": "Der Benutzer wurde inzwischen geändert. Die Liste zeigt jetzt den aktuellen Stand.",
       "permissionGroupNotFound": "Die Berechtigungsgruppe gibt es nicht mehr. Lade die Seite neu und wähle eine andere.",
+      "viewAsGroupInvalid": "Die App lässt sich nicht als diese Berechtigungsgruppe ansehen. Wähle eine andere.",
       "gameServerNotFound": "Den Game-Server gibt es nicht mehr. Lade die Seite neu und wähle einen anderen.",
       "agentTokenInvalid": "Das Token des Poll-Agenten fehlt oder ist falsch.",
       "timetableEntryInvalid": "Ein Termin muss nach seinem Beginn enden.",

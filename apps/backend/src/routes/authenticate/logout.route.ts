@@ -14,7 +14,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
   fastify.post(
     '/logout',
-    { schema, config: { isPermissionNeeded: false, name: 'logout' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: false,
+        name: 'logout',
+        isViewAsExempt: true,
+      },
+    },
     async (request, reply) => {
       // The route needs no permission, so the hook didn't read the token. One that is missing or has expired has no
       // session left to end.

@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import fastifyPlugin from 'fastify-plugin'
 import PermissionsRepository from '../../db/repository/Permissions'
+import effectivePermissions from './authenticate/effectivePermissions'
 import LiveUpdatesService from '../../services/LiveUpdates'
 
 // A route names the topics whose data it changes in `config.liveUpdateTopics`, they are published once it
@@ -8,10 +9,23 @@ import LiveUpdatesService from '../../services/LiveUpdates'
 const liveUpdatesPlugin: FastifyPluginAsync = async (fastify) => {
   fastify.decorate(
     'liveUpdates',
-    new LiveUpdatesService(undefined, undefined, (permissionGroupId) =>
-      new PermissionsRepository(fastify.db).findHeldRouteNames(
-        permissionGroupId,
-      ),
+    new LiveUpdatesService(
+      undefined,
+      undefined,
+      async (permissionGroupId, viewAs) => {
+        if (!viewAs) {
+          return new PermissionsRepository(fastify.db).findHeldRouteNames(
+            permissionGroupId,
+          )
+        }
+        // The viewing admin keeps their socket, which only gets what the group and the admin both hold.
+        const held = await effectivePermissions(fastify.db, {
+          permissionGroupId,
+          isSuper: false,
+          viewAs,
+        })
+        return held === 'all' ? [] : [...held]
+      },
     ),
   )
 

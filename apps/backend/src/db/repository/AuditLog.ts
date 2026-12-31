@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, desc, eq, lt, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, lt, lte, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type {
   AuditLogFilter,
@@ -13,6 +13,10 @@ import permissionGroupsTable from '../schema/permissionGroups'
 
 // the seeded group of the attendees, matched by name like the permission migrations do
 export const AUDIT_ATTENDEE_GROUP_NAME = ATTENDEE_PERMISSION_GROUP_NAME
+
+export type AuditLogEntryRow = AuditLogTable & {
+  viewAsGroupName: string | null
+}
 
 class AuditLogRepository {
   constructor(protected db: MySql2Database) {
@@ -52,7 +56,7 @@ class AuditLogRepository {
   async find(
     filter: AuditLogFilter,
     limit: number,
-  ): Promise<{ entries: AuditLogTable[]; hasMore: boolean }> {
+  ): Promise<{ entries: AuditLogEntryRow[]; hasMore: boolean }> {
     const conditions: SQL[] = []
     if (filter.username !== undefined)
       conditions.push(eq(auditLogTable.username, filter.username))
@@ -69,8 +73,15 @@ class AuditLogRepository {
 
     // one row more than asked for tells whether another page follows
     const rows = await this.db
-      .select()
+      .select({
+        ...getTableColumns(auditLogTable),
+        viewAsGroupName: permissionGroupsTable.name,
+      })
       .from(auditLogTable)
+      .leftJoin(
+        permissionGroupsTable,
+        eq(permissionGroupsTable.id, auditLogTable.viewAsGroupId),
+      )
       .where(and(...conditions))
       .orderBy(desc(auditLogTable.id))
       .limit(limit + 1)

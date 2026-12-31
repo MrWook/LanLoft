@@ -13,6 +13,8 @@ const setSessionCookie = async (
     UsersTable,
     'id' | 'username' | 'permissionGroupId' | 'isSuper' | 'passwordChangedAt'
   >,
+  // the group the admin views the app as; none at the login, and a new token without it ends the view
+  viewAsGroupId: number | null = null,
 ) => {
   const expiresIn = fastify.config.APP_STATIC.jwt.expiresInDays
   const token = await reply.jwtSign(
@@ -23,6 +25,7 @@ const setSessionCookie = async (
       isSuper: user.isSuper,
       passwordChangedAt: toTokenTime(user.passwordChangedAt),
       sessionEpoch: getSessionEpoch(),
+      ...(viewAsGroupId === null ? {} : { viewAsGroupId }),
     },
     {
       // no aud: the secret signs nothing but these sessions, and a claim nobody verifies only suggests a check

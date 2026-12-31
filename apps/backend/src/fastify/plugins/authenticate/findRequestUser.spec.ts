@@ -3,6 +3,8 @@ import type { FastifyRequest } from 'fastify'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
+import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import type { JwtContent } from '../../../types'
 import findRequestUser from './findRequestUser'
 
@@ -73,5 +75,45 @@ describe('findRequestUser', () => {
     vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue(stored)
 
     await expect(findRequestUser(db, validRequest())).resolves.toBeNull()
+  })
+
+  it('should report the view and no super flag while a super user views a group', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      ...session,
+      isSuper: true,
+    })
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue({ id: 7, name: 'crew' })
+    const request = requestOf(
+      vi.fn().mockResolvedValue({ ...token, isSuper: true, viewAsGroupId: 7 }),
+    )
+
+    await expect(findRequestUser(db, request)).resolves.toEqual({
+      userId: 5,
+      permissionGroupId: 2,
+      isSuper: false,
+      viewAs: { permissionGroupId: 7, name: 'crew', isViewerSuper: true },
+    })
+  })
+
+  it('should drop the view of an admin who lost the permission', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue(
+      session,
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue(null)
+    const request = requestOf(
+      vi.fn().mockResolvedValue({ ...token, viewAsGroupId: 7 }),
+    )
+
+    await expect(findRequestUser(db, request)).resolves.toEqual({
+      userId: 5,
+      permissionGroupId: 2,
+      isSuper: false,
+    })
   })
 })

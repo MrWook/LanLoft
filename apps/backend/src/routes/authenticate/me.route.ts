@@ -1,11 +1,13 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { FastifyRequest } from 'fastify'
+import type { FastifyReply, FastifyRequest } from 'fastify'
 import {
   MeStatus,
   mePayloadSchema,
 } from '@repo/shared/src/api/authenticate/me.schema'
 import buildFlatRoutesConfig from './helper/buildFlatRoutesConfig'
-import getPermissionsPerRoute from './helper/getPermissionPerRoute'
+import { effectiveRouteNames } from '../../fastify/plugins/authenticate/effectivePermissions'
+import setSessionCookie from './helper/setSessionCookie'
+import UsersRepository from '../../db/repository/Users'
 import findSessionUser from '../../fastify/plugins/authenticate/findSessionUser'
 import { JwtContent } from '../../types'
 
@@ -18,13 +20,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   ) => {
     if (userData) {
       const flatRoutesConfig = buildFlatRoutesConfig(fastify.routes)
-      const permissions = await getPermissionsPerRoute(
+      // while the user views the app as a group, the permissions are those the group and the user both hold
+      const permissions = await effectiveRouteNames(
         fastify.db,
         flatRoutesConfig,
-        {
-          permissionGroupId: userData.permissionGroupId,
-          isSuper: userData.isSuper,
-        },
+        userData,
       )
       return {
         status: MeStatus.LOGGED_IN,
@@ -35,6 +35,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         userId: userData.userId,
         mustChangePassword: userData.mustChangePassword,
         isSuper: userData.isSuper,
+        viewAs: userData.viewAs
+          ? {
+              permissionGroupId: userData.viewAs.permissionGroupId,
+              name: userData.viewAs.name,
+            }
+          : null,
       }
     }
     if (cookies[fastify.config.APP_STATIC.jwt.cookieName]) {
@@ -73,6 +79,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     const user = await findSessionUser(fastify.db, userData)
     return user ? { ...userData, ...user } : null
   }
+  // The token still claims a view the admin lost the permission for, or of a group that is gone: the request ran with the
+  // real permissions, and the new token ends the view for good, so it doesn't come back with the permission.
+  const endDroppedView = async (reply: FastifyReply, userId: number) => {
+    const user = await new UsersRepository(fastify.db).findById(userId)
+    if (user) {
+      await setSessionCookie(fastify, reply, user)
+    }
+  }
+
   const schema = {
     description: 'Return user data',
     tags: ['authenticate'],
@@ -83,9 +98,23 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
   fastify.post(
     '/me',
-    { schema, config: { isPermissionNeeded: false, name: 'me' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: false,
+        name: 'me',
+        isViewAsExempt: true,
+      },
+    },
     async (request, reply) => {
       const userData = await getUserData(request)
+      if (
+        userData &&
+        typeof userData.viewAsGroupId === 'number' &&
+        userData.viewAs === null
+      ) {
+        await endDroppedView(reply, userData.userId)
+      }
       const responseData = await buildResponseData(userData, request.cookies)
       await reply.code(200).send(responseData)
     },

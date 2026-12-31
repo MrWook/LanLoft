@@ -14,6 +14,8 @@ const entry = {
   scope: 'staff' as const,
   targetId: 3,
   change: null,
+  viewAsGroupId: 7,
+  viewAsGroupName: 'crew',
 }
 
 describe('GET /admin/audit-log', () => {
@@ -77,6 +79,8 @@ describe('GET /admin/audit-log', () => {
           scope: 'staff',
           targetId: 3,
           change: null,
+          viewAsGroupId: 7,
+          viewAsGroupName: 'crew',
         },
       ],
       hasMore: true,

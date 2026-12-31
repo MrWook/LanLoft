@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import UsersRepository from '../../../db/repository/Users'
+import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
@@ -46,6 +47,22 @@ const setupApp = async () => {
         name: 'superRoute',
         isPermissionNeeded: true,
         isSuperOnly: true,
+      },
+    },
+    async () => ({ ok: true }),
+  )
+  app.post(
+    '/write',
+    { config: { name: 'writeRoute', isPermissionNeeded: true } },
+    async () => ({ ok: true }),
+  )
+  app.delete(
+    '/view-as',
+    {
+      config: {
+        name: 'viewAsGroup',
+        isPermissionNeeded: true,
+        isViewAsExempt: true,
       },
     },
     async () => ({ ok: true }),
@@ -569,5 +586,161 @@ describe('authentication plugin', () => {
 
       expect(response.statusCode).toBe(200)
     })
+  })
+})
+
+describe('authentication plugin while viewing as a group', () => {
+  const VIEWED_GROUP_ID = 7
+
+  // Who holds what: the admin's own group 2 and the viewed group 7
+  const holding = (held: Partial<Record<number, readonly string[]>>) =>
+    vi
+      .spyOn(PermissionsRepository.prototype, 'findRoutePermission')
+      .mockImplementation(async (groupId, routeName) =>
+        held[groupId]?.includes(routeName)
+          ? { id: 1, routeName, permissionGroupId: groupId }
+          : null,
+      )
+
+  const viewedGroup = () =>
+    vi
+      .spyOn(PermissionGroupsRepository.prototype, 'findById')
+      .mockResolvedValue({ id: VIEWED_GROUP_ID, name: 'crew' })
+
+  const asViewer = (
+    app: Awaited<ReturnType<typeof setupApp>>,
+    isSuper = false,
+  ) =>
+    app.jwt.sign({
+      userId: 1,
+      username: 'user1',
+      permissionGroupId: 2,
+      isSuper,
+      viewAsGroupId: VIEWED_GROUP_ID,
+    })
+
+  const call = (
+    app: Awaited<ReturnType<typeof setupApp>>,
+    method: 'GET' | 'POST' | 'DELETE',
+    url: string,
+    token: string,
+  ) => app.inject({ method, url, cookies: { authorization: token } })
+
+  it('refuses a route the group holds and the admin does not', async () => {
+    mockStoredUser()
+    viewedGroup()
+    holding({ 2: ['viewAsGroup'], [VIEWED_GROUP_ID]: ['protectedRoute'] })
+    const app = await setupApp()
+
+    const response = await call(app, 'GET', '/protected', asViewer(app))
+
+    expect(response.statusCode).toBe(403)
+  })
+
+  it('allows a write the group and the admin hold', async () => {
+    mockStoredUser()
+    viewedGroup()
+    holding({
+      2: ['viewAsGroup', 'writeRoute'],
+      [VIEWED_GROUP_ID]: ['writeRoute'],
+    })
+    const app = await setupApp()
+
+    const response = await call(app, 'POST', '/write', asViewer(app))
+
+    expect(response.statusCode).toBe(200)
+  })
+
+  it('refuses a write the group lacks', async () => {
+    mockStoredUser()
+    viewedGroup()
+    holding({ 2: ['viewAsGroup', 'writeRoute'], [VIEWED_GROUP_ID]: [] })
+    const app = await setupApp()
+
+    const response = await call(app, 'POST', '/write', asViewer(app))
+
+    expect(response.statusCode).toBe(403)
+  })
+
+  it('refuses without viewAsGroup with 403', async () => {
+    mockStoredUser()
+    holding({ 2: ['protectedRoute'] })
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/view-as',
+      cookies: { authorization: signToken(app) },
+    })
+
+    expect(response.statusCode).toBe(403)
+  })
+
+  it('exits the view with a group that holds nothing', async () => {
+    mockStoredUser()
+    viewedGroup()
+    holding({ 2: ['viewAsGroup'], [VIEWED_GROUP_ID]: [] })
+    const app = await setupApp()
+
+    const response = await call(app, 'DELETE', '/view-as', asViewer(app))
+
+    expect(response.statusCode).toBe(200)
+  })
+
+  it('refuses a super-only route, even for a super user', async () => {
+    mockStoredUser({ isSuper: true })
+    viewedGroup()
+    holding({ [VIEWED_GROUP_ID]: [] })
+    const app = await setupApp()
+
+    const response = await call(app, 'POST', '/super', asViewer(app, true))
+
+    expect(response.statusCode).toBe(403)
+  })
+
+  it('gives a super user exactly what the viewed group holds', async () => {
+    mockStoredUser({ isSuper: true })
+    viewedGroup()
+    holding({ [VIEWED_GROUP_ID]: ['writeRoute'] })
+    const app = await setupApp()
+    const token = asViewer(app, true)
+
+    const allowed = await call(app, 'POST', '/write', token)
+    const refused = await call(app, 'GET', '/protected', token)
+
+    expect(allowed.statusCode).toBe(200)
+    expect(refused.statusCode).toBe(403)
+  })
+
+  it('drops the view when the admin loses the permission', async () => {
+    mockStoredUser()
+    viewedGroup()
+    holding({ 2: ['protectedRoute'], [VIEWED_GROUP_ID]: [] })
+    const app = await setupApp()
+
+    const response = await call(app, 'GET', '/protected', asViewer(app))
+
+    // the group holds nothing, so only the real permissions can let this through
+    expect(response.statusCode).toBe(200)
+    expect(
+      response.json<{ user: { viewAs: unknown } }>().user.viewAs,
+    ).toBeNull()
+  })
+
+  it('drops the view when the group is deleted', async () => {
+    mockStoredUser()
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue(null)
+    holding({ 2: ['viewAsGroup', 'protectedRoute'] })
+    const app = await setupApp()
+
+    const response = await call(app, 'GET', '/protected', asViewer(app))
+
+    expect(response.statusCode).toBe(200)
+    expect(
+      response.json<{ user: { viewAs: unknown } }>().user.viewAs,
+    ).toBeNull()
   })
 })

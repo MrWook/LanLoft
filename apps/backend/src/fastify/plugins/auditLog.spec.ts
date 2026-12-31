@@ -5,7 +5,7 @@ import AuditLogRepository from '../../db/repository/AuditLog'
 import { auditRequest } from '../../services/auditLog/auditContext'
 import pluginAuditLog from './auditLog'
 
-const setupApp = async () => {
+const setupApp = async (viewAsGroupId?: number) => {
   const app = await setupFastify()
   // stands in for the authentication hook
   app.addHook('onRequest', async (request) => {
@@ -15,6 +15,13 @@ const setupApp = async () => {
       exp: new Date(),
       permissionGroupId: 1,
       isSuper: false,
+      ...(viewAsGroupId !== undefined && {
+        viewAs: {
+          permissionGroupId: viewAsGroupId,
+          name: 'crew',
+          isViewerSuper: false,
+        },
+      }),
     }
   })
   await registerMultipart(app)
@@ -70,6 +77,34 @@ describe('auditLog plugin', () => {
     })
     expect(entry.createdAt).toBeInstanceOf(Date)
     expect(entry).not.toHaveProperty('scope')
+  })
+
+  it('marks an entry written in the view', async () => {
+    const { app, createMock } = await setupApp(7)
+    app.put('/items/:id', permission('itemsEdit'), async () => ({ ok: true }))
+    app.get('/plain', permission('itemsList'), async () => ({ ok: true }))
+
+    await app.inject({ method: 'PUT', url: '/items/5', payload: { a: 1 } })
+
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(1)
+    })
+    expect(createMock.mock.calls[0][0]).toMatchObject({
+      username: 'alice',
+      viewAsGroupId: 7,
+    })
+  })
+
+  it('leaves the view empty for an entry written without one', async () => {
+    const { app, createMock } = await setupApp()
+    app.put('/items/:id', permission('itemsEdit'), async () => ({ ok: true }))
+
+    await app.inject({ method: 'PUT', url: '/items/5', payload: { a: 1 } })
+
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(1)
+    })
+    expect(createMock.mock.calls[0][0]).toMatchObject({ viewAsGroupId: null })
   })
 
   it("takes the target of a create from the answer's id", async () => {

@@ -40,6 +40,9 @@ export const auditLogEntrySchema = Type.Object({
   scope: auditScopeSchema,
   targetId: Type.Union([Type.Integer(), Type.Null()]),
   change: Type.Union([Type.String(), Type.Null()]),
+  // the group the admin viewed the app as when the entry was written; null outside a view and once the group is deleted
+  viewAsGroupId: Type.Union([Type.Integer(), Type.Null()]),
+  viewAsGroupName: Type.Union([Type.String(), Type.Null()]),
 })
 
 export type AuditLogEntry = Static<typeof auditLogEntrySchema>

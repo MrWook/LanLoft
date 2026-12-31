@@ -116,6 +116,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
 
 // What only the admin group holds: the settings, the groups, the user accounts and the archive of a party
 export const ADMIN_ONLY_PERMISSIONS: string[] = [
+  'viewAsGroup',
   'settingsEdit',
   'settingsExportDatabase',
   'settingsVersion',

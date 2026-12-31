@@ -9,7 +9,11 @@ import {
   readAnswerId,
   summarizeChange,
 } from '../../services/auditLog/summarizeChange'
-import { readAudit, setAnswerId } from '../../services/auditLog/auditContext'
+import {
+  readAudit,
+  readViewAsGroupId,
+  setAnswerId,
+} from '../../services/auditLog/auditContext'
 
 const USER_FOREIGN_KEY = 'auditLog_userId_users_id_fkey'
 
@@ -55,6 +59,7 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
           ? detail.targetId
           : findTargetId(request.params, detail?.answerId ?? null),
       change: summarizeChange(request.body, detail?.change),
+      viewAsGroupId: readViewAsGroupId(request),
       createdAt: new Date(),
     }
     repository ??= new AuditLogRepository(fastify.db)

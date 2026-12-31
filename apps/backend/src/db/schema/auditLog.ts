@@ -8,6 +8,7 @@ import {
 } from 'drizzle-orm/mysql-core'
 import type { AuditScope } from '@repo/shared/src/api/admin/auditLog/listAuditLog.schema'
 import usersTable from './users'
+import permissionGroupsTable from './permissionGroups'
 
 const auditLogTable = mysqlTable(
   'auditLog',
@@ -27,6 +28,11 @@ const auditLogTable = mysqlTable(
     scope: varchar('scope', { length: 10 }).$type<AuditScope>().notNull(),
     targetId: int('targetId'),
     change: mediumtext('change'),
+    // the group an admin viewed the app as when the row was written, gone with the group
+    viewAsGroupId: int('viewAsGroupId').references(
+      () => permissionGroupsTable.id,
+      { onDelete: 'set null', onUpdate: 'restrict' },
+    ),
   },
   (table) => [
     index('auditLog_createdAt_idx').on(table.createdAt),

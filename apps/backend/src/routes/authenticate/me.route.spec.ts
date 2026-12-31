@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import pluginRoutes from '@fastify/routes'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import PermissionsRepository from '../../db/repository/Permissions'
+import PermissionGroupsRepository from '../../db/repository/PermissionGroups'
 import UsersRepository from '../../db/repository/Users'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
@@ -19,6 +20,11 @@ const setupApp = async () => {
   app.get(
     '/protected',
     { config: { name: 'protectedRoute', isPermissionNeeded: true } },
+    async () => 'ok',
+  )
+  app.get(
+    '/other',
+    { config: { name: 'otherRoute', isPermissionNeeded: true } },
     async () => 'ok',
   )
   await app.ready()
@@ -306,5 +312,110 @@ describe('POST /authenticate/me', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ status: 'invalid', permissions: [] })
+  })
+})
+
+describe('POST /authenticate/me while viewing as a group', () => {
+  const viewToken = (app: Awaited<ReturnType<typeof setupApp>>) =>
+    app.jwt.sign({ ...userPayload, viewAsGroupId: 7 }, { expiresIn: '3d' })
+
+  const mockView = ({
+    isAdminAllowed = true,
+    isGroupThere = true,
+  }: { isAdminAllowed?: boolean; isGroupThere?: boolean } = {}) => {
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      username: 'user1',
+      status: UserStatus.ACTIVE,
+      permissionGroupId: 2,
+      isSuper: false,
+      mustChangePassword: false,
+      passwordChangedAt: null,
+    })
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockImplementation(async (permissionGroupId, routeName) =>
+      isAdminAllowed && routeName === 'viewAsGroup'
+        ? { id: 1, routeName, permissionGroupId }
+        : null,
+    )
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue(isGroupThere ? { id: 7, name: 'crew' } : null)
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findHeldRouteNames',
+    ).mockImplementation(async (permissionGroupId) =>
+      permissionGroupId === 7
+        ? ['protectedRoute']
+        : ['protectedRoute', 'otherRoute'],
+    )
+  }
+
+  it("returns the group's permissions and viewAs", async () => {
+    mockView()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: { authorization: viewToken(app) },
+    })
+
+    const payload = response.json<MePayloadSchema>()
+    expect(payload.permissions).toEqual(['protectedRoute'])
+    expect(payload.isSuper).toBe(false)
+    expect(payload.viewAs).toEqual({ permissionGroupId: 7, name: 'crew' })
+  })
+
+  it('keeps the view after a reload', async () => {
+    mockView()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: { authorization: viewToken(app) },
+    })
+
+    // the cookie is not touched, so the next reload still sees the view
+    expect(
+      response.cookies.find((entry) => entry.name === 'authorization'),
+    ).toBeUndefined()
+    expect(response.json<MePayloadSchema>().viewAs).not.toBeNull()
+  })
+
+  it.each([
+    ['the admin lost the permission', { isAdminAllowed: false }],
+    ['the group is deleted', { isGroupThere: false }],
+  ])('drops the view when %s', async (_name, options) => {
+    mockView(options)
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      id: 5,
+      username: 'user1',
+      permissionGroupId: 2,
+      isSuper: false,
+      passwordChangedAt: null,
+    } as Awaited<ReturnType<UsersRepository['findById']>>)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: { authorization: viewToken(app) },
+    })
+
+    const payload = response.json<MePayloadSchema>()
+    expect(payload.viewAs).toBeNull()
+    expect(payload.permissions).toEqual(['protectedRoute', 'otherRoute'])
+    // a new token without the claim ends the view for good
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(cookie).toBeDefined()
+    expect(
+      app.jwt.decode<Record<string, unknown>>(cookie?.value ?? ''),
+    ).not.toHaveProperty('viewAsGroupId')
   })
 })

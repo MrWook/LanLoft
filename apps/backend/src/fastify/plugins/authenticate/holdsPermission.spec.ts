@@ -95,4 +95,43 @@ describe('holdsPermission', () => {
       holdsPermission(fastifyWith(restaurantsRoutes), request, 'foodRunsHost'),
     ).resolves.toBe(false)
   })
+
+  it("checks a super user's view in holdsPermission", async () => {
+    // a super user viewing as group 7: isSuper is false, the group counts alone
+    vi.mocked(findRequestUser).mockResolvedValue({
+      userId: 5,
+      permissionGroupId: 2,
+      isSuper: false,
+      viewAs: { permissionGroupId: 7, name: 'crew', isViewerSuper: true },
+    })
+    const findRoutePermissionMock = holding('rulesCreate')
+
+    await expect(
+      holdsPermission(fastifyWith(), request, 'foodRunsHost'),
+    ).resolves.toBe(false)
+    await expect(
+      holdsPermission(fastifyWith(), request, 'rulesCreate'),
+    ).resolves.toBe(true)
+    expect(findRoutePermissionMock).toHaveBeenCalledWith(7, 'rulesCreate')
+    expect(findRoutePermissionMock).not.toHaveBeenCalledWith(2, 'rulesCreate')
+  })
+
+  it('holds nothing the admin lacks while viewing', async () => {
+    vi.mocked(findRequestUser).mockResolvedValue({
+      userId: 5,
+      permissionGroupId: 2,
+      isSuper: false,
+      viewAs: { permissionGroupId: 7, name: 'crew', isViewerSuper: false },
+    })
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockImplementation(async (groupId, routeName) =>
+      groupId === 7 ? { id: 1, routeName, permissionGroupId: groupId } : null,
+    )
+
+    await expect(
+      holdsPermission(fastifyWith(), request, 'rulesCreate'),
+    ).resolves.toBe(false)
+  })
 })

@@ -155,6 +155,7 @@ export enum ErrorCodes {
   simulationSuspended = 'simulationSuspended',
   userChanged = 'userChanged',
   permissionGroupNotFound = 'permissionGroupNotFound',
+  viewAsGroupInvalid = 'viewAsGroupInvalid',
   gameServerNotFound = 'gameServerNotFound',
   agentTokenInvalid = 'agentTokenInvalid',
 }
@@ -695,6 +696,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.permissionGroupNotFound]: {
     message: 'The permission group could not be found',
     httpCode: 404,
+  },
+  // The admin group shows nothing the admin has not, so a view of it is refused
+  [ErrorCodes.viewAsGroupInvalid]: {
+    message: 'The app cannot be viewed as this permission group',
+    httpCode: 400,
   },
   [ErrorCodes.gameServerNotFound]: {
     message: 'The game server could not be found',

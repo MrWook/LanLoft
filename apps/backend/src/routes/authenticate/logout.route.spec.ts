@@ -93,4 +93,34 @@ describe('POST /authenticate/logout', () => {
     expect(response.statusCode).toBe(200)
     expect(closeUser).not.toHaveBeenCalled()
   })
+
+  it('ends the view', async () => {
+    vi.spyOn(LiveUpdatesService.prototype, 'closeUser').mockReturnValue(
+      undefined,
+    )
+    const app = await setupFastify()
+    app.decorate('config', createTestConfig())
+    app.decorate('liveUpdates', new LiveUpdatesService())
+    await registerJwt(app)
+    app.register(logoutRoute)
+    const token = app.jwt.sign({
+      userId: 5,
+      username: 'user1',
+      permissionGroupId: 2,
+      isSuper: true,
+      viewAsGroupId: 7,
+    })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/logout',
+      cookies: { authorization: token },
+    })
+
+    // the cookie with the view in it is cleared, so a new login starts without one
+    expect(response.statusCode).toBe(200)
+    expect(
+      response.cookies.find((entry) => entry.name === 'authorization'),
+    ).toMatchObject({ value: '', maxAge: 1 })
+  })
 })
