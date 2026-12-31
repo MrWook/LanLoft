@@ -48,7 +48,7 @@ const mockCreate = () =>
       id: 7,
       username: data.username,
       password: data.password,
-      status: data.status ?? null,
+      status: data.status,
       isSuper: data.isSuper,
       mustChangePassword: data.mustChangePassword ?? false,
       passwordChangedAt: null,

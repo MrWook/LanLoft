@@ -238,8 +238,8 @@ const groupsPlayoffsPlaces = (
 
   for (const group of groups) {
     for (const row of computeGroupStandings(tournament, group)) {
-      if (!places.has(row.teamId)) {
-        groupPlaces.set(row.teamId, row.place!)
+      if (!places.has(row.teamId) && row.place !== null) {
+        groupPlaces.set(row.teamId, row.place)
       }
     }
   }

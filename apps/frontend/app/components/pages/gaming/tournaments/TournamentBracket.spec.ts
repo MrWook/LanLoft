@@ -73,7 +73,7 @@ const columns = () => screen.getAllByTestId('tournament-bracket-round')
 const labels = () =>
   screen
     .getAllByTestId('tournament-bracket-round-label')
-    .map((label) => label.textContent?.trim())
+    .map((label) => label.textContent.trim())
 const slotsOf = (column: HTMLElement) =>
   within(column).getAllByTestId('tournament-bracket-slot')
 const cardsOf = (column: HTMLElement) =>

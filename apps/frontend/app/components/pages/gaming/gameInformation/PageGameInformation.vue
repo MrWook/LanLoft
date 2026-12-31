@@ -71,7 +71,7 @@
         $gameInformation.isAllowedToUpdate.value
       "
       v-model="isDialogEditAddOpen"
-      :data="editData!"
+      :data="editData"
       @save="refresh"
       @edit="refresh"
     />

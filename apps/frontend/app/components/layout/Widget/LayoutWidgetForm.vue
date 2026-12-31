@@ -54,7 +54,10 @@ const primaryFn = async () => {
   if (props.isLoading) {
     return
   }
-  const validated = await form.value!.validate()
+  if (!form.value) {
+    return
+  }
+  const validated = await form.value.validate()
   if (!validated.valid) {
     return
   }

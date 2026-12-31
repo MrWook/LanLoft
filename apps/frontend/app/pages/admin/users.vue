@@ -138,7 +138,7 @@
     <DialogUser
       v-if="$users.isAllowedToAdd.value || $users.isAllowedToUpdate.value"
       v-model="isDialogEditAddOpen"
-      :data="editData!"
+      :data="editData"
       @save="refresh"
       @edit="refresh"
     />

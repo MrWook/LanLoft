@@ -250,11 +250,8 @@ const isEdit = computed(() => {
 })
 // The matches of a started tournament are built on its mode, settings and team sizes
 const isLocked = computed(() => {
-  return (
-    isEdit.value &&
-    (props.data!.status === TournamentStatus.RUNNING ||
-      props.data!.status === TournamentStatus.DONE)
-  )
+  const status = props.data?.status
+  return status === TournamentStatus.RUNNING || status === TournamentStatus.DONE
 })
 
 const modeOptions = computed(() => {
@@ -709,17 +706,18 @@ watch(isDialogOpen, (isOpen) => {
 })
 
 const onEdit = async () => {
+  const { data } = props
   const body = toBody()
-  if (!body || !loaded.value) {
+  if (!data || !body || !loaded.value) {
     return
   }
-  const result = await $tournaments.apiUpdate(props.data!.id, {
+  const result = await $tournaments.apiUpdate(data.id, {
     ...body,
     loaded: loaded.value,
   })
   // a refused stale edit closes the dialog as well, the page then shows what the other edit saved
   if (result !== 'failed') {
-    $emit('edit', { id: props.data!.id })
+    $emit('edit', { id: data.id })
     dialogClose()
   }
 }

@@ -73,7 +73,7 @@ describe('LayoutWidgetForm', () => {
 
       const actions = screen.getByTestId('widget-content-action')
       const shownButtons = [...actions.querySelectorAll('button')].map(
-        (button) => button.textContent?.trim(),
+        (button) => button.textContent.trim(),
       )
       expect(shownButtons).toEqual(buttons)
     },

@@ -78,7 +78,7 @@ describe('OrderCard', () => {
     expect(
       screen
         .getAllByTestId('order-line-name')
-        .map((name) => name.textContent?.trim()),
+        .map((name) => name.textContent.trim()),
     ).toEqual(['1× Cola', '1× Menü'])
     expect(screen.getByTestId('order-line-content')).toHaveTextContent(
       '1× Chips',

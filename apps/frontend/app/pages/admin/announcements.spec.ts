@@ -23,8 +23,8 @@ vi.mock('~/composables/pages/general/useAnnouncements', () => ({
 const DialogAnnouncement = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
-    template: { type: String, default: null },
-    data: { type: Object, default: null },
+    template: { type: String as () => string | null, default: null },
+    data: { type: Object as () => { id: number } | null, default: null },
   },
   emits: ['save', 'edit'],
   setup: (props, { emit }) => {

@@ -34,11 +34,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       return {
         posts: rows.map((row) => {
           const borrower =
-            row.borrowerId === null
+            // the left join finds the borrower's name whenever it finds the borrower
+            row.borrowerId === null || row.borrowerUsername === null
               ? null
               : {
                   id: row.borrowerId,
-                  displayName: row.borrowerNickname ?? row.borrowerUsername!,
+                  displayName: row.borrowerNickname ?? row.borrowerUsername,
                 }
 
           return {

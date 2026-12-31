@@ -149,7 +149,7 @@ const isEdit = computed(() => {
 })
 // the votes of a multiple choice poll would not fit a single choice one and the other way around
 const isMultiSelectLocked = computed(() => {
-  return isEdit.value && props.data!.voters > 0
+  return (props.data?.voters ?? 0) > 0
 })
 
 const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
@@ -243,7 +243,11 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await $polls.apiUpdate(props.data!.id, {
+  const { data } = props
+  if (!data) {
+    return
+  }
+  const success = await $polls.apiUpdate(data.id, {
     ...toBody(),
     items: model.value.items.map((item) => ({
       ...(item.id !== undefined && { id: item.id }),
@@ -251,7 +255,7 @@ const onEdit = async () => {
     })),
   })
   if (success) {
-    $emit('edit', { id: props.data!.id })
+    $emit('edit', { id: data.id })
     resetForm()
     dialogClose()
   }

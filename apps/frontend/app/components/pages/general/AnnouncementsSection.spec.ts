@@ -128,7 +128,7 @@ describe('AnnouncementsSection', () => {
     expect(getEntries()).toHaveLength(5)
     expect(
       getEntries().map((entry) =>
-        entry.textContent?.includes(announcements[0].message),
+        entry.textContent.includes(announcements[0].message),
       ),
     ).toEqual([true, false, false, false, false])
     expect(getEntries()[0]).toHaveClass('announcement-entry--newest')
@@ -182,7 +182,7 @@ describe('AnnouncementsSection', () => {
 
       const shown = screen.getByTestId('announcement-time')
       expect(shown).toHaveTextContent(time)
-      expect(shown.textContent?.includes('weekDayShort')).toBe(isEarlierDay)
+      expect(shown.textContent.includes('weekDayShort')).toBe(isEarlierDay)
     },
   )
 

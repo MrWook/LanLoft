@@ -268,11 +268,9 @@ class OrderCatalogRepository {
       .orderBy(asc(itemsTable.name), asc(itemsTable.id))
       .execute()
     // The where clause keeps both columns from being null, which the row types don't know
-    return rows.map((row) => ({
-      ...row,
-      stock: row.stock!,
-      minStock: row.minStock!,
-    }))
+    return rows.flatMap(({ stock, minStock, ...row }) =>
+      stock === null || minStock === null ? [] : [{ ...row, stock, minStock }],
+    )
   }
 
   // Adds bought items to the stock and resolves the new stock, null for an item that doesn't exist or is unlimited.
@@ -591,7 +589,8 @@ class OrderCatalogRepository {
     if (isTooLarge) {
       throw new OrderError(ErrorCodes.orderBundleContentTooLarge)
     }
-    const itemIds = [...quantities.keys()].sort((a, b) => a - b)
+    const merged = [...quantities].sort(([a], [b]) => a - b)
+    const itemIds = merged.map(([itemId]) => itemId)
 
     const items = await transaction
       .select({ id: itemsTable.id })
@@ -604,10 +603,7 @@ class OrderCatalogRepository {
       throw new OrderError(ErrorCodes.notFound)
     }
 
-    return itemIds.map((itemId) => ({
-      itemId,
-      quantity: quantities.get(itemId)!,
-    }))
+    return merged.map(([itemId, quantity]) => ({ itemId, quantity }))
   }
 }
 

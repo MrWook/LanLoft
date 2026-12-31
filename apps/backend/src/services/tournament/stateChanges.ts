@@ -43,7 +43,12 @@ export const toEngineTournament = (
   teams: state.teams
     .filter((team) => team.status === PLAYING)
     // A team that plays got its seed when the tournament started
-    .map((team) => ({ id: team.id, seed: team.seed! })),
+    .map((team) => {
+      if (team.seed === null) {
+        throw new Error(`Team ${team.id} plays without a seed`)
+      }
+      return { id: team.id, seed: team.seed }
+    }),
   matches: state.matches,
 })
 
@@ -86,8 +91,9 @@ export const startTournament = (
   }
 
   const seeded = playing
-    .filter((team) => team.seed !== null)
-    .sort((a, b) => a.seed! - b.seed! || a.id - b.id)
+    .flatMap((team) => (team.seed === null ? [] : [{ team, seed: team.seed }]))
+    .sort((a, b) => a.seed - b.seed || a.team.id - b.team.id)
+    .map(({ team }) => team)
   const unseeded = playing
     .filter((team) => team.seed === null)
     .sort((a, b) => a.id - b.id)
@@ -145,8 +151,8 @@ const assertRunning = (state: TournamentState) => {
   }
 }
 
-const findMatch = (state: TournamentState, matchKey: string): EngineMatch => {
-  const match = state.matches.find((candidate) => candidate.key === matchKey)
+const findMatchIn = (matches: EngineMatch[], matchKey: string): EngineMatch => {
+  const match = matches.find((candidate) => candidate.key === matchKey)
 
   if (!match) {
     throw new TournamentError(ErrorCodes.notFound)
@@ -154,6 +160,9 @@ const findMatch = (state: TournamentState, matchKey: string): EngineMatch => {
 
   return match
 }
+
+const findMatch = (state: TournamentState, matchKey: string): EngineMatch =>
+  findMatchIn(state.matches, matchKey)
 
 // The id of the team in the match that the user is a member of. A guest is a member without a user, so no user is
 // ever matched to one.
@@ -248,7 +257,7 @@ export const reportResult = (
 
   const result = normalizeResult(toEngineTournament(state), match, input)
   const matches = cloneMatches(state.matches)
-  const reported = matches.find((candidate) => candidate.key === matchKey)!
+  const reported = findMatchIn(matches, matchKey)
 
   reported.teams.forEach((team) => {
     const entry = result.find((candidate) => candidate.teamId === team.teamId)
@@ -272,11 +281,12 @@ export const confirmResult = (
   const match = findReportedMatch(state, matchKey, userId, loaded)
   const tournament = toEngineTournament(state)
   // The result was normalized when it was reported, so every team has its rank
-  const result: MatchResultEntry[] = match.teams.map((team) => ({
-    teamId: team.teamId,
-    score: team.score,
-    rank: team.rank!,
-  }))
+  const result: MatchResultEntry[] = match.teams.map((team) => {
+    if (team.rank === null) {
+      throw new Error(`Team ${team.teamId} was reported without a rank`)
+    }
+    return { teamId: team.teamId, score: team.score, rank: team.rank }
+  })
   const matches = applyResult(tournament, matchKey, result)
 
   return isTournamentFinished({ ...tournament, matches })
@@ -295,7 +305,7 @@ export const disputeResult = (
 
   const matches = cloneMatches(state.matches)
 
-  matches.find((candidate) => candidate.key === matchKey)!.status = DISPUTED
+  findMatchIn(matches, matchKey).status = DISPUTED
 
   return { matches }
 }

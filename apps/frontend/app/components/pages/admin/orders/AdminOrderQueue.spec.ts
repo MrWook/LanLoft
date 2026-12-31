@@ -135,7 +135,7 @@ const order = (id: number) => {
       (candidate) =>
         within(candidate)
           .getByTestId('widget-header-text')
-          .textContent?.trim() === `#${id}`,
+          .textContent.trim() === `#${id}`,
     )
   if (!card) {
     throw new Error(`no order #${id}`)

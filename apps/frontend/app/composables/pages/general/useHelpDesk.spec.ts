@@ -132,7 +132,7 @@ describe('useHelpDesk', () => {
   it('hands a ticket back, reloads and shows the release toast', async () => {
     grantPermissions('helpDeskQueue', 'helpDeskClaim')
     vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
-      options?.method === 'post' ? { ok: true } : { tickets: [ticket(3)] },
+      options.method === 'post' ? { ok: true } : { tickets: [ticket(3)] },
     )
     const $helpDesk = useHelpDesk()
 
@@ -163,7 +163,7 @@ describe('useHelpDesk', () => {
 
     it('appends the question in the language of the party, then closes', async () => {
       vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
-        options?.method === 'post' ? { ok: true } : { tickets: [] },
+        options.method === 'post' ? { ok: true } : { tickets: [] },
       )
       const $helpDesk = useHelpDesk()
 

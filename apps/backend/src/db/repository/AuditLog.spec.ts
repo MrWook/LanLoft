@@ -26,12 +26,12 @@ describe('AuditLogRepository', () => {
     permissionsRepository = new PermissionsTestRepository(drizzleSetup.db)
     // the test database is not seeded, so the attendee group and its permission are made here,
     // unless Permissions.spec.ts, which shares the database, left the group behind
-    const [existing] = await drizzleSetup.db
+    const existing = await drizzleSetup.db
       .select()
       .from(permissionGroupsTable)
       .where(eq(permissionGroupsTable.name, AUDIT_ATTENDEE_GROUP_NAME))
     const group =
-      existing ??
+      existing.at(0) ??
       (await permissionGroupsRepository.seedEntry({
         name: AUDIT_ATTENDEE_GROUP_NAME,
       }))

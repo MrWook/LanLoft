@@ -203,7 +203,10 @@ const finish = (success: unknown) => {
 }
 
 const rename = async (name: string) => {
-  const team = props.team!
+  const { team } = props
+  if (!team) {
+    return
+  }
   // nothing to ask the backend for
   if (name === team.name) {
     dialogClose()

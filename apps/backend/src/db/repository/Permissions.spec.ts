@@ -80,12 +80,12 @@ describe('PermissionsRepository', () => {
   describe('the attendee group as the base of every group', () => {
     // the spec database is migrated but not seeded, so the group is created once
     const findOrSeedUserGroup = async () => {
-      const [existing] = await drizzleSetup.db
+      const existing = await drizzleSetup.db
         .select()
         .from(permissionGroupsTable)
         .where(eq(permissionGroupsTable.name, ATTENDEE_PERMISSION_GROUP_NAME))
       return (
-        existing ??
+        existing.at(0) ??
         (await permissionGroupsRepository.seedEntry({
           name: ATTENDEE_PERMISSION_GROUP_NAME,
         }))

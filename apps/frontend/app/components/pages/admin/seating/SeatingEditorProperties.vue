@@ -267,7 +267,10 @@ const labelErrorOf = (seat: DraftSeat) => {
 }
 
 const onLabel = (label: string) => {
-  const { key } = element.value!
+  if (!element.value) {
+    return
+  }
+  const { key } = element.value
   $emit(
     'change',
     setElementLabel(props.plan, key, label),
@@ -279,8 +282,9 @@ const onLabel = (label: string) => {
 const onSize = () => {
   const widthCm = sizeOf(sizeTexts.widthCm, 'widthCm')
   const depthCm = sizeOf(sizeTexts.depthCm, 'depthCm')
-  const current = element.value!
+  const current = element.value
   if (
+    !current ||
     widthCm === null ||
     depthCm === null ||
     (widthCm === current.widthCm && depthCm === current.depthCm)
@@ -296,15 +300,17 @@ const onSize = () => {
 }
 
 const onRotate = () => {
-  $emit('change', rotateElement(props.plan, element.value!.key))
+  if (element.value) {
+    $emit('change', rotateElement(props.plan, element.value.key))
+  }
 }
 
 const onCount = (side: SeatingSide, value: string) => {
   const count = countOf(value)
-  if (count === null || count === counts.value?.[side]) {
+  if (!element.value || count === null || count === counts.value?.[side]) {
     return
   }
-  $emit('change', setSeatCount(props.plan, element.value!.key, side, count))
+  $emit('change', setSeatCount(props.plan, element.value.key, side, count))
 }
 
 const onRename = (seatKey: string, label: string) => {

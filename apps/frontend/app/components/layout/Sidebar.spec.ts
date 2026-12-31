@@ -114,7 +114,7 @@ describe('Sidebar', () => {
 
     expect(
       [...screen.getByRole('list').children].map((item) =>
-        item.textContent?.trim(),
+        item.textContent.trim(),
       ),
     ).toEqual([
       'home',

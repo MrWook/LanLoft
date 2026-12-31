@@ -204,10 +204,14 @@ const onEdit = async () => {
   if (!(new Date(model.value.end) > new Date(model.value.start))) {
     return
   }
+  const { data } = props
+  if (!data) {
+    return
+  }
   // The holder the dialog loaded, so the server refuses the save when a take or another edit came first
-  const result = await $duty.update(props.data!.id, {
+  const result = await $duty.update(data.id, {
     ...toBody(),
-    expectedUserId: props.data!.user?.id ?? null,
+    expectedUserId: data.user?.id ?? null,
   })
   if (result === 'saved') {
     $emit('edit')

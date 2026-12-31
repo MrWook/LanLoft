@@ -68,10 +68,10 @@ const props = defineProps<Props>()
 const $emit = defineEmits(['update:modelValue', 'save', 'edit', 'changed'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const start = computed(() => {
-  return settings.value.config.lanPartyStart!
+  return settings.value.config.lanPartyStart
 })
 const end = computed(() => {
-  return settings.value.config.lanPartyEnd!
+  return settings.value.config.lanPartyEnd
 })
 const isEdit = computed(() => {
   return Boolean(props.data)
@@ -113,8 +113,8 @@ const onSave = async () => {
 
 // Edit
 watch(
-  () => props.data!,
-  (newModelData: TimetableEntry) => {
+  () => props.data,
+  (newModelData) => {
     // a copy, so the typing leaves the entry as it was loaded, which the save sends along
     if (newModelData) {
       model.value = {
@@ -131,7 +131,11 @@ watch(
 )
 
 const onEdit = async () => {
-  const { id, ...loaded } = props.data!
+  const { data } = props
+  if (!data) {
+    return
+  }
+  const { id, ...loaded } = data
   let isChanged = false
   const success = await $timetable.apiUpdate(
     id,
@@ -154,7 +158,7 @@ const onEdit = async () => {
   if (success) {
     $emit('edit', {
       ...model.value,
-      id: props.data!.id,
+      id,
     })
     resetForm()
     dialogClose()

@@ -149,7 +149,10 @@ const { settings } = useSettings()
 // The editor skips the live refresh, so the next save goes on from the version this one answers. A refused save
 // keeps the typed text, the toast asks to reload.
 const onSave = async () => {
-  const saved = await $markup.apiUpdate(id.value!, {
+  if (id.value === null) {
+    return
+  }
+  const saved = await $markup.apiUpdate(id.value, {
     content: content.value,
     name: markupName,
     language: settings.value.config.language,

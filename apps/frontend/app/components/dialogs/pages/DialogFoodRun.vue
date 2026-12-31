@@ -364,7 +364,11 @@ const onSave = async () => {
 }
 
 const onEdit = async () => {
-  const success = await $foodRuns.edit(props.data!.id, toEditBody())
+  const { data } = props
+  if (!data) {
+    return
+  }
+  const success = await $foodRuns.edit(data.id, toEditBody())
   if (success) {
     $emit('edit')
     dialogClose()

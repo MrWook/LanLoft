@@ -90,10 +90,16 @@ const ruleMeters = (value: string | number) => {
 }
 
 const onSave = async () => {
+  // the form validated both sizes, so they parse
+  const width = parseMeters(model.value.width)
+  const depth = parseMeters(model.value.depth)
+  if (width === null || depth === null) {
+    return
+  }
   const response = await $seatingPlans.apiCreate({
     name: model.value.name.trim(),
-    widthCm: toCentimeters(parseMeters(model.value.width)!),
-    depthCm: toCentimeters(parseMeters(model.value.depth)!),
+    widthCm: toCentimeters(width),
+    depthCm: toCentimeters(depth),
   })
   if (response) {
     $emit('save', response)

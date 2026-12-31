@@ -170,7 +170,9 @@ const save = async (body: NotificationPreferencesBody) => {
     stored.value = response
     return
   }
-  apply(stored.value!)
+  if (stored.value) {
+    apply(stored.value)
+  }
 }
 
 const toggleArea = async (area: NotificationArea, isOn: boolean | null) => {
@@ -194,8 +196,8 @@ const currentNight = (): NotificationPreferencesBody['quietHours'] => {
       end: end.value,
     }
   }
-  // Until both times are valid the stored night stays in force.
-  return stored.value!.quietHours
+  // Until both times are valid the stored night stays in force. The fields only show once it is loaded.
+  return stored.value?.quietHours ?? { mode: QuietHoursMode.DEFAULT }
 }
 
 const pickMode = async (picked: QuietHoursMode | null) => {

@@ -118,10 +118,18 @@ export default defineConfig([
       'no-return-await': 'off',
       'import/no-extraneous-dependencies': 'off',
       'no-underscore-dangle': 'off', // these happen intentionally
-      // TODO temporary disable the strict rules that still have hits, until those are fixed
+      // TODO temporary disable the strict rule that still has hits in the source, until those are fixed
       '@typescript-eslint/no-unnecessary-condition': 'off',
-      '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/prefer-ts-expect-error': 'off', // disable as it is deprecated in favor of @typescript-eslint/ban-ts-comment
+    },
+  },
+  {
+    // A spec knows which of its lookups succeed (mock.calls[0]!, find(...)!), and expect(x).toBeDefined() does not
+    // narrow, so a non-null assertion is allowed there
+    files: ['**/*.spec.ts', '**/tests/**'],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/no-unnecessary-condition': 'error',
     },
   },
   {

@@ -63,7 +63,7 @@ const cardOf = (name: string) => {
     .getAllByTestId('team-card')
     .find(
       (element) =>
-        within(element).getByTestId('team-name').textContent?.trim() === name,
+        within(element).getByTestId('team-name').textContent.trim() === name,
     )
   if (!card) {
     throw new Error(`no card of the team ${name}`)
@@ -74,7 +74,7 @@ const cardOf = (name: string) => {
 const namesOfCards = () =>
   screen
     .getAllByTestId('team-card')
-    .map((card) => within(card).getByTestId('team-name').textContent?.trim())
+    .map((card) => within(card).getByTestId('team-name').textContent.trim())
 
 describe('TournamentTeams', () => {
   describe('the cards', () => {

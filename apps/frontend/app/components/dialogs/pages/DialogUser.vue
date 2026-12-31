@@ -169,8 +169,8 @@ const onSave = async () => {
 
 // Edit
 watch(
-  () => props.data!,
-  async (newModelData: ListUserEntry) => {
+  () => props.data,
+  async (newModelData) => {
     if (newModelData) {
       const newModel: CreateUserBodySchema = {
         username: newModelData.username,
@@ -190,13 +190,17 @@ watch(
 
 // the values the form was loaded with, which the backend compares with the user's current ones
 const onEdit = async () => {
-  const result = await $users.apiUpdate(props.data!.id, {
+  const { data } = props
+  if (!data) {
+    return
+  }
+  const result = await $users.apiUpdate(data.id, {
     ...model.value,
     loaded: {
-      status: props.data!.status,
-      permissionGroupId: props.data!.permissionGroupId,
-      mustChangePassword: props.data!.mustChangePassword,
-      isSuper: props.data!.isSuper,
+      status: data.status,
+      permissionGroupId: data.permissionGroupId,
+      mustChangePassword: data.mustChangePassword,
+      isSuper: data.isSuper,
     },
   })
   if (result === 'failed') {
@@ -205,7 +209,7 @@ const onEdit = async () => {
   // a user changed meanwhile reloads the list as well, and the form would still save the old state
   $emit('edit', {
     ...model.value,
-    id: props.data!.id,
+    id: data.id,
   })
   resetForm()
   dialogClose()

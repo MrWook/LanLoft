@@ -8,7 +8,7 @@ export default function useModelWrapper<ModelType>(
   return computed<ModelType>({
     get: () => (props as Record<string, ModelType>)[name],
     set: (value) => {
-      instance!.emit(`update:${name}`, value)
+      instance?.emit(`update:${name}`, value)
     },
   })
 }

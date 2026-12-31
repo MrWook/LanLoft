@@ -105,7 +105,7 @@ describe('PageRules', () => {
     expect(
       screen
         .getAllByTestId('layout-widget-list-entry')
-        .map((entry) => entry.textContent?.replace(/\s+/g, ' ').trim()),
+        .map((entry) => entry.textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual(rules.map((rule, index) => `${index + 1}. ${rule.text}`))
   })
 

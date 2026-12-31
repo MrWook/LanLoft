@@ -136,8 +136,9 @@ export default function useAnnouncementStrip() {
           return isFresh(announcement) && !announcement.silent
         })
     // one chime for all that arrived together, also while the tab is hidden: it calls the user back to the strip
-    if (loudOnes.length > 0) {
-      void announce(loudOnes.at(-1)!.id)
+    const newest = loudOnes.at(-1)
+    if (newest) {
+      void announce(newest.id)
     }
     // The ones targeted at the user also reach them as system notification while the tab is hidden, since the
     // strip waits for them to come back. The public ones stay with the strip and the chime.

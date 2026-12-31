@@ -168,7 +168,7 @@ const cardNames = () =>
   screen
     .queryAllByTestId('order-offer-card')
     .map((card) =>
-      within(card).getByTestId('widget-header-text').textContent?.trim(),
+      within(card).getByTestId('widget-header-text').textContent.trim(),
     )
 const offerCard = (name: string) => {
   const card = screen
@@ -177,7 +177,7 @@ const offerCard = (name: string) => {
       (candidate) =>
         within(candidate)
           .getByTestId('widget-header-text')
-          .textContent?.trim() === name,
+          .textContent.trim() === name,
     )
   if (!card) {
     throw new Error(`no offer card for ${name}`)
@@ -191,7 +191,7 @@ const orderNumbers = () =>
   screen
     .queryAllByTestId('order-card')
     .map((card) =>
-      within(card).getByTestId('widget-header-text').textContent?.trim(),
+      within(card).getByTestId('widget-header-text').textContent.trim(),
     )
 
 describe('orders page', () => {
@@ -597,7 +597,7 @@ describe('orders page', () => {
     const cancelOrder = async (number: string) => {
       const card = screen
         .getAllByTestId('order-card')
-        .find((candidate) => candidate.textContent?.includes(number))
+        .find((candidate) => candidate.textContent.includes(number))
       await userEvent.click(within(card!).getByTestId('order-cancel'))
       return within(await screen.findByRole('dialog'))
     }
@@ -831,7 +831,7 @@ describe('orders page', () => {
       await renderPage()
       const card = screen
         .getAllByTestId('order-card')
-        .find((candidate) => candidate.textContent?.includes('#7'))
+        .find((candidate) => candidate.textContent.includes('#7'))
       await userEvent.click(within(card!).getByTestId('order-cancel'))
       const dialog = within(await screen.findByRole('dialog'))
       apiBalance.mockResolvedValue({ ...ownBalance, balance: 750 })

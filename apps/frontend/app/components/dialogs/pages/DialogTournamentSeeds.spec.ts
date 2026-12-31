@@ -38,14 +38,14 @@ const unseededList = () => screen.getByTestId('seeds-unseeded')
 const rowsOf = (list: HTMLElement) => within(list).queryAllByTestId('seed-row')
 const namesOf = (list: HTMLElement) =>
   rowsOf(list).map((row) =>
-    within(row).getByTestId('seed-name').textContent?.trim(),
+    within(row).getByTestId('seed-name').textContent.trim(),
   )
 const seeded = () => namesOf(seededList())
 const unseeded = () => namesOf(unseededList())
 const seededRows = () => rowsOf(seededList())
 const unseededRow = (name: string) =>
   rowsOf(unseededList()).find(
-    (row) => within(row).getByTestId('seed-name').textContent?.trim() === name,
+    (row) => within(row).getByTestId('seed-name').textContent.trim() === name,
   )!
 
 const save = async () => {

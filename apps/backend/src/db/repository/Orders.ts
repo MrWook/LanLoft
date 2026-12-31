@@ -986,11 +986,15 @@ class OrdersRepository {
       .for('update')
       .execute()
     for (const { id } of items) {
+      const quantity = returned.get(id)
+      if (quantity === undefined) {
+        continue
+      }
       await transaction
         .update(itemsTable)
         // capped like a restock, so the item's form can still save the stock
         .set({
-          stock: sql`least(${itemsTable.stock} + ${returned.get(id)!}, ${ORDER_STOCK_MAX})`,
+          stock: sql`least(${itemsTable.stock} + ${quantity}, ${ORDER_STOCK_MAX})`,
         })
         .where(and(eq(itemsTable.id, id), isNotNull(itemsTable.stock)))
         .execute()

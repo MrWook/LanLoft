@@ -51,7 +51,7 @@
         $permissionGroups.isAllowedToUpdate.value
       "
       v-model="isDialogEditAddOpen"
-      :data="editData!"
+      :data="editData"
       :grantable-permissions="data.grantablePermissions"
       :attendee-route-names="attendeeRouteNames"
       @save="refresh"

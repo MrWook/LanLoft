@@ -71,10 +71,10 @@ export default function useOwnBalance() {
   // A balance without a card and without a booking has nothing to show. Deciding it here spares the catalog request
   // that the orders page makes for the same question.
   const isShown = computed(() => {
-    if (!isAvailable.value || balance.value === null) {
+    if (!isAvailable.value || balance.value === null || state.value === null) {
       return false
     }
-    const { payload } = state.value!
+    const { payload } = state.value
     return payload.hasCard || payload.transactions.length > 0
   })
 

@@ -48,7 +48,7 @@ describe('OrderLines', () => {
     expect(
       screen
         .getAllByTestId('order-line-name')
-        .map((name) => name.textContent?.trim()),
+        .map((name) => name.textContent.trim()),
     ).toEqual(['1× Menü', '2× Cola'])
   })
 
@@ -58,7 +58,7 @@ describe('OrderLines', () => {
     const contents = within(screen.getByTestId('order-line')).getAllByTestId(
       'order-line-content',
     )
-    expect(contents.map((content) => content.textContent?.trim())).toEqual([
+    expect(contents.map((content) => content.textContent.trim())).toEqual([
       '1× Cola',
       '2× Chips',
     ])

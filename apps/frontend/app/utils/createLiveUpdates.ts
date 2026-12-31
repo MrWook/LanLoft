@@ -110,10 +110,9 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
   return {
     isConnected: computed(() => status.value === 'OPEN'),
     subscribe(topic, listener) {
-      if (!listeners.has(topic)) {
-        listeners.set(topic, new Set())
-      }
-      listeners.get(topic)!.add(listener)
+      const topicListeners = listeners.get(topic) ?? new Set()
+      listeners.set(topic, topicListeners)
+      topicListeners.add(listener)
       return () => {
         listeners.get(topic)?.delete(listener)
       }

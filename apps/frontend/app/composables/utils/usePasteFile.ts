@@ -68,8 +68,12 @@ const usePasteFile = () => {
   }
 
   const fileLoop = async ({ event, model }: FileLoopOptions, index: number) => {
-    const file = event.clipboardData!.files[index]
-    const filename = event.clipboardData!.getData('Text')
+    const { clipboardData } = event
+    if (!clipboardData) {
+      return
+    }
+    const file = clipboardData.files[index]
+    const filename = clipboardData.getData('Text')
 
     const result = await uploadMarkdownFile({
       file,

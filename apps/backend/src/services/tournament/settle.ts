@@ -183,10 +183,12 @@ const addPlacementBrackets = (
       const advancing = advanceCount(roundMatches[0].stage, settings)
       const losers = roundMatches
         .flatMap((match) => match.teams)
-        .filter((team) => team.rank !== null && team.rank > advancing)
+        .flatMap(({ teamId, rank }) =>
+          rank !== null && rank > advancing ? [{ teamId, rank }] : [],
+        )
         .sort(
           (a, b) =>
-            a.rank! - b.rank! ||
+            a.rank - b.rank ||
             seedOf(tournament, a.teamId) - seedOf(tournament, b.teamId),
         )
 

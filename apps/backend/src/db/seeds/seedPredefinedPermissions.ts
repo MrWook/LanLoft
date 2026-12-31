@@ -13,14 +13,14 @@ export default async function seedPredefinedPermissions(db: MySql2Database) {
     .where(inArray(permissionGroupsTable.name, groupNames))
   const groupIds = new Map(groups.map((group) => [group.name, group.id]))
 
+  const rows = grants.map((grant) => {
+    const permissionGroupId = groupIds.get(grant.groupName)
+    if (permissionGroupId === undefined) {
+      throw new Error(`The predefined group ${grant.groupName} is missing`)
+    }
+    return { routeName: grant.routeName, permissionGroupId }
+  })
+
   // ignore, as the rows of other features that the seed gave the admin group with a fixed id (the audit log) exist
-  await db
-    .insert(permissionsTable)
-    .ignore()
-    .values(
-      grants.map((grant) => ({
-        routeName: grant.routeName,
-        permissionGroupId: groupIds.get(grant.groupName)!,
-      })),
-    )
+  await db.insert(permissionsTable).ignore().values(rows)
 }

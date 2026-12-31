@@ -102,7 +102,7 @@ describe('OrderBalance', () => {
       transactions().map((transaction) =>
         within(transaction)
           .getByTestId('order-balance-kind')
-          .textContent?.trim(),
+          .textContent.trim(),
       ),
     ).toEqual([
       'pages.orders.balance.kinds.refund #12',
@@ -119,7 +119,7 @@ describe('OrderBalance', () => {
       transactions().map((transaction) =>
         within(transaction)
           .getByTestId('order-balance-transaction-amount')
-          .textContent?.trim(),
+          .textContent.trim(),
       ),
     ).toEqual(['+currency 6', '−currency 6', '−currency 7.5', '+currency 20'])
   })

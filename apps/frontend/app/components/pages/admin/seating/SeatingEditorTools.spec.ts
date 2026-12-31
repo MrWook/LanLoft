@@ -41,7 +41,7 @@ const field = (label: string) =>
 
 const lastChange = (view: ReturnType<typeof renderTools>) => {
   const changes = view.emitted<[DraftPlan, string[]?]>('change')
-  return changes?.[changes.length - 1]
+  return changes[changes.length - 1]
 }
 
 describe('SeatingEditorTools', () => {
@@ -74,11 +74,7 @@ describe('SeatingEditorTools', () => {
     expect(
       await screen.findByText('pages.seatingEditor.tools.hallTooSmall'),
     ).toBeInTheDocument()
-    expect(
-      (view.emitted<[DraftPlan]>('change') ?? []).map(
-        ([changed]) => changed.widthCm,
-      ),
-    ).not.toContain(1000)
+    expect(view.emitted('change')).toBeUndefined()
   })
 
   it('should offer the sizes of the tables in the plan', async () => {

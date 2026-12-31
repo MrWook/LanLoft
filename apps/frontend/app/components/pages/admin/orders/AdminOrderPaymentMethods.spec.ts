@@ -33,7 +33,7 @@ vi.mock(
 const DialogPaymentMethod = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
-    data: { type: Object, default: null },
+    data: { type: Object as () => { name: string } | null, default: null },
   },
   emits: ['saved', 'update:modelValue'],
   setup: (props, { emit }) => {

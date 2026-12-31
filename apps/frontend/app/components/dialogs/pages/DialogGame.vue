@@ -130,8 +130,8 @@ const onSave = async () => {
 
 // Edit
 watch(
-  () => props.data!,
-  async (newModelData: ListGameInformationPayloadEntrySchema) => {
+  () => props.data,
+  async (newModelData) => {
     if (newModelData) {
       // For edit, we need to get the full game details to get the ID
       // Since we only have name and slug in the list, we'll need to handle this differently

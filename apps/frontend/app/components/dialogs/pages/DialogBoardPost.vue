@@ -150,7 +150,11 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await $board.update(props.data!.id, {
+  const { data } = props
+  if (!data) {
+    return
+  }
+  const success = await $board.update(data.id, {
     kind: model.value.kind,
     title: model.value.title.trim(),
     body: model.value.body.trim(),

@@ -19,13 +19,27 @@ import type {
 const { PENDING, READY, DONE } = TournamentMatchStatus
 
 const isScore = (score: number | null, min: number): score is number =>
-  Number.isInteger(score) && score! >= min && score! <= TOURNAMENT_SCORE_LIMIT
+  score !== null &&
+  Number.isInteger(score) &&
+  score >= min &&
+  score <= TOURNAMENT_SCORE_LIMIT
 
 const isOptionalScore = (score: number | null) =>
   score === null || isScore(score, 0)
 
 const isRankUpTo = (rank: number | null, count: number): rank is number =>
-  Number.isInteger(rank) && rank! >= 1 && rank! <= count
+  rank !== null && Number.isInteger(rank) && rank >= 1 && rank <= count
+
+// The entries with a valid rank and score, so a result is valid when none was left out
+const rankedEntries = (
+  input: ResultInput[],
+  count: number,
+): MatchResultEntry[] =>
+  input.flatMap((entry) =>
+    isRankUpTo(entry.rank, count) && isOptionalScore(entry.score)
+      ? [{ teamId: entry.teamId, score: entry.score, rank: entry.rank }]
+      : [],
+  )
 
 // Competition ranking, higher is better: 30, 30, 10 rank 1, 1, 3
 const rankByScore = (score: number, scores: number[]) =>
@@ -77,40 +91,26 @@ export const normalizeResult = (
     }
 
     case TournamentResultKind.RANK: {
-      const ranks = input.map((entry) => entry.rank)
+      const result = rankedEntries(input, count)
 
       if (
-        !input.every(
-          (entry) =>
-            isRankUpTo(entry.rank, count) && isOptionalScore(entry.score),
-        ) ||
-        new Set(ranks).size !== count
+        result.length !== count ||
+        new Set(result.map((entry) => entry.rank)).size !== count
       ) {
         throw invalid()
       }
 
-      return input.map((entry) => ({
-        teamId: entry.teamId,
-        score: entry.score,
-        rank: entry.rank!,
-      }))
+      return result
     }
 
     case TournamentResultKind.RANK_POINTS: {
-      if (
-        !input.every(
-          (entry) =>
-            isRankUpTo(entry.rank, count) && isOptionalScore(entry.score),
-        )
-      ) {
+      const result = rankedEntries(input, count)
+
+      if (result.length !== count) {
         throw invalid()
       }
 
-      return input.map((entry) => ({
-        teamId: entry.teamId,
-        score: entry.score,
-        rank: entry.rank!,
-      }))
+      return result
     }
 
     case TournamentResultKind.IN_GAME_SCORE: {

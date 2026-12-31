@@ -40,7 +40,7 @@ const report: OrderReportPayload = {
 const cells = (row: HTMLElement) =>
   within(row)
     .getAllByRole('cell')
-    .map((cell) => cell.textContent?.trim())
+    .map((cell) => cell.textContent.trim())
 
 describe('OrderReportView', () => {
   it('should list the quantities of every item, a deleted one included', () => {

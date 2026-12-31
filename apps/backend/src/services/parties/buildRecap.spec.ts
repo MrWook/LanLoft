@@ -501,7 +501,7 @@ describe('buildRecap', () => {
       ...(await new OrdersRepository(isolated.db).report()),
       balance: await new BalanceRepository(isolated.db).totals(),
     })
-    expect(money?.revenue).toEqual([
+    expect(money.revenue).toEqual([
       {
         paymentMethodId: cash,
         name: 'Cash',
@@ -510,7 +510,7 @@ describe('buildRecap', () => {
         unpaidTotal: 500,
       },
     ])
-    expect(money?.balance.topUps).toBe(2000)
+    expect(money.balance.topUps).toBe(2000)
   })
 
   it('keeps the price at order time', async () => {
@@ -530,7 +530,7 @@ describe('buildRecap', () => {
       .where(eq(itemsTable.id, item))
       .execute()
 
-    expect((await buildRecap(isolated.db)).money?.revenue[0].total).toBe(500)
+    expect((await buildRecap(isolated.db)).money.revenue[0].total).toBe(500)
   })
 
   it('counts the active users and the ones that checked in', async () => {

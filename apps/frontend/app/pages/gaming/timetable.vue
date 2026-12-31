@@ -39,7 +39,7 @@
         $timetable.isAllowedToAdd.value || $timetable.isAllowedToUpdate.value
       "
       v-model="isDialogEditAddOpen"
-      :data="editData!"
+      :data="editData"
       @save="onAdded"
       @edit="onEdited"
       @changed="refresh"

@@ -49,7 +49,7 @@ const renderList = () => renderAsyncComponent(AdminOrderShoppingList)
 const cells = (row: HTMLElement) =>
   within(row)
     .getAllByRole('cell')
-    .map((cell) => cell.textContent?.trim())
+    .map((cell) => cell.textContent.trim())
 
 describe('AdminOrderShoppingList', () => {
   beforeEach(() => {

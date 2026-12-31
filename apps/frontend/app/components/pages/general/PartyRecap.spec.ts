@@ -193,7 +193,7 @@ describe('PartyRecap', () => {
     })
 
     const sponsors = screen.getAllByTestId('recap-sponsor')
-    expect(sponsors.map((sponsor) => sponsor.textContent?.trim())).toEqual([
+    expect(sponsors.map((sponsor) => sponsor.textContent.trim())).toEqual([
       'Acme',
       'Globex',
     ])

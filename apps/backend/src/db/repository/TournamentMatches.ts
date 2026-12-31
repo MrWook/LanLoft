@@ -469,7 +469,10 @@ class TournamentMatchesRepository {
     }
 
     for (const match of updated) {
-      const old = storedByKey.get(match.key)!
+      const old = storedByKey.get(match.key)
+      if (!old) {
+        throw new Error(`Match ${match.key} was updated but is not stored`)
+      }
       const times = timestampsOf(old, match, now)
       const changes: Partial<TournamentMatchesTableNew> = {
         nextMatchId: linkOf(match.nextKey),

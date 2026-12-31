@@ -62,7 +62,7 @@ const renderReport = () => renderAsyncComponent(AdminOrderReport)
 const cells = (row: HTMLElement) =>
   within(row)
     .getAllByRole('cell')
-    .map((cell) => cell.textContent?.trim())
+    .map((cell) => cell.textContent.trim())
 
 describe('AdminOrderReport', () => {
   beforeEach(() => {

@@ -112,7 +112,9 @@ export default function useSeatingEditor(planId: number) {
   // The occupants change under the editor, so a draft from the history gets the ones of the current draft
   const restore = (plan: DraftPlan) => {
     const occupants = new Map<number, SeatingOccupant | null>()
-    for (const seat of draft.value!.elements.flatMap(({ seats }) => seats)) {
+    const seats =
+      draft.value?.elements.flatMap((element) => element.seats) ?? []
+    for (const seat of seats) {
       if (seat.id !== undefined) {
         occupants.set(seat.id, seat.occupant)
       }
@@ -161,15 +163,18 @@ export default function useSeatingEditor(planId: number) {
   // The save carries the version the editor loaded. When another save came in since, the draft was built on a layout
   // that is gone, so the editor loads the stored plan and the toast asks to apply the changes again.
   const send = async (confirmedRemovals: Removal[]): Promise<SendResult> => {
+    if (!draft.value || !saved.value) {
+      return 'failed'
+    }
     let isChanged = false
     const response = await $seatingPlans.apiEdit(
       planId,
       {
         ...toEditBody(
-          draft.value!,
+          draft.value,
           confirmedRemovals.map(({ seatId, userId }) => ({ seatId, userId })),
         ),
-        version: saved.value!.version,
+        version: saved.value.version,
       },
       (code) => {
         isChanged = code === 'seatingPlanChanged'

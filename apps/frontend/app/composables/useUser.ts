@@ -132,9 +132,9 @@ export default () => {
       await nuxtApp.runWithContext(() => logout())
       return false
     }
-    user.value.exp = response.exp!
-    user.value.username = response.username!
-    user.value.userId = response.userId!
+    user.value.exp = response.exp ?? null
+    user.value.username = response.username ?? null
+    user.value.userId = response.userId ?? null
     user.value.permissions = response.permissions
     user.value.mustChangePassword = response.mustChangePassword ?? false
     user.value.isSuper = response.isSuper ?? false

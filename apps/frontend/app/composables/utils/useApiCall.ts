@@ -22,7 +22,9 @@ const useApiCall = async <Response>(
       const successPath = `${messagePath}.success`
       return $i18n.te(successPath) ? $i18n.t(successPath) : null
     }
-    return $i18n.t(`server.API_${options.method!.toUpperCase()}_SUCCEED`)
+    return $i18n.t(
+      `server.API_${(options.method ?? 'get').toUpperCase()}_SUCCEED`,
+    )
   }
 
   // The backend sends its error code (e.g. "markupAlreadyExists"), codes

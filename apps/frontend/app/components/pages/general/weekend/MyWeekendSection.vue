@@ -97,8 +97,9 @@
               </span>
               <!-- the first is the one to pick up, or the next to be made -->
               <OrderStatusChip
-                :status="orders[0]!.status"
-                :is-locked="orders[0]!.isLocked"
+                v-if="nextOrder"
+                :status="nextOrder.status"
+                :is-locked="nextOrder.isLocked"
               />
             </span>
             <span v-if="showBalance">
@@ -194,6 +195,7 @@ import pollInterval from '~/utils/pollInterval'
 // Awaited, so the block is part of the server-rendered page and the home page doesn't shift when it appears
 const weekend = await useMyWeekend()
 const { matches: ownMatches, reminders, orders, balance, showBalance } = weekend
+const nextOrder = computed(() => orders.value.at(0))
 const { shift, loans, seat, isEmpty } = weekend
 
 const { user } = useUser()

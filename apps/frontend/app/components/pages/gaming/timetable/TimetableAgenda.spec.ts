@@ -45,7 +45,7 @@ describe('TimetableAgenda', () => {
 
     const days = screen.getAllByTestId('timetable-agenda-day')
     expect(
-      days.map((day) => within(day).getByRole('heading').textContent?.trim()),
+      days.map((day) => within(day).getByRole('heading').textContent.trim()),
     ).toEqual([
       `dayHeading ${events[2].start.toISOString()}`,
       `dayHeading ${events[0].start.toISOString()}`,

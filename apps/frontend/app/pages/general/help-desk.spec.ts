@@ -43,7 +43,7 @@ describe('help desk page', () => {
     mineTickets = [ticket(1), ticket(2, { status: HelpDeskStatus.CLOSED })]
     queueTickets = [ticket(3)]
     vi.mocked(useApiCall).mockImplementation(async (url, options) => {
-      if (options?.method === 'post') {
+      if (options.method === 'post') {
         return { ok: true }
       }
       // The request form loads the FAQ for its suggestions.
@@ -62,7 +62,7 @@ describe('help desk page', () => {
     await within(mine).findByText('Problem 1')
     const statuses = within(mine)
       .getAllByTestId('help-desk-status')
-      .map((chip) => chip.textContent?.trim())
+      .map((chip) => chip.textContent.trim())
     expect(statuses).toEqual([
       'pages.helpDesk.statuses.open',
       'pages.helpDesk.statuses.closed',

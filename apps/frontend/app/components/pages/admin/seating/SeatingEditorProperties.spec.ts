@@ -75,7 +75,7 @@ const button = (name: string) =>
 
 const lastChange = (view: ReturnType<typeof renderProperties>) => {
   const changes = view.emitted<[DraftPlan, string[]?]>('change')
-  return changes?.[changes.length - 1]
+  return changes[changes.length - 1]
 }
 
 describe('SeatingEditorProperties', () => {
@@ -197,7 +197,7 @@ describe('SeatingEditorProperties', () => {
 
     await userEvent.type(field('label'), '!')
 
-    expect(lastChange(view)?.[0].elements[1].label).toBe('Bühne!')
+    expect(lastChange(view)[0].elements[1].label).toBe('Bühne!')
   })
 
   it('should offer only duplicate and remove for several elements', () => {

@@ -129,7 +129,7 @@ const shownUser = () =>
   getUserPick()
     .closest('.v-field')
     ?.querySelector('.v-autocomplete__selection')
-    ?.textContent?.trim()
+    ?.textContent.trim()
 const pick = async (username: string) => {
   await userEvent.click(getUserPick())
   await userEvent.click(await screen.findByRole('option', { name: username }))
@@ -139,7 +139,7 @@ const account = () => within(screen.getByTestId('counter-account'))
 const addToSale = async (name: string) => {
   const card = screen
     .getAllByTestId('order-offer-card')
-    .find((candidate) => candidate.textContent?.includes(name))
+    .find((candidate) => candidate.textContent.includes(name))
   await userEvent.click(within(card!).getByTestId('order-offer-add'))
 }
 const sellButton = (id: number) => screen.getByTestId(`counter-sell-${id}`)

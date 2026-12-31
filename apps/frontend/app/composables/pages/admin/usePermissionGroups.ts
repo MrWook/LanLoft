@@ -108,10 +108,13 @@ export default function usePermissionGroups() {
   ): PermissionArea[] => {
     const areas = new Map<string, PermissionArea>()
     grantablePermissions.forEach(({ name, area }) => {
-      if (!areas.has(area)) {
-        areas.set(area, { area, label: areaLabel(area), permissions: [] })
+      const entry = areas.get(area) ?? {
+        area,
+        label: areaLabel(area),
+        permissions: [],
       }
-      areas.get(area)!.permissions.push({ name, label: permissionLabel(name) })
+      areas.set(area, entry)
+      entry.permissions.push({ name, label: permissionLabel(name) })
     })
     return [...areas.values()].sort(byLabel).map((entry) => ({
       ...entry,

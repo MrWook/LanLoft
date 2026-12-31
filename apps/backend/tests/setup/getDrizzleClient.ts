@@ -18,9 +18,7 @@ export default async function getDrizzleSetup(): Promise<DrizzleSetup> {
   return {
     db: drizzle({ client: connection }),
     stop: async () => {
-      if (connection) {
-        await connection.end()
-      }
+      await connection.end()
     },
   }
 }

@@ -219,12 +219,16 @@ watch(
 
 // Another edit changed the group meanwhile: the dialog closes, and the page's reload shows the group as it is now
 const onEdit = async () => {
+  const { data } = props
+  if (!data) {
+    return
+  }
   let isChanged = false
   const success = await $permissionGroups.apiUpdate(
-    props.data!.id,
+    data.id,
     {
       ...model.value,
-      loaded: { name: props.data!.name, routeNames: props.data!.routeNames },
+      loaded: { name: data.name, routeNames: data.routeNames },
     },
     (code) => {
       isChanged = code === 'permissionGroupChanged'
@@ -233,7 +237,7 @@ const onEdit = async () => {
     },
   )
   if (success || isChanged) {
-    $emit('edit', { ...model.value, id: props.data!.id })
+    $emit('edit', { ...model.value, id: data.id })
     resetForm()
     dialogClose()
   }

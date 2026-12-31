@@ -71,7 +71,7 @@ describe('TournamentMatchCard', () => {
     it('should show two dashes for a match without any team', () => {
       renderCard(createMatch(10))
 
-      expect(rows().map((row) => row.textContent?.trim())).toEqual(['—', '—'])
+      expect(rows().map((row) => row.textContent.trim())).toEqual(['—', '—'])
     })
 
     it('should show the bye where a bye has no team', () => {
@@ -172,7 +172,7 @@ describe('TournamentMatchCard', () => {
 
       expect(
         rows().map((row) =>
-          within(row).getByTestId('tournament-match-score').textContent?.trim(),
+          within(row).getByTestId('tournament-match-score').textContent.trim(),
         ),
       ).toEqual(['2', '1'])
     })
@@ -200,7 +200,7 @@ describe('TournamentMatchCard', () => {
       ])
       expect(
         rows().map((row) =>
-          within(row).getByTestId('tournament-match-score').textContent?.trim(),
+          within(row).getByTestId('tournament-match-score').textContent.trim(),
         ),
       ).toEqual(['1.', '2.', '3.', '4.'])
     })
@@ -279,7 +279,7 @@ describe('TournamentMatchCard', () => {
         }),
       )
 
-      expect(rows().map((row) => row.textContent?.trim())).toEqual([
+      expect(rows().map((row) => row.textContent.trim())).toEqual([
         'pages.tournaments.match.bye',
         expect.stringContaining('Team 3'),
       ])

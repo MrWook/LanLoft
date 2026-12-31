@@ -132,7 +132,7 @@
               </VBtn>
               <VBtn
                 v-else-if="isOpenable(download)"
-                :href="download.url!"
+                :href="download.url ?? undefined"
                 :prepend-icon="mdiOpenInNew"
                 color="primary"
                 variant="flat"
@@ -160,7 +160,7 @@
                 variant="flat"
                 class="flex-grow-1"
                 data-testid="download-copy"
-                @click="$copy.copy(download.url!)"
+                @click="$copy.copy(download.url)"
               >
                 {{ $t('pages.downloads.copyLink') }}
               </VBtn>
@@ -259,7 +259,9 @@ const $copy = useCopy()
 const isLink = (download: ListDownloadsEntry) => download.url !== null
 const isOpenable = (download: ListDownloadsEntry) =>
   download.url !== null && isOpenableDownloadUrl(download.url)
-const isCopyOnly = (download: ListDownloadsEntry) =>
+const isCopyOnly = (
+  download: ListDownloadsEntry,
+): download is ListDownloadsEntry & { url: string } =>
   download.url !== null &&
   !isOpenableDownloadUrl(download.url) &&
   isAllowedDownloadUrl(download.url)
@@ -279,7 +281,7 @@ const imageLinkUrl = (download: ListDownloadsEntry) => {
   if (!isLink(download)) {
     return fileUrl(download)
   }
-  return isOpenable(download) ? download.url! : undefined
+  return isOpenable(download) ? (download.url ?? undefined) : undefined
 }
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListDownloadsEntry>()

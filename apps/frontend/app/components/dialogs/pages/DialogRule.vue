@@ -85,15 +85,19 @@ const resetForm = () => {
 }
 
 // The form requires a language before it saves or edits, so the model holds one by then
-const toBody = (): CreateRuleBodySchema => ({
-  ...model.value,
-  language: model.value.language!,
-})
+const toBody = (): CreateRuleBodySchema | null => {
+  const { language } = model.value
+  return language === null ? null : { ...model.value, language }
+}
 
 const $rules = useRules()
 // add
 const onSave = async () => {
-  const response = await $rules.apiCreate(toBody())
+  const body = toBody()
+  if (!body) {
+    return
+  }
+  const response = await $rules.apiCreate(body)
   if (response) {
     $emit('save', {
       ...model.value,
@@ -106,8 +110,8 @@ const onSave = async () => {
 
 // Edit
 watch(
-  () => props.data!,
-  async (newModelData: ListRulesEntry) => {
+  () => props.data,
+  async (newModelData) => {
     if (newModelData) {
       const newModel: RuleForm = {
         language: newModelData.language as Language,
@@ -122,12 +126,17 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await $rules.apiUpdate(props.data!.id, toBody())
+  const { data } = props
+  const body = toBody()
+  if (!data || !body) {
+    return
+  }
+  const success = await $rules.apiUpdate(data.id, body)
 
   if (success) {
     $emit('edit', {
       ...model.value,
-      id: props.data!.id,
+      id: data.id,
     })
     resetForm()
     dialogClose()

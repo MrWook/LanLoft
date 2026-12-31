@@ -9,8 +9,8 @@ import {
 } from '~/composables/pages/general/useScreenRotation'
 
 export interface Config {
-  lanPartyStart: Date | null
-  lanPartyEnd: Date | null
+  lanPartyStart: Date
+  lanPartyEnd: Date
   language: Language
   name: string
   // the FLV stream of the livestream page, empty while there is none

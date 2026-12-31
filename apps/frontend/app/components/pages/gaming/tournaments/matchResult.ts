@@ -78,7 +78,10 @@ export const evaluateResult = (
   }
 
   if (kind === TournamentResultKind.SCORE) {
-    const best = Math.max(...teams.map(({ score }) => score!))
+    // a score match required every score above
+    const best = Math.max(
+      ...teams.flatMap(({ score }) => (score === null ? [] : [score])),
+    )
     const isDraw = teams.filter(({ score }) => score === best).length > 1
     const isDrawAllowed =
       stage === TournamentMatchStage.GROUP ||

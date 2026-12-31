@@ -48,7 +48,7 @@ const attendeeAlyx: AttendeeEntry = {
 
 const mockList = (posts: BoardPostEntry[]) => {
   vi.mocked(useApiCall).mockImplementation(async (url, options) => {
-    if (options?.method && options.method !== 'get') {
+    if (options.method && options.method !== 'get') {
       return { ok: true }
     }
     return url === '/general/attendees' ? { attendees: [] } : { posts }
@@ -121,7 +121,7 @@ describe('board page', () => {
       screen.getAllByTestId('board-post').map((card) =>
         within(card)
           .getByText(/Headset|Keys|Mouse/)
-          .textContent?.trim(),
+          .textContent.trim(),
       ),
     ).toEqual(['Keys', 'Mouse', 'Headset'])
   })
@@ -258,7 +258,7 @@ describe('board page', () => {
     // a copy per answer, as from the network, so only a reload shows the new post
     let posts = [post({ id: 1, title: 'Headset' })]
     vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
-      options?.method && options.method !== 'get'
+      options.method && options.method !== 'get'
         ? { ok: true }
         : { posts: structuredClone(posts) },
     )
@@ -289,7 +289,7 @@ describe('board page', () => {
     })
     let posts = [cable]
     vi.mocked(useApiCall).mockImplementation(async (url, options) => {
-      if (options?.method && options.method !== 'get') {
+      if (options.method && options.method !== 'get') {
         return { ok: true }
       }
       return url === '/general/attendees'

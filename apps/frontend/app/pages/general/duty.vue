@@ -35,15 +35,12 @@
 
     <template v-if="shownDays.length">
       <VCol
-        v-for="{ day, shifts } in shownDays"
+        v-for="{ day, start, shifts } in shownDays"
         :key="day"
         cols="12"
         data-testid="duty-day"
       >
-        <LayoutWidget
-          :title="$d(new Date(shifts[0]!.start), 'dayHeading')"
-          wrap-title
-        >
+        <LayoutWidget :title="$d(new Date(start), 'dayHeading')" wrap-title>
           <template #widget-content>
             <ul class="duty-list">
               <li
@@ -262,12 +259,12 @@ const isOverDay = (shifts: DutyShiftEntry[]) =>
 const isOnlyMine = ref(false)
 const isPastShown = ref(false)
 const ownDays = computed(() =>
-  $duty.shiftsByDay.value
-    .map(({ day, shifts }) => ({
-      day,
-      shifts: isOnlyMine.value ? shifts.filter(isOwn) : shifts,
-    }))
-    .filter(({ shifts }) => shifts.length > 0),
+  // the heading shows the date of the day's first shift, a day without one is left out
+  $duty.shiftsByDay.value.flatMap(({ day, shifts }) => {
+    const shown = isOnlyMine.value ? shifts.filter(isOwn) : shifts
+    const first = shown.at(0)
+    return first ? [{ day, start: first.start, shifts: shown }] : []
+  }),
 )
 const pastDayCount = computed(
   () => ownDays.value.filter(({ shifts }) => isOverDay(shifts)).length,

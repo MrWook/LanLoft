@@ -177,7 +177,7 @@ describe('OrderOfferCard', () => {
       expect(
         screen
           .getAllByTestId('order-offer-content')
-          .map((content) => content.textContent?.trim()),
+          .map((content) => content.textContent.trim()),
       ).toEqual(['1× Cola', '2× Chips'])
     })
 

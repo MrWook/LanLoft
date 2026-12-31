@@ -39,7 +39,7 @@
     <DialogRule
       v-if="$rules.isAllowedToAdd.value || $rules.isAllowedToUpdate.value"
       v-model="isDialogEditAddOpen"
-      :data="editData!"
+      :data="editData"
       @save="refresh"
       @edit="refresh"
     />

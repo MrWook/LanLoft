@@ -313,7 +313,7 @@ describe('settings page', () => {
     })
     const putCall = vi
       .mocked(useApiCall)
-      .mock.calls.find(([, options]) => options?.method === 'put')!
+      .mock.calls.find(([, options]) => options.method === 'put')!
     expect(
       (putCall[1].body as { settings: Record<string, unknown> }).settings,
     ).toMatchObject({ quietHoursStart: '01:00', quietHoursEnd: '09:00' })

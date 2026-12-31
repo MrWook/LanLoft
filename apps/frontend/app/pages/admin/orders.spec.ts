@@ -110,7 +110,7 @@ const renderPage = () =>
 const tabButton = (tab: string) =>
   screen.getByRole('tab', { name: `pages.ordersAdmin.tabs.${tab}` })
 const tabNames = () =>
-  screen.queryAllByRole('tab').map((tab) => tab.textContent?.trim())
+  screen.queryAllByRole('tab').map((tab) => tab.textContent.trim())
 
 describe('admin orders page', () => {
   beforeEach(() => {

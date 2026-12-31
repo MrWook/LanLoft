@@ -20,7 +20,7 @@ const renderOverview = (details: TournamentDetails = createDetails()) => {
 const settings = () =>
   within(screen.getByTestId('tournament-settings'))
     .getAllByRole('listitem')
-    .map((item) => item.textContent?.trim())
+    .map((item) => item.textContent.trim())
 
 describe('TournamentOverview', () => {
   it('should show the description as markdown', () => {

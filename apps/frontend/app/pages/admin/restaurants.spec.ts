@@ -18,7 +18,7 @@ vi.mock('~/composables/pages/general/useRestaurants', () => ({
 const DialogRestaurant = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
-    data: { type: Object, default: null },
+    data: { type: Object as () => { name: string } | null, default: null },
   },
   emits: ['edit'],
   setup:

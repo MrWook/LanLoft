@@ -30,7 +30,7 @@ vi.mock(
 const DialogOrderBundle = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
-    data: { type: Object, default: null },
+    data: { type: Object as () => { name: string } | null, default: null },
     items: { type: Array as () => AdminOrderItem[], default: () => [] },
   },
   emits: ['saved', 'update:modelValue'],

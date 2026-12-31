@@ -253,7 +253,11 @@ const onSave = async () => {
 }
 
 const onEdit = async () => {
-  const response = await $downloads.apiEdit(props.data!.id, formBody())
+  const { data } = props
+  if (!data) {
+    return
+  }
+  const response = await $downloads.apiEdit(data.id, formBody())
   if (response) {
     $emit('edit')
     dialogClose()
@@ -266,8 +270,8 @@ watch(
   (newValue) => {
     if (newValue) {
       const reader = new FileReader()
-      reader.onload = (e) => {
-        imagePreview.value = e.target!.result
+      reader.onload = () => {
+        imagePreview.value = reader.result
       }
       reader.readAsDataURL(newValue)
     }

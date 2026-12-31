@@ -79,7 +79,7 @@ const gameNames = () =>
   screen
     .queryAllByTestId('game-search-card')
     .map((card) =>
-      within(card).getByTestId('widget-header-text').textContent?.trim(),
+      within(card).getByTestId('widget-header-text').textContent.trim(),
     )
 
 describe('GameSearchSection', () => {

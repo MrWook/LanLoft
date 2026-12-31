@@ -11,13 +11,14 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
     if (request.routeOptions.config.isPermissionNeeded) {
       const userData = await request.jwtVerify<JwtContent>()
       const user = await findSessionUser(fastify.db, userData)
-      if (!user) {
+      // jwtVerify set request.user from the token, so it is only missing along with the user
+      if (!user || !request.user) {
         throw fastify.customErrors.authenticationNeeded({
           origin: 'Authentication middleware',
         })
       }
       // the routes read the user from here, with the group of now rather than the one of the login
-      request.user = { ...request.user!, ...user }
+      request.user = { ...request.user, ...user }
 
       // Someone else chose the password, so it may be known to others: the password change is the only route left,
       // and it is open whatever the group holds, as the user would be stuck otherwise

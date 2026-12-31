@@ -76,7 +76,12 @@ const toEngineTournament = (
   settings: resolveTournamentSettings(tournament.mode, tournament.settings),
   teams: teams
     .filter((team) => team.status === TournamentTeamStatus.PLAYING)
-    .map((team) => ({ id: team.id, seed: team.seed! })),
+    .map((team) => {
+      if (team.seed === null) {
+        throw new Error(`Team ${team.id} plays without a seed`)
+      }
+      return { id: team.id, seed: team.seed }
+    }),
   matches,
 })
 

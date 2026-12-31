@@ -24,18 +24,23 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const rows = await new DutyShiftsRepository(fastify.db).findAll()
 
       return {
-        shifts: rows.map((row) => ({
-          id: row.id,
-          title: row.title,
-          user:
-            row.userId === null
-              ? null
-              : { id: row.userId, displayName: toDisplayName(row)! },
-          start: row.start.toISOString(),
-          end: row.end.toISOString(),
-          note: row.note,
-          offered: row.offeredAt !== null,
-        })),
+        shifts: rows.map((row) => {
+          // the left join finds the user's name whenever it finds the user
+          const displayName = toDisplayName(row)
+
+          return {
+            id: row.id,
+            title: row.title,
+            user:
+              row.userId === null || displayName === null
+                ? null
+                : { id: row.userId, displayName },
+            start: row.start.toISOString(),
+            end: row.end.toISOString(),
+            note: row.note,
+            offered: row.offeredAt !== null,
+          }
+        }),
       }
     },
   )

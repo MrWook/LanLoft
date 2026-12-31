@@ -211,7 +211,7 @@ describe('FoodRunSummary', () => {
     const states = screen.getAllByTestId('food-run-person-payment')
     expect(states[0]).toHaveTextContent(`${payment}.cashHandBack`)
     // Bob paid nothing, so nothing is owed either way.
-    expect(states[1].textContent?.trim()).toBe('')
+    expect(states[1].textContent.trim()).toBe('')
     expect(screen.queryByTestId('food-run-mark-paid')).toBeNull()
   })
 
@@ -225,7 +225,7 @@ describe('FoodRunSummary', () => {
 
     // Anna paid already, Bob still owes, Zoe was charged and Gordon is the host.
     const buttons = screen.getAllByTestId('food-run-mark-paid')
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
       'pages.foodRuns.summary.markUnpaid',
       'pages.foodRuns.summary.markPaid',
     ])

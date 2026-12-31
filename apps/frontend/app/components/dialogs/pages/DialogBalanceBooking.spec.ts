@@ -67,7 +67,7 @@ describe('DialogBalanceBooking', () => {
       expect(
         screen
           .getAllByTestId(/^balance-booking-preset-/)
-          .map((preset) => preset.textContent?.trim()),
+          .map((preset) => preset.textContent.trim()),
       ).toEqual(['currency 5', 'currency 10', 'currency 20', 'currency 50'])
     })
 
