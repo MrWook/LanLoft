@@ -151,6 +151,11 @@ describe('ScheduledAnnouncementsRepository', () => {
       ])
 
       expect(due.map(({ id }) => id)).toEqual([earlier.id, atNow.id])
+      // the scheduler skips an entry by how late it is
+      expect(due.map(({ sendAt }) => sendAt)).toEqual([
+        new Date('2025-10-10T11:00:00.000Z'),
+        now,
+      ])
     })
   })
 

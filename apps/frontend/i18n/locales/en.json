@@ -3228,6 +3228,7 @@
       "userChanged": "The user was changed meanwhile. The list shows the current state.",
       "userNotPending": "The account no longer waits for an approval: another admin handled it meanwhile. The list shows the current state.",
       "scheduledAnnouncementMoved": "The announcement has gone out or got another time meanwhile. The list shows the current state.",
+      "scheduledAnnouncementTooLate": "The time lies more than 15 minutes in the past, so the announcement would no longer go out. Pick a later time, or use \"Send now\" in the list.",
       "permissionGroupNotFound": "The permission group no longer exists. Reload the page and pick another one.",
       "viewAsGroupInvalid": "The app cannot be viewed as this permission group. Pick another one.",
       "gameServerNotFound": "The game server no longer exists. Reload the page and pick another one.",

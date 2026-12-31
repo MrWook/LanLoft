@@ -49,6 +49,11 @@ The list shows what is **Pending** and what was **Sent**. A pending announcement
 **Send now**; for a repeating one that uses up the upcoming send, and the series goes on with the one after.
 **Use as template** copies the message of a sent one into a new announcement.
 
+A scheduled announcement that could not go out within 15 minutes of its time, because LanLoft was down or an older
+backup was restored, is not sent late: a one-time one is removed from the list, a repeating one goes on with its next
+send. For the same reason a pending announcement can't be saved with a time more than 15 minutes in the past; use
+**Send now** instead.
+
 ![The announcements](../../e2e/visual/__screenshots__/darwin/pages/admin-announcements.png)
 
 ::: details Who gets a planned announcement

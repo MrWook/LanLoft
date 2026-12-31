@@ -9,6 +9,7 @@ import ScheduledAnnouncementsRepository from '../../../../db/repository/Schedule
 import SettingsRepository from '../../../../db/repository/Settings'
 import collectTargets from '../../../../services/announcements/collectTargets'
 import readRepeat from '../../../../services/announcements/readRepeat'
+import { ANNOUNCEMENT_LATE_GRACE_MS } from '../../../../helper/AnnouncementScheduler'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -75,6 +76,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             }),
         },
       )
+
+      // The scheduler skips a one-off entry that is due longer ago than its grace and deletes it, so a save of such a
+      // time would lose the entry within a minute without a send. A repeating one only moves on to its next time.
+      if (
+        repeat === null &&
+        sendTime.getTime() < Date.now() - ANNOUNCEMENT_LATE_GRACE_MS
+      ) {
+        throw fastify.customErrors.scheduledAnnouncementTooLate({
+          origin: 'announcementsScheduledEdit',
+        })
+      }
 
       const isUpdated = await scheduled.update(
         request.params.id,

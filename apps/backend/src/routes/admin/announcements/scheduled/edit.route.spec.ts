@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import ScheduledAnnouncementsRepository from '../../../../db/repository/ScheduledAnnouncements'
@@ -7,10 +7,13 @@ import {
   injectAs,
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
+import { ANNOUNCEMENT_LATE_GRACE_MS } from '../../../../helper/AnnouncementScheduler'
 import editScheduledRoute from './edit.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const SEND_AT = '2019-11-22T18:00:00.000Z'
+// the edits below aim at SEND_AT, a time still ahead
+const NOW = new Date('2019-11-22T12:00:00.000Z')
 
 const put = async (id: string, payload: object) =>
   await injectAs(
@@ -21,6 +24,15 @@ const put = async (id: string, payload: object) =>
   )
 
 describe('PUT /admin/announcements/scheduled/:id', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const mockMissing = (
     missing: { kind: AnnouncementTargetKind; id: number }[] = [],
   ) =>
@@ -161,6 +173,54 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
       code: 'scheduledAnnouncementNoEnd',
     })
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a one-off time later than the grace of the scheduler with 422', async () => {
+    mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: 'x',
+      sendAt: new Date(
+        NOW.getTime() - ANNOUNCEMENT_LATE_GRACE_MS - 1000,
+      ).toISOString(),
+    })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json<ErrorBody>()).toMatchObject({
+      code: 'scheduledAnnouncementTooLate',
+    })
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('should keep a one-off time in the past within the grace, which goes out at the next run', async () => {
+    mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: 'x',
+      sendAt: new Date(
+        NOW.getTime() - ANNOUNCEMENT_LATE_GRACE_MS,
+      ).toISOString(),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(update).toHaveBeenCalledOnce()
+  })
+
+  it('should keep a repeating time long past, which only moves on to its next time', async () => {
+    mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: 'x',
+      sendAt: '2019-11-22T06:00:00.000Z',
+      repeatEveryHours: 6,
+      repeatUntil: '2019-11-24T12:00:00.000Z',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(update).toHaveBeenCalledOnce()
   })
 
   it('should refuse a takeover with targets with 400', async () => {

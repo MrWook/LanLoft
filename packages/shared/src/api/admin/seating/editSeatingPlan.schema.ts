@@ -59,6 +59,10 @@ export const layoutElementTypebox = Type.Object({
 })
 export type LayoutElement = Static<typeof layoutElementTypebox>
 
+// A plan holds at most this many seats, so no save can have more occupants to unseat
+export const SEATING_MAX_CONFIRMED_REMOVALS =
+  SEATING_MAX_ELEMENTS * SEATING_MAX_SEATS_PER_SIDE * 4
+
 // The whole plan at once. confirmedRemovals names the occupants the admin agreed to unseat, a removed seat with anyone
 // else on it refuses the save. version is the one the editor loaded, a save that came in meanwhile refuses this one.
 export const editSeatingPlanBodySchema = Type.Object({
@@ -74,6 +78,7 @@ export const editSeatingPlanBodySchema = Type.Object({
       seatId: Type.Integer({ minimum: 1 }),
       userId: Type.Integer({ minimum: 1 }),
     }),
+    { maxItems: SEATING_MAX_CONFIRMED_REMOVALS },
   ),
 })
 export type EditSeatingPlanBodySchema = Static<typeof editSeatingPlanBodySchema>

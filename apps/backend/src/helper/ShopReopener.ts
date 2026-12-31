@@ -14,6 +14,9 @@ export const SHOP_REOPENER_MAX_DELAY_MS = 86_400_000
 const MIN_DELAY_MS = 1_000
 // A window start counts as reached for this long, so a timer that fires late still announces it
 const WINDOW_START_GRACE_MS = 300_000
+// A rearm whose settings read failed tries again after this long, as no other job would arm the timer before the next
+// edit of the settings
+export const SHOP_REOPENER_RETRY_MS = 60_000
 
 interface ShopReopenerOptions {
   settings: Pick<SettingsRepository, 'findAll' | 'update' | 'change'>
@@ -127,8 +130,18 @@ export default class ShopReopener {
     }
   }
 
+  private armTimer(delay: number) {
+    this.clearTimer()
+    this.timer = setTimeout(() => {
+      this.timer = null
+      void this.tick()
+    }, delay)
+    this.timer.unref()
+  }
+
   // Arms the timer for the earliest of the time the counter named and the next window start; a closed switch without a
-  // time keeps the shop closed whatever the windows say, so only the route's next change can open it. Never rejects.
+  // time keeps the shop closed whatever the windows say, so only the route's next change can open it. Never rejects:
+  // a failure arms a tick after SHOP_REOPENER_RETRY_MS instead, which reopens what came due meanwhile and arms again.
   public async rearm(): Promise<void> {
     this.clearTimer()
     if (!this.isStarted) {
@@ -161,14 +174,14 @@ export default class ShopReopener {
         Math.max(Math.min(...targets, Infinity) - now.getTime(), MIN_DELAY_MS),
         SHOP_REOPENER_MAX_DELAY_MS,
       )
-      this.clearTimer()
-      this.timer = setTimeout(() => {
-        this.timer = null
-        void this.tick()
-      }, delay)
-      this.timer.unref()
+      this.armTimer(delay)
     } catch (error) {
       this.options.log?.error({ err: error }, 'Arming the shop timer failed')
+      // a call that stopped the reopener meanwhile wins, which the narrowing above cannot know across the await
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      if (this.isStarted) {
+        this.armTimer(SHOP_REOPENER_RETRY_MS)
+      }
     }
   }
 

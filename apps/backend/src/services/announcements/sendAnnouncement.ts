@@ -3,6 +3,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import type { AnnouncementTarget } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import { WebhookEventKind } from '@repo/shared/src/api/admin/settings/webhooks.schema'
 import type ScheduledAnnouncementsRepository from '../../db/repository/ScheduledAnnouncements'
+import type { ScheduledAnnouncementClaim } from '../../db/repository/lockScheduledAnnouncement'
 import type SettingsRepository from '../../db/repository/Settings'
 import type Notifier from '../notifications/Notifier'
 import type { AnnouncementResult } from '../notifications/Notifier'
@@ -70,6 +71,69 @@ const enqueueToWebhooks = async (
   }
 }
 
+interface ScheduledEntry {
+  message: string
+  targets: AnnouncementTarget[]
+  scheduledId: number
+  takeoverSeconds?: number | null
+  dueBy?: Date
+  repeat?: RepeatingEntry | null
+}
+
+// The pending entry as the caller read it, with the time a repeating one moves to after this run.
+const claimOf = async (
+  settings: SendAnnouncementDependencies['settings'],
+  entry: ScheduledEntry,
+): Promise<ScheduledAnnouncementClaim> => {
+  const { repeat, dueBy } = entry
+  const claim = {
+    id: entry.scheduledId,
+    message: entry.message,
+    targets: entry.targets,
+    takeoverSeconds: entry.takeoverSeconds ?? null,
+    dueBy,
+  }
+  if (!repeat) {
+    return claim
+  }
+  const schedule = await findPartySchedule(settings)
+  const nextSendAt = nextScheduledSend(repeat, schedule, dueBy ?? new Date())
+  return { ...claim, repeat: { ...repeat, nextSendAt } }
+}
+
+// Leaves out an entry the scheduler found overdue by more than its grace, after a downtime or the restore of an older
+// backup, as "the tournament starts in 10 minutes" hours late misleads: a one-off entry is deleted, a repeating one
+// moves to its next time from now without a send. Like a send, it leaves an entry edited meanwhile alone, which the
+// next run judges again. Resolves whether the entry was settled.
+export const skipLateAnnouncement = async (
+  {
+    scheduled,
+    settings,
+    publish,
+    log,
+  }: Pick<SendAnnouncementDependencies, 'settings' | 'publish' | 'log'> & {
+    scheduled: Pick<ScheduledAnnouncementsRepository, 'settleUnchanged'>
+  },
+  entry: ScheduledEntry & { dueBy: Date; sendAt: Date },
+): Promise<boolean> => {
+  const claim = await claimOf(settings, entry)
+  const isSettled = await scheduled.settleUnchanged(claim)
+  if (!isSettled) {
+    return false
+  }
+  log.warn(
+    {
+      scheduledId: entry.scheduledId,
+      sendAt: entry.sendAt,
+      nextSendAt: claim.repeat?.nextSendAt ?? null,
+    },
+    'The scheduled announcement is too late to go out, it is skipped',
+  )
+  // nobody else tells the admin page that the pending entry is gone or moved
+  publish([LiveUpdateTopic.ANNOUNCEMENTS])
+  return true
+}
+
 // The one path of an announcement to its recipients, for the route of an immediate one and for the scheduler. The
 // recipients are resolved now, so a seat that changed since the entry was written counts. The outcome is `failed`
 // when the announcement could not be stored and `recipientGone` when a recipient was deleted meanwhile, both for a
@@ -114,26 +178,17 @@ export default async function sendAnnouncement(
     takeoverSeconds,
     repeat,
   } = entry
-  let nextSendAt: Date | null = null
-  if (scheduledId !== undefined && repeat) {
-    const schedule = await findPartySchedule(settings)
-    nextSendAt = nextScheduledSend(repeat, schedule, dueBy ?? new Date())
+  let scheduledEntry: ScheduledAnnouncementClaim | undefined
+  if (scheduledId !== undefined) {
+    scheduledEntry = await claimOf(settings, {
+      scheduledId,
+      message,
+      targets,
+      takeoverSeconds,
+      dueBy,
+      repeat,
+    })
   }
-  const scheduledEntry =
-    scheduledId === undefined
-      ? undefined
-      : {
-          id: scheduledId,
-          message,
-          targets,
-          takeoverSeconds: takeoverSeconds ?? null,
-          dueBy,
-          ...(repeat
-            ? {
-                repeat: { ...repeat, nextSendAt },
-              }
-            : {}),
-        }
   if (targets.length === 0) {
     const result = await notifier.announceWithId(
       message,

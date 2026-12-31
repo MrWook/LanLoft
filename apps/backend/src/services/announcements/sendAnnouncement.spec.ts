@@ -16,7 +16,7 @@ import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
 } from '~/tests/setup/createIsolatedDatabase'
-import sendAnnouncement from './sendAnnouncement'
+import sendAnnouncement, { skipLateAnnouncement } from './sendAnnouncement'
 
 const announceWithId = vi.fn()
 const resolveRecipients = vi.fn()
@@ -305,6 +305,61 @@ describe('sendAnnouncement', () => {
       expect(settleUnchanged).toHaveBeenCalledExactlyOnceWith(
         movingTo(new Date('2019-11-23T02:00:00.000Z')),
       )
+    })
+  })
+
+  describe('skipLateAnnouncement', () => {
+    const late = {
+      message: 'The tournament starts in 10 minutes',
+      targets: [],
+      scheduledId: 7,
+      sendAt: new Date('2019-11-22T20:00:00.000Z'),
+      dueBy: new Date('2019-11-22T23:00:00.000Z'),
+    }
+
+    it('should delete a one-off entry without sending it, and tell the admin page', async () => {
+      await expect(skipLateAnnouncement(deps(), late)).resolves.toBe(true)
+
+      expect(settleUnchanged).toHaveBeenCalledExactlyOnceWith({
+        id: 7,
+        message: late.message,
+        targets: [],
+        takeoverSeconds: null,
+        dueBy: late.dueBy,
+      })
+      expect(announceWithId).not.toHaveBeenCalled()
+      expect(postToChat).not.toHaveBeenCalled()
+      expect(enqueueWebhooks).not.toHaveBeenCalled()
+      expect(publish).toHaveBeenCalledExactlyOnceWith([
+        LiveUpdateTopic.ANNOUNCEMENTS,
+      ])
+      expect(log.warn).toHaveBeenCalledOnce()
+    })
+
+    it('should move a repeating entry to its first time after the run', async () => {
+      await skipLateAnnouncement(deps(), {
+        ...late,
+        repeat: {
+          sendAt: late.sendAt,
+          anchorAt: late.sendAt,
+          everyHours: 6,
+          until: null,
+        },
+      })
+
+      expect(settleUnchanged).toHaveBeenCalledExactlyOnceWith(
+        movingTo(new Date('2019-11-23T02:00:00.000Z')),
+      )
+      expect(announceWithId).not.toHaveBeenCalled()
+    })
+
+    it('should leave an entry edited meanwhile alone', async () => {
+      settleUnchanged.mockResolvedValue(false)
+
+      await expect(skipLateAnnouncement(deps(), late)).resolves.toBe(false)
+
+      expect(publish).not.toHaveBeenCalled()
+      expect(log.warn).not.toHaveBeenCalled()
     })
   })
 

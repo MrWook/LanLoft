@@ -42,7 +42,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const isMarked = await new ChatConversationsRepository(
         fastify.db,
       ).markRead(conversation, userId, message.id)
-      // A room deleted while the request was on its way has nothing left to read
+      // A room deleted, or the reader's account removed, while the request was on its way has nothing left to read
       if (!isMarked) {
         throw fastify.customErrors.notFound({ origin: 'chat' })
       }

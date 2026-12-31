@@ -37,6 +37,7 @@ import settingsTable from '../../schema/independent/settings'
 const ANNOUNCEMENTS_CHAT_ROOM_SETTING = 'announcementsChatRoomId'
 const MEMBER_CONVERSATION_FOREIGN_KEY =
   'chatMembers_conversationId_chatConversations_id_fkey'
+const MEMBER_USER_FOREIGN_KEY = 'chatMembers_userId_users_id_fkey'
 
 export type ChatLeaveResult =
   | { outcome: 'left'; ownerId: number | null }
@@ -604,7 +605,8 @@ class ChatConversationsRepository {
   // The caller checked that the user may read the conversation. A removal that lands after that check leaves the
   // removed member without a row, and moveReadMarker never brings one back in a chat group or a direct message. A
   // room deleted after the check fails the upsert of its row on the foreign key, which answers false, so the caller
-  // can tell the reader it is gone instead of failing.
+  // can tell the reader it is gone instead of failing. The same holds for a reader whose account was removed after
+  // the request's session was read: the upsert fails on the user's key, and that answers false as well.
   async markRead(
     conversation: ReadMarkerConversation,
     userId: number,
@@ -613,7 +615,10 @@ class ChatConversationsRepository {
     try {
       await moveReadMarker(this.db, conversation, userId, messageId)
     } catch (error) {
-      if (isMissingReference(error, MEMBER_CONVERSATION_FOREIGN_KEY)) {
+      if (
+        isMissingReference(error, MEMBER_CONVERSATION_FOREIGN_KEY) ||
+        isMissingReference(error, MEMBER_USER_FOREIGN_KEY)
+      ) {
         return false
       }
       throw error

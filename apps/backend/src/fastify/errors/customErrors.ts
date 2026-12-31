@@ -63,6 +63,7 @@ export enum ErrorCodes {
   announcementTakeoverTargeted = 'announcementTakeoverTargeted',
   scheduledAnnouncementNoEnd = 'scheduledAnnouncementNoEnd',
   scheduledAnnouncementMoved = 'scheduledAnnouncementMoved',
+  scheduledAnnouncementTooLate = 'scheduledAnnouncementTooLate',
   seatingSeatTaken = 'seatingSeatTaken',
   seatingOccupantChanged = 'seatingOccupantChanged',
   seatingSeatNotActive = 'seatingSeatNotActive',
@@ -413,6 +414,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.scheduledAnnouncementMoved]: {
     message: 'The announcement went out or got another time meanwhile',
     httpCode: 409,
+  },
+  // a one-off entry the scheduler would skip as too late instead of sending it
+  [ErrorCodes.scheduledAnnouncementTooLate]: {
+    message: 'The time of the announcement lies too far in the past',
+    httpCode: 422,
   },
   [ErrorCodes.seatingSeatTaken]: {
     message: 'The seat is already taken',

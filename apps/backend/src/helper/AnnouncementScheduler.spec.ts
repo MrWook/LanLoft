@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import sendAnnouncement from '../services/announcements/sendAnnouncement'
-import type { DueScheduledAnnouncement } from '../db/repository/ScheduledAnnouncements'
-import AnnouncementScheduler from './AnnouncementScheduler'
+import type {
+  DueScheduledAnnouncement,
+  DueScheduledEntry,
+} from '../db/repository/ScheduledAnnouncements'
+import AnnouncementScheduler, {
+  ANNOUNCEMENT_LATE_GRACE_MS,
+} from './AnnouncementScheduler'
 
 const now = new Date('2026-11-20T12:00:00Z')
-const due = (
-  overrides: Partial<DueScheduledAnnouncement>,
-): DueScheduledAnnouncement => ({
+const due = (overrides: Partial<DueScheduledEntry>): DueScheduledEntry => ({
   id: 1,
+  sendAt: new Date(now.getTime() - 60_000),
   message: 'Doors close',
   takeoverSeconds: null,
   targets: [],
@@ -16,7 +20,7 @@ const due = (
   ...overrides,
 })
 
-const findDue = vi.fn<(now: Date) => Promise<DueScheduledAnnouncement[]>>()
+const findDue = vi.fn<(now: Date) => Promise<DueScheduledEntry[]>>()
 const send =
   vi.fn<
     (entry: {
@@ -28,12 +32,14 @@ const send =
       repeat: DueScheduledAnnouncement['repeat']
     }) => Promise<boolean>
   >()
+const skipLate = vi.fn<(entry: { sendAt: Date }) => Promise<boolean>>()
 const log = { error: vi.fn() }
 
 const createScheduler = () =>
   new AnnouncementScheduler({
     repository: { findDue },
     send,
+    skipLate,
     now: () => now,
     log,
   })
@@ -43,6 +49,7 @@ describe('AnnouncementScheduler', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     findDue.mockReset().mockResolvedValue([])
     send.mockReset().mockResolvedValue(true)
+    skipLate.mockReset().mockResolvedValue(true)
     log.error.mockReset()
   })
 
@@ -136,6 +143,39 @@ describe('AnnouncementScheduler', () => {
     )
   })
 
+  it('should skip an entry later than the grace instead of sending it', async () => {
+    const tooLate = new Date(now.getTime() - ANNOUNCEMENT_LATE_GRACE_MS - 1)
+    findDue.mockResolvedValue([
+      due({ id: 1, sendAt: tooLate }),
+      due({
+        id: 2,
+        sendAt: new Date(now.getTime() - ANNOUNCEMENT_LATE_GRACE_MS),
+      }),
+    ])
+
+    await createScheduler().runNow()
+
+    expect(skipLate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ scheduledId: 1, sendAt: tooLate, dueBy: now }),
+    )
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ scheduledId: 2 }),
+    )
+  })
+
+  it('should go on with the others when a skip rejects, and log it', async () => {
+    findDue.mockResolvedValue([
+      due({ id: 1, sendAt: new Date('2026-11-20T08:00:00Z') }),
+      due({ id: 2 }),
+    ])
+    skipLate.mockRejectedValueOnce(new Error('boom'))
+
+    await createScheduler().runNow()
+
+    expect(send).toHaveBeenCalledOnce()
+    expect(log.error).toHaveBeenCalledOnce()
+  })
+
   it('should send the others when one rejects, and log it', async () => {
     findDue.mockResolvedValue([due({ id: 1 }), due({ id: 2 })])
     send.mockRejectedValueOnce(new Error('boom'))
@@ -188,7 +228,7 @@ describe('AnnouncementScheduler', () => {
   })
 
   it('should wait for a running pass when stopped', async () => {
-    let finish: ((entries: DueScheduledAnnouncement[]) => void) | undefined
+    let finish: ((entries: DueScheduledEntry[]) => void) | undefined
     findDue.mockReturnValue(
       new Promise((resolve) => {
         finish = resolve

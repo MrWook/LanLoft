@@ -1699,6 +1699,8 @@ describe('sending scheduled announcements', () => {
         takeoverSeconds: 90,
         targets: [],
         createdBy: 8,
+        // due just now, so well inside the grace for a late entry
+        sendAt: new Date(),
       },
     ])
     const announce = vi

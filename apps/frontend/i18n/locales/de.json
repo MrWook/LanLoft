@@ -3228,6 +3228,7 @@
       "userChanged": "Der Benutzer wurde inzwischen geändert. Die Liste zeigt jetzt den aktuellen Stand.",
       "userNotPending": "Das Konto wartet nicht mehr auf eine Freigabe: Ein anderer Admin hat es inzwischen bearbeitet. Die Liste zeigt den aktuellen Stand.",
       "scheduledAnnouncementMoved": "Die Ansage ist inzwischen rausgegangen oder hat eine andere Zeit bekommen. Die Liste zeigt den aktuellen Stand.",
+      "scheduledAnnouncementTooLate": "Die Zeit liegt mehr als 15 Minuten zurück, die Ansage würde nicht mehr rausgehen. Eine spätere Zeit wählen oder „Jetzt senden“ in der Liste nutzen.",
       "permissionGroupNotFound": "Die Berechtigungsgruppe gibt es nicht mehr. Lade die Seite neu und wähle eine andere.",
       "viewAsGroupInvalid": "Die App lässt sich nicht als diese Berechtigungsgruppe ansehen. Wähle eine andere.",
       "gameServerNotFound": "Den Game-Server gibt es nicht mehr. Lade die Seite neu und wähle einen anderen.",

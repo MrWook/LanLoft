@@ -825,6 +825,18 @@ describe('ChatConversationsRepository', () => {
       expect(await repository.findMembers(room.id)).toEqual([])
     })
 
+    it('should answer false for a reader removed after the read was checked', async () => {
+      const user = await seedUser()
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1012,
+      })
+      await usersRepository.deleteEntry(user)
+
+      expect(await repository.markRead(room, user, 3)).toBe(false)
+      expect(await repository.findMembers(room.id)).toEqual([])
+    })
+
     it('should answer true once the marker moved', async () => {
       const user = await seedUser()
       const group = await seedConversation()

@@ -29,7 +29,9 @@ import AuditLogRepository from './db/repository/AuditLog'
 import AnnouncementScheduler from './helper/AnnouncementScheduler'
 import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
 import postAnnouncementToChat from './services/announcements/postAnnouncementToChat'
-import sendAnnouncement from './services/announcements/sendAnnouncement'
+import sendAnnouncement, {
+  skipLateAnnouncement,
+} from './services/announcements/sendAnnouncement'
 import TimetableReminder from './helper/TimetableReminder'
 import HelpDeskReminder from './helper/HelpDeskReminder'
 import isHelpDeskActive from './services/helpDesk/isHelpDeskActive'
@@ -507,25 +509,27 @@ const createServer = async ({
     const scheduledAnnouncements = new ScheduledAnnouncementsRepository(
       fastify.db,
     )
+    const sendDependencies = {
+      notifier: fastify.notifier,
+      scheduled: scheduledAnnouncements,
+      settings: new SettingsRepository(fastify.db),
+      publish: (topics: LiveUpdateTopic[]) => {
+        fastify.liveUpdates.publish(topics)
+      },
+      log: fastify.log,
+      postToChat: async (input: {
+        authorId: number | null
+        message: string
+      }) => {
+        await postAnnouncementToChat(fastify, input)
+      },
+      ...announcementWebhooks(fastify),
+    }
     const announcementScheduler = new AnnouncementScheduler({
       repository: scheduledAnnouncements,
-      send: async (entry) =>
-        await sendAnnouncement(
-          {
-            notifier: fastify.notifier,
-            scheduled: scheduledAnnouncements,
-            settings: new SettingsRepository(fastify.db),
-            publish: (topics) => {
-              fastify.liveUpdates.publish(topics)
-            },
-            log: fastify.log,
-            postToChat: async (input) => {
-              await postAnnouncementToChat(fastify, input)
-            },
-            ...announcementWebhooks(fastify),
-          },
-          entry,
-        ),
+      send: async (entry) => await sendAnnouncement(sendDependencies, entry),
+      skipLate: async (entry) =>
+        await skipLateAnnouncement(sendDependencies, entry),
       log: fastify.log,
     })
     fastify.addHook('onListen', async () => {

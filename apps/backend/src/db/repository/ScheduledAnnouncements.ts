@@ -56,6 +56,9 @@ export interface DueScheduledAnnouncement {
   } | null
 }
 
+// A due entry with the time it was due at, which tells the scheduler how late it is
+export type DueScheduledEntry = DueScheduledAnnouncement & { sendAt: Date }
+
 export interface PendingScheduledAnnouncement {
   id: number
   message: string
@@ -248,7 +251,7 @@ class ScheduledAnnouncementsRepository {
   }
 
   // The entries whose time has come, the longest waiting first.
-  async findDue(now: Date): Promise<DueScheduledAnnouncement[]> {
+  async findDue(now: Date): Promise<DueScheduledEntry[]> {
     const entries = await this.db
       .select({
         id: scheduledAnnouncementsTable.id,
@@ -270,6 +273,7 @@ class ScheduledAnnouncementsRepository {
     const targets = await this.findTargets(entries.map(({ id }) => id))
     return entries.map((entry) => ({
       ...toDue(entry),
+      sendAt: entry.sendAt,
       targets: (targets.get(entry.id) ?? []).map(({ kind, id }) => ({
         kind,
         id,
