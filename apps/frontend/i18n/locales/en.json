@@ -1410,7 +1410,7 @@
         "permissions": "Permissions",
         "fromAttendees": "Every group holds the permissions of the attendees.",
         "allOfArea": "All permissions of {area}",
-        "fullAdmin": "Full admin rights: the export holds every user's password hash.",
+        "fullAdmin": "Full admin rights: the export and the backup hold every user's password hash.",
         "filter": "Filter permissions",
         "filterEmpty": "No permission matches the filter",
         "toggleArea": "Show or hide the permissions of {area}"

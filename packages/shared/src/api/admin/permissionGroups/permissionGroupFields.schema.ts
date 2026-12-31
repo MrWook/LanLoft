@@ -53,9 +53,12 @@ export const isPredefinedPermissionGroup = (name: string) =>
 export const isUnremovablePermissionGroup = (name: string) =>
   UNREMOVABLE_PERMISSION_GROUP_NAMES.includes(name.toLowerCase())
 
-// Permissions that amount to every permission, which the admin page points out: the database export holds the password
-// hash of every user. Handing out the others is limited to what the requester's own group holds
-export const FULL_ADMIN_PERMISSIONS = ['settingsExportDatabase']
+// Permissions that amount to every permission, which the admin page points out: the database export and the backup
+// hold the password hash of every user. Handing out the others is limited to what the requester's own group holds
+export const FULL_ADMIN_PERMISSIONS: readonly string[] = [
+  'settingsExportDatabase',
+  'settingsBackup',
+]
 
 // At least one character that is not whitespace
 export const permissionGroupNameTypebox = Type.String({

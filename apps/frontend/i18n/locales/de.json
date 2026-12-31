@@ -1342,7 +1342,7 @@
         "permissions": "Berechtigungen",
         "fromAttendees": "Jede Gruppe hat die Berechtigungen der Teilnehmer.",
         "allOfArea": "Alle Berechtigungen für {area}",
-        "fullAdmin": "Volle Admin-Rechte: der Export enthält die Passwort-Hashes aller Nutzer.",
+        "fullAdmin": "Volle Admin-Rechte: der Export und das Backup enthalten die Passwort-Hashes aller Nutzer.",
         "filter": "Berechtigungen filtern",
         "filterEmpty": "Keine Berechtigung passt zum Filter",
         "toggleArea": "Berechtigungen von {area} ein- oder ausblenden"

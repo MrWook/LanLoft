@@ -434,6 +434,33 @@ describe('DialogPermissionGroup', () => {
     ).toBeNull()
   })
 
+  // The backup holds every user's password hash as the export does.
+  it('should point out the backup as full admin rights', async () => {
+    renderComponent(DialogPermissionGroup, {
+      props: {
+        modelValue: true,
+        grantablePermissions: [
+          ...grantablePermissions,
+          {
+            name: 'settingsBackup',
+            method: 'GET',
+            url: '/api/admin/settings/backup',
+            area: 'adminSettings',
+          },
+        ],
+      },
+    })
+
+    await userEvent.click(await screen.findByLabelText('settingsBackup'))
+
+    expect(screen.getByLabelText('settingsBackup')).toBeChecked()
+    expect(
+      area('adminSettings').getByText(
+        'pages.permissionGroups.dialog.fullAdmin',
+      ),
+    ).toBeVisible()
+  })
+
   // The page opens the same group again without changing data, which a watch on data alone would miss.
   it('should drop a cancelled edit when the same group opens again', async () => {
     const view = renderDialog(helpers)
