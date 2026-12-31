@@ -297,6 +297,28 @@ describe('HelpDeskTicketsRepository', () => {
     })
   })
 
+  it('closes for a claimer only while that claimer holds the ticket', async () => {
+    const asker = await seedUser()
+    const first = await seedUser()
+    const second = await seedUser()
+    const ticket = await seed(asker.id)
+    await repository.claim(ticket.id, first.id, at('10:30'))
+    await repository.release(ticket.id, first.id, at('10:40'))
+    await repository.claim(ticket.id, second.id, at('10:50'))
+
+    expect(
+      await repository.close(ticket.id, at('11:00'), null, {
+        claimedBy: first.id,
+      }),
+    ).toBeNull()
+    expect((await repository.findById(ticket.id))?.closedAt).toBeNull()
+    expect(
+      await repository.close(ticket.id, at('11:05'), null, {
+        claimedBy: second.id,
+      }),
+    ).toEqual({ claimedByUserId: second.id })
+  })
+
   it('close of a missing ticket returns null', async () => {
     expect(await repository.close(2_000_000_000, at('11:00'), null)).toBeNull()
   })

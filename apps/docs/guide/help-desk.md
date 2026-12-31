@@ -39,7 +39,8 @@ Someone who can't log in has no way to open the help desk, so the login dialog h
 **Help desk** page is switched on in the menu. They type their username or nickname and, if they like, where to find
 them (a seat or a room), and click **Ask for help**. LanLoft always answers "Someone of the orga will come to you", whether
 the name belongs to an account or not, so nobody can find out which names exist. Three requests from one address in 15
-minutes are the limit, and at most 20 of these requests wait in the queue at once.
+minutes are the limit, and at most 20 of these requests wait in the queue at once: beyond that, LanLoft answers that
+too many requests are open and asks the person to come to the help desk in person.
 
 The request shows in the queue as **Forgotten password** with the typed name and the place. If the name matches exactly
 one active account, the request shows it ("Account found") together with that account's seat. Otherwise it says that no
@@ -47,6 +48,11 @@ account was found, and you ask the person who they are. Take the request, go to 
 them. Then click **Generate new password**: LanLoft shows a new 12-character password once, large, with a **Copy**
 button. Tell it to them in person. The request closes, the person's open sessions end, and they choose their own
 password at the next login.
+
+As anyone can type any name, the account found may belong to someone who didn't ask. Its holder is therefore told only
+that someone asked for a new password for their account and who of the orga takes care of it, and, when you close the
+request without a new password, that their password stays as it was. An answer you type when closing it doesn't reach
+them.
 
 Only the orga member who took the request can generate the password, and only for an account whose permissions their own
 group also holds: an `orga` member can't reset the password of an `admin`. The reset is in the

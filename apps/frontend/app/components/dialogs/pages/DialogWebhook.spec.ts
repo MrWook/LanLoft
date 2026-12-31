@@ -163,23 +163,26 @@ describe('DialogWebhook', () => {
     })
   })
 
-  it('shows the private address error', async () => {
-    vi.mocked(useApiCall).mockImplementation(
-      (_url, _options, _messagePath, onError) => {
-        onError?.('webhookUrlNotPublic')
-        return Promise.resolve(null)
-      },
-    )
-    const { onSaved, 'onUpdate:modelValue': onClose } = renderDialog(null)
+  it.each(['webhookUrlNotPublic', 'webhookUrlCredentials'])(
+    'shows the error %s under the url',
+    async (code) => {
+      vi.mocked(useApiCall).mockImplementation(
+        (_url, _options, _messagePath, onError) => {
+          onError?.(code)
+          return Promise.resolve(null)
+        },
+      )
+      const { onSaved, 'onUpdate:modelValue': onClose } = renderDialog(null)
 
-    await userEvent.type(await nameField(), 'Printer')
-    await userEvent.type(urlField(), 'https://printer.lan/hook')
-    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.type(await nameField(), 'Printer')
+      await userEvent.type(urlField(), 'https://printer.lan/hook')
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
-    expect(
-      await screen.findByText('fetch.errors.webhookUrlNotPublic'),
-    ).toBeInTheDocument()
-    expect(onSaved).not.toHaveBeenCalled()
-    expect(onClose).not.toHaveBeenCalledWith(false)
-  })
+      expect(
+        await screen.findByText(`fetch.errors.${code}`),
+      ).toBeInTheDocument()
+      expect(onSaved).not.toHaveBeenCalled()
+      expect(onClose).not.toHaveBeenCalledWith(false)
+    },
+  )
 })

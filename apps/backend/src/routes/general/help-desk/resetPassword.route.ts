@@ -86,9 +86,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
-      // The close locks the ticket, so of two resets at once only one gets past it and the other gets no password.
+      // The close locks the ticket, so of two resets at once only one gets past it and the other gets no password. It
+      // checks the claimer again under the lock, as the ticket may have been released or taken over since it was read,
+      // and only then is a password generated.
       const now = new Date()
-      const closed = await tickets.close(ticket.id, now, null)
+      const closed = await tickets.close(ticket.id, now, null, {
+        claimedBy: userId,
+      })
       if (closed === null) {
         throw fastify.customErrors.passwordResetInvalid({ origin: ORIGIN })
       }

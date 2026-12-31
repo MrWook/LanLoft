@@ -20,7 +20,8 @@ contract, is the **Webhooks** section of `apps/docs/guide/settings.md`, so a cha
 secret: no answer carries it, the list sends `urlHint` (`urlHintOf` in `db/repository/Webhooks.ts`: scheme, host and the
 last 4 characters), the edit keeps the stored URL when the body has none, and create and edit name it in
 `config.auditSecretKeys`, so the audit log redacts it. `helper/checkWebhookUrl.ts` refuses a URL without https
-(`webhookUrlNotHttps`) and one whose host resolves to a private, loopback or link-local address
+(`webhookUrlNotHttps`), one with a user name or password (`webhookUrlCredentials`: fetch refuses to send it and quotes
+the URL, password and all, in its error) and one whose host resolves to a private, loopback or link-local address
 (`webhookUrlNotPublic`, `services/webhooks/assertPublicAddress.ts`, which also blocks the IPv6 ranges that carry an
 IPv4 address: IPv4-compatible, 6to4, Teredo, and site-local); a failed lookup is refused too. The test sends
 "This is a test message from LanLoft." as an announcement through `fastify.webhook.send` (no delivery, no retry) and
@@ -45,9 +46,15 @@ announcements and finished tournaments never leave LanLoft. The triggers store t
 `helper/WebhookSender.ts` (`fastify.webhook`, started only with `sendWebhooks`, which `startServer.ts` sets, so the
 tests keep what they stored) sends the oldest due delivery one at a time: `wake()` after a store, otherwise a poll
 every 30 s. A request is a POST with `content-type: application/json`, no redirects (`redirect: 'manual'`), a 10 s
-timeout and the address check again before each request. A 2xx deletes the delivery; any other outcome counts an
-attempt and waits 1, 5 and 15 minutes (`WEBHOOK_MAX_ATTEMPTS` = 4), and a delivery with every attempt used stays as
-failed with its `lastError`. A 429 with `retry_after` (Discord's body) or `Retry-After` waits as asked without counting
+timeout and the address check again before each request. The check alone would let the name resolve anew when the
+socket connects (DNS rebinding), so the request goes through `services/webhooks/publicFetch.ts`: undici's `fetch`
+(the npm package, as an `Agent` of it does not mix with the fetch Node bundles) with an `Agent` whose `connect.lookup`
+is `createPublicLookup` of `assertPublicAddress.ts`, which refuses a private address with `NotPublicAddressError`;
+the sender counts that as refused like the check before. Node skips the lookup for an IP literal, which the check
+before covers. A URL with credentials is not sent (`lastError` says so), and a failure message never carries the URL
+(`describeFailure` replaces it with `<webhook URL>`), as it is stored and shown. A 2xx deletes the delivery; any
+other outcome counts an attempt and waits 1, 5 and 15 minutes (`WEBHOOK_MAX_ATTEMPTS` = 4), and a delivery with every
+attempt used stays as failed with its `lastError`. A 429 with `retry_after` (Discord's body) or `Retry-After` waits as asked without counting
 an attempt, up to three times per delivery (`MAX_RATE_LIMITS`), at most 15 minutes (`MAX_RETRY_AFTER_MS`); a 429 beyond
 those, without either, or asking for a longer or non-finite wait counts an attempt like any other failure. A delivery of
 an inactive webhook waits and goes out once it is active again, to its URL as it is then (the payload was formatted
@@ -62,5 +69,5 @@ The **Webhooks** tab of `pages/admin/settings.vue` (shown with `settingsWebhooks
 `composables/admin/`), shows the failed count per webhook with its list and clear button, and offers the test, edit
 and delete with `settingsWebhooksEdit`; the test result stays under the row until closed.
 `components/dialogs/pages/DialogWebhook.vue` starts a new webhook with both events, JSON and active, leaves the URL
-empty on an edit (sent only when typed), checks https before the request and shows `webhookUrlNotPublic` and
-`webhookUrlNotHttps` under the URL field (the `onError` of `useApiCall`).
+empty on an edit (sent only when typed), checks https before the request and shows `webhookUrlNotPublic`,
+`webhookUrlNotHttps` and `webhookUrlCredentials` under the URL field (the `onError` of `useApiCall`).

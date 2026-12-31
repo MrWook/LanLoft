@@ -114,7 +114,13 @@ describe('POST /general/help-desk/:id/reset-password', () => {
     for (const character of password) {
       expect(PASSWORD_ALPHABET).toContain(character)
     }
-    expect(closeMock).toHaveBeenCalledExactlyOnceWith(9, expect.any(Date), null)
+    // The close checks under its lock that the caller still holds the ticket.
+    expect(closeMock).toHaveBeenCalledExactlyOnceWith(
+      9,
+      expect.any(Date) as unknown,
+      null,
+      { claimedBy: 6 },
+    )
     expect(updateMock).toHaveBeenCalledOnce()
     const [id, data] = updateMock.mock.calls[0]
     expect(id).toBe(21)
@@ -201,6 +207,21 @@ describe('POST /general/help-desk/:id/reset-password', () => {
     expect(response.statusCode).toBe(409)
     expect(updateMock).not.toHaveBeenCalled()
     expect(closeUserMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a ticket released or taken over between the read and the close', async () => {
+    // The read still names the caller, the close under the lock finds another claimer.
+    closeMock.mockResolvedValue(null)
+    const hashMock = vi.spyOn(bcrypt, 'hash')
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.passwordResetInvalid,
+    )
+    expect(hashMock).not.toHaveBeenCalled()
+    expect(updateMock).not.toHaveBeenCalled()
   })
 
   it('404 for a missing ticket', async () => {

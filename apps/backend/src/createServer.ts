@@ -35,6 +35,7 @@ import WebhookSender from './helper/WebhookSender'
 import WebhookDeliveriesRepository from './db/repository/WebhookDeliveries'
 import announcementWebhooks from './services/webhooks/announcementWebhooks'
 import assertPublicAddress from './services/webhooks/assertPublicAddress'
+import createPublicFetch from './services/webhooks/publicFetch'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
 import UsersRepository from './db/repository/Users'
@@ -209,7 +210,7 @@ const createServer = async ({
   // starts it, a wake before does nothing.
   const webhookSender = new WebhookSender({
     deliveries: new WebhookDeliveriesRepository(fastify.db),
-    fetch: globalThis.fetch,
+    fetch: createPublicFetch(),
     assertPublic: assertPublicAddress,
     log: fastify.log,
   })

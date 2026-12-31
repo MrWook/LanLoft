@@ -96,6 +96,19 @@ describe('POST /admin/settings/webhooks', () => {
     expect(response.json<ErrorBody>().code).toBe('webhookUrlNotHttps')
   })
 
+  it.each([
+    'https://hook:s3cret@discord.com/api/webhooks/1/token',
+    'https://hook@discord.com/api/webhooks/1/token',
+  ])('refuses a URL with credentials: %s', async (url) => {
+    const createMock = vi.spyOn(WebhooksRepository.prototype, 'create')
+
+    const response = await post(body({ url }))
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe('webhookUrlCredentials')
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
   it('refuses a private host at save', async () => {
     vi.mocked(assertPublicAddress).mockRejectedValue(
       new NotPublicAddressError('nas.lan'),

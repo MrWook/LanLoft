@@ -449,11 +449,14 @@ class HelpDeskTicketsRepository {
 
   // The answer is the duty's word to the asker, null for a withdrawal or a close without one.
   // Null when the ticket is gone or already closed. Returns the claimer of the moment of the close, read under the lock,
-  // so a claim or a release in between can't send the withdrawal to the wrong orga.
+  // so a claim or a release in between can't send the withdrawal to the wrong orga. With `claimedBy` it closes only a
+  // ticket that user holds under the lock, else null, so a release or a new claim between a caller's read and the close
+  // can't let the caller act on a ticket that is no longer theirs.
   async close(
     id: number,
     now: Date,
     answer: string | null,
+    options: { readonly claimedBy?: number } = {},
   ): Promise<{ claimedByUserId: number | null } | null> {
     return await this.db.transaction(
       async (transaction) => {
@@ -468,6 +471,12 @@ class HelpDeskTicketsRepository {
           .execute()
         const ticket = tickets.at(0)
         if (ticket?.closedAt !== null) {
+          return null
+        }
+        if (
+          options.claimedBy !== undefined &&
+          ticket.claimedByUserId !== options.claimedBy
+        ) {
           return null
         }
         await transaction

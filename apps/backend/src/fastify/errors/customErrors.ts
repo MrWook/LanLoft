@@ -147,6 +147,7 @@ export enum ErrorCodes {
   helpDeskNotClaimed = 'helpDeskNotClaimed',
   helpDeskImageTooLarge = 'helpDeskImageTooLarge',
   helpDeskOff = 'helpDeskOff',
+  helpDeskPasswordRequestsFull = 'helpDeskPasswordRequestsFull',
   passwordResetForbidden = 'passwordResetForbidden',
   passwordResetInvalid = 'passwordResetInvalid',
   helpDeskReplyOrderMismatch = 'helpDeskReplyOrderMismatch',
@@ -189,6 +190,7 @@ export enum ErrorCodes {
   screenPanelImageType = 'screenPanelImageType',
   webhookUrlNotHttps = 'webhookUrlNotHttps',
   webhookUrlNotPublic = 'webhookUrlNotPublic',
+  webhookUrlCredentials = 'webhookUrlCredentials',
   webhookNotFound = 'webhookNotFound',
 }
 
@@ -694,6 +696,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message: 'The help desk is switched off',
     httpCode: 404,
   },
+  [ErrorCodes.helpDeskPasswordRequestsFull]: {
+    message:
+      'The help desk has too many open password requests, come to the help desk in person',
+    httpCode: 503,
+  },
   [ErrorCodes.passwordResetForbidden]: {
     message:
       'The account holds permissions that your own group does not hold, so its password stays',
@@ -860,6 +867,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.webhookUrlNotPublic]: {
     message: 'The webhook URL resolves to an address in a private network',
+    httpCode: 400,
+  },
+  [ErrorCodes.webhookUrlCredentials]: {
+    message: 'The webhook URL must not hold a user name or password',
     httpCode: 400,
   },
   [ErrorCodes.webhookNotFound]: {

@@ -106,9 +106,10 @@ Discord channel, so whoever is not at the party learns about them too. The tab *
 **Add webhook** asks for:
 
 - **Name:** yours, to tell the webhooks apart.
-- **URL:** the address LanLoft sends to. It has to start with `https://`. LanLoft refuses an address that leads into a
-  private network (the LAN, `localhost`, …), checked after looking the name up, so the internet has to be reachable
-  when you save; a name that can't be looked up is refused too.
+- **URL:** the address LanLoft sends to. It has to start with `https://` and must not hold a user name or password
+  (`https://name:password@…`). LanLoft refuses an address that leads into a private network (the LAN, `localhost`,
+  …), checked after looking the name up, so the internet has to be reachable when you save; a name that can't be
+  looked up is refused too. Each sending checks the address it connects to again.
 - **Format:** **Discord** for a Discord webhook, **JSON** for any other service (see below).
 - **Events:** **Announcements** and **Tournament results**, both ticked for a new webhook.
 - **Active:** an inactive webhook keeps its settings and gets no new events until it is switched on again. Events

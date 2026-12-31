@@ -41,6 +41,8 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.HELP_DESK_CLAIMED]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_CLOSED]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_CLOSED_ANSWER]: NotificationArea.HELP_DESK,
+  [NotificationKey.HELP_DESK_PASSWORD_CLAIMED]: NotificationArea.HELP_DESK,
+  [NotificationKey.HELP_DESK_PASSWORD_CLOSED]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_WITHDRAWN]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_HANDED_BACK]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_REMINDER]: NotificationArea.HELP_DESK,

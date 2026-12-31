@@ -12,6 +12,7 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import { ticketRow } from '../../../../tests/helpDesk/fixtures'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import claimRoute from './claim.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -64,6 +65,22 @@ describe('POST /general/help-desk/:id/claim', () => {
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [5],
       NotificationKey.HELP_DESK_CLAIMED,
+      { displayName: 'Two' },
+      6,
+    )
+  })
+
+  it('tells the account holder of a password request what was asked for their account', async () => {
+    findByIdMock.mockResolvedValue(
+      ticketRow({ category: HelpDeskCategory.PASSWORD }),
+    )
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [5],
+      NotificationKey.HELP_DESK_PASSWORD_CLAIMED,
       { displayName: 'Two' },
       6,
     )

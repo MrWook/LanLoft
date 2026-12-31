@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { LookupAddress, LookupOptions } from 'node:dns'
 import assertPublicAddress, {
+  createPublicLookup,
   NotPublicAddressError,
   type LookupAll,
 } from './assertPublicAddress'
@@ -107,5 +109,76 @@ describe('assertPublicAddress', () => {
       NotPublicAddressError,
     )
     expect(lookup).toHaveBeenCalledWith('::1', { all: true })
+  })
+})
+
+// The lookup as a socket calls it, with what its callback got
+const lookUp = async (
+  lookup: LookupAll,
+  options: LookupOptions,
+): Promise<{
+  error: Error | null
+  address: string | LookupAddress[]
+  family?: number
+}> =>
+  await new Promise((resolve) => {
+    createPublicLookup(lookup)(
+      'hooks.example.com',
+      options,
+      (error, address, family) => {
+        resolve({ error, address, family })
+      },
+    )
+  })
+
+describe('createPublicLookup', () => {
+  it('hands the socket a public address', async () => {
+    expect(
+      await lookUp(resolvingTo('162.159.128.233', '2606:4700::1'), {}),
+    ).toEqual({ error: null, address: '162.159.128.233', family: 4 })
+    expect(
+      await lookUp(resolvingTo('162.159.128.233', '2606:4700::1'), {
+        family: 6,
+      }),
+    ).toEqual({ error: null, address: '2606:4700::1', family: 6 })
+    expect(
+      await lookUp(resolvingTo('162.159.128.233', '2606:4700::1'), {
+        all: true,
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        error: null,
+        address: [
+          { address: '162.159.128.233', family: 4 },
+          { address: '2606:4700::1', family: 6 },
+        ],
+      }) as unknown,
+    )
+  })
+
+  it('refuses a private address the name resolves to when the socket connects', async () => {
+    const { error } = await lookUp(
+      resolvingTo('162.159.128.233', '127.0.0.1'),
+      {},
+    )
+
+    expect(error).toBeInstanceOf(NotPublicAddressError)
+  })
+
+  it('answers an error when the name has no address of the family asked for', async () => {
+    const { error } = await lookUp(resolvingTo('162.159.128.233'), {
+      family: 'IPv6',
+    })
+
+    expect(error?.message).toBe('hooks.example.com has no IPv6 address')
+  })
+
+  it('passes on the error of a name that does not resolve', async () => {
+    const notFound = new Error('getaddrinfo ENOTFOUND hooks.example.com')
+    const { error } = await lookUp(async () => {
+      throw notFound
+    }, {})
+
+    expect(error).toBe(notFound)
   })
 })

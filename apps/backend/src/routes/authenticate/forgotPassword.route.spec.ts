@@ -55,6 +55,7 @@ describe('POST /authenticate/forgot-password', () => {
   >
   let findUsersMock: MockInstance<UsersRepository['findActiveByName']>
   let notifyMock: MockInstance<Notifier['notify']>
+  let seatMock: MockInstance<SeatingRepository['findSeatLabelOf']>
 
   beforeEach(() => {
     vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([
@@ -69,9 +70,9 @@ describe('POST /authenticate/forgot-password', () => {
     findUsersMock = vi
       .spyOn(UsersRepository.prototype, 'findActiveByName')
       .mockResolvedValue([storedUser({ id: 21, username: 'alice' })])
-    vi.spyOn(SeatingRepository.prototype, 'findSeatLabelOf').mockResolvedValue(
-      'A3',
-    )
+    seatMock = vi
+      .spyOn(SeatingRepository.prototype, 'findSeatLabelOf')
+      .mockResolvedValue('A3')
     vi.spyOn(findHelpDeskRecipients, 'default').mockResolvedValue([7])
     notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
   })
@@ -160,6 +161,10 @@ describe('POST /authenticate/forgot-password', () => {
     expect(unknown.headers['content-length']).toBe(
       known.headers['content-length'],
     )
+    // the unknown name looks up a seat too, so its answer takes as long
+    expect(seatMock).toHaveBeenCalledTimes(2)
+    expect(seatMock).toHaveBeenNthCalledWith(1, 21)
+    expect(seatMock).toHaveBeenNthCalledWith(2, 0)
   })
 
   it('answers 429 after 3 requests', async () => {
@@ -174,15 +179,19 @@ describe('POST /authenticate/forgot-password', () => {
     expect(fourth.json<ErrorBody>().code).toBe(ErrorCodes.tooManyRequests)
   })
 
-  it('stores nothing beyond 20 open requests', async () => {
+  it('refuses a request beyond 20 open ones, sending the asker to the desk', async () => {
     countMock.mockResolvedValue(20)
     const app = await setupApp()
     const warn = vi.spyOn(app.log, 'warn')
 
     const response = await ask(app)
 
-    expect(response.statusCode).toBe(202)
-    expect(response.body).toBe('null')
+    expect(response.statusCode).toBe(503)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.helpDeskPasswordRequestsFull,
+    )
+    // refused before the name is looked up, so the answer tells nothing about the name
+    expect(findUsersMock).not.toHaveBeenCalled()
     expect(createMock).not.toHaveBeenCalled()
     expect(notifyMock).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledOnce()

@@ -17,6 +17,7 @@ const MAX_RATE_LIMITS = 3
 // The longest wait a 429 may ask for. A longer or endless one would park the delivery or, beyond the range of a date,
 // fail its reschedule and leave it the oldest due one, which would hold up every other delivery.
 const MAX_RETRY_AFTER_MS = 15 * MINUTE
+const CREDENTIALS_ERROR = 'The URL holds a user name or password'
 
 export type WebhookDeliveryStore = Pick<
   WebhookDeliveriesRepository,
@@ -35,9 +36,29 @@ type RequestOutcome =
   | { kind: 'failed'; error: string }
   | { kind: 'refused'; error: string }
 
+// The part of a fetch the sender uses, which both the fetch of Node and undici's satisfy
+export type WebhookFetch = (
+  url: string,
+  init: {
+    method: 'POST'
+    headers: Record<string, string>
+    body: string
+    redirect: 'manual'
+    signal: AbortSignal
+  },
+) => Promise<{
+  readonly status: number
+  readonly headers: { get: (name: string) => string | null }
+  readonly body: { cancel: () => Promise<void> } | null
+  text: () => Promise<string>
+}>
+
+type WebhookResponse = Awaited<ReturnType<WebhookFetch>>
+
 interface WebhookSenderOptions {
   deliveries: WebhookDeliveryStore
-  fetch: typeof fetch
+  // Rejects with a NotPublicAddressError when the socket would connect to an address in a private network
+  fetch: WebhookFetch
   // Rejects with a NotPublicAddressError when the host resolves into a private network
   assertPublic: (host: string) => Promise<void>
   now?: () => Date
@@ -53,7 +74,9 @@ const toRetryAfterMs = (seconds: number): number | null => {
 
 // The seconds of Discord's retry_after in the body, or else of the Retry-After header; null when neither holds a wait
 // the sender takes, so the 429 counts as an attempt
-const readRetryAfterMs = async (response: Response): Promise<number | null> => {
+const readRetryAfterMs = async (
+  response: WebhookResponse,
+): Promise<number | null> => {
   const text = await response.text()
   try {
     const body: unknown = JSON.parse(text)
@@ -72,11 +95,19 @@ const readRetryAfterMs = async (response: Response): Promise<number | null> => {
   return header === null ? null : toRetryAfterMs(Number(header))
 }
 
-// undici reports a refused connection as "fetch failed" and keeps the reason in the cause
-const describeFailure = (error: Error): string =>
-  error.cause instanceof Error
-    ? `${error.message}: ${error.cause.message}`
-    : error.message
+// undici reports a refused connection as "fetch failed" and keeps the reason in the cause. The URL is a secret (its
+// path holds the token of a Discord webhook), and an error may quote it, so it never reaches the stored lastError or
+// the answer of the test.
+const describeFailure = (error: Error, url: string): string => {
+  const message =
+    error.cause instanceof Error
+      ? `${error.message}: ${error.cause.message}`
+      : error.message
+  // the URL as stored and as fetch normalizes it
+  return message
+    .replaceAll(new URL(url).href, '<webhook URL>')
+    .replaceAll(url, '<webhook URL>')
+}
 
 // Sends the stored deliveries one request at a time, the oldest due first, and retries a failure with a backoff. A
 // delivery that succeeded is deleted; one that used all its attempts stays with its last error, for the admin area.
@@ -98,14 +129,18 @@ export default class WebhookSender {
 
   // One POST of the body, without following a redirect, given up after 10 seconds
   private async request(url: string, body: string): Promise<RequestOutcome> {
-    const { hostname } = new URL(url)
+    const { hostname, username, password } = new URL(url)
+    // fetch refuses such a URL and quotes it with the password in its error; the check of the admin area refuses it too
+    if (username !== '' || password !== '') {
+      return { kind: 'failed', error: CREDENTIALS_ERROR }
+    }
     try {
       await this.options.assertPublic(hostname)
     } catch (error) {
       if (error instanceof NotPublicAddressError) {
         return { kind: 'refused', error: error.message }
       }
-      return { kind: 'failed', error: describeFailure(ensureError(error)) }
+      return { kind: 'failed', error: describeFailure(ensureError(error), url) }
     }
     const controller = new AbortController()
     const timer = setTimeout(() => {
@@ -130,7 +165,11 @@ export default class WebhookSender {
       if (controller.signal.aborted) {
         return { kind: 'failed', error: 'No answer within 10 seconds' }
       }
-      return { kind: 'failed', error: describeFailure(ensureError(error)) }
+      // the name resolved to a private address when the socket connected, after the check above had passed it
+      if (error instanceof NotPublicAddressError) {
+        return { kind: 'refused', error: error.message }
+      }
+      return { kind: 'failed', error: describeFailure(ensureError(error), url) }
     } finally {
       clearTimeout(timer)
     }

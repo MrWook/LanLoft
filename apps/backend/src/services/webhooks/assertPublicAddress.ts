@@ -1,5 +1,6 @@
-import { BlockList, isIP } from 'node:net'
+import { BlockList, isIP, type LookupFunction } from 'node:net'
 import { promises as dns } from 'node:dns'
+import ensureError from '../../helper/ensureError'
 
 // dns.promises.lookup with `all: true`, which the specs replace
 export type LookupAll = (
@@ -64,12 +65,12 @@ const isBlocked = (address: string): boolean => {
   return true
 }
 
-// Resolves when every address the host resolves to is public, as the request could reach any of them; rejects with
+// The addresses of the host when every one of them is public, as a request could reach any of them; rejects with
 // NotPublicAddressError otherwise, or with the lookup's error when the host doesn't resolve.
-export default async function assertPublicAddress(
+const resolvePublic = async (
   host: string,
-  lookup: LookupAll = dns.lookup,
-): Promise<void> {
+  lookup: LookupAll,
+): Promise<readonly { address: string; family: number }[]> => {
   // URL keeps the brackets of an IPv6 host
   const bare = host.replace(/^\[(.*)\]$/, '$1')
   const addresses = await lookup(bare, { all: true })
@@ -79,4 +80,51 @@ export default async function assertPublicAddress(
   ) {
     throw new NotPublicAddressError(host)
   }
+  return addresses
 }
+
+// Resolves when every address the host resolves to is public; rejects with NotPublicAddressError otherwise, or with
+// the lookup's error when the host doesn't resolve.
+export default async function assertPublicAddress(
+  host: string,
+  lookup: LookupAll = dns.lookup,
+): Promise<void> {
+  await resolvePublic(host, lookup)
+}
+
+// The family a socket asks for, 0 for either
+const familyNumber = (family: number | 'IPv4' | 'IPv6' | undefined): number => {
+  if (family === 'IPv4') return 4
+  if (family === 'IPv6') return 6
+  return family ?? 0
+}
+
+// The lookup of the sockets that post a webhook. A check before the request alone would let the name resolve anew
+// when the request connects, and a host with a short TTL could answer a private address then (DNS rebinding), so
+// the socket connects only to an address this lookup has checked. Node skips the lookup for an IP literal, which
+// the check before the request covers.
+export const createPublicLookup =
+  (lookup: LookupAll = dns.lookup): LookupFunction =>
+  (hostname, options, callback) => {
+    resolvePublic(hostname, lookup).then(
+      (addresses) => {
+        const wanted = familyNumber(options.family)
+        const ofFamily = addresses.filter(
+          ({ family }) => wanted === 0 || family === wanted,
+        )
+        const first = ofFamily.at(0)
+        if (first === undefined) {
+          callback(new Error(`${hostname} has no IPv${wanted} address`), '')
+          return
+        }
+        if (options.all) {
+          callback(null, [...ofFamily])
+          return
+        }
+        callback(null, first.address, first.family)
+      },
+      (error: unknown) => {
+        callback(ensureError(error), '')
+      },
+    )
+  }

@@ -309,6 +309,49 @@ describe('WebhookSender', () => {
     })
   })
 
+  it('refuses an address the name resolves to only when the socket connects', async () => {
+    const rows = [delivery()]
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      throw new NotPublicAddressError('discord.com')
+    })
+    const { sender } = setup(rows, fetchMock)
+
+    await sender.runNow()
+
+    expect(rows[0]).toMatchObject({
+      attempts: 1,
+      lastError: 'discord.com resolves to an address that is not public',
+    })
+    expect(await sender.send(URL_OF_HOOK, '{}')).toEqual({ kind: 'refused' })
+  })
+
+  it('sends no URL with credentials and keeps them out of the error', async () => {
+    const url = 'https://hook:s3cret@discord.com/api/webhooks/1/token'
+    const rows = [delivery({ url })]
+    const fetchMock = answering(204)
+    const { sender } = setup(rows, fetchMock)
+
+    await sender.runNow()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(rows[0]).toMatchObject({
+      attempts: 1,
+      lastError: 'The URL holds a user name or password',
+    })
+  })
+
+  it('keeps the URL out of a failure that quotes it', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      throw new TypeError(`Failed to parse URL from ${URL_OF_HOOK}`)
+    })
+    const { sender } = setup([], fetchMock)
+
+    expect(await sender.send(URL_OF_HOOK, '{}')).toEqual({
+      kind: 'failed',
+      error: 'Failed to parse URL from <webhook URL>',
+    })
+  })
+
   it('answers a refused address of a test as refused', async () => {
     const fetchMock = answering(204)
     const { sender } = setup([], fetchMock, async () => {

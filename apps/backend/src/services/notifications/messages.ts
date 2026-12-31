@@ -47,6 +47,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Deine Anfrage an den Helpdesk wurde geschlossen.',
     [NotificationKey.HELP_DESK_CLOSED_ANSWER]:
       'Deine Anfrage an den Helpdesk wurde geschlossen: {answer}',
+    [NotificationKey.HELP_DESK_PASSWORD_CLAIMED]:
+      'Jemand hat beim Helpdesk ein neues Passwort für dein Konto angefragt. {displayName} kümmert sich darum.',
+    [NotificationKey.HELP_DESK_PASSWORD_CLOSED]:
+      'Die Anfrage nach einem neuen Passwort für dein Konto wurde geschlossen, dein Passwort bleibt, wie es war.',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} hat die Anfrage zurückgezogen.',
     [NotificationKey.HELP_DESK_HANDED_BACK]:
@@ -121,6 +125,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.HELP_DESK_CLOSED]: 'Your help desk request was closed.',
     [NotificationKey.HELP_DESK_CLOSED_ANSWER]:
       'Your help desk request was closed: {answer}',
+    [NotificationKey.HELP_DESK_PASSWORD_CLAIMED]:
+      'Someone asked the help desk for a new password for your account. {displayName} is taking care of it.',
+    [NotificationKey.HELP_DESK_PASSWORD_CLOSED]:
+      'The request for a new password for your account was closed, your password stays as it was.',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} withdrew their request.',
     [NotificationKey.HELP_DESK_HANDED_BACK]:

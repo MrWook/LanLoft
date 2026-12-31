@@ -166,8 +166,17 @@ const ruleEvents = (value: readonly WebhookEventKind[]) =>
     : $i18n.t('pages.settings.webhooks.dialog.eventsRequired')
 
 // The URL's refusals belong to its field, so the dialog stays open for another URL.
+const URL_ERROR_CODES = [
+  'webhookUrlNotPublic',
+  'webhookUrlNotHttps',
+  'webhookUrlCredentials',
+] as const
+const isUrlErrorCode = (
+  code: unknown,
+): code is (typeof URL_ERROR_CODES)[number] =>
+  URL_ERROR_CODES.some((urlCode) => urlCode === code)
 const showUrlError = (code: unknown) => {
-  if (code !== 'webhookUrlNotPublic' && code !== 'webhookUrlNotHttps') {
+  if (!isUrlErrorCode(code)) {
     return false
   }
   urlError.value = $i18n.t(`fetch.errors.${code}`)

@@ -22,7 +22,8 @@ const nameSchema = Type.String({
   maxLength: WEBHOOK_NAME_MAX_LENGTH,
 })
 // The route refuses anything but https with its own error (webhookUrlNotHttps), so the form can say why: the URL is a
-// secret, which must not cross the internet in the clear.
+// secret, which must not cross the internet in the clear. A user name or password in it gets its own error too
+// (webhookUrlCredentials).
 const urlSchema = Type.String({
   minLength: 1,
   maxLength: WEBHOOK_URL_MAX_LENGTH,

@@ -2,6 +2,7 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import {
+  HelpDeskCategory,
   helpDeskCloseBodySchema,
   helpDeskTicketParamsSchema,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
@@ -93,6 +94,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         return
       }
 
+      // The account holder of a forgotten-password request may not have asked, so the answer, which is meant for whoever
+      // asked, stays out of their message. The reset closes the ticket through its own route and sends nothing.
+      if (ticket.category === HelpDeskCategory.PASSWORD) {
+        await fastify.notifier.notify(
+          [ticket.userId],
+          NotificationKey.HELP_DESK_PASSWORD_CLOSED,
+          {},
+          userId,
+        )
+        return
+      }
       await fastify.notifier.notify(
         [ticket.userId],
         answer === null
