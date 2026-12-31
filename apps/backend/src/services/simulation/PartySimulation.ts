@@ -49,6 +49,11 @@ export default class PartySimulation {
 
   private ticking?: Promise<void>
 
+  private builds = new Set<Promise<SimUser[]>>()
+
+  // changes with every start and stop, so a build or tick of an earlier run never touches the current one
+  private runId = 0
+
   constructor(
     private fastify: FastifyInstance,
     options: SimulationOptions = {},
@@ -72,27 +77,39 @@ export default class PartySimulation {
     }
     // set before the awaits, so a second start during the build is refused as well
     this.running = true
+    this.runId += 1
+    const id = this.runId
+    const client = new SimulationClient(this.fastify)
+    const build = buildBaseSet(this.fastify, client)
+    // stop waits for the build, as the database must stay open while it writes
+    this.builds.add(build)
+    let users: SimUser[]
     try {
-      this.client = new SimulationClient(this.fastify)
-      this.users = await buildBaseSet(this.fastify, this.client)
+      users = await build
     } catch (error) {
-      this.reset()
+      if (this.runId === id) {
+        this.reset()
+      }
       throw error
+    } finally {
+      this.builds.delete(build)
     }
-    // a stop during the build has already reset the state
-    if (!this.running) {
+    // a stop during the build has already reset the state, and a start after it owns the state now
+    if (this.runId !== id) {
       return
     }
+    this.client = client
+    this.users = users
     this.startedAt = new Date().toISOString()
     this.counts = {}
     this.refused = 0
     this.errors = 0
-    this.schedule()
+    this.schedule(id)
   }
 
   async stop(): Promise<void> {
     this.reset()
-    await this.ticking
+    await Promise.allSettled([...this.builds, this.ticking])
   }
 
   status(): SimulationStatus {
@@ -107,6 +124,7 @@ export default class PartySimulation {
 
   private reset() {
     this.running = false
+    this.runId += 1
     this.startedAt = null
     if (this.timer !== null) {
       clearTimeout(this.timer)
@@ -114,10 +132,10 @@ export default class PartySimulation {
     }
   }
 
-  private schedule() {
+  private schedule(id: number) {
     this.timer = setTimeout(() => {
       this.timer = null
-      this.ticking = this.tick().finally(() => {
+      this.ticking = this.tick(id).finally(() => {
         this.ticking = undefined
       })
     }, this.intervalMs)
@@ -135,9 +153,12 @@ export default class PartySimulation {
     return this.actions.at(-1) ?? null
   }
 
-  private async tick() {
+  private async tick(id: number) {
     try {
       const isAvailable = await this.isAvailable()
+      if (this.runId !== id) {
+        return
+      }
       if (!isAvailable) {
         this.fastify.log.info(
           'The party simulation stops, as the setting switched it off',
@@ -147,12 +168,14 @@ export default class PartySimulation {
       }
       await this.runAction()
     } catch (error) {
-      this.errors += 1
+      if (this.runId === id) {
+        this.errors += 1
+      }
       this.fastify.log.warn({ err: error }, 'A simulated action failed')
     }
-    // the next tick only follows while the simulation was not stopped meanwhile
-    if (this.running) {
-      this.schedule()
+    // the next tick only follows while the simulation was not stopped or restarted meanwhile
+    if (this.runId === id) {
+      this.schedule(id)
     }
   }
 

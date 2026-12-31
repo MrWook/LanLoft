@@ -166,4 +166,102 @@ describe('PartySimulation', () => {
     expect(run).toHaveBeenCalledTimes(1)
     expect(vi.getTimerCount()).toBe(0)
   })
+
+  it('stop waits for a base set build that is still running', async () => {
+    let finishBuild: (users: []) => void = () => undefined
+    vi.mocked(buildBaseSet).mockReturnValue(
+      new Promise((resolve) => {
+        finishBuild = resolve
+      }),
+    )
+    const simulation = create([createAction(async () => 'done')])
+    const starting = simulation.start()
+
+    let stopped = false
+    const stopping = simulation.stop().then(() => {
+      stopped = true
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(stopped).toBe(false)
+
+    finishBuild([])
+    await starting
+    await stopping
+    expect(stopped).toBe(true)
+    expect(simulation.status().running).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a start after a stop during the build runs one chain only', async () => {
+    let finishFirst: (users: []) => void = () => undefined
+    vi.mocked(buildBaseSet)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishFirst = resolve
+        }),
+      )
+      .mockResolvedValue([])
+    const run = vi.fn().mockResolvedValue('done')
+    const simulation = create([createAction(run)])
+
+    const first = simulation.start()
+    void simulation.stop()
+    await simulation.start()
+    finishFirst([])
+    await first
+
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run).toHaveBeenCalledTimes(2)
+    await simulation.stop()
+  })
+
+  it('a start after a stop during a tick runs one chain only', async () => {
+    let finishAction: (value: 'done') => void = () => undefined
+    const run = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise<'done'>((resolve) => {
+          finishAction = resolve
+        }),
+      )
+      .mockResolvedValue('done')
+    const simulation = create([createAction(run)])
+    await simulation.start()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run).toHaveBeenCalledTimes(1)
+
+    void simulation.stop()
+    await simulation.start()
+    finishAction('done')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run).toHaveBeenCalledTimes(3)
+    await simulation.stop()
+  })
+
+  it('a tick of a stopped run runs no action', async () => {
+    let finishRead: (value: string) => void = () => undefined
+    const run = vi.fn().mockResolvedValue('done')
+    const simulation = create([createAction(run)])
+    await simulation.start()
+    findValue.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRead = resolve
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(3000)
+
+    const stopping = simulation.stop()
+    finishRead('true')
+    await stopping
+
+    expect(run).not.toHaveBeenCalled()
+  })
 })
