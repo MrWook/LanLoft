@@ -1214,6 +1214,17 @@
         "unsupported": "Dein Browser unterstützt keine Benachrichtigungen.",
         "insecure": "Benachrichtigungen funktionieren nur, wenn die Seite über HTTPS geöffnet wird. Frag die Orga nach der gesicherten Adresse.",
         "blocked": "Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Seiteneinstellungen des Browsers."
+      },
+      "fields": {
+        "title": "Profil und Spielernamen",
+        "nickname": "Spitzname",
+        "nicknameHint": "So erscheinst du in der Teilnehmerliste. Ohne Spitzname zeigen wir deinen Benutzernamen.",
+        "clanTag": "Clan-Tag",
+        "steam": "Steam",
+        "discord": "Discord",
+        "battleNet": "Battle.net",
+        "epic": "Epic Games",
+        "success": "Profil gespeichert"
       }
     }
   },

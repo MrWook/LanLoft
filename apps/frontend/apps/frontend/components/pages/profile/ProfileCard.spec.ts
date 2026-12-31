@@ -1,0 +1,97 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import { screen, waitFor } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import type { ProfileDetail } from '@repo/shared/src/api/profile/profile.schema'
+import ProfileCard from './ProfileCard.vue'
+
+const profile = ref<ProfileDetail | null>(null)
+const nicknameTaken = ref(false)
+const isAllowedToEdit = ref(true)
+const save = vi.fn()
+vi.mock('~/composables/pages/general/useProfile', () => ({
+  default: () => ({
+    profile,
+    nicknameTaken,
+    isAllowedToEdit,
+    load: vi.fn(),
+    save,
+  }),
+}))
+
+describe('ProfileCard', () => {
+  beforeEach(() => {
+    profile.value = {
+      username: 'gordon',
+      nickname: 'Gordon',
+      clanTag: 'HL',
+      steam: 'gfreeman',
+      discord: null,
+      battleNet: null,
+      epic: null,
+    }
+    nicknameTaken.value = false
+    isAllowedToEdit.value = true
+    save.mockReset()
+    save.mockResolvedValue(true)
+  })
+
+  it('should prefill the fields', () => {
+    renderComponent(ProfileCard)
+
+    expect(screen.getByLabelText('pages.profile.fields.nickname')).toHaveValue(
+      'Gordon',
+    )
+    expect(screen.getByLabelText('pages.profile.fields.clanTag')).toHaveValue(
+      'HL',
+    )
+    expect(screen.getByLabelText('pages.profile.fields.steam')).toHaveValue(
+      'gfreeman',
+    )
+    expect(screen.getByLabelText('pages.profile.fields.discord')).toHaveValue(
+      '',
+    )
+  })
+
+  it('should render nothing before the profile arrived', () => {
+    profile.value = null
+
+    renderComponent(ProfileCard)
+
+    expect(screen.queryByTestId('profile-card')).not.toBeInTheDocument()
+  })
+
+  it('should save the edited fields', async () => {
+    renderComponent(ProfileCard)
+
+    const nickname = screen.getByLabelText('pages.profile.fields.nickname')
+    await userEvent.clear(nickname)
+    await userEvent.type(nickname, 'Freeman')
+    await userEvent.type(
+      screen.getByLabelText('pages.profile.fields.discord'),
+      'gordon#1',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith({
+        nickname: 'Freeman',
+        clanTag: 'HL',
+        steam: 'gfreeman',
+        discord: 'gordon#1',
+        battleNet: null,
+        epic: null,
+      })
+    })
+  })
+
+  it('should show the nicknameTaken error under the nickname field', () => {
+    nicknameTaken.value = true
+
+    renderComponent(ProfileCard)
+
+    expect(screen.getByText('fetch.errors.nicknameTaken')).toBeInTheDocument()
+  })
+})

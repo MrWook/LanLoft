@@ -133,6 +133,15 @@ describe('useApiCall', () => {
     expect(useToast().message.value).toBe('fetch.errors.markupAlreadyExists')
   })
 
+  it('should hand the error code to the caller', async () => {
+    fetchMock().mockRejectedValue(fetchError({ code: 'nicknameTaken' }))
+    const onError = vi.fn()
+
+    await useApiCall('/profile', { method: 'put' }, undefined, onError)
+
+    expect(onError).toHaveBeenCalledWith('nicknameTaken')
+  })
+
   it.each([
     ['an untranslated code', { code: 'FST_ERR_VALIDATION' }],
     ['a code that is no string', { code: 400 }],

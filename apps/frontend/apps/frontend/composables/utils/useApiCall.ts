@@ -6,6 +6,8 @@ const useApiCall = async <Response>(
   url: string,
   options: NitroFetchOptions<any>,
   messagePath?: string,
+  // lets a form show the error code under its field, the toast stays
+  onError?: (code: unknown) => void,
 ) => {
   const $config = useRuntimeConfig()
 
@@ -60,6 +62,7 @@ const useApiCall = async <Response>(
     })
     .catch((error: unknown) => {
       if (error instanceof FetchError) {
+        onError?.(error.data?.code)
         toast.error(getErrorMessage(error.data?.code))
       }
       return null

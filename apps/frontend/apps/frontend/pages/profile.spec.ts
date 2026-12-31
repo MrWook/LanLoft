@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -8,6 +9,23 @@ import useApiCall from '~/composables/utils/useApiCall'
 import Profile from './profile.vue'
 
 vi.mock('~/composables/utils/useApiCall')
+vi.mock('~/composables/pages/general/useProfile', () => ({
+  default: () => ({
+    profile: ref({
+      username: 'gordon',
+      nickname: 'Gordon',
+      clanTag: null,
+      steam: null,
+      discord: null,
+      battleNet: null,
+      epic: null,
+    }),
+    nicknameTaken: ref(false),
+    isAllowedToEdit: ref(true),
+    load: vi.fn(),
+    save: vi.fn(),
+  }),
+}))
 
 const fillForm = async ({
   currentPassword = 'old-secret',
@@ -29,7 +47,8 @@ const fillForm = async ({
 }
 
 const save = async () => {
-  await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+  // the password card comes first, the profile card has a save button too
+  await userEvent.click(screen.getAllByRole('button', { name: 'form.save' })[0])
 }
 
 describe('profile page', () => {
@@ -77,6 +96,19 @@ describe('profile page', () => {
       ).toBe(isShown)
     },
   )
+
+  it('should render the password card before the profile card', () => {
+    useUser().user.value.mustChangePassword = true
+
+    renderComponent(Profile)
+
+    const password = screen.getByTestId('profile-username')
+    const profile = screen.getByTestId('profile-card')
+    expect(
+      password.compareDocumentPosition(profile) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
 
   it('should hide the passwords and let password managers fill them', () => {
     renderComponent(Profile)
