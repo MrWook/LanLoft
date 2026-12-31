@@ -6,9 +6,10 @@ import filesTable from './files'
 export const sponsorsTable = mysqlTable('sponsors', {
   id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 100 }).notNull(),
-  // a sponsor without a logo is shown by its name
+  // A sponsor without a logo is shown by its name. The files page refuses to delete a logo in use, the sponsor routes
+  // drop the reference before they remove the file.
   logoId: int('logoId').references(() => filesTable.id, {
-    onDelete: 'set null',
+    onDelete: 'restrict',
     onUpdate: 'restrict',
   }),
   link: varchar('link', { length: 500 }),

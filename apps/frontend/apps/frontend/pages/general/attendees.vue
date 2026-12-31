@@ -72,6 +72,17 @@ const { load, isLoaded, attendees, search, filtered } = useAttendees()
 
 // the list sits behind the login, so the browser loads it and the server renders no list
 onMounted(load)
+// an attendee that the search hides would not be on the page to scroll to
+const route = useRoute()
+watch(
+  () => route.query.highlight,
+  (highlight) => {
+    if (highlight) {
+      search.value = ''
+    }
+  },
+  { immediate: true },
+)
 const { highlightedId } = useHighlight(isLoaded)
 // the games come from the ETI reports, the seats from the seating plan, the tournaments from their sign-ups and the
 // rest from profiles and users. A seat or tournament change publishes its own topic and ATTENDEES, so the topics share

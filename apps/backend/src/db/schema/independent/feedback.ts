@@ -7,11 +7,18 @@ import {
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { Type } from '@fastify/type-provider-typebox'
+import usersTable from '../users'
 
 const feedbackTable = mysqlTable('feedback', {
   id: int('id').autoincrement().primaryKey(),
   ip: varchar('ip', { length: 45 }).notNull(),
   username: varchar('username', { length: 191 }).notNull(),
+  // The sender when logged in, null for a guest. The name is typed into the form and belongs to nobody, so deleting an
+  // account anonymises the feedback by this id.
+  userId: int('userId').references(() => usersTable.id, {
+    onDelete: 'set null',
+    onUpdate: 'restrict',
+  }),
   feedback: mediumtext('feedback').notNull(),
   createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
 })

@@ -32,6 +32,7 @@ class FeedbackRepository {
     return {
       ...result[0],
       ...data,
+      userId: data.userId ?? null,
     }
   }
 

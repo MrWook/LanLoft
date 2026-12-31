@@ -5,6 +5,7 @@ import {
   createFeedbackPayloadSchema,
 } from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
 import FeedbackRepository from '../../../db/repository/Feedback'
+import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -18,7 +19,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   }
 
-  // Attendees send feedback without an account, the nickname is optional and the IP is stored with it
+  // Attendees send feedback without an account, the nickname is optional and the IP is stored with it. A logged in
+  // sender's id is stored as well
   fastify.post(
     '',
     {
@@ -34,10 +36,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const feedbackRepository = new FeedbackRepository(fastify.db)
+      // the sender of a logged in attendee, so that deleting the account finds the feedback
+      const user = await findRequestUser(fastify.db, request)
       const result = await feedbackRepository.create({
         ip: request.ip,
         feedback: request.body.feedback,
         username: request.body.username,
+        userId: user?.userId ?? null,
         createdAt: new Date(),
       })
       return {

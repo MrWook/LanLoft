@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import FeedbackRepository from '../../../db/repository/Feedback'
+import UsersRepository from '../../../db/repository/Users'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import createTestConfig from '../../../../tests/setup/createTestConfig'
+import registerJwt from '../../../../tests/setup/registerJwt'
 import registerRateLimit from '../../../../tests/setup/registerRateLimit'
 import createFeedbackRoute from './create.route'
 
@@ -11,11 +15,21 @@ const setupApp = async () => {
   return app
 }
 
+const setupAppWithJwt = async () => {
+  const app = await setupFastify()
+  app.decorate('config', createTestConfig())
+  await registerJwt(app)
+  app.register(createFeedbackRoute, { prefix: '/create' })
+  await app.ready()
+  return app
+}
+
 const storedFeedback = {
   id: 1,
   ip: '127.0.0.1',
   feedback: 'Great!',
   username: 'user1',
+  userId: null,
   createdAt: new Date('2024-01-01T00:00:00.000Z'),
 }
 
@@ -27,6 +41,7 @@ describe('POST /admin/feedback/create', () => {
       ip: '127.0.0.1',
       feedback: 'Great!',
       username: 'user1',
+      userId: null,
       createdAt: mockDate,
     }
 
@@ -50,6 +65,62 @@ describe('POST /admin/feedback/create', () => {
     expect(payload.id).toBe(1)
     expect(payload.createdAt).toBe(mockDate.toISOString())
     expect(createMock).toHaveBeenCalled()
+  })
+
+  it('should store no sender for a guest', async () => {
+    const createMock = vi
+      .spyOn(FeedbackRepository.prototype, 'create')
+      .mockResolvedValue(storedFeedback)
+    const app = await setupAppWithJwt()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { feedback: 'Great!', username: 'user1' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'user1', userId: null }),
+    )
+  })
+
+  it('should store the sender of a logged in attendee, whatever name they type', async () => {
+    const createMock = vi
+      .spyOn(FeedbackRepository.prototype, 'create')
+      .mockResolvedValue({ ...storedFeedback, userId: 5 })
+    // The route reads the user again, so the session needs the stored user as well
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      username: 'user1',
+      status: UserStatus.ACTIVE,
+      permissionGroupId: 2,
+      isSuper: false,
+      mustChangePassword: false,
+      passwordChangedAt: null,
+    })
+    const app = await setupAppWithJwt()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { feedback: 'Great!', username: 'someone else' },
+      cookies: {
+        authorization: app.jwt.sign(
+          {
+            userId: 5,
+            username: 'user1',
+            permissionGroupId: 2,
+            isSuper: false,
+          },
+          { expiresIn: '3d' },
+        ),
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'someone else', userId: 5 }),
+    )
   })
 
   it.each([

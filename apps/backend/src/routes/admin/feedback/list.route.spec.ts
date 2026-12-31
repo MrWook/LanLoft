@@ -11,6 +11,7 @@ describe('GET /admin/feedback/list', () => {
         ip: '127.0.0.1',
         feedback: 'Good job!',
         username: 'user1',
+        userId: null,
         createdAt: new Date(),
       },
     ]

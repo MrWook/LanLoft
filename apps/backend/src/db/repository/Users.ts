@@ -398,7 +398,8 @@ class UsersRepository {
         }
 
         // The rows outlive the user, so no name, change or address may stay in them. The staff rows record what a
-        // member of the staff did and stay as they are. Feedback has no user id, only the name.
+        // member of the staff did and stay as they are. Feedback is matched by its sender, not by the name typed into
+        // the public form, which anyone may type.
         await transaction
           .update(auditLogTable)
           .set({ username: DELETED_USERNAME, change: null })
@@ -412,7 +413,7 @@ class UsersRepository {
         await transaction
           .update(feedbackTable)
           .set({ username: DELETED_USERNAME, ip: '' })
-          .where(eq(feedbackTable.username, users[0].username))
+          .where(eq(feedbackTable.userId, id))
           .execute()
 
         await teams.removeUserFromTeams(transaction, id)

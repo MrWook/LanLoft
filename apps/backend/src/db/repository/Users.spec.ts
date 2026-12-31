@@ -335,11 +335,13 @@ describe('UsersRepository', () => {
         permissionGroupId: permissionGroup.id,
       })
       const own = await feedbackRepository.seedEntry({
-        username: user.username,
+        username: 'a nickname',
+        userId: user.id,
         ip: '10.0.0.5',
       })
+      // a guest may type the name of the user, which doesn't make it theirs
       const foreign = await feedbackRepository.seedEntry({
-        username: `${user.username}-other`,
+        username: user.username,
         ip: '10.0.0.6',
       })
 
@@ -348,10 +350,12 @@ describe('UsersRepository', () => {
       expect(await findFeedback(own.id)).toMatchObject({
         username: DELETED_USERNAME,
         ip: '',
+        userId: null,
       })
       expect(await findFeedback(foreign.id)).toMatchObject({
-        username: `${user.username}-other`,
+        username: user.username,
         ip: '10.0.0.6',
+        userId: null,
       })
       await feedbackRepository.deleteEntry(own.id)
       await feedbackRepository.deleteEntry(foreign.id)
@@ -370,6 +374,7 @@ describe('UsersRepository', () => {
       })
       const feedback = await feedbackRepository.seedEntry({
         username: user.username,
+        userId: user.id,
         ip: '10.0.0.7',
       })
 
@@ -383,6 +388,7 @@ describe('UsersRepository', () => {
       expect(await findFeedback(feedback.id)).toMatchObject({
         username: user.username,
         ip: '10.0.0.7',
+        userId: user.id,
       })
       await auditLogRepository.deleteEntry(audit.id)
       await feedbackRepository.deleteEntry(feedback.id)

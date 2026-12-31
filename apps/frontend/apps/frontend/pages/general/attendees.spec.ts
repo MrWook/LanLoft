@@ -163,4 +163,21 @@ describe('attendees page highlight', () => {
       block: 'center',
     })
   })
+
+  it('should clear the search when a highlight arrives', async () => {
+    mockAttendees([entry(1, 'anna'), entry(2, 'bernd')])
+    await renderAsyncComponent(Attendees)
+    await userEvent.type(
+      screen.getByLabelText('pages.attendees.search'),
+      'bernd',
+    )
+    expect(screen.queryByText('anna')).not.toBeInTheDocument()
+
+    useRoute().query.highlight = '1'
+    await flushPromises()
+
+    const cards = screen.getAllByTestId('attendee-card')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]).toHaveClass('is-highlighted')
+  })
 })

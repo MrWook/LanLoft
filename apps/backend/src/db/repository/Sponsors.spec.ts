@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
 import FilesTestRepository from '~/tests/db/repositories/FilesTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import isReferencedRow from '../isReferencedRow'
 
 describe('SponsorsRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -176,14 +177,17 @@ describe('SponsorsRepository', () => {
     await files.deleteEntry(newLogo.id)
   })
 
-  it('should keep the sponsor when its logo file row is deleted', async () => {
+  it('should refuse to delete the file of a logo in use, so the files page answers fileInUse', async () => {
     const logo = await files.seedEntry({ filePath: '/files/logo.png' })
     const sponsor = await repository.seedEntry({ logoId: logo.id })
 
-    await files.deleteEntry(logo.id)
+    const error = await files.remove(logo.id).catch((e: unknown) => e)
 
-    expect(await repository.list()).toEqual([
-      { id: sponsor.id, name: 'Sponsor', link: null, logoUrl: null },
-    ])
+    expect(isReferencedRow(error)).toBe(true)
+    expect(await repository.findLogo(sponsor.id)).toEqual({
+      logo: { id: logo.id, filePath: '/files/logo.png' },
+    })
+    await repository.deleteAll()
+    await files.deleteEntry(logo.id)
   })
 })
