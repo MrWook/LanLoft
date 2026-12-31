@@ -983,7 +983,7 @@ const exampleTournaments: (TournamentsTableNew & {
   {
     id: 8,
     name: 'Warcraft 3 – Swiss 1on1',
-    gameName: 'Warcraft 3',
+    gameName: 'Warcraft 3: The Frozen Throne',
     mode: TournamentMode.SWISS,
     teamSize: 1,
     minTeamSize: 1,
