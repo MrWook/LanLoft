@@ -95,6 +95,26 @@ describe('screen duty', () => {
     )
   })
 
+  it('pluralizes the open help requests', () => {
+    const $t = (key: string, params: { n: number }, count: number) =>
+      `${key} ${params.n} ${count === 1 ? 'singular' : 'plural'}`
+    const render = (openTickets: number) =>
+      renderComponent(ScreenDuty, {
+        props: { running: [], next: null, openTickets },
+        global: { mocks: { $t } },
+      })
+
+    const one = render(1)
+    expect(screen.getByTestId('screen-duty-help-desk')).toHaveTextContent(
+      'pages.screen.helpDeskOpen 1 singular',
+    )
+    one.unmount()
+    render(2)
+    expect(screen.getByTestId('screen-duty-help-desk')).toHaveTextContent(
+      'pages.screen.helpDeskOpen 2 plural',
+    )
+  })
+
   it('hides them at 0', () => {
     renderComponent(ScreenDuty, {
       props: { running: [], next: null, openTickets: 0 },

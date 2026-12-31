@@ -48,6 +48,16 @@ describe('useHelpDesk', () => {
     expect($helpDesk.mine.value).toEqual([ticket(5)])
   })
 
+  it('does not load mine without helpDeskMine', async () => {
+    grantPermissions('helpDeskCreate')
+    vi.mocked(useApiCall).mockResolvedValue({ tickets: [] })
+    const $helpDesk = useHelpDesk()
+
+    await $helpDesk.loadMine()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
   it('does not load the queue without helpDeskQueue', async () => {
     vi.mocked(useApiCall).mockResolvedValue({ tickets: [] })
     const $helpDesk = useHelpDesk()

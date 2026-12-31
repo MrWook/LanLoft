@@ -215,7 +215,11 @@ const isEmpty = (panel: ScreenPanel) => {
     case 'playing':
       return playing.value.length === 0
     case 'duty':
-      return dutyRunning.value.length === 0 && dutyNext.value === null
+      return (
+        dutyRunning.value.length === 0 &&
+        dutyNext.value === null &&
+        !(duty.value?.openTickets ?? 0)
+      )
     case 'livestream':
       return !settings.value.config.livestreamUrl || isLivestreamOffline.value
   }

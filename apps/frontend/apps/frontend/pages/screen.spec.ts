@@ -465,6 +465,14 @@ describe('screen page', () => {
     })
   })
 
+  it('does not skip the duty panel when only help requests are open', async () => {
+    configure(['duty'])
+    data.duty = { running: [], next: null, openTickets: 2 }
+    await renderPage()
+
+    expect(screen.getByTestId('screen-duty-help-desk')).toBeInTheDocument()
+  })
+
   it('should drop a duty shift once it ends, without a duty live update', async () => {
     configure(['duty'])
     data.duty = {

@@ -45,7 +45,7 @@
       class="screen-duty__help-desk"
       data-testid="screen-duty-help-desk"
     >
-      {{ $t('pages.screen.helpDeskOpen', { n: openTickets }) }}
+      {{ $t('pages.screen.helpDeskOpen', { n: openTickets }, openTickets) }}
     </p>
   </div>
 </template>

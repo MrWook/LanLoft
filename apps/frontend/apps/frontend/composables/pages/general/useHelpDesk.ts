@@ -19,6 +19,13 @@ export default function useHelpDesk() {
     $permissions.checkPermissionByRouteName('helpDeskClaim'),
   )
 
+  const isAllowedToClose = computed(() =>
+    $permissions.checkPermissionByRouteName('helpDeskClose'),
+  )
+  const isAllowedToSeeMine = computed(() =>
+    $permissions.checkPermissionByRouteName('helpDeskMine'),
+  )
+
   const apiMine = async () => {
     return await useApiCall<ListHelpDeskPayloadSchema>(
       `${apiBasePath}/mine`,
@@ -39,7 +46,11 @@ export default function useHelpDesk() {
   const isMineLoaded = ref(false)
   const isQueueLoaded = ref(false)
 
+  // the route is behind helpDeskMine, so the call of someone without it would only fail
   const loadMine = async () => {
+    if (!isAllowedToSeeMine.value) {
+      return
+    }
     const payload = await apiMine()
     loadedMine.value = payload?.tickets ?? null
     if (payload) {
@@ -119,5 +130,7 @@ export default function useHelpDesk() {
     isAllowedToAsk,
     isAllowedToSeeQueue,
     isAllowedToClaim,
+    isAllowedToClose,
+    isAllowedToSeeMine,
   }
 }

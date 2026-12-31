@@ -49,7 +49,7 @@
           :key="ticket.id"
           :ticket="ticket"
           :can-claim="$helpDesk.isAllowedToClaim.value"
-          :can-close="$helpDesk.isAllowedToClaim.value"
+          :can-close="$helpDesk.isAllowedToClose.value"
           @claim="$helpDesk.claim(ticket.id)"
           @close="$helpDesk.close(ticket.id)"
         />

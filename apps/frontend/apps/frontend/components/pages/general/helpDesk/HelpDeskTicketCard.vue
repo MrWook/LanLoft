@@ -4,7 +4,9 @@
     :enable-content-actions="canClaimNow || canCloseNow"
     wrap-title
     class="help-desk-ticket"
-    :class="{ 'help-desk-ticket--closed': ticket.status === 'closed' }"
+    :class="{
+      'help-desk-ticket--closed': ticket.status === HelpDeskStatus.CLOSED,
+    }"
     data-testid="help-desk-ticket"
   >
     <template #widget-title-prepend>
