@@ -1,5 +1,5 @@
 import useApiCall from '~/composables/utils/useApiCall'
-import type { LooseObject } from '~/types'
+import { type LooseObject } from '~/types'
 
 export interface PermissionGroup {
   id: number
@@ -13,13 +13,13 @@ export interface Types {
   permissionGroups: PermissionGroup[]
   userStatus: UserStatus[]
 }
-
-const state = reactive<Types>({
-  permissionGroups: [],
-  userStatus: [],
-})
-
 export default () => {
+  const types = useState<Types>('types', () => {
+    return {
+      permissionGroups: [],
+      userStatus: [],
+    }
+  })
   const getTypes = async () => {
     const apiConfig = {
       route: '/types',
@@ -30,8 +30,8 @@ export default () => {
       method: apiConfig.method,
     })
     if (response) {
-      state.permissionGroups = response.permissionGroups
-      state.userStatus = response.userStatus
+      types.value.permissionGroups = response.permissionGroups
+      types.value.userStatus = response.userStatus
     }
   }
 
@@ -39,16 +39,16 @@ export default () => {
     return array.find((item) => item.id === id)
   }
   const getPermissionName = (id: number) => {
-    const permission = findById(state.permissionGroups, id)
+    const permission = findById(types.value.permissionGroups, id)
     return permission ? permission.name : ''
   }
   const getUserStatus = (id: number) => {
-    const userStatus = findById(state.userStatus, id)
+    const userStatus = findById(types.value.userStatus, id)
     return userStatus ? userStatus.name : ''
   }
 
   return {
-    ...toRefs(state),
+    types,
     getTypes,
     getPermissionName,
     getUserStatus,

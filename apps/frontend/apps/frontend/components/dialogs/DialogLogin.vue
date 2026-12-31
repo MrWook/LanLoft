@@ -59,13 +59,13 @@ const resetForm = () => {
   }
 }
 
-const $user = useUser()
+const { user, login } = useUser()
 
 const showLoginBtn = computed(() => {
-  return !$user.isLoggedIn.value
+  return !user.value.isLoggedIn
 })
 const save = async () => {
-  const success = await $user.login(model.value)
+  const success = await login(model.value)
   if (success) {
     resetForm()
     dialogClose()

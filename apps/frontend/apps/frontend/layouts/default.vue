@@ -1,17 +1,19 @@
 <template>
   <VApp dark>
-    <LayoutSidebar v-model="isDrawerOpen" :menu="userMenu" />
-    <LayoutHeader
-      :title="settings.config.name"
-      :show-logout-button="showLogoutBtn"
-      @drawer="changeDrawerState"
-      @logout="logout"
-    />
-    <LayoutContent>
-      <slot />
-    </LayoutContent>
-    <Toast />
-    <ButtonToTop />
+    <VLayout>
+      <LayoutSidebar v-model="isDrawerOpen" :menu="userMenu" />
+      <LayoutHeader
+        :title="settings.config.name"
+        :show-logout-button="showLogoutBtn"
+        @drawer="changeDrawerState"
+        @logout="logout"
+      />
+      <LayoutContent>
+        <slot />
+      </LayoutContent>
+      <Toast />
+      <ButtonToTop />
+    </VLayout>
   </VApp>
 </template>
 
@@ -32,11 +34,8 @@ const changeDrawerState = () => {
 const { settings } = useSettings()
 const { userMenu } = usePermissions()
 
-const $user = useUser()
+const { user, logout } = useUser()
 const showLogoutBtn = computed(() => {
-  return $user.isLoggedIn.value
+  return user.value.isLoggedIn
 })
-const logout = async () => {
-  await $user.logout()
-}
 </script>

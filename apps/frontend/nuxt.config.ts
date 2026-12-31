@@ -7,7 +7,7 @@ const envConfig = config[env]
 export default defineNuxtConfig({
   compatibilityDate: '2025-01-26',
   telemetry: false,
-  devtools: { enabled: true },
+  devtools: { enabled: false },
   build: {
     transpile: [
       'vuetify', // We need to import some components directly for dynamic components, those have to be transpiled when importing them like that

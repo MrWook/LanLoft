@@ -91,6 +91,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     { schema, config: { isPermissionNeeded: false, name: 'me' } },
     async (request, reply) => {
       const userData = await getUserData(request)
+      console.log('hello', userData)
       const responseData = await buildResponseData(userData, request.cookies)
       await reply.code(200).send(responseData)
     },

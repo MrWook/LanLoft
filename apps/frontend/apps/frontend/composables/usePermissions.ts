@@ -11,7 +11,7 @@ const state = reactive<PermissionState>({
 })
 
 export default () => {
-  const $user = useUser()
+  const { user } = useUser()
   const { settings } = useSettings()
 
   const getMenuEntry = (
@@ -33,7 +33,7 @@ export default () => {
   }
 
   const checkRoutePermission = (path: string, method: string) => {
-    const route = $user.permissions.value.find((value) => {
+    const route = user.value.permissions.find((value) => {
       return value.method.toLowerCase() === method && value.url === path
     })
     return Boolean(route)
@@ -44,7 +44,7 @@ export default () => {
   }
 
   const checkPermissionByRouteName = (routeName: string) => {
-    const route = $user.permissions.value.find((value) => {
+    const route = user.value.permissions.find((value) => {
       return value.name === routeName
     })
     return Boolean(route)
@@ -80,7 +80,7 @@ export default () => {
   }
 
   watch(
-    [settings.value.menu, $user.isLoggedIn],
+    [() => settings.value.menu, () => user.value.isLoggedIn],
     () => {
       state.userMenu = parseMenuWithPermissions(settings.value.menu)
     },

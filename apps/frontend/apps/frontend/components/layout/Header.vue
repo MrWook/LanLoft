@@ -1,5 +1,5 @@
 <template>
-  <VAppBar fixed app density="compact" data-testid="layout-header">
+  <VAppBar data-testid="layout-header">
     <VAppBarNavIcon data-testid="drawer-icon" @click.stop="drawerClick" />
     <NuxtLink to="/" exact class="router-link">
       <VToolbarTitle>

@@ -31,21 +31,23 @@ interface LoginResponse {
   permissions: Permission[]
 }
 
-const state = reactive<User>({
-  username: null,
-  userId: null,
-  exp: null,
-  isLoggedIn: false,
-  permissions: [],
-})
-
 export default () => {
+  const user = useState<User>('user', () => {
+    return {
+      username: null,
+      userId: null,
+      exp: null,
+      isLoggedIn: false,
+      permissions: [],
+    }
+  })
+
   const resetState = () => {
-    state.exp = null
-    state.username = null
-    state.userId = null
-    state.isLoggedIn = false
-    state.permissions = []
+    user.value.exp = null
+    user.value.username = null
+    user.value.userId = null
+    user.value.isLoggedIn = false
+    user.value.permissions = []
   }
 
   const checkExpiration = (date: string | null) => {
@@ -80,9 +82,11 @@ export default () => {
       method: 'post' as const,
     }
 
+    const headers = useRequestHeaders(['cookie'])
     // todo add possibilty to ignore successfull toast
     const response = await useApiCall<LoginResponse>(apiConfig.route, {
       method: apiConfig.method,
+      headers,
     })
     if (!response || response.status === 'notLoggedIn') {
       return false
@@ -91,11 +95,11 @@ export default () => {
       await logout()
       return false
     }
-    state.exp = response.exp
-    state.username = response.username
-    state.userId = response.userId
-    state.permissions = response.permissions
-    state.isLoggedIn = true
+    user.value.exp = response.exp
+    user.value.username = response.username
+    user.value.userId = response.userId
+    user.value.permissions = response.permissions
+    user.value.isLoggedIn = true
 
     return true
   }
@@ -117,19 +121,19 @@ export default () => {
     if (!response) {
       return false
     }
-    state.exp = response.exp
-    state.username = response.username
-    state.userId = response.userId
-    state.permissions = response.permissions
-    state.isLoggedIn = true
+    user.value.exp = response.exp
+    user.value.username = response.username
+    user.value.userId = response.userId
+    user.value.permissions = response.permissions
+    user.value.isLoggedIn = true
     return true
   }
 
   const isExpired = computed(() => {
-    return checkExpiration(state.exp)
+    return checkExpiration(user.value.exp)
   })
   return {
-    ...toRefs(state),
+    user,
     login,
     logout,
     checkUser,

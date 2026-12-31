@@ -7,10 +7,10 @@ export default defineNuxtPlugin(async () => {
     return
   }
   const $settings = useSettings()
-  // const $user = useUser()
-  // const $types = useTypes()
+  const $user = useUser()
+  const $types = useTypes()
 
   await $settings.getSettings()
-  // await $user.checkUser()
-  // await $types.getTypes()
+  await $user.checkUser()
+  await $types.getTypes()
 })
