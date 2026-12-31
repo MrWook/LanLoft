@@ -15,6 +15,7 @@
           v-for="group in groups"
           :key="group.name"
           :data-testid="`tournaments-${group.name}`"
+          class="tournaments-grid__card"
         >
           <template #widget-header-text>
             <VToolbarTitle data-testid="widget-header-text">
@@ -189,9 +190,14 @@ const groups = computed(() =>
 </script>
 
 <style lang="scss" scoped>
-// a card is as tall as its matches, not as the card next to it
+// a card is as tall as its matches, not as the card next to it: the grid doesn't stretch it, and the scoped class
+// outweighs the height of 100% that LayoutWidget gives every widget
 .tournaments-grid {
   align-items: start;
+}
+
+.tournaments-grid__card {
+  height: auto;
 }
 
 .tournament-matches {
