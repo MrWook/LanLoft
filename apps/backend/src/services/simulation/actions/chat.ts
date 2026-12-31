@@ -17,6 +17,7 @@ import {
   send,
   shuffle,
   simUserIds,
+  toResult,
   type LiveUser,
 } from './helpers'
 import type { ActionContext, ActionResult, SimulationAction } from './types'
@@ -327,7 +328,7 @@ const writeDirect = async (
     body: { userId: partner.id },
   })
   if (!isSuccess(response.statusCode)) {
-    return toChatResult({ statusCode: response.statusCode })
+    return toChatResult(toResult(response.statusCode))
   }
   if (!isConversation(response.json)) {
     return 'skipped'
@@ -372,7 +373,7 @@ const writeGroup = async (
     },
   })
   if (!isSuccess(response.statusCode)) {
-    return toChatResult({ statusCode: response.statusCode })
+    return toChatResult(toResult(response.statusCode))
   }
   if (!isConversation(response.json)) {
     return 'skipped'

@@ -6,13 +6,13 @@ import type { SimulationAction } from './types'
 
 // How often an online server stops answering, and how often a down one answers again, so the history shows outages
 // that end after a few rounds
-export const DOWN_CHANCE = 0.05
+export const DOWN_CHANCE = 0.015
 export const RECOVER_CHANCE = 0.35
 
 const DEFAULT_MAX_PLAYERS = 16
 const MAP_CHANGE_CHANCE = 0.1
 
-// The maps of the games the base set is likely to pick, the others share the fallback
+// The maps of the games the base set picks first (PREFERRED_SIM_GAMES), the others share the fallback
 const SIM_MAPS: Readonly<Record<string, readonly string[]>> = {
   counterstrike2: [
     'de_dust2',
@@ -30,6 +30,9 @@ const SIM_MAPS: Readonly<Record<string, readonly string[]>> = {
   ],
   quake2: ['q2dm1', 'q2dm3', 'q2dm8', 'q2dm2'],
 }
+// The gamedigIds the base set gives a simulated server first, so those servers show maps that fit their game
+export const PREFERRED_SIM_GAMES: readonly string[] = Object.keys(SIM_MAPS)
+
 const SIM_MAPS_FALLBACK: readonly string[] = [
   'arena_one',
   'arena_two',

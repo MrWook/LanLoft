@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { count, eq, isNotNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import buildBaseSet, { SIM_GAME_SERVER_COUNT } from './buildBaseSet'
+import { PREFERRED_SIM_GAMES } from './actions/gameServer'
 import SimulationClient from './SimulationClient'
 import createServer from '~/src/createServer'
 import SettingsRepository from '~/src/db/repository/Settings'
@@ -137,6 +138,13 @@ describe('buildBaseSet', () => {
       expect(server.ip.startsWith('192.0.2.')).toBe(true)
       expect(gamedigIds).toContain(server.gamedigId)
     }
+    const preferred = PREFERRED_SIM_GAMES.filter((id) =>
+      gamedigIds.includes(id),
+    )
+    expect(preferred.length).toBeGreaterThan(0)
+    expect(servers.map((server) => server.gamedigId)).toEqual(
+      expect.arrayContaining(preferred),
+    )
   })
 
   it('creates no game server without a game that GameDig knows', async () => {

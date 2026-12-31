@@ -21,6 +21,7 @@ import GameServersRepository from '../../db/repository/GameServers'
 import { gamesTable } from '../../db/schema/independent/games'
 import gameServersTable from '../../db/schema/gameServers'
 import type SimulationClient from './SimulationClient'
+import { PREFERRED_SIM_GAMES } from './actions/gameServer'
 import { SIMULATED_USERS, type SimUser } from './simulatedUsers'
 
 export type { SimUser } from './simulatedUsers'
@@ -240,9 +241,14 @@ const ensureGameServers = async (fastify: FastifyInstance) => {
     .where(and(isNotNull(gamesTable.gamedigId), ne(gamesTable.gamedigId, '')))
     .orderBy(asc(gamesTable.name))
     .execute()
-  const gamedigIds = games.flatMap((game) =>
+  const allIds = games.flatMap((game) =>
     game.gamedigId ? [game.gamedigId] : [],
   )
+  // The games whose maps the simulation knows come first, the rest follow by name
+  const gamedigIds = [
+    ...PREFERRED_SIM_GAMES.filter((id) => allIds.includes(id)),
+    ...allIds.filter((id) => !PREFERRED_SIM_GAMES.includes(id)),
+  ]
   if (gamedigIds.length === 0) {
     return
   }
