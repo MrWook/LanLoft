@@ -636,6 +636,7 @@
         "adminFeedback": "Feedback",
         "adminGames": "Spiele",
         "adminPermissionGroups": "Berechtigungsgruppen",
+        "adminSeating": "Sitzpläne",
         "adminSettings": "Einstellungen",
         "adminUsers": "Benutzer",
         "files": "Dateien",
@@ -720,7 +721,14 @@
         "markupCreateFile": "Bilder in Texte einfügen",
         "markupDelete": "Texte löschen",
         "seatingCheckIn": "Sich selbst auf einen Platz setzen",
-        "seatingAssign": "Plätze vergeben (Check-in)"
+        "seatingAssign": "Plätze vergeben (Check-in)",
+        "seatingPlansList": "Sitzpläne ansehen",
+        "seatingPlanGet": "Einen Sitzplan mit Belegung ansehen",
+        "seatingPlanCreate": "Sitzpläne hinzufügen",
+        "seatingPlanEdit": "Sitzpläne bearbeiten",
+        "seatingPlanDelete": "Sitzpläne löschen",
+        "seatingPlanActivate": "Einen Sitzplan aktivieren",
+        "seatingClear": "Alle Plätze freigeben"
       }
     },
     "ordersAdmin": {
@@ -894,7 +902,8 @@
       "ordersAdmin": "Bestellungen",
       "games": "Spiele",
       "permissionGroups": "Berechtigungen",
-      "announcementsAdmin": "Ansagen"
+      "announcementsAdmin": "Ansagen",
+      "seatingAdmin": "Sitzpläne"
     },
     "orderSystem": "Wampenpflege",
     "logout": "Abmelden",

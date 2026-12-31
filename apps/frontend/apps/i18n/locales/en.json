@@ -686,6 +686,7 @@
         "adminFeedback": "Feedback",
         "adminGames": "Games",
         "adminPermissionGroups": "Permission groups",
+        "adminSeating": "Seating plans",
         "adminSettings": "Settings",
         "adminUsers": "Users",
         "files": "Files",
@@ -770,7 +771,14 @@
         "markupCreateFile": "Insert images into texts",
         "markupDelete": "Delete texts",
         "seatingCheckIn": "Take a seat yourself",
-        "seatingAssign": "Assign seats (check-in desk)"
+        "seatingAssign": "Assign seats (check-in desk)",
+        "seatingPlansList": "See the seating plans",
+        "seatingPlanGet": "See a seating plan with who sits where",
+        "seatingPlanCreate": "Add seating plans",
+        "seatingPlanEdit": "Edit seating plans",
+        "seatingPlanDelete": "Delete seating plans",
+        "seatingPlanActivate": "Activate a seating plan",
+        "seatingClear": "Clear every seat"
       }
     }
   },
@@ -826,7 +834,8 @@
       "ordersAdmin": "Orders",
       "games": "Games",
       "permissionGroups": "Permission groups",
-      "announcementsAdmin": "Announcements"
+      "announcementsAdmin": "Announcements",
+      "seatingAdmin": "Seating plans"
     },
     "orderSystem": "Order",
     "logout": "Log out",

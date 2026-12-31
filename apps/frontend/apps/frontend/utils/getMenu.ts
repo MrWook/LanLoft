@@ -11,6 +11,7 @@ import {
   mdiCog,
   mdiComment,
   mdiDownload,
+  mdiFloorPlan,
   mdiFood,
   mdiFrequentlyAskedQuestions,
   mdiGamepad,
@@ -186,6 +187,14 @@ export default () => {
           props: { to: '/admin/announcements', prependIcon: mdiBullhorn },
           needPermission: true,
           permissionRouteName: 'announcementsAdminList',
+        },
+        {
+          id: 29,
+          key: 'seatingAdmin',
+          // the seat is the one of the public page
+          props: { to: '/admin/seating', prependIcon: mdiFloorPlan },
+          needPermission: true,
+          permissionRouteName: 'seatingPlansList',
         },
       ],
     },
