@@ -99,7 +99,7 @@ export default function useGameServers() {
   })
 
   const isAllowedToDelete = computed(() => {
-    return $permissions.checkPermissionByRouteName('gameServerRemove')
+    return $permissions.checkPermissionByRouteName('gameServerDelete')
   })
 
   return {
