@@ -448,7 +448,11 @@ describe('wipeParty', () => {
     })
     await db
       .update(usersTable)
-      .set({ paidAt: NOW, checkedInAt: NOW })
+      .set({
+        paidAt: NOW,
+        checkedInAt: NOW,
+        doNotDisturbUntil: new Date('2999-01-01T00:00:00Z'),
+      })
       .where(eq(usersTable.id, userId))
       .execute()
 
@@ -503,12 +507,13 @@ describe('wipeParty', () => {
       .select({
         paidAt: usersTable.paidAt,
         checkedInAt: usersTable.checkedInAt,
+        doNotDisturbUntil: usersTable.doNotDisturbUntil,
       })
       .from(usersTable)
       .execute()
     expect(users).toEqual([
-      { paidAt: null, checkedInAt: null },
-      { paidAt: null, checkedInAt: null },
+      { paidAt: null, checkedInAt: null, doNotDisturbUntil: null },
+      { paidAt: null, checkedInAt: null, doNotDisturbUntil: null },
     ])
   })
 

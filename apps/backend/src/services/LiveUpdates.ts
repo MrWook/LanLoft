@@ -259,6 +259,20 @@ class LiveUpdatesService {
     this.refreshPresence(userId)
   }
 
+  // Ends the do not disturb of everyone, for the party wipe, which cleared the column of every user. The route calls it
+  // once the transaction committed.
+  public clearDoNotDisturb(): void {
+    const userIds = [...this.doNotDisturbUntil.keys()]
+    this.doNotDisturbUntil.clear()
+    this.doNotDisturbTimers.forEach((timer) => {
+      clearTimeout(timer)
+    })
+    this.doNotDisturbTimers.clear()
+    userIds.forEach((userId) => {
+      this.refreshPresence(userId)
+    })
+  }
+
   // Reads the do not disturb that is still on from before the start, once; every change after it comes through
   // setDoNotDisturb. A failed load leaves the users as they were.
   public async loadDoNotDisturb(): Promise<void> {
@@ -321,11 +335,7 @@ class LiveUpdatesService {
       return
     }
     this.playingLoad = this.loadPlaying()
-    try {
-      await this.playingLoad
-    } finally {
-      this.playingLoad = null
-    }
+    await this.playingLoad
   }
 
   public stop() {
@@ -403,28 +413,34 @@ class LiveUpdatesService {
   }
 
   private async loadPlaying() {
-    do {
-      this.isPlayingReloadQueued = false
-      let loaded: readonly number[]
-      try {
-        loaded = await this.loadPlayingUserIds()
-      } catch {
-        // The next change of what is played loads them again
-        continue
-      }
-      const previous = this.playingUserIds
-      const next = new Set(loaded)
-      this.playingUserIds = next
-      const changed = [
-        ...[...previous].filter((userId) => !next.has(userId)),
-        ...[...next].filter((userId) => !previous.has(userId)),
-      ]
-      changed.forEach((userId) => {
-        this.refreshPresence(userId)
-      })
-      // A reload asked for during the await above set the flag again
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    } while (this.isPlayingReloadQueued)
+    try {
+      do {
+        this.isPlayingReloadQueued = false
+        let loaded: readonly number[]
+        try {
+          loaded = await this.loadPlayingUserIds()
+        } catch {
+          // The next change of what is played loads them again
+          continue
+        }
+        const previous = this.playingUserIds
+        const next = new Set(loaded)
+        this.playingUserIds = next
+        const changed = [
+          ...[...previous].filter((userId) => !next.has(userId)),
+          ...[...next].filter((userId) => !previous.has(userId)),
+        ]
+        changed.forEach((userId) => {
+          this.refreshPresence(userId)
+        })
+        // A reload asked for during the await above set the flag again
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      } while (this.isPlayingReloadQueued)
+    } finally {
+      // Cleared in the same synchronous step as the loop's last check, so a later reload starts a load of its own
+      // instead of queueing behind one that no longer looks at the flag
+      this.playingLoad = null
+    }
   }
 
   private userConnected(userId: number) {

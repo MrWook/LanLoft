@@ -81,6 +81,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           : await run()
         // The pictures of the help requests went with the rows, so their files go once the commit holds.
         await removeHelpDeskImages(fastify, imagePaths)
+        // The wipe ended every do not disturb in the column, so the copy for the presence follows.
+        fastify.liveUpdates.clearDoNotDisturb()
         // The wipe changed every conversation, which no topic stands for. The event goes out once the transaction
         // committed, so a client that reloads at once reads the empty chat.
         fastify.liveUpdates.sendToHolders('chatList', {

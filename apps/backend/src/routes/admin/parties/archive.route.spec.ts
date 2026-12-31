@@ -101,6 +101,16 @@ describe('POST /admin/parties/archive', () => {
     )
   })
 
+  it('ends every do not disturb once the archive committed', async () => {
+    vi.mocked(archiveParty).mockResolvedValue({ id: 4, ...NO_CARRY_OVER })
+    const liveUpdates = new LiveUpdatesService()
+    const clear = vi.spyOn(liveUpdates, 'clearDoNotDisturb')
+
+    await archive(NEXT_PARTY, null, undefined, undefined, liveUpdates)
+
+    expect(clear).toHaveBeenCalledTimes(1)
+  })
+
   it('answers what the next party took over and what it left out', async () => {
     vi.mocked(archiveParty).mockResolvedValue({
       id: 4,

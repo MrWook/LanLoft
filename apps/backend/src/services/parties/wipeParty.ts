@@ -152,8 +152,14 @@ const wipeParty = async (tx: Transaction): Promise<string[]> => {
     .execute()
   await tx
     .update(usersTable)
-    .set({ paidAt: null, checkedInAt: null })
-    .where(or(isNotNull(usersTable.paidAt), isNotNull(usersTable.checkedInAt)))
+    .set({ paidAt: null, checkedInAt: null, doNotDisturbUntil: null })
+    .where(
+      or(
+        isNotNull(usersTable.paidAt),
+        isNotNull(usersTable.checkedInAt),
+        isNotNull(usersTable.doNotDisturbUntil),
+      ),
+    )
     .execute()
   return imagePaths
 }

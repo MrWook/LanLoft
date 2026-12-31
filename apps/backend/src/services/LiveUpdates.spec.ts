@@ -368,6 +368,19 @@ describe('LiveUpdatesService', () => {
         expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online')])
       })
 
+      it('should end every do not disturb for the party wipe', async () => {
+        const service = createQuietService()
+        const watcher = await addWatcher(service)
+        await addUserClient(service, attendee)
+        service.setDoNotDisturb(1, new Date(Date.now() + HOUR_MS))
+        watcher.send.mockClear()
+
+        service.clearDoNotDisturb()
+
+        expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online')])
+        expect(service.isDoNotDisturb(1)).toBe(false)
+      })
+
       it('should say nothing when a change leaves the flag as it was', async () => {
         const service = createQuietService()
         const watcher = await addWatcher(service)
@@ -663,6 +676,26 @@ describe('LiveUpdatesService', () => {
 
       expect(service.presenceOf(3)).toBe('playing')
     })
+
+    it.each([0, 1, 2, 3, 4, 5])(
+      'loads again for a reload asked for %i ticks after the load ended',
+      async (ticks) => {
+        const load = vi.fn<() => Promise<readonly number[]>>()
+        load.mockResolvedValue([])
+        const service = createService(holdsChatList, load)
+
+        const first = service.reloadPlaying()
+        for (let tick = 0; tick < ticks; tick += 1) {
+          await Promise.resolve()
+        }
+        const second = service.reloadPlaying()
+        await Promise.all([first, second])
+        await vi.advanceTimersByTimeAsync(0)
+
+        // the second call asked after the first read, so one more read follows it
+        expect(load.mock.calls.length).toBeGreaterThanOrEqual(2)
+      },
+    )
 
     // Blocks hide messages, not the presence, which is public like the seat
     it('sends the presence to a blocked user', async () => {

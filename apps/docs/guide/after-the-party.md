@@ -38,7 +38,7 @@ The recap also carries the averages of the feedback's star ratings. Only those w
 **Deleted:** the tournaments, orders and balances, food runs, polls, announcements, game searches, taken seats, who
 played what, the reminders of the timetable, feedback, the help desk's requests, the notice board, the holders of the duty shifts and the
 availability of the helpers, the chat messages, chat groups and direct messages, and the history of the game servers. Every account's **Checked in** and
-**Paid** is cleared. The attendees and game servers of the [party simulation](./settings#maintenance-and-archive) are
+**Paid** is cleared, and so is every **do not disturb**. The attendees and game servers of the [party simulation](./settings#maintenance-and-archive) are
 deleted too.
 
 **Moved to the next party:** the timetable and the duty rota, see [Timetable](./timetable#next-party) and
