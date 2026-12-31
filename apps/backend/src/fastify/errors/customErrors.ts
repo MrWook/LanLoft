@@ -129,6 +129,7 @@ export enum ErrorCodes {
   timetableEntryChanged = 'timetableEntryChanged',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
   chatReactionLimit = 'chatReactionLimit',
+  chatFeatureGroup = 'chatFeatureGroup',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
   helpDeskNotClaimed = 'helpDeskNotClaimed',
@@ -596,6 +597,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.chatReactionLimit]: {
     message: 'A chat message has too many different reactions already',
     httpCode: 409,
+  },
+  [ErrorCodes.chatFeatureGroup]: {
+    message:
+      'The members of this chat group follow its team or search, so only leaving it is possible',
+    httpCode: 403,
   },
   [ErrorCodes.helpDeskTooManyOpen]: {
     message: 'There are already too many help desk tickets open',

@@ -669,6 +669,42 @@ describe('ChatConversationsRepository', () => {
       })
       expect(await repository.findEntry(group.id)).toBeNull()
     })
+
+    it('should record who left a feature group, keep it with no owner and keep it when it empties', async () => {
+      const [first, second] = [await seedUser(), await seedUser()]
+      const group = await seedConversation({
+        ownerFeature: 'tournament',
+        ownerFeatureId: 1,
+      })
+      await repository.seedMember(group.id, first)
+      await repository.seedMember(group.id, second)
+
+      expect(await repository.leave(group.id, first)).toEqual({
+        outcome: 'left',
+        ownerId: null,
+      })
+      expect(await repository.leave(group.id, second)).toEqual({
+        outcome: 'left',
+        ownerId: null,
+      })
+
+      expect((await repository.findEntry(group.id))?.ownerId).toBeNull()
+      expect(await repository.findMemberIds(group.id)).toEqual([])
+      expect((await repository.findLeaverIds(group.id)).sort()).toEqual(
+        [first, second].sort(),
+      )
+    })
+
+    it('should write no leave record for a group without a feature', async () => {
+      const [owner, member] = [await seedUser(), await seedUser()]
+      const group = await seedConversation({ ownerId: owner })
+      await repository.seedMember(group.id, owner)
+      await repository.seedMember(group.id, member)
+
+      await repository.leave(group.id, member)
+
+      expect(await repository.findLeaverIds(group.id)).toEqual([])
+    })
   })
 
   describe('markRead', () => {

@@ -25,13 +25,14 @@ import isDuplicateEntry from '../../isDuplicateEntry'
 import chatConversationsTable, {
   type ChatConversationsTable,
 } from '../../schema/chat/chatConversations'
+import chatGroupLeavesTable from '../../schema/chat/chatGroupLeaves'
 import chatMembersTable from '../../schema/chat/chatMembers'
 import chatMessagesTable from '../../schema/chat/chatMessages'
 import chatMentionsTable from '../../schema/chat/chatMentions'
 import chatBlocksTable from '../../schema/chat/chatBlocks'
 
 export type ChatLeaveResult =
-  { outcome: 'left'; ownerId: number } | { outcome: 'deleted' }
+  { outcome: 'left'; ownerId: number | null } | { outcome: 'deleted' }
 
 export interface ChatGroupChange {
   name?: string
@@ -512,7 +513,10 @@ class ChatConversationsRepository {
     return await this.db.transaction(async (transaction) => {
       const conversation = (
         await transaction
-          .select({ ownerId: chatConversationsTable.ownerId })
+          .select({
+            ownerId: chatConversationsTable.ownerId,
+            ownerFeature: chatConversationsTable.ownerFeature,
+          })
           .from(chatConversationsTable)
           .where(eq(chatConversationsTable.id, conversationId))
           .for('update')
@@ -530,6 +534,16 @@ class ChatConversationsRepository {
           ),
         )
         .execute()
+      if (conversation.ownerFeature !== null) {
+        // The group of a team or a search has no owner and stays when it empties, and the record keeps the sync from
+        // adding the member again while they stay in the team or the search.
+        await transaction
+          .insert(chatGroupLeavesTable)
+          .values({ conversationId, userId })
+          .onDuplicateKeyUpdate({ set: { userId } })
+          .execute()
+        return { outcome: 'left', ownerId: null }
+      }
       const successor = await this.findLongestMember(
         transaction,
         conversationId,

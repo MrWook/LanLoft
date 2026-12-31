@@ -4,6 +4,7 @@ import ChatConversationsRepository from '../../../src/db/repository/chat/ChatCon
 import chatConversationsTable, {
   ChatConversationsTableNew,
 } from '../../../src/db/schema/chat/chatConversations'
+import chatGroupLeavesTable from '../../../src/db/schema/chat/chatGroupLeaves'
 import chatMembersTable, {
   ChatMembersTableNew,
 } from '../../../src/db/schema/chat/chatMembers'
@@ -71,6 +72,15 @@ class ChatConversationsTestRepository extends ChatConversationsRepository {
       .where(eq(chatMembersTable.conversationId, conversationId))
       .orderBy(asc(chatMembersTable.userId))
       .execute()
+  }
+
+  async findLeaverIds(conversationId: number) {
+    const rows = await this.db
+      .select({ userId: chatGroupLeavesTable.userId })
+      .from(chatGroupLeavesTable)
+      .where(eq(chatGroupLeavesTable.conversationId, conversationId))
+      .execute()
+    return rows.map((row) => row.userId)
   }
 
   async findByDirectKeyForTest(directKey: string) {

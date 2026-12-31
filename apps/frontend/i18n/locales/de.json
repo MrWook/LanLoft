@@ -2893,6 +2893,7 @@
       "timetableEntryInvalid": "Ein Termin muss nach seinem Beginn enden.",
       "timetableEntryChanged": "Der Termin hat sich inzwischen geändert, bitte prüfe ihn erneut.",
       "chatReactionLimit": "Du kannst kein weiteres Emoji hinzufügen: Diese Nachricht hat schon die meisten verschiedenen Reaktionen.",
+      "chatFeatureGroup": "Diese Chatgruppe folgt ihrem Team oder ihrer Suche, du kannst sie nur verlassen.",
       "helpDeskTooManyOpen": "Du hast schon zu viele offene Hilfeanfragen. Warte, bis eine geschlossen wurde.",
       "helpDeskTicketTaken": "Ein anderes Orga-Mitglied kümmert sich schon um diese Anfrage.",
       "helpDeskTicketClosed": "Diese Anfrage ist bereits geschlossen.",

@@ -106,18 +106,18 @@ describe('POST /general/chat/groups/:id/leave', () => {
     }
   })
 
-  it('refuses to leave a group that a feature owns', async () => {
+  it('lets a member leave a feature group and records it', async () => {
     const leaveMock = setup()
     mockReadable({
       ...conversationRow(ChatConversationKind.GROUP, 8),
-      ownerId: 5,
+      ownerId: null,
       ownerFeature: 'tournament',
     })
 
     const response = await leave()
 
-    expect(response.statusCode).toBe(403)
-    expect(leaveMock).not.toHaveBeenCalled()
+    expect(response.statusCode).toBe(200)
+    expect(leaveMock).toHaveBeenCalledWith(8, 5)
   })
 
   it("answers notFound for a user who isn't a member", async () => {

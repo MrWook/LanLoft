@@ -106,7 +106,7 @@ describe('PATCH /general/chat/groups/:id', () => {
     expect(editMock).not.toHaveBeenCalled()
   })
 
-  it('refuses an edit of a group that a feature owns', async () => {
+  it('refuses to edit a feature group with 403 chatFeatureGroup', async () => {
     const { editMock } = setup()
     mockReadable({
       ...conversationRow(ChatConversationKind.GROUP, 8),
@@ -114,9 +114,25 @@ describe('PATCH /general/chat/groups/:id', () => {
       ownerFeature: 'tournament',
     })
 
-    const response = await edit()
+    const response = await edit({ name: 'new' })
 
     expect(response.statusCode).toBe(403)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.chatFeatureGroup)
+    expect(editMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses to add members to a feature group', async () => {
+    const { editMock } = setup()
+    mockReadable({
+      ...conversationRow(ChatConversationKind.GROUP, 8),
+      ownerId: 5,
+      ownerFeature: 'gameSearch',
+    })
+
+    const response = await edit({ memberIds: [6, 7] })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.chatFeatureGroup)
     expect(editMock).not.toHaveBeenCalled()
   })
 

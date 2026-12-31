@@ -2893,6 +2893,7 @@
       "timetableEntryInvalid": "A timetable entry must end after it starts.",
       "timetableEntryChanged": "The entry changed meanwhile, please check it again.",
       "chatReactionLimit": "You can't add another emoji: this message already has the most different reactions.",
+      "chatFeatureGroup": "This chat group follows its team or search, so you can only leave it.",
       "helpDeskTooManyOpen": "You already have too many open help requests. Wait until one is closed.",
       "helpDeskTicketTaken": "Another orga member already takes care of this request.",
       "helpDeskTicketClosed": "This request is already closed.",

@@ -10,7 +10,7 @@ import loadOwnGroup from './helper/loadOwnGroup'
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description:
-      'Leave a chat group. The member who joined first becomes the owner when the owner leaves, and the last member deletes the group',
+      'Leave a chat group. The member who joined first becomes the owner when the owner leaves, and the last member deletes the group. A group of a team or a search keeps its members otherwise and is never deleted this way',
     tags: ['chat'],
     params: chatConversationParamsTypebox,
     response: {
@@ -34,7 +34,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: 'chatWrite' })
       }
 
-      await loadOwnGroup(fastify, id, userId)
+      await loadOwnGroup(fastify, id, userId, { isFeatureGroupAllowed: true })
       const conversations = new ChatConversationsRepository(fastify.db)
       // The leaver is told as well, so the group leaves their sidebar
       const before = await conversations.findMemberIds(id)
