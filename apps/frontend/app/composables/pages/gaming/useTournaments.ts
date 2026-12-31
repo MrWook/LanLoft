@@ -371,6 +371,15 @@ export default function useTournaments() {
     )
   }
 
+  // null takes the mark off, the stream shows the running match then
+  const apiSetStreamMatch = async (id: number, matchId: number | null) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/stream-match`,
+      { method: 'put', body: { matchId } },
+      `${messagePath}.streamMatch`,
+    )
+  }
+
   // Every button follows the permission of its own route
   const $permissions = usePermissions()
   const isAllowedToAdd = computed(() => {
@@ -399,6 +408,9 @@ export default function useTournaments() {
   })
   const isAllowedToSetServer = computed(() => {
     return $permissions.checkPermissionByRouteName('tournamentMatchServer')
+  })
+  const isAllowedToSetStreamMatch = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentStreamMatch')
   })
   const isAllowedToSignUp = computed(() => {
     return $permissions.checkPermissionByRouteName('tournamentJoin')
@@ -486,6 +498,7 @@ export default function useTournaments() {
     apiDispute,
     apiSetResult,
     apiSetServer,
+    apiSetStreamMatch,
     isAllowedToAdd,
     isAllowedToEdit,
     isAllowedToDelete,
@@ -495,6 +508,7 @@ export default function useTournaments() {
     isAllowedToManageTeams,
     isAllowedToSetResult,
     isAllowedToSetServer,
+    isAllowedToSetStreamMatch,
     isAllowedToSignUp,
     isAllowedToJoinTeam,
     isAllowedToLeave,

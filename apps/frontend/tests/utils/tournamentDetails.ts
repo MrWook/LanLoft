@@ -132,6 +132,7 @@ export const createDetails = (
     standings: [],
     groups: [],
     ownTeamId: null,
+    streamMatchId: null,
     ...rest,
   }
 }

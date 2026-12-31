@@ -4,6 +4,7 @@
     :teams="teams"
     :own-team-id="ownTeamId"
     :columns="columns"
+    :compact="compact"
     data-testid="tournament-leaderboard"
   />
 </template>
@@ -21,9 +22,10 @@ interface Props {
   // how many rounds the tournament has, a column each
   rounds: number
   ownTeamId: number | null
+  compact?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { compact: false })
 
 // A column per round with its value, null for a round the team has not played yet, and the total
 const columns = computed<TournamentTableColumn[]>(() => [

@@ -36,7 +36,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
   elimination to free-for-all by score. Players report and confirm their results themselves. Templates keep a
   tournament's settings for the next party.
 - **[Game guides](./games#game-guides):** how to install and set up a game, in Markdown with images.
-- **[Livestream](./livestream):** plays an FLV stream of the LAN in the browser.
+- **[Livestream](./livestream):** plays an FLV stream of the LAN in the browser, and has overlays for OBS: the match on
+  stream, the bracket, the standings, now and next, and a ticker of the announcements.
 
 ## Party
 

@@ -37,6 +37,7 @@ const { tournamentApi, apiListServers } = vi.hoisted(() => ({
     apiConfirm: vi.fn(),
     apiDispute: vi.fn(),
     apiSetServer: vi.fn(),
+    apiSetStreamMatch: vi.fn(),
   },
   apiListServers: vi.fn(),
 }))
@@ -63,6 +64,7 @@ const CONFIRM = 'tournamentConfirmResult'
 const DISPUTE = 'tournamentDisputeResult'
 const SET_RESULT = 'tournamentSetResult'
 const SET_SERVER = 'tournamentMatchServer'
+const STREAM_MATCH = 'tournamentStreamMatch'
 
 const alpha = createTeam(1, { name: 'Alpha' })
 const bravo = createTeam(2, { name: 'Bravo' })
@@ -141,11 +143,19 @@ interface DetailsOptions {
   ownTeamId?: number | null
   matches?: TournamentDetailsMatch[]
   teams?: TournamentDetails['teams']
+  streamMatchId?: number | null
 }
 
 const detailsOf = (
   match: TournamentDetailsMatch,
-  { mode, settings, ownTeamId = null, matches, teams }: DetailsOptions = {},
+  {
+    mode,
+    settings,
+    ownTeamId = null,
+    matches,
+    teams,
+    streamMatchId = null,
+  }: DetailsOptions = {},
 ): TournamentDetails =>
   createDetails({
     tournament: {
@@ -158,6 +168,7 @@ const detailsOf = (
     teams: teams ?? allTeams,
     matches: matches ?? [match],
     ownTeamId,
+    streamMatchId,
   })
 
 const renderDialog = async (
@@ -237,6 +248,7 @@ describe('DialogTournamentMatch', () => {
   beforeEach(() => {
     api.apiReport.mockResolvedValue(true)
     api.apiSetServer.mockResolvedValue(true)
+    api.apiSetStreamMatch.mockResolvedValue(true)
     for (const request of [api.apiSetResult, api.apiConfirm, api.apiDispute]) {
       request.mockResolvedValue('saved')
     }
@@ -1228,6 +1240,39 @@ describe('DialogTournamentMatch', () => {
           { teamId: 3, score: 12, rank: null },
         ])
       })
+    })
+  })
+
+  describe('the stream', () => {
+    it('marks the match on stream and takes it off again', async () => {
+      grantPermissions(STREAM_MATCH)
+      const match = versus(READY)
+      const view = await renderDialog(match)
+
+      await userEvent.click(getButton(`${t}.showOnStream`))
+      await flushPromises()
+
+      expect(api.apiSetStreamMatch).toHaveBeenCalledExactlyOnceWith(7, 5)
+      expect(view.emitted('changed')).toHaveLength(1)
+      expect(view.emitted('update:modelValue')).toBeUndefined()
+
+      await view.rerender({
+        details: detailsOf(match, { streamMatchId: 5 }),
+      })
+      expect(screen.getByTestId('match-dialog-on-stream')).toBeInTheDocument()
+
+      await userEvent.click(getButton(`${t}.takeOffStream`))
+      await flushPromises()
+
+      expect(api.apiSetStreamMatch).toHaveBeenLastCalledWith(7, null)
+    })
+
+    it('should not offer it without the permission', async () => {
+      await renderDialog(versus(READY))
+
+      expect(
+        screen.queryByTestId('match-dialog-stream'),
+      ).not.toBeInTheDocument()
     })
   })
 

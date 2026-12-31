@@ -576,6 +576,10 @@
         "setResult": "Ergebnis eintragen",
         "server": "Server",
         "noServer": "Kein Server",
+        "stream": "Stream",
+        "showOnStream": "Im Stream zeigen",
+        "isOnStream": "Dieses Match ist im Stream.",
+        "takeOffStream": "Aus dem Stream nehmen",
         "score": "Punktzahl",
         "scoreOf": "Punktzahl von {name}",
         "rank": "Rang",
@@ -691,6 +695,9 @@
         },
         "setServer": {
           "success": "Der Server des Matches ist gespeichert."
+        },
+        "streamMatch": {
+          "success": "Das Match im Stream ist gespeichert."
         }
       },
       "home": {
@@ -2006,6 +2013,13 @@
       "pollWinner": "Gewinner",
       "seating": "Sitzplan",
       "sponsors": "Sponsoren"
+    },
+    "overlay": {
+      "waitingForMatch": "Warten auf das erste Match",
+      "onStream": "Im Stream",
+      "now": "Jetzt",
+      "next": "Als Nächstes",
+      "announcements": "Ankündigungen"
     },
     "board": {
       "header": "Schwarzes Brett",

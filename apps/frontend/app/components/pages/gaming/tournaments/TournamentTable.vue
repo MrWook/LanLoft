@@ -1,5 +1,9 @@
 <template>
-  <VTable class="tournament-table">
+  <VTable
+    class="tournament-table"
+    :class="{ 'tournament-table--compact': compact }"
+    :density="compact ? 'compact' : 'default'"
+  >
     <thead>
       <tr>
         <th scope="col" class="tournament-table__place">
@@ -90,9 +94,14 @@ interface Props {
   columns: TournamentTableColumn[]
   // the first rows that go through to the next stage, none by default
   advanceCount?: number
+  // for the stream: smaller text
+  compact?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), { advanceCount: 0 })
+const props = withDefaults(defineProps<Props>(), {
+  advanceCount: 0,
+  compact: false,
+})
 
 const entries = computed(() =>
   props.rows.map((row, index) => ({
@@ -114,6 +123,10 @@ const entries = computed(() =>
   :deep(.v-table__wrapper) {
     position: relative;
   }
+}
+
+.tournament-table--compact {
+  font-size: 0.875rem;
 }
 
 // On a phone the numbers scroll sideways below the place and the team, which stay pinned at the start. A pinned cell

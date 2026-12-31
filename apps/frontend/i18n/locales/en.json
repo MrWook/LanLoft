@@ -576,6 +576,10 @@
         "setResult": "Enter result",
         "server": "Server",
         "noServer": "No server",
+        "stream": "Stream",
+        "showOnStream": "Show on stream",
+        "isOnStream": "This match is on stream.",
+        "takeOffStream": "Take off stream",
         "score": "Score",
         "scoreOf": "Score of {name}",
         "rank": "Rank",
@@ -691,6 +695,9 @@
         },
         "setServer": {
           "success": "The server of the match is saved."
+        },
+        "streamMatch": {
+          "success": "The match on stream is saved."
         }
       },
       "home": {
@@ -2006,6 +2013,13 @@
       "pollWinner": "Winner",
       "seating": "Seating plan",
       "sponsors": "Sponsors"
+    },
+    "overlay": {
+      "waitingForMatch": "Waiting for the first match",
+      "onStream": "On stream",
+      "now": "Now",
+      "next": "Next",
+      "announcements": "Announcements"
     },
     "board": {
       "header": "Notice board",

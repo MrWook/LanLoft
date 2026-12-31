@@ -51,6 +51,32 @@ export default defineNuxtPlugin((nuxtApp) => {
             'border-opacity': 0.14,
           },
         },
+        // Only the overlays of the stream use it (?theme=light), for a scene with a bright background. It has every
+        // color the dark theme defines, so the components of the app render in it as well.
+        light: {
+          colors: {
+            'background': '#F4F6FA',
+            'surface': '#FFFFFF',
+            'surface-bright': '#FFFFFF',
+            'surface-variant': '#4A5368',
+            'on-background': '#151922',
+            'on-surface': '#151922',
+            'primary': '#B36B00',
+            'secondary': '#4A5368',
+            'error': '#C62828',
+            'success': '#1B7F46',
+            'warning': '#8A6A00',
+            'info': '#0B6EA0',
+            'seam': '#D5DAE3',
+            'dim': '#5B6578',
+            'announcement': '#FFB21E',
+            'event-upcoming': '#DDE2EC',
+            'event-running': '#C62828',
+            'event-past': '#E9ECF2',
+            'on-event-running': '#FFFFFF',
+            'on-error': '#FFFFFF',
+          },
+        },
       },
     },
     defaults: {

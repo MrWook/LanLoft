@@ -19,3 +19,41 @@ Without a URL, the page says "There is no livestream yet", and shows whoever may
 there. When the stream stops, it says it's not available and offers **Try again**.
 
 ![The livestream page](../../e2e/visual/__screenshots__/darwin/pages/livestream.png)
+
+## Overlays for OBS
+
+LanLoft has pages made to be laid over the picture of your stream. They have no menu, no header and a transparent
+background, and they need no login. Each one is a **Browser** source in OBS:
+
+1. Add a **Browser** source to the scene.
+2. Enter the address of the overlay, with the LanLoft address in front (see the table).
+3. Set the width to **1920** and the height to **1080**.
+4. Switch on **Refresh browser when scene becomes active**, so the overlay shows the latest state when you switch to
+   the scene.
+
+| Overlay | Address | Shows |
+| --- | --- | --- |
+| Match | `/overlay/tournaments/<id>` | The tournament's match on stream with the teams and the score. |
+| Bracket | `/overlay/tournaments/<id>?view=bracket` | The bracket. A bracket of more than 16 teams shows its last three rounds. |
+| Standings | `/overlay/tournaments/<id>?view=standings` | The table or the places of the tournament. |
+| Now and next | `/overlay/now-next` | What runs on the timetable and what comes next. |
+| Ticker | `/overlay/announcements` | The public announcements of the last 6 hours, newest first, scrolling in a loop. |
+
+The `<id>` is the number at the end of the tournament's address. The overlays follow changes by themselves, so you
+never reload them. A tournament that is not open yet, or that doesn't exist, shows nothing. The ticker shows nothing
+without an announcement, and leaves out those that go to chosen attendees only.
+
+Add these to the address to change the look:
+
+- `scale=1.5` makes everything larger or smaller, from `0.5` to `3`.
+- `theme=light` for dark text on a light background. The default is the dark theme of the app.
+- `accent=ff8800` is the accent colour as six hex digits, without the `#`.
+- `view=match`, `bracket` or `standings` picks the view of a tournament. The match is the default.
+
+For example `/overlay/tournaments/3?view=bracket&scale=0.8&accent=ff8800`.
+
+### The match on stream
+
+The match overlay shows the match you mark: in the dialog of a match, press **Show on stream**. Only one match is on
+stream at a time, and **Take off stream** clears it. Without a mark, the overlay shows the match that is running, else
+the last one that was played. Marking a match is allowed to the `tournaments` group and the `admin`.

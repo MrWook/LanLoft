@@ -1,6 +1,6 @@
 <template>
   <div class="tournament-standings" data-testid="tournament-standings">
-    <h2 class="tournament-standings__title">
+    <h2 v-if="!compact" class="tournament-standings__title">
       {{ $t('pages.tournaments.tabs.standings') }}
     </h2>
     <p
@@ -15,6 +15,7 @@
       :rows="details.standings"
       :teams="details.teams"
       :own-team-id="details.ownTeamId"
+      :compact="compact"
     />
     <TournamentLeaderboard
       v-else-if="isFfa"
@@ -22,6 +23,7 @@
       :teams="details.teams"
       :rounds="details.tournament.settings.rounds"
       :own-team-id="details.ownTeamId"
+      :compact="compact"
     />
     <!-- teams with the same place stay next to each other with that place, e.g. 5, 5, 7 -->
     <TournamentTable
@@ -30,6 +32,7 @@
       :teams="details.teams"
       :own-team-id="details.ownTeamId"
       :columns="[]"
+      :compact="compact"
     />
   </div>
 </template>
@@ -43,9 +46,10 @@ import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tourname
 
 interface Props {
   details: TournamentDetails
+  compact?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { compact: false })
 
 const mode = computed(() => props.details.tournament.mode)
 const isFfa = computed(

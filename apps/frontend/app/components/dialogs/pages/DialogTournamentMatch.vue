@@ -221,6 +221,36 @@
           </div>
         </section>
 
+        <section v-if="canSetStreamMatch" class="match-dialog__section mt-4">
+          <h3 class="text-subtitle-2 mb-2">
+            {{ $t('pages.tournaments.match.stream') }}
+          </h3>
+          <div class="match-dialog__actions">
+            <span
+              v-if="isOnStream"
+              class="text-medium-emphasis align-self-center"
+              data-testid="match-dialog-on-stream"
+            >
+              {{ $t('pages.tournaments.match.isOnStream') }}
+            </span>
+            <VBtn
+              :color="isOnStream ? undefined : 'primary'"
+              :variant="isOnStream ? 'text' : 'tonal'"
+              :disabled="isSaving"
+              data-testid="match-dialog-stream"
+              @click="onStreamMatch"
+            >
+              {{
+                $t(
+                  isOnStream
+                    ? 'pages.tournaments.match.takeOffStream'
+                    : 'pages.tournaments.match.showOnStream',
+                )
+              }}
+            </VBtn>
+          </div>
+        </section>
+
         <!-- asked from this dialog, so it opens on top of it -->
         <DialogConfirm
           v-model="isDisputeDialogOpen"
@@ -392,6 +422,14 @@ const isFormShown = computed(
 // A bye is not played, so it has no server
 const canSetServer = computed(
   () => !props.match?.isBye && $tournaments.isAllowedToSetServer.value,
+)
+
+// A bye is not played, so it is never on stream
+const canSetStreamMatch = computed(
+  () => !props.match?.isBye && $tournaments.isAllowedToSetStreamMatch.value,
+)
+const isOnStream = computed(
+  () => props.match !== null && props.details.streamMatchId === props.match.id,
 )
 
 const submitKey = computed(() => {
@@ -674,6 +712,23 @@ const onSaveServer = async () => {
         $tournaments.apiSetServer(tournamentId.value, match.id, serverId.value),
       () => {
         isServerTouched.value = false
+      },
+    )
+  }
+}
+
+// Like the server it leaves the dialog open and the typed result alone, the live update shows the mark
+const onStreamMatch = async () => {
+  const { match } = props
+  if (match) {
+    await run(
+      () =>
+        $tournaments.apiSetStreamMatch(
+          tournamentId.value,
+          isOnStream.value ? null : match.id,
+        ),
+      () => {
+        // the dialog stays open, the button shows the new state
       },
     )
   }

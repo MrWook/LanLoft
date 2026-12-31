@@ -82,6 +82,8 @@ once it starts.
   own team is marked with a bar.
 - You can give each match a **Server**, so the teams know where to play. Saving it keeps the match dialog open, with a
   result you were typing.
+- **Show on stream** in the dialog of a match marks it for the [stream overlays](./livestream#overlays-for-obs), and
+  **Take off stream** clears it.
 - Attendees see their next match on the home page under "Your next match", and get a notification when it's ready.
 - An announcement to all players of a tournament goes through [Announcements](./announcements-screen).
 

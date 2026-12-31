@@ -1,5 +1,9 @@
 <template>
-  <div class="tournament-bracket" data-testid="tournament-bracket">
+  <div
+    class="tournament-bracket"
+    :class="{ 'tournament-bracket--compact': compact }"
+    data-testid="tournament-bracket"
+  >
     <h3
       v-if="title"
       class="tournament-bracket__title"
@@ -112,6 +116,8 @@ interface Props {
   showRoundLabels?: boolean
   // a grand final follows the bracket, so its last round is the winners final
   hasGrandFinal?: boolean
+  // for the stream: no scrolling and tighter spacing, the bracket is as wide as its rounds
+  compact?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -119,6 +125,7 @@ const props = withDefaults(defineProps<Props>(), {
   matchSize: 2,
   showRoundLabels: true,
   hasGrandFinal: false,
+  compact: false,
 })
 defineEmits<{
   select: [match: TournamentDetailsMatch]
@@ -344,6 +351,23 @@ $line-color: rgba(var(--v-theme-on-surface), 0.38);
   align-items: center;
   justify-content: center;
   padding: 6px $line-gap;
+}
+
+// An overlay has no pointer to scroll with, so the rounds are all in view and the cards sit closer
+.tournament-bracket--compact {
+  .tournament-bracket__scroll {
+    padding-bottom: 0;
+    overflow: visible;
+  }
+
+  .tournament-bracket__slot {
+    padding-block: 3px;
+  }
+
+  .tournament-bracket__round-label {
+    padding-bottom: 4px;
+    font-size: 0.75rem;
+  }
 }
 
 .tournament-bracket__line {

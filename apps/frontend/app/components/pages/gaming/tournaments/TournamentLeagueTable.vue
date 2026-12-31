@@ -5,6 +5,7 @@
     :own-team-id="ownTeamId"
     :columns="columns"
     :advance-count="advanceCount"
+    :compact="compact"
     data-testid="tournament-league-table"
   />
 </template>
@@ -22,9 +23,13 @@ interface Props {
   ownTeamId: number | null
   // the first rows that go through to the next stage, none by default
   advanceCount?: number
+  compact?: boolean
 }
 
-withDefaults(defineProps<Props>(), { advanceCount: 0 })
+withDefaults(defineProps<Props>(), {
+  advanceCount: 0,
+  compact: false,
+})
 
 const tableKey = 'pages.tournaments.table'
 
