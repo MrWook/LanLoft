@@ -5,16 +5,10 @@
 <script lang="ts" setup>
 import useApiCall from '~/composables/utils/useApiCall'
 import type { DataTableHeader } from '~/types'
+import type { ListUsersPayload } from '@repo/db/src/schema/users'
 
-export interface User {
-  id: number
-  username: string
-  status: number
-  isSuper: number
-  permissionGroupId: number
-}
-const { data } = await useAsyncData<User[]>('user-list', async () => {
-  return await useApiCall<User[]>('/admin/users', {
+const { data } = await useAsyncData('user-list', async () => {
+  return await useApiCall<ListUsersPayload>('/admin/users', {
     method: 'get',
   })
 })

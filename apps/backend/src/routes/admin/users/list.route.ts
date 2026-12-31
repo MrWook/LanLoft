@@ -1,5 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { selectUsersSchema } from '@repo/db/src/schema/users'
+import { listUsersPayload } from '@repo/db/src/schema/users'
 import UsersRepository from '../../../db/repository/Users'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -7,7 +7,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     description: 'List users',
     tags: ['Users'],
     response: {
-      200: selectUsersSchema,
+      200: listUsersPayload,
       404: { $ref: 'HttpError' },
     },
   }

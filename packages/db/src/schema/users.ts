@@ -9,7 +9,7 @@ import {
   int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
+import { type Static, Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import permissionGroupsTable from './permissionGroups'
 import gameSearchUsersTable from './gameSearchUsers'
@@ -63,4 +63,5 @@ export type UsersTableNew = typeof usersTable.$inferInsert // insert type
 export const insertUsersSchema = createInsertSchema(usersTable)
 // Schema for selecting a user - can be used to validate API responses
 
-export const selectUsersSchema = Type.Array(createSelectSchema(usersTable))
+export const listUsersPayload = Type.Array(createSelectSchema(usersTable))
+export type ListUsersPayload = Static<typeof listUsersPayload>

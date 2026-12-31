@@ -10,14 +10,6 @@ export interface TimetableEvent {
   class?: string
 }
 
-export interface TimetableResponseEvent {
-  details?: string | null
-  end: Date
-  id: number
-  start: Date
-  title: string
-}
-
 export interface ModelEdit {
   id: number
   title: string
