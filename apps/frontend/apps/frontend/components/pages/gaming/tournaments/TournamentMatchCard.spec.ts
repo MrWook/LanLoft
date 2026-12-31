@@ -228,7 +228,7 @@ describe('TournamentMatchCard', () => {
       ])
     })
 
-    it('should put the winner of a done match of two on top', () => {
+    it('should keep the slots of a done match of two, also when the loser is in the first one', () => {
       renderCard(
         doneMatch({
           teams: [
@@ -239,9 +239,10 @@ describe('TournamentMatchCard', () => {
       )
 
       expect(rows().map((row) => row.textContent)).toEqual([
-        expect.stringContaining('Team 2'),
         expect.stringContaining('Team 1'),
+        expect.stringContaining('Team 2'),
       ])
+      expect(rows()[1]).toHaveClass('match-card__team--winner')
     })
 
     it.each([REPORTED, DISPUTED])(
@@ -294,10 +295,9 @@ describe('TournamentMatchCard', () => {
         }),
       )
 
-      // the loser comes second
-      expect(rows()[1]).toHaveTextContent('Team 1')
+      expect(rows()[0]).toHaveTextContent('Team 1')
       expect(
-        within(rows()[1]).getByTestId('tournament-match-score').textContent,
+        within(rows()[0]).getByTestId('tournament-match-score').textContent,
       ).toBe('0')
     })
 

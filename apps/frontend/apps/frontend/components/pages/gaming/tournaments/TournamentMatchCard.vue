@@ -146,12 +146,14 @@ const slotRows = computed(() =>
   }),
 )
 
-// Once a match is done its teams are listed by their places, the ones sharing a place by slot. Until then the slots
-// show where the matches that feed it put them, and a bye has no result to order by.
+// Once a match of more than two teams is done, such as a heat, its teams are listed by their places, the ones sharing
+// a place by slot. Until then the slots show where the matches that feed it put them, and a bye has no result to order
+// by. A match of two keeps its slots, as a bracket does, and marks its winner.
 const rows = computed(() => {
   const isRanked =
     props.match.status === TournamentMatchStatus.DONE &&
     !props.match.isBye &&
+    props.match.teams.length > 2 &&
     props.match.teams.some(({ rank }) => rank !== null)
   if (!isRanked) {
     return slotRows.value
