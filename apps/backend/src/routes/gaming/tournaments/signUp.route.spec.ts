@@ -1,0 +1,196 @@
+import { describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  TournamentStatus,
+  TournamentTeamStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import TournamentRepository from '../../../db/repository/Tournament'
+import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import TournamentError from '../../../services/tournament/TournamentError'
+import { storedTournament } from '../../../../tests/tournament/stored'
+import {
+  ATTENDEE,
+  injectAs,
+  routeConfigsOf,
+} from '../../../../tests/tournament/teamRoutes'
+import signUpRoute from './signUp.route'
+
+const OPEN = [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN]
+
+const findTournament = (teamSize: number) =>
+  vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+    ...storedTournament({
+      id: 3,
+      status: TournamentStatus.REGISTRATION,
+      teamSize,
+    }),
+    gameEtiId: null,
+  })
+
+const signUp = async (payload: object = {}, url = '/tournaments/3/teams') =>
+  await injectAs(signUpRoute, { method: 'POST', url, payload })
+
+describe('POST /gaming/tournaments/:id/teams', () => {
+  it('should need a permission and publish the tournaments topic', async () => {
+    expect(await routeConfigsOf(signUpRoute)).toEqual([
+      {
+        method: 'POST',
+        config: {
+          name: 'tournamentJoin',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+        },
+      },
+    ])
+  })
+
+  it.each([
+    ['without a name', {}],
+    ['with a name, which is ignored', { name: 'Ignored' }],
+  ])(
+    'should name the team of a single player after their username %s',
+    async (_name, payload) => {
+      findTournament(1)
+      const createTeamMock = vi
+        .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
+        .mockResolvedValue({ id: 11 })
+
+      const response = await signUp(payload)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toEqual({ id: 11 })
+      expect(createTeamMock).toHaveBeenCalledWith(
+        3,
+        {
+          name: 'user1',
+          status: TournamentTeamStatus.REGISTERED,
+          members: [{ userId: 5 }],
+        },
+        OPEN,
+      )
+    },
+  )
+
+  it('should cut a username that does not fit a team name', async () => {
+    findTournament(1)
+    const createTeamMock = vi
+      .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
+      .mockResolvedValue({ id: 11 })
+
+    const response = await injectAs(
+      signUpRoute,
+      { method: 'POST', url: '/tournaments/3/teams', payload: {} },
+      { ...ATTENDEE, username: 'x'.repeat(100) },
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(createTeamMock).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ name: 'x'.repeat(64) }),
+      OPEN,
+    )
+  })
+
+  it('should make the user the captain of a team with the given name', async () => {
+    findTournament(3)
+    const createTeamMock = vi
+      .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
+      .mockResolvedValue({ id: 12 })
+
+    const response = await signUp({ name: ' Team Rocket ' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 12 })
+    expect(createTeamMock).toHaveBeenCalledWith(
+      3,
+      {
+        name: 'Team Rocket',
+        status: TournamentTeamStatus.REGISTERED,
+        members: [{ userId: 5 }],
+      },
+      OPEN,
+    )
+  })
+
+  it('should need a name for a tournament of teams', async () => {
+    findTournament(2)
+    const createTeamMock = vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'createTeam',
+    )
+
+    const response = await signUp({})
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('paramsInvalid')
+    expect(createTeamMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 for an unknown tournament', async () => {
+    vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue(null)
+    const createTeamMock = vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'createTeam',
+    )
+
+    const response = await signUp()
+
+    expect(response.statusCode).toBe(404)
+    expect(createTeamMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ErrorCodes.tournamentNotOpen,
+    ErrorCodes.tournamentFull,
+    ErrorCodes.tournamentAlreadySignedUp,
+    ErrorCodes.tournamentTeamNameTaken,
+  ])(
+    'should answer with the code %s the repository refuses with',
+    async (code) => {
+      findTournament(2)
+      vi.spyOn(
+        TournamentTeamsRepository.prototype,
+        'createTeam',
+      ).mockRejectedValue(new TournamentError(code))
+
+      const response = await signUp({ name: 'Team Rocket' })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe(code)
+    },
+  )
+
+  it('should answer 401 without a user', async () => {
+    const findByIdMock = vi.spyOn(TournamentRepository.prototype, 'findById')
+    const response = await injectAs(
+      signUpRoute,
+      { method: 'POST', url: '/tournaments/3/teams', payload: {} },
+      null,
+    )
+
+    expect(response.statusCode).toBe(401)
+    expect(findByIdMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a blank name', { name: '   ' }],
+    ['a name that is too long', { name: 'x'.repeat(65) }],
+  ])('should reject %s', async (_name, payload) => {
+    const findByIdMock = vi.spyOn(TournamentRepository.prototype, 'findById')
+
+    const response = await signUp(payload)
+
+    expect(response.statusCode).toBe(400)
+    expect(findByIdMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a non-numeric id', async () => {
+    const findByIdMock = vi.spyOn(TournamentRepository.prototype, 'findById')
+
+    const response = await signUp({}, '/tournaments/abc/teams')
+
+    expect(response.statusCode).toBe(400)
+    expect(findByIdMock).not.toHaveBeenCalled()
+  })
+})
