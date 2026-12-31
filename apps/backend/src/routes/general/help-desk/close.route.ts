@@ -1,0 +1,79 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import { helpDeskTicketParamsSchema } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
+import UsersRepository from '../../../db/repository/Users'
+import { NotificationKey } from '../../../services/notifications/messages'
+import canHandleTickets from './helper/canHandleTickets'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description:
+      'Close a help desk ticket. The asker withdraws it, the orga on duty finishes it',
+    tags: ['help-desk'],
+    params: helpDeskTicketParamsSchema,
+    response: {
+      200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
+      403: { $ref: 'HttpError' },
+      404: { $ref: 'HttpError' },
+    },
+  }
+  fastify.post(
+    '/:id/close',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'helpDeskClose',
+        liveUpdateTopics: [LiveUpdateTopic.HELP_DESK],
+      },
+    },
+    async (request) => {
+      const { userId } = request.user!
+      const tickets = new HelpDeskTicketsRepository(fastify.db)
+      const ticket = await tickets.findById(request.params.id)
+      if (!ticket) {
+        throw fastify.customErrors.notFound({ origin: 'helpDeskClose' })
+      }
+
+      const isAsker = ticket.userId === userId
+      if (!isAsker && !(await canHandleTickets(fastify.db, request.user))) {
+        throw fastify.customErrors.accessDenied({ origin: 'helpDeskClose' })
+      }
+
+      // The conditional update settles two closes at once, so only one of them notifies.
+      if (
+        ticket.closedAt !== null ||
+        !(await tickets.close(ticket.id, new Date()))
+      ) {
+        throw fastify.customErrors.helpDeskTicketClosed({
+          origin: 'helpDeskClose',
+        })
+      }
+
+      if (isAsker) {
+        if (ticket.claimedByUserId !== null) {
+          const asker = await new UsersRepository(fastify.db).findById(userId)
+          await fastify.notifier.notify(
+            [ticket.claimedByUserId],
+            NotificationKey.HELP_DESK_WITHDRAWN,
+            { displayName: asker?.nickname ?? asker?.username ?? '' },
+            userId,
+          )
+        }
+        return
+      }
+
+      await fastify.notifier.notify(
+        [ticket.userId],
+        NotificationKey.HELP_DESK_CLOSED,
+        {},
+        userId,
+      )
+    },
+  )
+}
+
+export default routes

@@ -1,0 +1,138 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
+import UsersRepository from '../../../db/repository/Users'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
+import * as canHandleTickets from './helper/canHandleTickets'
+import {
+  ATTENDEE,
+  injectAs,
+  routeConfigsOf,
+  storedUser,
+} from '../../../../tests/tournament/routeHarness'
+import { ticketRow } from '../../../../tests/helpDesk/fixtures'
+import closeRoute from './close.route'
+
+const ORGA = { ...ATTENDEE, userId: 6, username: 'orga' }
+
+const send = (user = ATTENDEE) =>
+  injectAs(
+    closeRoute,
+    { method: 'POST', url: '/help-desk/9/close' },
+    user,
+    '/help-desk',
+  )
+
+describe('POST /general/help-desk/:id/close', () => {
+  let findByIdMock: ReturnType<typeof vi.spyOn>
+  let closeMock: ReturnType<typeof vi.spyOn>
+  let notifyMock: ReturnType<typeof vi.spyOn>
+  let canHandleMock: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    findByIdMock = vi
+      .spyOn(HelpDeskTicketsRepository.prototype, 'findById')
+      .mockResolvedValue(ticketRow({ claimedByUserId: 6 }))
+    closeMock = vi
+      .spyOn(HelpDeskTicketsRepository.prototype, 'close')
+      .mockResolvedValue(true)
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 5, username: 'user1' }),
+    )
+    canHandleMock = vi
+      .spyOn(canHandleTickets, 'default')
+      .mockResolvedValue(false)
+    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+  })
+
+  it('should need helpDeskClose and publish HELP_DESK', async () => {
+    expect(await routeConfigsOf(closeRoute)).toEqual([
+      {
+        method: 'POST',
+        config: {
+          name: 'helpDeskClose',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.HELP_DESK],
+        },
+      },
+    ])
+  })
+
+  it('the asker withdraws and the claimer hears of it', async () => {
+    const response = await send()
+
+    expect(response.statusCode).toBe(200)
+    expect(closeMock).toHaveBeenCalledExactlyOnceWith(9, expect.any(Date))
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [6],
+      NotificationKey.HELP_DESK_WITHDRAWN,
+      { displayName: 'user1' },
+      5,
+    )
+  })
+
+  it('the asker withdraws an unclaimed ticket without a notification', async () => {
+    findByIdMock.mockResolvedValue(ticketRow())
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(200)
+    expect(closeMock).toHaveBeenCalledOnce()
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('a handler closes and the asker hears of it', async () => {
+    canHandleMock.mockResolvedValue(true)
+
+    const response = await send(ORGA)
+
+    expect(response.statusCode).toBe(200)
+    expect(closeMock).toHaveBeenCalledOnce()
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [5],
+      NotificationKey.HELP_DESK_CLOSED,
+      {},
+      6,
+    )
+  })
+
+  it("refuses to close another user's ticket", async () => {
+    const response = await send(ORGA)
+
+    expect(response.statusCode).toBe(403)
+    expect(response.json().code).toBe(ErrorCodes.accessDenied)
+    expect(closeMock).not.toHaveBeenCalled()
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a closed ticket', async () => {
+    findByIdMock.mockResolvedValue(ticketRow({ closedAt: new Date() }))
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.helpDeskTicketClosed)
+    expect(closeMock).not.toHaveBeenCalled()
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a ticket closed in between', async () => {
+    closeMock.mockResolvedValue(false)
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.helpDeskTicketClosed)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('404 for a missing ticket', async () => {
+    findByIdMock.mockResolvedValue(null)
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(404)
+  })
+})

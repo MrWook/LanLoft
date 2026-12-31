@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from 'vitest'
+import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
+import {
+  ATTENDEE,
+  injectAs,
+  routeConfigsOf,
+} from '../../../../tests/tournament/routeHarness'
+import { ticketRow } from '../../../../tests/helpDesk/fixtures'
+import queueRoute from './queue.route'
+
+describe('GET /general/help-desk', () => {
+  it('should need helpDeskQueue', async () => {
+    const routes = await routeConfigsOf(queueRoute)
+
+    expect(routes.map(({ method }) => method)).toContain('GET')
+    for (const { config } of routes) {
+      expect(config).toEqual({
+        name: 'helpDeskQueue',
+        isPermissionNeeded: true,
+      })
+    }
+  })
+
+  it('returns the unclosed tickets as entries', async () => {
+    vi.spyOn(
+      HelpDeskTicketsRepository.prototype,
+      'findUnclosed',
+    ).mockResolvedValue([
+      ticketRow({ id: 1 }),
+      ticketRow({
+        id: 2,
+        claimedByUserId: 6,
+        claimerUsername: 'orga',
+        claimerNickname: 'Orga',
+      }),
+    ])
+
+    const response = await injectAs(
+      queueRoute,
+      {
+        method: 'GET',
+        url: '/help-desk',
+      },
+      ATTENDEE,
+      '/help-desk',
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().tickets).toHaveLength(2)
+    expect(response.json().tickets[0]).toMatchObject({
+      id: 1,
+      status: 'open',
+      seat: 'A3',
+      asker: { id: 5, displayName: 'user1' },
+      claimer: null,
+    })
+    expect(response.json().tickets[1]).toMatchObject({
+      status: 'claimed',
+      claimer: { id: 6, displayName: 'Orga' },
+    })
+  })
+})

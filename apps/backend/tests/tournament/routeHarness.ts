@@ -37,18 +37,19 @@ export const storedUser = (
   ...overrides,
 })
 
-// Registers the route below /tournaments and sends the request. The user stands in for the jwtVerify of the
-// authentication hook, which sets request.user, null for a request without a valid token.
+// Registers the route below the prefix (/tournaments unless given) and sends the request. The user stands in for the
+// jwtVerify of the authentication hook, which sets request.user, null for a request without a valid token.
 export const injectAs = async (
   route: FastifyPluginAsyncTypebox,
   options: InjectOptions,
   user: RequestUser | null = ATTENDEE,
+  prefix = '/tournaments',
 ) => {
   const app = await setupFastify()
   app.addHook('onRequest', async (request) => {
     request.user = user
   })
-  app.register(route, { prefix: '/tournaments' })
+  app.register(route, { prefix })
   return await app.inject(options)
 }
 

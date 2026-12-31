@@ -1,0 +1,65 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import { helpDeskTicketParamsSchema } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
+import UsersRepository from '../../../db/repository/Users'
+import { NotificationKey } from '../../../services/notifications/messages'
+import { HELP_DESK_HANDLE_PERMISSION } from './helper/canHandleTickets'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Take care of a help desk ticket, which tells the asker',
+    tags: ['help-desk'],
+    params: helpDeskTicketParamsSchema,
+    response: {
+      200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
+      404: { $ref: 'HttpError' },
+    },
+  }
+  fastify.post(
+    '/:id/claim',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: HELP_DESK_HANDLE_PERMISSION,
+        liveUpdateTopics: [LiveUpdateTopic.HELP_DESK],
+      },
+    },
+    async (request) => {
+      const { userId } = request.user!
+      const tickets = new HelpDeskTicketsRepository(fastify.db)
+      const ticket = await tickets.findById(request.params.id)
+      if (!ticket) {
+        throw fastify.customErrors.notFound({ origin: 'helpDeskClaim' })
+      }
+      if (ticket.closedAt !== null) {
+        throw fastify.customErrors.helpDeskTicketClosed({
+          origin: 'helpDeskClaim',
+        })
+      }
+
+      // The conditional update decides a race, so the check of the row above only spares the common case.
+      if (
+        ticket.claimedByUserId !== null ||
+        !(await tickets.claim(ticket.id, userId, new Date()))
+      ) {
+        throw fastify.customErrors.helpDeskTicketTaken({
+          origin: 'helpDeskClaim',
+        })
+      }
+
+      const claimer = await new UsersRepository(fastify.db).findById(userId)
+      await fastify.notifier.notify(
+        [ticket.userId],
+        NotificationKey.HELP_DESK_CLAIMED,
+        { displayName: claimer?.nickname ?? claimer?.username ?? '' },
+        userId,
+      )
+    },
+  )
+}
+
+export default routes
