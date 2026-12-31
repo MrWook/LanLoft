@@ -36,6 +36,7 @@
           {{ order.paymentMethodName }}
         </span>
         <VChip
+          v-if="!isFinal"
           :color="order.isPaid ? 'success' : undefined"
           size="small"
           variant="tonal"
@@ -77,6 +78,7 @@ import OrderStatusChip from '~/components/pages/general/orders/OrderStatusChip.v
 import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   isOrderCancelable,
+  isOrderFinal,
   OPEN_ORDER_STATUSES,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 
@@ -94,6 +96,10 @@ defineEmits<{
 const isCancelOffered = computed(
   () => props.canCancel && isOrderCancelable(props.order),
 )
+
+// A canceled or rejected order owes nothing, and one paid from the balance got its money back, so it says nothing about
+// being paid: "unpaid" would read as money still owed
+const isFinal = computed(() => isOrderFinal(props.order.status))
 
 // The counter has started on an open order, so the attendee can't cancel it anymore
 const isBeingPrepared = computed(

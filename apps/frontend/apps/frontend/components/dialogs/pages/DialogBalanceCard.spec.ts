@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/vue'
+import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import { type BalanceAccount } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
@@ -202,6 +202,57 @@ describe('DialogBalanceCard', () => {
     answer(true)
     await flushPromises()
     expect(view.emitted('linked')).toHaveLength(1)
+  })
+
+  // The field takes the focus once the dialog has opened, whose transition Test Utils would stub
+  describe('the focus', () => {
+    const renderOpening = (props: {
+      uid: string | null
+      userId: number | null
+    }) =>
+      renderComponent(DialogBalanceCard, {
+        props: { modelValue: false, accounts, ...props },
+        global: { stubs: { transition: false } },
+      })
+
+    // the reader's next Enter sends what it typed
+    it.each([
+      ['to replace the card of a user', 5],
+      ['to link a card for a user without one', 6],
+    ])('should be in the card field when it opens %s', async (_, userId) => {
+      const view = renderOpening({ uid: null, userId })
+
+      await view.rerender({ modelValue: true })
+
+      await waitFor(() => {
+        expect(getUid()).toHaveFocus()
+      })
+    })
+
+    it('should be in the user field when it opens for a card that was scanned', async () => {
+      const view = renderOpening({ uid: 'A1B2C3D4', userId: null })
+
+      await view.rerender({ modelValue: true })
+
+      await waitFor(() => {
+        expect(getUser()).toHaveFocus()
+      })
+    })
+
+    it('should be in the field of the next opening', async () => {
+      const view = renderOpening({ uid: 'A1B2C3D4', userId: null })
+      await view.rerender({ modelValue: true })
+      await waitFor(() => {
+        expect(getUser()).toHaveFocus()
+      })
+
+      await view.rerender({ modelValue: false })
+      await view.rerender({ modelValue: true, uid: null, userId: 5 })
+
+      await waitFor(() => {
+        expect(getUid()).toHaveFocus()
+      })
+    })
   })
 
   it('should show the scan and the user of the next opening, not what was typed before', async () => {

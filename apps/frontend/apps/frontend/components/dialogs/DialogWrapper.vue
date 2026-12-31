@@ -1,11 +1,13 @@
 <template>
-  <!-- scrollable: a tall form scrolls between the title and the buttons, which stay in view -->
+  <!-- scrollable: a tall form scrolls between the title and the buttons, which stay in view. opened: the dialog has
+       finished opening, and a field focused now keeps the focus, which Vuetify would move to the dialog before. -->
   <VDialog
     v-model="isOpen"
     :persistent="persistent"
     :max-width="maxWidth"
     scrollable
     data-testid="dialog-wrapper"
+    @after-enter="emit('opened')"
   >
     <template #activator="{ props }">
       <slot name="activator" v-bind="props" />
@@ -41,7 +43,7 @@ interface Props extends LayoutWidgetFormProps {
   maxWidth?: number
 }
 
-const emit = defineEmits(['update:modelValue', 'save'])
+const emit = defineEmits(['update:modelValue', 'save', 'opened'])
 const componentProps = withDefaults(defineProps<Props>(), {
   // wide enough for two fields side by side, e.g. ip and port, on large screens
   maxWidth: 640,

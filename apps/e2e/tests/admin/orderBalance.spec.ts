@@ -259,7 +259,8 @@ test('an order paid from the balance takes the money, and the rejection gives it
   await expect(ownOrder.getByTestId('order-status')).toHaveText(
     labels.status.rejected,
   )
-  await expect(ownOrder.getByTestId('order-paid')).toHaveText(labels.own.unpaid)
+  // a rejected order owes nothing, and its money is back on the balance
+  await expect(ownOrder.getByTestId('order-paid')).toHaveCount(0)
   // the newest first: the refund and the payment name the order
   await expect(
     attendee.getByTestId('order-balance').getByTestId('order-balance-kind'),

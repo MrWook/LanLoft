@@ -77,6 +77,15 @@ describe('OrderBalance', () => {
     )
   })
 
+  // Vuetify 4 has no text-h* classes any more, which left the amount at body size
+  it('should show the amount large', () => {
+    renderBalance()
+
+    expect(screen.getByTestId('order-balance-amount')).toHaveClass(
+      'text-headline-small',
+    )
+  })
+
   it.each([
     [true, 'pages.orders.balance.card'],
     [false, 'pages.orders.balance.noCard'],

@@ -41,7 +41,12 @@ const menu: OfferBundle = {
 
 const renderCard = (
   entry: OfferItem | OfferBundle = cola,
-  props: { kind?: OrderLineKind; canOrder?: boolean; disabled?: boolean } = {},
+  props: {
+    kind?: OrderLineKind
+    canOrder?: boolean
+    disabled?: boolean
+    showImagePlaceholder?: boolean
+  } = {},
 ) => {
   return renderComponent(OrderOfferCard, {
     props: { entry, kind: OrderLineKind.ITEM, canOrder: true, ...props },
@@ -88,12 +93,31 @@ describe('OrderOfferCard', () => {
       )
     })
 
-    it('should keep no room for the image of an entry without one', () => {
+    it('should show the placeholder for an entry without an image', () => {
       renderCard({ ...cola, imagePath: null })
+
+      expect(screen.getByTestId('order-offer-image')).toHaveAttribute(
+        'src',
+        '/image-not-found.png',
+      )
+    })
+
+    // e.g. the counter, whose cards stay compact
+    it('should keep no room for the image of an entry without one when told so', () => {
+      renderCard({ ...cola, imagePath: null }, { showImagePlaceholder: false })
 
       expect(screen.queryByTestId('order-offer-image')).not.toBeInTheDocument()
       // the rest of the card is there
       expect(screen.getByTestId('order-offer-price')).toBeInTheDocument()
+    })
+
+    it('should still show the image of an entry that has one when told so', () => {
+      renderCard(cola, { showImagePlaceholder: false })
+
+      expect(screen.getByTestId('order-offer-image')).toHaveAttribute(
+        'src',
+        'http://localhost:3000/public/files/cola.png',
+      )
     })
   })
 

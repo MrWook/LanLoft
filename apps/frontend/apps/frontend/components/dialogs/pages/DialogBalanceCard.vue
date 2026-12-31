@@ -12,23 +12,25 @@
     :is-loading="isLinking"
     :max-width="480"
     @save="onSave"
+    @opened="focusField"
   >
     <template #default>
       <VRow>
         <VCol cols="12">
           <!-- the reader types the uid and Enter, which sends the form -->
           <VTextField
+            ref="uidField"
             v-model="model.uid"
             name="uid"
             :label="$t('pages.ordersAdmin.counter.card')"
             :prepend-inner-icon="mdiNfcVariant"
             :rules="[ruleRequired]"
             autocomplete="off"
-            :autofocus="!model.uid"
           />
         </VCol>
         <VCol cols="12">
           <VAutocomplete
+            ref="userField"
             v-model="model.userId"
             name="userId"
             :items="userOptions"
@@ -85,6 +87,15 @@ watch(isDialogOpen, (isOpen) => {
     model.value = createForm()
   }
 })
+
+// The reader's scan goes into the card field, unless the card was scanned already: then the attendee is picked. The
+// field takes the focus once the dialog has opened: before, the dialog would take it for itself.
+const uidField = ref<{ focus: () => void } | null>(null)
+const userField = ref<{ focus: () => void } | null>(null)
+const focusField = () => {
+  const field = props.uid === null ? uidField.value : userField.value
+  field?.focus()
+}
 
 // the accounts come sorted by username
 const userOptions = computed(() =>

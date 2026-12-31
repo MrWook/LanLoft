@@ -432,17 +432,17 @@ const dialogs: Dialog[] = [
     },
   },
   {
-    // a card nobody holds, which the counter links to an attendee picked in the dialog
+    // a card nobody holds, which the counter links to an attendee picked in the dialog, whose field has the focus
     name: 'order-link-card',
     path: '/admin/orders?tab=counter',
     open: async (page) => {
       await scanCard(page, unknownCardUid)
       const dialog = await openDialog(page, page.getByTestId('counter-link'))
-      // whether the field has the focus once the dialog is open depends on the load, so it gets the focus here, as
-      // for the reader's next scan
-      await dialog
-        .getByLabel(de.pages.ordersAdmin.counter.card, { exact: true })
-        .focus()
+      await expect(
+        dialog.getByRole('combobox', {
+          name: de.pages.ordersAdmin.counter.user,
+        }),
+      ).toBeFocused()
       return dialog
     },
   },

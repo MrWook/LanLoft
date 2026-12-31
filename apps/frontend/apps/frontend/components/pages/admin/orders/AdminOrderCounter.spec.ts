@@ -257,6 +257,69 @@ describe('AdminOrderCounter', () => {
       expect(screen.queryByTestId('counter-account')).not.toBeInTheDocument()
     })
 
+    // e.g. a reader that typed something else, or a uid that is too short: nobody can hold it, so there is nothing to
+    // look up or link
+    it.each(['G1G2G3G4', 'A1B', 'A1B2 C3D4!'])(
+      'should say the card id %s is invalid without looking it up or offering a link',
+      async (uid) => {
+        grantPermissions(...canEdit)
+        await renderCounter()
+
+        await scan(uid)
+
+        expect(screen.getByTestId('counter-invalid-card')).toHaveTextContent(
+          'fetch.errors.orderCardInvalid',
+        )
+        expect(apiCardOwner).not.toHaveBeenCalled()
+        expect(
+          screen.queryByTestId('counter-unknown-card'),
+        ).not.toBeInTheDocument()
+        expect(screen.queryByTestId('counter-link')).not.toBeInTheDocument()
+        expect(getCardInput()).toHaveValue('')
+        expect(getCardInput()).toHaveFocus()
+      },
+    )
+
+    it('should look up a card id in another notation', async () => {
+      await renderCounter()
+
+      await scan('a1:b2:c3:d4')
+
+      expect(apiCardOwner).toHaveBeenCalledExactlyOnceWith('a1:b2:c3:d4')
+      expect(
+        screen.queryByTestId('counter-invalid-card'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should drop the account of the last card when the next one is invalid', async () => {
+      grantPermissions(...canSell)
+      await renderCounter()
+      await scan('A1B2C3D4')
+      await addToSale('Cola')
+      expect(sellButton(3)).toBeEnabled()
+
+      await scan('NOT-A-CARD')
+
+      expect(screen.queryByTestId('counter-account')).not.toBeInTheDocument()
+      expect(screen.getByTestId('counter-invalid-card')).toBeInTheDocument()
+      // the balance of the last card doesn't pay for whoever comes next
+      expect(sellButton(3)).toBeDisabled()
+    })
+
+    it('should drop the warning once a valid card is scanned', async () => {
+      await renderCounter()
+      await scan('NOT-A-CARD')
+
+      await scan('A1B2C3D4')
+
+      expect(
+        screen.queryByTestId('counter-invalid-card'),
+      ).not.toBeInTheDocument()
+      expect(account().getByTestId('widget-header-text')).toHaveTextContent(
+        'anna',
+      )
+    })
+
     it('should drop the account of the last card when the next one is unknown', async () => {
       await renderCounter()
       await scan('A1B2C3D4')
@@ -562,6 +625,16 @@ describe('AdminOrderCounter', () => {
           `${counter}.sale`,
         )
         expect(screen.getAllByTestId('order-offer-card')).toHaveLength(2)
+      })
+
+      // the shop shows a placeholder, the counter's cards stay compact
+      it('should keep no room for the image of an offer without one', async () => {
+        await renderCounter()
+
+        expect(screen.getAllByTestId('order-offer-card')).toHaveLength(2)
+        expect(
+          screen.queryByTestId('order-offer-image'),
+        ).not.toBeInTheDocument()
       })
 
       it('should put what was added into a cart of its own without a checkout', async () => {

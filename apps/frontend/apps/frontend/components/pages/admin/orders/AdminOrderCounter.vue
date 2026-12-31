@@ -34,8 +34,18 @@
         />
       </div>
 
+      <!-- an id nobody can hold: there is nothing to look up or link -->
       <VAlert
-        v-if="isUnknownCard"
+        v-if="isInvalidCard"
+        type="warning"
+        variant="tonal"
+        data-testid="counter-invalid-card"
+      >
+        {{ $t('fetch.errors.orderCardInvalid') }}
+      </VAlert>
+
+      <VAlert
+        v-else-if="isUnknownCard"
         type="warning"
         variant="tonal"
         data-testid="counter-unknown-card"
@@ -216,9 +226,10 @@ const focusCard = () => {
 onMounted(focusCard)
 
 const cardInput = ref('')
-// The card scanned for this sale, as the reader typed it, and whether nobody holds it
+// The card scanned for this sale, as the reader typed it, and whether nobody holds it or nobody can
 const scannedUid = ref<string | null>(null)
 const isUnknownCard = ref(false)
+const isInvalidCard = ref(false)
 const account = ref<BalanceAccountDetails | null>(null)
 
 // The balance pays only while the account shown is the one of the card scanned for this sale: not for an account
@@ -238,6 +249,7 @@ const startLookup = () => {
   lookup++
   scannedUid.value = null
   isUnknownCard.value = false
+  isInvalidCard.value = false
   account.value = null
   return lookup
 }
@@ -257,6 +269,11 @@ const reloadAccount = async () => {
 
 const lookUpCard = async (uid: string) => {
   const current = startLookup()
+  // The route would answer that nobody holds it, and only the link would then fail
+  if (normalizeCardUid(uid) === null) {
+    isInvalidCard.value = true
+    return
+  }
   const owner = await $counter.apiCardOwner(uid)
   // the toast of the request says why it failed
   if (!owner || current !== lookup) {

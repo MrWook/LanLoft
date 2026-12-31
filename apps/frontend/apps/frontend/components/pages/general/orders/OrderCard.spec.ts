@@ -103,6 +103,36 @@ describe('OrderCard', () => {
     )
   })
 
+  // A canceled or rejected order owes nothing, and one paid from the balance got its money back: "unpaid" would read as
+  // money still owed
+  it.each([
+    [OrderStatus.CANCELED, false],
+    [OrderStatus.CANCELED, true],
+    [OrderStatus.REJECTED, false],
+    [OrderStatus.REJECTED, true],
+  ])(
+    'should not say whether a %s order (paid: %s) is paid',
+    (status, isPaid) => {
+      renderCard({ status, isPaid })
+
+      expect(screen.queryByTestId('order-paid')).not.toBeInTheDocument()
+      expect(screen.getByTestId('order-payment-method')).toHaveTextContent(
+        'Bar',
+      )
+      expect(screen.getByTestId('order-total')).toHaveTextContent(
+        'currency 7.5',
+      )
+    },
+  )
+
+  it('should still say whether a done order is paid', () => {
+    renderCard({ status: OrderStatus.DONE })
+
+    expect(screen.getByTestId('order-paid')).toHaveTextContent(
+      'pages.orders.own.unpaid',
+    )
+  })
+
   it('should show the note', () => {
     renderCard()
 

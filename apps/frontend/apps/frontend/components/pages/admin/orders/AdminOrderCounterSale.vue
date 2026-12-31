@@ -38,6 +38,7 @@
         :kind="OrderLineKind.BUNDLE"
         :can-order="true"
         :disabled="isSelling"
+        :show-image-placeholder="false"
         @add="onAdd(OrderLineKind.BUNDLE, bundle)"
       />
       <OrderOfferCard
@@ -47,6 +48,7 @@
         :kind="OrderLineKind.ITEM"
         :can-order="true"
         :disabled="isSelling"
+        :show-image-placeholder="false"
         @add="onAdd(OrderLineKind.ITEM, item)"
       />
     </LayoutWidgetGrid>

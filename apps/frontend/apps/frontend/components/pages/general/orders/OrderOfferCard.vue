@@ -7,7 +7,7 @@
     data-testid="order-offer-card"
   >
     <template #widget-content>
-      <!-- the name in the header describes the image; an entry without one keeps no room for it -->
+      <!-- the name in the header describes the image; without the placeholder, an entry without one keeps no room for it -->
       <ImageWithFallback
         v-if="imageSrc"
         :src="imageSrc"
@@ -84,10 +84,13 @@ interface Props {
   canOrder: boolean
   // it can't be added for now, e.g. while the counter sells its cart
   disabled?: boolean
+  // An entry without an image shows the placeholder. The counter turns it off, so its cards stay compact.
+  showImagePlaceholder?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
+  showImagePlaceholder: true,
 })
 defineEmits<{
   add: []
@@ -95,12 +98,14 @@ defineEmits<{
 
 const $config = useRuntimeConfig()
 
-// null without an image; one that fails to load shows the placeholder of ImageWithFallback
-const imageSrc = computed(() =>
-  props.entry.imagePath
-    ? $config.public.publicUrl + props.entry.imagePath
-    : null,
-)
+// The placeholder without an image, or null without the placeholder. One that fails to load shows the placeholder of
+// ImageWithFallback.
+const imageSrc = computed(() => {
+  if (props.entry.imagePath) {
+    return $config.public.publicUrl + props.entry.imagePath
+  }
+  return props.showImagePlaceholder ? $config.public.imageNotFound : null
+})
 
 // An item has a stock, a bundle has as many as the stock of its items allows, null: unlimited
 const available = computed(() =>

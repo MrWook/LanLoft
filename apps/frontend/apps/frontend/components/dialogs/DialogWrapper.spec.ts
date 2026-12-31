@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
-import { screen } from '@testing-library/vue'
+import { screen, waitFor } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
 import userEvent from '@testing-library/user-event'
 import { VBtn, VTextField } from 'vuetify/components'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -29,6 +30,30 @@ describe('DialogWrapper', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open' }))
 
     expect(view.emitted('update:modelValue')).toEqual([[true]])
+  })
+
+  // Vuetify focuses the dialog once it has opened, so a field takes the focus after that. Test Utils stubs the
+  // transition, whose end the dialog waits for, so the spec runs it.
+  it('should tell once it has opened', async () => {
+    const view = renderComponent(DialogWrapper, {
+      props: { modelValue: true, title: 'Dialog title' },
+      global: { stubs: { transition: false } },
+    })
+
+    await screen.findByText('Dialog title')
+    await waitFor(() => {
+      expect(view.emitted('opened')).toHaveLength(1)
+    })
+  })
+
+  it('should not tell while it is closed', async () => {
+    const view = renderComponent(DialogWrapper, {
+      props: { modelValue: false, title: 'Dialog title' },
+      global: { stubs: { transition: false } },
+    })
+    await flushPromises()
+
+    expect(view.emitted('opened')).toBeUndefined()
   })
 
   it('should be narrower than a large window', async () => {

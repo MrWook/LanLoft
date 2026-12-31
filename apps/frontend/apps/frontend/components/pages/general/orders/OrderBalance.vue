@@ -24,7 +24,7 @@
       </VChip>
     </template>
     <template #widget-content>
-      <strong class="text-h4" data-testid="order-balance-amount">
+      <strong class="text-headline-small" data-testid="order-balance-amount">
         {{ $n(balance.balance / 100, 'currency') }}
       </strong>
       <!-- the newest first, as the route sends them -->
