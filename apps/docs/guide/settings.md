@@ -111,7 +111,9 @@ Discord channel, so whoever is not at the party learns about them too. The tab *
   when you save; a name that can't be looked up is refused too.
 - **Format:** **Discord** for a Discord webhook, **JSON** for any other service (see below).
 - **Events:** **Announcements** and **Tournament results**, both ticked for a new webhook.
-- **Active:** an inactive webhook keeps its settings and gets nothing until it is switched on again.
+- **Active:** an inactive webhook keeps its settings and gets no new events until it is switched on again. Events
+  queued for it before it was switched off wait, and go out once it is active again, to its URL and in its format as
+  they are then.
 
 The URL of a webhook works like a password, as whoever knows it can post in the channel. The list therefore shows
 only a hint of it (the scheme, the host and its last four characters), and editing a webhook keeps the stored URL
@@ -124,10 +126,13 @@ while the field is left empty.
 - **Tournament results:** the podium once a tournament is finished. A correction of a result that keeps the tournament
   finished sends nothing; one that reopens it sends the new podium when it is finished again.
 
+What the [party simulation](#maintenance-and-archive)'s fake attendees announce or finish is never sent.
+
 LanLoft sends each event in the background. When the service doesn't answer or answers with an error, it tries again
 after 1, 5 and 15 minutes, four tries in all. When the service asks to wait (status 429 with a `retry_after` in the
 body, as Discord sends it, or a `Retry-After` header), LanLoft waits as long as it says without counting a try, up to
-three times per event; a 429 beyond that, or one that doesn't say how long, counts as a failed try.
+three times per event; a 429 beyond that, one that doesn't say how long or one that asks for more than 15 minutes counts
+as a failed try.
 An event that failed four times stays, and the webhook shows **n failed**: the button lists them with their last error,
 and **Clear** deletes them. Archiving the party deletes the events still waiting or failed, the webhooks stay.
 
@@ -206,7 +211,8 @@ The **Simulation** tab only shows while the simulation is switched on, or while 
 it stays until you leave the page. On it, a super user can start a simulation that checks in fake attendees who take
 seats, play, chat, order and so on, after confirming the start. It also adds up to four fake game servers (at the
 addresses `192.0.2.10` and up) that go up and down and fill with players. It is meant for trying LanLoft out. Every
-visitor sees what it creates, so never run it during a real party. Archiving the party stops it and removes the
+visitor sees what it creates, so never run it during a real party. Its announcements and tournament results never go
+to the [webhooks](#webhooks). Archiving the party stops it and removes the
 simulated attendees and game servers with the rest of the party's data.
 
 A chip shows whether it runs, and a line below says when the status was last updated, or that it couldn't be updated.

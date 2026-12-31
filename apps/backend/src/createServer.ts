@@ -215,14 +215,15 @@ const createServer = async ({
   })
   fastify.decorate('webhook', webhookSender)
 
+  // The dots are escaped, as an unescaped one let the hook pattern take helper/finishedWebhook.ts for a hook
   await fastify.register(pluginAutoload, {
     dir: path.join(__dirname, 'routes'),
-    matchFilter: /.*.route.ts/,
+    matchFilter: /\.route\.ts$/,
     options: {
       prefix: 'api',
     },
     autoHooks: true,
-    autoHooksPattern: /.*.hook.ts/,
+    autoHooksPattern: /\.hook\.ts$/,
     cascadeHooks: true,
   })
 

@@ -321,11 +321,14 @@ describe('sendAnnouncement', () => {
         vi.useRealTimers()
       }
 
-      expect(enqueueWebhooks).toHaveBeenCalledExactlyOnceWith({
-        kind: WebhookEventKind.ANNOUNCEMENT,
-        text: 'Pizza is here',
-        sentAt: new Date('2026-12-27T20:00:00.000Z'),
-      })
+      expect(enqueueWebhooks).toHaveBeenCalledExactlyOnceWith(
+        {
+          kind: WebhookEventKind.ANNOUNCEMENT,
+          text: 'Pizza is here',
+          sentAt: new Date('2026-12-27T20:00:00.000Z'),
+        },
+        5,
+      )
       expect(wakeWebhooks).toHaveBeenCalledOnce()
       expect(enqueueWebhooks.mock.invocationCallOrder[0]).toBeLessThan(
         wakeWebhooks.mock.invocationCallOrder[0],
@@ -390,6 +393,7 @@ describe('sendAnnouncement', () => {
           kind: WebhookEventKind.ANNOUNCEMENT,
           text: 'Doors close',
         }) as unknown,
+        5,
       )
       expect(wakeWebhooks).toHaveBeenCalledOnce()
     })
@@ -425,8 +429,8 @@ describe('sendAnnouncement', () => {
         await sendAnnouncement(
           {
             ...deps(),
-            enqueueWebhooks: async (event) =>
-              await deliveries.enqueue(drizzleSetup.db, event),
+            enqueueWebhooks: async (event, authorId) =>
+              await deliveries.enqueue(drizzleSetup.db, event, authorId),
           },
           { message: 'Pizza is here', targets: [], authorId: 5 },
         )

@@ -80,7 +80,7 @@ declare module 'fastify' {
     audit?: boolean
     // the keys of the body the audit log redacts besides the ones that look secret by name, such as the URL of a
     // webhook, see services/auditLog/summarizeChange.ts
-    auditSecretKeys?: string[]
+    auditSecretKeys?: readonly string[]
   }
 }
 declare global {

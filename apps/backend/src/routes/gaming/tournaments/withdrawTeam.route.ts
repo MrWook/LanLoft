@@ -34,7 +34,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const matchesRepository = new TournamentMatchesRepository(fastify.db)
-      const webhook = finishedWebhook(fastify, request.log)
+      const webhook = finishedWebhook(
+        fastify,
+        request.log,
+        request.user?.userId ?? null,
+      )
 
       try {
         const readyIds = await matchesRepository.applyChange(

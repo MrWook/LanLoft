@@ -197,6 +197,56 @@ describe('WebhookSender', () => {
     })
   })
 
+  it('waits up to 15 minutes for a 429', async () => {
+    const rows = [delivery()]
+    const fetchMock = answering(429, '{"retry_after":900}')
+    const { sender } = setup(rows, fetchMock)
+
+    await sender.runNow()
+
+    expect(rows[0]).toMatchObject({
+      attempts: 0,
+      rateLimits: 1,
+      nextAttemptAt: new Date(START.getTime() + 15 * MINUTE),
+    })
+  })
+
+  it('counts a retry_after that is not finite as an attempt', async () => {
+    const rows = [delivery()]
+    const fetchMock = answering(429, '{"retry_after":1e308}')
+    const { sender } = setup(rows, fetchMock)
+
+    await sender.runNow()
+
+    expect(rows[0]).toMatchObject({
+      attempts: 1,
+      rateLimits: 0,
+      lastError: 'HTTP 429',
+      nextAttemptAt: new Date(START.getTime() + MINUTE),
+    })
+  })
+
+  it('counts a Retry-After longer than 15 minutes as an attempt', async () => {
+    const rows = [delivery()]
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(null, {
+          status: 429,
+          headers: { 'retry-after': '901' },
+        }),
+    )
+    const { sender } = setup(rows, fetchMock)
+
+    await sender.runNow()
+
+    expect(rows[0]).toMatchObject({
+      attempts: 1,
+      rateLimits: 0,
+      lastError: 'HTTP 429',
+      nextAttemptAt: new Date(START.getTime() + MINUTE),
+    })
+  })
+
   it('times out after 10 seconds', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const fetchMock = vi.fn<typeof fetch>(

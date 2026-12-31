@@ -467,25 +467,29 @@ describe('TournamentMatchesRepository', () => {
   })
 
   describe('applyChange sending a finished tournament to the webhooks', () => {
-    // A webhook whose deliveries land in a list, and the events the hook enqueued
+    // A webhook of a change by user 7 whose deliveries land in a list, the events the hook enqueued and the users it
+    // named as their cause
     const webhookOf = (
       enqueue: (event: WebhookEvent) => Promise<number> = () =>
         Promise.resolve(1),
     ) => {
       const events: WebhookEvent[] = []
+      const causes: (number | null)[] = []
       const wake = vi.fn()
       const log = { warn: vi.fn() }
       const webhook = new TournamentFinishedWebhook({
         deliveries: {
-          enqueue: async (_transaction, event) => {
+          enqueue: async (_transaction, event, causedBy) => {
             events.push(event)
+            causes.push(causedBy)
             return await enqueue(event)
           },
         },
+        actorId: 7,
         wake,
         log,
       })
-      return { webhook, events, wake, log }
+      return { webhook, events, causes, wake, log }
     }
 
     // The admin sets the result of the match, the first team of it wins
@@ -536,7 +540,7 @@ describe('TournamentMatchesRepository', () => {
 
     it('enqueues the top 3 when the tournament is done', async () => {
       const { tournament, teams } = await seedRunning(4)
-      const { webhook, events, wake } = webhookOf()
+      const { webhook, events, causes, wake } = webhookOf()
       const semis = await roundOf(tournament.id, 1)
       const losers = semis.map((semi) => bySlot(semi)[1].teamId)
 
@@ -546,6 +550,8 @@ describe('TournamentMatchesRepository', () => {
       )
 
       expect(events).toHaveLength(1)
+      // the user who finished it, so a simulated one enqueues nothing
+      expect(causes).toEqual([7])
       const [event] = events
       expect(event).toMatchObject({
         kind: WebhookEventKind.TOURNAMENT_FINISHED,
@@ -577,6 +583,44 @@ describe('TournamentMatchesRepository', () => {
       webhook.wakeIfEnqueued()
 
       expect(wake).toHaveBeenCalledOnce()
+    })
+
+    it('enqueues the top 3 of a round robin by its league table', async () => {
+      const { tournament, teams } = await seedRunning(4, 1, {
+        mode: TournamentMode.ROUND_ROBIN,
+      })
+      const { webhook, events } = webhookOf()
+      const seedOf = (teamId: number) =>
+        teams.find((team) => team.id === teamId)!.seed
+
+      // Every match is won by the team with the better seed, so the seeds are the places
+      for (;;) {
+        const ready = (await repository.findByTournament(tournament.id)).find(
+          (match) => match.status === READY,
+        )
+        if (!ready) {
+          break
+        }
+        const sorted = bySlot(ready)
+        const winner =
+          seedOf(sorted[0].teamId) < seedOf(sorted[1].teamId) ? 0 : 1
+        await firstWins(tournament.id, ready, webhook, winner)
+      }
+
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.DONE,
+      })
+      expect(events).toEqual([
+        expect.objectContaining({
+          kind: WebhookEventKind.TOURNAMENT_FINISHED,
+          mode: TournamentMode.ROUND_ROBIN,
+          top: [
+            { place: 1, teamName: 'team 1' },
+            { place: 2, teamName: 'team 2' },
+            { place: 3, teamName: 'team 3' },
+          ],
+        }) as unknown,
+      ])
     })
 
     it('enqueues once per finish', async () => {

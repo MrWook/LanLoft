@@ -27,8 +27,11 @@ interface SendAnnouncementDependencies {
     authorId: number | null
     message: string
   }) => Promise<void>
-  // stores one delivery per webhook that receives the event, resolves how many
-  enqueueWebhooks: (event: WebhookEvent) => Promise<number>
+  // stores one delivery per webhook that receives the event, resolves how many; none for an author who is simulated
+  enqueueWebhooks: (
+    event: WebhookEvent,
+    authorId: number | null,
+  ) => Promise<number>
   // lets the sender take the deliveries just stored
   wakeWebhooks: () => void
 }
@@ -45,13 +48,17 @@ const enqueueToWebhooks = async (
     'enqueueWebhooks' | 'wakeWebhooks' | 'log'
   >,
   message: string,
+  authorId: number | null,
 ): Promise<void> => {
   try {
-    const count = await enqueueWebhooks({
-      kind: WebhookEventKind.ANNOUNCEMENT,
-      text: message,
-      sentAt: new Date(),
-    })
+    const count = await enqueueWebhooks(
+      {
+        kind: WebhookEventKind.ANNOUNCEMENT,
+        text: message,
+        sentAt: new Date(),
+      },
+      authorId,
+    )
     if (count > 0) {
       wakeWebhooks()
     }
@@ -135,7 +142,11 @@ export default async function sendAnnouncement(
       takeoverSeconds,
     )
     if (result.outcome === 'sent' && result.id !== null) {
-      await enqueueToWebhooks({ enqueueWebhooks, wakeWebhooks, log }, message)
+      await enqueueToWebhooks(
+        { enqueueWebhooks, wakeWebhooks, log },
+        message,
+        authorId,
+      )
       await postToChat({ authorId, message })
     }
     return result

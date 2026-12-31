@@ -38,11 +38,15 @@ const IPV4_RANGES: readonly [string, number][] = [
 const IPV6_RANGES: readonly [string, number][] = [
   ['::', 128], // unspecified
   ['::1', 128], // loopback
+  ['::', 96], // IPv4-compatible (::127.0.0.1), deprecated, which carries an IPv4 address
   ['64:ff9b::', 96], // NAT64, which reaches IPv4 addresses
   ['100::', 64], // discard
+  ['2001::', 32], // Teredo, which tunnels to an IPv4 address
   ['2001:db8::', 32], // documentation
+  ['2002::', 16], // 6to4, which carries an IPv4 address
   ['fc00::', 7], // unique local
   ['fe80::', 10], // link-local
+  ['fec0::', 10], // site-local, deprecated, still private where used
   ['ff00::', 8], // multicast
 ]
 for (const [network, prefix] of IPV4_RANGES) {

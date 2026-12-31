@@ -4,6 +4,7 @@ import type { FailedWebhookDelivery } from '@repo/shared/src/api/admin/settings/
 import webhooksTable from '../schema/webhooks'
 import webhookDeliveriesTable from '../schema/webhookDeliveries'
 import settingsTable from '../schema/independent/settings'
+import usersTable from '../schema/users'
 import formatPayload, {
   type WebhookEvent,
 } from '../../services/webhooks/formatPayload'
@@ -38,8 +39,24 @@ class WebhookDeliveriesRepository {
   }
 
   // One delivery per active webhook that receives the event, in its format, on the caller's transaction; resolves how
-  // many it inserted. The sender takes them once woken or at its next poll.
-  async enqueue(tx: Executor, event: WebhookEvent): Promise<number> {
+  // many it inserted. The sender takes them once woken or at its next poll. causedBy is the user whose request caused
+  // the event, null when nobody is known: an event of a simulated user is the party simulation's, and the receivers
+  // outside LanLoft never get it.
+  async enqueue(
+    tx: Executor,
+    event: WebhookEvent,
+    causedBy: number | null,
+  ): Promise<number> {
+    if (causedBy !== null) {
+      const actors = await tx
+        .select({ isSimulated: usersTable.isSimulated })
+        .from(usersTable)
+        .where(eq(usersTable.id, causedBy))
+        .execute()
+      if (actors.at(0)?.isSimulated === true) {
+        return 0
+      }
+    }
     const webhooks = await tx
       .select({
         id: webhooksTable.id,

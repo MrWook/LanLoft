@@ -14,6 +14,9 @@ const MINUTE = 60_000
 const BACKOFF_MS: readonly number[] = [MINUTE, 5 * MINUTE, 15 * MINUTE]
 // A receiver that keeps answering 429 is given this many waits for free, then each 429 counts as an attempt
 const MAX_RATE_LIMITS = 3
+// The longest wait a 429 may ask for. A longer or endless one would park the delivery or, beyond the range of a date,
+// fail its reschedule and leave it the oldest due one, which would hold up every other delivery.
+const MAX_RETRY_AFTER_MS = 15 * MINUTE
 
 export type WebhookDeliveryStore = Pick<
   WebhookDeliveriesRepository,
@@ -41,7 +44,15 @@ interface WebhookSenderOptions {
   log: Pick<FastifyBaseLogger, 'warn' | 'error'>
 }
 
-// The seconds of Discord's retry_after in the body, or else of the Retry-After header; null when neither holds one
+// The wait of a retry_after or Retry-After in seconds, null when it is no wait the sender takes: negative, not finite or
+// longer than MAX_RETRY_AFTER_MS
+const toRetryAfterMs = (seconds: number): number | null => {
+  const ms = Math.ceil(seconds * 1000)
+  return Number.isFinite(ms) && ms >= 0 && ms <= MAX_RETRY_AFTER_MS ? ms : null
+}
+
+// The seconds of Discord's retry_after in the body, or else of the Retry-After header; null when neither holds a wait
+// the sender takes, so the 429 counts as an attempt
 const readRetryAfterMs = async (response: Response): Promise<number | null> => {
   const text = await response.text()
   try {
@@ -50,18 +61,15 @@ const readRetryAfterMs = async (response: Response): Promise<number | null> => {
       typeof body === 'object' &&
       body !== null &&
       'retry_after' in body &&
-      typeof body.retry_after === 'number' &&
-      body.retry_after >= 0
+      typeof body.retry_after === 'number'
     ) {
-      return Math.ceil(body.retry_after * 1000)
+      return toRetryAfterMs(body.retry_after)
     }
   } catch {
     // a body that is no JSON leaves the header
   }
-  const header = Number(response.headers.get('retry-after') ?? Number.NaN)
-  return Number.isFinite(header) && header >= 0
-    ? Math.ceil(header * 1000)
-    : null
+  const header = response.headers.get('retry-after')
+  return header === null ? null : toRetryAfterMs(Number(header))
 }
 
 // undici reports a refused connection as "fetch failed" and keeps the reason in the cause

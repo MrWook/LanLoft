@@ -6,6 +6,8 @@ import {
 import WebhooksTestRepository from '~/tests/db/repositories/WebhooksTest'
 import WebhookDeliveriesTestRepository from '~/tests/db/repositories/WebhookDeliveriesTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -24,12 +26,18 @@ describe('WebhookDeliveriesRepository', () => {
   let repository: WebhookDeliveriesTestRepository
   let webhooks: WebhooksTestRepository
   let settings: SettingsTestRepository
+  let users: UsersTestRepository
+  let permissionGroupId: number
 
   beforeAll(async () => {
     drizzleSetup = await createIsolatedDatabase()
     repository = new WebhookDeliveriesTestRepository(drizzleSetup.db)
     webhooks = new WebhooksTestRepository(drizzleSetup.db)
     settings = new SettingsTestRepository(drizzleSetup.db)
+    users = new UsersTestRepository(drizzleSetup.db)
+    permissionGroupId = (
+      await new PermissionGroupsTestRepository(drizzleSetup.db).seedEntry()
+    ).id
   }, ISOLATED_DATABASE_TIMEOUT)
 
   beforeEach(async () => {
@@ -57,7 +65,7 @@ describe('WebhookDeliveriesRepository', () => {
     await webhooks.seedEntry({ events: 'announcement', isActive: false })
 
     const total = await drizzleSetup.db.transaction(
-      async (tx) => await repository.enqueue(tx, announcement),
+      async (tx) => await repository.enqueue(tx, announcement, null),
     )
 
     expect(total).toBe(2)
@@ -86,8 +94,32 @@ describe('WebhookDeliveriesRepository', () => {
   it('enqueues nothing without a webhook for the event', async () => {
     await webhooks.seedEntry({ events: 'tournamentFinished' })
 
-    expect(await repository.enqueue(drizzleSetup.db, announcement)).toBe(0)
+    expect(await repository.enqueue(drizzleSetup.db, announcement, null)).toBe(
+      0,
+    )
     expect(await repository.findAll()).toEqual([])
+  })
+
+  // The party simulation acts as its simulated users, so what it announces or finishes stays inside LanLoft
+  it('enqueues nothing for an event a simulated user caused', async () => {
+    const webhook = await webhooks.seedEntry({ events: 'announcement' })
+    const simulated = await users.seedEntry({
+      permissionGroupId,
+      isSimulated: true,
+    })
+    const organizer = await users.seedEntry({ permissionGroupId })
+
+    expect(
+      await repository.enqueue(drizzleSetup.db, announcement, simulated.id),
+    ).toBe(0)
+    expect(await repository.findAll()).toEqual([])
+
+    expect(
+      await repository.enqueue(drizzleSetup.db, announcement, organizer.id),
+    ).toBe(1)
+    expect(
+      (await repository.findAll()).map(({ webhookId }) => webhookId),
+    ).toEqual([webhook.id])
   })
 
   it('finds the oldest due delivery with attempts left of an active webhook', async () => {

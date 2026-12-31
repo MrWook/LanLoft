@@ -63,6 +63,32 @@ describe('assertPublicAddress', () => {
     }
   })
 
+  it('refuses the IPv6 ranges that carry an IPv4 address, and site-local', async () => {
+    for (const address of [
+      // IPv4-compatible
+      '::127.0.0.1',
+      '::a00:1',
+      // 6to4 of 127.0.0.1
+      '2002:7f00:1::1',
+      // Teredo
+      '2001:0:4136:e378:8000:63bf:3fff:fdd2',
+      // site-local
+      'fec0::1',
+      'feff::1',
+    ]) {
+      await expect(
+        assertPublicAddress('hooks.example.com', resolvingTo(address)),
+      ).rejects.toThrow(NotPublicAddressError)
+    }
+    // the neighbours of these ranges stay public
+    await expect(
+      assertPublicAddress(
+        'hooks.example.com',
+        resolvingTo('2001:4860:4860::8888', '2003::1'),
+      ),
+    ).resolves.toBeUndefined()
+  })
+
   it('accepts a public address', async () => {
     const lookup = vi.fn(resolvingTo('162.159.128.233', '2606:4700::6810:1'))
 

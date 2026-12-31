@@ -18,6 +18,8 @@ const PODIUM_PLACES = 3
 
 interface TournamentFinishedWebhookDependencies {
   deliveries: Pick<WebhookDeliveriesRepository, 'enqueue'>
+  // the user whose request makes the change, null when nobody is known; a simulated one enqueues nothing
+  actorId: number | null
   // lets the sender take the deliveries, only once they are committed
   wake: () => void
   log: Pick<FastifyBaseLogger, 'warn'>
@@ -93,7 +95,11 @@ class TournamentFinishedWebhook {
         if (event === null) {
           return 0
         }
-        return await this.dependencies.deliveries.enqueue(savepoint, event)
+        return await this.dependencies.deliveries.enqueue(
+          savepoint,
+          event,
+          this.dependencies.actorId,
+        )
       })
       this.enqueued.isEnqueued = count > 0
     } catch (error) {

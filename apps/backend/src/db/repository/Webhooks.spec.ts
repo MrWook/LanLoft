@@ -5,19 +5,23 @@ import {
 } from '@repo/shared/src/api/admin/settings/webhooks.schema'
 import WebhooksTestRepository from '~/tests/db/repositories/WebhooksTest'
 import WebhookDeliveriesTestRepository from '~/tests/db/repositories/WebhookDeliveriesTest'
-import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
 import { urlHintOf } from './Webhooks'
 
+// On a database of its own, as it empties the webhooks and their deliveries
 describe('WebhooksRepository', () => {
-  let drizzleSetup: DrizzleSetup
+  let drizzleSetup: IsolatedDatabase
   let repository: WebhooksTestRepository
   let deliveries: WebhookDeliveriesTestRepository
 
   beforeAll(async () => {
-    drizzleSetup = await getDrizzleClient()
+    drizzleSetup = await createIsolatedDatabase()
     repository = new WebhooksTestRepository(drizzleSetup.db)
     deliveries = new WebhookDeliveriesTestRepository(drizzleSetup.db)
-  })
+  }, ISOLATED_DATABASE_TIMEOUT)
 
   beforeEach(async () => {
     await deliveries.deleteAll()
@@ -25,8 +29,6 @@ describe('WebhooksRepository', () => {
   })
 
   afterAll(async () => {
-    await deliveries.deleteAll()
-    await repository.deleteAll()
     await drizzleSetup.stop()
   })
 

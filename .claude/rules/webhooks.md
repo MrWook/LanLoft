@@ -21,7 +21,8 @@ secret: no answer carries it, the list sends `urlHint` (`urlHintOf` in `db/repos
 last 4 characters), the edit keeps the stored URL when the body has none, and create and edit name it in
 `config.auditSecretKeys`, so the audit log redacts it. `helper/checkWebhookUrl.ts` refuses a URL without https
 (`webhookUrlNotHttps`) and one whose host resolves to a private, loopback or link-local address
-(`webhookUrlNotPublic`, `services/webhooks/assertPublicAddress.ts`); a failed lookup is refused too. The test sends
+(`webhookUrlNotPublic`, `services/webhooks/assertPublicAddress.ts`, which also blocks the IPv6 ranges that carry an
+IPv4 address: IPv4-compatible, 6to4, Teredo, and site-local); a failed lookup is refused too. The test sends
 "This is a test message from LanLoft." as an announcement through `fastify.webhook.send` (no delivery, no retry) and
 answers `{ outcome: 'answered', status }` or `{ outcome: 'failed', error }`. The webhooks publish no live-update topic.
 
@@ -29,13 +30,15 @@ answers `{ outcome: 'answered', status }` or `{ outcome: 'failed', error }`. The
 
 A delivery (`webhookDeliveries` table, `WebhookDeliveriesRepository`) is one event for one active webhook that
 subscribed to it, with its payload formatted when it is stored (`services/webhooks/formatPayload.ts`, both formats,
-English texts, `allowed_mentions: { parse: [] }` for Discord). The triggers store them:
+English texts, `allowed_mentions: { parse: [] }` for Discord). `enqueue` takes the user who caused the event
+(`causedBy`, null when unknown) and stores nothing when that user `isSimulated`, so the party simulation's
+announcements and finished tournaments never leave LanLoft. The triggers store them:
 
-- `services/announcements/sendAnnouncement.ts`, through `announcementWebhooks(fastify)`, for an announcement to
-  everyone (a scheduled one when it goes out), never for a targeted one, after the announcement is committed; a failed
+- `services/announcements/sendAnnouncement.ts`, through `announcementWebhooks(fastify)` with the `authorId`, for an
+  announcement to everyone (a scheduled one when it goes out), never for a targeted one, after the announcement is committed; a failed
   store is only logged.
 - `services/webhooks/TournamentFinishedWebhook.ts` in the transaction of a tournament change
-  (`routes/gaming/tournaments/helper/finishedWebhook.ts`), only when the change moves the tournament into finished; the
+  (`routes/gaming/tournaments/helper/finishedWebhook.ts`, with the user of the request as `actorId`), only when the change moves the tournament into finished; the
   podium is the places up to 3 of the standings, every team on a shared place included. It wakes the sender after the
   commit.
 
@@ -45,8 +48,10 @@ every 30 s. A request is a POST with `content-type: application/json`, no redire
 timeout and the address check again before each request. A 2xx deletes the delivery; any other outcome counts an
 attempt and waits 1, 5 and 15 minutes (`WEBHOOK_MAX_ATTEMPTS` = 4), and a delivery with every attempt used stays as
 failed with its `lastError`. A 429 with `retry_after` (Discord's body) or `Retry-After` waits as asked without counting
-an attempt, up to three times per delivery (`MAX_RATE_LIMITS`); a 429 beyond those or without either counts an attempt
-like any other failure. The payload, with its envelope `sentAt`, is fixed when the delivery is stored, so every retry
+an attempt, up to three times per delivery (`MAX_RATE_LIMITS`), at most 15 minutes (`MAX_RETRY_AFTER_MS`); a 429 beyond
+those, without either, or asking for a longer or non-finite wait counts an attempt like any other failure. A delivery of
+an inactive webhook waits and goes out once it is active again, to its URL as it is then (the payload was formatted
+when it was stored). The payload, with its envelope `sentAt`, is fixed when the delivery is stored, so every retry
 sends the same body. The archive's wipe (`services/parties/wipeParty.ts`) deletes the deliveries
 and keeps the webhooks.
 
