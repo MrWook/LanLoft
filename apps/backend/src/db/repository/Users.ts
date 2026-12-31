@@ -158,11 +158,6 @@ class UsersRepository {
       .execute()
   }
 
-  // The active users of a group, found by its name as only the name of a seeded group is known
-  async findActiveIdsByGroupName(groupName: string): Promise<number[]> {
-    return await this.findActiveIdsByGroupNames([groupName])
-  }
-
   // The distinct ids of the active users of several groups, as a user is in one group only
   async findActiveIdsByGroupNames(groupNames: string[]): Promise<number[]> {
     if (groupNames.length === 0) {
