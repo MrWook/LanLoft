@@ -230,6 +230,7 @@ test('the group of the attendees keeps its name and stays', async ({
   await page.goto('/admin/permissionGroups')
   await waitForHydration(page)
 
+  await showGroup(page, 'user')
   const row = groupRow(page, 'user')
   await expect(row.getByTestId('button-delete')).toBeHidden()
   await row.getByTestId('button-edit').click()
@@ -253,10 +254,12 @@ test('the predefined groups are listed and keep their names', async ({
   await waitForHydration(page)
 
   for (const name of PREDEFINED_PERMISSION_GROUP_NAMES) {
+    await showGroup(page, name)
     await expect(groupRow(page, name)).toContainText(
       labels.predefined[name as keyof typeof labels.predefined],
     )
   }
+  await showGroup(page, 'tournaments')
   const row = groupRow(page, 'tournaments')
   await expect(row.getByTestId('button-delete')).toBeHidden()
   await row.getByTestId('button-edit').click()
