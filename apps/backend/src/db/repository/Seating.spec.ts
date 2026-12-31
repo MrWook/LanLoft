@@ -13,6 +13,11 @@ import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import type { SeatingPlansTable } from '~/src/db/schema/seating/seatingPlans'
+import mysql, { type Pool } from 'mysql2/promise'
+import { drizzle } from 'drizzle-orm/mysql2'
+import SeatingRepository from './Seating'
+import SeatingError from '~/src/services/seating/SeatingError'
+import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 
 const leftSeats = [
   { side: SeatingSide.LEFT, position: 0, label: '1' },
@@ -39,6 +44,18 @@ describe('SeatingRepository', () => {
     const user = await usersRepository.seedEntry({ permissionGroupId })
     createdUserIds.push(user.id)
     return user
+  }
+
+  const expectSeatingError = async (
+    promise: Promise<unknown>,
+    code: ErrorCodes,
+  ) => {
+    const error = await promise.then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect(error).toBeInstanceOf(SeatingError)
+    expect((error as SeatingError).code).toBe(code)
   }
 
   beforeAll(async () => {
@@ -292,6 +309,214 @@ describe('SeatingRepository', () => {
 
       expect(await repository.findOccupiedSeatIds()).toEqual([])
       expect(await repository.findSeatIds(elementId)).toEqual(seatIds)
+    })
+
+    describe('taking seats', () => {
+      let s1: number
+      let s2: number
+      let seatOfInactivePlan: number
+      let otherPlanId: number
+
+      // who sits where on the active plan, by seat id
+      const occupants = async () => {
+        const plan = await repository.findActivePlan()
+        return Object.fromEntries(
+          (plan?.elements ?? []).flatMap((element) =>
+            element.seats.flatMap((seat) =>
+              seat.occupant ? [[seat.id, seat.occupant.id]] : [],
+            ),
+          ),
+        )
+      }
+
+      beforeEach(async () => {
+        const plan = await seedPlan({ isActive: true })
+        const { seatIds } = await repository.seedTable(plan.id, {
+          seats: leftSeats,
+        })
+        ;[s1, s2] = seatIds
+        const other = await seedPlan()
+        otherPlanId = other.id
+        const { seatIds: otherSeatIds } = await repository.seedTable(other.id, {
+          seats: leftSeats,
+        })
+        seatOfInactivePlan = otherSeatIds[0]
+      })
+
+      describe('checkIn', () => {
+        it('should seat the user, move them and let them leave', async () => {
+          const u = await seedUser()
+
+          await repository.checkIn(u.id, s1)
+          expect(await occupants()).toEqual({ [s1]: u.id })
+
+          await repository.checkIn(u.id, s2)
+          expect(await occupants()).toEqual({ [s2]: u.id })
+
+          await repository.checkIn(u.id, null)
+          expect(await occupants()).toEqual({})
+        })
+
+        it('should accept checking in on the own seat again', async () => {
+          const u = await seedUser()
+
+          await repository.checkIn(u.id, s1)
+          await repository.checkIn(u.id, s1)
+
+          expect(await occupants()).toEqual({ [s1]: u.id })
+        })
+
+        it('should refuse a taken seat and keep the user on their seat', async () => {
+          const u = await seedUser()
+          const v = await seedUser()
+          await repository.checkIn(u.id, s1)
+          await repository.checkIn(v.id, s2)
+
+          await expectSeatingError(
+            repository.checkIn(v.id, s1),
+            ErrorCodes.seatingSeatTaken,
+          )
+
+          expect(await occupants()).toEqual({ [s1]: u.id, [s2]: v.id })
+        })
+
+        it('should refuse a seat of an inactive plan', async () => {
+          const u = await seedUser()
+
+          await expectSeatingError(
+            repository.checkIn(u.id, seatOfInactivePlan),
+            ErrorCodes.seatingSeatNotActive,
+          )
+
+          expect(await repository.findOccupiedSeatIds()).toEqual([])
+        })
+
+        it('should refuse an unknown seat', async () => {
+          const u = await seedUser()
+
+          await expectSeatingError(
+            repository.checkIn(u.id, 999999),
+            ErrorCodes.seatingSeatNotActive,
+          )
+        })
+      })
+
+      describe('assignSeat', () => {
+        it('should seat the user, moving them from their seat', async () => {
+          const u = await seedUser()
+          await repository.checkIn(u.id, s2)
+
+          await repository.assignSeat(s1, u.id)
+
+          expect(await occupants()).toEqual({ [s1]: u.id })
+        })
+
+        it('should refuse a seat someone else holds', async () => {
+          const u = await seedUser()
+          const v = await seedUser()
+          await repository.assignSeat(s1, u.id)
+
+          await expectSeatingError(
+            repository.assignSeat(s1, v.id),
+            ErrorCodes.seatingSeatTaken,
+          )
+
+          expect(await occupants()).toEqual({ [s1]: u.id })
+        })
+
+        it('should clear the seat', async () => {
+          const u = await seedUser()
+          await repository.assignSeat(s1, u.id)
+
+          await repository.assignSeat(s1, null)
+
+          expect(await occupants()).toEqual({})
+        })
+
+        it('should refuse an unknown user', async () => {
+          await expectSeatingError(
+            repository.assignSeat(s1, 999999),
+            ErrorCodes.userNotFound,
+          )
+        })
+
+        it('should refuse a seat of an inactive plan', async () => {
+          const u = await seedUser()
+
+          await expectSeatingError(
+            repository.assignSeat(seatOfInactivePlan, u.id),
+            ErrorCodes.seatingSeatNotActive,
+          )
+        })
+      })
+
+      describe('at the same time', () => {
+        // transactions on their own connections, the shared client has a single one
+        let pool: Pool
+        let poolRepository: SeatingRepository
+
+        beforeAll(() => {
+          pool = mysql.createPool({
+            host: process.env.TEST_DB_HOST!,
+            port: Number(process.env.TEST_DB_PORT),
+            user: process.env.TEST_DB_USER!,
+            password: process.env.TEST_DB_PASSWORD!,
+            database: process.env.TEST_DB_NAME!,
+            connectionLimit: 4,
+          })
+          poolRepository = new SeatingRepository(drizzle({ client: pool }))
+        })
+
+        afterAll(async () => {
+          await pool.end()
+        })
+
+        it('should give a seat claimed by two users to one of them', async () => {
+          const u = await seedUser()
+          const v = await seedUser()
+
+          const results = await Promise.allSettled([
+            poolRepository.checkIn(u.id, s1),
+            poolRepository.checkIn(v.id, s1),
+          ])
+
+          const fulfilled = results.findIndex(
+            (result) => result.status === 'fulfilled',
+          )
+          const rejected = results.filter(
+            (result) => result.status === 'rejected',
+          )
+          expect(rejected).toHaveLength(1)
+          expect((rejected[0].reason as SeatingError).code).toBe(
+            ErrorCodes.seatingSeatTaken,
+          )
+          expect(await occupants()).toEqual({
+            [s1]: [u.id, v.id][fulfilled],
+          })
+        })
+
+        it('should keep a user claiming two seats on one of them', async () => {
+          const u = await seedUser()
+
+          await Promise.allSettled([
+            poolRepository.checkIn(u.id, s1),
+            poolRepository.checkIn(u.id, s2),
+          ])
+
+          expect(Object.values(await occupants())).toEqual([u.id])
+        })
+
+        it('should leave nobody seated when a check-in races an activation', async () => {
+          const u = await seedUser()
+
+          await Promise.allSettled([
+            poolRepository.checkIn(u.id, s1),
+            poolRepository.activatePlan(otherPlanId),
+          ])
+
+          expect(await repository.findOccupiedSeatIds()).toEqual([])
+        })
+      })
     })
   })
 })

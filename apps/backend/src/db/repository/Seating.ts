@@ -7,6 +7,9 @@ import seatingElementsTable from '../schema/seating/seatingElements'
 import seatingSeatsTable from '../schema/seating/seatingSeats'
 import seatingOccupantsTable from '../schema/seating/seatingOccupants'
 import usersTable from '../schema/users'
+import isDuplicateEntry from '../isDuplicateEntry'
+import SeatingError from '../../services/seating/SeatingError'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
 import type {
   SeatingElementEntry,
   SeatingPlanEntry,
@@ -124,6 +127,115 @@ class SeatingRepository {
   // Occupants exist only on the active plan's seats, so this clears the active plan
   async clearSeats(): Promise<void> {
     await this.removeAllOccupants(this.db)
+  }
+
+  // Sits the user on a seat of the active plan, freeing their previous one in the same step, or frees their seat
+  // (`seatId` null). On a seat someone else holds the user keeps their previous seat.
+  async checkIn(userId: number, seatId: number | null): Promise<void> {
+    await this.withLockedActivePlan(async (transaction, planId) => {
+      if (seatId === null) {
+        await this.removeOccupantByUser(transaction, userId)
+        return
+      }
+
+      await this.requireSeatOnPlan(transaction, planId, seatId)
+      await this.seat(transaction, seatId, userId)
+    })
+  }
+
+  // The desk: sits the user on a free seat of the active plan, moving them from their seat, or clears the seat
+  // (`userId` null). Refuses a seat someone else holds rather than replacing them, since the desk's view may be stale.
+  async assignSeat(seatId: number, userId: number | null): Promise<void> {
+    await this.withLockedActivePlan(async (transaction, planId) => {
+      await this.requireSeatOnPlan(transaction, planId, seatId)
+      if (userId === null) {
+        await transaction
+          .delete(seatingOccupantsTable)
+          .where(eq(seatingOccupantsTable.seatId, seatId))
+          .execute()
+        return
+      }
+
+      const users = await transaction
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .execute()
+      if (!users.length) {
+        throw new SeatingError(ErrorCodes.userNotFound)
+      }
+      await this.seat(transaction, seatId, userId)
+    })
+  }
+
+  // Locks the active plan's row (or nothing, without one), so a check-in can't interleave with an activation or a
+  // layout save that removes its seat
+  private async withLockedActivePlan<T>(
+    action: (transaction: Transaction, planId: number | null) => Promise<T>,
+  ): Promise<T> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const active = await transaction
+          .select({ id: seatingPlansTable.id })
+          .from(seatingPlansTable)
+          .where(eq(seatingPlansTable.isActive, true))
+          .for('update')
+          .execute()
+        return await action(transaction, active[0]?.id ?? null)
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  private async requireSeatOnPlan(
+    transaction: Transaction,
+    planId: number | null,
+    seatId: number,
+  ) {
+    if (planId === null) {
+      throw new SeatingError(ErrorCodes.seatingSeatNotActive)
+    }
+    const seats = await transaction
+      .select({ id: seatingSeatsTable.id })
+      .from(seatingSeatsTable)
+      .innerJoin(
+        seatingElementsTable,
+        eq(seatingElementsTable.id, seatingSeatsTable.elementId),
+      )
+      .where(
+        and(
+          eq(seatingSeatsTable.id, seatId),
+          eq(seatingElementsTable.planId, planId),
+        ),
+      )
+      .execute()
+    if (!seats.length) {
+      throw new SeatingError(ErrorCodes.seatingSeatNotActive)
+    }
+  }
+
+  // Frees the user's seat and takes the new one. The primary key on the seat is the check that it is free: a duplicate
+  // refuses, and the thrown error rolls back the freed seat with the rest
+  private async seat(transaction: Transaction, seatId: number, userId: number) {
+    await this.removeOccupantByUser(transaction, userId)
+    try {
+      await transaction
+        .insert(seatingOccupantsTable)
+        .values({ seatId, userId })
+        .execute()
+    } catch (error) {
+      if (isDuplicateEntry(error, 'PRIMARY')) {
+        throw new SeatingError(ErrorCodes.seatingSeatTaken)
+      }
+      throw error
+    }
+  }
+
+  private async removeOccupantByUser(transaction: Transaction, userId: number) {
+    await transaction
+      .delete(seatingOccupantsTable)
+      .where(eq(seatingOccupantsTable.userId, userId))
+      .execute()
   }
 
   private async removeAllOccupants(db: MySql2Database | Transaction) {
