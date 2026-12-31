@@ -833,7 +833,7 @@
       "screenIntervalHint": "Wie lange ein Panel zu sehen ist (5 bis 300).",
       "screenIntervalRange": "Bitte eine ganze Zahl von 5 bis 300 angeben.",
       "screenQrCorner": "QR-Code in der Ecke",
-      "screenQrCornerHint": "Zeigt auf jedem Panel unten rechts einen kleinen QR-Code von LanLoft. Solange die Registrierung offen ist, führt er zur Registrierung.",
+      "screenQrCornerHint": "Zeigt auf jedem Panel unten rechts einen kleinen QR-Code von LanLoft. Solange die Selbstregistrierung an ist, führt er zur Registrierung.",
       "screenPanel": {
         "nowNext": "Jetzt und als Nächstes",
         "announcement": "Ansage",

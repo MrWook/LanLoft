@@ -44,6 +44,8 @@ Instead of creating every account yourself, let attendees sign up next to the lo
 Waiting accounts show up at the top of **System → Users** and on the **Check-in** page. **Approve** or **Reject** them one
 by one, or tick several and use **Approve selected**. Rejecting deletes the account.
 
+With self registration on, the QR code of the big screen leads straight to the sign-up.
+
 ## Make your own group
 
 1. Open **System → Permission groups** and click **Add**.

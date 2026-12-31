@@ -66,8 +66,8 @@ the other.
    Livestream, Duty rota, Poll, Seating plan, Sponsors, QR code. A panel without content is skipped, the QR code
    panel never is.
 3. Set the **Seconds per panel** (5 to 300).
-4. Switch on **QR code in the corner** to show a small QR code at the bottom right of every panel, or add the QR
-   code panel, or both. Guests scan it with their phone to open LanLoft. While sign-up is open (see
+4. Switch on **QR code in the corner** to show a small QR code at the bottom right of every panel except the livestream, or add the QR
+   code panel, or both. Guests scan it with their phone to open LanLoft. While self registration is on (see
    [Accounts](./accounts#let-attendees-sign-up)), the code leads to the sign-up dialog (`/?signUp=1`) and the text says
    "Sign up for the party".
 5. Save, then click **Open big screen** on the PC connected to the TV and switch the browser to full screen (F11).

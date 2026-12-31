@@ -901,7 +901,7 @@
       "screenIntervalHint": "How long a panel stays on show (5 to 300).",
       "screenIntervalRange": "Enter a whole number from 5 to 300.",
       "screenQrCorner": "QR code in the corner",
-      "screenQrCornerHint": "Shows a small QR code of LanLoft in the bottom right corner of every panel. While signing up is on, it leads to the sign-up.",
+      "screenQrCornerHint": "Shows a small QR code of LanLoft in the bottom right corner of every panel. While self registration is on, it leads to the sign-up.",
       "screenPanel": {
         "nowNext": "Now and next",
         "announcement": "Announcement",
