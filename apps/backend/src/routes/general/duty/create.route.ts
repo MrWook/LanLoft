@@ -27,7 +27,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const fields = parseShift(fastify, request.body, 'dutyCreate')
+      const fields = await parseShift(fastify, request.body, 'dutyCreate')
       return { id: await new DutyShiftsRepository(fastify.db).create(fields) }
     },
   )

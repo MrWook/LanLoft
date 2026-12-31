@@ -29,7 +29,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params
-      const fields = parseShift(fastify, request.body, 'dutyEdit')
+      const fields = await parseShift(fastify, request.body, 'dutyEdit')
       const repository = new DutyShiftsRepository(fastify.db)
 
       if (!(await repository.findById(id))) {

@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import DutyShiftsRepository from '../../../db/repository/DutyShifts'
+import UsersRepository from '../../../db/repository/Users'
 import {
   injectAs,
   routeConfigsOf,
+  storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import createDutyRoute from './create.route'
 
@@ -22,6 +24,12 @@ const post = (payload: object) =>
     url: '/tournaments',
     payload,
   })
+
+beforeEach(() => {
+  vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+    storedUser(),
+  )
+})
 
 describe('POST /general/duty', () => {
   it('should need the dutyCreate permission and publish the duty topic', async () => {
@@ -65,6 +73,17 @@ describe('POST /general/duty', () => {
     expect(createMock).toHaveBeenCalledWith(
       expect.objectContaining({ userId: null, note: null }),
     )
+  })
+
+  it('should answer userNotFound for an unknown user', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(null)
+    const createMock = vi.spyOn(DutyShiftsRepository.prototype, 'create')
+
+    const response = await post(validBody)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   it.each([
