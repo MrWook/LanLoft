@@ -5,17 +5,23 @@ import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
 import removeBoardPostRoute from './remove.route'
 
-const del = (user: typeof ATTENDEE | null = ATTENDEE) =>
+const del = (
+  user: typeof ATTENDEE | null = ATTENDEE,
+  prepare?: Parameters<typeof injectAs>[4],
+) =>
   injectAs(
     removeBoardPostRoute,
     { method: 'DELETE', url: '/tournaments/3' },
     user,
+    undefined,
+    prepare,
   )
 
 describe('DELETE /general/board/:id', () => {
@@ -45,6 +51,40 @@ describe('DELETE /general/board/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(removeMock).toHaveBeenCalledWith(3)
+  })
+
+  it("audits a moderator's change to someone else's post as staff", async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 1,
+      routeName: 'boardModerate',
+      permissionGroupId: 2,
+    })
+    vi.spyOn(BoardPostsRepository.prototype, 'remove').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    const response = await del(OTHER_ATTENDEE, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]).toMatchObject({ targetId: 3, scope: 'staff' })
+  })
+
+  it("adds no detail to the owner's own change", async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(BoardPostsRepository.prototype, 'remove').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    const response = await del(ATTENDEE, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]).toBeUndefined()
   })
 
   it("should refuse another user's post", async () => {

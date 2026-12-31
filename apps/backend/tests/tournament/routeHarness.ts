@@ -1,7 +1,13 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import type { FastifyRequest, InjectOptions, RouteOptions } from 'fastify'
+import type {
+  FastifyInstance,
+  FastifyRequest,
+  InjectOptions,
+  RouteOptions,
+} from 'fastify'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import type { UsersTable } from '../../src/db/schema/users'
+import { readAudit } from '../../src/services/auditLog/auditContext'
 import setupFastify from '../setup/setupFastify'
 
 type RequestUser = NonNullable<FastifyRequest['user']>
@@ -39,18 +45,34 @@ export const storedUser = (
 
 // Registers the route below the prefix (/tournaments unless given) and sends the request. The user stands in for the
 // jwtVerify of the authentication hook, which sets request.user, null for a request without a valid token.
+// prepare may add hooks before the route is registered, e.g. one that captures what the audit log would get.
 export const injectAs = async (
   route: FastifyPluginAsyncTypebox,
   options: InjectOptions,
   user: RequestUser | null = ATTENDEE,
   prefix = '/tournaments',
+  prepare?: (app: FastifyInstance) => void,
 ) => {
   const app = await setupFastify()
   app.addHook('onRequest', async (request) => {
     request.user = user
   })
+  prepare?.(app)
   app.register(route, { prefix })
   return await app.inject(options)
+}
+
+// Collects what each request handed to auditRequest, for the specs of routes that add a detail to the audit log
+export const captureAudits = () => {
+  const audits: ReturnType<typeof readAudit>[] = []
+  return {
+    audits,
+    prepare: (app: FastifyInstance) => {
+      app.addHook('onResponse', async (request) => {
+        audits.push(readAudit(request))
+      })
+    },
+  }
 }
 
 // The method and the config of every route the plugin registers

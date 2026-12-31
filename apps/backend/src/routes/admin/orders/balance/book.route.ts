@@ -7,6 +7,7 @@ import {
   balanceUserParamsSchema,
   bookBalanceBodySchema,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import { auditRequest } from '../../../../services/auditLog/auditContext'
 import BalanceRepository from '../../../../db/repository/Balance'
 import rethrowOrderError from '../../../../services/orders/rethrowOrderError'
 import requireRequestUser from '../../../gaming/tournaments/helper/requireRequestUser'
@@ -47,15 +48,22 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const user = requireRequestUser(fastify, request, 'ordersBalanceEdit')
 
       try {
-        return {
-          balance: await new BalanceRepository(fastify.db).book(
-            request.params.userId,
-            BOOKED_KINDS[request.body.kind],
-            request.body.amount,
-            user.userId,
-            new Date(),
-          ),
-        }
+        const balance = await new BalanceRepository(fastify.db).book(
+          request.params.userId,
+          BOOKED_KINDS[request.body.kind],
+          request.body.amount,
+          user.userId,
+          new Date(),
+        )
+        // The body only says the amount, the log also needs what the balance was before.
+        const signedAmount =
+          request.body.kind === 'payout'
+            ? -request.body.amount
+            : request.body.amount
+        auditRequest(request, {
+          change: { balance: { from: balance - signedAmount, to: balance } },
+        })
+        return { balance }
       } catch (error) {
         return rethrowOrderError(fastify, error, 'ordersBalanceEdit')
       }

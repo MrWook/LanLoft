@@ -15,6 +15,13 @@ import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.sc
 import Notifier from './services/notifications/Notifier'
 import { NotificationKey } from './services/notifications/messages'
 import { SCREEN_ROUTES } from '@repo/shared/src/api/screenRoutes'
+import bcrypt from 'bcrypt'
+import type { AuditLogTable } from './db/schema/auditLog'
+import AuditLogTestRepository from '../tests/db/repositories/AuditLogTest'
+
+// The permission routes that write and opt out of the audit log with `config.audit: false`. A new one is added here
+// together with its reason, such as a call that runs often and that no one starts by hand.
+const AUDIT_OPT_OUTS: string[] = []
 
 describe('server health', () => {
   // boots the whole server with every migration, which takes its time while the other specs run
@@ -127,6 +134,94 @@ describe('routes', () => {
       )
     },
   )
+
+  it('audits every write of a permission route', () => {
+    const unaudited: string[] = []
+    for (const routes of app.routes.values()) {
+      for (const { method, config } of routes) {
+        const isWrite = [method].flat().some((m) => m !== 'GET' && m !== 'HEAD')
+        if (
+          config?.isPermissionNeeded &&
+          isWrite &&
+          config.audit === false &&
+          !AUDIT_OPT_OUTS.includes(config.name)
+        ) {
+          unaudited.push(config.name)
+        }
+      }
+    }
+
+    expect(unaudited).toEqual([])
+  })
+
+  describe('audit log', () => {
+    const auditLog = () => new AuditLogTestRepository(app.db)
+
+    it('an own password change writes an attendee row without the passwords', async () => {
+      await auditLog().deleteAll()
+      const { id, cookies } = await createAttendee()
+      await app.db
+        .update(usersTable)
+        .set({ password: await bcrypt.hash('old-password-1', 4) })
+        .where(eq(usersTable.id, id))
+        .execute()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/api/profile/password',
+        cookies,
+        payload: {
+          currentPassword: 'old-password-1',
+          newPassword: 'brand-new-password-2',
+        },
+      })
+
+      expect(response.statusCode).toBe(200)
+      let rows: AuditLogTable[] = []
+      await vi.waitFor(async () => {
+        rows = (await auditLog().find({ routeName: 'profileUpdate' }, 10))
+          .entries
+        expect(rows).toHaveLength(1)
+      })
+      expect(rows[0]).toMatchObject({
+        routeName: 'profileUpdate',
+        scope: 'attendee',
+      })
+      expect(rows[0].change).toContain('[redacted]')
+      expect(rows[0].change).not.toContain('old-password-1')
+      expect(rows[0].change).not.toContain('brand-new-password-2')
+    })
+
+    it("an admin's balance booking writes a staff row with the balance from and to", async () => {
+      await auditLog().deleteAll()
+      const { id } = await createAttendee()
+      const liveUpdate = nextLiveUpdate()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/admin/orders/balance/${id}/transactions`,
+        cookies: adminCookie(),
+        payload: { kind: 'topUp', amount: 500 },
+      })
+
+      expect(response.statusCode).toBe(200)
+      await liveUpdate
+      let rows: AuditLogTable[] = []
+      await vi.waitFor(async () => {
+        rows = (await auditLog().find({ routeName: 'ordersBalanceEdit' }, 10))
+          .entries
+        expect(rows).toHaveLength(1)
+      })
+      expect(rows[0]).toMatchObject({
+        routeName: 'ordersBalanceEdit',
+        scope: 'staff',
+        targetId: id,
+      })
+      expect(JSON.parse(rows[0].change ?? '{}')).toMatchObject({
+        balance: { from: 0, to: 500 },
+      })
+    })
+  })
 
   describe('permission groups', () => {
     const listPermissionGroups = async (): Promise<

@@ -40,7 +40,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const { id } = request.params
       const { borrowerUserId } = request.body
-      const post = await loadPostOf(fastify, request.user, id, 'boardLend')
+      const post = await loadPostOf(fastify, request, id, 'boardLend')
 
       const repo = new BoardPostsRepository(fastify.db)
       if (borrowerUserId === null) {

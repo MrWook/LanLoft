@@ -31,7 +31,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params
-      await loadPostOf(fastify, request.user, id, 'boardDelete')
+      await loadPostOf(fastify, request, id, 'boardDelete')
       await new BoardPostsRepository(fastify.db).remove(id)
     },
   )

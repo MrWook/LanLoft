@@ -906,6 +906,22 @@ describe('OrdersRepository', () => {
   })
 
   describe('updateStatus', () => {
+    it('should return the previous status', async () => {
+      const { id } = await placeOpenOrder()
+
+      await expect(
+        repository.updateStatus(
+          id,
+          OrderStatus.READY,
+          nowInSeconds(),
+          staff.id,
+        ),
+      ).resolves.toBe(OrderStatus.ORDERED)
+      await expect(
+        repository.updateStatus(id, OrderStatus.DONE, nowInSeconds(), staff.id),
+      ).resolves.toBe(OrderStatus.READY)
+    })
+
     it('should store the status and when it changed, from ordered to ready to done and back to ready', async () => {
       const now = nowInSeconds()
       const orderedAt = secondsBefore(now, 180)
@@ -1741,7 +1757,7 @@ describe('OrdersRepository', () => {
           },
           {
             cancel: { refused: ErrorCodes.orderNotCancelable },
-            ready: { value: undefined },
+            ready: { value: OrderStatus.ORDERED },
             status: OrderStatus.READY,
             stock: 3,
           },

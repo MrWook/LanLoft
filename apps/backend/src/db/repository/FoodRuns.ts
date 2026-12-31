@@ -11,6 +11,7 @@ import isMissingReference from '../isMissingReference'
 import isReferencedRow from '../isReferencedRow'
 import FoodRunError from '../../services/foodRuns/FoodRunError'
 import OrderError from '../../services/orders/OrderError'
+import type { AuditBalanceBooking } from '../../services/auditLog/auditContext'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import {
   type FoodRunPerson,
@@ -35,11 +36,7 @@ import type { ListFoodRunsEntry } from '@repo/shared/src/api/general/foodRuns/li
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
 // One row booked on a balance, with the balance before and after it, for the audit log
-export interface FoodRunBooking {
-  userId: number
-  amount: number
-  balance: { from: number; to: number }
-}
+export type FoodRunBooking = AuditBalanceBooking
 
 // What a run looks like without canManage, which depends on who asks and is the route's to decide
 export type FoodRun = Omit<GetFoodRunResponse, 'canManage'>

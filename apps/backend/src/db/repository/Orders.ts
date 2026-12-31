@@ -253,7 +253,7 @@ class OrdersRepository {
     return orders[0]?.userId ?? null
   }
 
-  // The counter moves the order to a status isOrderStatusChangeAllowed permits; a rejected order gives its stock back
+  // The counter moves the order to a status isOrderStatusChangeAllowed permits and learns the one it had before; a rejected order gives its stock back
   // and its charge on the balance, booked by the staff user. Locks the order's row before the items, as the cancel
   // does, so the attendee's cancel and the counter's change of the same order happen one after the other; a rejection
   // may refund, so it locks the user's row before (lockOrderAndUser).
@@ -262,8 +262,8 @@ class OrdersRepository {
     status: OrderStatus,
     now: Date,
     staffUserId: number,
-  ): Promise<void> {
-    await this.db.transaction(
+  ): Promise<OrderStatus> {
+    return await this.db.transaction(
       async (transaction) => {
         const isFinal = isOrderFinal(status)
         const order = isFinal
@@ -293,6 +293,7 @@ class OrdersRepository {
             now,
           )
         }
+        return order.status
       },
       { isolationLevel: 'read committed' },
     )

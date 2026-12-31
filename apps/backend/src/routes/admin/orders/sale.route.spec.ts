@@ -6,6 +6,7 @@ import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import OrderError from '../../../services/orders/OrderError'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
@@ -14,11 +15,16 @@ import saleRoute from './sale.route'
 const line = { kind: OrderLineKind.ITEM, id: 3, quantity: 2 }
 const payload = { paymentMethodId: 1, lines: [line] }
 
-const sell = async (body: object = payload) =>
+const sell = async (
+  body: object = payload,
+  prepare?: Parameters<typeof injectAs>[4],
+) =>
   await injectAs(
     saleRoute,
     { method: 'POST', url: '/tournaments/sales', payload: body },
     { ...ATTENDEE, userId: 9 },
+    undefined,
+    prepare,
   )
 
 describe('POST /admin/orders/sales', () => {
@@ -53,6 +59,32 @@ describe('POST /admin/orders/sales', () => {
       },
       expect.any(Date),
     )
+  })
+
+  it('audits the charged balance', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'sell').mockResolvedValue({
+      id: 12,
+      balance: 350,
+    })
+    const { audits, prepare } = captureAudits()
+
+    const response = await sell({ ...payload, cardUid: 'a1:b2:c3:d4' }, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]?.change).toEqual({ balance: { to: 350 } })
+  })
+
+  it('audits no balance for a cash sale', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'sell').mockResolvedValue({
+      id: 12,
+      balance: null,
+    })
+    const { audits, prepare } = captureAudits()
+
+    const response = await sell(payload, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]?.change).toBeUndefined()
   })
 
   it('should answer a null balance for a sale without a card', async () => {

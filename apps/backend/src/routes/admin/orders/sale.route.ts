@@ -4,6 +4,7 @@ import {
   sellBodySchema,
   sellPayloadSchema,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import { auditRequest } from '../../../services/auditLog/auditContext'
 import OrdersRepository from '../../../db/repository/Orders'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -34,11 +35,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const user = requireRequestUser(fastify, request, 'ordersAdminSell')
 
       try {
-        return await new OrdersRepository(fastify.db).sell(
+        const sale = await new OrdersRepository(fastify.db).sell(
           user.userId,
           request.body,
           new Date(),
         )
+        // A cash sale has no balance to report.
+        if (sale.balance !== null) {
+          auditRequest(request, { change: { balance: { to: sale.balance } } })
+        }
+        return sale
       } catch (error) {
         return rethrowOrderError(fastify, error, 'ordersAdminSell')
       }

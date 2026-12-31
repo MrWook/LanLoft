@@ -1,3 +1,4 @@
+import type { FastifyRequest } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 import BoardPostsRepository from '../../../../db/repository/BoardPosts'
 import PermissionsRepository from '../../../../db/repository/Permissions'
@@ -8,7 +9,12 @@ import loadPostOf from './loadPostOf'
 
 const load = async (user: typeof ATTENDEE | null) => {
   const fastify = await setupFastify()
-  return await loadPostOf(fastify, user, 3, 'boardEdit')
+  return await loadPostOf(
+    fastify,
+    { user } as unknown as FastifyRequest,
+    3,
+    'boardEdit',
+  )
 }
 
 describe('loadPostOf', () => {

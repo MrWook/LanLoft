@@ -59,6 +59,25 @@ const spyOnDumpDirectory = () => {
 }
 
 describe('GET /admin/settings/export-database', () => {
+  it('should be audited although it only reads', async () => {
+    const configs: unknown[] = []
+    const app = await setupFastify()
+    app.decorate('config', createTestConfig())
+    app.addHook('onRoute', ({ config }) => {
+      configs.push(config)
+    })
+    await app.register(exportDatabaseRoute)
+
+    // Fastify adds a HEAD route to the GET one, so there are two
+    expect(configs).not.toHaveLength(0)
+    for (const config of configs) {
+      expect(config).toMatchObject({
+        name: 'settingsExportDatabase',
+        audit: true,
+      })
+    }
+  })
+
   it('should send the dump and delete it afterwards', async () => {
     mockDump('CREATE TABLE `users`;')
     const getDumpDirectory = spyOnDumpDirectory()

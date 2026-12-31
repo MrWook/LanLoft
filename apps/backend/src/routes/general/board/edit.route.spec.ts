@@ -4,6 +4,8 @@ import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import {
+  ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
@@ -20,11 +22,14 @@ const body = {
 const put = (
   payload: object = body,
   user = OTHER_ATTENDEE as typeof OTHER_ATTENDEE | null,
+  prepare?: Parameters<typeof injectAs>[4],
 ) =>
   injectAs(
     editBoardPostRoute,
     { method: 'PUT', url: '/tournaments/3', payload },
     user,
+    undefined,
+    prepare,
   )
 
 describe('PUT /general/board/:id', () => {
@@ -102,6 +107,40 @@ describe('PUT /general/board/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(permissionMock).toHaveBeenCalledWith(2, 'boardModerate')
     expect(updateMock).toHaveBeenCalled()
+  })
+
+  it("audits a moderator's change to someone else's post as staff", async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 1,
+      routeName: 'boardModerate',
+      permissionGroupId: 2,
+    })
+    vi.spyOn(BoardPostsRepository.prototype, 'update').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    const response = await put(body, OTHER_ATTENDEE, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]).toMatchObject({ targetId: 3, scope: 'staff' })
+  })
+
+  it("adds no detail to the owner's own change", async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(BoardPostsRepository.prototype, 'update').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    const response = await put(body, ATTENDEE, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]).toBeUndefined()
   })
 
   it('should let a super user edit any post', async () => {

@@ -7,6 +7,7 @@ import {
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import { foodRunParamsSchema } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import { statusFoodRunBodySchema } from '@repo/shared/src/api/general/foodRuns/statusFoodRun.schema'
+import { auditRequest } from '../../../services/auditLog/auditContext'
 import FoodRunRepository from '../../../db/repository/FoodRuns'
 import { NotificationKey } from '../../../services/notifications/messages'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -61,13 +62,24 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       try {
         if (status === FoodRunStatus.ORDERED) {
           const sent = await repository.send(id, user.userId, now)
-          // TODO audit: hand each of sent.bookings to auditRequest once the audit log has landed.
+          auditRequest(request, {
+            change: {
+              status: { from: run.status, to: FoodRunStatus.ORDERED },
+              bookings: sent.bookings,
+              cash: sent.cash,
+            },
+          })
           // The plan puts the host's own lines into cash, but that is money the host collects, not pays
           recipients = sent.cash.filter((userId) => userId !== run.host?.id)
           key = NotificationKey.FOOD_RUN_PAY_CASH
         } else if (status === FoodRunStatus.CANCELED) {
           const canceled = await repository.cancel(id, user.userId, now)
-          // TODO audit: hand each of canceled.bookings to auditRequest once the audit log has landed.
+          auditRequest(request, {
+            change: {
+              status: { from: run.status, to: FoodRunStatus.CANCELED },
+              bookings: canceled.bookings,
+            },
+          })
           // The cancel takes the host's credit back, so the host hears of it too; the notifier skips the actor
           recipients = [
             ...new Set([

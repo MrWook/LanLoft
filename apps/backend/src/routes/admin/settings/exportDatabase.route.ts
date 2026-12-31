@@ -89,7 +89,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/export-database',
     {
       schema,
-      config: { isPermissionNeeded: true, name: 'settingsExportDatabase' },
+      config: {
+        isPermissionNeeded: true,
+        name: 'settingsExportDatabase',
+        // A read, but the dump holds every table, so who took it belongs in the log.
+        audit: true,
+      },
     },
     async (request, reply) => {
       const dumpDirectory = fs.mkdtempSync(

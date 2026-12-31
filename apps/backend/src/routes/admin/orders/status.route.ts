@@ -5,6 +5,7 @@ import { updateOrderStatusBodySchema } from '@repo/shared/src/api/admin/orders/a
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
 import { NotificationKey } from '../../../services/notifications/messages'
+import { auditRequest } from '../../../services/auditLog/auditContext'
 import OrdersRepository from '../../../db/repository/Orders'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -45,12 +46,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const ordersRepository = new OrdersRepository(fastify.db)
 
       try {
-        await ordersRepository.updateStatus(
+        const from = await ordersRepository.updateStatus(
           request.params.id,
           request.body.status,
           new Date(),
           user.userId,
         )
+        auditRequest(request, {
+          change: { status: { from, to: request.body.status } },
+        })
       } catch (error) {
         rethrowOrderError(fastify, error, 'ordersAdminUpdate')
       }

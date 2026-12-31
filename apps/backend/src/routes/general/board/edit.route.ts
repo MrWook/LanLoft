@@ -39,7 +39,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const { id } = request.params
       const { kind, title, body, resolved } = request.body
-      const post = await loadPostOf(fastify, request.user, id, 'boardEdit')
+      const post = await loadPostOf(fastify, request, id, 'boardEdit')
 
       // A loan never drops out of sight: while the thing is lent out the post can neither be resolved nor turned into
       // another kind, the owner marks it as returned first

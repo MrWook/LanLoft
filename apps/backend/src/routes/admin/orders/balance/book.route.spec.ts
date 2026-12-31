@@ -6,6 +6,7 @@ import { ErrorCodes } from '../../../../fastify/errors/customErrors'
 import OrderError from '../../../../services/orders/OrderError'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
@@ -14,11 +15,14 @@ import bookRoute from './book.route'
 const book = async (
   payload: object = { kind: 'topUp', amount: 1500 },
   url = '/tournaments/5/transactions',
+  prepare?: Parameters<typeof injectAs>[4],
 ) =>
   await injectAs(
     bookRoute,
     { method: 'POST', url, payload },
     { ...ATTENDEE, userId: 9 },
+    undefined,
+    prepare,
   )
 
 describe('POST /admin/orders/balance/:userId/transactions', () => {
@@ -55,6 +59,22 @@ describe('POST /admin/orders/balance/:userId/transactions', () => {
       expect.any(Date),
     )
   })
+
+  it.each([
+    ['topUp', 500, 1500, { from: 1000, to: 1500 }],
+    ['payout', 300, 700, { from: 1000, to: 700 }],
+  ])(
+    'audits the balance from and to of a %s',
+    async (kind, amount, balance, expected) => {
+      vi.spyOn(BalanceRepository.prototype, 'book').mockResolvedValue(balance)
+      const { audits, prepare } = captureAudits()
+
+      const response = await book({ kind, amount }, undefined, prepare)
+
+      expect(response.statusCode).toBe(200)
+      expect(audits[0]?.change).toEqual({ balance: expected })
+    },
+  )
 
   it.each([1, 50000])('should accept the amount %d', async (amount) => {
     const bookMock = vi

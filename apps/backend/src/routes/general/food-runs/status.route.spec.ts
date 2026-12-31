@@ -9,17 +9,24 @@ import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
 import statusRoute from './status.route'
 
-const setStatus = (status: string, user = ATTENDEE as typeof ATTENDEE | null) =>
+const setStatus = (
+  status: string,
+  user = ATTENDEE as typeof ATTENDEE | null,
+  prepare?: Parameters<typeof injectAs>[4],
+) =>
   injectAs(
     statusRoute,
     { method: 'PUT', url: '/tournaments/4/status', payload: { status } },
     user,
+    undefined,
+    prepare,
   )
 
 const booking = { userId: 7, amount: -1600, balance: { from: 2000, to: 400 } }
@@ -65,6 +72,47 @@ describe('PUT /general/food-runs/:id/status', () => {
       { title: 'Pizza' },
       ATTENDEE.userId,
     )
+  })
+
+  it('audits the send with the status and every booking', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'send').mockResolvedValue({
+      cash: [8],
+      participantIds: [ATTENDEE.userId, 7, 8],
+      bookings: [booking],
+    })
+    vi.spyOn(Notifier.prototype, 'notify')
+    const { audits, prepare } = captureAudits()
+
+    const response = await setStatus(FoodRunStatus.ORDERED, ATTENDEE, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]?.change).toEqual({
+      status: { from: FoodRunStatus.OPEN, to: FoodRunStatus.ORDERED },
+      bookings: [booking],
+      cash: [8],
+    })
+  })
+
+  it('audits the cancel with its refunds', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
+      foodRun({ status: FoodRunStatus.ORDERED }),
+    )
+    const refund = { ...booking, amount: 1600 }
+    vi.spyOn(FoodRunRepository.prototype, 'cancel').mockResolvedValue({
+      participantIds: [ATTENDEE.userId, 7],
+      bookings: [refund],
+    })
+    vi.spyOn(Notifier.prototype, 'notify')
+    const { audits, prepare } = captureAudits()
+
+    const response = await setStatus(FoodRunStatus.CANCELED, ATTENDEE, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]?.change).toEqual({
+      status: { from: FoodRunStatus.ORDERED, to: FoodRunStatus.CANCELED },
+      bookings: [refund],
+    })
   })
 
   it('status delivered notifies all participants except the actor', async () => {
