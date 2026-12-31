@@ -94,7 +94,7 @@ const adminOrderItemTypebox = Type.Object({
   isActive: Type.Boolean(),
 })
 const adminOrderBundleTypebox = Type.Object({
-  ...Type.Omit(offerBundleTypebox, ['available']).properties,
+  ...Type.Omit(offerBundleTypebox, ['available', 'tagIds']).properties,
   isActive: Type.Boolean(),
 })
 const adminPaymentMethodTypebox = Type.Object({

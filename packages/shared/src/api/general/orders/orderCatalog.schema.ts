@@ -29,6 +29,8 @@ export const offerBundleTypebox = Type.Object({
   available: Type.Union([Type.Integer(), Type.Null()]),
   imagePath: Type.Union([Type.String(), Type.Null()]),
   contents: Type.Array(orderLineContentTypebox),
+  // The tags of its items, see bundleTags
+  tagIds: Type.Array(Type.Integer()),
 })
 
 export const offerPaymentMethodTypebox = Type.Object({

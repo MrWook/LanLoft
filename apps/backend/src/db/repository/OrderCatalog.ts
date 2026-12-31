@@ -8,7 +8,10 @@ import paymentMethodsTable from '../schema/orders/paymentMethods'
 import ordersTable from '../schema/orders/orders'
 import filesTable from '../schema/independent/files'
 import OrderError from '../../services/orders/OrderError'
-import { bundleAvailability } from '../../services/orders/orderLines'
+import {
+  bundleAvailability,
+  bundleTags,
+} from '../../services/orders/orderLines'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import type {
   OrderCatalogPayload,
@@ -113,7 +116,6 @@ class OrderCatalogRepository {
       .where(eq(itemsTable.isActive, true))
       .orderBy(asc(itemsTable.name), asc(itemsTable.id))
       .execute()
-    const tagIdsByItem = await this.findTagIds(items.map((item) => item.id))
     const bundles = await this.db
       .select(bundleColumns)
       .from(itemGroupsTable)
@@ -122,6 +124,15 @@ class OrderCatalogRepository {
       .orderBy(asc(itemGroupsTable.name), asc(itemGroupsTable.id))
       .execute()
     const contents = await this.findContents(bundles.map((bundle) => bundle.id))
+    // A bundle may hold an item that is switched off, so the tags are read for its items as well
+    const tagIdsByItem = await this.findTagIds([
+      ...new Set([
+        ...items.map((item) => item.id),
+        ...[...contents.values()].flatMap((bundleContents) =>
+          bundleContents.map((content) => content.itemId),
+        ),
+      ]),
+    ])
     const paymentMethods = await this.db
       .select(paymentMethodColumns)
       .from(paymentMethodsTable)
@@ -140,6 +151,11 @@ class OrderCatalogRepository {
           ...bundle,
           available: bundleAvailability(bundleContents),
           contents: bundleContents.map(toLineContent),
+          tagIds: bundleTags(
+            bundleContents.map(
+              (content) => tagIdsByItem.get(content.itemId) ?? [],
+            ),
+          ),
         }
       }),
       paymentMethods,

@@ -3,6 +3,12 @@ import {
   OrderLineKind,
   OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  ITEM_TAGS,
+  ItemTagKind,
+  VEGAN_TAG_ID,
+  VEGETARIAN_TAG_ID,
+} from '@repo/shared/src/api/general/orders/itemTags'
 import type { OrderLineContent } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import type { OrderLine } from '@repo/shared/src/api/general/orders/orderList.schema'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
@@ -243,6 +249,50 @@ export const bundleAvailability = (
   }
 
   return available
+}
+
+// The tags of a bundle, from one tag list per item, in ascending order. A diet holds only if every item has it, an
+// allergen or a content as soon as one item has it. A vegan item fits the vegetarian diet too, and a bundle that is
+// vegan is listed as vegan alone, since the vegetarian tag would say nothing more.
+export const bundleTags = (
+  itemTagIds: readonly (readonly number[])[],
+): number[] => {
+  if (!itemTagIds.length) {
+    return []
+  }
+
+  const tagIds = new Set<number>()
+  for (const { id, kind } of ITEM_TAGS) {
+    switch (kind) {
+      case ItemTagKind.DIET:
+        if (itemTagIds.every((ids) => ids.includes(id))) {
+          tagIds.add(id)
+        }
+        break
+      case ItemTagKind.CONTENT:
+      case ItemTagKind.ALLERGEN:
+        if (itemTagIds.some((ids) => ids.includes(id))) {
+          tagIds.add(id)
+        }
+        break
+      default: {
+        const unhandled: never = kind
+        throw new Error(`Unknown item tag kind ${String(unhandled)}`)
+      }
+    }
+  }
+
+  const isVegetarian = itemTagIds.every(
+    (ids) => ids.includes(VEGETARIAN_TAG_ID) || ids.includes(VEGAN_TAG_ID),
+  )
+  if (isVegetarian && !tagIds.has(VEGAN_TAG_ID)) {
+    tagIds.add(VEGETARIAN_TAG_ID)
+  }
+  if (tagIds.has(VEGAN_TAG_ID)) {
+    tagIds.delete(VEGETARIAN_TAG_ID)
+  }
+
+  return [...tagIds].sort((a, b) => a - b)
 }
 
 // How many of each item the orders hold that are still ordered, ready or done, from the snapshots of the lines. A line

@@ -11,6 +11,7 @@ import {
   type CatalogItemRow,
   type StoredLine,
   bundleAvailability,
+  bundleTags,
   bundleLinesAsItems,
   groupLinesByOrder,
   isNewShortage,
@@ -275,6 +276,36 @@ describe('stockToReturn', () => {
 
   it('is empty for no lines', () => {
     expect(stockToReturn([])).toEqual(new Map())
+  })
+})
+
+describe('bundleTags', () => {
+  it('keeps a diet every item has', () => {
+    expect(bundleTags([[2], [2, 11]])).toEqual([2, 11])
+  })
+
+  it('drops a diet one item lacks', () => {
+    expect(bundleTags([[1], []])).toEqual([])
+  })
+
+  it('counts a vegan item as vegetarian', () => {
+    expect(bundleTags([[2], [1]])).toEqual([1])
+  })
+
+  it('takes an allergen or content any item has', () => {
+    expect(bundleTags([[3], [5, 11]])).toEqual([3, 5, 11])
+  })
+
+  it('has no tags without items', () => {
+    expect(bundleTags([])).toEqual([])
+  })
+
+  it('drops an id that is no tag', () => {
+    expect(bundleTags([[99, 3]])).toEqual([3])
+  })
+
+  it('names only vegan for a bundle of vegan items, as vegan implies vegetarian', () => {
+    expect(bundleTags([[2], [2]])).toEqual([2])
   })
 })
 

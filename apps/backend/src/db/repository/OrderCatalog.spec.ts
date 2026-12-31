@@ -244,7 +244,43 @@ describe('OrderCatalogRepository', () => {
           available: 2,
           imagePath: null,
           contents: [{ itemId, name: itemName, quantity: 2 }],
+          tagIds: [],
         },
+      ])
+    })
+
+    it("should work out a bundle's tags from its items", async () => {
+      const { id: veganMilkId } = await repository.createItem(
+        itemBody({ tagIds: [2, 11] }),
+      )
+      itemIds.push(veganMilkId)
+      const { id: vegetarianId } = await repository.createItem(
+        itemBody({ tagIds: [1] }),
+      )
+      itemIds.push(vegetarianId)
+      const bundleId = await seedBundle([
+        { itemId: veganMilkId, quantity: 1 },
+        { itemId: vegetarianId, quantity: 1 },
+      ])
+
+      const { bundles } = await repository.findOffer()
+
+      expect(bundles.find((bundle) => bundle.id === bundleId)?.tagIds).toEqual([
+        1, 11,
+      ])
+    })
+
+    it('should count the tags of an item that is switched off in its bundle', async () => {
+      const { id: itemId } = await repository.createItem(
+        itemBody({ isActive: false, tagIds: [3] }),
+      )
+      itemIds.push(itemId)
+      const bundleId = await seedBundle([{ itemId, quantity: 1 }])
+
+      const { bundles } = await repository.findOffer()
+
+      expect(bundles.find((bundle) => bundle.id === bundleId)?.tagIds).toEqual([
+        3,
       ])
     })
 

@@ -86,6 +86,7 @@ const catalog: OrderCatalogPayload = {
       price: 500,
       available: 3,
       imagePath: null,
+      tagIds: [],
       contents: [
         { itemId: 1, name: 'Cola', quantity: 1 },
         { itemId: 2, name: 'Chips', quantity: 1 },

@@ -29,6 +29,7 @@ const offer: OrderCatalogPayload = {
       available: null,
       imagePath: null,
       contents: [{ itemId: 1, name: 'Cola', quantity: 1 }],
+      tagIds: [1],
     },
   ],
   paymentMethods: [{ id: 3, name: 'Bar', kind: PaymentMethodKind.MANUAL }],
