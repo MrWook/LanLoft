@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FastifyInstance } from 'fastify'
-import { TypeListPayloadSchema } from '@repo/shared/src/api/typeList.schema'
 import { PermissionGroupsTable } from '@repo/shared/src/db/schema/permissionGroups'
 import createServer from '../../src/server'
 import PermissionGroupsRepository from '../../src/db/repository/PermissionGroups.js'

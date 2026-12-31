@@ -12,7 +12,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       404: { $ref: 'HttpError' },
     },
   }
-  console.log(JSON.stringify(listGameServerPayloadSchema, null, 2))
 
   fastify.get(
     '',

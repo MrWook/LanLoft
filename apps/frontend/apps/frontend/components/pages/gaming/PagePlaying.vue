@@ -124,7 +124,7 @@ const playingiltered = computed(() => {
 // Reactive data
 const $config = useRuntimeConfig()
 const getGameImage = (gamedigId: string): string => {
-  return `${$config.public.imageUrl}/${gamedigId}.png`
+  return `${$config.public.imageUrl}/eti/${gamedigId}.webp`
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =

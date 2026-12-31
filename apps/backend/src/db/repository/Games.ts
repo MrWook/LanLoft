@@ -46,6 +46,7 @@ class GamesRepository {
     const result = await this.db.insert(gamesTable).values(data).execute()
 
     return {
+      ...result[0],
       ...data,
     } as GamesTable
   }

@@ -73,16 +73,16 @@
         <VBtn
           v-if="!result"
           variant="outlined"
-          @click="close"
           :disabled="isLoading"
+          @click="close"
         >
           {{ $i18n.t('common.cancel') }}
         </VBtn>
         <VBtn
           v-if="!result"
           color="primary"
-          @click="onUpdateData"
           :loading="isLoading"
+          @click="onUpdateData"
         >
           {{ $i18n.t('pages.games.updateData.start') }}
         </VBtn>
