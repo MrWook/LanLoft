@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import findRequestUser from '../../fastify/plugins/authenticate/findRequestUser'
 import {
   LIVE_UPDATES_PING,
   LIVE_UPDATES_PONG,
@@ -18,15 +19,26 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: { isPermissionNeeded: false, name: 'liveUpdates' },
     },
-    (socket) => {
-      fastify.liveUpdates.addClient(socket)
-
-      // ws hands over a text message as a Buffer
+    async (socket, request) => {
+      // ws hands over a text message as a Buffer. The listener is set before the lookup, which takes a moment.
       socket.on('message', (data) => {
         if (Buffer.isBuffer(data) && data.toString() === LIVE_UPDATES_PING) {
           socket.send(LIVE_UPDATES_PONG)
         }
       })
+
+      const user = await findRequestUser(fastify.db, request)
+      // The client may have left while the user was read
+      if (socket.readyState !== socket.OPEN) {
+        return
+      }
+      fastify.liveUpdates.addClient(
+        socket,
+        user && {
+          user,
+          verify: () => findRequestUser(fastify.db, request),
+        },
+      )
     },
   )
 }

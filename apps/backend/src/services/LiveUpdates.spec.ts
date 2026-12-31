@@ -2,6 +2,7 @@ import EventEmitter from 'events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WebSocket } from '@fastify/websocket'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import type { RequestUser } from '../fastify/plugins/authenticate/findRequestUser'
 import LiveUpdatesService from './LiveUpdates'
 
 const delay = 1000
@@ -14,6 +15,9 @@ const createClient = () => {
     send: vi.fn(),
     ping: vi.fn(),
     // ws emits close once the socket is terminated
+    close: vi.fn(function (this: EventEmitter) {
+      this.emit('close')
+    }),
     terminate: vi.fn(function (this: EventEmitter) {
       this.emit('close')
     }),
@@ -23,9 +27,30 @@ const createClient = () => {
 
 const addClient = (service: LiveUpdatesService) => {
   const client = createClient()
-  service.addClient(client as unknown as WebSocket)
+  service.addClient(client as unknown as WebSocket, null)
   return client
 }
+
+const attendee: RequestUser = {
+  userId: 1,
+  permissionGroupId: 10,
+  isSuper: false,
+}
+
+const addUserClient = async (
+  service: LiveUpdatesService,
+  user: RequestUser,
+  verify: () => Promise<RequestUser | null> = async () => user,
+) => {
+  const client = createClient()
+  service.addClient(client as unknown as WebSocket, { user, verify })
+  // lets the permissions of the group load
+  await vi.advanceTimersByTimeAsync(0)
+  return client
+}
+
+const holdsChatList = async () => ['chatList']
+const presenceGrace = 30_000
 
 const sentTopics = (client: ReturnType<typeof createClient>) => {
   return client.send.mock.calls.map(
@@ -168,5 +193,216 @@ describe('LiveUpdatesService', () => {
 
     expect(client.ping).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  describe('with users', () => {
+    const createService = (
+      loadHeldPermissions: (
+        id: number,
+      ) => Promise<readonly string[]> = holdsChatList,
+    ) =>
+      new LiveUpdatesService(delay, 30_000, loadHeldPermissions, presenceGrace)
+
+    const event = {
+      kind: 'conversation.changed',
+      conversationId: 5,
+    } as const
+
+    it('should send a chat event only to the sockets of the given users', async () => {
+      const service = createService()
+      const first = await addUserClient(service, attendee)
+      const firstSecondTab = await addUserClient(service, attendee)
+      const other = await addUserClient(service, { ...attendee, userId: 2 })
+      const guest = addClient(service)
+      first.send.mockClear()
+      firstSecondTab.send.mockClear()
+      other.send.mockClear()
+
+      service.sendToUsers([1], event)
+
+      const expected = [{ type: 'chat', event }]
+      expect(sentTopics(first)).toEqual(expected)
+      expect(sentTopics(firstSecondTab)).toEqual(expected)
+      expect(other.send).not.toHaveBeenCalled()
+      expect(guest.send).not.toHaveBeenCalled()
+    })
+
+    it('should send a room event to holders of chatList and to super users, not to guests', async () => {
+      const service = createService(async (id) =>
+        id === 10 ? ['chatList'] : [],
+      )
+      const holder = await addUserClient(service, attendee)
+      const superUser = await addUserClient(service, {
+        userId: 2,
+        permissionGroupId: 11,
+        isSuper: true,
+      })
+      const without = await addUserClient(service, {
+        userId: 3,
+        permissionGroupId: 12,
+        isSuper: false,
+      })
+      const guest = addClient(service)
+      ;[holder, superUser, without].forEach((client) => {
+        client.send.mockClear()
+      })
+
+      service.sendToHolders('chatList', event)
+
+      expect(holder.send).toHaveBeenCalledOnce()
+      expect(superUser.send).toHaveBeenCalledOnce()
+      expect(without.send).not.toHaveBeenCalled()
+      expect(guest.send).not.toHaveBeenCalled()
+    })
+
+    it('should stop sending room events after the group loses chatList', async () => {
+      const loadHeld = vi
+        .fn<(id: number) => Promise<readonly string[]>>()
+        .mockResolvedValueOnce(['chatList'])
+        .mockResolvedValue([])
+      const service = createService(loadHeld)
+      const client = await addUserClient(service, attendee)
+      client.send.mockClear()
+
+      service.sendToHolders('chatList', event)
+      expect(client.send).toHaveBeenCalledOnce()
+      client.send.mockClear()
+
+      service.publish([LiveUpdateTopic.PERMISSIONS])
+      await vi.advanceTimersByTimeAsync(delay)
+      client.send.mockClear()
+      service.sendToHolders('chatList', event)
+
+      expect(client.send).not.toHaveBeenCalled()
+    })
+
+    it('should announce a user online with their first socket and offline 30 s after their last closed', async () => {
+      const service = createService()
+      const watcher = await addUserClient(service, {
+        ...attendee,
+        userId: 2,
+      })
+      watcher.send.mockClear()
+
+      const first = await addUserClient(service, attendee)
+      await addUserClient(service, attendee)
+      expect(sentTopics(watcher)).toEqual([
+        {
+          type: 'chat',
+          event: { kind: 'presence.changed', userId: 1, isOnline: true },
+        },
+      ])
+      expect(service.hasOpenSocket(1)).toBe(true)
+
+      first.emit('close')
+      expect(service.hasOpenSocket(1)).toBe(true)
+      expect(watcher.send).toHaveBeenCalledOnce()
+    })
+
+    it('should announce offline once the grace after the last socket is over', async () => {
+      const service = createService()
+      const watcher = await addUserClient(service, {
+        ...attendee,
+        userId: 2,
+      })
+      const client = await addUserClient(service, attendee)
+      watcher.send.mockClear()
+
+      client.emit('close')
+      expect(service.hasOpenSocket(1)).toBe(false)
+      expect(service.onlineUserIds()).toContain(1)
+      vi.advanceTimersByTime(presenceGrace - 1)
+      expect(watcher.send).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+
+      expect(sentTopics(watcher)).toEqual([
+        {
+          type: 'chat',
+          event: { kind: 'presence.changed', userId: 1, isOnline: false },
+        },
+      ])
+      expect(service.onlineUserIds()).not.toContain(1)
+    })
+
+    it('should not announce offline when a second tab reconnects within the grace', async () => {
+      const service = createService()
+      const watcher = await addUserClient(service, {
+        ...attendee,
+        userId: 2,
+      })
+      const client = await addUserClient(service, attendee)
+      watcher.send.mockClear()
+
+      client.emit('close')
+      vi.advanceTimersByTime(presenceGrace / 2)
+      await addUserClient(service, attendee)
+      vi.advanceTimersByTime(presenceGrace * 2)
+
+      expect(watcher.send).not.toHaveBeenCalled()
+      expect(service.onlineUserIds()).toContain(1)
+    })
+
+    it('should close the sockets of a user on closeUser', async () => {
+      const service = createService()
+      const client = await addUserClient(service, attendee)
+      const other = await addUserClient(service, { ...attendee, userId: 2 })
+
+      service.closeUser(1)
+
+      expect(client.close).toHaveBeenCalledWith(4001)
+      expect(other.close).not.toHaveBeenCalled()
+    })
+
+    it('should close a socket on the heartbeat once verify gives null', async () => {
+      const service = createService()
+      const verify = vi
+        .fn<() => Promise<RequestUser | null>>()
+        .mockResolvedValueOnce(attendee)
+        .mockResolvedValue(null)
+      const client = await addUserClient(service, attendee, verify)
+      client.ping.mockImplementation(() => client.emit('pong'))
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(client.close).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(30_000)
+
+      expect(client.close).toHaveBeenCalledWith(4001)
+    })
+
+    it('should not fail when a socket closes while verify is pending', async () => {
+      const service = createService()
+      let resolveVerify: (user: RequestUser | null) => void = () => undefined
+      const client = await addUserClient(
+        service,
+        attendee,
+        () =>
+          new Promise((resolve) => {
+            resolveVerify = resolve
+          }),
+      )
+      client.ping.mockImplementation(() => client.emit('pong'))
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      client.emit('close')
+      resolveVerify(null)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(client.close).not.toHaveBeenCalled()
+    })
+
+    it('should still batch the topics for guests and users alike', async () => {
+      const service = createService()
+      const guest = addClient(service)
+      const user = await addUserClient(service, attendee)
+      user.send.mockClear()
+
+      service.publish([LiveUpdateTopic.PLAYING])
+      service.publish([LiveUpdateTopic.RULES])
+      await vi.advanceTimersByTimeAsync(delay)
+
+      const expected = [{ type: 'topics', topics: ['playing', 'rules'] }]
+      expect(sentTopics(guest)).toEqual(expected)
+      expect(sentTopics(user)).toEqual(expected)
+    })
   })
 })

@@ -1,8 +1,24 @@
 import type { WebSocket } from '@fastify/websocket'
-import type {
-  LiveUpdatesMessage,
+import type { RequestUser } from '../fastify/plugins/authenticate/findRequestUser'
+import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
+import { CHAT_PRESENCE_GRACE_MS } from '@repo/shared/src/api/general/chat/chat.schema'
+import {
+  type LiveUpdatesMessage,
   LiveUpdateTopic,
 } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+
+// The socket of a logged-in user: the user is read again on the heartbeat and when users or permissions change
+export interface LiveUpdatesSession {
+  user: RequestUser
+  verify: () => Promise<RequestUser | null>
+}
+
+interface SocketSession extends LiveUpdatesSession {
+  held: ReadonlySet<string>
+}
+
+// The close code of a socket whose user is gone, blocked or has to log in again
+const SESSION_ENDED_CODE = 4001
 
 // Tells the connected clients which data changed, so they refetch it instead of polling
 class LiveUpdatesService {
@@ -17,6 +33,13 @@ class LiveUpdatesService {
 
   private heartbeat: NodeJS.Timeout | null = null
 
+  private sessions = new Map<WebSocket, SocketSession>()
+
+  // How many sockets (tabs) a user has open, and the timers that announce a user offline once the grace is over
+  private socketCounts = new Map<number, number>()
+
+  private offlineTimers = new Map<number, NodeJS.Timeout>()
+
   private pendingTopics = new Set<LiveUpdateTopic>()
 
   private timeout: NodeJS.Timeout | null = null
@@ -26,16 +49,31 @@ class LiveUpdatesService {
   constructor(
     private delay = 1000,
     private heartbeatInterval = 30_000,
+    private loadHeldPermissions: (
+      permissionGroupId: number,
+    ) => Promise<readonly string[]> = async () => [],
+    private presenceGrace = CHAT_PRESENCE_GRACE_MS,
   ) {}
 
-  public addClient(client: WebSocket) {
+  // A guest has no session
+  public addClient(client: WebSocket, session: LiveUpdatesSession | null) {
     this.clients.add(client)
     this.alive.add(client)
     client.on('pong', () => {
       this.alive.add(client)
     })
+    if (session) {
+      this.sessions.set(client, { ...session, held: new Set() })
+      this.userConnected(session.user.userId)
+      void this.reloadHeld(client)
+    }
     client.on('close', () => {
       this.clients.delete(client)
+      const closed = this.sessions.get(client)
+      if (closed) {
+        this.sessions.delete(client)
+        this.userDisconnected(closed.user.userId)
+      }
       if (this.clients.size === 0) {
         this.stopHeartbeat()
       }
@@ -57,7 +95,42 @@ class LiveUpdatesService {
     }, this.delay)
   }
 
+  public sendToUsers(userIds: readonly number[], event: ChatEvent) {
+    this.sendChat(event, (session) => userIds.includes(session.user.userId))
+  }
+
+  // The holders of a permission, and the super users who hold every one
+  public sendToHolders(permission: string, event: ChatEvent) {
+    this.sendChat(
+      event,
+      (session) => session.user.isSuper || session.held.has(permission),
+    )
+  }
+
+  public closeUser(userId: number) {
+    this.sessions.forEach((session, client) => {
+      if (session.user.userId === userId) {
+        client.close(SESSION_ENDED_CODE)
+      }
+    })
+  }
+
+  public hasOpenSocket(userId: number) {
+    return (this.socketCounts.get(userId) ?? 0) > 0
+  }
+
+  // A user whose last socket closed stays online until the grace is over, so a reload doesn't flicker
+  public onlineUserIds() {
+    return [
+      ...new Set([...this.socketCounts.keys(), ...this.offlineTimers.keys()]),
+    ]
+  }
+
   public stop() {
+    this.offlineTimers.forEach((timer) => {
+      clearTimeout(timer)
+    })
+    this.offlineTimers.clear()
     if (this.timeout) {
       clearTimeout(this.timeout)
       this.timeout = null
@@ -75,6 +148,108 @@ class LiveUpdatesService {
       }
       this.alive.delete(client)
       client.ping()
+      void this.verifySession(client, false)
+    })
+  }
+
+  private userConnected(userId: number) {
+    const timer = this.offlineTimers.get(userId)
+    const count = this.socketCounts.get(userId) ?? 0
+    this.socketCounts.set(userId, count + 1)
+    if (timer) {
+      // back within the grace: nobody was told the user left
+      clearTimeout(timer)
+      this.offlineTimers.delete(userId)
+      return
+    }
+    if (count === 0) {
+      this.announcePresence(userId, true)
+    }
+  }
+
+  private userDisconnected(userId: number) {
+    const count = (this.socketCounts.get(userId) ?? 1) - 1
+    if (count > 0) {
+      this.socketCounts.set(userId, count)
+      return
+    }
+    this.socketCounts.delete(userId)
+    this.offlineTimers.set(
+      userId,
+      setTimeout(() => {
+        this.offlineTimers.delete(userId)
+        this.announcePresence(userId, false)
+      }, this.presenceGrace).unref(),
+    )
+  }
+
+  private announcePresence(userId: number, isOnline: boolean) {
+    this.sendToHolders('chatList', {
+      kind: 'presence.changed',
+      userId,
+      isOnline,
+    })
+  }
+
+  private async reloadHeld(client: WebSocket) {
+    const session = this.sessions.get(client)
+    if (!session) {
+      return
+    }
+    try {
+      const held = await this.loadHeldPermissions(
+        session.user.permissionGroupId,
+      )
+      // The socket may have closed, or the user may have moved to another group, while the permissions loaded
+      const current = this.sessions.get(client)
+      if (current?.user.permissionGroupId === session.user.permissionGroupId) {
+        current.held = new Set(held)
+      }
+    } catch {
+      // The old permissions stay until the next change
+    }
+  }
+
+  // Reads the user again: a user who is gone or blocked loses the socket, a changed group loads its permissions
+  private async verifySession(client: WebSocket, isForcingReload: boolean) {
+    const session = this.sessions.get(client)
+    if (!session) {
+      return
+    }
+    let user: RequestUser | null
+    try {
+      user = await session.verify()
+    } catch {
+      // A failed lookup says nothing about the user, so the socket stays
+      return
+    }
+    // The socket may have closed while the lookup ran
+    const current = this.sessions.get(client)
+    if (!current) {
+      return
+    }
+    if (!user) {
+      client.close(SESSION_ENDED_CODE)
+      return
+    }
+    const hasMovedGroup =
+      user.permissionGroupId !== current.user.permissionGroupId
+    current.user = user
+    if (isForcingReload || hasMovedGroup) {
+      await this.reloadHeld(client)
+    }
+  }
+
+  private sendChat(
+    event: ChatEvent,
+    isReceiver: (session: SocketSession) => boolean,
+  ) {
+    const message: LiveUpdatesMessage = { type: 'chat', event }
+    const data = JSON.stringify(message)
+    this.sessions.forEach((session, client) => {
+      if (client.readyState === client.OPEN && isReceiver(session)) {
+        client.send(data)
+      }
     })
   }
 
@@ -99,6 +274,15 @@ class LiveUpdatesService {
         client.send(data)
       }
     })
+
+    if (
+      message.topics.includes(LiveUpdateTopic.PERMISSIONS) ||
+      message.topics.includes(LiveUpdateTopic.USERS)
+    ) {
+      this.sessions.forEach((_session, client) => {
+        void this.verifySession(client, true)
+      })
+    }
   }
 }
 
