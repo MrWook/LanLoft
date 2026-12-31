@@ -716,6 +716,7 @@
       "areas": {
         "adminAnnouncements": "Ansagen-Übersicht",
         "adminAttendance": "Anwesenheit",
+        "adminAuditLog": "Änderungsprotokoll",
         "adminFeedback": "Feedback",
         "adminGames": "Spiele",
         "adminOrders": "Bestellungen verwalten",
@@ -865,6 +866,7 @@
         "boardBorrowRequest": "Anfragen, etwas auszuleihen",
         "boardModerate": "Alle Posts bearbeiten, löschen und verleihen",
         "dutyList": "Den Dienstplan ansehen",
+        "auditLogList": "Das Änderungsprotokoll ansehen",
         "dutyCreate": "Eine Schicht einplanen",
         "dutyEdit": "Eine Schicht bearbeiten",
         "dutyDelete": "Eine Schicht löschen",

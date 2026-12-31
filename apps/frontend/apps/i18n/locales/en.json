@@ -773,6 +773,7 @@
       "areas": {
         "adminAnnouncements": "Announcement overview",
         "adminAttendance": "Attendance",
+        "adminAuditLog": "Audit log",
         "adminFeedback": "Feedback",
         "adminGames": "Games",
         "adminOrders": "Manage orders",
@@ -922,6 +923,7 @@
         "boardBorrowRequest": "Ask to borrow something",
         "boardModerate": "Edit, delete and lend any board post",
         "dutyList": "View the duty rota",
+        "auditLogList": "View the audit log",
         "dutyCreate": "Plan a duty shift",
         "dutyEdit": "Edit a duty shift",
         "dutyDelete": "Delete a duty shift",

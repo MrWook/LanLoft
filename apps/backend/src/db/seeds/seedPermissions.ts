@@ -40,6 +40,7 @@ export default async function seedPermissions(db: MySql2Database) {
       { id: 34, routeName: 'helpDeskCreate', permissionGroupId: 2 },
       { id: 35, routeName: 'helpDeskMine', permissionGroupId: 2 },
       { id: 36, routeName: 'helpDeskClose', permissionGroupId: 2 },
+      { id: 38, routeName: 'auditLogList', permissionGroupId: 1 },
       { id: 39, routeName: 'foodRunsList', permissionGroupId: 2 },
       { id: 40, routeName: 'foodRunsJoin', permissionGroupId: 2 },
       { id: 41, routeName: 'foodRunsHost', permissionGroupId: 2 },

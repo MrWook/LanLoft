@@ -2,7 +2,8 @@ import { afterAll, beforeAll, it, describe, expect, vi } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ListPermissionGroupsPayloadSchema } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
+import permissionsTable from './db/schema/permissions'
 import createServer from './createServer'
 import usersTable from './db/schema/users'
 import GameSearchRepository from './db/repository/GameSearch'
@@ -345,6 +346,33 @@ describe('routes', () => {
         expect([...new Set(unlabeled)]).toEqual([])
       },
     )
+  })
+
+  describe('audit log list', () => {
+    it('auditLogList is refused for group 2 (403)', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/admin/audit-log',
+        cookies: await attendeeCookie(),
+      })
+
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('the admin group holds auditLogList', async () => {
+      const rows = await app.db
+        .select()
+        .from(permissionsTable)
+        .where(
+          and(
+            eq(permissionsTable.routeName, 'auditLogList'),
+            eq(permissionsTable.permissionGroupId, 1),
+          ),
+        )
+        .execute()
+
+      expect(rows).toHaveLength(1)
+    })
   })
 
   describe('board', () => {

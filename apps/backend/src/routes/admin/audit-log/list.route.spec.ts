@@ -1,0 +1,108 @@
+import { describe, expect, it, vi } from 'vitest'
+import AuditLogRepository from '../../../db/repository/AuditLog'
+import setupFastify from '../../../../tests/setup/setupFastify'
+import listAuditLogRoute from './list.route'
+
+const entry = {
+  id: 7,
+  createdAt: new Date('2031-06-15T10:00:00.000Z'),
+  userId: 1,
+  username: 'admin',
+  method: 'DELETE',
+  routeName: 'tournamentDelete',
+  url: '/api/gaming/tournaments/:id',
+  scope: 'staff' as const,
+  targetId: 3,
+  change: null,
+}
+
+describe('GET /admin/audit-log', () => {
+  const setup = async () => {
+    const app = await setupFastify()
+    app.register(listAuditLogRoute, { prefix: '/audit-log' })
+    return app
+  }
+
+  it('passes the filters, the scope and the page size to the repository', async () => {
+    const find = vi
+      .spyOn(AuditLogRepository.prototype, 'find')
+      .mockResolvedValue({ entries: [], hasMore: false })
+    vi.spyOn(
+      AuditLogRepository.prototype,
+      'findFilterOptions',
+    ).mockResolvedValue({ usernames: [], routeNames: [] })
+    const app = await setup()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/audit-log?username=admin&routeName=tournamentDelete&targetId=3&scope=staff&beforeId=50',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(find).toHaveBeenCalledWith(
+      {
+        username: 'admin',
+        routeName: 'tournamentDelete',
+        targetId: 3,
+        scope: 'staff',
+        beforeId: 50,
+      },
+      100,
+    )
+  })
+
+  it('returns the entries with the filter options', async () => {
+    vi.spyOn(AuditLogRepository.prototype, 'find').mockResolvedValue({
+      entries: [entry],
+      hasMore: true,
+    })
+    vi.spyOn(
+      AuditLogRepository.prototype,
+      'findFilterOptions',
+    ).mockResolvedValue({
+      usernames: ['admin'],
+      routeNames: ['tournamentDelete'],
+    })
+    const app = await setup()
+
+    const response = await app.inject({ method: 'GET', url: '/audit-log' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({
+      entries: [
+        {
+          id: 7,
+          createdAt: '2031-06-15T10:00:00.000Z',
+          username: 'admin',
+          method: 'DELETE',
+          routeName: 'tournamentDelete',
+          url: '/api/gaming/tournaments/:id',
+          scope: 'staff',
+          targetId: 3,
+          change: null,
+        },
+      ],
+      hasMore: true,
+      usernames: ['admin'],
+      routeNames: ['tournamentDelete'],
+    })
+  })
+
+  it.each(['targetId=0', 'scope=everyone', 'beforeId=0'])(
+    'refuses %s',
+    async (query) => {
+      const find = vi
+        .spyOn(AuditLogRepository.prototype, 'find')
+        .mockResolvedValue({ entries: [], hasMore: false })
+      const app = await setup()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/audit-log?${query}`,
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(find).not.toHaveBeenCalled()
+    },
+  )
+})
