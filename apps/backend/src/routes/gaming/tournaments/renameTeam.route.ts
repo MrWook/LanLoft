@@ -3,6 +3,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { tournamentTeamParamsSchema } from '@repo/shared/src/api/gaming/tournaments/tournamentParams.schema'
 import { renameTeamBodySchema } from '@repo/shared/src/api/gaming/tournaments/teams.schema'
+import TournamentRepository from '../../../db/repository/Tournament'
 import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
 import requireRequestUser from './helper/requireRequestUser'
 import requireTeamCaptain from './helper/requireTeamCaptain'
@@ -11,7 +12,8 @@ import { OPEN_STATUSES } from './helper/teamChangeStatuses'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
-    description: 'Rename a team, which only its captain may do',
+    description:
+      'Rename a team, which only its captain may do. A single player has no team name to choose.',
     tags: ['tournaments'],
     params: tournamentTeamParamsSchema,
     body: renameTeamBodySchema,
@@ -39,6 +41,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         user.userId,
         'tournamentTeamRename',
       )
+
+      // A team of one shows its player's name, the admin may still rename it
+      const tournament = await new TournamentRepository(fastify.db).findById(
+        request.params.id,
+      )
+      if (!tournament) {
+        throw fastify.customErrors.notFound({ origin: 'tournamentTeamRename' })
+      }
+      if (tournament.teamSize === 1) {
+        throw fastify.customErrors.accessDenied({
+          origin: 'tournamentTeamRename',
+        })
+      }
 
       try {
         await new TournamentTeamsRepository(fastify.db).updateTeam(

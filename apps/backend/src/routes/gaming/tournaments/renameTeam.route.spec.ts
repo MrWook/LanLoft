@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import TournamentRepository from '../../../db/repository/Tournament'
 import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import TournamentError from '../../../services/tournament/TournamentError'
@@ -8,6 +9,7 @@ import {
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
+import { storedTournament } from '../../../../tests/tournament/stored'
 import renameTeamRoute from './renameTeam.route'
 
 const rename = async (payload: object, url = '/tournaments/3/teams/7') =>
@@ -17,6 +19,17 @@ const membership = (teamId: number, isCaptain: boolean) =>
   vi
     .spyOn(TournamentTeamsRepository.prototype, 'findMembership')
     .mockResolvedValue({ teamId, memberId: 10, isCaptain })
+
+// Teams of two by default, a team of one is a single player who has no team name to choose
+const tournamentWithTeamSize = (teamSize = 2) =>
+  vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+    ...storedTournament({
+      id: 3,
+      status: TournamentStatus.REGISTRATION,
+      teamSize,
+    }),
+    gameEtiId: null,
+  })
 
 describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
   it('should need a permission and publish the tournaments topic', async () => {
@@ -34,6 +47,7 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
 
   it('should rename the team for its captain while the sign-ups are open', async () => {
     const findMembershipMock = membership(7, true)
+    const findTournamentMock = tournamentWithTeamSize()
     const updateTeamMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'updateTeam')
       .mockResolvedValue()
@@ -42,6 +56,7 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
 
     expect(response.statusCode).toBe(200)
     expect(findMembershipMock).toHaveBeenCalledWith(3, 5)
+    expect(findTournamentMock).toHaveBeenCalledWith(3)
     expect(updateTeamMock).toHaveBeenCalledWith(3, 7, { name: 'Team Rocket' }, [
       TournamentStatus.REGISTRATION,
       TournamentStatus.CHECK_IN,
@@ -65,6 +80,35 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
     expect(updateTeamMock).not.toHaveBeenCalled()
   })
 
+  it('should refuse the captain of a team of one, who plays under their own name', async () => {
+    membership(7, true)
+    tournamentWithTeamSize(1)
+    const updateTeamMock = vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'updateTeam',
+    )
+
+    const response = await rename({ name: 'Team Rocket' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.json().code).toBe('accessDenied')
+    expect(updateTeamMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 404 when the tournament is gone', async () => {
+    membership(7, true)
+    vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue(null)
+    const updateTeamMock = vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'updateTeam',
+    )
+
+    const response = await rename({ name: 'Team Rocket' })
+
+    expect(response.statusCode).toBe(404)
+    expect(updateTeamMock).not.toHaveBeenCalled()
+  })
+
   it('should refuse a user who is in no team', async () => {
     vi.spyOn(
       TournamentTeamsRepository.prototype,
@@ -85,6 +129,7 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
     'should answer with the code %s the repository refuses with',
     async (code) => {
       membership(7, true)
+      tournamentWithTeamSize()
       vi.spyOn(
         TournamentTeamsRepository.prototype,
         'updateTeam',
