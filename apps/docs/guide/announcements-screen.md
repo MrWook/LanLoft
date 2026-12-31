@@ -12,7 +12,7 @@ a page for a TV or projector in the hall that shows what is going on.
 3. Pick the **Recipients**. Leave all recipient fields empty to reach everyone. You can also pick the players of a
    tournament, a permission group (e.g. all `orga` members) or everyone seated in a seating plan. Narrower still:
    **Seating tables** reaches who sits at a table, **Seating areas** reaches who sits at the tables whose middle lies
-   inside the area (a table on the border belongs to one area only), and **Games** reaches who ETI shows playing the
+   inside the area (a table whose middle lies on a border shared by two areas counts for both), and **Games** reaches who ETI shows playing the
    game at the moment the announcement goes out. Only players linked to a user are reached that way (see
    [Who is playing](./eti)), and a game without an ETI id is not listed. The tables and areas are those of the
    active seating plan. An area is named by its label, else by the seats of its tables (`C1–C8`), else `#` and its

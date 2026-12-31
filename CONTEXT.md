@@ -114,7 +114,7 @@ The numbers and highlights of an archived Party, stored with it; the money figur
 _Avoid_: Statistics, summary
 
 **Announcement**:
-A message the orga sends to everyone or to chosen Users, Tournaments, Permission groups or Seating plans, as a push and in the app; a Scheduled announcement goes out at a set time.
+A message the orga sends to everyone or to chosen Users, Tournaments, Permission groups, Seating plans, seating tables, seating areas or Games, as a push and in the app; a Scheduled announcement goes out at a set time.
 _Avoid_: Broadcast, news
 
 **Takeover**:
