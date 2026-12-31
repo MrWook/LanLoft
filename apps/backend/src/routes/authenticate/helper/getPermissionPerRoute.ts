@@ -17,12 +17,12 @@ const getPermissionsPerRoute = async (
     await permissionsRepository.findHeldRouteNames(permissionGroupId),
   )
 
-  if (isSuper) {
-    return flatRouteConfigs
-  }
-  return flatRouteConfigs.filter((route) => {
-    return !route.isPermissionNeeded || heldRouteNames.has(route.name)
-  })
+  // Only the names the frontend checks go out: a public route needs no check, and several methods may share a name.
+  const names = flatRouteConfigs
+    .filter((route) => route.isPermissionNeeded)
+    .filter((route) => isSuper || heldRouteNames.has(route.name))
+    .map((route) => route.name)
+  return [...new Set(names)]
 }
 
 export default getPermissionsPerRoute

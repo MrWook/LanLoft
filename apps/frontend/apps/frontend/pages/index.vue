@@ -54,7 +54,7 @@ const TournamentsSection = defineAsyncComponent(
 const $settings = useSettings()
 
 const checkIsPageActive = (path: string) => {
-  return $settings.isPageActive(path, $settings.settings.value.menu)
+  return $settings.isPageActive(path, $settings.menu.value)
 }
 
 // the announcements first, then what is happening right now, the question the home page answers

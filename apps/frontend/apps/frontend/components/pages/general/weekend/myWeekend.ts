@@ -57,10 +57,15 @@ export const ownLoans = (
   }
 }
 
+export interface OwnSeat {
+  seatLabel: string
+  elementLabel: string
+}
+
 export const ownSeat = (
   plan: SeatingPlan | null,
   userId: number,
-): { seatLabel: string; elementLabel: string } | null => {
+): OwnSeat | null => {
   if (!plan) {
     return null
   }

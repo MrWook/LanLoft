@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
-import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import authMiddleware from './auth.global'
+import setMenu from '~~/tests/utils/setMenu'
 
+vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
 
 const route = (fullPath: string) => {
@@ -18,7 +19,7 @@ describe('auth.global middleware', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-15T12:00:00.000Z'))
     vi.mocked(useApiCall).mockResolvedValue(true)
-    useSettings().settings.value.menu = [
+    setMenu([
       {
         id: 1,
         key: 'rules',
@@ -33,7 +34,7 @@ describe('auth.global middleware', () => {
         permissionRouteName: 'usersList',
         props: { to: '/admin/users' },
       },
-    ]
+    ])
   })
 
   afterEach(() => {

@@ -1,9 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import usePermissions from './usePermissions'
-import useSettings, { type MenuRoutes } from './useSettings'
+import type { MenuRoutes } from './useSettings'
 import useUser from './useUser'
+import setMenu from '~~/tests/utils/setMenu'
+
+vi.mock('~/utils/getMenu')
 
 const menu: MenuRoutes[] = [
   {
@@ -26,6 +29,7 @@ const menu: MenuRoutes[] = [
         key: 'users',
         isActive: true,
         needPermission: true,
+        permissionRouteName: 'usersList',
         props: { to: '/admin/users' },
       },
       {
@@ -41,17 +45,12 @@ const menu: MenuRoutes[] = [
         key: 'feedback',
         isActive: false,
         needPermission: true,
+        permissionRouteName: 'feedbackList',
         props: { to: '/admin/feedback' },
       },
     ],
   },
 ]
-
-const allowRoute = (method: string, url: string, name = 'someRoute') => {
-  const { user } = useUser()
-  user.value.isLoggedIn = true
-  user.value.permissions.push({ name, method, url, isPermissionNeeded: true })
-}
 
 const keys = (entries: MenuRoutes[]): unknown[] =>
   entries.map((entry) =>
@@ -60,7 +59,7 @@ const keys = (entries: MenuRoutes[]): unknown[] =>
 
 describe('usePermissions', () => {
   beforeEach(() => {
-    useSettings().settings.value.menu = structuredClone(menu)
+    setMenu(menu)
   })
 
   describe('userMenu', () => {
@@ -70,8 +69,8 @@ describe('usePermissions', () => {
       expect(keys(userMenu.value)).toEqual([{ general: ['rules'] }])
     })
 
-    it('should show the pages whose data the user may load', () => {
-      allowRoute('GET', '/api/admin/users')
+    it('should show the pages whose permission the user holds', () => {
+      grantPermissions('usersList')
 
       const { userMenu } = usePermissions()
 
@@ -81,23 +80,22 @@ describe('usePermissions', () => {
       ])
     })
 
-    it('should show a page with a permission route name only with that route', () => {
-      // every visitor may load the settings
-      allowRoute('GET', '/api/admin/settings')
+    it('should show a page only with its permission route name', () => {
+      grantPermissions('usersEdit')
       const { userMenu } = usePermissions()
 
       expect(keys(userMenu.value)).toEqual([{ general: ['rules'] }])
 
       grantPermissions('settingsEdit')
 
-      expect(keys(usePermissions().userMenu.value)).toEqual([
+      expect(keys(userMenu.value)).toEqual([
         { general: ['rules'] },
         { admin: ['settings'] },
       ])
     })
 
     it('should hide inactive pages even with permission', () => {
-      allowRoute('GET', '/api/admin/feedback')
+      grantPermissions('feedbackList')
 
       const { userMenu } = usePermissions()
 
@@ -108,14 +106,7 @@ describe('usePermissions', () => {
       const { userMenu } = usePermissions()
       const { user } = useUser()
 
-      user.value.permissions = [
-        {
-          name: 'usersList',
-          method: 'get',
-          url: '/api/admin/users',
-          isPermissionNeeded: true,
-        },
-      ]
+      user.value.permissions = ['usersList']
       user.value.isLoggedIn = true
       await nextTick()
 
@@ -127,7 +118,7 @@ describe('usePermissions', () => {
 
     // an admin who changes the user's group, which checkUser then loads
     it('should follow a change of the permissions while logged in', () => {
-      allowRoute('GET', '/api/admin/users')
+      grantPermissions('usersList')
       const { userMenu } = usePermissions()
       expect(keys(userMenu.value)).toEqual([
         { general: ['rules'] },
@@ -137,18 +128,6 @@ describe('usePermissions', () => {
       useUser().user.value.permissions = []
 
       expect(keys(userMenu.value)).toEqual([{ general: ['rules'] }])
-    })
-  })
-
-  describe('checkRoutePermission', () => {
-    it.each([
-      ['/api/admin/users', 'get', true],
-      ['/api/admin/users', 'post', false],
-      ['/api/admin/settings', 'get', false],
-    ])('should allow %s %s: %s', (url, method, isAllowed) => {
-      allowRoute('GET', '/api/admin/users')
-
-      expect(usePermissions().checkRoutePermission(url, method)).toBe(isAllowed)
     })
   })
 
@@ -177,13 +156,13 @@ describe('usePermissions', () => {
 
       expect(checkIfRouteIsAllowed('/admin/users')).toBe(false)
 
-      allowRoute('GET', '/api/admin/users')
+      grantPermissions('usersList')
 
       expect(checkIfRouteIsAllowed('/admin/users')).toBe(true)
     })
 
-    it('should only allow a page with a permission route name with that route', () => {
-      allowRoute('GET', '/api/admin/settings')
+    it('should only allow a page with its permission route name', () => {
+      grantPermissions('usersEdit')
       const { checkIfRouteIsAllowed } = usePermissions()
 
       expect(checkIfRouteIsAllowed('/admin/settings')).toBe(false)
@@ -199,7 +178,7 @@ describe('usePermissions', () => {
       expect(checkIfRouteIsAllowed('/admin/users/7')).toBe(false)
       expect(checkIfRouteIsAllowed('/admin/users/7/print')).toBe(false)
 
-      allowRoute('GET', '/api/admin/users')
+      grantPermissions('usersList')
 
       expect(checkIfRouteIsAllowed('/admin/users/7')).toBe(true)
     })

@@ -1,13 +1,8 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 
-export const permissionsTypebox = Type.Array(
-  Type.Object({
-    name: Type.String(),
-    method: Type.String(),
-    isPermissionNeeded: Type.Boolean(),
-    url: Type.String(),
-  }),
-)
+// The names of the routes that need a permission and that the user holds. The frontend only shows or hides by them,
+// the backend checks every request on its own, so public routes are left out to keep the page's payload small.
+export const permissionsTypebox = Type.Array(Type.String())
 
 export const loginBodySchema = Type.Object({
   username: Type.String(),

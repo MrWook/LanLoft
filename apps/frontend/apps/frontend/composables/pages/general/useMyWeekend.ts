@@ -11,7 +11,7 @@ import {
   ownLoans,
   ownSeat,
   upcomingReminders,
-  type SeatingPlan,
+  type OwnSeat,
 } from '~/components/pages/general/weekend/myWeekend'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
@@ -31,7 +31,7 @@ import pollInterval from '~/utils/pollInterval'
 // that page's permission and active state, so the block shows nothing the viewer could not open there.
 export default async function useMyWeekend() {
   const { user } = useUser()
-  const { settings, isPageActive } = useSettings()
+  const { menu, isPageActive } = useSettings()
   const $permissions = usePermissions()
   const $tournaments = useTournaments()
   const $timetable = useTimetable()
@@ -50,7 +50,7 @@ export default async function useMyWeekend() {
       !user.value.mustChangePassword &&
       (routeName === undefined ||
         $permissions.checkPermissionByRouteName(routeName)) &&
-      isPageActive(path, settings.value.menu)
+      isPageActive(path, menu.value)
     )
   }
   const remindersAvailable = () => {
@@ -102,11 +102,14 @@ export default async function useMyWeekend() {
     const payload = await $board.apiList()
     return payload?.posts
   })
-  const seatingLoad = useAsyncData('weekend-seating', async () => {
+  // Only the viewer's seat goes into the page's payload, not the whole plan it is found in. A change of the viewer
+  // reloads it, see reloadForViewer.
+  const seatingLoad = useAsyncData('weekend-seat', async () => {
     if (!seatingAvailable()) {
-      return { plan: null }
+      return { seat: null }
     }
-    return await $seating.apiList()
+    const payload = await $seating.apiList()
+    return payload && { seat: ownSeat(payload.plan, user.value.userId ?? 0) }
   })
   ownBalance.follow()
 
@@ -119,10 +122,9 @@ export default async function useMyWeekend() {
   const ordersData = useLastLoaded<OrderEntry[]>(ordersLoad.data, [])
   const shifts = useLastLoaded<DutyShiftEntry[]>(dutyLoad.data, [])
   const posts = useLastLoaded<BoardPostEntry[]>(boardLoad.data, [])
-  const seating = useLastLoaded<{ plan: SeatingPlan | null }>(
-    seatingLoad.data,
-    { plan: null },
-  )
+  const seating = useLastLoaded<{ seat: OwnSeat | null }>(seatingLoad.data, {
+    seat: null,
+  })
 
   // One call per topic instead of one array, unlike the other pages: the sources are independent, and a message
   // about another attendee's order should refetch the orders, not every route of the block.
@@ -162,7 +164,7 @@ export default async function useMyWeekend() {
     clear(ordersLoad.data, ordersData, [])
     clear(dutyLoad.data, shifts, [])
     clear(boardLoad.data, posts, [])
-    clear(seatingLoad.data, seating, { plan: null })
+    clear(seatingLoad.data, seating, { seat: null })
     void matchesLoad.refresh()
     void remindersLoad.refresh()
     void timetableLoad.refresh()
@@ -218,7 +220,7 @@ export default async function useMyWeekend() {
     nextOwnShift(shifts.value, userId.value, now.value),
   )
   const loans = computed(() => ownLoans(posts.value, userId.value))
-  const seat = computed(() => ownSeat(seating.value.plan, userId.value))
+  const seat = computed(() => seating.value.seat)
   const isEmpty = computed(
     () =>
       matches.value.length === 0 &&

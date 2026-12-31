@@ -68,9 +68,9 @@ const createSimpleMenu = (routes: MenuRoutes[]) => {
   }, [])
 }
 
-const { settings } = useSettings()
+const { menu } = useSettings()
 onMounted(() => {
-  selectedMenuEntries.value = getPreselected(settings.value.menu)
-  simpleMenu.value = createSimpleMenu(settings.value.menu)
+  selectedMenuEntries.value = getPreselected(menu.value)
+  simpleMenu.value = createSimpleMenu(menu.value)
 })
 </script>

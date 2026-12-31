@@ -187,14 +187,7 @@ describe('POST /authenticate/register', () => {
         username: 'newbie',
         userId: 7,
         mustChangePassword: false,
-        permissions: [
-          {
-            name: 'register',
-            method: 'POST',
-            isPermissionNeeded: false,
-            url: '/register',
-          },
-        ],
+        permissions: [],
       },
     })
     const cookie = response.cookies.find(

@@ -234,7 +234,7 @@ useHead({
   title: $i18n.t('menu.system.settings'),
 })
 
-const { settings, getSettings } = useSettings()
+const { settings, menu, getSettings } = useSettings()
 
 // The settings and the archive are separate permissions, so an admin of the settings may not be allowed to archive.
 const { checkPermissionByRouteName } = usePermissions()
@@ -368,10 +368,7 @@ const save = async () => {
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
       },
-      menu: activeEntriesWithChildren(
-        selectedMenuEntries.value,
-        settings.value.menu,
-      ),
+      menu: activeEntriesWithChildren(selectedMenuEntries.value, menu.value),
     },
   })
   // the stored settings, menu activations included, so the next save starts from them

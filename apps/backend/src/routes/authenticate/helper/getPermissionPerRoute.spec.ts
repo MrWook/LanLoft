@@ -24,10 +24,21 @@ const deleteRoute = {
   isPermissionNeeded: true,
   url: '/api/rules/:id',
 }
-const routes: FlatRouteConfig = [publicRoute, createRoute, deleteRoute]
+const updateRoute = {
+  name: 'rulesCreate',
+  method: 'PUT',
+  isPermissionNeeded: true,
+  url: '/api/rules/:id',
+}
+const routes: FlatRouteConfig = [
+  publicRoute,
+  createRoute,
+  deleteRoute,
+  updateRoute,
+]
 
 describe('getPermissionsPerRoute', () => {
-  it('should return public routes and routes the group has a permission for', async () => {
+  it('should return the names of the routes the group has a permission for, without public ones', async () => {
     const findHeldRouteNamesMock = vi
       .spyOn(PermissionsRepository.prototype, 'findHeldRouteNames')
       .mockResolvedValue(['rulesCreate'])
@@ -37,11 +48,11 @@ describe('getPermissionsPerRoute', () => {
       isSuper: false,
     })
 
-    expect(result).toEqual([publicRoute, createRoute])
+    expect(result).toEqual(['rulesCreate'])
     expect(findHeldRouteNamesMock).toHaveBeenCalledWith(2)
   })
 
-  it('should return only public routes when the group has no permissions', async () => {
+  it('should return no names when the group has no permissions', async () => {
     vi.spyOn(
       PermissionsRepository.prototype,
       'findHeldRouteNames',
@@ -52,10 +63,10 @@ describe('getPermissionsPerRoute', () => {
       isSuper: false,
     })
 
-    expect(result).toEqual([publicRoute])
+    expect(result).toEqual([])
   })
 
-  it('should return every route for a super user', async () => {
+  it('should return the name of every route that needs a permission for a super user, once each', async () => {
     vi.spyOn(
       PermissionsRepository.prototype,
       'findHeldRouteNames',
@@ -66,6 +77,6 @@ describe('getPermissionsPerRoute', () => {
       isSuper: true,
     })
 
-    expect(result).toEqual(routes)
+    expect(result).toEqual(['rulesCreate', 'rulesDelete'])
   })
 })

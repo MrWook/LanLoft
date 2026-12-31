@@ -47,7 +47,8 @@ export interface MenuRoutes {
 
 export interface Settings {
   config: Config
-  menu: MenuRoutes[]
+  // the keys of the menu entries an admin switched on, null until the settings loaded; the menu is built from them
+  activeMenuKeys: string[] | null
 }
 
 interface SettingsResponse {
@@ -88,7 +89,7 @@ export default () => {
         quietHoursStart: '',
         quietHoursEnd: '',
       },
-      menu: [],
+      activeMenuKeys: null,
     }
   })
 
@@ -163,12 +164,19 @@ export default () => {
       settings.value.config.quietHoursEnd =
         response.settings.quietHoursEnd ?? ''
 
-      settings.value.menu = normalizeMenuEntry(getMenu(), response.menu)
+      settings.value.activeMenuKeys = response.menu
     }
   }
 
-  const isPageActive = (path: string, menu: MenuRoutes[]): boolean => {
-    return menu.some((entry) => {
+  // The state holds only the keys of the active entries, since it goes into the payload of every page, where the whole
+  // tree with its icons and titles made up most of it. Until the settings loaded there is no menu.
+  const menu = computed(() => {
+    const keys = settings.value.activeMenuKeys
+    return keys ? normalizeMenuEntry(getMenu(), keys) : []
+  })
+
+  const isPageActive = (path: string, entries: MenuRoutes[]): boolean => {
+    return entries.some((entry) => {
       if (entry.isActive) {
         if (entry.props?.to === path) {
           return true
@@ -183,6 +191,7 @@ export default () => {
 
   return {
     settings,
+    menu,
     getSettings,
     isPageActive,
   }

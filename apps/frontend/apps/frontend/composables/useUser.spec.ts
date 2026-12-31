@@ -14,14 +14,7 @@ vi.mock('~/composables/utils/useNotificationOptIn', () => ({
   forgetNotifications: vi.fn(),
 }))
 
-const permissions = [
-  {
-    name: 'usersEdit',
-    method: 'PUT',
-    url: '/api/admin/users/:id',
-    isPermissionNeeded: true,
-  },
-]
+const permissions = ['usersEdit']
 const loggedInUser = {
   username: 'admin',
   userId: 1,

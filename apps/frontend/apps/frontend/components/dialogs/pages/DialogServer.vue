@@ -146,20 +146,21 @@ const model = ref<CreateGameServerBodySchema>({
   customServer: false,
 })
 
-// TODO for some reason the data ist not loaded on SSR
-const { data: games, status: gamesLoading } = await useAsyncData(
-  'games-list',
+// Loaded in the browser, as the closed dialog needs no games on the server, and with its own key, since the admin
+// games page keeps the whole list under 'games-list'. Only the games gamedig knows, with the fields the form shows.
+const { data: gameOptions, status: gamesLoading } = await useAsyncData(
+  'server-dialog-games',
   async () => {
-    return await $games.apiList()
+    const games = await $games.apiList()
+    return (games ?? []).flatMap(({ name, gamedigId }) => {
+      return gamedigId ? [{ name, gamedigId }] : []
+    })
+  },
+  {
+    server: false,
+    default: () => [],
   },
 )
-
-const gameOptions = computed(() => {
-  if (!games.value) return []
-  return games.value.filter((game) => {
-    return Boolean(game.gamedigId)
-  })
-})
 
 const selectedGame = computed(() => {
   if (!model.value.gamedigId || !gameOptions.value) return null

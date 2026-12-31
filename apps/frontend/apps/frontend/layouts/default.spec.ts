@@ -9,7 +9,9 @@ import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
 import DefaultLayout from './default.vue'
+import setMenu from '~~/tests/utils/setMenu'
 
+vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
 
 const renderLayout = () => {
@@ -76,33 +78,33 @@ describe('default layout', () => {
   })
 
   it('should show the menu entries the user may open in the sidebar', () => {
-    useSettings().settings.value.menu = [
-      { id: 1, key: 'home', title: 'Home', isActive: true, props: { to: '/' } },
+    setMenu([
+      { id: 1, key: 'home', isActive: true, props: { to: '/' } },
       {
         id: 2,
         key: 'users',
-        title: 'Users',
         isActive: true,
         needPermission: true,
+        permissionRouteName: 'usersList',
         props: { to: '/admin/users' },
       },
       {
         id: 3,
         key: 'settings',
-        title: 'Settings',
         isActive: true,
         needPermission: true,
+        permissionRouteName: 'settingsEdit',
         props: { to: '/admin/settings' },
       },
-    ]
-    grantPermissions('admin/users')
+    ])
+    grantPermissions('usersList')
 
     renderLayout()
 
     const sidebar = screen.getByTestId('layout-sidebar')
-    expect(within(sidebar).getByText('Home')).toBeInTheDocument()
-    expect(within(sidebar).getByText('Users')).toBeInTheDocument()
-    expect(within(sidebar).queryByText('Settings')).not.toBeInTheDocument()
+    expect(within(sidebar).getByText('menu.home')).toBeInTheDocument()
+    expect(within(sidebar).getByText('menu.users')).toBeInTheDocument()
+    expect(within(sidebar).queryByText('menu.settings')).not.toBeInTheDocument()
   })
 
   it('should show the sidebar next to the content on wide screens', async () => {

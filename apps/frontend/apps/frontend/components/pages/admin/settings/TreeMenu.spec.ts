@@ -4,8 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
-import useSettings, { type MenuRoutes } from '~/composables/useSettings'
+import type { MenuRoutes } from '~/composables/useSettings'
 import TreeMenu from './TreeMenu.vue'
+import setMenu from '~~/tests/utils/setMenu'
+
+vi.mock('~/utils/getMenu')
 
 // Feeds the emitted selection back like `v-model` in the settings page does,
 // and reports every emitted selection to onChange
@@ -25,22 +28,22 @@ const TreeMenuWithModel = defineComponent({
 })
 
 const menu: MenuRoutes[] = [
-  { id: 1, key: 'home', title: 'Home', isActive: true },
+  { id: 1, key: 'home', isActive: true },
   {
     id: 2,
     key: 'general',
-    title: 'General',
+
     isActive: true,
     children: [
-      { id: 3, key: 'rules', title: 'Rules', isActive: true },
-      { id: 4, key: 'faq', title: 'FAQ', isActive: false },
+      { id: 3, key: 'rules', isActive: true },
+      { id: 4, key: 'faq', isActive: false },
     ],
   },
-  { id: 5, key: 'empty', title: 'Empty', isActive: false, children: [] },
+  { id: 5, key: 'empty', isActive: false, children: [] },
 ]
 
 const renderTreeMenu = async (menuRoutes = menu) => {
-  useSettings().settings.value.menu = menuRoutes
+  setMenu(menuRoutes)
   const onChange = vi.fn()
   renderComponent(TreeMenuWithModel, { props: { onChange } })
   // The tree is filled on mount
@@ -65,29 +68,34 @@ describe('TreeMenu', () => {
     )
     expect(
       screen.getAllByRole('treeitem').map((item) => item.textContent),
-    ).toEqual(['Home', 'General', 'Empty'])
-    expect(screen.getByRole('treeitem', { name: 'General' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
+    ).toEqual(['menu.home', 'menu.general.title', 'menu.empty.title'])
+    expect(
+      screen.getByRole('treeitem', { name: 'menu.general.title' }),
+    ).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('should show the children of a group once it is opened', async () => {
     await renderTreeMenu()
 
-    await userEvent.click(screen.getByText('General'))
+    await userEvent.click(screen.getByText('menu.general.title'))
 
     expect(
       screen.getAllByRole('treeitem').map((item) => item.textContent),
-    ).toEqual(['Home', 'General', 'Rules', 'FAQ', 'Empty'])
+    ).toEqual([
+      'menu.home',
+      'menu.general.title',
+      'menu.general.rules',
+      'menu.general.faq',
+      'menu.empty.title',
+    ])
   })
 
   it('should show an entry with empty children as single entry', async () => {
     await renderTreeMenu()
 
-    expect(screen.getByRole('treeitem', { name: 'Empty' })).not.toHaveAttribute(
-      'aria-expanded',
-    )
+    expect(
+      screen.getByRole('treeitem', { name: 'menu.empty.title' }),
+    ).not.toHaveAttribute('aria-expanded')
   })
 
   it.each<[string, MenuRoutes[], string[]]>([
@@ -147,7 +155,7 @@ describe('TreeMenu', () => {
       ['menu', 'users'],
     ],
   ])('should preselect %s on mount', (_, menuRoutes, preselected) => {
-    useSettings().settings.value.menu = menuRoutes
+    setMenu(menuRoutes)
 
     const view = renderComponent(TreeMenu)
 
@@ -157,27 +165,25 @@ describe('TreeMenu', () => {
   it('should check the preselected entries', async () => {
     await renderTreeMenu()
 
-    await userEvent.click(screen.getByText('General'))
+    await userEvent.click(screen.getByText('menu.general.title'))
 
-    expect(screen.getByRole('treeitem', { name: 'Home' })).toHaveAttribute(
+    expect(screen.getByRole('treeitem', { name: 'menu.home' })).toHaveAttribute(
       'aria-selected',
       'true',
     )
-    expect(screen.getByRole('treeitem', { name: 'Rules' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    expect(screen.getByRole('treeitem', { name: 'FAQ' })).toHaveAttribute(
-      'aria-selected',
-      'false',
-    )
+    expect(
+      screen.getByRole('treeitem', { name: 'menu.general.rules' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    expect(
+      screen.getByRole('treeitem', { name: 'menu.general.faq' }),
+    ).toHaveAttribute('aria-selected', 'false')
   })
 
   it('should emit the selection with a checked entry', async () => {
     const { onChange } = await renderTreeMenu()
-    await userEvent.click(screen.getByText('General'))
+    await userEvent.click(screen.getByText('menu.general.title'))
 
-    await userEvent.click(getCheckbox('FAQ'))
+    await userEvent.click(getCheckbox('menu.general.faq'))
 
     expect(onChange).toHaveBeenLastCalledWith(['home', 'rules', 'faq'])
   })
@@ -185,7 +191,7 @@ describe('TreeMenu', () => {
   it('should emit the selection without an unchecked entry', async () => {
     const { onChange } = await renderTreeMenu()
 
-    await userEvent.click(getCheckbox('Home'))
+    await userEvent.click(getCheckbox('menu.home'))
 
     expect(onChange).toHaveBeenLastCalledWith(['rules'])
   })
@@ -195,17 +201,17 @@ describe('TreeMenu', () => {
       {
         id: 1,
         key: 'general',
-        title: 'General',
+
         children: [
-          { id: 2, key: 'rules', title: 'Rules' },
-          { id: 3, key: 'faq', title: 'FAQ' },
+          { id: 2, key: 'rules' },
+          { id: 3, key: 'faq' },
         ],
       },
-      { id: 4, key: 'home', title: 'Home' },
+      { id: 4, key: 'home' },
     ])
-    await userEvent.click(screen.getByText('General'))
+    await userEvent.click(screen.getByText('menu.general.title'))
 
-    await userEvent.click(getCheckbox('General'))
+    await userEvent.click(getCheckbox('menu.general.title'))
 
     expect(onChange).toHaveBeenLastCalledWith(['rules', 'faq'])
   })
@@ -213,7 +219,7 @@ describe('TreeMenu', () => {
   it('should emit the key of a checked entry with empty children', async () => {
     const { onChange } = await renderTreeMenu()
 
-    await userEvent.click(getCheckbox('Empty'))
+    await userEvent.click(getCheckbox('menu.empty.title'))
 
     expect(onChange).toHaveBeenLastCalledWith(['home', 'rules', 'empty'])
   })

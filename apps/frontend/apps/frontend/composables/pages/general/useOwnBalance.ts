@@ -47,7 +47,7 @@ export default function useOwnBalance() {
   const following = getFollowing(useNuxtApp())
   const { apiBalance, isAllowedToListOwn } = useOrders()
   const { user } = useUser()
-  const { settings, isPageActive } = useSettings()
+  const { menu, isPageActive } = useSettings()
   const state = useState<OwnBalanceState | null>('ownBalance', () => null)
 
   // Like the orders page: nothing is requested while the viewer may not list orders or an admin switched the page off.
@@ -58,7 +58,7 @@ export default function useOwnBalance() {
       Boolean(user.value.userId) &&
       !user.value.mustChangePassword &&
       isAllowedToListOwn.value &&
-      isPageActive(ORDERS_PATH, settings.value.menu)
+      isPageActive(ORDERS_PATH, menu.value)
     )
   })
 

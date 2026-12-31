@@ -207,6 +207,7 @@ export default () => {
           key: 'ordersAdmin',
           props: { to: '/admin/orders', prependIcon: mdiClipboardList },
           needPermission: true,
+          permissionRouteName: 'ordersAdminList',
         },
         {
           id: 42,
@@ -231,12 +232,14 @@ export default () => {
           key: 'games',
           props: { to: '/admin/games', prependIcon: mdiGamepad },
           needPermission: true,
+          permissionRouteName: 'gamesList',
         },
         {
           id: 20,
           key: 'feedback',
           props: { to: '/admin/feedback', prependIcon: mdiComment },
           needPermission: true,
+          permissionRouteName: 'feedbackList',
         },
       ],
     },
@@ -251,6 +254,7 @@ export default () => {
           key: 'users',
           props: { to: '/admin/users', prependIcon: mdiAccount },
           needPermission: true,
+          permissionRouteName: 'usersList',
         },
         {
           id: 27,

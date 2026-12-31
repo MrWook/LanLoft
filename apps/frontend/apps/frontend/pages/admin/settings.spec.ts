@@ -12,7 +12,9 @@ import download from '~/utils/download'
 import { Language } from '~/types'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import Settings from './settings.vue'
+import setMenu from '~~/tests/utils/setMenu'
 
+vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/utils/download', () => ({
   default: vi.fn(),
@@ -40,7 +42,7 @@ const renderPage = async (
     quietHoursEnd: '09:00',
     ...config,
   }
-  settings.value.menu = menu
+  setMenu(menu)
   renderComponent(Settings)
   // The menu tree is filled on mount
   await screen.findByText('pages.settings.menuSelection')
@@ -524,12 +526,12 @@ describe('settings page', () => {
 
   it('should save the menu entries selected in the tree', async () => {
     await renderPage([
-      { id: 1, key: 'home', title: 'Home', isActive: true },
-      { id: 2, key: 'faq', title: 'FAQ', isActive: false },
+      { id: 1, key: 'home', isActive: true },
+      { id: 2, key: 'faq', isActive: false },
     ])
 
     await userEvent.click(
-      within(screen.getByRole('treeitem', { name: 'FAQ' })).getByRole(
+      within(screen.getByRole('treeitem', { name: 'menu.faq' })).getByRole(
         'checkbox',
         { hidden: true },
       ),

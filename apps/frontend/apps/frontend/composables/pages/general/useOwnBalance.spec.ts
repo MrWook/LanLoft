@@ -7,12 +7,13 @@ import { render } from '@testing-library/vue'
 import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useApiCall from '~/composables/utils/useApiCall'
-import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useOwnBalance from './useOwnBalance'
+import setMenu from '~~/tests/utils/setMenu'
 
+vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
 
 const payload = (balance: number, overrides = {}): OwnBalancePayload => ({
@@ -23,14 +24,14 @@ const payload = (balance: number, overrides = {}): OwnBalancePayload => ({
 })
 
 const setOrdersPageActive = (isActive: boolean) => {
-  useSettings().settings.value.menu = [
+  setMenu([
     {
       id: 7,
       key: 'orders',
       isActive,
       props: { to: '/general/orders' },
     },
-  ]
+  ])
 }
 
 // follow() belongs to a component, so the spec mounts one that exposes the composable

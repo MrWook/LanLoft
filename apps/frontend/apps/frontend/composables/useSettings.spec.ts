@@ -36,7 +36,7 @@ const findEntry = (menu: MenuRoutes[], key: string): MenuRoutes | undefined => {
 
 describe('useSettings', () => {
   it('should start with the default settings', () => {
-    const { settings } = useSettings()
+    const { settings, menu } = useSettings()
 
     expect(settings.value.config).toMatchObject({
       language: Language.DE,
@@ -48,7 +48,7 @@ describe('useSettings', () => {
       screenPanels: ['nowNext', 'announcement', 'tournaments', 'playing'],
       screenInterval: 20,
     })
-    expect(settings.value.menu).toEqual([])
+    expect(menu.value).toEqual([])
   })
 
   describe('getSettings', () => {
@@ -116,17 +116,41 @@ describe('useSettings', () => {
 
     it('should only activate the menu entries of the settings', async () => {
       vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
-      const { settings, getSettings } = useSettings()
+      const { menu: state, getSettings } = useSettings()
 
       await getSettings()
 
-      const { menu } = settings.value
+      const menu = state.value
       expect(findEntry(menu, 'general')?.isActive).toBe(true)
       expect(findEntry(menu, 'rules')?.isActive).toBe(true)
       expect(findEntry(menu, 'faq')?.isActive).toBe(false)
       expect(findEntry(menu, 'downloads')?.isActive).toBe(true)
       expect(findEntry(menu, 'gaming')?.isActive).toBe(false)
       expect(findEntry(menu, 'playing')?.isActive).toBe(false)
+    })
+
+    it('should keep only the keys of the active menu entries in the state', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
+      const { settings, getSettings } = useSettings()
+
+      await getSettings()
+
+      // the state goes into the payload of every page, the menu with its icons and titles is built from the keys
+      expect(settings.value).toEqual({
+        config: expect.any(Object),
+        activeMenuKeys: ['general', 'rules', 'downloads', 'admin', 'settings'],
+      })
+    })
+
+    it('should follow a change of the active keys', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
+      const { settings, menu, getSettings } = useSettings()
+      await getSettings()
+
+      settings.value.activeMenuKeys = ['general', 'faq']
+
+      expect(findEntry(menu.value, 'faq')?.isActive).toBe(true)
+      expect(findEntry(menu.value, 'rules')?.isActive).toBe(false)
     })
 
     it.each([
@@ -136,37 +160,35 @@ describe('useSettings', () => {
       ['settings', 'menu.system.settings'],
     ])('should translate the title of %s from %s', async (key, title) => {
       vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
-      const { settings, getSettings } = useSettings()
+      const { menu, getSettings } = useSettings()
 
       await getSettings()
 
-      expect(findEntry(settings.value.menu, key)?.title).toBe(title)
+      expect(findEntry(menu.value, key)?.title).toBe(title)
     })
 
     it('should keep the permission config of the menu entries', async () => {
       vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
-      const { settings, getSettings } = useSettings()
+      const { menu, getSettings } = useSettings()
 
       await getSettings()
 
-      expect(findEntry(settings.value.menu, 'settings')).toMatchObject({
+      expect(findEntry(menu.value, 'settings')).toMatchObject({
         needPermission: true,
         permissionRouteName: 'settingsEdit',
         props: { to: '/admin/settings' },
       })
-      expect(
-        findEntry(settings.value.menu, 'rules')?.needPermission,
-      ).toBeUndefined()
+      expect(findEntry(menu.value, 'rules')?.needPermission).toBeUndefined()
     })
 
     it('should keep the defaults when the request failed', async () => {
       vi.mocked(useApiCall).mockResolvedValue(null)
-      const { settings, getSettings } = useSettings()
+      const { settings, menu, getSettings } = useSettings()
 
       await getSettings()
 
       expect(settings.value.config.name).toBe('LanPage')
-      expect(settings.value.menu).toEqual([])
+      expect(menu.value).toEqual([])
     })
   })
 

@@ -437,6 +437,14 @@ describe('PageServer', () => {
     expect(screen.queryByTestId('dialog-server')).not.toBeInTheDocument()
   })
 
+  it('should not render the dialog in the preview', async () => {
+    mockGameServers({ isAllowedToAdd: true, isAllowedToUpdate: true })
+
+    await renderPage({ isPreview: true })
+
+    expect(screen.queryByTestId('dialog-server')).not.toBeInTheDocument()
+  })
+
   it.each(['dialog save', 'dialog edit'])(
     'should reload the servers after the %s',
     async (button) => {

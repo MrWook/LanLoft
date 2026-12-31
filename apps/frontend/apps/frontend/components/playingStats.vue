@@ -9,7 +9,7 @@
         />
       </VCol>
 
-      <template v-if="playing && playing.length > 0">
+      <template v-if="playingShown.length > 0">
         <VCol
           v-for="game in playingShown"
           :key="game.etiGameId"
@@ -93,7 +93,6 @@
 
 <script lang="ts" setup>
 import { mdiGamepadVariantOutline } from '@mdi/js'
-import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -109,38 +108,34 @@ const props = withDefaults(defineProps<Props>(), {
   maxEntries: undefined,
 })
 const $playing = usePlaying()
-const { data: playing, refresh } = await useAsyncData(
-  'playing-list',
+// Only the shown games without their players go into the page's payload, with the total that their shares are of.
+// It has its own key, since the playing page keeps the whole list under 'playing-list'.
+const { data: stats, refresh } = await useAsyncData(
+  'playing-stats',
   async () => {
-    return await $playing.apiList()
-  },
-  {
-    default() {
-      return [] as GamesListPayloadSchema
-    },
+    const games = (await $playing.apiList()) ?? []
+    // the most played games, the list is sorted by the player amount
+    const shown = props.maxEntries ? games.slice(0, props.maxEntries) : games
+    return {
+      games: shown.map(({ gameName, etiGameId, playerAmount }) => {
+        return { gameName, etiGameId, playerAmount }
+      }),
+      totalPlayers: games.reduce((total, game) => {
+        return total + game.playerAmount
+      }, 0),
+    }
   },
 )
 useLiveUpdates(LiveUpdateTopic.PLAYING, refresh)
 
-// the most played games, the list is sorted by the player amount
-const playingShown = computed(() => {
-  if (props.maxEntries) {
-    return playing.value?.slice(0, props.maxEntries)
-  }
-  return playing.value
-})
+const playingShown = computed(() => stats.value?.games ?? [])
+const totalPlayers = computed(() => stats.value?.totalPlayers ?? 0)
 
 // Reactive data
 const $config = useRuntimeConfig()
 const getGameImage = (etiGameId: string): string => {
   return `${$config.public.imageUrl}/eti/${etiGameId}.webp`
 }
-
-const totalPlayers = computed(() => {
-  return (
-    playing.value?.reduce((total, game) => total + game.playerAmount, 0) ?? 0
-  )
-})
 
 const calculatePercentage = (playerAmount: number): number => {
   return Math.round((playerAmount / totalPlayers.value) * 100)

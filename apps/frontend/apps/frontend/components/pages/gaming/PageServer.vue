@@ -159,10 +159,12 @@
       </VCol>
     </VRow>
 
+    <!-- the preview has no buttons to open it, and it would load every game into the home page's payload -->
     <DialogServer
       v-if="
-        $gameServers.isAllowedToAdd.value ||
-        $gameServers.isAllowedToUpdate.value
+        !isPreview &&
+        ($gameServers.isAllowedToAdd.value ||
+          $gameServers.isAllowedToUpdate.value)
       "
       v-model="isDialogEditAddOpen"
       :data="editData"

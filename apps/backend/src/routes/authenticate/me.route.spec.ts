@@ -82,18 +82,7 @@ describe('POST /authenticate/me', () => {
       userId: 5,
       mustChangePassword: false,
     })
-    expect(payload.permissions).toHaveLength(2)
-    expect(payload.permissions).toEqual(
-      expect.arrayContaining([
-        { name: 'me', method: 'POST', isPermissionNeeded: false, url: '/me' },
-        {
-          name: 'protectedRoute',
-          method: 'GET',
-          isPermissionNeeded: true,
-          url: '/protected',
-        },
-      ]),
-    )
+    expect(payload.permissions).toEqual(['protectedRoute'])
     expect(findHeldRouteNamesMock).toHaveBeenCalledWith(2)
   })
 

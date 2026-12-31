@@ -6,10 +6,11 @@ import { flushPromises } from '@vue/test-utils'
 import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
-import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import HeaderBalance from './HeaderBalance.vue'
+import setMenu from '~~/tests/utils/setMenu'
 
+vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
 
 // The chip is a router link, which has no href without a router.
@@ -34,14 +35,14 @@ describe('HeaderBalance', () => {
       hasCard: true,
       transactions: [],
     })
-    useSettings().settings.value.menu = [
+    setMenu([
       {
         id: 7,
         key: 'orders',
         isActive: true,
         props: { to: '/general/orders' },
       },
-    ]
+    ])
     grantPermissions('ordersList')
     useUser().user.value.userId = 5
   })

@@ -89,24 +89,8 @@ describe('POST /authenticate/login', () => {
     expect(payload.username).toBe('user1')
     expect(payload.userId).toBe(5)
     expect(payload.mustChangePassword).toBe(false)
-    // '/forbidden' is left out as the group has no permission for it
-    expect(payload.permissions).toHaveLength(2)
-    expect(payload.permissions).toEqual(
-      expect.arrayContaining([
-        {
-          name: 'login',
-          method: 'POST',
-          isPermissionNeeded: false,
-          url: '/login',
-        },
-        {
-          name: 'protectedRoute',
-          method: 'GET',
-          isPermissionNeeded: true,
-          url: '/protected',
-        },
-      ]),
-    )
+    // '/forbidden' is left out as the group has no permission for it, '/login' as it is public
+    expect(payload.permissions).toEqual(['protectedRoute'])
     const threeDays = 3 * 24 * 60 * 60 * 1000
     expect(new Date(payload.exp).getTime()).toBeCloseTo(
       Date.now() + threeDays,

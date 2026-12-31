@@ -28,7 +28,9 @@ import pollInterval from '~/utils/pollInterval'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useMyWeekend from './useMyWeekend'
+import setMenu from '~~/tests/utils/setMenu'
 
+vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
 
 const me = 1
@@ -153,6 +155,13 @@ const menuEntry = (id: number, to: string) => ({
   props: { to },
 })
 
+// The key of each entry is its path, see menuEntry
+const switchOff = (to: string) => {
+  const { settings } = useSettings()
+  settings.value.activeMenuKeys =
+    settings.value.activeMenuKeys?.filter((key) => key !== to) ?? null
+}
+
 // The composable registers live updates and an onMounted, so it runs in the async setup of a component
 const mount = async () => {
   let weekend!: Awaited<ReturnType<typeof useMyWeekend>>
@@ -184,14 +193,14 @@ describe('useMyWeekend', () => {
     vi.setSystemTime(now)
     vi.mocked(useApiCall).mockReset()
     respond(responses())
-    useSettings().settings.value.menu = [
+    setMenu([
       menuEntry(1, '/gaming/tournaments'),
       menuEntry(2, '/gaming/timetable'),
       menuEntry(3, '/general/orders'),
       menuEntry(4, '/general/duty'),
       menuEntry(5, '/general/board'),
       menuEntry(6, '/general/seating'),
-    ]
+    ])
     grantPermissions(
       'timetableReminders',
       'ordersList',
@@ -222,9 +231,20 @@ describe('useMyWeekend', () => {
     expect(weekend.isEmpty.value).toBe(false)
   })
 
+  it('should keep only the viewer seat of the seating plan in the payload', async () => {
+    await mount()
+
+    const call = vi.mocked(useAsyncData).mock
+    const index = call.calls.findIndex(([key]) => key === 'weekend-seat')
+    const { data } = await call.results[index].value
+    expect(data.value).toEqual({
+      seat: { seatLabel: 'A1', elementLabel: 'Table A' },
+    })
+  })
+
   it('should load only the sources the viewer may see', async () => {
     grantPermissions('timetableReminders', 'ordersList', 'boardList')
-    useSettings().settings.value.menu[4].isActive = false
+    switchOff('/general/board')
     const weekend = await mount()
 
     expect(requested()).not.toContain('/general/duty')
@@ -395,7 +415,7 @@ describe('useMyWeekend', () => {
     const weekend = await mount()
     vi.mocked(useApiCall).mockClear()
 
-    useSettings().settings.value.menu[5].isActive = false
+    switchOff('/general/seating')
     await flushPromises()
 
     expect(useApiCall).not.toHaveBeenCalled()

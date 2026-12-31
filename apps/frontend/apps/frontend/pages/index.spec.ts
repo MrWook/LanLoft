@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import Index from './index.vue'
+import setMenu from '~~/tests/utils/setMenu'
+
+vi.mock('~/utils/getMenu')
 
 const sections = [
   'announcements',
@@ -51,7 +54,7 @@ const menu: MenuRoutes[] = [
 // The sections load their own data and are covered by their own specs. The
 // page imports them async, so it renders once their imports resolved.
 const renderPage = (menuRoutes: MenuRoutes[]) => {
-  useSettings().settings.value.menu = menuRoutes
+  setMenu(menuRoutes)
   return renderAsyncComponent(Index, {
     global: {
       stubs: {

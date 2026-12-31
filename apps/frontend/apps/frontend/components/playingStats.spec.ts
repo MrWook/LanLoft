@@ -118,6 +118,22 @@ describe('playingStats', () => {
     ).toHaveAttribute('aria-valuenow', '75')
   })
 
+  it('should keep only the shown games without their players in the payload', async () => {
+    mockPlaying()
+
+    await renderStats({ maxEntries: 1 })
+
+    const call = vi.mocked(useAsyncData).mock
+    expect(call.calls[0][0]).toBe('playing-stats')
+    const { data } = await call.results[0].value
+    expect(data.value).toEqual({
+      games: [
+        { gameName: 'Counter-Strike 2', etiGameId: 'cs2', playerAmount: 3 },
+      ],
+      totalPlayers: 4,
+    })
+  })
+
   it('should name the share of all players next to the bar and on it', async () => {
     mockPlaying()
 
