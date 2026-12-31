@@ -192,9 +192,11 @@ const onBlur = () => {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .header-search-field {
-  width: min(22rem, 100%);
+  // the wrapper is a flex item of the app bar without a width of its own, so a percentage would let the field
+  // shrink to its smallest size; the viewport keeps it from crowding out the clock and the buttons on a small screen
+  width: min(22rem, 30vw);
 }
 
 @media (max-width: 599.98px) {

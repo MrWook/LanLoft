@@ -148,6 +148,12 @@ const canCloseNow = computed(
   opacity: 0.6;
 }
 
+// the actions of a card the orga may close don't fit into one row, so they wrap instead of cutting off the
+// last label
+.help-desk-ticket :deep(.v-card-actions) {
+  flex-wrap: wrap;
+}
+
 .help-desk-ticket__text {
   margin: 0;
   // keeps the line breaks of the text and breaks long words instead of widening the card
