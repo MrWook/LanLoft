@@ -14,13 +14,38 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import createDownloadsRoute from './create.route'
 
+const CHECKSUM = 'a'.repeat(64)
+
 function createForm({
+  withFile = true,
   withImage = true,
   withName = true,
   description,
-}: { withImage?: boolean; withName?: boolean; description?: string } = {}) {
+  url,
+  size,
+  checksum,
+}: {
+  withFile?: boolean
+  withImage?: boolean
+  withName?: boolean
+  description?: string
+  url?: string
+  size?: string
+  checksum?: string
+} = {}) {
   const form = new FormData()
-  form.append('file', new Blob(['zip-bytes']), 'game.zip')
+  if (withFile) {
+    form.append('file', new Blob(['zip-bytes']), 'game.zip')
+  }
+  if (url !== undefined) {
+    form.append('url', url)
+  }
+  if (size !== undefined) {
+    form.append('size', size)
+  }
+  if (checksum !== undefined) {
+    form.append('checksum', checksum)
+  }
   if (withImage) {
     form.append('image', new Blob(['png-bytes']), 'cover.png')
   }
@@ -39,6 +64,9 @@ const createdDownload = {
   description: null,
   fileId: 11,
   imageId: 12,
+  url: null,
+  size: null,
+  checksum: null,
 }
 
 describe('POST /general/downloads', () => {
@@ -73,11 +101,15 @@ describe('POST /general/downloads', () => {
         id: 11,
         filename: 'game.zip',
         filePath: '/files/game.zip',
+        size: 9,
+        checksum: CHECKSUM.toUpperCase(),
       })
       .mockResolvedValueOnce({
         id: 12,
         filename: 'cover.png',
         filePath: '/images/cover.png',
+        size: 9,
+        checksum: 'b'.repeat(64),
       })
   }
 
@@ -121,7 +153,129 @@ describe('POST /general/downloads', () => {
       imageId: 12,
       name: 'Cool Game',
       description: null,
+      url: null,
+      size: 9,
+      checksum: CHECKSUM,
     })
+  })
+
+  it('should create a file download with the computed size and checksum', async () => {
+    mockStoredFiles()
+    const createMock = vi
+      .spyOn(DownloadsRepository.prototype, 'create')
+      .mockResolvedValue(createdDownload)
+
+    // the typed values must not win over the computed ones of a file
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({ size: '5', checksum: 'c'.repeat(64) }),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith({
+      fileId: 11,
+      imageId: 12,
+      name: 'Cool Game',
+      description: null,
+      url: null,
+      size: 9,
+      checksum: CHECKSUM,
+    })
+  })
+
+  it('should create a link download with the typed size', async () => {
+    createFile.mockResolvedValueOnce({
+      id: 12,
+      filename: 'cover.png',
+      filePath: '/images/cover.png',
+      size: 9,
+      checksum: 'b'.repeat(64),
+    })
+    const createMock = vi
+      .spyOn(DownloadsRepository.prototype, 'create')
+      .mockResolvedValue({ ...createdDownload, fileId: null })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({
+        withFile: false,
+        url: 'smb://nas/games',
+        size: '1610612736',
+        checksum: CHECKSUM.toUpperCase(),
+      }),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().filename).toBeNull()
+    expect(createFile).toHaveBeenCalledOnce()
+    expect(createMock).toHaveBeenCalledWith({
+      fileId: null,
+      imageId: 12,
+      name: 'Cool Game',
+      description: null,
+      url: 'smb://nas/games',
+      size: 1610612736,
+      checksum: CHECKSUM,
+    })
+  })
+
+  it('should store no size and checksum for a link without them', async () => {
+    createFile.mockResolvedValueOnce({
+      id: 12,
+      filename: 'cover.png',
+      filePath: '/images/cover.png',
+      size: 9,
+      checksum: 'b'.repeat(64),
+    })
+    const createMock = vi
+      .spyOn(DownloadsRepository.prototype, 'create')
+      .mockResolvedValue({ ...createdDownload, fileId: null })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({
+        withFile: false,
+        url: 'https://example.com/a.zip',
+        size: '',
+        checksum: '',
+      }),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ size: null, checksum: null }),
+    )
+  })
+
+  it.each([
+    ['both file and url', { url: 'https://example.com/a.zip' }],
+    ['neither file nor url', { withFile: false }],
+    ['a javascript url', { withFile: false, url: 'javascript:alert(1)' }],
+    ['a data url', { withFile: false, url: 'data:text/html,x' }],
+    [
+      'a checksum that is not 64 hex chars',
+      { withFile: false, url: 'https://example.com/a.zip', checksum: 'abc' },
+    ],
+    [
+      'a size that is not a whole number',
+      { withFile: false, url: 'https://example.com/a.zip', size: '1.5' },
+    ],
+  ])('should reject %s', async (_name, options) => {
+    const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm(options),
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('downloadSourceInvalid')
+    expect(createFile).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   it('should store the trimmed description of the download', async () => {

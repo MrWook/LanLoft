@@ -26,6 +26,9 @@ const downloads: ListDownloadsEntry[] = [
     imageName: 'maps.png',
     description: 'All maps of the tournament',
     fileSize: 12_345_678,
+    url: null,
+    size: 12_345_678,
+    checksum: null,
   },
   {
     id: 2,
@@ -36,6 +39,9 @@ const downloads: ListDownloadsEntry[] = [
     imageName: 'voice.png',
     description: null,
     fileSize: null,
+    url: null,
+    size: null,
+    checksum: null,
   },
 ]
 

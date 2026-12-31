@@ -5,6 +5,10 @@ import {
   createDownloadsBodySchema,
   createDownloadsPayloadSchema,
 } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
+import {
+  DOWNLOAD_CHECKSUM_PATTERN,
+  isAllowedDownloadUrl,
+} from '@repo/shared/src/api/general/downloads/downloadUrl'
 import DownloadsRepository from '../../../db/repository/Downloads'
 import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
@@ -40,12 +44,42 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const downloadNameTaken = () =>
         fastify.customErrors.downloadNameTaken({ origin: 'downloadsCreate' })
 
+      const downloadSourceInvalid = () =>
+        fastify.customErrors.downloadSourceInvalid({
+          origin: 'downloadsCreate',
+        })
+
+      // an empty field of the form counts as not given
+      const url = request.body.url?.value.trim() ?? ''
+      const typedSize = request.body.size?.value.trim() ?? ''
+      const typedChecksum = request.body.checksum?.value.trim() ?? ''
+      const file = request.body.file as MultipartFile | undefined
+      // exactly one of file and url, checked before anything is stored
+      if (Boolean(file) === (url !== '')) {
+        throw downloadSourceInvalid()
+      }
+      if (url !== '' && !isAllowedDownloadUrl(url)) {
+        throw downloadSourceInvalid()
+      }
+      if (typedSize !== '' && !/^\d+$/.test(typedSize)) {
+        throw downloadSourceInvalid()
+      }
+      if (
+        typedChecksum !== '' &&
+        !DOWNLOAD_CHECKSUM_PATTERN.test(typedChecksum)
+      ) {
+        throw downloadSourceInvalid()
+      }
+      const linkSize = typedSize === '' ? null : Number(typedSize)
+      if (linkSize !== null && !Number.isSafeInteger(linkSize)) {
+        throw downloadSourceInvalid()
+      }
+
       // before the files are stored, the insert below still catches a download of the same name created meanwhile
       if (await downloadsRepository.findByName(name)) {
         throw downloadNameTaken()
       }
 
-      const file = request.body.file as MultipartFile
       const image = request.body.image as MultipartFile
       // A step that fails takes the files stored before it along, as they would block the next try of the same file.
       // A failed cleanup is logged and leaves the file behind, it must not hide the error that made it necessary
@@ -62,22 +96,32 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       try {
-        const storedFile = await fastify.createFile(file)
-        storedFiles.push(storedFile)
+        // the size and checksum of a file are computed while storing it, so a typed value cannot contradict the file
+        const storedFile = file ? await fastify.createFile(file) : null
+        if (storedFile) {
+          storedFiles.push(storedFile)
+        }
         const storedImage = await fastify.createFile(image, false)
         storedFiles.push(storedImage)
         // an empty field of the form counts as no description
         const description = request.body.description?.value.trim() ?? ''
 
         const result = await downloadsRepository.create({
-          fileId: storedFile.id,
+          fileId: storedFile?.id ?? null,
           imageId: storedImage.id,
           name,
           description: description === '' ? null : description,
+          url: storedFile ? null : url,
+          size: storedFile ? storedFile.size : linkSize,
+          checksum: storedFile
+            ? storedFile.checksum.toLowerCase()
+            : typedChecksum === ''
+              ? null
+              : typedChecksum.toLowerCase(),
         })
         return {
           ...result,
-          filename: storedFile.filename,
+          filename: storedFile?.filename ?? null,
           imageName: storedImage.filename,
         }
       } catch (error) {

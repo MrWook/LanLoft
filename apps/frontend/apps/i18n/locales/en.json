@@ -1436,6 +1436,7 @@
       "usernameTaken": "This username is taken already.",
       "nicknameTaken": "This nickname is taken already.",
       "downloadNameTaken": "A download with this name already exists.",
+      "downloadSourceInvalid": "A download needs either a file or a link, with a valid link, size and checksum.",
       "permissionNotHeld": "You can only hand out the permissions your own group holds.",
       "passwordChangeRequired": "Choose a new password first.",
       "currentPasswordInvalid": "The current password is wrong.",

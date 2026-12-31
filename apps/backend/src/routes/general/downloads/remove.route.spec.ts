@@ -19,6 +19,9 @@ const download = {
   imageName: 'cover.png',
   filePath: '/files/game.zip',
   imagePath: '/images/cover.png',
+  url: null,
+  size: 9,
+  checksum: 'a'.repeat(64),
 }
 
 describe('DELETE /general/downloads/:id', () => {
@@ -82,6 +85,35 @@ describe('DELETE /general/downloads/:id', () => {
     expect(removeDownloadMock.mock.invocationCallOrder[0]).toBeLessThan(
       removeFileMock.mock.invocationCallOrder[0],
     )
+  })
+
+  it('should remove a link download without touching files', async () => {
+    writeStoredFiles()
+    vi.spyOn(DownloadsRepository.prototype, 'findById').mockResolvedValue({
+      ...download,
+      fileId: null,
+      filename: null,
+      filePath: null,
+      url: 'smb://nas/games',
+    })
+    const removeDownloadMock = vi
+      .spyOn(DownloadsRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+    const removeFileMock = vi
+      .spyOn(FilesRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+
+    const app = await createApp()
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/general/downloads/3',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(fs.existsSync(storedFile)).toBe(true)
+    expect(fs.existsSync(storedImage)).toBe(false)
+    expect(removeDownloadMock).toHaveBeenCalledWith(3)
+    expect(removeFileMock).toHaveBeenCalledExactlyOnceWith(12)
   })
 
   it('should remove nothing when the download does not exist', async () => {

@@ -1436,6 +1436,7 @@
       "usernameTaken": "Diesen Benutzernamen gibt es schon.",
       "nicknameTaken": "Diesen Spitznamen gibt es schon.",
       "downloadNameTaken": "Einen Download mit diesem Namen gibt es schon.",
+      "downloadSourceInvalid": "Ein Download braucht entweder eine Datei oder einen Link, mit gültigem Link, gültiger Größe und Prüfsumme.",
       "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
       "currentPasswordInvalid": "Das aktuelle Passwort ist falsch.",

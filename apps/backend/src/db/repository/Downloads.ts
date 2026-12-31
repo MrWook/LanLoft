@@ -22,6 +22,9 @@ class DownloadsRepository {
         description: downloadsTable.description,
         fileId: downloadsTable.fileId,
         imageId: downloadsTable.imageId,
+        url: downloadsTable.url,
+        size: downloadsTable.size,
+        checksum: downloadsTable.checksum,
         filename: fileAlias.name,
         imageName: imageAlias.name,
         filePath: fileAlias.filePath,
@@ -41,6 +44,9 @@ class DownloadsRepository {
         description: downloadsTable.description,
         fileId: downloadsTable.fileId,
         imageId: downloadsTable.imageId,
+        url: downloadsTable.url,
+        size: downloadsTable.size,
+        checksum: downloadsTable.checksum,
         filename: fileAlias.name,
         imageName: imageAlias.name,
         filePath: fileAlias.filePath,
@@ -74,6 +80,10 @@ class DownloadsRepository {
       ...result[0],
       ...data,
       description: data.description ?? null,
+      fileId: data.fileId ?? null,
+      url: data.url ?? null,
+      size: data.size ?? null,
+      checksum: data.checksum ?? null,
     }
   }
 

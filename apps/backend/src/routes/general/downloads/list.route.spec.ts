@@ -18,6 +18,9 @@ const createDownload = (id: number, filename: string) => ({
   imageName: 'image.png',
   filePath: `/files/${filename}`,
   imagePath: '/images/image.png',
+  url: null,
+  size: 3,
+  checksum: 'a'.repeat(64),
 })
 
 describe('GET /general/downloads/list', () => {
@@ -63,6 +66,9 @@ describe('GET /general/downloads/list', () => {
         filePath: '/files/file.zip',
         imagePath: '/images/image.png',
         fileSize: 'zip-bytes'.length,
+        url: null,
+        size: 3,
+        checksum: 'a'.repeat(64),
       },
     ])
     expect(findAllMock).toHaveBeenCalledTimes(1)
@@ -87,6 +93,33 @@ describe('GET /general/downloads/list', () => {
       { name: 'Download 1', fileSize: null },
       { name: 'Download 2', fileSize: 3 },
     ])
+  })
+
+  it('should return a link download without a file', async () => {
+    vi.spyOn(DownloadsRepository.prototype, 'findAll').mockResolvedValue([
+      {
+        ...createDownload(1, 'x'),
+        fileId: null,
+        filename: null,
+        filePath: null,
+        url: 'smb://nas/games',
+        size: null,
+        checksum: null,
+      },
+    ])
+
+    const app = await createApp()
+    const response = await app.inject({ method: 'GET', url: '/list' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()[0]).toMatchObject({
+      filename: null,
+      filePath: null,
+      fileSize: null,
+      url: 'smb://nas/games',
+      size: null,
+      checksum: null,
+    })
   })
 
   it('should return no description for a download without one', async () => {

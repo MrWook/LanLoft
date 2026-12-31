@@ -1,9 +1,16 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const createDownloadsBodySchema = Type.Object({
-  file: Type.Ref('#multipartSharedSchema', {
-    isFile: true,
-  }),
+  // a download is either this file or the url below, the route checks that exactly one is given
+  file: Type.Optional(
+    Type.Ref('#multipartSharedSchema', {
+      isFile: true,
+    }),
+  ),
+  url: Type.Optional(Type.Object({ value: Type.String() })),
+  // for a link: the typed size in bytes and SHA-256 checksum, a file gets both computed
+  size: Type.Optional(Type.Object({ value: Type.String() })),
+  checksum: Type.Optional(Type.Object({ value: Type.String() })),
   image: Type.Ref('#multipartSharedSchema', {
     isFile: true,
   }),
@@ -20,7 +27,7 @@ export const createDownloadsBodySchema = Type.Object({
 export const createDownloadsPayloadSchema = Type.Object({
   id: Type.Number(),
   name: Type.String(),
-  filename: Type.String(),
+  filename: Type.Union([Type.String(), Type.Null()]),
   imageName: Type.String(),
 })
 

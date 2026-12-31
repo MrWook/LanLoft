@@ -42,7 +42,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.removeFile(downloadData.imagePath)
       }
       await downloadsRepository.remove(request.params.id)
-      await filesRepository.remove(downloadData.fileId)
+      // a link download has no file row
+      if (downloadData.fileId !== null) {
+        await filesRepository.remove(downloadData.fileId)
+      }
       await filesRepository.remove(downloadData.imageId)
     },
   )

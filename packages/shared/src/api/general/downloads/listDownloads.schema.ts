@@ -3,12 +3,15 @@ import { Type, type Static } from '@fastify/type-provider-typebox'
 export const listDownloadsEntry = Type.Object({
   id: Type.Number(),
   name: Type.String(),
-  filePath: Type.String(),
+  filePath: Type.Union([Type.String(), Type.Null()]),
   imagePath: Type.String(),
-  filename: Type.String(),
+  filename: Type.Union([Type.String(), Type.Null()]),
   imageName: Type.String(),
   description: Type.Union([Type.String(), Type.Null()]),
   // in bytes, null when the file is missing on the disk
+  url: Type.Union([Type.String(), Type.Null()]),
+  size: Type.Union([Type.Number(), Type.Null()]),
+  checksum: Type.Union([Type.String(), Type.Null()]),
   fileSize: Type.Union([Type.Number(), Type.Null()]),
 })
 

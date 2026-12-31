@@ -79,6 +79,7 @@ export enum ErrorCodes {
   nicknameTaken = 'nicknameTaken',
   registrationClosed = 'registrationClosed',
   downloadNameTaken = 'downloadNameTaken',
+  downloadSourceInvalid = 'downloadSourceInvalid',
   permissionNotHeld = 'permissionNotHeld',
 }
 
@@ -332,6 +333,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.downloadNameTaken]: {
     message: 'A download with this name exists',
+  },
+  [ErrorCodes.downloadSourceInvalid]: {
+    message:
+      'A download needs either a file or a valid link, a size and a checksum must be valid too',
   },
   [ErrorCodes.permissionNotHeld]: {
     message:

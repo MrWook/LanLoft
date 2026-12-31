@@ -36,6 +36,27 @@ describe('DownloadsRepository', () => {
     expect(downloads[0].imageName).toBe(image.name)
   })
 
+  it('should store a link download without a file', async () => {
+    const image = await filesRepository.seedEntry()
+    const checksum = 'ab'.repeat(32)
+    const created = await downloadsRepository.create({
+      name: randomUUID(),
+      fileId: null,
+      imageId: image.id,
+      url: 'smb://nas/games',
+      size: 6 * 1024 * 1024 * 1024,
+      checksum,
+    })
+
+    const entry = await downloadsRepository.findById(created.id)
+    expect(entry?.fileId).toBeNull()
+    expect(entry?.filename).toBeNull()
+    expect(entry?.filePath).toBeNull()
+    expect(entry?.url).toBe('smb://nas/games')
+    expect(entry?.size).toBe(6 * 1024 * 1024 * 1024)
+    expect(entry?.checksum).toBe(checksum)
+  })
+
   it('should find by id', async () => {
     const file = await filesRepository.seedEntry()
     const seeded = await downloadsRepository.seedEntry({
