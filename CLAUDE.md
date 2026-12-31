@@ -45,8 +45,6 @@ The versions are pinned exactly. An update leaves out these, whatever `yarn outd
 
 - `@nuxt/devtools` (stays on 3), `typescript` (stays on 6, not 7) and `@types/node` (stays on 24, the Node of `.nvmrc`): not to be updated.
 - `@vite-pwa/nuxt` (stays on 1): 2 renames the `workbox` option to `generateSW`, which has no `importScripts` any more, so `importScripts: ['/push-sw.js']` in `nuxt.config.ts` fails the build and the push handler would need a service worker of our own (`injectManifest`/`buildSW`). That is a migration of its own.
-- `jsdom` (stays on 30): with 31, `FormDayTimePicker.spec.ts` "should clear the fields when the value is reset right after choosing" fails, the time field keeps `14:30` after the reset. Vuetify and user-event are not the cause; the reason is not known yet.
-
 The `resolutions` of the root `package.json` force fixed versions of audit findings. The ones with a parent in their path (`**/@mapbox/node-pre-gyp/tar`, `**/workbox-build/glob`, `**/readdir-glob/minimatch`) force a major that the parent does not allow. An update checks each one and drops it once the parent depends on a fixed version itself. Two moderate `minimatch` findings stay open: 10.2.6 of `nodemon` and of `editorconfig` (`@vue/test-utils` > `js-beautify`), dev tools that would also need a major.
 
 After switching a package's major back and forth, `yarn install` can leave a broken hoisting (`_lruCache is not a constructor` in the build): restore the lockfile from git and run `yarn install --force`.

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setTimeout } from 'node:timers/promises'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -172,7 +173,9 @@ describe('FormDayTimePicker', () => {
     await chooseTime('14:30')
     await view.rerender({ modelValue: isoDate('2026-10-17T14:30:00') })
 
-    // e.g. the timetable dialog resets its form after saving
+    // e.g. the timetable dialog resets its form after saving. Vuetify takes a blur within 10 ms of a mousedown in the
+    // menu as one inside it and keeps the field focused, so the click waits as long as a person would at least.
+    await setTimeout(15)
     await userEvent.click(document.body)
     await view.rerender({ modelValue: '' })
 
