@@ -1,8 +1,11 @@
 <template>
   <div ref="root" class="header-search" data-testid="header-search">
+    <!-- Both render on the server and CSS picks one by the width: Vuetify's display knows no width there and keeps
+         it 0 through the hydration, so choosing by xs would show the icon first and swap in the field after it -->
     <VBtn
-      v-if="isCollapsed"
+      v-if="!isExpanded"
       icon
+      class="header-search-open"
       :aria-label="$t('layout.search.open')"
       data-testid="header-search-open"
       @click="expand"
@@ -10,7 +13,6 @@
       <VIcon :icon="mdiMagnify" />
     </VBtn>
     <VTextField
-      v-else
       ref="field"
       v-model="text"
       type="search"
@@ -30,6 +32,7 @@
       :aria-controls="listId"
       :aria-activedescendant="activeHit ? optionId(activeHit) : undefined"
       class="header-search-field"
+      :class="{ 'header-search-field--collapsible': !isExpanded }"
       @focus="isOpen = true"
       @keydown="onKeydown"
       @blur="onBlur"
@@ -107,7 +110,6 @@ const isOpen = ref(false)
 const activeIndex = ref(-1)
 // on a phone the field starts as an icon, since the bar is full
 const isExpanded = ref(false)
-const isCollapsed = computed(() => xs.value && !isExpanded.value)
 const isTextLongEnough = computed(() => (text.value ?? '').trim().length >= 2)
 // "nothing found" only after an answer, not while the first request is on its way
 const hasAnswer = ref(false)
@@ -199,9 +201,22 @@ const onBlur = () => {
   width: min(22rem, 30vw);
 }
 
+// the icon above xs, the field on xs until the icon expands it
+.header-search-open {
+  display: none;
+}
+
 @media (max-width: 599.98px) {
   .header-search-field {
     width: 12rem;
+  }
+
+  .header-search-open {
+    display: inline-grid;
+  }
+
+  .header-search-field--collapsible {
+    display: none;
   }
 }
 </style>

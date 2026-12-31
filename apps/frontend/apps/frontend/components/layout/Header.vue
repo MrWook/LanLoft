@@ -23,11 +23,18 @@
       >
         {{ format(now, 'HH:mm', { in: inTimeZone }) }}
       </time>
+      <!-- holds the clock's room until it mounts, so the search doesn't jump aside -->
+      <template #fallback>
+        <span
+          class="header-clock header-clock--placeholder arena-numerals d-none d-sm-block"
+          aria-hidden="true"
+        >
+          00:00
+        </span>
+      </template>
     </ClientOnly>
-    <!-- the viewer's balance, in the browser only since it loads after login; not on a phone, where the bar is full -->
-    <ClientOnly>
-      <LayoutHeaderBalance class="d-none d-sm-flex" />
-    </ClientOnly>
+    <!-- the viewer's balance; not on a phone, where the bar is full -->
+    <LayoutHeaderBalance class="d-none d-sm-flex" />
     <!-- the pages fall back to polling while the live updates are down, so what they show may be a little behind -->
     <ClientOnly>
       <VIcon
@@ -206,5 +213,9 @@ const logout = () => {
   font-size: 2.25rem;
   line-height: 1;
   color: rgb(var(--v-theme-primary));
+}
+
+.header-clock--placeholder {
+  visibility: hidden;
 }
 </style>

@@ -2,6 +2,7 @@ import {
   computed,
   onBeforeUnmount,
   onMounted,
+  onServerPrefetch,
   reactive,
   readonly,
   ref,
@@ -31,6 +32,7 @@ Object.assign(globalThis, {
   computed,
   onBeforeUnmount,
   onMounted,
+  onServerPrefetch,
   reactive,
   readonly,
   ref,
@@ -100,6 +102,16 @@ beforeEach(() => {
     }
     return states.get(key)
   })
+  vi.stubGlobal(
+    'useCookie',
+    (key: string, options?: { default?: () => unknown }) => {
+      const stateKey = `cookie:${key}`
+      if (!states.has(stateKey)) {
+        states.set(stateKey, ref(options?.default?.()))
+      }
+      return states.get(stateKey)
+    },
+  )
   vi.stubGlobal('useRuntimeConfig', () => runtimeConfig)
   vi.stubGlobal('useNuxtApp', () => nuxtApp)
   vi.stubGlobal('useI18n', () => i18n)

@@ -1,5 +1,4 @@
 <template>
-  <!-- only once mounted: the server can't know whether this browser hid the card -->
   <LayoutWidget
     v-if="isShown"
     :title="$t('pages.firstSteps.title')"
@@ -33,8 +32,6 @@
 </template>
 
 <script lang="ts" setup>
-// explicit, the auto-imported useStorage is Nitro's
-import { useMounted, useStorage } from '@vueuse/core'
 import {
   mdiAccountSearchOutline,
   mdiClose,
@@ -47,7 +44,9 @@ import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import type { MenuRoutes } from '~/composables/useSettings'
 
-const DISMISSED_KEY = 'lanLoft:firstSteps:dismissed'
+const DISMISSED_KEY = 'lanLoft-firstSteps-dismissed'
+// long enough for every party this browser comes to
+const DISMISSED_MAX_AGE = 60 * 60 * 24 * 365 * 5
 
 // The order a guest needs them in on arrival, not the order of the sidebar
 const allSteps = [
@@ -65,19 +64,13 @@ const allSteps = [
 const { user } = useUser()
 const { userMenu } = usePermissions()
 
-// Reading window.localStorage throws where the user blocked the site's storage, and on the server
-const findStorage = () => {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
-}
-// Per browser, so a guest who hid the card on the laptop still sees it once on the phone
-const isDismissed = useStorage(DISMISSED_KEY, false, findStorage(), {
-  initOnMounted: true,
+// Per browser, so a guest who hid the card on the laptop still sees it once on the phone. A cookie rather than the
+// local storage, so the server already knows and renders the card in place instead of it popping in after the load.
+const isDismissed = useCookie<boolean>(DISMISSED_KEY, {
+  default: () => false,
+  maxAge: DISMISSED_MAX_AGE,
+  sameSite: 'lax',
 })
-const isMounted = useMounted()
 
 const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>
   menu.flatMap((entry) => (entry.children ? flatten(entry.children) : [entry]))
@@ -90,10 +83,7 @@ const steps = computed(() => {
 
 const isShown = computed(
   () =>
-    isMounted.value &&
-    !isDismissed.value &&
-    Boolean(user.value.userId) &&
-    steps.value.length > 0,
+    !isDismissed.value && Boolean(user.value.userId) && steps.value.length > 0,
 )
 </script>
 
