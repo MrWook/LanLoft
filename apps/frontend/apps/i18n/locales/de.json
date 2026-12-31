@@ -632,7 +632,8 @@
         "tournaments": "Turniere",
         "playing": "Wer spielt was",
         "livestream": "Livestream",
-        "duty": "Dienstplan"
+        "duty": "Dienstplan",
+        "poll": "Abstimmung"
       },
       "menuSelection": "Menüauswahl",
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
@@ -1458,7 +1459,10 @@
       "dutyNext": "Als Nächstes im Dienst",
       "dutyOpen": "Noch offen",
       "helpDeskOpen": "{n} offene Hilfeanfrage | {n} offene Hilfeanfragen",
-      "more": "+{n} weitere"
+      "more": "+{n} weitere",
+      "poll": "Abstimmung",
+      "pollResult": "Ergebnis der Abstimmung",
+      "pollWinner": "Gewinner"
     },
     "board": {
       "header": "Schwarzes Brett",

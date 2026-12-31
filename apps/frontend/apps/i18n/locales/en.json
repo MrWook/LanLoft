@@ -685,7 +685,8 @@
         "tournaments": "Tournaments",
         "playing": "Who plays what",
         "livestream": "Livestream",
-        "duty": "Duty rota"
+        "duty": "Duty rota",
+        "poll": "Poll"
       },
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
@@ -1458,7 +1459,10 @@
       "dutyNext": "Next on duty",
       "dutyOpen": "Still open",
       "helpDeskOpen": "{n} open help request | {n} open help requests",
-      "more": "+{n} more"
+      "more": "+{n} more",
+      "poll": "Poll",
+      "pollResult": "Poll result",
+      "pollWinner": "Winner"
     },
     "board": {
       "header": "Notice board",

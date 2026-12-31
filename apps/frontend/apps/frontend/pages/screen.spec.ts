@@ -4,6 +4,10 @@ import { screen, waitFor } from '@testing-library/vue'
 import { defineComponent } from 'vue'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import {
+  type ListPollsPayloadSchema,
+  type PollEntry,
+} from '@repo/shared/src/api/general/poll/listPolls.schema'
 import { type NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 import { type CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
@@ -94,6 +98,7 @@ interface Data {
   tournaments: CurrentTournamentsPayloadSchema
   playing: GamesListPayloadSchema
   duty: NowDutyPayloadSchema
+  polls: PollEntry[]
 }
 
 const emptyData = (): Data => ({
@@ -102,6 +107,7 @@ const emptyData = (): Data => ({
   tournaments: { ownMatches: [], liveMatches: [] },
   playing: [],
   duty: { running: [], next: null, openTickets: 0 },
+  polls: [],
 })
 
 let data: Data
@@ -119,6 +125,10 @@ const mockApi = () => {
       '/gaming/tournaments/current': data.tournaments,
       '/gaming/playing/games': data.playing,
       '/general/duty/now': data.duty,
+      '/general/poll': {
+        serverTime: now.toISOString(),
+        polls: data.polls,
+      } satisfies ListPollsPayloadSchema,
       '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
@@ -133,6 +143,7 @@ const configure = (
     | 'playing'
     | 'livestream'
     | 'duty'
+    | 'poll'
   )[],
   livestreamUrl = '',
 ) => {
@@ -360,6 +371,68 @@ describe('screen page', () => {
     await waitFor(() => {
       expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
     })
+  })
+
+  const poll = (expires: string): PollEntry => ({
+    id: 1,
+    title: 'Next game',
+    description: '',
+    expires,
+    createdAt: '2019-11-22T09:00:00.000Z',
+    multiSelect: false,
+    items: [
+      { id: 1, name: 'Quake', votes: null },
+      { id: 2, name: 'Unreal', votes: null },
+    ],
+    voters: 4,
+    ownVotes: [],
+  })
+
+  it('should skip the poll panel without a poll', async () => {
+    configure(['poll'])
+
+    await renderPage()
+
+    expect(screen.queryByTestId('screen-poll-title')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+
+  it('should show the open poll and follow its topic', async () => {
+    configure(['poll'])
+    await renderPage()
+    expect(screen.queryByTestId('screen-poll-title')).not.toBeInTheDocument()
+
+    data.polls = [poll('2019-11-22T15:00:00.000Z')]
+    publishLiveUpdate(LiveUpdateTopic.POLLS)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-poll-title')).toHaveTextContent(
+        'Next game',
+      )
+    })
+  })
+
+  it('should turn the poll panel empty an hour after the poll closed without a reload', async () => {
+    configure(['poll'])
+    // closed 30 minutes ago
+    data.polls = [
+      {
+        ...poll('2019-11-22T12:30:00.000Z'),
+        items: [
+          { id: 1, name: 'Quake', votes: 3 },
+          { id: 2, name: 'Unreal', votes: 1 },
+        ],
+      },
+    ]
+    await renderPage()
+    expect(screen.getAllByTestId('screen-poll-result')).toHaveLength(2)
+
+    await vi.advanceTimersByTimeAsync(31 * 60_000)
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('screen-poll-result')).not.toBeInTheDocument()
+    })
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 
   it('should count the livestream as empty without a url and show it with one', async () => {

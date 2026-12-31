@@ -27,6 +27,11 @@
           :next="dutyNext"
           :open-tickets="duty?.openTickets ?? 0"
         />
+        <ScreenPoll
+          v-else-if="current === 'poll' && shownPoll"
+          :poll="shownPoll.poll"
+          :is-closed="shownPoll.isClosed"
+        />
         <ScreenLivestream
           v-else-if="current === 'livestream'"
           :url="settings.config.livestreamUrl"
@@ -51,9 +56,11 @@ import ScreenDuty from '~/components/pages/screen/ScreenDuty.vue'
 import ScreenLivestream from '~/components/pages/screen/ScreenLivestream.vue'
 import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
 import ScreenPlaying from '~/components/pages/screen/ScreenPlaying.vue'
+import ScreenPoll from '~/components/pages/screen/ScreenPoll.vue'
 import ScreenTournaments from '~/components/pages/screen/ScreenTournaments.vue'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useDuty from '~/composables/pages/general/useDuty'
+import usePolls from '~/composables/pages/general/usePolls'
 import {
   useScreenRotation,
   type ScreenPanel,
@@ -64,6 +71,7 @@ import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useSettings from '~/composables/useSettings'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import pickScreenPoll from '~/utils/pickScreenPoll'
 import pollInterval from '~/utils/pollInterval'
 
 definePageMeta({ layout: 'screen' })
@@ -77,7 +85,7 @@ useHead({
   ),
 })
 
-// all five requests start before the first is awaited, so they run side by side
+// all six requests start before the first is awaited, so they run side by side
 const timetableLoading = useAsyncData('screen-timetable', () =>
   useTimetable().apiList(),
 )
@@ -93,17 +101,20 @@ const playingLoading = useAsyncData('screen-playing', () =>
   usePlaying().apiList(),
 )
 const dutyLoading = useAsyncData('screen-duty', () => useDuty().apiNow())
+const pollsLoading = useAsyncData('screen-poll', () => usePolls().apiList())
 const timetable = await timetableLoading
 const announcements = await announcementsLoading
 const tournaments = await tournamentsLoading
 const playingGames = await playingLoading
 const dutyNow = await dutyLoading
+const pollList = await pollsLoading
 
 const entries = useLastLoaded(timetable.data, [])
 const announcementList = useLastLoaded(announcements.data, null)
 const currentTournaments = useLastLoaded(tournaments.data, null)
 const playing = useLastLoaded(playingGames.data, [])
 const duty = useLastLoaded(dutyNow.data, null)
+const polls = useLastLoaded(pollList.data, null)
 
 useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, announcements.refresh)
@@ -113,6 +124,7 @@ useLiveUpdates(
   [LiveUpdateTopic.DUTY, LiveUpdateTopic.HELP_DESK],
   dutyNow.refresh,
 )
+useLiveUpdates(LiveUpdateTopic.POLLS, pollList.refresh)
 // the panels, their interval and the livestream url follow the settings through plugins/settingsAndPermissions
 
 // a clock, not a refetch: what is running changes without any data changing
@@ -172,6 +184,11 @@ const next = computed(
 const announcement = computed(
   () => announcementList.value?.announcements[0] ?? null,
 )
+// picked with the screen's clock, so a result turns empty at the hour and an open poll turns into its result when it
+// ends, without a reload
+const shownPoll = computed(() =>
+  pickScreenPoll(polls.value?.polls ?? [], now.value),
+)
 const dutyRunning = computed(() => duty.value?.running ?? [])
 const dutyNext = computed(() => duty.value?.next ?? null)
 // The home page lists the reported and disputed matches as well, with their status. The hall needs only what is being
@@ -219,6 +236,8 @@ const isEmpty = (panel: ScreenPanel) => {
         dutyNext.value === null &&
         !(duty.value?.openTickets ?? 0)
       )
+    case 'poll':
+      return shownPoll.value === null
     case 'livestream':
       return !settings.value.config.livestreamUrl || isLivestreamOffline.value
   }
