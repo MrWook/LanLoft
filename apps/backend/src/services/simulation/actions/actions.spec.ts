@@ -398,6 +398,37 @@ describe('simulation actions', () => {
     expect(row?.offeredAt).toBeNull()
   }, 120_000)
 
+  // An admin handed a simulated shift to a real user, who offered it: the simulation leaves it alone, and the refusals
+  // of a race (409) count as skips
+  it('the duty swap action never takes a shift a real user holds', async () => {
+    const shifts = new DutyShiftsRepository(fastify.db)
+    const admin = await new UsersRepository(fastify.db).findByUsername('admin')
+    if (!admin) {
+      throw new Error('the seeded admin is missing')
+    }
+    // the column keeps whole seconds
+    const start = new Date(Math.floor(Date.now() / 1000) * 1000 + 3_600_000)
+    const id = await shifts.create({
+      title: SIM_DUTY_TITLES[3],
+      userId: admin.id,
+      start,
+      end: new Date(start.getTime() + 3_600_000),
+      note: null,
+    })
+    rememberSimShift(id)
+    await shifts.offer(id, admin.id, new Date())
+
+    for (let call = 0; call < 40; call++) {
+      const result = await dutySwap.run(context)
+      expect(result).not.toEqual({ statusCode: 409 })
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const row = await shifts.findById(id)
+    expect(row?.userId).toBe(admin.id)
+    expect(row?.offeredAt).not.toBeNull()
+  }, 120_000)
+
   it('the feedback action sends feedback', async () => {
     // The test of 30 runs used up the limit of 30 a minute for the one inject IP, so this one sends nothing more.
     const rows = await new FeedbackRepository(fastify.db).findAll()

@@ -527,7 +527,7 @@ import {
 // Page setup
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.downloads'), // Add translation key
+  title: computed(() => $i18n.t('menu.general.downloads')),
 })
 
 const $config = useRuntimeConfig()

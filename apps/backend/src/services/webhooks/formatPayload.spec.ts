@@ -3,7 +3,11 @@ import {
   WebhookEventKind,
   WebhookFormat,
 } from '@repo/shared/src/api/admin/settings/webhooks.schema'
-import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import {
+  TOURNAMENT_NAME_MAX_LENGTH,
+  TOURNAMENT_TEAM_NAME_MAX_LENGTH,
+  TournamentMode,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import formatPayload, { type WebhookEvent } from './formatPayload'
 
 const SENT_AT = new Date('2026-12-27T20:00:00.000Z')
@@ -128,5 +132,40 @@ describe('formatPayload', () => {
         },
       ],
     })
+  })
+
+  // Discord refuses an embed with more than 25 fields or 6000 characters, and the result would never be posted
+  it('keeps a Discord podium of many tied teams within the limits of an embed', () => {
+    const payload = formatPayload(
+      WebhookFormat.DISCORD,
+      {
+        ...tournament,
+        name: 'n'.repeat(TOURNAMENT_NAME_MAX_LENGTH),
+        gameName: 'g'.repeat(TOURNAMENT_NAME_MAX_LENGTH),
+        top: Array.from({ length: 40 }, (_, index) => ({
+          place: 3,
+          teamName: `${index}`.padEnd(TOURNAMENT_TEAM_NAME_MAX_LENGTH, 't'),
+        })),
+      },
+      'LanLoft 2026',
+      SENT_AT,
+    )
+
+    expect(payload).toMatchObject({
+      embeds: [
+        {
+          fields: [
+            ...Array.from({ length: 24 }, (_, index) => ({
+              name: '3rd',
+              value: `${index}`.padEnd(TOURNAMENT_TEAM_NAME_MAX_LENGTH, 't'),
+              inline: true,
+            })),
+            { name: 'More', value: '+16 more', inline: true },
+          ],
+        },
+      ],
+    })
+    // the whole body, keys and content included, is more than the characters Discord counts
+    expect(JSON.stringify(payload).length).toBeLessThanOrEqual(6000)
   })
 })

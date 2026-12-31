@@ -11,6 +11,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import AdminOrdersPage from './orders.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 const { apiCatalog } = vi.hoisted(() => ({ apiCatalog: vi.fn() }))
 // The request is mocked, the permissions follow the logged in user like in the app
@@ -123,7 +124,7 @@ describe('admin orders page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.ordersAdmin' })
+    expect(pageTitle()).toBe('menu.admin.ordersAdmin')
   })
 
   it('should show the header of the page', async () => {

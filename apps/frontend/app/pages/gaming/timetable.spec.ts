@@ -20,6 +20,7 @@ import useSettings from '~/composables/useSettings'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import pollInterval from '~/utils/pollInterval'
 import Timetable from './timetable.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/gaming/useTimetable', () => ({
   default: vi.fn(),
@@ -301,7 +302,7 @@ describe('timetable page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.timetable' })
+    expect(pageTitle()).toBe('menu.general.timetable')
   })
 
   it('should show the entries as calendar events', async () => {

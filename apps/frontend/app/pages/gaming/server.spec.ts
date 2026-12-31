@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import renderComponent from '~~/tests/utils/renderComponent'
 import Server from './server.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 // PageServer loads its own data and is covered by its own spec
 const renderPage = () =>
@@ -11,7 +12,7 @@ describe('server page', () => {
   it('should set the page title', () => {
     renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.gaming.server' })
+    expect(pageTitle()).toBe('menu.gaming.server')
   })
 
   it('should show the game servers page', () => {

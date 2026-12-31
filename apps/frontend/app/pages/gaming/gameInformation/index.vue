@@ -8,6 +8,6 @@ import PageGameInformation from '~/components/pages/gaming/gameInformation/PageG
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.gaming.gameInformation'),
+  title: computed(() => $i18n.t('menu.gaming.gameInformation')),
 })
 </script>

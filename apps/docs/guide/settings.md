@@ -148,7 +148,7 @@ away, without retries, and shows what the service answered (the HTTP status, or 
 
 An announcement arrives as "New announcement at {party}" with an embed titled "Announcement" that holds its text. A
 tournament result arrives as "{tournament} is finished at {party}" with an embed titled with the tournament and its
-game, the places as fields (1st, 2nd, 3rd) and the mode below. The messages are in English, whatever the party's
+game, the places as fields (1st, 2nd, 3rd) and the mode below. Discord takes at most 25 fields, so a podium of more teams (many sharing third place in a round robin) shows the first 24 and "+N more". The messages are in English, whatever the party's
 language, and no text in them pings anyone (`@everyone` stays plain text).
 
 ### The JSON format

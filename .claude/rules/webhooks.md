@@ -43,7 +43,7 @@ announcements and finished tournaments never leave LanLoft. The triggers store t
   store is only logged.
 - `services/webhooks/TournamentFinishedWebhook.ts` in the transaction of a tournament change
   (`routes/gaming/tournaments/helper/finishedWebhook.ts`, with the user of the request as `actorId`), only when the change moves the tournament into finished; the
-  podium is the places up to 3 of the standings, every team on a shared place included. It wakes the sender after the
+  podium is the places up to 3 of the standings, every team on a shared place included (the Discord embed shows at most 25 fields, Discord's limit: 24 teams and a last field "+N more"; with team names of 64 characters it stays below the 6000 characters of an embed). It wakes the sender after the
   commit.
 
 `helper/WebhookSender.ts` (`fastify.webhook`, started only with `sendWebhooks`, which `startServer.ts` sets, so the

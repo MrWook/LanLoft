@@ -205,7 +205,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.party.orders'),
+  title: computed(() => $i18n.t('menu.party.orders')),
 })
 
 const $orders = useOrders()

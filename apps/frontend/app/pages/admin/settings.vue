@@ -435,6 +435,15 @@
               persistent-hint
             />
           </VCol>
+          <VCol v-if="isLivestreamBlocked" cols="12">
+            <VAlert
+              type="warning"
+              variant="tonal"
+              data-testid="livestream-mixed-content"
+            >
+              {{ $t('pages.settings.livestreamUrlMixedContent') }}
+            </VAlert>
+          </VCol>
           <VCol cols="12">
             <!-- editable, so a token kept from an earlier party can be pasted; the button generates a new one -->
             <VTextField
@@ -616,6 +625,7 @@ import {
 } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
+import { isBlockedAsMixedContent } from '~/utils/isBlockedAsMixedContent'
 import {
   activeMenuIds,
   activeMenuKeys,
@@ -639,7 +649,7 @@ const { ruleRequire } = useFormRules()
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.system.settings'),
+  title: computed(() => $i18n.t('menu.system.settings')),
 })
 
 const { settings, menu, getSettings } = useSettings()
@@ -958,6 +968,14 @@ type SettingsForm = Omit<
   shopWindows: OpeningWindow[]
 }
 const form = ref<SettingsForm>(copySettings())
+// Read once mounted, as the server renders without a window
+const pageProtocol = ref('')
+onMounted(() => {
+  pageProtocol.value = window.location.protocol
+})
+const isLivestreamBlocked = computed(() =>
+  isBlockedAsMixedContent(form.value.livestreamUrl, pageProtocol.value),
+)
 
 // A rule that compares two fields runs only on the field that changed, so the other one would keep its stale error
 // until the save. Once the other field has been checked, a change of its partner checks it again.

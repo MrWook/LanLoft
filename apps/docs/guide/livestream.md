@@ -15,6 +15,10 @@ FLV over HTTP, and a program like OBS that sends to it.
    `http://stream.lan/live/lanloft.flv`.
 3. Save.
 
+When your LanLoft runs over HTTPS, the stream has to come over `https://` (or `wss://`) too: the browser blocks an
+`http://` or `ws://` stream on an HTTPS page, and the page then only says the stream is not available. The settings
+show a warning under the field when that happens.
+
 Without a URL, the page says "There is no livestream yet", and shows whoever may edit the settings a button that leads
 there. When the stream stops, it says it's not available and offers **Try again**.
 

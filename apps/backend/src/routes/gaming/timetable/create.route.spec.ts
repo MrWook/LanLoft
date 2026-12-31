@@ -55,6 +55,30 @@ describe('POST /gaming/timetable', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
+  // ajv-formats took both, and they answered 500: the leap second as an Invalid Date, the year from MariaDB
+  it.each([
+    ['a leap second', '2026-12-31T23:59:60Z'],
+    ['a year MariaDB does not store', '0999-10-16T18:00:00.000Z'],
+  ])('should reject %s as a validation error', async (_, start) => {
+    const createMock = vi.spyOn(TimetableRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createTimetableRoute, { prefix: '/timetable' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/timetable',
+      payload: {
+        title: 'CS2 Tournament',
+        details: 'Bracket starts in hall B',
+        start,
+        end: '2026-12-31T23:59:59.000Z',
+      },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['before', '2026-10-17T18:00:00.000Z'],
     ['at', '2026-10-17T19:00:00.000Z'],

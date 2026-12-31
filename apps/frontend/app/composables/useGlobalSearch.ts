@@ -41,9 +41,9 @@ const useGlobalSearch = () => {
     }
   }
 
-  watch(text, (value) => {
+  const search = () => {
     clearTimeout(timer)
-    const query = (value ?? '').trim()
+    const query = (text.value ?? '').trim()
     if (query.length < SEARCH_TEXT_MIN_LENGTH) {
       groups.value = []
       isLoading.value = false
@@ -52,7 +52,11 @@ const useGlobalSearch = () => {
     timer = setTimeout(() => {
       void load(query)
     }, SEARCH_DEBOUNCE_MS)
-  })
+  }
+
+  watch(text, search)
+  // The hits carry the titles and texts of the language asked for, so a switch asks again for the text shown
+  watch(locale, search)
   onScopeDispose(() => {
     clearTimeout(timer)
   })

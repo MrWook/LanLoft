@@ -14,6 +14,7 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import Announcements from './announcements.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/general/useAnnouncements', () => ({
   default: vi.fn(),
@@ -178,9 +179,7 @@ describe('announcements admin page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({
-      title: 'menu.admin.announcementsAdmin',
-    })
+    expect(pageTitle()).toBe('menu.admin.announcementsAdmin')
   })
 
   it('should show every announcement newest first with its recipients', async () => {

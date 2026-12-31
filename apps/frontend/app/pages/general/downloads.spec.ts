@@ -13,6 +13,7 @@ import useDownloads from '~/composables/pages/general/useDownloads'
 import useDownloadCategories from '~/composables/pages/general/useDownloadCategories'
 import pollInterval from '~/utils/pollInterval'
 import Downloads from './downloads.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/general/useDownloads', () => ({
   default: vi.fn(),
@@ -208,7 +209,7 @@ describe('downloads page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.downloads' })
+    expect(pageTitle()).toBe('menu.general.downloads')
   })
 
   it('should link an upload through the file route', async () => {

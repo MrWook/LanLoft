@@ -7,6 +7,6 @@ import PageFaq from '~/components/pages/general/PageFaq.vue'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.faq'),
+  title: computed(() => $i18n.t('menu.general.faq')),
 })
 </script>

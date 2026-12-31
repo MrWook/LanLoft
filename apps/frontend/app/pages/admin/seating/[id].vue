@@ -150,7 +150,7 @@ import { isElementInHall, isSeatLabelTaken } from '~/utils/seating/editLayout'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('pages.seatingEditor.header'),
+  title: computed(() => $i18n.t('pages.seatingEditor.header')),
 })
 
 const $route = useRoute()

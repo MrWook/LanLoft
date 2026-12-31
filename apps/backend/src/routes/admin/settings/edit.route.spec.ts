@@ -633,6 +633,9 @@ describe('PUT /admin/settings/edit', () => {
   })
 
   it('accepts an existing custom id', async () => {
+    const lockMock = vi
+      .spyOn(SettingsRepository.prototype, 'lock')
+      .mockResolvedValue(undefined)
     const existingIdsMock = vi
       .spyOn(ScreenPanelsRepository.prototype, 'existingIds')
       .mockResolvedValue([3, 7])
@@ -648,6 +651,11 @@ describe('PUT /admin/settings/edit', () => {
     expect(response.statusCode).toBe(200)
     // the id is read as a number, so a leading zero names the same panel
     expect(existingIdsMock).toHaveBeenCalledExactlyOnceWith([3, 7])
+    // under the lock a panel's delete takes before it drops its entry, so neither misses the other
+    expect(lockMock).toHaveBeenCalledExactlyOnceWith('screenPanels')
+    expect(lockMock.mock.invocationCallOrder[0]).toBeLessThan(
+      existingIdsMock.mock.invocationCallOrder[0],
+    )
     expect(updateSettingMock).toHaveBeenCalledExactlyOnceWith(
       'screenPanels',
       'custom:3,nowNext,custom:007',
@@ -655,6 +663,7 @@ describe('PUT /admin/settings/edit', () => {
   })
 
   it('looks up no panel for a setting of fixed panels only', async () => {
+    const lockMock = vi.spyOn(SettingsRepository.prototype, 'lock')
     const existingIdsMock = vi.spyOn(
       ScreenPanelsRepository.prototype,
       'existingIds',
@@ -668,12 +677,14 @@ describe('PUT /admin/settings/edit', () => {
 
     expect(response.statusCode).toBe(200)
     expect(existingIdsMock).not.toHaveBeenCalled()
+    expect(lockMock).not.toHaveBeenCalled()
   })
 
   it.each([
     ['a custom id that does not exist', 'nowNext,custom:3,custom:8'],
     ['the id 0', 'custom:0,nowNext'],
   ])('refuses %s', async (_name, screenPanels) => {
+    vi.spyOn(SettingsRepository.prototype, 'lock').mockResolvedValue(undefined)
     vi.spyOn(ScreenPanelsRepository.prototype, 'existingIds').mockResolvedValue(
       [3],
     )
@@ -685,8 +696,8 @@ describe('PUT /admin/settings/edit', () => {
     expect(response.json<ErrorBody>().code).toBe(
       ErrorCodes.screenPanelUnknownInSetting,
     )
+    // the check runs in the save's transaction, which writes nothing once it fails
     expect(updateSettingMock).not.toHaveBeenCalled()
-    expect(transaction).not.toHaveBeenCalled()
   })
 
   it.each(['', 'https://stream.lan/live.flv', 'wss://stream.lan/live.flv'])(

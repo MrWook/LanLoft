@@ -140,7 +140,7 @@ describe('DialogDutyShift', () => {
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
-  it('closes without an edit event when the shift changed hands', async () => {
+  it('closes with an edit event when the shift changed hands, so the page reloads its list', async () => {
     update.mockResolvedValue('holderChanged')
     const view = renderComponent(DialogDutyShift, {
       props: { modelValue: true, data: shift },
@@ -151,7 +151,7 @@ describe('DialogDutyShift', () => {
     await waitFor(() => {
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
-    expect(view.emitted('edit')).toBeUndefined()
+    expect(view.emitted('edit')).toHaveLength(1)
   })
 
   it('stays open when the edit failed', async () => {

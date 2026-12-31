@@ -6,6 +6,7 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useSettings from '~/composables/useSettings'
 import Livestream from './livestream.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 // LivestreamPlayer plays the stream and is covered by its own spec. The link to the settings has no href without a
 // router.
@@ -32,7 +33,7 @@ describe('livestream page', () => {
   it('should set the page title', () => {
     renderPage('')
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.gaming.livestream' })
+    expect(pageTitle()).toBe('menu.gaming.livestream')
   })
 
   it('should head the page like the other pages', () => {

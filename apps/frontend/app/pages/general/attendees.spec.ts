@@ -11,6 +11,7 @@ import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useAttendees from '~/composables/pages/general/useAttendees'
 import usePresence from '~/composables/usePresence'
 import Attendees from './attendees.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/general/useAttendees', () => ({
   default: vi.fn(),
@@ -71,7 +72,7 @@ describe('attendees page', () => {
 
     await renderAsyncComponent(Attendees)
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.attendees' })
+    expect(pageTitle()).toBe('menu.general.attendees')
   })
 
   it('should show the dot of the presence of every attendee', async () => {

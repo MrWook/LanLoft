@@ -5,6 +5,7 @@ import path from 'node:path'
 import pluginAutoload from '@fastify/autoload'
 import { sql } from 'drizzle-orm'
 import pluginRegister from './fastify/plugins'
+import { addStorableDateFormats } from './fastify/storableDateFormats'
 import PlayingService from './services/Playing'
 import EtiPlayersRepository from './db/repository/EtiPlayers'
 import EtiGameSessionsRepository from './db/repository/EtiGameSessions'
@@ -129,6 +130,8 @@ const createServer = async ({
     ajv: {
       // Adds the file plugin to help @fastify/swagger schema generation
       plugins: [ajvFilePlugin],
+      // A date-time or day the routes can't turn into a date, or MariaDB can't store, is a validation error
+      onCreate: addStorableDateFormats,
     },
     // behind the proxy of docker-compose.yml every connection comes from it, so request.ip, which the login
     // attempts and the ETI reports go by, has to come from its X-Forwarded-For; read here like the log level

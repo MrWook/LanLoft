@@ -201,7 +201,7 @@ import useUser from '~/composables/useUser'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 
 const $i18n = useI18n()
-useHead({ title: $i18n.t('menu.party.chat') })
+useHead({ title: computed(() => $i18n.t('menu.party.chat')) })
 
 const {
   conversations,

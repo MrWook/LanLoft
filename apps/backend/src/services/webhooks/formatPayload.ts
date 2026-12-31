@@ -25,11 +25,38 @@ const TOP_PLACES = 3
 // Discord's limits of an embed's title and description
 const DISCORD_TITLE_MAX_LENGTH = 256
 const DISCORD_DESCRIPTION_MAX_LENGTH = 4096
+// Discord refuses an embed with more fields with a 400. A round robin full of draws can put more teams on the podium,
+// so the last field counts the ones left out. With team names of at most TOURNAMENT_TEAM_NAME_MAX_LENGTH, 25 fields
+// and the title stay far below the 6000 characters Discord allows an embed in all.
+const DISCORD_FIELDS_MAX = 25
 
 const podiumOf = (top: readonly { place: number; teamName: string }[]) =>
   top
     .filter(({ place }) => place <= TOP_PLACES)
     .map(({ place, teamName }) => ({ place, teamName }))
+
+const discordFieldsOf = (
+  top: readonly { place: number; teamName: string }[],
+) => {
+  const podium = podiumOf(top)
+  const fields = podium.map(({ place, teamName }) => ({
+    name: ordinalOf(place),
+    value: teamName,
+    inline: true,
+  }))
+  if (fields.length <= DISCORD_FIELDS_MAX) {
+    return fields
+  }
+  const shown = fields.slice(0, DISCORD_FIELDS_MAX - 1)
+  return [
+    ...shown,
+    {
+      name: 'More',
+      value: `+${fields.length - shown.length} more`,
+      inline: true,
+    },
+  ]
+}
 
 const ordinalOf = (place: number): string => {
   if (place === 1) return '1st'
@@ -116,11 +143,7 @@ const toDiscord = (event: WebhookEvent, party: string, sentAt: Date) => {
         embeds: [
           {
             title: title.slice(0, DISCORD_TITLE_MAX_LENGTH),
-            fields: podiumOf(event.top).map(({ place, teamName }) => ({
-              name: ordinalOf(place),
-              value: teamName,
-              inline: true,
-            })),
+            fields: discordFieldsOf(event.top),
             footer: { text: modeLabelOf(event.mode) },
             timestamp: sentAt.toISOString(),
           },

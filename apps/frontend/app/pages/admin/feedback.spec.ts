@@ -10,6 +10,7 @@ import useApiCall from '~/composables/utils/useApiCall'
 import pollInterval from '~/utils/pollInterval'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import Feedback from './feedback.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/utils/useApiCall')
 
@@ -73,7 +74,7 @@ describe('feedback page', () => {
 
     await renderAsyncComponent(Feedback)
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.feedback' })
+    expect(pageTitle()).toBe('menu.admin.feedback')
   })
 
   it('should load the feedback from the api', async () => {

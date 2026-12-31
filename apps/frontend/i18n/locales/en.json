@@ -1024,6 +1024,7 @@
       "name": "Party name",
       "livestreamUrl": "Livestream URL",
       "livestreamUrlHint": "Address of the FLV stream, e.g. http://stream.lan/live/lanloft.flv. Without one, the livestream page shows no player.",
+      "livestreamUrlMixedContent": "The LanLoft runs over https, so the browser blocks a stream over http or ws as mixed content, and the livestream page shows it as offline. Serve the stream over https or wss.",
       "gameServerPollAgentToken": "LAN agent token",
       "gameServerPollAgentTokenHint": "With a token the server stops polling the game servers itself and only the reports of the agent count. Empty means the server polls them itself. The same token lets the agent serve the downloads in the LAN, whichever roles it runs.",
       "gameServerPollAgentTokenGenerate": "Generate token",

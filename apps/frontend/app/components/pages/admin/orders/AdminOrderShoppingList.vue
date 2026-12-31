@@ -105,8 +105,23 @@ const list = useLastLoaded<ShoppingListPayload>(data, { items: [] })
 
 // What was typed per item, the field shows the quantity to buy until the staff changes it
 const quantities = ref(new Map<number, string>())
+// A shortage above the limit starts at the limit, so the field starts valid and the rest stays on the list
 const quantityOf = (item: ShoppingListItem) =>
-  quantities.value.get(item.id) ?? String(item.toBuy)
+  quantities.value.get(item.id) ??
+  String(Math.min(item.toBuy, quantityLimits.max))
+// An item restocked elsewhere leaves the list, and when it runs short again it starts from its new quantity to buy, not
+// from what was typed for the old shortage
+watch(
+  () => list.value.items,
+  (items) => {
+    const listedIds = new Set(items.map((item) => item.id))
+    for (const id of quantities.value.keys()) {
+      if (!listedIds.has(id)) {
+        quantities.value.delete(id)
+      }
+    }
+  },
+)
 
 // null for anything but a whole number in the range of the body
 const parseQuantity = (value: string): number | null => {

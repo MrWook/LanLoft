@@ -130,7 +130,7 @@ import { FEEDBACK_SCALES } from '@repo/shared/src/api/admin/feedback/createFeedb
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.feedback'),
+  title: computed(() => $i18n.t('menu.admin.feedback')),
 })
 const { data: loaded, refresh } = await useAsyncData(
   'feedback-list',

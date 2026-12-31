@@ -27,6 +27,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import Orders from './orders.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 const { apiCatalog, apiOwnOrders, apiBalance, apiPlace, apiCancel } =
   vi.hoisted(() => ({
@@ -242,7 +243,7 @@ describe('orders page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.party.orders' })
+    expect(pageTitle()).toBe('menu.party.orders')
   })
 
   it('should show the header of the page', async () => {

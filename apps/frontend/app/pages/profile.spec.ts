@@ -10,6 +10,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import { DO_NOT_DISTURB_FOREVER } from '@repo/shared/src/api/profile/doNotDisturb.schema'
 import { MeStatus } from '@repo/shared/src/api/authenticate/meTypes'
 import Profile from './profile.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/composables/pages/general/useProfile', () => ({
@@ -73,7 +74,7 @@ describe('profile page', () => {
   it('should set the page title', () => {
     renderComponent(Profile)
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'pages.profile.header' })
+    expect(pageTitle()).toBe('pages.profile.header')
   })
 
   it('should show the account card to a user who may export their data', () => {

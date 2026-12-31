@@ -90,7 +90,7 @@ import useHighlight from '~/composables/utils/useHighlight'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.timetable'),
+  title: computed(() => $i18n.t('menu.general.timetable')),
 })
 
 const $timetable = useTimetable()

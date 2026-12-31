@@ -4,6 +4,7 @@ import { ajvFilePlugin } from '@fastify/multipart'
 import pluginSensible from '@fastify/sensible'
 import pluginCustomErrors from '../../src/fastify/plugins/customErrors'
 import Notifier from '../../src/services/notifications/Notifier'
+import { addStorableDateFormats } from '../../src/fastify/storableDateFormats'
 
 export default async function setupFastify({
   hasNotifier = true,
@@ -25,6 +26,8 @@ export default async function setupFastify({
           return ajv
         },
       ],
+      // Same as createServer: refuses a date-time or day no date or column can hold
+      onCreate: addStorableDateFormats,
     },
   })
   await fastify.register(pluginSensible, {

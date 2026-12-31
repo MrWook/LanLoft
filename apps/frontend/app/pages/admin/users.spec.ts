@@ -11,6 +11,7 @@ import useTypes from '~/composables/useTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import Users from './users.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/admin/useUsers', () => ({
   default: vi.fn(),
@@ -116,7 +117,7 @@ describe('users page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.system.users' })
+    expect(pageTitle()).toBe('menu.system.users')
   })
 
   it('should show no pagination below the few users of a LAN party', async () => {

@@ -120,7 +120,7 @@ import sponsorLogoUrl from '~/utils/sponsorLogoUrl'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.sponsorsAdmin'),
+  title: computed(() => $i18n.t('menu.admin.sponsorsAdmin')),
 })
 
 const $sponsors = useSponsorsAdmin()

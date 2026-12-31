@@ -336,7 +336,7 @@ const onRejectOne = async (item: ListUserEntry) => {
 }
 
 useHead({
-  title: $i18n.t('menu.system.users'),
+  title: computed(() => $i18n.t('menu.system.users')),
 })
 
 const headers: DataTableHeader[] = [

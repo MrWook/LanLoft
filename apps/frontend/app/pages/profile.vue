@@ -166,7 +166,7 @@ const { ruleMinLength, ruleRequire } = useFormRules()
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('pages.profile.header'),
+  title: computed(() => $i18n.t('pages.profile.header')),
 })
 
 const { user, changePassword } = useUser()

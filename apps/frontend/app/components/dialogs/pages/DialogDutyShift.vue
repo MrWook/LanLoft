@@ -613,13 +613,13 @@ const onEdit = async () => {
     ...toBody(),
     expectedUserId: data.user?.id ?? null,
   })
-  if (result === 'saved') {
-    $emit('edit')
+  if (result === 'failed') {
+    return
   }
-  // the list shows the new holder already, and the form would still save the old one
-  if (result !== 'failed') {
-    dialogClose()
-  }
+  // A refusal reloaded only the dialog's own list, so the page reloads its list too to show the new holder, also when
+  // the take's live update was missed; the form would still save the old one, so it closes
+  $emit('edit')
+  dialogClose()
 }
 </script>
 

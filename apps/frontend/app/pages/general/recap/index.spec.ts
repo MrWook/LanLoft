@@ -12,6 +12,7 @@ import {
 } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
 import RecapPage from './index.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/utils/useApiCall')
 
@@ -43,7 +44,7 @@ describe('recap page', () => {
     mockApi([])
     renderComponent(RecapPage)
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.party.recap' })
+    expect(pageTitle()).toBe('menu.party.recap')
   })
 
   it('should show the running party so far', async () => {

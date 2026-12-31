@@ -19,6 +19,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import useUser from '~/composables/useUser'
 import Settings from './settings.vue'
 import setMenu from '~~/tests/utils/setMenu'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
@@ -139,7 +140,7 @@ describe('settings page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.system.settings' })
+    expect(pageTitle()).toBe('menu.system.settings')
   })
 
   it('should head the page like the other pages', async () => {
@@ -935,6 +936,35 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings.livestreamUrl).toBe('')
+  })
+
+  it('should warn of an http stream on an https LanLoft', async () => {
+    // a URL has the fields of a location the page and the router read
+    vi.stubGlobal(
+      'location',
+      new URL('https://lanloft.example.org/admin/settings'),
+    )
+    await renderPage()
+
+    expect(screen.getByTestId('livestream-mixed-content')).toHaveTextContent(
+      'pages.settings.livestreamUrlMixedContent',
+    )
+    await userEvent.clear(screen.getByLabelText('pages.settings.livestreamUrl'))
+    await userEvent.type(
+      screen.getByLabelText('pages.settings.livestreamUrl'),
+      'https://stream.example.org/live/lanloft.flv',
+    )
+    expect(
+      screen.queryByTestId('livestream-mixed-content'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should not warn of an http stream on an http LanLoft', async () => {
+    await renderPage()
+
+    expect(
+      screen.queryByTestId('livestream-mixed-content'),
+    ).not.toBeInTheDocument()
   })
 
   it('should head the general settings in the groups of the docs', async () => {

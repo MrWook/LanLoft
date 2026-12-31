@@ -10,6 +10,7 @@ import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import SponsorsAdmin from './sponsors.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/utils/useApiCall')
 
@@ -59,7 +60,7 @@ describe('sponsors admin page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.sponsorsAdmin' })
+    expect(pageTitle()).toBe('menu.admin.sponsorsAdmin')
   })
 
   it('should list the sponsors with their link and logo', async () => {

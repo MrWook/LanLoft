@@ -37,6 +37,11 @@ export const rememberSimShift = (id: number) => {
   createdIds.add(id)
 }
 
+// A 409 of the duty routes is a race the simulation can't avoid: the shift was assigned, taken or withdrawn, or it
+// started, between the read and the request. That is a skip and no failure.
+export const toDutyResult = (result: ActionResult): ActionResult =>
+  typeof result === 'object' && result.statusCode === 409 ? 'skipped' : result
+
 // One step of the duty roster: the orga keeps a shift running and a next one coming, then staffs or clears shifts
 const duty: SimulationAction = {
   name: 'duty',
@@ -115,19 +120,21 @@ const duty: SimulationAction = {
     )
     const person = pick(context.random, assignable)
     if (open && person) {
-      moves.push(() =>
-        send(context, orga, {
-          method: 'PUT',
-          url: `${BASE_URL}/${String(open.id)}`,
-          body: {
-            title: open.title,
-            userId: person.id,
-            start: open.start.toISOString(),
-            end: open.end.toISOString(),
-            note: open.note ?? '',
-            expectedUserId: null,
-          },
-        }),
+      moves.push(async () =>
+        toDutyResult(
+          await send(context, orga, {
+            method: 'PUT',
+            url: `${BASE_URL}/${String(open.id)}`,
+            body: {
+              title: open.title,
+              userId: person.id,
+              start: open.start.toISOString(),
+              end: open.end.toISOString(),
+              note: open.note ?? '',
+              expectedUserId: null,
+            },
+          }),
+        ),
       )
     }
     const old = pick(

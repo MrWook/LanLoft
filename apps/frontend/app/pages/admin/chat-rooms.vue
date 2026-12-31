@@ -120,7 +120,7 @@ import type { DataTableHeader } from '~/types'
 const API_PATH = '/admin/chat-rooms'
 
 const $i18n = useI18n()
-useHead({ title: $i18n.t('menu.admin.chatRooms') })
+useHead({ title: computed(() => $i18n.t('menu.admin.chatRooms')) })
 
 // One permission covers the list and every change.
 const $permissions = usePermissions()

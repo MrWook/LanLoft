@@ -76,7 +76,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.gaming.gameSearch'),
+  title: computed(() => $i18n.t('menu.gaming.gameSearch')),
 })
 
 const $gameSearch = useGameSearch()
