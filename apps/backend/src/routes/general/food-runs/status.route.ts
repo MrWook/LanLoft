@@ -39,7 +39,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         isPermissionNeeded: true,
         name: ORIGIN,
         checkedPermissions: [FOOD_RUNS_MANAGE_PERMISSION],
-        liveUpdateTopics: [LiveUpdateTopic.FOOD_RUNS],
+        // Send and cancel book balances, so the balance pages, which follow the orders topic, refresh too.
+        liveUpdateTopics: [LiveUpdateTopic.FOOD_RUNS, LiveUpdateTopic.ORDERS],
       },
     },
     async (request) => {

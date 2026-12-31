@@ -24,8 +24,9 @@ const setStatus = (status: string, user = ATTENDEE as typeof ATTENDEE | null) =>
 
 const booking = { userId: 7, amount: -1600, balance: { from: 2000, to: 400 } }
 
+// The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.
 describe('PUT /general/food-runs/:id/status', () => {
-  it('should need the foodRunsHost permission, check foodRunsManage and publish the food runs topic', async () => {
+  it('should need the foodRunsHost permission, check foodRunsManage and publish the food runs and orders topics', async () => {
     expect(await routeConfigsOf(statusRoute)).toEqual([
       {
         method: 'PUT',
@@ -33,7 +34,7 @@ describe('PUT /general/food-runs/:id/status', () => {
           name: 'foodRunsHost',
           isPermissionNeeded: true,
           checkedPermissions: ['foodRunsManage'],
-          liveUpdateTopics: [LiveUpdateTopic.FOOD_RUNS],
+          liveUpdateTopics: [LiveUpdateTopic.FOOD_RUNS, LiveUpdateTopic.ORDERS],
         },
       },
     ])

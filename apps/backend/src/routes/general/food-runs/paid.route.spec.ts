@@ -23,6 +23,7 @@ const put = (user = ATTENDEE as typeof ATTENDEE | null, paid = true) =>
     user,
   )
 
+// The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.
 describe('PUT /general/food-runs/:id/participants/:userId/paid', () => {
   it('should need the foodRunsHost permission, check foodRunsManage and publish the food runs topic', async () => {
     expect(await routeConfigsOf(paidRoute)).toEqual([

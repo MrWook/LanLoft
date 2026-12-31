@@ -21,6 +21,7 @@ const body = {
 const post = (payload: object = body) =>
   injectAs(createRoute, { method: 'POST', url: '/tournaments', payload })
 
+// The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.
 describe('POST /general/food-runs', () => {
   it('should need the foodRunsHost permission and publish the food runs topic', async () => {
     expect(await routeConfigsOf(createRoute)).toEqual([

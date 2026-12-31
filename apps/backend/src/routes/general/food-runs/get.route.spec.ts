@@ -23,6 +23,7 @@ const mockPermission = (held: boolean) =>
         : null,
     )
 
+// The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.
 describe('GET /general/food-runs/:id', () => {
   it('should need the foodRunsList permission and check foodRunsManage', async () => {
     // Fastify also registers a HEAD route for a GET one

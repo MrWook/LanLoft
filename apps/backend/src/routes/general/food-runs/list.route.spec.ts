@@ -19,6 +19,7 @@ const entry = {
   ownShare: 800,
 }
 
+// The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.
 describe('GET /general/food-runs', () => {
   it('should need the foodRunsList permission', async () => {
     // Fastify also registers a HEAD route for a GET one
