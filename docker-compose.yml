@@ -11,13 +11,18 @@ volumes:
   backend_uploads: {}
 configs:
   # /api and /public belong to the backend, everything else to the frontend, so the attendees, the ETI clients and
-  # the websocket of the live updates all use the one address of this machine
+  # the websocket of the live updates all use the one address of this machine.
+  # /launcher.ini is the file the ETI launchers fetch, which the backend answers under /api/launcher.ini
   caddyfile:
     content: |
       {
         admin off
       }
       :80 {
+        handle /launcher.ini {
+          rewrite * /api/launcher.ini
+          reverse_proxy backend:3000
+        }
         @backend path /api/* /public/*
         reverse_proxy @backend backend:3000
         reverse_proxy frontend:2999
