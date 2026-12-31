@@ -5,14 +5,17 @@ import {
   dutyTitleTypebox,
 } from './dutyFields.schema'
 
-export const createDutySeriesBodySchema = Type.Object({
-  title: dutyTitleTypebox,
-  note: dutyNoteTypebox,
-  firstStart: dutyDateTypebox,
-  lastStart: dutyDateTypebox,
-  durationMinutes: Type.Integer({ minimum: 15, maximum: 1440 }),
-  intervalMinutes: Type.Integer({ minimum: 15, maximum: 10080 }),
-})
+export const createDutySeriesBodySchema = Type.Object(
+  {
+    title: dutyTitleTypebox,
+    note: dutyNoteTypebox,
+    firstStart: dutyDateTypebox,
+    lastStart: dutyDateTypebox,
+    durationMinutes: Type.Integer({ minimum: 15, maximum: 1440 }),
+    intervalMinutes: Type.Integer({ minimum: 15, maximum: 10080 }),
+  },
+  { additionalProperties: false },
+)
 
 export const createDutySeriesPayloadSchema = Type.Object({
   seriesId: Type.Number(),

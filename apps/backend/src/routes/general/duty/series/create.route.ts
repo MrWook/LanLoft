@@ -48,9 +48,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         timeZone,
       )
 
+      const note = request.body.note.trim()
       const series = {
         title: request.body.title.trim(),
-        note: request.body.note.trim() === '' ? null : request.body.note.trim(),
+        note: note === '' ? null : note,
         firstStart: new Date(request.body.firstStart),
         lastStart: new Date(request.body.lastStart),
         durationMinutes: request.body.durationMinutes,

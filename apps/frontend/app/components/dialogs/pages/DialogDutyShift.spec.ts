@@ -388,6 +388,17 @@ describe('DialogDutyShift', () => {
       )
     })
 
+    it('moves the untouched last start along with the start', async () => {
+      await openSeries()
+      await setDate('pages.duty.dialog.start', '2019-11-22T09:00')
+      await setDate('pages.duty.dialog.end', '2019-11-22T13:00')
+
+      expect(
+        screen.getByLabelText<HTMLInputElement>('pages.duty.dialog.lastStart')
+          .value,
+      ).toBe('2019-11-22T09:00')
+    })
+
     it('creates the series', async () => {
       const view = await openSeries()
       await setDate('pages.duty.dialog.lastStart', '2019-11-22T16:00')

@@ -18,20 +18,30 @@ const notifyRemovedShifts = async (
     return
   }
 
+  let timeZone = DEFAULT_TIME_ZONE
   try {
-    const timeZone =
+    timeZone =
       (await new SettingsRepository(fastify.db).findValue('timeZone')) ??
       DEFAULT_TIME_ZONE
-    for (const shift of held) {
+  } catch (error) {
+    log.error(
+      { err: error },
+      'Reading the time zone for the removed duty shifts failed',
+    )
+  }
+
+  // Each holder has a try of their own, so one failing notification does not skip the others.
+  for (const shift of held) {
+    try {
       await fastify.notifier.notify(
         [shift.userId],
         NotificationKey.DUTY_SHIFT_REMOVED,
         { title: shift.title, time: formatTime(shift.start, timeZone) },
         removerId,
       )
+    } catch (error) {
+      log.error({ err: error }, 'Notifying about the removed duty shift failed')
     }
-  } catch (error) {
-    log.error({ err: error }, 'Notifying about the removed duty shifts failed')
   }
 }
 

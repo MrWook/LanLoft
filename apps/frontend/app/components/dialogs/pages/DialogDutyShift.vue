@@ -151,6 +151,7 @@
               type="datetime-local"
               :label="$t('pages.duty.dialog.lastStart')"
               data-testid="duty-series-last-start"
+              @update:model-value="isLastStartTyped = true"
             />
             <VTextField
               v-else
@@ -305,6 +306,7 @@ const isBackToBack = ref(true)
 const intervalInput = ref(0)
 const endMode = ref<'lastStart' | 'count'>('lastStart')
 const lastStartInput = ref('')
+const isLastStartTyped = ref(false)
 const countInput = ref(1)
 
 const durationMinutes = computed(() =>
@@ -400,6 +402,7 @@ const resetSeries = () => {
   intervalInput.value = 0
   endMode.value = 'lastStart'
   lastStartInput.value = ''
+  isLastStartTyped.value = false
   countInput.value = 1
 }
 
@@ -414,6 +417,15 @@ watch(isRepeat, (isOn) => {
     lastStartInput.value = model.value.start
   }
 })
+// Until the planner types a last start, it stays on the first one, so moving the start does not leave it behind.
+watch(
+  () => model.value.start,
+  (start) => {
+    if (isRepeat.value && !isLastStartTyped.value) {
+      lastStartInput.value = start
+    }
+  },
+)
 
 // the server refuses titles of only spaces as well
 const ruleRequireText = (value: string) => ruleRequire(value.trim())

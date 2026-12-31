@@ -2290,7 +2290,6 @@
       "deleteSeries": "Serie löschen",
       "seriesConfirm": {
         "title": "Serie löschen",
-        "text": "Die Schichten der Serie löschen, die noch nicht begonnen haben?",
         "heldText": "Diese Schichten haben Inhaber, die benachrichtigt werden:",
         "confirm": "Trotzdem löschen"
       },

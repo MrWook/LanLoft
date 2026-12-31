@@ -2290,7 +2290,6 @@
       "deleteSeries": "Delete series",
       "seriesConfirm": {
         "title": "Delete the series",
-        "text": "Delete the shifts of the series that have not started?",
         "heldText": "These shifts have holders, who will be told:",
         "confirm": "Delete anyway"
       },

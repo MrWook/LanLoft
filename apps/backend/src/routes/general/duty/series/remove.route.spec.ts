@@ -121,6 +121,40 @@ describe('DELETE /general/duty/series/:id', () => {
     expect(response.statusCode).toBe(200)
   })
 
+  it('should answer deleted 0 when every shift has started', async () => {
+    removeMock.mockResolvedValue({ status: 'deleted', kept: 3, removed: [] })
+
+    const response = await del('')
+
+    expect(response.json()).toEqual({ status: 'deleted', deleted: 0, kept: 3 })
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('should notify the other holders when one notification fails', async () => {
+    removeMock.mockResolvedValue({
+      status: 'deleted',
+      kept: 0,
+      removed: [
+        {
+          title: 'Desk',
+          start: new Date('2026-11-21T08:00:00.000Z'),
+          userId: 8,
+        },
+        {
+          title: 'Desk',
+          start: new Date('2026-11-21T10:00:00.000Z'),
+          userId: 9,
+        },
+      ],
+    })
+    notifyMock.mockRejectedValueOnce(new Error('push down'))
+
+    const response = await del('?confirmHeld=true')
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledTimes(2)
+  })
+
   it('should answer 404 for an unknown series', async () => {
     removeMock.mockResolvedValue({ status: 'notFound' })
 
