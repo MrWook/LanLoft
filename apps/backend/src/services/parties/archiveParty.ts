@@ -7,14 +7,19 @@ import buildRecap from './buildRecap'
 import wipeParty from './wipeParty'
 import PartyArchiveError from './PartyArchiveError'
 
-// The settings hold a day as yyyy-MM-dd; the archive stores it as midnight UTC, so the day reads the same everywhere
-const toDay = (value: string | null): Date => {
-  const day = new Date(`${value}T00:00:00.000Z`)
-  return Number.isNaN(day.getTime()) ? new Date() : day
+// The settings hold a day as yyyy-MM-dd, or as the ISO time of its midnight UTC once the settings page saved it, so the
+// first ten characters are the day. The archive stores it as midnight UTC, so the day reads the same everywhere. A
+// missing or broken day fails the archive instead of storing today, which would file the party under a wrong date.
+const toDay = (name: string, value: string | null): Date => {
+  const day = new Date(`${(value ?? '').slice(0, 10)}T00:00:00.000Z`)
+  if (Number.isNaN(day.getTime())) {
+    throw new Error(`The setting ${name} holds no day: ${value}`)
+  }
+  return day
 }
 
 // Stores the recap of the running party, empties its tables and sets up the next one, all in one transaction: a
-// failure anywhere leaves the party as it was. Resolves with the id of the stored party
+// failure anywhere leaves the party as it was. It resolves with the id of the stored party.
 const archiveParty = async (
   db: MySql2Database,
   next: ArchivePartyBody,
@@ -25,7 +30,7 @@ const archiveParty = async (
       const parties = new PartiesRepository(tx)
 
       // Two archives sent at once both find no recent row while the table is empty, and read committed takes no gap
-      // locks; the name setting is always there, so its lock makes the second wait and then see the first one's row
+      // locks; the name setting is always there, so its lock makes the second wait and then see the first one's row.
       await settings.lock('name')
       if (await parties.lockArchivedWithinAMinute()) {
         throw new PartyArchiveError(ErrorCodes.partyJustArchived)
@@ -36,14 +41,20 @@ const archiveParty = async (
       const hasOpenMoney =
         balance.outstanding !== 0 ||
         revenue.some((method) => method.unpaidTotal !== 0)
+      // The money is read without locking the order and balance tables, so an order or top-up committed between this
+      // check and the wipe is deleted unannounced. That is accepted: the admin archives once at the end of the party,
+      // when the counter is closed, and a lock on every money table would stall the whole app for a rare race.
       if (hasOpenMoney && !next.acceptOpenMoney) {
         throw new PartyArchiveError(ErrorCodes.partyOpenMoney)
       }
 
       const id = await parties.insert({
         name: (await settings.findValue('name')) ?? '',
-        start: toDay(await settings.findValue('lanPartyStart')),
-        end: toDay(await settings.findValue('lanPartyEnd')),
+        start: toDay(
+          'lanPartyStart',
+          await settings.findValue('lanPartyStart'),
+        ),
+        end: toDay('lanPartyEnd', await settings.findValue('lanPartyEnd')),
         recap,
       })
       await wipeParty(tx)

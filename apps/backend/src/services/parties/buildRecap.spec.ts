@@ -7,6 +7,7 @@ import {
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import {
   TournamentMatchStatus,
+  TournamentMode,
   TournamentStatus,
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -28,12 +29,14 @@ import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest
 import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
 } from '~/tests/setup/createIsolatedDatabase'
 
 const NOW = new Date('2026-05-01T12:00:00.000Z')
 
-// A database of its own: the recap counts whole tables, which the specs on the shared one would disturb
+// The spec runs on a database of its own, since the recap counts whole tables, which the specs on the shared one would
+// disturb.
 describe('buildRecap', () => {
   let isolated: IsolatedDatabase
   let users: UsersTestRepository
@@ -50,7 +53,7 @@ describe('buildRecap', () => {
     overwrite?: Parameters<UsersTestRepository['seedEntry']>[0],
   ) => await users.seedEntry({ permissionGroupId, ...overwrite })
 
-  // Empties the tables the recap reads, so every test starts from an empty party
+  // It empties the tables the recap reads, so every test starts from an empty party.
   const wipe = async () => {
     await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 0`)
     for (const table of [
@@ -107,7 +110,8 @@ describe('buildRecap', () => {
     return id
   }
 
-  // A finished single elimination of four teams: final 1 vs 2 and the two semi finals, which the losers leave on place 3
+  // A finished single elimination of four teams has the final 1 vs 2 and the two semi finals, whose losers leave on
+  // place 3.
   const seedFinishedCup = async (
     name: string,
     teamNames: [string, string, string, string],
@@ -192,7 +196,7 @@ describe('buildRecap', () => {
     permissionGroupId = (
       await new PermissionGroupsTestRepository(db).seedEntry()
     ).id
-  })
+  }, ISOLATED_DATABASE_TIMEOUT)
 
   beforeEach(wipe)
 
@@ -221,10 +225,10 @@ describe('buildRecap', () => {
     await games.seedEntry({ name: 'Doom', etiId: 'doom' })
     await playing.seedEntry({ etiGameId: 'quake', player: 'anna' })
     await playing.seedEntry({ etiGameId: 'quake', player: 'ben' })
-    // a second machine of the same player does not count twice
+    // A second machine of the same player does not count twice.
     await playing.seedEntry({ etiGameId: 'quake', player: 'ben' })
     await playing.seedEntry({ etiGameId: 'doom', player: 'anna' })
-    // a game ETI reported that nobody added is no game of the recap
+    // A game ETI reported that nobody added is no game of the recap.
     await playing.seedEntry({ etiGameId: 'unknown', player: 'anna' })
 
     expect((await buildRecap(isolated.db)).topGames).toEqual([
@@ -271,8 +275,13 @@ describe('buildRecap', () => {
       {
         name: 'Quake Cup',
         game: 'Quake',
-        // the two losers of the semi finals share the third place
-        podium: ['Winners', 'Runners-up', 'Semi A', 'Semi B'],
+        // The two losers of the semi finals share the third place.
+        podium: [
+          { place: 1, name: 'Winners' },
+          { place: 2, name: 'Runners-up' },
+          { place: 3, name: 'Semi A' },
+          { place: 3, name: 'Semi B' },
+        ],
       },
     ])
   })
@@ -284,9 +293,61 @@ describe('buildRecap', () => {
       'Third',
       'Fourth',
     ])
-    expect((await buildRecap(isolated.db)).tournaments[0].podium[0]).toBe(
-      'Guests United',
+    expect((await buildRecap(isolated.db)).tournaments[0].podium[0]).toEqual({
+      place: 1,
+      name: 'Guests United',
+    })
+  })
+
+  it('lets the teams of a draw share their place', async () => {
+    const tournament = await tournaments.seedEntry({
+      name: 'League',
+      mode: TournamentMode.ROUND_ROBIN,
+      status: TournamentStatus.DONE,
+      teamSize: 1,
+    })
+    const [anna, ben, cleo] = await Promise.all(
+      ['Anna', 'Ben', 'Cleo'].map((teamName, index) =>
+        tournaments.seedTeam(tournament.id, {
+          name: teamName,
+          seed: index + 1,
+          status: TournamentTeamStatus.PLAYING,
+        }),
+      ),
     )
+    // Anna and Ben draw and both beat Cleo by the same score, so nothing tells them apart.
+    const results: [number, number, number, number][] = [
+      [anna.id, 1, ben.id, 1],
+      [anna.id, 2, cleo.id, 0],
+      [ben.id, 2, cleo.id, 0],
+    ]
+    for (const [
+      position,
+      [home, homeScore, away, awayScore],
+    ] of results.entries()) {
+      await tournaments.seedMatch(
+        tournament.id,
+        { position, status: TournamentMatchStatus.DONE },
+        [
+          {
+            teamId: home,
+            score: homeScore,
+            rank: homeScore >= awayScore ? 1 : 2,
+          },
+          {
+            teamId: away,
+            score: awayScore,
+            rank: awayScore >= homeScore ? 1 : 2,
+          },
+        ],
+      )
+    }
+
+    expect((await buildRecap(isolated.db)).tournaments[0].podium).toEqual([
+      { place: 1, name: 'Anna' },
+      { place: 1, name: 'Ben' },
+      { place: 3, name: 'Cleo' },
+    ])
   })
 
   it('counts poll votes per option', async () => {
@@ -353,7 +414,7 @@ describe('buildRecap', () => {
       [{ itemId: chips, quantity: 4 }],
       OrderStatus.DONE,
     )
-    // none of these is done
+    // None of these orders is done.
     await seedOrder(
       user.id,
       method,
@@ -441,7 +502,7 @@ describe('buildRecap', () => {
     await seedUser()
     await seedUser({ checkedInAt: NOW })
     await seedUser({ checkedInAt: NOW })
-    // not signed up yet, and not allowed in
+    // These users have not signed up yet or are not allowed in.
     await seedUser({ status: UserStatus.REGISTERED })
     await seedUser({ status: UserStatus.BLOCKED, checkedInAt: NOW })
 

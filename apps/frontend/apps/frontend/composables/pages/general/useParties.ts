@@ -21,12 +21,12 @@ export default function useParties() {
   const parties = ref<ListPartiesPayload['parties']>([])
 
   const load = async () => {
-    // both requests run at once
+    // Both requests run at once.
     const livePromise = apiLive()
     const listPromise = apiList()
     const livePayload = await livePromise
     const listPayload = await listPromise
-    // a failed reload keeps what is shown
+    // A failed reload keeps what is shown.
     if (livePayload) {
       live.value = livePayload.recap
     }

@@ -97,7 +97,6 @@ import { ruleRequire } from '~/utils/formRules'
 import type { ArchivePartyPayload } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 
 const isOpen = defineModel<boolean>()
-const emit = defineEmits<{ archived: [id: number] }>()
 
 const { settings, getSettings } = useSettings()
 const { live, load } = useParties()
@@ -109,10 +108,10 @@ const acceptOpenMoney = ref(false)
 const nextName = ref('')
 const nextStart = ref('')
 const nextEnd = ref('')
-// the name to type is the one of the party at the time the dialog opened
+// The name to type is the one of the party at the time the dialog opened.
 const currentName = ref('')
 
-// the party days are midnight UTC, so the calendar day is read in UTC too
+// The party days are midnight UTC, so the calendar day is read in UTC too.
 const toDay = (date: Date | null) => {
   return date ? date.toISOString().slice(0, 10) : ''
 }
@@ -135,6 +134,8 @@ const isEndValid = computed(() => {
 const canSubmit = computed(() => {
   return (
     !isLoading.value &&
+    // The open money comes with the recap, so the warning about it must have had its chance to show.
+    live.value !== null &&
     currentName.value !== '' &&
     typedName.value === currentName.value &&
     nextName.value.trim() !== '' &&
@@ -157,6 +158,8 @@ watch(
     nextName.value = settings.value.config.name
     nextStart.value = toDay(settings.value.config.lanPartyStart)
     nextEnd.value = toDay(settings.value.config.lanPartyEnd)
+    // The recap of an earlier opening may hold money that was settled since, so it does not count until it reloaded.
+    live.value = null
     await load()
   },
   { immediate: true },
@@ -171,7 +174,7 @@ const archive = async () => {
     return
   }
   isLoading.value = true
-  // the wipe cannot be undone, so the dump has to be on the disk before
+  // The wipe cannot be undone, so the dump has to be on the disk before it.
   const exported = await exportDatabase()
   if (!exported) {
     isLoading.value = false
@@ -193,7 +196,6 @@ const archive = async () => {
   isLoading.value = false
   if (result) {
     await getSettings()
-    emit('archived', result.id)
     close()
   }
 }

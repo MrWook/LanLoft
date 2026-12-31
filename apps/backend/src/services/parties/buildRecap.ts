@@ -41,13 +41,14 @@ import type {
   EngineMatchTeam,
   EngineTournament,
 } from '../tournament/types'
-
-type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+import type { Transaction } from './wipeParty'
 
 const TOP_GAMES = 10
 const TOP_ITEMS = 5
 const PODIUM_PLACES = 3
 
+// ETI's playing table holds only the rows of who plays what right now, no history, so these are the games played at the
+// end of the party, not over all of it. A play history that counts the whole party is an idea for a later version.
 const readTopGames = async (db: MySql2Database | Transaction) =>
   await db
     .select({
@@ -61,8 +62,9 @@ const readTopGames = async (db: MySql2Database | Transaction) =>
     .limit(TOP_GAMES)
     .execute()
 
-// The standings of the engine give every mode its places, and a tie (the two losers of the semi finals) shares one, so a
-// podium can hold more than three names. Names come from the teams, so guests and deleted users still read correctly.
+// The standings of the engine give every mode its places, and a tie (the two losers of the semi finals, a draw in a
+// round robin) shares one, so a podium can hold more than three names and each keeps its place. Names come from the
+// teams, so guests and deleted users still read correctly.
 const readTournaments = async (
   db: MySql2Database | Transaction,
 ): Promise<PartyRecap['tournaments']> => {
@@ -124,7 +126,12 @@ const readTournaments = async (
     const engine: EngineTournament = {
       mode: tournament.mode,
       settings: resolveTournamentSettings(tournament.mode, tournament.settings),
-      teams: ownTeams.map((team) => ({ id: team.id, seed: team.seed! })),
+      // A playing team always has a seed, as the start draws one for every team; a missing one sorts after the
+      // others.
+      teams: ownTeams.map((team) => ({
+        id: team.id,
+        seed: team.seed ?? Number.MAX_SAFE_INTEGER,
+      })),
       matches: matches
         .filter((match) => match.tournamentId === tournament.id)
         .map((match): EngineMatch => ({
@@ -145,9 +152,14 @@ const readTournaments = async (
         })),
     }
     const nameOf = new Map(ownTeams.map((team) => [team.id, team.name]))
-    const podium = computeStandings(engine)
-      .filter((row) => row.place !== null && row.place <= PODIUM_PLACES)
-      .map((row) => nameOf.get(row.teamId)!)
+    const podium = computeStandings(engine).flatMap((row) => {
+      const name = nameOf.get(row.teamId)
+      return row.place !== null &&
+        row.place <= PODIUM_PLACES &&
+        name !== undefined
+        ? [{ place: row.place, name }]
+        : []
+    })
 
     return { name: tournament.name, game: tournament.gameName, podium }
   })
@@ -200,9 +212,8 @@ const countUsers = async (
   return row.total
 }
 
-// One query per section, so the builder is cheap enough for a live preview. It takes a transaction as well, so the
-// archive builds the recap from exactly the data it then wipes.
-// Always with the money; the public routes leave it out for whoever may not see the orders report
+// It runs one query per section, so the builder is cheap enough for a live preview. It takes a transaction as well, so
+// the archive builds the recap from exactly the data it then wipes. It always returns the money, and the public routes leave it out for whoever may not see the orders report.
 const buildRecap = async (
   db: MySql2Database | Transaction,
 ): Promise<PartyRecap & { money: OrderReportPayload }> => {
@@ -215,7 +226,7 @@ const buildRecap = async (
     .from(ordersTable)
     .where(eq(ordersTable.status, OrderStatus.DONE))
     .execute()
-  // The report expands bundles into their items, so the top items are counted the same way as the item totals
+  // The report expands bundles into their items, so the top items are counted the same way as the item totals.
   const topItems = money.itemTotals
     .filter((item) => item.done > 0)
     .sort((a, b) => b.done - a.done || a.name.localeCompare(b.name))
@@ -223,7 +234,7 @@ const buildRecap = async (
     .map((item) => ({ name: item.name, amount: item.done }))
 
   // Registered means an active user, the ones the attendee list shows: a user with the status registered still waits for
-  // the approval
+  // the approval.
   const active = eq(usersTable.status, UserStatus.ACTIVE)
 
   return {

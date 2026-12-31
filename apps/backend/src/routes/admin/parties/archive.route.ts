@@ -15,7 +15,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: archivePartyBodySchema,
     response: {
       200: archivePartyPayloadSchema,
-      404: { $ref: 'HttpError' },
+      // The route answers 400 for an end before the start, a party archived within the last minute and open money
+      // without the consent.
+      400: { $ref: 'HttpError' },
     },
   }
 
@@ -26,8 +28,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'partiesArchive',
-        // every page that shows a table the wipe empties, the users whose paid and checked-in state it clears and the
-        // settings of the next party; the hook publishes them once, after the commit
+        // These are every page that shows a table the wipe empties, the users whose paid and checked-in state it clears
+        // and the settings of the next party; the hook publishes them once, after the commit.
         liveUpdateTopics: [
           LiveUpdateTopic.PLAYING,
           LiveUpdateTopic.ORDERS,
@@ -48,7 +50,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      // Both are yyyy-MM-dd, which compare as text the way they compare as days
+      // Both are yyyy-MM-dd (the schema's date format), whose fixed-width digits from year to day compare as text the
+      // way they compare as days, so no date parsing is needed.
       if (request.body.start >= request.body.end) {
         throw fastify.customErrors.paramsInvalid({ origin: 'partiesArchive' })
       }

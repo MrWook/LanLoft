@@ -24,7 +24,7 @@ const liveRecap = (outstanding = 0, unpaidTotal = 0) => ({
   recap: {
     attendees: { registered: 0, checkedIn: null },
     topGames: [],
-    orders: { total: 0, done: 0 },
+    orders: { count: 0, topItems: [] },
     tournaments: [],
     polls: [],
     money: money(outstanding, unpaidTotal),
@@ -150,9 +150,34 @@ describe('DialogArchiveParty', () => {
     await userEvent.click(submit())
 
     await waitFor(() => {
-      expect(download).not.toHaveBeenCalled()
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/admin/settings/export-database',
+        expect.anything(),
+      )
     })
+    // The failed export gives the button back, so the admin can try again.
+    await waitFor(() => {
+      expect(submit()).toBeEnabled()
+    })
+    expect(download).not.toHaveBeenCalled()
     expect(archiveCalls()).toHaveLength(0)
+    expect(screen.getByTestId('archive-party-dialog')).toBeInTheDocument()
+  })
+
+  it('keeps the confirm button disabled while the running party has not loaded', async () => {
+    // Without the recap the dialog cannot know whether money is still open.
+    mockApi({ live: null })
+    await renderDialog()
+    await waitFor(() => {
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/general/parties/live',
+        expect.anything(),
+      )
+    })
+
+    await typeName()
+
+    expect(submit()).toBeDisabled()
   })
 
   it('shows the open money and needs the extra confirmation', async () => {
@@ -160,7 +185,7 @@ describe('DialogArchiveParty', () => {
     await renderDialog()
     await screen.findByText('pages.settings.archive.openMoneyTitle')
     await typeName()
-    // the typed name alone is not enough while money is open
+    // The typed name alone is not enough while money is open.
     expect(submit()).toBeDisabled()
 
     await userEvent.click(

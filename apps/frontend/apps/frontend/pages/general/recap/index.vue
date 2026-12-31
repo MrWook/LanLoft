@@ -14,44 +14,46 @@
       <VCol cols="12" data-testid="recap-live">
         <PartyRecap :recap="live" />
       </VCol>
-
-      <VCol cols="12">
-        <h2 class="text-h6">{{ $t('pages.recap.hallOfFame') }}</h2>
-      </VCol>
-      <VCol v-if="parties.length" cols="12">
-        <LayoutWidgetGrid>
-          <NuxtLink
-            v-for="party in parties"
-            :key="party.id"
-            :to="`/general/recap/${party.id}`"
-            class="hall-of-fame-link"
-            data-testid="hall-of-fame-party"
-          >
-            <LayoutWidget :title="party.name" wrap-title>
-              <template #widget-content>
-                <div class="d-flex align-center ga-2">
-                  <VIcon :icon="mdiTrophy" color="amber" />
-                  <span>
-                    {{ formatPartyDate(party.start, locale) }} –
-                    {{ formatPartyDate(party.end, locale) }}
-                  </span>
-                </div>
-              </template>
-            </LayoutWidget>
-          </NuxtLink>
-        </LayoutWidgetGrid>
-      </VCol>
-      <VCol v-else cols="12">
-        <p class="text-medium-emphasis" data-testid="hall-of-fame-empty">
-          {{ $t('pages.recap.noParties') }}
-        </p>
-      </VCol>
     </template>
+
+    <!-- The archived parties come from their own request, so they show even when the live recap failed to load. -->
+    <VCol cols="12">
+      <h2 class="text-h6">{{ $t('pages.recap.hallOfFame') }}</h2>
+    </VCol>
+    <VCol v-if="parties.length" cols="12">
+      <LayoutWidgetGrid>
+        <NuxtLink
+          v-for="party in parties"
+          :key="party.id"
+          :to="`/general/recap/${party.id}`"
+          class="hall-of-fame-link"
+          data-testid="hall-of-fame-party"
+        >
+          <LayoutWidget :title="party.name" wrap-title>
+            <template #widget-content>
+              <div class="d-flex align-center ga-2">
+                <VIcon :icon="mdiTrophy" color="amber" />
+                <span>
+                  {{ formatPartyDate(party.start, locale) }} –
+                  {{ formatPartyDate(party.end, locale) }}
+                </span>
+              </div>
+            </template>
+          </LayoutWidget>
+        </NuxtLink>
+      </LayoutWidgetGrid>
+    </VCol>
+    <VCol v-else cols="12">
+      <p class="text-medium-emphasis" data-testid="hall-of-fame-empty">
+        {{ $t('pages.recap.noParties') }}
+      </p>
+    </VCol>
   </VRow>
 </template>
 
 <script lang="ts" setup>
 import { mdiTrophy } from '@mdi/js'
+import { useDebounceFn } from '@vueuse/core'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
@@ -61,6 +63,8 @@ import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import formatPartyDate from '~/utils/formatPartyDate'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
+const RELOAD_DELAY = 1500
+
 const $i18n = useI18n()
 useHead({
   title: $i18n.t('menu.general.recap'),
@@ -69,14 +73,17 @@ const { locale } = $i18n
 
 const { live, parties, load } = useParties()
 
-// the money of the recap depends on the login, so the browser loads it
+// The money of the recap depends on the login, so the browser loads it.
 onMounted(load)
-// the recap reads these tables, and the archive empties them and adds a party to the Hall of Fame
-useLiveUpdates(LiveUpdateTopic.PLAYING, load)
-useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, load)
-useLiveUpdates(LiveUpdateTopic.POLLS, load)
-useLiveUpdates(LiveUpdateTopic.ORDERS, load)
-useLiveUpdates(LiveUpdateTopic.ATTENDEES, load)
+// The recap reads these tables, and the archive empties them and adds a party to the Hall of Fame. Every change of the
+// ETI or an order would rebuild the whole recap, and the archive publishes all topics at once, so the changes of a
+// moment load it once.
+const reload = useDebounceFn(load, RELOAD_DELAY)
+useLiveUpdates(LiveUpdateTopic.PLAYING, reload)
+useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, reload)
+useLiveUpdates(LiveUpdateTopic.POLLS, reload)
+useLiveUpdates(LiveUpdateTopic.ORDERS, reload)
+useLiveUpdates(LiveUpdateTopic.ATTENDEES, reload)
 </script>
 
 <style lang="scss" scoped>

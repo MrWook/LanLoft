@@ -24,13 +24,32 @@ const recap: PartyRecap = {
     {
       name: 'CS Cup',
       game: 'Counter-Strike 2',
-      podium: ['Red', 'Blue', 'Green'],
+      podium: [
+        { place: 1, name: 'Red' },
+        { place: 2, name: 'Blue' },
+        { place: 3, name: 'Green' },
+      ],
     },
-    // both losers of the semi finals share the third place
+    // Both losers of the semi finals share the third place.
     {
       name: 'Rocket Cup',
       game: null,
-      podium: ['Fast', 'Faster', 'Slow', 'Slower'],
+      podium: [
+        { place: 1, name: 'Fast' },
+        { place: 2, name: 'Faster' },
+        { place: 3, name: 'Slow' },
+        { place: 3, name: 'Slower' },
+      ],
+    },
+    // A draw in a round robin puts two teams on the first place and the next one on the third.
+    {
+      name: 'League',
+      game: null,
+      podium: [
+        { place: 1, name: 'Anna' },
+        { place: 1, name: 'Ben' },
+        { place: 3, name: 'Cleo' },
+      ],
     },
   ],
   polls: [
@@ -70,7 +89,7 @@ describe('PartyRecap', () => {
     expect(games[0]).toHaveTextContent('12')
 
     const tournaments = screen.getAllByTestId('recap-tournament')
-    expect(tournaments).toHaveLength(2)
+    expect(tournaments).toHaveLength(3)
     expect(tournaments[0]).toHaveTextContent('CS Cup')
     expect(tournaments[0]).toHaveTextContent('Counter-Strike 2')
     const places = within(tournaments[0]).getAllByTestId('recap-place')
@@ -94,7 +113,24 @@ describe('PartyRecap', () => {
     expect(screen.getByTestId('recap-attendees')).toHaveTextContent('35')
   })
 
-  it('should give a shared third place to everyone behind the second', () => {
+  it('should give the teams of a shared first place the same medal', () => {
+    renderComponent(PartyRecapView, { props: { recap } })
+
+    const places = within(
+      screen.getAllByTestId('recap-tournament')[2],
+    ).getAllByTestId('recap-place')
+
+    expect(places).toHaveLength(2)
+    expect(places[0]).toHaveTextContent('Anna')
+    expect(places[0]).toHaveTextContent('Ben')
+    expect(places[0].querySelector('.v-icon')).toHaveClass('text-amber')
+    expect(places[1]).toHaveTextContent('Cleo')
+    expect(places[1].querySelector('.v-icon')).toHaveClass(
+      'text-brown-lighten-1',
+    )
+  })
+
+  it('should give a shared third place to the teams that tie on it', () => {
     renderComponent(PartyRecapView, { props: { recap } })
 
     const places = within(

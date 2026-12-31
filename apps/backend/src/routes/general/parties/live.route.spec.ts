@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import UsersRepository from '../../../db/repository/Users'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import {
   sessionCookies,
@@ -10,7 +12,7 @@ import liveRoute from './live.route'
 
 vi.mock('../../../services/parties/buildRecap', () => ({ default: vi.fn() }))
 
-// The builder always adds the money
+// The builder always adds the money.
 const recap = () => ({
   ...emptyRecap(),
   topGames: [{ name: 'Counter-Strike 2', players: 12 }],
@@ -69,5 +71,26 @@ describe('GET /general/parties/live', () => {
     expect(invalid.json().recap).not.toHaveProperty('money')
     expect(attendee.json().recap).not.toHaveProperty('money')
     expect(admin.json().recap.money).toEqual(recap().money)
+  })
+  // The orders report refuses a user who must change the password, so the recap does too.
+  it('leaves money out for an admin who must change the password', async () => {
+    vi.mocked(buildRecap).mockResolvedValue(recap())
+    const app = await setupPartiesApp(liveRoute)
+    const cookies = sessionCookies(app, 'admin')
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      status: UserStatus.ACTIVE,
+      permissionGroupId: 1,
+      isSuper: false,
+      mustChangePassword: true,
+      passwordChangedAt: null,
+    })
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/parties/live',
+      cookies,
+    })
+
+    expect(response.json().recap).not.toHaveProperty('money')
   })
 })

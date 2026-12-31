@@ -8,7 +8,7 @@ class PartiesRepository {
     this.db = db
   }
 
-  // Without the recap, which is the bulk of a row; newest first
+  // The list leaves out the recap, which is the bulk of a row, and puts the newest party first.
   async findAll(): Promise<
     Pick<PartiesTable, 'id' | 'name' | 'start' | 'end'>[]
   > {
@@ -33,18 +33,8 @@ class PartiesRepository {
     return party ?? null
   }
 
-  // null while nothing was archived
-  async findLatestCreatedAt(): Promise<Date | null> {
-    const [party] = await this.db
-      .select({ createdAt: partiesTable.createdAt })
-      .from(partiesTable)
-      .orderBy(desc(partiesTable.createdAt), desc(partiesTable.id))
-      .limit(1)
-      .execute()
-    return party?.createdAt ?? null
-  }
-
-  // Locks the newest row until the transaction ends. The database's clock wrote createdAt, so it measures the minute too
+  // It locks the newest row until the transaction ends. The database's clock wrote createdAt, so it measures the minute
+  // too.
   async lockArchivedWithinAMinute(): Promise<boolean> {
     const [party] = await this.db
       .select({

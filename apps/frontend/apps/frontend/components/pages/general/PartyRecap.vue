@@ -156,18 +156,23 @@ import type { PartyRecap } from '@repo/shared/src/api/general/parties/partyRecap
 
 defineProps<{ recap: PartyRecap }>()
 
-const PLACE_COLORS = ['amber', 'blue-grey-lighten-2', 'brown-lighten-1']
+const PLACE_COLORS: Record<number, string> = {
+  1: 'amber',
+  2: 'blue-grey-lighten-2',
+  3: 'brown-lighten-1',
+}
 
-// The podium lists the names in the order of their places. A tie (the two losers of the semi finals) puts more than
-// three names in it, and everyone behind the second shares the third place, so the podium never grows a fourth row.
-const places = (podium: string[]) =>
-  [podium.slice(0, 1), podium.slice(1, 2), podium.slice(2)]
-    .map((names, index) => ({
-      place: index + 1,
-      color: PLACE_COLORS[index],
-      names,
-    }))
-    .filter(({ names }) => names.length)
+// Teams that tie share a place, so the medal follows the stored place: two first places both get gold, and the next
+// team is third. The names of one place share a row.
+const places = (podium: PartyRecap['tournaments'][number]['podium']) => {
+  const rows = new Map<number, string[]>()
+  for (const { place, name } of podium) {
+    rows.set(place, [...(rows.get(place) ?? []), name])
+  }
+  return [...rows.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([place, names]) => ({ place, color: PLACE_COLORS[place], names }))
+}
 </script>
 
 <style lang="scss" scoped>

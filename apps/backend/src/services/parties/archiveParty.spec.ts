@@ -24,6 +24,7 @@ import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
 import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
 } from '~/tests/setup/createIsolatedDatabase'
 
@@ -34,7 +35,8 @@ const NEXT_PARTY = {
   acceptOpenMoney: false,
 }
 
-// A database of its own: the archive empties whole tables, which the specs on the shared one would lose
+// The spec runs on a database of its own, since the archive empties whole tables, which the specs on the shared one
+// would lose.
 describe('archiveParty', () => {
   let isolated: IsolatedDatabase
   let userId: number
@@ -72,7 +74,7 @@ describe('archiveParty', () => {
         permissionGroupId,
       })
     ).id
-  })
+  }, ISOLATED_DATABASE_TIMEOUT)
 
   // The party that is running: its settings and a game someone plays
   beforeEach(async () => {
@@ -111,6 +113,31 @@ describe('archiveParty', () => {
     expect(party!.recap.attendees.registered).toBe(1)
     expect(party!.recap.money).toBeDefined()
     expect(await countRows(playingTable)).toBe(0)
+  })
+
+  // The settings page saves the days as the ISO time of their midnight UTC.
+  it('reads the days the settings page saved', async () => {
+    await settings.update('lanPartyStart', '2026-11-20T00:00:00.000Z')
+    await settings.update('lanPartyEnd', '2026-11-22T00:00:00.000Z')
+
+    const id = await archiveParty(isolated.db, NEXT_PARTY)
+
+    expect(await new PartiesRepository(isolated.db).findById(id)).toMatchObject(
+      {
+        start: new Date('2026-11-20T00:00:00.000Z'),
+        end: new Date('2026-11-22T00:00:00.000Z'),
+      },
+    )
+  })
+
+  it('refuses a setting that holds no day and keeps the party', async () => {
+    await settings.update('lanPartyEnd', '')
+
+    await expect(archiveParty(isolated.db, NEXT_PARTY)).rejects.toThrow(
+      'lanPartyEnd',
+    )
+    expect(await countRows(partiesTable)).toBe(0)
+    expect(await countRows(playingTable)).toBe(1)
   })
 
   it('sets name, lanPartyStart and lanPartyEnd for the next party', async () => {

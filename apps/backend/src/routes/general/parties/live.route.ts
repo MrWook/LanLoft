@@ -11,7 +11,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     tags: ['parties'],
     response: {
       200: partyRecapLivePayloadSchema,
-      404: { $ref: 'HttpError' },
     },
   }
   fastify.get(

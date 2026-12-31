@@ -1,22 +1,26 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 import { orderReportPayloadSchema } from '../../admin/orders/orderReport.schema'
 
-// The version a recap is stored with, so a later shape can be read next to the rows of this one
+// A recap is stored with its version, so a later shape can be read next to the rows of this one.
 export const PARTY_RECAP_VERSION = 1
 
-// Everything in a recap is copied as text or a number, never an id of a user or a file that the wipe could orphan
+// Everything in a recap is copied as text or a number, never an id of a user or a file that the wipe could orphan.
 export const partyRecapSchema = Type.Object({
   version: Type.Literal(PARTY_RECAP_VERSION),
-  // Distinct ETI players per game, the top 10
+  // The top 10 games by distinct ETI players. ETI keeps only who plays what right now, so these are the games played
+  // at the end of the party.
   topGames: Type.Array(
     Type.Object({ name: Type.String(), players: Type.Integer() }),
   ),
-  // The first three places by team name, finished tournaments only
+  // The first three places of the finished tournaments by team name. Teams can tie and then share a place, so each
+  // keeps its place and the podium can hold more than three teams.
   tournaments: Type.Array(
     Type.Object({
       name: Type.String(),
       game: Type.Union([Type.String(), Type.Null()]),
-      podium: Type.Array(Type.String()),
+      podium: Type.Array(
+        Type.Object({ place: Type.Integer(), name: Type.String() }),
+      ),
     }),
   ),
   polls: Type.Array(
@@ -27,14 +31,14 @@ export const partyRecapSchema = Type.Object({
       ),
     }),
   ),
-  // Orders with the status done, and the 5 items they hold most
+  // The orders with the status done count, and the top items are the 5 they hold most.
   orders: Type.Object({
     count: Type.Integer(),
     topItems: Type.Array(
       Type.Object({ name: Type.String(), amount: Type.Integer() }),
     ),
   }),
-  // Left out for callers that may not see the orders report, always stored
+  // The money is always stored and left out for callers that may not see the orders report.
   money: Type.Optional(orderReportPayloadSchema),
   attendees: Type.Object({
     registered: Type.Integer(),

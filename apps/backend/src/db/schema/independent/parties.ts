@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm'
 import type { PartyRecap } from '@repo/shared/src/api/general/parties/partyRecap.schema'
 
 // One row per archived party: the recap is a snapshot in text and numbers, so nothing of it depends on rows the wipe
-// of the next party removes
+// of the next party removes.
 export const partiesTable = mysqlTable('parties', {
   id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 255 }).notNull(),

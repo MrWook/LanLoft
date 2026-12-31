@@ -686,7 +686,7 @@
       "archivePartyDescription": "Saves the recap in the Hall of Fame and empties the data of the party, so the next one starts clean.",
       "archive": {
         "title": "Archive party",
-        "warning": "Archiving deletes the players, tournaments, polls, orders, balances, seat bookings, announcements, board, duty rota and feedback. The database is downloaded as an SQL dump first.",
+        "warning": "Archiving deletes what is being played now, the tournaments, polls, orders, balances, seat occupants, announcements, timetable, player search, board, duty rota, feedback and the server status history. Paid and checked in are reset for every attendee. The database is downloaded as an SQL dump first.",
         "openMoneyTitle": "Open money",
         "outstanding": "Balances of the attendees",
         "unpaid": "Unpaid orders",
@@ -1402,7 +1402,7 @@
       "attendees": "Attendees",
       "registered": "Registered",
       "checkedIn": "Checked in",
-      "topGames": "Most played games",
+      "topGames": "Played at the end of the party",
       "noGames": "Nothing has been played yet.",
       "tournaments": "Tournaments",
       "noTournaments": "No tournament has finished yet.",

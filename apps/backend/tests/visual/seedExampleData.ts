@@ -1733,7 +1733,12 @@ const seedParties = async (db: MySql2Database) => {
           {
             name: 'CS2 Cup',
             game: 'Counter-Strike 2',
-            podium: ['Team Alpha', 'Team Beta', 'Team Gamma', 'Team Delta'],
+            podium: [
+              { place: 1, name: 'Team Alpha' },
+              { place: 2, name: 'Team Beta' },
+              { place: 3, name: 'Team Gamma' },
+              { place: 3, name: 'Team Delta' },
+            ],
           },
         ],
         polls: [

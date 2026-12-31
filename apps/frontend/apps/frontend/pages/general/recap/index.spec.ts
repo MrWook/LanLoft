@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { PartyRecap } from '@repo/shared/src/api/general/parties/partyRecap.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
+import {
+  publishLiveUpdate,
+  setLiveUpdatesConnected,
+} from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
 import RecapPage from './index.vue'
 
@@ -26,6 +32,10 @@ const mockApi = (parties: unknown[]) => {
 describe('recap page', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('should set the page title', () => {
@@ -68,7 +78,7 @@ describe('recap page', () => {
       '/general/recap/3',
     ])
     expect(links[0]).toHaveTextContent('LanLoft 2025')
-    // the days in UTC, the stored midnight is not a day earlier in any zone
+    // The days are shown in UTC, so the stored midnight is not a day earlier in any zone.
     expect(links[0]).toHaveTextContent('21.11.2025')
     expect(links[0]).toHaveTextContent('23.11.2025')
   })
@@ -81,5 +91,52 @@ describe('recap page', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('hall-of-fame-party')).not.toBeInTheDocument()
     })
+  })
+
+  it('should show the Hall of Fame when the running party failed to load', async () => {
+    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+      url === '/general/parties/live'
+        ? null
+        : {
+            parties: [
+              {
+                id: 7,
+                name: 'LanLoft 2025',
+                start: '2025-11-21T00:00:00.000Z',
+                end: '2025-11-23T00:00:00.000Z',
+              },
+            ],
+          },
+    )
+    renderComponent(RecapPage)
+
+    expect(await screen.findByTestId('hall-of-fame-party')).toHaveTextContent(
+      'LanLoft 2025',
+    )
+    expect(screen.queryByTestId('recap-live')).not.toBeInTheDocument()
+  })
+
+  it('should reload once for the live updates of a moment', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    mockApi([])
+    renderComponent(RecapPage)
+    setLiveUpdatesConnected(true)
+    await flushPromises()
+    vi.mocked(useApiCall).mockClear()
+
+    // The archive publishes every topic of the recap at once.
+    publishLiveUpdate(LiveUpdateTopic.PLAYING)
+    publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+    publishLiveUpdate(LiveUpdateTopic.POLLS)
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+    publishLiveUpdate(LiveUpdateTopic.ATTENDEES)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(useApiCall).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(vi.mocked(useApiCall).mock.calls.map(([url]) => url)).toEqual([
+      '/general/parties/live',
+      '/general/parties',
+    ])
   })
 })

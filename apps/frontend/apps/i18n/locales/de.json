@@ -629,7 +629,7 @@
       "archivePartyDescription": "Speichert den Rückblick in der Hall of Fame und leert die Daten der Party, damit die nächste frisch startet.",
       "archive": {
         "title": "Party archivieren",
-        "warning": "Das Archivieren löscht Spielstände, Turniere, Umfragen, Bestellungen, Guthaben, Sitzplätze, Ankündigungen, Pinnwand, Dienstplan und Feedback. Vorher wird die Datenbank als SQL-Dump heruntergeladen.",
+        "warning": "Das Archivieren löscht, was gerade gespielt wird, Turniere, Umfragen, Bestellungen, Guthaben, die Belegung der Sitzplätze, Ansagen, Zeitplan, Mitspielersuche, Schwarzes Brett, Dienstplan, Feedback und den Verlauf des Server-Status. Bei allen Teilnehmern wird bezahlt und eingecheckt zurückgesetzt. Vorher wird die Datenbank als SQL-Dump heruntergeladen.",
         "openMoneyTitle": "Offenes Geld",
         "outstanding": "Guthaben der Teilnehmer",
         "unpaid": "Unbezahlte Bestellungen",
@@ -1402,7 +1402,7 @@
       "attendees": "Teilnehmer",
       "registered": "Angemeldet",
       "checkedIn": "Eingecheckt",
-      "topGames": "Meistgespielte Spiele",
+      "topGames": "Gespielt zum Ende der Party",
       "noGames": "Es wurde noch nichts gespielt.",
       "tournaments": "Turniere",
       "noTournaments": "Es ist noch kein Turnier beendet.",

@@ -4,6 +4,7 @@ import PartiesTestRepository, {
   emptyRecap,
 } from '~/tests/db/repositories/PartiesTest'
 import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
 } from '~/tests/setup/createIsolatedDatabase'
 
@@ -26,7 +27,7 @@ describe('PartiesRepository', () => {
   beforeAll(async () => {
     isolated = await createIsolatedDatabase()
     repository = new PartiesTestRepository(isolated.db)
-  })
+  }, ISOLATED_DATABASE_TIMEOUT)
 
   afterEach(async () => {
     for (const id of ids) {
@@ -71,7 +72,17 @@ describe('PartiesRepository', () => {
     const recap = {
       ...emptyRecap(),
       topGames: [{ name: randomUUID(), players: 4 }],
-      tournaments: [{ name: 'Cup', game: null, podium: ['A', 'B', 'C'] }],
+      tournaments: [
+        {
+          name: 'Cup',
+          game: null,
+          podium: [
+            { place: 1, name: 'A' },
+            { place: 2, name: 'B' },
+            { place: 3, name: 'C' },
+          ],
+        },
+      ],
     }
     const id = await repository.insert({
       name: 'With recap',
@@ -90,18 +101,5 @@ describe('PartiesRepository', () => {
 
   it('finds no party that does not exist', async () => {
     expect(await repository.findById(999_999)).toBeNull()
-  })
-
-  it('finds when the latest party was stored', async () => {
-    expect(await repository.findLatestCreatedAt()).toBeNull()
-
-    const id = await insert(
-      'Party',
-      '2025-05-01T10:00:00Z',
-      '2025-05-03T10:00:00Z',
-    )
-    const row = await repository.findById(id)
-
-    expect(await repository.findLatestCreatedAt()).toEqual(row?.createdAt)
   })
 })

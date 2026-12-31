@@ -8,7 +8,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     tags: ['parties'],
     response: {
       200: listPartiesPayloadSchema,
-      404: { $ref: 'HttpError' },
     },
   }
   fastify.get(
