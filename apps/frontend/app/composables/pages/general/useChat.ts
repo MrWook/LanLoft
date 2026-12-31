@@ -1,0 +1,627 @@
+import { onScopeDispose } from 'vue'
+import { format } from 'date-fns'
+import {
+  CHAT_PAGE_LIMIT,
+  CHAT_UNREAD_CAP,
+  ChatConversationKind,
+  type ChatConversation,
+  type ChatConversationsPayload,
+  type ChatMessage,
+  type ChatMessagesPayload,
+  type ChatMessagesQuery,
+  type ChatPresencePayload,
+  type ChatUser,
+  type ChatUsersPayload,
+  type SendChatMessageBody,
+} from '@repo/shared/src/api/general/chat/chat.schema'
+import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
+import type { ChatBlocksPayload } from '@repo/shared/src/api/profile/chatBlocks.schema'
+import {
+  NotificationArea,
+  QuietHoursMode,
+} from '@repo/shared/src/api/notificationAreas'
+import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
+import useApiCall from '~/composables/utils/useApiCall'
+import useChatSound from '~/composables/utils/useChatSound'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
+import usePermissions from '~/composables/usePermissions'
+import useTimeZone from '~/composables/useTimeZone'
+import useUser from '~/composables/useUser'
+
+const apiBasePath = '/general/chat'
+// No text for the success, so that sending and reacting all evening shows no toast
+const messagePath = 'pages.chat.messages'
+
+// Puts the incoming messages among the known ones: a page of a catch-up and an event of the socket can arrive in any
+// order, and an id is never shown twice.
+const mergeMessages = (
+  known: readonly ChatMessage[],
+  incoming: readonly ChatMessage[],
+): ChatMessage[] => {
+  const byId = new Map(known.map((message) => [message.id, message]))
+  incoming.forEach((message) => {
+    byId.set(message.id, message)
+  })
+  return [...byId.values()].sort((a, b) => a.id - b.id)
+}
+
+const replaceMessage = (
+  known: readonly ChatMessage[],
+  message: ChatMessage,
+): ChatMessage[] => {
+  return known.map((entry) => (entry.id === message.id ? message : entry))
+}
+
+// HH:mm strings of the same length compare like the minutes of the day, which is how the backend decides it too
+const isWithinHours = (minuteOfDay: string, start: string, end: string) => {
+  if (start === end) {
+    return false
+  }
+  if (start < end) {
+    return minuteOfDay >= start && minuteOfDay < end
+  }
+  return minuteOfDay >= start || minuteOfDay < end
+}
+
+// The state of the chat page: the sidebar, the open conversation with its messages, who is online and the blocked
+// users, kept up to date by the chat events of the live-updates socket.
+export default function useChat() {
+  const { user } = useUser()
+  const { checkPermissionByRouteName } = usePermissions()
+  const { inTimeZone } = useTimeZone()
+  const { ping } = useChatSound()
+
+  const conversations = ref<ChatConversation[]>([])
+  const openId = ref<number | null>(null)
+  const messages = ref<ChatMessage[]>([])
+  const hasOlder = ref(false)
+  const onlineIds = ref<ReadonlySet<number>>(new Set())
+  const users = ref<ChatUser[]>([])
+  const blockedIds = ref<ReadonlySet<number>>(new Set())
+  const preferences = ref<NotificationPreferencesPayload | null>(null)
+
+  const totalUnread = computed(() =>
+    conversations.value.reduce((sum, { unreadCount }) => sum + unreadCount, 0),
+  )
+
+  const newestSidebar = useNewestRequest()
+  const loadConversations = async () => {
+    const payload = await newestSidebar(() =>
+      useApiCall<ChatConversationsPayload>(apiBasePath, {}),
+    )
+    if (!payload) {
+      return
+    }
+    conversations.value = payload.conversations
+    // a conversation the viewer left or lost access to can't stay open
+    const open = openId.value
+    if (open !== null && !payload.conversations.some(({ id }) => id === open)) {
+      openId.value = null
+      messages.value = []
+      hasOlder.value = false
+    }
+  }
+
+  const loadPresence = async () => {
+    const payload = await useApiCall<ChatPresencePayload>(
+      `${apiBasePath}/presence`,
+      {},
+    )
+    if (payload) {
+      onlineIds.value = new Set(payload.userIds)
+    }
+  }
+
+  const loadUsers = async () => {
+    const payload = await useApiCall<ChatUsersPayload>(
+      `${apiBasePath}/users`,
+      {},
+    )
+    if (payload) {
+      users.value = payload.users
+    }
+  }
+
+  const loadBlocks = async () => {
+    if (!checkPermissionByRouteName('chatBlocks')) {
+      return
+    }
+    const payload = await useApiCall<ChatBlocksPayload>(
+      '/profile/chat-blocks',
+      {},
+    )
+    if (payload) {
+      blockedIds.value = new Set(payload.blocks.map(({ id }) => id))
+    }
+  }
+
+  // Without the preferences nothing is muted, so a user who can't read them hears every message.
+  const loadPreferences = async () => {
+    if (!checkPermissionByRouteName('profileNotificationsDetail')) {
+      return
+    }
+    const payload = await useApiCall<NotificationPreferencesPayload>(
+      '/profile/notifications',
+      {},
+    )
+    if (payload) {
+      preferences.value = payload
+    }
+  }
+
+  const fetchMessages = async (id: number, query: ChatMessagesQuery) => {
+    const payload = await useApiCall<ChatMessagesPayload>(
+      `${apiBasePath}/${id}/messages`,
+      { query },
+    )
+    return payload?.messages ?? null
+  }
+
+  // the viewer can only mark read what is on screen: the bottom of an open conversation in a visible tab
+  const readState = { isAtBottom: false }
+  const markedIds = new Map<number, number>()
+
+  const markRead = async () => {
+    const id = openId.value
+    const newest = messages.value.at(-1)
+    if (
+      id === null ||
+      newest === undefined ||
+      !readState.isAtBottom ||
+      document.visibilityState !== 'visible' ||
+      (markedIds.get(id) ?? 0) >= newest.id
+    ) {
+      return
+    }
+    markedIds.set(id, newest.id)
+    conversations.value = conversations.value.map((conversation) =>
+      conversation.id === id
+        ? {
+            ...conversation,
+            unreadCount: 0,
+            mentionCount: 0,
+            lastReadMessageId: newest.id,
+          }
+        : conversation,
+    )
+    const response = await useApiCall(
+      `${apiBasePath}/${id}/read`,
+      { method: 'post', body: { messageId: newest.id } },
+      messagePath,
+    )
+    if (!response) {
+      markedIds.delete(id)
+    }
+  }
+
+  const setAtBottom = async (isAtBottom: boolean) => {
+    readState.isAtBottom = isAtBottom
+    await markRead()
+  }
+
+  const open = async (id: number) => {
+    openId.value = id
+    messages.value = []
+    hasOlder.value = false
+    const page = await fetchMessages(id, {})
+    // another conversation was opened while this one loaded
+    if (openId.value !== id || !page) {
+      return
+    }
+    messages.value = mergeMessages([], page)
+    hasOlder.value = page.length >= CHAT_PAGE_LIMIT
+    await markRead()
+  }
+
+  // false when there was nothing to load or the request failed, so a jump doesn't loop on it
+  const fetchOlder = async () => {
+    const id = openId.value
+    const oldest = messages.value.at(0)
+    if (id === null || oldest === undefined || !hasOlder.value) {
+      return false
+    }
+    const page = await fetchMessages(id, { before: oldest.id })
+    if (openId.value !== id || !page) {
+      return false
+    }
+    messages.value = mergeMessages(messages.value, page)
+    hasOlder.value = page.length >= CHAT_PAGE_LIMIT
+    return true
+  }
+
+  const loadOlder = async () => {
+    await fetchOlder()
+  }
+
+  // The message may sit pages above, so the older pages load until it is there or the history ends.
+  const jumpTo = async (messageId: number) => {
+    while (!messages.value.some(({ id }) => id === messageId)) {
+      const isLoaded = await fetchOlder()
+      if (!isLoaded) {
+        return
+      }
+    }
+  }
+
+  // The events of the socket that were missed while it was down: the pages after the newest known message.
+  const catchUp = async () => {
+    const id = openId.value
+    if (id === null) {
+      return
+    }
+    let cursor = messages.value.at(-1)?.id
+    if (cursor === undefined) {
+      await open(id)
+      return
+    }
+    for (;;) {
+      const page = await fetchMessages(id, { after: cursor })
+
+      if (openId.value !== id || !page) {
+        return
+      }
+      messages.value = mergeMessages(messages.value, page)
+      const last = page.at(-1)
+      if (last === undefined || page.length < CHAT_PAGE_LIMIT) {
+        break
+      }
+      cursor = last.id
+    }
+    await markRead()
+  }
+
+  const upsertConversation = (conversation: ChatConversation) => {
+    conversations.value = conversations.value.some(
+      ({ id }) => id === conversation.id,
+    )
+      ? conversations.value.map((entry) =>
+          entry.id === conversation.id ? conversation : entry,
+        )
+      : [...conversations.value, conversation]
+  }
+
+  const markDeleted = (messageId: number) => {
+    const deletedAt = new Date().toISOString()
+    messages.value = messages.value.map((message) => {
+      if (message.id === messageId) {
+        return { ...message, body: '', deletedAt, reactions: [] }
+      }
+      if (message.replyTo?.messageId === messageId) {
+        return { ...message, replyTo: { ...message.replyTo, firstLine: null } }
+      }
+      return message
+    })
+  }
+
+  const send = async (
+    body: string,
+    reply?: { messageId: number; ping: boolean },
+  ) => {
+    const id = openId.value
+    if (id === null) {
+      return
+    }
+    const requestBody: SendChatMessageBody = {
+      body,
+      ...(reply && {
+        replyToMessageId: reply.messageId,
+        pingReplied: reply.ping,
+      }),
+    }
+    const message = await useApiCall<ChatMessage>(
+      `${apiBasePath}/${id}/messages`,
+      { method: 'post', body: requestBody },
+      messagePath,
+    )
+    if (message && openId.value === id) {
+      messages.value = mergeMessages(messages.value, [message])
+    }
+  }
+
+  const edit = async (id: number, body: string) => {
+    const conversationId = openId.value
+    if (conversationId === null) {
+      return
+    }
+    const message = await useApiCall<ChatMessage>(
+      `${apiBasePath}/${conversationId}/messages/${id}`,
+      { method: 'patch', body: { body } },
+      messagePath,
+    )
+    if (message) {
+      messages.value = replaceMessage(messages.value, message)
+    }
+  }
+
+  const remove = async (id: number) => {
+    const conversationId = openId.value
+    if (conversationId === null) {
+      return
+    }
+    const response = await useApiCall(
+      `${apiBasePath}/${conversationId}/messages/${id}`,
+      { method: 'delete' },
+      messagePath,
+    )
+    if (response) {
+      markDeleted(id)
+    }
+  }
+
+  // The new reactions come back as an event, so a failed call changes nothing on the screen.
+  const toggleReaction = async (id: number, emoji: string) => {
+    const conversationId = openId.value
+    const message = messages.value.find((entry) => entry.id === id)
+    if (conversationId === null || message === undefined) {
+      return
+    }
+    const isReacted = message.reactions.some(
+      (reaction) =>
+        reaction.emoji === emoji &&
+        reaction.userIds.includes(user.value.userId ?? 0),
+    )
+    await useApiCall(
+      `${apiBasePath}/${conversationId}/messages/${id}/reactions/${encodeURIComponent(emoji)}`,
+      { method: isReacted ? 'delete' : 'put' },
+      messagePath,
+    )
+  }
+
+  const openDirect = async (userId: number) => {
+    const conversation = await useApiCall<ChatConversation>(
+      `${apiBasePath}/direct`,
+      { method: 'post', body: { userId } },
+      messagePath,
+    )
+    if (conversation) {
+      upsertConversation(conversation)
+      await open(conversation.id)
+    }
+  }
+
+  const createGroup = async (name: string, memberIds: readonly number[]) => {
+    const conversation = await useApiCall<ChatConversation>(
+      `${apiBasePath}/groups`,
+      { method: 'post', body: { name, memberIds } },
+      messagePath,
+    )
+    if (conversation) {
+      upsertConversation(conversation)
+      await open(conversation.id)
+    }
+  }
+
+  const editGroup = async (
+    id: number,
+    change: { name?: string; memberIds?: readonly number[] },
+  ) => {
+    const response = await useApiCall(
+      `${apiBasePath}/groups/${id}`,
+      { method: 'patch', body: change },
+      messagePath,
+    )
+    if (response) {
+      await loadConversations()
+    }
+  }
+
+  const leave = async (id: number) => {
+    const response = await useApiCall(
+      `${apiBasePath}/groups/${id}/leave`,
+      { method: 'post' },
+      messagePath,
+    )
+    if (response) {
+      await loadConversations()
+    }
+  }
+
+  const block = async (userId: number) => {
+    const response = await useApiCall(
+      '/profile/chat-blocks',
+      { method: 'post', body: { userId } },
+      messagePath,
+    )
+    if (response) {
+      blockedIds.value = new Set([...blockedIds.value, userId])
+    }
+  }
+
+  const isQuietNow = () => {
+    const quietHours = preferences.value?.quietHours
+    if (quietHours === undefined || quietHours.mode === QuietHoursMode.OFF) {
+      return false
+    }
+    const hours =
+      quietHours.mode === QuietHoursMode.CUSTOM
+        ? quietHours
+        : preferences.value?.defaultQuietHours
+    if (!hours) {
+      return false
+    }
+    const minuteOfDay = format(new Date(), 'HH:mm', { in: inTimeZone.value })
+    return isWithinHours(minuteOfDay, hours.start, hours.end)
+  }
+
+  const isMuted = () => {
+    return (
+      preferences.value?.mutedAreas.includes(NotificationArea.CHAT) ?? false
+    )
+  }
+
+  const isOpenAndVisible = (conversationId: number) => {
+    return (
+      openId.value === conversationId && document.visibilityState === 'visible'
+    )
+  }
+
+  const shouldPing = (message: ChatMessage, conversation: ChatConversation) => {
+    const viewerId = user.value.userId
+    const isMentioned =
+      viewerId !== null && message.mentionedUserIds.includes(viewerId)
+    return (
+      message.authorId !== viewerId &&
+      !blockedIds.value.has(message.authorId) &&
+      (conversation.kind !== ChatConversationKind.ROOM || isMentioned) &&
+      !isOpenAndVisible(message.conversationId) &&
+      !isMuted() &&
+      !isQuietNow()
+    )
+  }
+
+  // Counts the message in the sidebar without a request, a refetch on conversation.changed corrects any drift.
+  const countCreated = (message: ChatMessage, isUnread: boolean) => {
+    const viewerId = user.value.userId
+    const isMentioned =
+      viewerId !== null && message.mentionedUserIds.includes(viewerId)
+    conversations.value = conversations.value.map((conversation) => {
+      if (conversation.id !== message.conversationId) {
+        return conversation
+      }
+      return {
+        ...conversation,
+        lastMessageId: message.id,
+        ...(isUnread && {
+          unreadCount: Math.min(
+            conversation.unreadCount + 1,
+            CHAT_UNREAD_CAP + 1,
+          ),
+          mentionCount: conversation.mentionCount + Number(isMentioned),
+        }),
+      }
+    })
+  }
+
+  const handleCreated = async (message: ChatMessage) => {
+    if (!conversations.value.some(({ id }) => id === message.conversationId)) {
+      // a conversation the sidebar doesn't know yet, e.g. the first direct message of a partner
+      await loadConversations()
+    }
+    const isOpen = openId.value === message.conversationId
+    if (isOpen) {
+      messages.value = mergeMessages(messages.value, [message])
+    }
+    const isOwn = message.authorId === user.value.userId
+    const isSeen =
+      isOpen && readState.isAtBottom && document.visibilityState === 'visible'
+    countCreated(message, !isOwn && !isSeen)
+    if (isSeen) {
+      await markRead()
+    }
+    const conversation = conversations.value.find(
+      ({ id }) => id === message.conversationId,
+    )
+    if (conversation && shouldPing(message, conversation)) {
+      void ping(message.id)
+    }
+  }
+
+  const handleEvent = async (event: ChatEvent) => {
+    switch (event.kind) {
+      case 'message.created':
+        await handleCreated(event.message)
+        break
+      case 'message.edited':
+        if (openId.value === event.conversationId) {
+          messages.value = replaceMessage(messages.value, event.message)
+        }
+        break
+      case 'message.deleted':
+        if (openId.value === event.conversationId) {
+          markDeleted(event.messageId)
+        }
+        break
+      case 'reactions.changed':
+        if (openId.value === event.conversationId) {
+          messages.value = messages.value.map((message) =>
+            message.id === event.messageId
+              ? { ...message, reactions: event.reactions }
+              : message,
+          )
+        }
+        break
+      case 'conversation.changed':
+        await loadConversations()
+        break
+      case 'presence.changed': {
+        const online = new Set(onlineIds.value)
+        if (event.isOnline) {
+          online.add(event.userId)
+        } else {
+          online.delete(event.userId)
+        }
+        onlineIds.value = online
+        break
+      }
+      default: {
+        const unhandled: never = event
+        throw new Error(`Unhandled chat event ${JSON.stringify(unhandled)}`)
+      }
+    }
+  }
+
+  const reload = async () => {
+    await Promise.all([
+      loadConversations(),
+      loadPresence(),
+      loadUsers(),
+      loadBlocks(),
+      loadPreferences(),
+    ])
+  }
+
+  // resolves once the first load is through, for a page that waits for the sidebar and a spec
+  let loaded: Promise<void> = Promise.resolve()
+
+  if (!import.meta.server) {
+    const { $liveUpdates } = useNuxtApp()
+    loaded = reload()
+    const unsubscribes = [
+      $liveUpdates.onChat((event) => {
+        void handleEvent(event)
+      }),
+      $liveUpdates.onReconnect(() => {
+        // the events of the gap are lost, so everything the events keep up to date loads again
+        void Promise.all([
+          loadConversations(),
+          loadPresence(),
+          loadPreferences(),
+          catchUp(),
+        ])
+      }),
+    ]
+    useEventListener(document, 'visibilitychange', () => {
+      void markRead()
+    })
+    onScopeDispose(() => {
+      unsubscribes.forEach((unsubscribe) => {
+        unsubscribe()
+      })
+    })
+  }
+
+  return {
+    conversations,
+    openId,
+    messages,
+    hasOlder,
+    onlineIds,
+    users,
+    blockedIds,
+    totalUnread,
+    ready: loaded,
+    open,
+    loadOlder,
+    jumpTo,
+    setAtBottom,
+    send,
+    edit,
+    remove,
+    toggleReaction,
+    openDirect,
+    createGroup,
+    editGroup,
+    leave,
+    block,
+  }
+}

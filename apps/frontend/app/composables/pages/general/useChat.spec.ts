@@ -1,0 +1,489 @@
+// @vitest-environment jsdom
+import { effectScope } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  CHAT_PAGE_LIMIT,
+  ChatConversationKind,
+  type ChatConversation,
+  type ChatMessage,
+} from '@repo/shared/src/api/general/chat/chat.schema'
+import {
+  NotificationArea,
+  QuietHoursMode,
+} from '@repo/shared/src/api/notificationAreas'
+import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
+import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import {
+  publishChatEvent,
+  publishLiveUpdatesReconnect,
+} from '~~/tests/utils/liveUpdates'
+import useUser from '~/composables/useUser'
+import useChat from './useChat'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const ping = vi.fn<(messageId: number) => Promise<void>>()
+vi.mock('~/composables/utils/useChatSound', () => ({
+  default: () => ({ ping }),
+}))
+
+const VIEWER_ID = 1
+
+const conversation = (
+  overrides: Partial<ChatConversation> = {},
+): ChatConversation => ({
+  id: 10,
+  kind: ChatConversationKind.ROOM,
+  name: 'General',
+  partnerId: null,
+  ownerId: null,
+  isFeatureOwned: false,
+  memberIds: [],
+  unreadCount: 0,
+  mentionCount: 0,
+  lastMessageId: null,
+  lastReadMessageId: null,
+  ...overrides,
+})
+
+const message = (
+  id: number,
+  overrides: Partial<ChatMessage> = {},
+): ChatMessage => ({
+  id,
+  conversationId: 10,
+  authorId: 2,
+  authorNickname: 'Gordon',
+  body: `message ${id}`,
+  createdAt: '2019-11-22T10:00:00.000Z',
+  editedAt: null,
+  deletedAt: null,
+  replyTo: null,
+  reactions: [],
+  mentionedUserIds: [],
+  ...overrides,
+})
+
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => message(from + index))
+
+const preferences = (
+  overrides: Partial<NotificationPreferencesPayload> = {},
+): NotificationPreferencesPayload => ({
+  mutedAreas: [],
+  quietHours: { mode: QuietHoursMode.OFF },
+  defaultQuietHours: null,
+  ...overrides,
+})
+
+interface Server {
+  conversations: ChatConversation[]
+  blocks: { id: number; nickname: string }[]
+  preferences: NotificationPreferencesPayload
+  // answers of a message query by its key, e.g. "10 latest", "10 after=51"
+  pages: Record<string, ChatMessage[]>
+}
+
+let server: Server
+
+const queryKey = (url: string, query: Record<string, unknown> = {}) => {
+  const [, id] = /\/general\/chat\/(\d+)\/messages$/.exec(url) ?? []
+  const [name, value] = Object.entries(query).at(0) ?? ['latest', '']
+  return `${id} ${name}${value === '' ? '' : `=${String(value)}`}`
+}
+
+const mockServer = () => {
+  vi.mocked(useApiCall).mockImplementation((url, options) => {
+    const method = options.method ?? 'get'
+    if (method === 'get' && url === '/general/chat') {
+      return Promise.resolve({ conversations: server.conversations })
+    }
+    if (url === '/general/chat/presence') {
+      return Promise.resolve({ userIds: [2] })
+    }
+    if (url === '/general/chat/users') {
+      return Promise.resolve({ users: [{ id: 2, nickname: 'Gordon' }] })
+    }
+    if (url === '/profile/chat-blocks' && method === 'get') {
+      return Promise.resolve({ blocks: server.blocks })
+    }
+    if (url === '/profile/notifications') {
+      return Promise.resolve(server.preferences)
+    }
+    if (method === 'get' && url.endsWith('/messages')) {
+      const page = server.pages[queryKey(url, options.query)] as
+        ChatMessage[] | undefined
+      return Promise.resolve(page ? { messages: page } : null)
+    }
+    return Promise.resolve(true)
+  })
+}
+
+const callsTo = (url: string, method: string) =>
+  vi
+    .mocked(useApiCall)
+    .mock.calls.filter(
+      ([calledUrl, options]) =>
+        calledUrl === url && (options.method ?? 'get') === method,
+    )
+
+// useChat registers its listeners in the effect scope it runs in
+let scope = effectScope()
+const setup = async () => {
+  const chat = scope.run(() => useChat())
+  if (chat === undefined) {
+    throw new Error('The scope did not run')
+  }
+  await chat.ready
+  return chat
+}
+
+const setVisibility = (state: 'visible' | 'hidden') => {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+}
+
+const flush = async () => {
+  await vi.waitFor(() => {
+    expect(true).toBe(true)
+  })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+describe('useChat', () => {
+  beforeEach(() => {
+    scope = effectScope()
+    vi.mocked(useApiCall).mockReset()
+    ping.mockReset()
+    ping.mockResolvedValue()
+    setVisibility('visible')
+    grantPermissions('chatList', 'chatBlocks', 'profileNotificationsDetail')
+    useUser().user.value.userId = VIEWER_ID
+    server = {
+      conversations: [
+        conversation(),
+        conversation({
+          id: 11,
+          kind: ChatConversationKind.DIRECT,
+          name: null,
+          partnerId: 2,
+        }),
+      ],
+      blocks: [],
+      preferences: preferences(),
+      pages: { '10 latest': range(1, 3) },
+    }
+    mockServer()
+  })
+
+  afterEach(() => {
+    scope.stop()
+    vi.restoreAllMocks()
+  })
+
+  it('appends a created message of the open conversation', async () => {
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 10,
+      message: message(4),
+    })
+    await flush()
+
+    expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3, 4])
+  })
+
+  it('replaces an edited one', async () => {
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishChatEvent({
+      kind: 'message.edited',
+      conversationId: 10,
+      message: message(2, {
+        body: 'fixed',
+        editedAt: '2019-11-22T10:05:00.000Z',
+      }),
+    })
+    await flush()
+
+    expect($chat.messages.value.map(({ body }) => body)).toEqual([
+      'message 1',
+      'fixed',
+      'message 3',
+    ])
+  })
+
+  it('shows a deleted one as deleted', async () => {
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishChatEvent({
+      kind: 'message.deleted',
+      conversationId: 10,
+      messageId: 2,
+    })
+    await flush()
+
+    const deleted = $chat.messages.value.find(({ id }) => id === 2)
+    expect(deleted?.body).toBe('')
+    expect(deleted?.deletedAt).not.toBeNull()
+  })
+
+  it('replaces the reactions as a whole', async () => {
+    server.pages['10 latest'] = [
+      message(1, { reactions: [{ emoji: 'a', userIds: [2] }] }),
+    ]
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishChatEvent({
+      kind: 'reactions.changed',
+      conversationId: 10,
+      messageId: 1,
+      reactions: [{ emoji: 'b', userIds: [2, 3] }],
+    })
+    await flush()
+
+    expect($chat.messages.value.at(0)?.reactions).toEqual([
+      { emoji: 'b', userIds: [2, 3] },
+    ])
+  })
+
+  it('catches up page by page after a reconnect', async () => {
+    server.pages['10 latest'] = range(1, 1)
+    server.pages['10 after=1'] = range(2, 51)
+    server.pages['10 after=51'] = range(52, 54)
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishLiveUpdatesReconnect()
+    await vi.waitFor(() => {
+      expect($chat.messages.value).toHaveLength(54)
+    })
+
+    expect($chat.messages.value.map(({ id }) => id)).toEqual(
+      Array.from({ length: 54 }, (_, index) => index + 1),
+    )
+    expect(CHAT_PAGE_LIMIT).toBe(50)
+    expect(callsTo('/general/chat', 'get').length).toBeGreaterThan(1)
+  })
+
+  describe('ping', () => {
+    it('pings for a direct message but not for a room message without a mention', async () => {
+      await setup()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(5),
+      })
+      await flush()
+      expect(ping).not.toHaveBeenCalled()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+      await flush()
+      expect(ping).toHaveBeenCalledExactlyOnceWith(6)
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(7, { mentionedUserIds: [VIEWER_ID] }),
+      })
+      await flush()
+      expect(ping).toHaveBeenLastCalledWith(7)
+    })
+
+    it('does not ping for the open conversation in a visible tab', async () => {
+      const $chat = await setup()
+      await $chat.open(11)
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+      await flush()
+
+      expect(ping).not.toHaveBeenCalled()
+    })
+
+    it('pings for the open conversation in a hidden tab', async () => {
+      const $chat = await setup()
+      await $chat.open(11)
+      setVisibility('hidden')
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+      await flush()
+
+      expect(ping).toHaveBeenCalledExactlyOnceWith(6)
+    })
+
+    it('does not ping for a blocked author', async () => {
+      server.blocks = [{ id: 2, nickname: 'Gordon' }]
+      await setup()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+      await flush()
+
+      expect(ping).not.toHaveBeenCalled()
+    })
+
+    it('does not ping for the own message', async () => {
+      await setup()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11, authorId: VIEWER_ID }),
+      })
+      await flush()
+
+      expect(ping).not.toHaveBeenCalled()
+    })
+
+    it('does not ping while the chat area is muted', async () => {
+      server.preferences = preferences({ mutedAreas: [NotificationArea.CHAT] })
+      await setup()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+      await flush()
+
+      expect(ping).not.toHaveBeenCalled()
+    })
+
+    it('does not ping during quiet hours', async () => {
+      // the whole day is the night, so the test doesn't depend on the clock
+      server.preferences = preferences({
+        quietHours: {
+          mode: QuietHoursMode.CUSTOM,
+          start: '00:00',
+          end: '23:59',
+        },
+      })
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2019-11-22T10:00:00.000Z'))
+      try {
+        await setup()
+
+        publishChatEvent({
+          kind: 'message.created',
+          conversationId: 11,
+          message: message(6, { conversationId: 11 }),
+        })
+        await flush()
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(ping).not.toHaveBeenCalled()
+    })
+  })
+
+  it('counts an unread message of another conversation locally', async () => {
+    const $chat = await setup()
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 11,
+      message: message(6, { conversationId: 11 }),
+    })
+    await flush()
+
+    expect(
+      $chat.conversations.value.find(({ id }) => id === 11)?.unreadCount,
+    ).toBe(1)
+    expect($chat.totalUnread.value).toBe(1)
+  })
+
+  it('refetches the sidebar on conversation.changed', async () => {
+    const $chat = await setup()
+    const before = callsTo('/general/chat', 'get').length
+
+    server.conversations = [conversation({ name: 'Renamed' })]
+    publishChatEvent({ kind: 'conversation.changed', conversationId: 10 })
+    await vi.waitFor(() => {
+      expect($chat.conversations.value).toHaveLength(1)
+    })
+
+    expect(callsTo('/general/chat', 'get')).toHaveLength(before + 1)
+    expect($chat.conversations.value.at(0)?.name).toBe('Renamed')
+  })
+
+  it('jumps to an older message by loading pages until it is there', async () => {
+    server.pages['10 latest'] = range(101, 150)
+    server.pages['10 before=101'] = range(51, 100)
+    server.pages['10 before=51'] = range(1, 50)
+    const $chat = await setup()
+    await $chat.open(10)
+    expect($chat.hasOlder.value).toBe(true)
+
+    await $chat.jumpTo(30)
+
+    expect($chat.messages.value.some(({ id }) => id === 30)).toBe(true)
+    expect($chat.messages.value).toHaveLength(150)
+    expect(callsTo('/general/chat/10/messages', 'get')).toHaveLength(3)
+  })
+
+  it('marks read only while visible', async () => {
+    const $chat = await setup()
+    setVisibility('hidden')
+    await $chat.open(10)
+    await $chat.setAtBottom(true)
+    expect(callsTo('/general/chat/10/read', 'post')).toHaveLength(0)
+
+    setVisibility('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => {
+      expect(callsTo('/general/chat/10/read', 'post')).toHaveLength(1)
+    })
+
+    expect(callsTo('/general/chat/10/read', 'post').at(0)?.[1].body).toEqual({
+      messageId: 3,
+    })
+  })
+
+  it('sends a reply with the ping flag and reacts with the right method', async () => {
+    server.pages['10 latest'] = [
+      message(1, { reactions: [{ emoji: 'a', userIds: [VIEWER_ID] }] }),
+    ]
+    const $chat = await setup()
+    await $chat.open(10)
+
+    await $chat.send('hi', { messageId: 1, ping: false })
+    await $chat.toggleReaction(1, 'a')
+    await $chat.toggleReaction(1, 'b')
+
+    expect(
+      callsTo('/general/chat/10/messages', 'post').at(0)?.[1].body,
+    ).toEqual({
+      body: 'hi',
+      replyToMessageId: 1,
+      pingReplied: false,
+    })
+    expect(
+      callsTo('/general/chat/10/messages/1/reactions/a', 'delete'),
+    ).toHaveLength(1)
+    expect(
+      callsTo('/general/chat/10/messages/1/reactions/b', 'put'),
+    ).toHaveLength(1)
+  })
+})
