@@ -654,6 +654,32 @@
     "playing": {
       "header": "Who's playing what"
     },
+    "launcher": {
+      "title": "Launcher (launcher.ini)",
+      "address": "Address of the launcher.ini",
+      "copyAddress": "Copy the address",
+      "add": "Add entry",
+      "key": "Key",
+      "value": "Value",
+      "ownEntry": "Own entry",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove entry",
+      "duplicateKey": "This key is already in the list.",
+      "invalidKey": "Use lower-case letters, digits and underscores only.",
+      "invalidValue": "A value must not contain braces or line breaks.",
+      "keys": {
+        "lan_title": "Name of the party, shown in the launcher",
+        "lan_id": "Short id of the party (at most 5 characters)",
+        "lan_url": "Address the launcher opens for the party",
+        "force_lan_mode": "1 starts the launcher in LAN mode",
+        "force_http_only": "1 limits transfers to HTTP",
+        "primary_color": "Accent colour of the launcher",
+        "motd": "Greeting shown in the launcher",
+        "lan_server": "1 tells the launcher a LAN server runs",
+        "stats_url": "Where the old ETI client reports the games"
+      }
+    },
     "livestream": {
       "header": "Livestream",
       "noLivestream": "There is no livestream yet.",

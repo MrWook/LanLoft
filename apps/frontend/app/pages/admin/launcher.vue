@@ -1,0 +1,254 @@
+<template>
+  <VRow>
+    <VCol cols="12">
+      <LayoutWidgetPageHeader
+        name="launcher"
+        :title="$t('pages.launcher.title')"
+      />
+    </VCol>
+    <VCol cols="12">
+      <LayoutWidgetForm
+        :btn-secondary-show="false"
+        :btn-primary-show="isAllowedToEdit"
+        :enable-content-actions="true"
+        :is-loading="isLoading"
+        @primary="save"
+      >
+        <VRow>
+          <VCol cols="12">
+            <VTextField
+              :model-value="address"
+              name="launcherAddress"
+              :label="$t('pages.launcher.address')"
+              readonly
+              data-testid="launcher-address"
+            >
+              <template #append-inner>
+                <VBtn
+                  :icon="mdiContentCopy"
+                  :aria-label="$t('pages.launcher.copyAddress')"
+                  :title="$t('pages.launcher.copyAddress')"
+                  :disabled="address === ''"
+                  variant="text"
+                  size="small"
+                  @click="copy(address)"
+                />
+              </template>
+            </VTextField>
+          </VCol>
+          <VCol
+            v-for="(row, index) in rows"
+            :key="row.id"
+            cols="12"
+            data-testid="launcher-row"
+          >
+            <div class="launcher-row">
+              <VTextField
+                v-model="row.key"
+                class="launcher-field"
+                :label="$t('pages.launcher.key')"
+                :readonly="!row.isNew"
+                :disabled="!isAllowedToEdit"
+                :rules="[keyRule]"
+                :maxlength="LAUNCHER_KEY_MAX_LENGTH"
+                :hint="describe(row.key)"
+                persistent-hint
+              />
+              <VTextField
+                v-model="row.value"
+                class="launcher-field"
+                :label="$t('pages.launcher.value')"
+                :disabled="!isAllowedToEdit"
+                :rules="[valueRule]"
+                :maxlength="LAUNCHER_VALUE_MAX_LENGTH"
+              />
+              <div v-if="isAllowedToEdit" class="launcher-actions">
+                <VBtn
+                  :icon="mdiArrowUp"
+                  :aria-label="$t('pages.launcher.moveUp')"
+                  :disabled="index === 0"
+                  data-testid="launcher-move-up"
+                  density="compact"
+                  variant="plain"
+                  @click="move(index, -1)"
+                />
+                <VBtn
+                  :icon="mdiArrowDown"
+                  :aria-label="$t('pages.launcher.moveDown')"
+                  :disabled="index === rows.length - 1"
+                  data-testid="launcher-move-down"
+                  density="compact"
+                  variant="plain"
+                  @click="move(index, 1)"
+                />
+                <!-- a base key stays, the launcher needs it -->
+                <VBtn
+                  v-if="row.isNew || !LAUNCHER_BASE_KEYS.includes(row.key)"
+                  :icon="mdiDelete"
+                  :aria-label="$t('pages.launcher.remove')"
+                  data-testid="launcher-remove"
+                  density="compact"
+                  variant="plain"
+                  color="error"
+                  @click="remove(index)"
+                />
+              </div>
+            </div>
+          </VCol>
+          <VCol v-if="isAllowedToEdit" cols="12">
+            <VBtn
+              :prepend-icon="mdiPlus"
+              variant="tonal"
+              data-testid="launcher-add"
+              @click="add"
+            >
+              {{ $t('pages.launcher.add') }}
+            </VBtn>
+          </VCol>
+        </VRow>
+      </LayoutWidgetForm>
+    </VCol>
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import {
+  mdiArrowDown,
+  mdiArrowUp,
+  mdiContentCopy,
+  mdiDelete,
+  mdiPlus,
+} from '@mdi/js'
+import {
+  LAUNCHER_BASE_KEYS,
+  LAUNCHER_KEY_MAX_LENGTH,
+  LAUNCHER_KEY_PATTERN,
+  LAUNCHER_VALUE_MAX_LENGTH,
+  LAUNCHER_VALUE_PATTERN,
+} from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
+import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
+import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
+import useLauncherSettings from '~/composables/pages/admin/useLauncherSettings'
+import usePermissions from '~/composables/usePermissions'
+import useCopy from '~/composables/utils/useCopy'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
+
+interface Row {
+  // a new row has no stored key to identify it by, and the key of a loaded row is read-only
+  id: number
+  key: string
+  value: string
+  isNew: boolean
+}
+
+const $i18n = useI18n()
+useHead({
+  title: $i18n.t('menu.system.launcher'),
+})
+
+const $launcher = useLauncherSettings()
+const $permissions = usePermissions()
+const isAllowedToEdit = computed(() =>
+  $permissions.checkPermissionByRouteName('launcherSettingsEdit'),
+)
+const { copy } = useCopy()
+
+const { data: loaded, refresh } = await useAsyncData(
+  'launcher-settings',
+  async () => {
+    return await $launcher.apiList()
+  },
+)
+// a failed reload keeps the list shown
+const stored = useLastLoaded(loaded, [])
+
+let nextId = 0
+const toRows = (): Row[] =>
+  stored.value.map(({ key, value }) => ({
+    id: nextId++,
+    key,
+    value,
+    isNew: false,
+  }))
+// The form edits a copy, so an unsaved or refused change never shows as stored.
+const rows = ref<Row[]>(toRows())
+
+// The origin is known in the browser only, so the server renders no address that the hydrated page would replace.
+const address = ref('')
+onMounted(() => {
+  address.value = `${window.location.origin}/launcher.ini`
+})
+
+const describe = (key: string) => {
+  const path = `pages.launcher.keys.${key}`
+  return $i18n.te(path) ? $i18n.t(path) : $i18n.t('pages.launcher.ownEntry')
+}
+
+// A key and a value are trimmed before the check and the save, as a paste often brings a space along.
+const keyRule = (key: string) => {
+  const trimmed = key.trim()
+  if (!new RegExp(LAUNCHER_KEY_PATTERN).test(trimmed)) {
+    return $i18n.t('pages.launcher.invalidKey')
+  }
+  const count = rows.value.filter((row) => row.key.trim() === trimmed).length
+  return count === 1 || $i18n.t('pages.launcher.duplicateKey')
+}
+const valueRule = (value: string) =>
+  new RegExp(LAUNCHER_VALUE_PATTERN).test(value.trim()) ||
+  $i18n.t('pages.launcher.invalidValue')
+
+const add = () => {
+  rows.value.push({ id: nextId++, key: '', value: '', isNew: true })
+}
+const remove = (index: number) => {
+  rows.value.splice(index, 1)
+}
+const move = (index: number, step: -1 | 1) => {
+  const target = rows.value.at(index + step)
+  const row = rows.value.at(index)
+  if (!target || !row) {
+    return
+  }
+  rows.value.splice(index, 1)
+  rows.value.splice(index + step, 0, row)
+}
+
+const isLoading = ref(false)
+const save = async () => {
+  isLoading.value = true
+  try {
+    const response = await $launcher.apiEdit(
+      rows.value.map(({ key, value }) => ({
+        key: key.trim(),
+        value: value.trim(),
+      })),
+    )
+    if (response) {
+      await refresh()
+      rows.value = toRows()
+    }
+  } finally {
+    isLoading.value = false
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.launcher-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+
+.launcher-field {
+  flex: 1 1 240px;
+}
+
+.launcher-actions {
+  display: flex;
+  align-items: center;
+  // level with the fields, not with their hints
+  padding-top: 8px;
+}
+</style>

@@ -654,6 +654,32 @@
     "playing": {
       "header": "Wer spielt was"
     },
+    "launcher": {
+      "title": "Launcher (launcher.ini)",
+      "address": "Adresse der launcher.ini",
+      "copyAddress": "Adresse kopieren",
+      "add": "Eintrag hinzufügen",
+      "key": "Schlüssel",
+      "value": "Wert",
+      "ownEntry": "Eigener Eintrag",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "remove": "Eintrag entfernen",
+      "duplicateKey": "Dieser Schlüssel steht schon in der Liste.",
+      "invalidKey": "Nur Kleinbuchstaben, Ziffern und Unterstriche verwenden.",
+      "invalidValue": "Ein Wert darf keine Klammern oder Zeilenumbrüche enthalten.",
+      "keys": {
+        "lan_title": "Name der Party, im Launcher angezeigt",
+        "lan_id": "Kurze ID der Party (höchstens 5 Zeichen)",
+        "lan_url": "Adresse, die der Launcher für die Party öffnet",
+        "force_lan_mode": "1 startet den Launcher im LAN-Modus",
+        "force_http_only": "1 beschränkt Übertragungen auf HTTP",
+        "primary_color": "Akzentfarbe des Launchers",
+        "motd": "Begrüßung im Launcher",
+        "lan_server": "1 sagt dem Launcher, dass ein LAN-Server läuft",
+        "stats_url": "Wohin der alte ETI-Client die Spiele meldet"
+      }
+    },
     "livestream": {
       "header": "Livestream",
       "noLivestream": "Es gibt bisher keinen Livestream.",
