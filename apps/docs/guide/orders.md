@@ -15,7 +15,8 @@ All of this is under **Organisation → Orders**.
 2. **Items:** add what you sell, with **Name**, **Price (€)**, an **Image** and the **Stock**. An empty stock means
    unlimited, 0 means sold out. Switch off **On offer** to hide an item.
    Choose **Tags** for what an item is or holds: **Diet** (vegetarian, vegan), **Contains** (caffeine, alcohol) and
-   the **Allergens**. The shop shows them on the offer.
+   the **Allergens**. The shop shows them on the offer. Tag every item: an untagged item counts as free of every
+   allergen and content in the shop filter.
 3. **Bundles** (optional): combine items into one offer, e.g. "Pizza + drink".
 
 ::: tip Minimum stock

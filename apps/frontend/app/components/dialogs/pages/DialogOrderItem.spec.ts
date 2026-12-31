@@ -48,7 +48,7 @@ const type = async (name: string, value: string) => {
 // the tags are chosen from the open list of the autocomplete
 const chooseTag = async (key: string) => {
   await userEvent.click(
-    screen.getByRole('combobox', { name: 'pages.orders.itemTags' }),
+    screen.getByRole('combobox', { name: 'pages.ordersAdmin.items.tags' }),
   )
   await userEvent.click(await screen.findByText(`pages.orders.tags.${key}`))
 }

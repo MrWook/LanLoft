@@ -27,6 +27,12 @@ describe('OrderTagFilter', () => {
     expect(screen.getByText('pages.orders.tags.vegan')).toBeVisible()
   })
 
+  it('should hint that only what the kiosk tagged is filtered', () => {
+    renderFilter()
+
+    expect(screen.getByText('pages.orders.filter.withoutHint')).toBeVisible()
+  })
+
   it('should choose and drop a diet', async () => {
     const filter = renderFilter()
 

@@ -28,7 +28,8 @@
       multiple
       chips
       closable-chips
-      hide-details
+      :hint="$t('pages.orders.filter.withoutHint')"
+      persistent-hint
       density="compact"
       class="order-tag-filter-without"
       @update:model-value="onWithout"
@@ -38,7 +39,7 @@
 
 <script lang="ts" setup>
 import { ItemTagKind } from '@repo/shared/src/api/general/orders/itemTags'
-import { type TagFilter, tagsOfKind } from '~/utils/itemTags'
+import { type TagFilter, tagSelectItems, tagsOfKind } from '~/utils/itemTags'
 
 const model = defineModel<TagFilter>({ required: true })
 
@@ -47,16 +48,9 @@ const $i18n = useI18n()
 const dietTags = tagsOfKind(ItemTagKind.DIET)
 // What a person leaves out: the contents, then the allergens, each under its own subheader
 const withoutItems = computed(() =>
-  [ItemTagKind.CONTENT, ItemTagKind.ALLERGEN].flatMap((kind) => [
-    {
-      type: 'subheader' as const,
-      title: $i18n.t(`pages.orders.tagKinds.${kind}`),
-    },
-    ...tagsOfKind(kind).map((tag) => ({
-      title: $i18n.t(`pages.orders.tags.${tag.key}`),
-      value: tag.id,
-    })),
-  ]),
+  tagSelectItems([ItemTagKind.CONTENT, ItemTagKind.ALLERGEN], (key) =>
+    $i18n.t(key),
+  ),
 )
 
 const onDiets = (diets: readonly number[]) => {

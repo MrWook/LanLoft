@@ -1146,6 +1146,7 @@
         "amountInvalid": "Gib einen Betrag von {min} bis {max} an, mit höchstens zwei Nachkommastellen."
       },
       "items": {
+        "tags": "Kennzeichnungen",
         "header": "Artikel hinzufügen",
         "editHeader": "Artikel bearbeiten",
         "unlimited": "Unbegrenzt",
@@ -1223,10 +1224,10 @@
       "filter": {
         "diets": "Ernährung",
         "without": "Ohne",
+        "withoutHint": "Gefiltert wird nur, was der Kiosk gekennzeichnet hat. Frag im Zweifel an der Theke nach.",
         "hidesAll": "Der Filter blendet das ganze Angebot aus.",
         "clear": "Filter zurücksetzen"
       },
-      "itemTags": "Kennzeichnungen",
       "tagKinds": {
         "diet": "Ernährung",
         "content": "Enthält",

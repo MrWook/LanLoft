@@ -70,7 +70,7 @@
           <VAutocomplete
             v-model="model.tagIds"
             name="tagIds"
-            :label="$t('pages.orders.itemTags')"
+            :label="$t('pages.ordersAdmin.items.tags')"
             :items="tagItems"
             multiple
             chips
@@ -114,7 +114,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
-import { ITEM_TAG_KIND_ORDER, tagsOfKind } from '~/utils/itemTags'
+import { ITEM_TAG_KIND_ORDER, tagSelectItems } from '~/utils/itemTags'
 import type {
   AdminOrderItem,
   OrderItemBody,
@@ -188,16 +188,7 @@ const createForm = (): ItemForm =>
       }
 // Each kind of tag sits under its own subheader
 const tagItems = computed(() =>
-  ITEM_TAG_KIND_ORDER.flatMap((kind) => [
-    {
-      type: 'subheader' as const,
-      title: $i18n.t(`pages.orders.tagKinds.${kind}`),
-    },
-    ...tagsOfKind(kind).map((tag) => ({
-      title: $i18n.t(`pages.orders.tags.${tag.key}`),
-      value: tag.id,
-    })),
-  ]),
+  tagSelectItems(ITEM_TAG_KIND_ORDER, (key) => $i18n.t(key)),
 )
 const model = ref<ItemForm>(createForm())
 // The stock the form was filled with: orders and restocks change it while the dialog is open, and a live update may

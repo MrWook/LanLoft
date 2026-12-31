@@ -1204,6 +1204,7 @@
         "amountInvalid": "Enter an amount from {min} to {max} with at most two decimals."
       },
       "items": {
+        "tags": "Tags",
         "header": "Add item",
         "editHeader": "Edit item",
         "unlimited": "Unlimited",
@@ -1281,10 +1282,10 @@
       "filter": {
         "diets": "Diet",
         "without": "Without",
+        "withoutHint": "Only what the kiosk tagged is filtered. If in doubt, ask at the counter.",
         "hidesAll": "The filter hides everything on offer.",
         "clear": "Clear filter"
       },
-      "itemTags": "Tags",
       "tagKinds": {
         "diet": "Diet",
         "content": "Contains",
