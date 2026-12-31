@@ -1,0 +1,283 @@
+import { describe, expect, it } from 'vitest'
+import {
+  TournamentMatchStage,
+  TournamentMode,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import {
+  groupName,
+  roundLabel,
+  settingsSummary,
+  type TournamentLabel,
+} from './tournamentLabels'
+
+const stages = 'pages.tournaments.stages'
+const settingsKey = 'pages.tournaments.settings'
+
+describe('groupName', () => {
+  it.each([
+    [1, 'A'],
+    [2, 'B'],
+    [16, 'P'],
+  ])('should name group %i %s', (group, name) => {
+    expect(groupName(group)).toBe(name)
+  })
+})
+
+describe('roundLabel', () => {
+  describe('bracket and playoffs', () => {
+    it.each([TournamentMatchStage.BRACKET, TournamentMatchStage.PLAYOFFS])(
+      'should name the last three rounds of the %s',
+      (stage) => {
+        expect(roundLabel(stage, 3, 3, null)).toEqual({
+          key: `${stages}.final`,
+        })
+        expect(roundLabel(stage, 2, 3, null)).toEqual({
+          key: `${stages}.semiFinal`,
+        })
+        expect(roundLabel(stage, 1, 3, null)).toEqual({
+          key: `${stages}.quarterFinal`,
+        })
+      },
+    )
+
+    it('should number the rounds before the quarter final', () => {
+      expect(roundLabel(TournamentMatchStage.BRACKET, 1, 4, null)).toEqual({
+        key: `${stages}.round`,
+        params: { n: 1 },
+      })
+      expect(roundLabel(TournamentMatchStage.BRACKET, 2, 4, null)).toEqual({
+        key: `${stages}.quarterFinal`,
+      })
+    })
+
+    it('should call the only round of a bracket the final', () => {
+      expect(roundLabel(TournamentMatchStage.BRACKET, 1, 1, null)).toEqual({
+        key: `${stages}.final`,
+      })
+    })
+
+    it('should call the first of two rounds the semi final', () => {
+      expect(roundLabel(TournamentMatchStage.PLAYOFFS, 1, 2, null)).toEqual({
+        key: `${stages}.semiFinal`,
+      })
+    })
+  })
+
+  describe('placement', () => {
+    it('should name the places the bracket plays for', () => {
+      expect(roundLabel(TournamentMatchStage.PLACEMENT, 1, 2, 5, 8)).toEqual({
+        key: `${stages}.places`,
+        params: { from: 5, to: 8 },
+      })
+    })
+
+    it('should name a single place when the end is unknown or the same', () => {
+      expect(roundLabel(TournamentMatchStage.PLACEMENT, 1, 2, 5)).toEqual({
+        key: `${stages}.place`,
+        params: { from: 5 },
+      })
+      expect(roundLabel(TournamentMatchStage.PLACEMENT, 1, 1, 5, 5)).toEqual({
+        key: `${stages}.place`,
+        params: { from: 5 },
+      })
+    })
+
+    it('should fall back to the round without the first place', () => {
+      expect(roundLabel(TournamentMatchStage.PLACEMENT, 2, 3, null)).toEqual({
+        key: `${stages}.round`,
+        params: { n: 2 },
+      })
+    })
+  })
+
+  it('should name the stages that are one match', () => {
+    expect(roundLabel(TournamentMatchStage.GRAND_FINAL, 1, 1, null)).toEqual({
+      key: `${stages}.grandFinal`,
+    })
+    expect(roundLabel(TournamentMatchStage.THIRD_PLACE, 1, 1, null)).toEqual({
+      key: `${stages}.thirdPlace`,
+    })
+  })
+
+  it('should number the rounds of the losers bracket', () => {
+    expect(roundLabel(TournamentMatchStage.LOSERS, 3, 5, null)).toEqual({
+      key: `${stages}.losersRound`,
+      params: { n: 3 },
+    })
+  })
+
+  it('should name the group by its letter and keep the round', () => {
+    expect(roundLabel(TournamentMatchStage.GROUP, 2, 3, 2)).toEqual({
+      key: `${stages}.group`,
+      params: { name: 'B', n: 2 },
+    })
+  })
+
+  it('should number the rounds of round robin and free-for-all', () => {
+    expect(roundLabel(TournamentMatchStage.ROUND, 4, 5, null)).toEqual({
+      key: `${stages}.round`,
+      params: { n: 4 },
+    })
+  })
+})
+
+describe('settingsSummary', () => {
+  const settings = (
+    mode: TournamentMode,
+    values: Parameters<typeof resolveTournamentSettings>[1] = {},
+  ) => resolveTournamentSettings(mode, values)
+
+  const summary = (
+    mode: TournamentMode,
+    values: Parameters<typeof resolveTournamentSettings>[1] = {},
+    teamSize = 1,
+  ): TournamentLabel[] =>
+    settingsSummary(mode, settings(mode, values), teamSize)
+
+  it('should start with the team size', () => {
+    expect(summary(TournamentMode.DOUBLE_ELIMINATION, {}, 5)[0]).toEqual({
+      key: `${settingsKey}.teamSize`,
+      params: { n: 5 },
+    })
+  })
+
+  describe('elimination', () => {
+    it.each([
+      TournamentMode.SINGLE_ELIMINATION,
+      TournamentMode.PLACEMENT_ELIMINATION,
+    ])('should only name the team size of a plain %s', (mode) => {
+      expect(summary(mode)).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+      ])
+    })
+
+    it('should name the match size, the teams that advance and the best of', () => {
+      expect(
+        summary(TournamentMode.SINGLE_ELIMINATION, {
+          matchSize: 4,
+          advancePerMatch: 2,
+          bestOf: 3,
+        }),
+      ).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+        { key: `${settingsKey}.matchSize`, params: { size: 4, advance: 2 } },
+        { key: `${settingsKey}.bestOf`, params: { n: 3 } },
+      ])
+    })
+
+    it('should word a match of which one team advances', () => {
+      expect(
+        summary(TournamentMode.PLACEMENT_ELIMINATION, { matchSize: 4 }),
+      ).toContainEqual({
+        key: `${settingsKey}.matchSizeOneAdvances`,
+        params: { size: 4 },
+      })
+    })
+
+    it('should name the third place match', () => {
+      expect(
+        summary(TournamentMode.SINGLE_ELIMINATION, { thirdPlaceMatch: true }),
+      ).toContainEqual({ key: `${settingsKey}.thirdPlaceMatch` })
+    })
+  })
+
+  describe('double elimination', () => {
+    it('should name the best of only when it is more than one', () => {
+      expect(summary(TournamentMode.DOUBLE_ELIMINATION)).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+      ])
+      expect(
+        summary(TournamentMode.DOUBLE_ELIMINATION, { bestOf: 5 }),
+      ).toContainEqual({ key: `${settingsKey}.bestOf`, params: { n: 5 } })
+    })
+  })
+
+  describe('groups and playoffs', () => {
+    it('should name the groups, the teams that advance and the points', () => {
+      expect(summary(TournamentMode.GROUPS_PLAYOFFS)).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+        { key: `${settingsKey}.groupCount`, params: { n: 2 } },
+        { key: `${settingsKey}.advancePerGroup`, params: { n: 2 } },
+        {
+          key: `${settingsKey}.points`,
+          params: { win: 3, draw: 1, loss: 0 },
+        },
+      ])
+    })
+
+    it('should add the best of and the third place match', () => {
+      expect(
+        summary(TournamentMode.GROUPS_PLAYOFFS, {
+          groupCount: 4,
+          advancePerGroup: 1,
+          pointsWin: 2,
+          pointsDraw: 0,
+          bestOf: 3,
+          thirdPlaceMatch: true,
+        }),
+      ).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+        { key: `${settingsKey}.groupCount`, params: { n: 4 } },
+        { key: `${settingsKey}.advancePerGroup`, params: { n: 1 } },
+        {
+          key: `${settingsKey}.points`,
+          params: { win: 2, draw: 0, loss: 0 },
+        },
+        { key: `${settingsKey}.bestOf`, params: { n: 3 } },
+        { key: `${settingsKey}.thirdPlaceMatch` },
+      ])
+    })
+  })
+
+  describe('round robin', () => {
+    it('should name the points and the best of', () => {
+      expect(summary(TournamentMode.ROUND_ROBIN, { bestOf: 2 }, 3)).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 3 } },
+        {
+          key: `${settingsKey}.points`,
+          params: { win: 3, draw: 1, loss: 0 },
+        },
+        { key: `${settingsKey}.bestOf`, params: { n: 2 } },
+      ])
+    })
+  })
+
+  describe('free-for-all', () => {
+    it('should name the rounds, the heat of everyone and the points per rank', () => {
+      expect(summary(TournamentMode.FFA_RANK_POINTS)).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+        { key: `${settingsKey}.rounds`, params: { n: 3 } },
+        { key: `${settingsKey}.everyoneInOneMatch` },
+        {
+          key: `${settingsKey}.pointsPerRank`,
+          params: { points: '10, 8, 6, 5, 4, 3, 2, 1' },
+        },
+      ])
+    })
+
+    it('should name the size of the heats and the chosen points', () => {
+      expect(
+        summary(TournamentMode.FFA_RANK_POINTS, {
+          rounds: 5,
+          matchSize: 4,
+          pointsPerRank: [5, 3, 1],
+        }),
+      ).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+        { key: `${settingsKey}.rounds`, params: { n: 5 } },
+        { key: `${settingsKey}.ffaMatchSize`, params: { size: 4 } },
+        { key: `${settingsKey}.pointsPerRank`, params: { points: '5, 3, 1' } },
+      ])
+    })
+
+    it('should say that the score of the game counts', () => {
+      expect(summary(TournamentMode.FFA_SCORE, { matchSize: 8 })).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+        { key: `${settingsKey}.rounds`, params: { n: 3 } },
+        { key: `${settingsKey}.ffaMatchSize`, params: { size: 8 } },
+        { key: `${settingsKey}.inGameScore` },
+      ])
+    })
+  })
+})

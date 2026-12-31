@@ -273,6 +273,7 @@
         "matchSize": "{size} teams per match, the best {advance} move on",
         "matchSizeOneAdvances": "{size} teams per match, the best one moves on",
         "everyoneInOneMatch": "All teams play in one match",
+        "ffaMatchSize": "{size} teams per match",
         "bestOf": "Best of {n}",
         "thirdPlaceMatch": "With third place match",
         "groupCount": "{n} group | {n} groups",

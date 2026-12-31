@@ -1,0 +1,648 @@
+<template>
+  <DialogEditAdd
+    v-model="isDialogOpen"
+    :title="$t('pages.tournaments.dialog.header')"
+    :edit-title="$t('pages.tournaments.dialog.editHeader')"
+    :is-edit="isEdit"
+    @save="onSave"
+    @edit="onEdit"
+  >
+    <template #default>
+      <VAlert
+        v-if="isLocked"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mb-4"
+        data-testid="tournament-dialog-locked"
+      >
+        {{ $t('pages.tournaments.dialog.settingsLocked') }}
+      </VAlert>
+      <VRow>
+        <VCol cols="12">
+          <VTextField
+            v-model="model.name"
+            name="name"
+            :label="$t('pages.tournaments.dialog.name')"
+            :counter="TOURNAMENT_NAME_MAX_LENGTH"
+            :maxlength="TOURNAMENT_NAME_MAX_LENGTH"
+            :rules="[ruleRequireText]"
+          />
+        </VCol>
+        <VCol cols="12" sm="6">
+          <!-- the games of the list, the box art of the tournament follows the game -->
+          <VAutocomplete
+            v-model="model.gameName"
+            name="gameName"
+            :items="games"
+            item-title="name"
+            item-value="name"
+            :label="$t('pages.tournaments.dialog.game')"
+            :loading="isLoadingGames"
+            clearable
+          />
+        </VCol>
+        <VCol cols="12" sm="6">
+          <!-- the native picker, a tournament can start on any day, not only on one of the LAN party -->
+          <VTextField
+            v-model="model.startsAt"
+            name="startsAt"
+            type="datetime-local"
+            :label="$t('pages.tournaments.dialog.startsAt')"
+            :rules="[ruleRequireText]"
+          />
+        </VCol>
+        <VCol cols="12">
+          <VSelect
+            v-model="model.mode"
+            name="mode"
+            :items="modeOptions"
+            :label="$t('pages.tournaments.dialog.mode')"
+            :hint="$t(`pages.tournaments.modeDescriptions.${model.mode}`)"
+            :disabled="isLocked"
+            persistent-hint
+            @update:model-value="resetSettings"
+          />
+        </VCol>
+        <VCol cols="12" sm="4">
+          <VTextField
+            v-model="model.teamSize"
+            name="teamSize"
+            type="number"
+            :label="$t('pages.tournaments.dialog.teamSize')"
+            :rules="[ruleTeamSize]"
+            :disabled="isLocked"
+          />
+        </VCol>
+        <VCol cols="12" sm="4">
+          <VTextField
+            v-model="model.minTeamSize"
+            name="minTeamSize"
+            type="number"
+            :label="$t('pages.tournaments.dialog.minTeamSize')"
+            :rules="[ruleMinTeamSize]"
+            :disabled="isLocked"
+          />
+        </VCol>
+        <VCol cols="12" sm="4">
+          <VTextField
+            v-model="model.maxTeams"
+            name="maxTeams"
+            type="number"
+            :label="$t('pages.tournaments.dialog.maxTeams')"
+            :hint="$t('pages.tournaments.dialog.maxTeamsHint')"
+            :rules="[ruleMaxTeams]"
+            persistent-hint
+          />
+        </VCol>
+      </VRow>
+
+      <fieldset class="tournament-dialog__settings">
+        <legend class="text-subtitle-1 mb-2">
+          {{ $t('pages.tournaments.dialog.settings') }}
+        </legend>
+        <VRow>
+          <VCol
+            v-for="setting in shownNumberSettings"
+            :key="setting"
+            cols="12"
+            sm="6"
+          >
+            <VTextField
+              v-model="model[setting]"
+              :name="setting"
+              type="number"
+              :label="$t(`pages.tournaments.dialog.${setting}`)"
+              :placeholder="placeholders[setting]"
+              :hint="getHint(setting)"
+              :persistent-hint="Boolean(getHint(setting))"
+              :rules="getRules(setting)"
+              :disabled="isLocked"
+              persistent-placeholder
+            />
+          </VCol>
+          <VCol v-if="isShown('pointsPerRank')" cols="12">
+            <VTextField
+              v-model="model.pointsPerRank"
+              name="pointsPerRank"
+              :label="$t('pages.tournaments.dialog.pointsPerRank')"
+              :placeholder="placeholders.pointsPerRank"
+              :hint="$t('pages.tournaments.dialog.pointsPerRankHint')"
+              :rules="[rulePointsPerRank]"
+              :disabled="isLocked"
+              persistent-hint
+              persistent-placeholder
+            />
+          </VCol>
+          <VCol v-if="isShown('thirdPlaceMatch')" cols="12">
+            <VSwitch
+              v-model="model.thirdPlaceMatch"
+              name="thirdPlaceMatch"
+              color="primary"
+              :label="$t('pages.tournaments.dialog.thirdPlaceMatch')"
+              :rules="[ruleThirdPlaceMatch]"
+              :disabled="isLocked"
+              hide-details="auto"
+            />
+          </VCol>
+        </VRow>
+      </fieldset>
+
+      <VRow class="mt-0">
+        <VCol cols="12">
+          <VTextarea
+            v-model="model.description"
+            name="description"
+            :label="$t('pages.tournaments.dialog.description')"
+            :counter="TOURNAMENT_DESCRIPTION_MAX_LENGTH"
+            :maxlength="TOURNAMENT_DESCRIPTION_MAX_LENGTH"
+            rows="2"
+            auto-grow
+          />
+        </VCol>
+        <VCol cols="12">
+          <VTextarea
+            v-model="model.rules"
+            name="rules"
+            :label="$t('pages.tournaments.dialog.rules')"
+            :hint="$t('pages.tournaments.dialog.markdownHint')"
+            :counter="TOURNAMENT_RULES_MAX_LENGTH"
+            :maxlength="TOURNAMENT_RULES_MAX_LENGTH"
+            rows="3"
+            auto-grow
+            persistent-hint
+          />
+        </VCol>
+      </VRow>
+    </template>
+  </DialogEditAdd>
+</template>
+
+<script lang="ts" setup>
+import { addHours, format } from 'date-fns'
+import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
+import useGames from '~/composables/admin/useGames'
+import useTournaments from '~/composables/pages/gaming/useTournaments'
+import useModelWrapper from '~/composables/utils/useModelWrapper'
+import { type ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
+import { type CreateTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
+import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import {
+  resolveTournamentSettings,
+  validateTournamentSettings,
+  type TournamentSettings,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import {
+  TOURNAMENT_DESCRIPTION_MAX_LENGTH,
+  TOURNAMENT_MAX_TEAMS,
+  TOURNAMENT_MAX_TEAM_SIZE,
+  TOURNAMENT_MIN_TEAMS,
+  TOURNAMENT_NAME_MAX_LENGTH,
+  TOURNAMENT_RULES_MAX_LENGTH,
+  TournamentMode,
+  TournamentStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+
+interface Props {
+  modelValue: boolean
+  data?: TournamentDetails['tournament']
+}
+
+type NumberSetting =
+  | 'matchSize'
+  | 'advancePerMatch'
+  | 'bestOf'
+  | 'groupCount'
+  | 'advancePerGroup'
+  | 'pointsWin'
+  | 'pointsDraw'
+  | 'pointsLoss'
+  | 'rounds'
+type Setting = NumberSetting | 'thirdPlaceMatch' | 'pointsPerRank'
+
+// The fields are texts, so an empty one is "not set": the setting is left out and the backend resolves its default
+type TournamentForm = Record<NumberSetting | 'pointsPerRank', string> & {
+  name: string
+  gameName: string | null
+  mode: TournamentMode
+  // the local time of the datetime-local field, e.g. "2019-11-22T15:00"
+  startsAt: string
+  teamSize: string
+  minTeamSize: string
+  // empty for as many teams as sign up
+  maxTeams: string
+  description: string
+  rules: string
+  thirdPlaceMatch: boolean
+}
+
+const props = defineProps<Props>()
+const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
+const isDialogOpen = useModelWrapper<boolean>(props)
+const $i18n = useI18n()
+
+const isEdit = computed(() => {
+  return Boolean(props.data)
+})
+// The matches of a started tournament are built on its mode, settings and team sizes
+const isLocked = computed(() => {
+  return (
+    isEdit.value &&
+    (props.data!.status === TournamentStatus.RUNNING ||
+      props.data!.status === TournamentStatus.DONE)
+  )
+})
+
+const modeOptions = computed(() => {
+  return Object.values(TournamentMode).map((mode) => ({
+    title: $i18n.t(`pages.tournaments.modes.${mode}`),
+    value: mode,
+  }))
+})
+
+// The settings each mode has. Double elimination, round robin and groups + playoffs play 1v1 matches only, which
+// leaves them without a match size. A third place match is for single elimination and the playoffs of the groups,
+// placement elimination refuses it.
+const settingsOfMode: Record<TournamentMode, Setting[]> = {
+  [TournamentMode.SINGLE_ELIMINATION]: [
+    'matchSize',
+    'advancePerMatch',
+    'bestOf',
+    'thirdPlaceMatch',
+  ],
+  [TournamentMode.PLACEMENT_ELIMINATION]: [
+    'matchSize',
+    'advancePerMatch',
+    'bestOf',
+  ],
+  [TournamentMode.DOUBLE_ELIMINATION]: ['bestOf'],
+  [TournamentMode.GROUPS_PLAYOFFS]: [
+    'groupCount',
+    'advancePerGroup',
+    'pointsWin',
+    'pointsDraw',
+    'pointsLoss',
+    'bestOf',
+    'thirdPlaceMatch',
+  ],
+  [TournamentMode.FFA_RANK_POINTS]: ['rounds', 'matchSize', 'pointsPerRank'],
+  [TournamentMode.FFA_SCORE]: ['rounds', 'matchSize'],
+  [TournamentMode.ROUND_ROBIN]: [
+    'pointsWin',
+    'pointsDraw',
+    'pointsLoss',
+    'bestOf',
+  ],
+}
+const isFfa = (mode: TournamentMode) =>
+  mode === TournamentMode.FFA_RANK_POINTS || mode === TournamentMode.FFA_SCORE
+
+const isNumberSetting = (setting: Setting): setting is NumberSetting =>
+  setting !== 'thirdPlaceMatch' && setting !== 'pointsPerRank'
+
+const isShown = (setting: Setting) =>
+  settingsOfMode[model.value.mode].includes(setting)
+const shownNumberSettings = computed(() => {
+  return settingsOfMode[model.value.mode].filter(isNumberSetting)
+})
+
+const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
+
+const emptySettings = {
+  matchSize: '',
+  advancePerMatch: '',
+  bestOf: '',
+  groupCount: '',
+  advancePerGroup: '',
+  pointsWin: '',
+  pointsDraw: '',
+  pointsLoss: '',
+  rounds: '',
+  pointsPerRank: '',
+  thirdPlaceMatch: false,
+}
+
+const createEmptyForm = (): TournamentForm => ({
+  name: '',
+  gameName: null,
+  mode: TournamentMode.SINGLE_ELIMINATION,
+  startsAt: toLocalDateTime(addHours(new Date(), 1)),
+  teamSize: '1',
+  minTeamSize: '1',
+  maxTeams: '',
+  description: '',
+  rules: '',
+  ...emptySettings,
+})
+
+const model = ref<TournamentForm>(createEmptyForm())
+
+const resetForm = () => {
+  model.value = createEmptyForm()
+}
+
+// The settings of the mode before come from another mode's idea of them, e.g. a match size of 2 would give a
+// free-for-all heats of two
+const resetSettings = () => {
+  Object.assign(model.value, emptySettings)
+}
+
+// What a field shows while it is empty: what the backend makes of it
+const placeholders = computed(() => {
+  const resolved = resolveTournamentSettings(model.value.mode, {})
+  return {
+    matchSize: resolved.matchSize === null ? '' : String(resolved.matchSize),
+    advancePerMatch: String(resolved.advancePerMatch),
+    bestOf: String(resolved.bestOf),
+    groupCount: String(resolved.groupCount),
+    advancePerGroup: String(resolved.advancePerGroup),
+    pointsWin: String(resolved.pointsWin),
+    pointsDraw: String(resolved.pointsDraw),
+    pointsLoss: String(resolved.pointsLoss),
+    rounds: String(resolved.rounds),
+    pointsPerRank: resolved.pointsPerRank.join(', '),
+  }
+})
+
+const getHint = (setting: NumberSetting) => {
+  // everyone plays in one match when it stays empty, which is not what an empty field of a bracket means
+  if (setting === 'matchSize' && isFfa(model.value.mode)) {
+    return $i18n.t('pages.tournaments.dialog.matchSizeHint')
+  }
+  return undefined
+}
+
+// The games are loaded once the dialog opens, not with every tournament page an admin visits
+const $games = useGames()
+const games = ref<ListGamesPayloadSchema>([])
+const isLoadingGames = ref(false)
+watch(
+  isDialogOpen,
+  async (isOpen) => {
+    if (!isOpen || games.value.length || isLoadingGames.value) {
+      return
+    }
+    isLoadingGames.value = true
+    games.value = await $games.apiList()
+    isLoadingGames.value = false
+  },
+  { immediate: true },
+)
+
+// Validation: the limits of tournamentSettingsTypebox, so a value the backend refuses is refused here
+const numberLimits: Record<NumberSetting, { min: number; max: number }> = {
+  matchSize: { min: 2, max: 64 },
+  // fewer teams advance than play in a match
+  advancePerMatch: { min: 1, max: 63 },
+  bestOf: { min: 1, max: 9 },
+  groupCount: { min: 1, max: 16 },
+  advancePerGroup: { min: 1, max: 16 },
+  pointsWin: { min: 0, max: 100 },
+  pointsDraw: { min: 0, max: 100 },
+  pointsLoss: { min: 0, max: 100 },
+  rounds: { min: 1, max: 20 },
+}
+const pointsPerRankLimits = { min: 0, max: 1000, minCount: 1, maxCount: 64 }
+const teamSizeLimits = { min: 1, max: TOURNAMENT_MAX_TEAM_SIZE }
+const maxTeamsLimits = { min: TOURNAMENT_MIN_TEAMS, max: TOURNAMENT_MAX_TEAMS }
+
+const message = (key: string, params?: Record<string, unknown>) =>
+  $i18n.t(`pages.tournaments.dialog.validation.${key}`, params ?? {})
+
+// null for anything but a whole number
+const parseInteger = (value: string): number | null => {
+  return /^-?\d+$/.test(value.trim()) ? Number(value) : null
+}
+const isInRange = (
+  value: string,
+  { min, max }: { min: number; max: number },
+) => {
+  const number = parseInteger(value)
+  return number !== null && number >= min && number <= max
+}
+
+const ruleRequireText = (value: string) => {
+  return value.trim() === '' ? message('required') : true
+}
+const ruleInteger =
+  (limits: { min: number; max: number }, isRequired: boolean) =>
+  (value: string) => {
+    if (value.trim() === '') {
+      return isRequired ? message('required') : true
+    }
+    return isInRange(value, limits) ? true : message('range', limits)
+  }
+const ruleTeamSize = ruleInteger(teamSizeLimits, true)
+const ruleMaxTeams = ruleInteger(maxTeamsLimits, false)
+const ruleMinTeamSize = (value: string) => {
+  const result = ruleTeamSize(value)
+  if (result !== true) {
+    return result
+  }
+  // a team of the full size always plays, so the minimum can't ask for more
+  const teamSize = parseInteger(model.value.teamSize)
+  if (teamSize !== null && Number(value) > teamSize) {
+    return message('minTeamSize')
+  }
+  return true
+}
+
+// The numbers of the points per rank, null when the text is not a list of them
+const parsePointsPerRank = (value: string): number[] | null => {
+  const numbers = value.split(',').map((part) => parseInteger(part))
+  const { minCount, maxCount } = pointsPerRankLimits
+  if (
+    numbers.length < minCount ||
+    numbers.length > maxCount ||
+    numbers.some(
+      (number) =>
+        number === null ||
+        number < pointsPerRankLimits.min ||
+        number > pointsPerRankLimits.max,
+    )
+  ) {
+    return null
+  }
+  return numbers as number[]
+}
+const rulePointsPerRank = (value: string) => {
+  if (value.trim() === '' || parsePointsPerRank(value)) {
+    return true
+  }
+  return message('pointsPerRankInvalid')
+}
+
+// The settings of the chosen mode, null as long as a field of them holds something that is not a number
+const buildSettings = (
+  withThirdPlaceMatch = true,
+): TournamentSettings | null => {
+  const { mode } = model.value
+  const settings: TournamentSettings = {}
+
+  for (const setting of shownNumberSettings.value) {
+    const value = model.value[setting].trim()
+    if (value !== '') {
+      const number = parseInteger(value)
+      if (number === null) {
+        return null
+      }
+      settings[setting] = number
+    } else if (setting === 'matchSize' && isFfa(mode)) {
+      // empty is everyone in one match, 0 would not be
+      settings.matchSize = null
+    }
+  }
+
+  if (isShown('pointsPerRank') && model.value.pointsPerRank.trim() !== '') {
+    const pointsPerRank = parsePointsPerRank(model.value.pointsPerRank)
+    if (!pointsPerRank) {
+      return null
+    }
+    settings.pointsPerRank = pointsPerRank
+  }
+  if (
+    withThirdPlaceMatch &&
+    isShown('thirdPlaceMatch') &&
+    model.value.thirdPlaceMatch
+  ) {
+    settings.thirdPlaceMatch = true
+  }
+  return settings
+}
+
+// What the backend refuses of the settings together, it is the shared check itself
+const isValidWith = (withThirdPlaceMatch: boolean) => {
+  const settings = buildSettings(withThirdPlaceMatch)
+  // a field with a text that is no number says so itself
+  return !settings || validateTournamentSettings(model.value.mode, settings)
+}
+const ruleAdvancePerMatch = () => {
+  return isValidWith(false) ? true : message('advanceInvalid')
+}
+const ruleAdvancePerGroup = () => {
+  return isValidWith(true) ? true : message('groupsInvalid')
+}
+const ruleThirdPlaceMatch = (value: boolean) => {
+  // a match size or a number of advancing teams that don't fit say so themselves
+  if (!value || !isValidWith(false)) {
+    return true
+  }
+  return isValidWith(true) ? true : message('thirdPlaceInvalid')
+}
+
+const getRules = (setting: NumberSetting) => {
+  const rules = [ruleInteger(numberLimits[setting], false)]
+  if (setting === 'advancePerMatch') {
+    rules.push(ruleAdvancePerMatch)
+  }
+  if (setting === 'advancePerGroup') {
+    rules.push(ruleAdvancePerGroup)
+  }
+  return rules
+}
+
+const toBody = (): CreateTournamentBodySchema => ({
+  name: model.value.name.trim(),
+  gameName: model.value.gameName ?? null,
+  mode: model.value.mode,
+  startsAt: new Date(model.value.startsAt).toISOString(),
+  teamSize: Number(model.value.teamSize),
+  minTeamSize: Number(model.value.minTeamSize),
+  maxTeams:
+    model.value.maxTeams.trim() === '' ? null : Number(model.value.maxTeams),
+  description: model.value.description.trim(),
+  rules: model.value.rules.trim(),
+  settings: buildSettings() ?? {},
+})
+
+const dialogClose = () => {
+  isDialogOpen.value = false
+}
+
+const $tournaments = useTournaments()
+// add
+const onSave = async () => {
+  const response = await $tournaments.apiCreate(toBody())
+  if (response) {
+    $emit('save', { id: response.id })
+    resetForm()
+    dialogClose()
+  }
+}
+
+// Edit
+const fillForm = (tournament: TournamentDetails['tournament']) => {
+  const { settings } = tournament
+  model.value = {
+    name: tournament.name,
+    gameName: tournament.gameName,
+    mode: tournament.mode,
+    startsAt: toLocalDateTime(new Date(tournament.startsAt)),
+    teamSize: String(tournament.teamSize),
+    minTeamSize: String(tournament.minTeamSize),
+    maxTeams: tournament.maxTeams === null ? '' : String(tournament.maxTeams),
+    description: tournament.description,
+    rules: tournament.rules,
+    matchSize: settings.matchSize === null ? '' : String(settings.matchSize),
+    advancePerMatch: String(settings.advancePerMatch),
+    bestOf: String(settings.bestOf),
+    groupCount: String(settings.groupCount),
+    advancePerGroup: String(settings.advancePerGroup),
+    pointsWin: String(settings.pointsWin),
+    pointsDraw: String(settings.pointsDraw),
+    pointsLoss: String(settings.pointsLoss),
+    rounds: String(settings.rounds),
+    pointsPerRank: settings.pointsPerRank.join(', '),
+    thirdPlaceMatch: settings.thirdPlaceMatch,
+  }
+}
+
+const fillFormOrReset = () => {
+  if (props.data) {
+    fillForm(props.data)
+  } else {
+    resetForm()
+  }
+}
+fillFormOrReset()
+watch(
+  () => props.data,
+  () => {
+    // the tournament of a page that keeps up to date is a new object with every refresh, which must not take the
+    // text from under the fingers of whoever edits it: the dialog fills the form again when it opens
+    if (!isDialogOpen.value) {
+      fillFormOrReset()
+    }
+  },
+)
+
+watch(isDialogOpen, (isOpen) => {
+  if (!isOpen) {
+    return
+  }
+  if (props.data) {
+    // whatever was left in the form when the dialog closed is not what the tournament has
+    fillForm(props.data)
+  } else if (new Date(model.value.startsAt) <= new Date()) {
+    // the default start is set when the form is reset, an hour later it may have passed while the page stayed open
+    model.value.startsAt = createEmptyForm().startsAt
+  }
+})
+
+const onEdit = async () => {
+  const success = await $tournaments.apiUpdate(props.data!.id, toBody())
+  if (success) {
+    $emit('edit', { id: props.data!.id })
+    dialogClose()
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.tournament-dialog__settings {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+</style>

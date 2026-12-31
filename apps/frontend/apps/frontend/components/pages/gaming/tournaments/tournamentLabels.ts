@@ -1,0 +1,195 @@
+import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import {
+  TournamentMatchStage,
+  TournamentMode,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+
+// A translation key with the parameters of its text, the caller translates it: $t(label.key, label.params ?? {}). A
+// number in `n` also picks the form of a plural text.
+export interface TournamentLabel {
+  key: string
+  params?: Record<string, unknown>
+}
+
+type TournamentSettingsView = TournamentDetails['tournament']['settings']
+
+const stageKey = 'pages.tournaments.stages'
+const settingsKey = 'pages.tournaments.settings'
+
+const CHARCODE_BEFORE_A = 64
+
+// Group 1 is "A", group 2 is "B", ...
+export const groupName = (group: number): string =>
+  String.fromCharCode(CHARCODE_BEFORE_A + group)
+
+const roundLabelOfBracket = (round: number, roundCount: number) => {
+  switch (roundCount - round) {
+    case 0:
+      return { key: `${stageKey}.final` }
+    case 1:
+      return { key: `${stageKey}.semiFinal` }
+    case 2:
+      return { key: `${stageKey}.quarterFinal` }
+    default:
+      return { key: `${stageKey}.round`, params: { n: round } }
+  }
+}
+
+// What a match is called: the round of a bracket, the group of a group match, the places a placement bracket plays for.
+// A placement bracket stores the first place it decides in `group`, `placeTo` is the last one when the caller knows it.
+export const roundLabel = (
+  stage: TournamentMatchStage,
+  round: number,
+  roundCount: number,
+  group: number | null,
+  placeTo?: number,
+): TournamentLabel => {
+  switch (stage) {
+    case TournamentMatchStage.BRACKET:
+    case TournamentMatchStage.PLAYOFFS:
+      return roundLabelOfBracket(round, roundCount)
+    case TournamentMatchStage.LOSERS:
+      return { key: `${stageKey}.losersRound`, params: { n: round } }
+    case TournamentMatchStage.GRAND_FINAL:
+      return { key: `${stageKey}.grandFinal` }
+    case TournamentMatchStage.THIRD_PLACE:
+      return { key: `${stageKey}.thirdPlace` }
+    case TournamentMatchStage.PLACEMENT:
+      if (group === null) {
+        break
+      }
+      if (placeTo === undefined || placeTo <= group) {
+        return { key: `${stageKey}.place`, params: { from: group } }
+      }
+      return { key: `${stageKey}.places`, params: { from: group, to: placeTo } }
+    case TournamentMatchStage.GROUP:
+      if (group === null) {
+        break
+      }
+      return {
+        key: `${stageKey}.group`,
+        params: { name: groupName(group), n: round },
+      }
+    default:
+  }
+  return { key: `${stageKey}.round`, params: { n: round } }
+}
+
+const ELIMINATION_MODES = [
+  TournamentMode.SINGLE_ELIMINATION,
+  TournamentMode.PLACEMENT_ELIMINATION,
+]
+
+const FFA_MODES = [TournamentMode.FFA_RANK_POINTS, TournamentMode.FFA_SCORE]
+
+const matchSizeLabels = (
+  mode: TournamentMode,
+  settings: TournamentSettingsView,
+): TournamentLabel[] => {
+  const { matchSize, advancePerMatch } = settings
+
+  if (FFA_MODES.includes(mode)) {
+    return matchSize === null
+      ? [{ key: `${settingsKey}.everyoneInOneMatch` }]
+      : [{ key: `${settingsKey}.ffaMatchSize`, params: { size: matchSize } }]
+  }
+
+  // Two teams per match is the plain 1v1 that needs no words
+  if (ELIMINATION_MODES.includes(mode) && matchSize !== null && matchSize > 2) {
+    return advancePerMatch === 1
+      ? [
+          {
+            key: `${settingsKey}.matchSizeOneAdvances`,
+            params: { size: matchSize },
+          },
+        ]
+      : [
+          {
+            key: `${settingsKey}.matchSize`,
+            params: { size: matchSize, advance: advancePerMatch },
+          },
+        ]
+  }
+
+  return []
+}
+
+const pointsLabel = (settings: TournamentSettingsView): TournamentLabel => ({
+  key: `${settingsKey}.points`,
+  params: {
+    win: settings.pointsWin,
+    draw: settings.pointsDraw,
+    loss: settings.pointsLoss,
+  },
+})
+
+// The settings of a mode in words, the team size first. Only the settings the mode has, and the ones that differ from
+// the plain case: a best of 1 or a missing third place match are not worth a line.
+export const settingsSummary = (
+  mode: TournamentMode,
+  settings: TournamentSettingsView,
+  teamSize: number,
+): TournamentLabel[] => {
+  const labels: TournamentLabel[] = [
+    { key: `${settingsKey}.teamSize`, params: { n: teamSize } },
+  ]
+  const bestOf: TournamentLabel[] =
+    settings.bestOf > 1
+      ? [{ key: `${settingsKey}.bestOf`, params: { n: settings.bestOf } }]
+      : []
+  const thirdPlaceMatch: TournamentLabel[] = settings.thirdPlaceMatch
+    ? [{ key: `${settingsKey}.thirdPlaceMatch` }]
+    : []
+
+  switch (mode) {
+    case TournamentMode.SINGLE_ELIMINATION:
+    case TournamentMode.PLACEMENT_ELIMINATION:
+      labels.push(
+        ...matchSizeLabels(mode, settings),
+        ...bestOf,
+        ...thirdPlaceMatch,
+      )
+      break
+    case TournamentMode.DOUBLE_ELIMINATION:
+      labels.push(...bestOf)
+      break
+    case TournamentMode.GROUPS_PLAYOFFS:
+      labels.push(
+        {
+          key: `${settingsKey}.groupCount`,
+          params: { n: settings.groupCount },
+        },
+        {
+          key: `${settingsKey}.advancePerGroup`,
+          params: { n: settings.advancePerGroup },
+        },
+        pointsLabel(settings),
+        ...bestOf,
+        ...thirdPlaceMatch,
+      )
+      break
+    case TournamentMode.ROUND_ROBIN:
+      labels.push(pointsLabel(settings), ...bestOf)
+      break
+    case TournamentMode.FFA_RANK_POINTS:
+      labels.push(
+        { key: `${settingsKey}.rounds`, params: { n: settings.rounds } },
+        ...matchSizeLabels(mode, settings),
+        {
+          key: `${settingsKey}.pointsPerRank`,
+          params: { points: settings.pointsPerRank.join(', ') },
+        },
+      )
+      break
+    case TournamentMode.FFA_SCORE:
+      labels.push(
+        { key: `${settingsKey}.rounds`, params: { n: settings.rounds } },
+        ...matchSizeLabels(mode, settings),
+        { key: `${settingsKey}.inGameScore` },
+      )
+      break
+    default:
+  }
+
+  return labels
+}
