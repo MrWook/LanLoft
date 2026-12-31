@@ -98,6 +98,32 @@ describe('ChatMessagesRepository', () => {
       expect(await pageIds({ before: ids[0], limit: 5 })).toEqual([])
     })
 
+    it('should load the messages around a message, a deleted one too', async () => {
+      const author = await seedUser()
+      const conversationId = await seedConversation()
+      const ids: number[] = []
+      for (let index = 0; index < 30; index++) {
+        const message = await repository.seedEntry({
+          conversationId,
+          authorId: author,
+          body: `message ${index}`,
+        })
+        ids.push(message.id)
+      }
+      const pageIds = async (around: number, limit: number) =>
+        (
+          await repository.findPage(conversationId, { around, limit }, author)
+        ).map((message) => message.id)
+
+      expect(await pageIds(ids[14], 10)).toEqual(ids.slice(9, 19))
+      expect(await pageIds(ids[1], 10)).toEqual(ids.slice(0, 6))
+      expect(await pageIds(ids[28], 10)).toEqual(ids.slice(23))
+      expect(await pageIds(ids[14], 1)).toEqual([ids[14]])
+
+      await repository.softDelete(ids[14])
+      expect(await pageIds(ids[14], 10)).toEqual(ids.slice(9, 19))
+    })
+
     it('should leave out the messages of other conversations', async () => {
       const author = await seedUser()
       const conversationId = await seedConversation()

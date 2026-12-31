@@ -10,6 +10,7 @@ import {
   conversationRow,
   mockReadable,
 } from '../../../../tests/chat/chatRoutes'
+import type { ChatMessagesTable } from '../../../db/schema/chat/chatMessages'
 import messagesRoute from './messages.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -20,6 +21,17 @@ const PIN = {
   pinnedAt: '2026-12-25T10:00:00.000Z',
   pinnedByName: 'orga',
 }
+
+const messageRow = (id: number, conversationId: number): ChatMessagesTable => ({
+  id,
+  conversationId,
+  authorId: 1,
+  body: 'text',
+  replyToMessageId: null,
+  createdAt: new Date(),
+  editedAt: null,
+  deletedAt: null,
+})
 
 const get = (url: string) =>
   injectAs(messagesRoute, { method: 'GET', url }, ATTENDEE, '/chat')
@@ -70,14 +82,14 @@ describe('GET /general/chat/:id/messages', () => {
     expect(findMock).toHaveBeenNthCalledWith(
       1,
       7,
-      { before: 10, after: undefined, limit: 2 },
+      { before: 10, after: undefined, around: undefined, limit: 2 },
       ATTENDEE.userId,
     )
     expect(newer.statusCode).toBe(200)
     expect(findMock).toHaveBeenNthCalledWith(
       2,
       7,
-      { before: undefined, after: 3, limit: 50 },
+      { before: undefined, after: 3, around: undefined, limit: 50 },
       ATTENDEE.userId,
     )
   })
@@ -107,5 +119,67 @@ describe('GET /general/chat/:id/messages', () => {
     expect(response.statusCode).toBe(400)
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.paramsInvalid)
     expect(findMock).not.toHaveBeenCalled()
+  })
+
+  it('loads the messages around a message of the conversation', async () => {
+    mockReadable(conversationRow(ChatConversationKind.GROUP, 7))
+    vi.spyOn(
+      ChatPinsRepository.prototype,
+      'findForConversation',
+    ).mockResolvedValue([])
+    vi.spyOn(ChatMessagesRepository.prototype, 'findById').mockResolvedValue(
+      messageRow(15, 7),
+    )
+    const findMock = vi
+      .spyOn(ChatMessagesRepository.prototype, 'findPage')
+      .mockResolvedValue([chatMessage({ id: 15 })])
+
+    const response = await get('/chat/7/messages?around=15&limit=10')
+
+    expect(response.statusCode).toBe(200)
+    expect(findMock).toHaveBeenCalledWith(
+      7,
+      { before: undefined, after: undefined, around: 15, limit: 10 },
+      ATTENDEE.userId,
+    )
+  })
+
+  it.each(['before=3', 'after=3'])(
+    'refuses around together with %s with 400',
+    async (other) => {
+      mockReadable(conversationRow())
+      const findMock = vi.spyOn(ChatMessagesRepository.prototype, 'findPage')
+
+      const response = await get(`/chat/3/messages?around=10&${other}`)
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe(ErrorCodes.paramsInvalid)
+      expect(findMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('answers 404 for around a message of another conversation', async () => {
+    mockReadable(conversationRow(ChatConversationKind.GROUP, 7))
+    vi.spyOn(ChatMessagesRepository.prototype, 'findById').mockResolvedValue(
+      messageRow(15, 8),
+    )
+    const findMock = vi.spyOn(ChatMessagesRepository.prototype, 'findPage')
+
+    const response = await get('/chat/7/messages?around=15')
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.notFound)
+    expect(findMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 for around an unknown message', async () => {
+    mockReadable(conversationRow(ChatConversationKind.GROUP, 7))
+    vi.spyOn(ChatMessagesRepository.prototype, 'findById').mockResolvedValue(
+      null,
+    )
+
+    const response = await get('/chat/7/messages?around=15')
+
+    expect(response.statusCode).toBe(404)
   })
 })

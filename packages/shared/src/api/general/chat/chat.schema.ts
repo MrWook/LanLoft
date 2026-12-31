@@ -138,10 +138,11 @@ export const editChatMessageBody = Type.Object(
 )
 export type EditChatMessageBody = Static<typeof editChatMessageBody>
 
-// Either `before` or `after`, never both, which the route refuses
+// One of `before`, `after` and `around`, never two, which the route refuses
 export const chatMessagesQuery = Type.Object({
   before: Type.Optional(idTypebox),
   after: Type.Optional(idTypebox),
+  around: Type.Optional(idTypebox),
   limit: Type.Optional(
     Type.Integer({
       minimum: 1,

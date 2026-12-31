@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm'
 import {
   CHAT_REACTION_EMOJI_LIMIT,
   type ChatMessage,
@@ -17,6 +17,7 @@ import { upsertReadMarker } from './ChatConversations'
 export interface ChatPageQuery {
   before?: number
   after?: number
+  around?: number
   limit: number
 }
 
@@ -43,6 +44,9 @@ class ChatMessagesRepository {
     query: ChatPageQuery,
     _viewerId: number,
   ): Promise<ChatMessage[]> {
+    if (query.around !== undefined) {
+      return await this.findAround(conversationId, query.around, query.limit)
+    }
     const isCatchUp = query.after !== undefined && query.before === undefined
     const rows = await this.db
       .select()
@@ -65,6 +69,43 @@ class ChatMessagesRepository {
       .execute()
     const oldestFirst = isCatchUp ? rows : rows.toReversed()
     return await this.toChatMessages(oldestFirst)
+  }
+
+  // A pin or a search hit opens at its place: half of the page lies before the message, the rest starts with it. A
+  // deleted message is still a row, so it keeps its place too.
+  private async findAround(
+    conversationId: number,
+    around: number,
+    limit: number,
+  ): Promise<ChatMessage[]> {
+    const beforeCount = Math.floor(limit / 2)
+    const older = beforeCount
+      ? await this.db
+          .select()
+          .from(chatMessagesTable)
+          .where(
+            and(
+              eq(chatMessagesTable.conversationId, conversationId),
+              lt(chatMessagesTable.id, around),
+            ),
+          )
+          .orderBy(desc(chatMessagesTable.id))
+          .limit(beforeCount)
+          .execute()
+      : []
+    const newer = await this.db
+      .select()
+      .from(chatMessagesTable)
+      .where(
+        and(
+          eq(chatMessagesTable.conversationId, conversationId),
+          gte(chatMessagesTable.id, around),
+        ),
+      )
+      .orderBy(asc(chatMessagesTable.id))
+      .limit(limit - beforeCount)
+      .execute()
+    return await this.toChatMessages([...older.toReversed(), ...newer])
   }
 
   async findById(id: number): Promise<ChatMessagesTable | null> {
