@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { eq } from 'drizzle-orm'
+import { eq, isNotNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -13,6 +13,7 @@ import duty, { SIM_DUTY_TITLES } from './duty'
 import { SIM_FEEDBACK } from './feedback'
 import poll from './poll'
 import timetable, { SIM_TIMETABLE_TITLES } from './timetable'
+import foodRun from './foodRun'
 import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
 import type { ActionContext, ActionResult } from './types'
 import createServer from '~/src/createServer'
@@ -23,6 +24,7 @@ import PollRepository from '~/src/db/repository/Poll'
 import TimetableRepository from '~/src/db/repository/Timetable'
 import UsersRepository from '~/src/db/repository/Users'
 import TournamentRepository from '~/src/db/repository/Tournament'
+import foodRunMenuItemsTable from '~/src/db/schema/foodRuns/foodRunMenuItems'
 import usersTable from '~/src/db/schema/users'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
@@ -57,7 +59,7 @@ describe('simulation actions', () => {
     fastify = await createServer()
     const client = new SimulationClient(fastify)
     users = await buildBaseSet(fastify, client)
-    context = { fastify, client, users, random: seededRandom(42) }
+    context = { fastify, client, users, random: seededRandom(1) }
   }, ISOLATED_DATABASE_TIMEOUT)
 
   afterAll(async () => {
@@ -106,6 +108,25 @@ describe('simulation actions', () => {
     }
 
     expect(finished).toBe(true)
+  }, 120_000)
+
+  it('the foodRun action lets a joiner add a dish to the menu and order it', async () => {
+    const findAddedDishes = async () =>
+      await fastify.db
+        .select()
+        .from(foodRunMenuItemsTable)
+        .where(isNotNull(foodRunMenuItemsTable.addedByUserId))
+
+    // Its own random, so the choices of the tests after it do not depend on how many calls this one needed
+    const ownContext = { ...context, random: seededRandom(7) }
+    let added = await findAddedDishes()
+    for (let call = 0; call < 300 && added.length === 0; call++) {
+      const result = await foodRun.run(ownContext)
+      expect(isServerError(result)).toBe(false)
+      added = await findAddedDishes()
+    }
+
+    expect(added.length).toBeGreaterThan(0)
   }, 120_000)
 
   it('the poll action leaves a real poll with the title of its own alone', async () => {

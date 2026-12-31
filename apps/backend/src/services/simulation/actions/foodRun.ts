@@ -1,5 +1,6 @@
 import { addMinutes } from 'date-fns'
 import {
+  FOOD_RUN_MENU_MAX_ITEMS,
   FoodRunPayment,
   FoodRunStatus,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
@@ -7,6 +8,7 @@ import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/g
 import type { ListFoodRunsPayload } from '@repo/shared/src/api/general/foodRuns/listFoodRuns.schema'
 import {
   type LiveUser,
+  isSuccess,
   liveUsers,
   pick,
   presentAttendees,
@@ -47,6 +49,16 @@ const SHOPS = [
   },
 ]
 
+// Dishes a joiner may add to the menu of a run, whatever the shop of the run is
+const EXTRA_DISHES = [
+  { name: 'Calzone', price: 1050 },
+  { name: 'Cola', price: 300 },
+  { name: 'Tiramisu', price: 450 },
+]
+
+// About one joiner in four adds a dish of their own
+const EXTRA_DISH_CHANCE = 0.25
+
 const DEADLINE_MINUTES = 90
 
 // The run has enough people for the order once this many joined; it differs by run so the runs are not all alike
@@ -78,18 +90,33 @@ const joinRun = async (
   run: GetFoodRunResponse,
   joiner: LiveUser,
 ): Promise<ActionResult> => {
-  const dishes = shuffle(context.random, run.menu).slice(
-    0,
-    randomInt(context.random, 1, 2),
-  )
+  const menuItemIds = shuffle(context.random, run.menu)
+    .slice(0, randomInt(context.random, 1, 2))
+    .map((dish) => dish.id)
+  const extraDish = pick(context.random, EXTRA_DISHES)
+  if (
+    extraDish &&
+    run.menu.length < FOOD_RUN_MENU_MAX_ITEMS &&
+    context.random() < EXTRA_DISH_CHANCE
+  ) {
+    const added = await context.client.request(joiner, {
+      method: 'POST',
+      url: `/api/general/food-runs/${String(run.id)}/menu`,
+      body: extraDish,
+    })
+    // A refused dish (menu full, run closed meanwhile) is no reason to stay hungry, the joiner orders from the menu
+    if (isSuccess(added.statusCode)) {
+      menuItemIds.push((added.json as { id: number }).id)
+    }
+  }
   return await send(context, joiner, {
     method: 'PUT',
     url: `/api/general/food-runs/${String(run.id)}/lines`,
     body: {
       // a balance share needs money on the balance, cash is paid to the host
       payment: FoodRunPayment.CASH,
-      lines: dishes.map((dish) => ({
-        menuItemId: dish.id,
+      lines: menuItemIds.map((menuItemId) => ({
+        menuItemId,
         quantity: randomInt(context.random, 1, 2),
         note: '',
       })),
