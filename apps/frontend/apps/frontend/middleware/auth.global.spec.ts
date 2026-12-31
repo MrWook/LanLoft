@@ -78,6 +78,54 @@ describe('auth.global middleware', () => {
     expect(abortNavigation).not.toHaveBeenCalled()
   })
 
+  describe('with a password to change', () => {
+    beforeEach(() => {
+      grantPermissions('usersList')
+      useUser().user.value.mustChangePassword = true
+    })
+
+    it.each(['/', '/general/rules', '/admin/users'])(
+      'should send the user from %s to the profile',
+      async (path) => {
+        await authMiddleware(route(path), route('/'))
+
+        expect(navigateTo).toHaveBeenCalledWith('/profile')
+      },
+    )
+
+    it('should let the user onto the profile', async () => {
+      expect(
+        await authMiddleware(route('/profile'), route('/')),
+      ).toBeUndefined()
+
+      expect(navigateTo).not.toHaveBeenCalled()
+    })
+
+    it('should send the user home rather than to the profile once the session has expired', async () => {
+      useUser().user.value.exp = '2026-10-15T11:00:00.000Z'
+
+      await authMiddleware(route('/admin/users'), route('/'))
+
+      expect(navigateTo).toHaveBeenCalledWith('/')
+      expect(navigateTo).not.toHaveBeenCalledWith('/profile')
+    })
+  })
+
+  it('should send a logged out visitor from the profile home', async () => {
+    await authMiddleware(route('/profile'), route('/profile'))
+
+    expect(navigateTo).toHaveBeenCalledWith('/')
+  })
+
+  it('should let a logged in user onto the profile', async () => {
+    grantPermissions()
+
+    expect(await authMiddleware(route('/profile'), route('/'))).toBeUndefined()
+
+    expect(navigateTo).not.toHaveBeenCalled()
+    expect(abortNavigation).not.toHaveBeenCalled()
+  })
+
   describe('with an expired session', () => {
     beforeEach(() => {
       grantPermissions('usersList')

@@ -31,7 +31,13 @@ const createUser = async (status: 'registered' | 'active') => {
   const userGroup = permissionGroups.find((group) => group.name === 'user')
 
   const response = await adminRequest.post(apiUrl('/admin/users'), {
-    data: { username, password, permissionGroupId: userGroup!.id, status },
+    data: {
+      username,
+      password,
+      permissionGroupId: userGroup!.id,
+      status,
+      mustChangePassword: false,
+    },
   })
   expect(response.status()).toBe(200)
 }
@@ -60,6 +66,10 @@ test('admin creates a user and deletes it again', async ({ page }) => {
   await dialog.getByLabel(de.pages.users.dialog.username).fill(username)
   await dialog.getByLabel(de.pages.users.dialog.password).fill(password)
   await selectOption(dialog, de.pages.users.dialog.permissionGroupId, 'user')
+  // the admin chose the password, so the user replaces it at the first login
+  await expect(
+    dialog.getByLabel(de.pages.users.dialog.mustChangePassword),
+  ).toBeChecked()
   await dialog.getByRole('button', { name: de.form.submit }).click()
 
   await expect(page.getByTestId('toast')).toContainText(
@@ -193,6 +203,47 @@ test('a user can only log in with the new password after an admin changed it', a
   await loginDialog.getByRole('button', { name: de.form.submit }).click()
 
   await expect(visitor.getByTestId('toast')).toContainText(de.login.success)
+  await visitorContext.close()
+})
+
+test('a user an admin flagged has to choose a new password at the next login', async ({
+  browser,
+  page,
+}) => {
+  await createUser('active')
+  await page.goto('/admin/users')
+  await waitForHydration(page)
+
+  await page
+    .getByRole('row')
+    .filter({ hasText: username })
+    .getByTestId('button-edit')
+    .click()
+  const dialog = page.getByRole('dialog')
+  const mustChangePassword = dialog.getByLabel(
+    de.pages.users.dialog.mustChangePassword,
+  )
+  await expect(mustChangePassword).not.toBeChecked()
+  await mustChangePassword.check()
+  await dialog.getByRole('button', { name: de.form.edit }).click()
+
+  await expect(page.getByTestId('toast')).toContainText(
+    de.server.API_PUT_SUCCEED,
+  )
+
+  const visitorContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  })
+  const visitor = await visitorContext.newPage()
+  await visitor.goto('/')
+  await waitForHydration(visitor)
+  await submitLogin(visitor, username, password)
+
+  await expect(visitor.getByTestId('toast')).toContainText(de.login.success)
+  await expect(visitor).toHaveURL('/profile')
+  await expect(
+    visitor.getByTestId('profile-must-change-password'),
+  ).toBeVisible()
   await visitorContext.close()
 })
 

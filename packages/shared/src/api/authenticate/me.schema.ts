@@ -12,6 +12,7 @@ export const mePayloadSchema = Type.Object({
   exp: Type.Optional(Type.String({ format: 'date-time' })),
   username: Type.Optional(Type.String()),
   userId: Type.Optional(Type.Number()),
+  mustChangePassword: Type.Optional(Type.Boolean()),
   status: Type.Enum(MeStatus),
 })
 

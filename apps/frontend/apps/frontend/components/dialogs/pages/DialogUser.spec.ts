@@ -20,6 +20,7 @@ const user = {
   username: 'gordon',
   status: UserStatus.ACTIVE,
   isSuper: false,
+  mustChangePassword: false,
   permissionGroupId: 2,
 }
 
@@ -133,6 +134,7 @@ describe('DialogUser', () => {
       password: 'secret-password',
       permissionGroupId: 2,
       status: UserStatus.ACTIVE,
+      mustChangePassword: true,
     }
     expect(apiCreate).toHaveBeenCalledWith(body)
     expect(view.emitted('save')).toEqual([[{ ...body, id: 8 }]])
@@ -162,6 +164,55 @@ describe('DialogUser', () => {
     expect(view.emitted('update:modelValue')).toBeUndefined()
     expect(screen.getByLabelText('pages.users.dialog.username')).toHaveValue(
       'alyx',
+    )
+  })
+
+  it('should make a new user change the password by default', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true } })
+
+    expect(
+      await screen.findByLabelText('pages.users.dialog.mustChangePassword'),
+    ).toBeChecked()
+  })
+
+  it('should create a user who keeps the password when unchecked', async () => {
+    apiCreate.mockResolvedValue({ id: 8 })
+    renderComponent(DialogUser, { props: { modelValue: true } })
+
+    await userEvent.type(
+      await screen.findByLabelText('pages.users.dialog.username'),
+      'alyx',
+    )
+    await userEvent.type(
+      screen.getByLabelText('pages.users.dialog.password'),
+      'secret-password',
+    )
+    await userEvent.click(
+      screen.getByLabelText('pages.users.dialog.mustChangePassword'),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ mustChangePassword: false }),
+    )
+  })
+
+  it('should prefill and send the flag of the user in edit mode, also for a super user', async () => {
+    apiUpdate.mockResolvedValue({ id: 5 })
+    renderComponent(DialogUser, {
+      props: { modelValue: true, data: { ...user, isSuper: true } },
+    })
+    const checkbox = await screen.findByLabelText(
+      'pages.users.dialog.mustChangePassword',
+    )
+    expect(checkbox).not.toBeChecked()
+
+    await userEvent.click(checkbox)
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    expect(apiUpdate).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({ mustChangePassword: true }),
     )
   })
 
@@ -209,6 +260,7 @@ describe('DialogUser', () => {
       password: '',
       permissionGroupId: 2,
       status: UserStatus.BLOCKED,
+      mustChangePassword: false,
     }
     expect(apiUpdate).toHaveBeenCalledWith(5, body)
     expect(apiCreate).not.toHaveBeenCalled()

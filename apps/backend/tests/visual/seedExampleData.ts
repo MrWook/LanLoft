@@ -81,7 +81,8 @@ export default async function seedExampleData(
 
   await db
     .update(usersTable)
-    .set({ password: passwordHash })
+    // the seed has the admin replace its password first, the screenshots show the pages behind that
+    .set({ password: passwordHash, mustChangePassword: false })
     .where(eq(usersTable.username, 'admin'))
     .execute()
 
@@ -108,6 +109,8 @@ export default async function seedExampleData(
         status: UserStatus.ACTIVE,
         isSuper: false,
         permissionGroupId: 2,
+        // the user dialog shows the flag ticked, and the profile its warning once anna logs in
+        mustChangePassword: true,
       },
       {
         username: 'ben',

@@ -1,0 +1,180 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useUser from '~/composables/useUser'
+import useApiCall from '~/composables/utils/useApiCall'
+import Profile from './profile.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const fillForm = async ({
+  currentPassword = 'old-secret',
+  newPassword = 'new-secret',
+  confirmPassword = undefined as string | undefined,
+} = {}) => {
+  await userEvent.type(
+    screen.getByLabelText('pages.profile.currentPassword'),
+    currentPassword,
+  )
+  await userEvent.type(
+    screen.getByLabelText('pages.profile.newPassword'),
+    newPassword,
+  )
+  await userEvent.type(
+    screen.getByLabelText('pages.profile.confirmPassword'),
+    confirmPassword ?? newPassword,
+  )
+}
+
+const save = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+}
+
+describe('profile page', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+    const { user } = useUser()
+    user.value.isLoggedIn = true
+    user.value.username = 'gordon'
+  })
+
+  it('should set the page title', () => {
+    renderComponent(Profile)
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'pages.profile.header' })
+  })
+
+  it('should head the page like the other pages', () => {
+    renderComponent(Profile)
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'pages.profile.header',
+    )
+  })
+
+  it('should name the account', () => {
+    renderComponent(Profile)
+
+    expect(screen.getByTestId('profile-username')).toHaveTextContent(
+      'pages.profile.username',
+    )
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'should tell to change the password for mustChangePassword %s: %s',
+    (mustChangePassword, isShown) => {
+      useUser().user.value.mustChangePassword = mustChangePassword
+
+      renderComponent(Profile)
+
+      expect(
+        Boolean(screen.queryByText('pages.profile.mustChangePassword')),
+      ).toBe(isShown)
+    },
+  )
+
+  it('should hide the passwords and let password managers fill them', () => {
+    renderComponent(Profile)
+
+    expect(
+      screen.getByLabelText('pages.profile.currentPassword'),
+    ).toHaveAttribute('autocomplete', 'current-password')
+    for (const label of [
+      'pages.profile.newPassword',
+      'pages.profile.confirmPassword',
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute(
+        'autocomplete',
+        'new-password',
+      )
+    }
+    for (const label of [
+      'pages.profile.currentPassword',
+      'pages.profile.newPassword',
+      'pages.profile.confirmPassword',
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('type', 'password')
+    }
+  })
+
+  it('should require all fields', async () => {
+    renderComponent(Profile)
+
+    await save()
+
+    expect(await screen.findAllByText('is required.')).toHaveLength(3)
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a new password shorter than 8 characters', async () => {
+    renderComponent(Profile)
+
+    await fillForm({ newPassword: 'short' })
+    await save()
+
+    expect(
+      await screen.findByText('needs at least 8 characters.'),
+    ).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a confirmation that differs from the new password', async () => {
+    renderComponent(Profile)
+
+    await fillForm({ confirmPassword: 'new-secrex' })
+    await save()
+
+    expect(
+      await screen.findByText('pages.profile.passwordMismatch'),
+    ).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should change the password, drop the flag and empty the form', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(true)
+    useUser().user.value.mustChangePassword = true
+    renderComponent(Profile)
+
+    await fillForm()
+    await save()
+
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/profile/password',
+      {
+        method: 'put',
+        body: { currentPassword: 'old-secret', newPassword: 'new-secret' },
+      },
+      'pages.profile.changePassword',
+    )
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText('pages.profile.currentPassword'),
+      ).toHaveValue('')
+    })
+    expect(useUser().user.value.mustChangePassword).toBe(false)
+    expect(
+      screen.queryByText('pages.profile.mustChangePassword'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('is required.')).not.toBeInTheDocument()
+  })
+
+  it('should keep the form when the change fails', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    renderComponent(Profile)
+
+    await fillForm()
+    await save()
+
+    await waitFor(() => {
+      expect(useApiCall).toHaveBeenCalledOnce()
+    })
+    expect(screen.getByLabelText('pages.profile.currentPassword')).toHaveValue(
+      'old-secret',
+    )
+  })
+})

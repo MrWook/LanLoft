@@ -658,7 +658,8 @@
         "username": "Username",
         "status": "Status",
         "permissionGroupId": "Permission group",
-        "password": "Password"
+        "password": "Password",
+        "mustChangePassword": "Has to choose a new password at the next login"
       },
       "status": {
         "registered": "Registered",
@@ -709,7 +710,8 @@
         "generalPoll": "Polls",
         "generalRules": "Rules",
         "generalSeating": "Seating plan",
-        "markup": "FAQ and texts"
+        "markup": "FAQ and texts",
+        "profile": "Profile"
       },
       "permissions": {
         "feedbackList": "See the feedback",
@@ -804,7 +806,8 @@
         "ordersAdminReport": "View the order report",
         "ordersBalanceView": "View balances",
         "ordersBalanceEdit": "Top up, pay out balances and link cards",
-        "ordersAdminSell": "Sell at the counter"
+        "ordersAdminSell": "Sell at the counter",
+        "profileUpdate": "Change own password"
       }
     },
     "ordersAdmin": {
@@ -1179,6 +1182,19 @@
       "home": {
         "header": "Players wanted"
       }
+    },
+    "profile": {
+      "header": "Profile",
+      "username": "Logged in as {username}",
+      "passwordTitle": "Change password",
+      "mustChangePassword": "Your password was set by someone else. Choose your own before you go on.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Repeat new password",
+      "passwordMismatch": "The passwords do not match.",
+      "changePassword": {
+        "success": "Password changed"
+      }
     }
   },
   "feedback": {
@@ -1196,7 +1212,8 @@
     "username": "Nickname",
     "password": "Password",
     "error": "Login failed",
-    "success": "Logged in"
+    "success": "Logged in",
+    "profile": "Profile"
   },
   "logout": {
     "logout": "Log out",
@@ -1314,7 +1331,10 @@
       "tooManyRequests": "Too many attempts. Wait a little and try again.",
       "usernameTaken": "This username is taken already.",
       "downloadNameTaken": "A download with this name already exists.",
-      "permissionNotHeld": "You can only hand out the permissions your own group holds."
+      "permissionNotHeld": "You can only hand out the permissions your own group holds.",
+      "passwordChangeRequired": "Choose a new password first.",
+      "currentPasswordInvalid": "The current password is wrong.",
+      "passwordUnchanged": "The new password has to differ from the current one."
     }
   },
   "server": {

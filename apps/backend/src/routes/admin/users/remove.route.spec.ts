@@ -13,6 +13,7 @@ const existingUser = {
   password: 'existing-hash',
   status: UserStatus.ACTIVE,
   isSuper: false,
+  mustChangePassword: false,
   permissionGroupId: 2,
 }
 

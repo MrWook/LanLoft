@@ -16,6 +16,9 @@ export enum ErrorCodes {
   loginInvalid = 'loginInvalid',
   passwordChangeInvalid = 'passwordChangeInvalid',
   passwordToWeak = 'passwordToWeak',
+  passwordChangeRequired = 'passwordChangeRequired',
+  currentPasswordInvalid = 'currentPasswordInvalid',
+  passwordUnchanged = 'passwordUnchanged',
   superUserDelete = 'superUserDelete',
   superUserChange = 'superUserChange',
   routeConfigNotFound = 'routeConfigNotFound',
@@ -130,6 +133,16 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.passwordToWeak]: {
     message: 'Password is to weak',
+  },
+  [ErrorCodes.passwordChangeRequired]: {
+    message: 'Choose a new password first',
+    httpCode: 403,
+  },
+  [ErrorCodes.currentPasswordInvalid]: {
+    message: 'The current password is wrong',
+  },
+  [ErrorCodes.passwordUnchanged]: {
+    message: 'The new password has to differ from the current one',
   },
   [ErrorCodes.superUserDelete]: {
     message: 'Cannot delete superuser',

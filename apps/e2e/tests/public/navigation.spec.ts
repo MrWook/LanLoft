@@ -89,3 +89,12 @@ test('anonymous visitors are redirected from admin pages to home', async ({
   await expect(page).toHaveURL('/')
   await expect(page.getByRole('table')).toBeHidden()
 })
+
+test('anonymous visitors are redirected from the profile to home', async ({
+  page,
+}) => {
+  await page.goto('/profile')
+
+  await expect(page).toHaveURL('/')
+  await expect(page.getByLabel(de.pages.profile.currentPassword)).toBeHidden()
+})

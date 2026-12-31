@@ -5,7 +5,9 @@ import UsersRepository from '../../../db/repository/Users'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
-import authenticationPlugin from './authentication'
+import authenticationPlugin, {
+  PASSWORD_CHANGE_ROUTE_NAME,
+} from './authentication'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -23,6 +25,11 @@ const setupApp = async () => {
     { config: { name: 'protectedRoute', isPermissionNeeded: true } },
     async (request) => ({ ok: true, user: request.user }),
   )
+  app.put(
+    '/password',
+    { config: { name: PASSWORD_CHANGE_ROUTE_NAME, isPermissionNeeded: true } },
+    async () => ({ ok: true }),
+  )
   await app.ready()
   return app
 }
@@ -31,10 +38,14 @@ const mockStoredUser = ({
   status = UserStatus.ACTIVE,
   permissionGroupId = 2,
   isSuper = false,
+  mustChangePassword = false,
 } = {}) =>
-  vi
-    .spyOn(UsersRepository.prototype, 'findSession')
-    .mockResolvedValue({ status, permissionGroupId, isSuper })
+  vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+    status,
+    permissionGroupId,
+    isSuper,
+    mustChangePassword,
+  })
 
 const signToken = (
   app: Awaited<ReturnType<typeof setupApp>>,
@@ -235,6 +246,62 @@ describe('authentication plugin', () => {
       })
 
       expect(response.statusCode).toBe(403)
+    })
+  })
+
+  describe('a user who has to change the password', () => {
+    it('should refuse every other route, even to a super user', async () => {
+      const findRoutePermissionMock = vi.spyOn(
+        PermissionsRepository.prototype,
+        'findRoutePermission',
+      )
+      mockStoredUser({ isSuper: true, mustChangePassword: true })
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/protected',
+        cookies: { authorization: signToken(app, true) },
+      })
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().code).toBe('passwordChangeRequired')
+      expect(findRoutePermissionMock).not.toHaveBeenCalled()
+    })
+
+    it('should open the password change whatever the group holds', async () => {
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findRoutePermission',
+      ).mockResolvedValue(null)
+      mockStoredUser({ mustChangePassword: true })
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/password',
+        cookies: { authorization: signToken(app) },
+      })
+
+      expect(response.statusCode).toBe(200)
+    })
+
+    it('should leave the password change to the group once the password is changed', async () => {
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findRoutePermission',
+      ).mockResolvedValue(null)
+      mockStoredUser()
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/password',
+        cookies: { authorization: signToken(app) },
+      })
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().code).toBe('accessDenied')
     })
   })
 })

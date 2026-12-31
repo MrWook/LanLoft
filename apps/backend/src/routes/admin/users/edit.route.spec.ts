@@ -45,6 +45,7 @@ const existingUser = {
   password: 'existing-hash',
   status: UserStatus.ACTIVE,
   isSuper: false,
+  mustChangePassword: false,
   permissionGroupId: 2,
 }
 
@@ -53,6 +54,7 @@ const body = {
   password: '',
   status: UserStatus.ACTIVE,
   permissionGroupId: 2,
+  mustChangePassword: false,
 }
 
 describe('PUT /admin/users/edit/:id', () => {
@@ -112,6 +114,45 @@ describe('PUT /admin/users/edit/:id', () => {
       status: UserStatus.BLOCKED,
       password: 'existing-hash',
     })
+  })
+
+  it.each([true, false])(
+    'should store the password change flag as %s',
+    async (mustChangePassword) => {
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+        ...existingUser,
+        mustChangePassword: !mustChangePassword,
+      })
+      const updateMock = vi
+        .spyOn(UsersRepository.prototype, 'update')
+        .mockResolvedValue(null)
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: { ...body, mustChangePassword },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(updateMock.mock.calls[0][1]).toMatchObject({ mustChangePassword })
+    },
+  )
+
+  it('should reject a request without the password change flag', async () => {
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp()
+    const withoutFlag: Partial<typeof body> = { ...body }
+    delete withoutFlag.mustChangePassword
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: withoutFlag,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
   })
 
   it('should fail for an unknown user', async () => {
@@ -255,7 +296,7 @@ describe('PUT /admin/users/edit/:id', () => {
       expect(updateMock).not.toHaveBeenCalled()
     })
 
-    // group 2 holds profileUpdate, whose route doesn't exist yet
+    // group 2 holds profileUpdate, whose route isn't registered here
     it('should only count the permissions of existing routes', async () => {
       vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
         ...existingUser,

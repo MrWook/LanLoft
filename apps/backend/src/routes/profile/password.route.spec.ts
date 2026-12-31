@@ -1,0 +1,172 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import bcrypt from 'bcrypt'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import UsersRepository from '../../db/repository/Users'
+import setupFastify from '../../../tests/setup/setupFastify'
+import createTestConfig from '../../../tests/setup/createTestConfig'
+import registerRateLimit from '../../../tests/setup/registerRateLimit'
+import passwordRoute from './password.route'
+
+// Stands in for the jwtVerify of the authentication hook, which sets request.user
+const setupApp = async ({ isLoggedIn = true } = {}) => {
+  const app = await setupFastify()
+  app.decorate('config', createTestConfig())
+  await registerRateLimit(app)
+  app.addHook('onRequest', async (request) => {
+    request.user = isLoggedIn
+      ? {
+          userId: 5,
+          username: 'user1',
+          permissionGroupId: 2,
+          isSuper: false,
+          exp: new Date(),
+        }
+      : null
+  })
+  app.register(passwordRoute)
+  await app.ready()
+  return app
+}
+
+let passwordHash: string
+const storedUser = () => ({
+  id: 5,
+  username: 'user1',
+  password: passwordHash,
+  status: UserStatus.ACTIVE,
+  isSuper: false,
+  mustChangePassword: true,
+  permissionGroupId: 2,
+})
+
+const changePassword = (
+  app: Awaited<ReturnType<typeof setupApp>>,
+  payload = { currentPassword: 'old-secret', newPassword: 'new-secret' },
+) => app.inject({ method: 'PUT', url: '/password', payload })
+
+describe('PUT /profile/password', () => {
+  beforeAll(async () => {
+    passwordHash = await bcrypt.hash('old-secret', 4)
+  })
+
+  it('should store the hash of the new password and clear the flag', async () => {
+    const findByIdMock = vi
+      .spyOn(UsersRepository.prototype, 'findById')
+      .mockResolvedValue(storedUser())
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'update')
+      .mockResolvedValue(null)
+    const app = await setupApp()
+
+    const response = await changePassword(app)
+
+    expect(response.statusCode).toBe(200)
+    expect(findByIdMock).toHaveBeenCalledWith(5)
+    const [id, stored] = updateMock.mock.calls[0]
+    expect(id).toBe(5)
+    expect(stored).toEqual({
+      password: expect.any(String),
+      mustChangePassword: false,
+    })
+    expect(await bcrypt.compare('new-secret', stored.password!)).toBe(true)
+  })
+
+  it('should refuse a wrong current password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp()
+
+    const response = await changePassword(app, {
+      currentPassword: 'guessed',
+      newPassword: 'new-secret',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('currentPasswordInvalid')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse to keep the current password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp()
+
+    const response = await changePassword(app, {
+      currentPassword: 'old-secret',
+      newPassword: 'old-secret',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('passwordUnchanged')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should fail for a user that is gone', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(null)
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp()
+
+    const response = await changePassword(app)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('userNotFound')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a request without the current password', async () => {
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/password',
+      payload: { newPassword: 'new-secret' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a new password that is too short', async () => {
+    const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+    const app = await setupApp()
+
+    const response = await changePassword(app, {
+      currentPassword: 'old-secret',
+      newPassword: 'short',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a request without a user', async () => {
+    const app = await setupApp({ isLoggedIn: false })
+
+    const response = await changePassword(app)
+
+    expect(response.statusCode).toBe(401)
+  })
+
+  it('should refuse more than 5 tries a minute from one IP', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    const app = await setupApp()
+    const wrongPassword = {
+      currentPassword: 'guessed',
+      newPassword: 'new-secret',
+    }
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      expect((await changePassword(app, wrongPassword)).statusCode).toBe(400)
+    }
+    const refused = await changePassword(app, wrongPassword)
+
+    expect(refused.statusCode).toBe(429)
+  })
+})

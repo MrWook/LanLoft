@@ -2,7 +2,9 @@ import { afterAll, beforeAll, it, describe, expect, vi } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ListPermissionGroupsPayloadSchema } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
+import { eq } from 'drizzle-orm'
 import createServer from './createServer'
+import usersTable from './db/schema/users'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
@@ -29,6 +31,12 @@ describe('routes', () => {
 
   beforeAll(async () => {
     app = await createServer()
+    // the seed has the admin replace its password before anything else, these requests come after that
+    await app.db
+      .update(usersTable)
+      .set({ mustChangePassword: false })
+      .where(eq(usersTable.username, 'admin'))
+      .execute()
   })
 
   afterAll(async () => {
@@ -88,9 +96,14 @@ describe('routes', () => {
       const grantableNames = grantablePermissions.map(
         (permission) => permission.name,
       )
-      // a public route, and a seeded permission whose route doesn't exist yet
+      // a public route
       expect(grantableNames).not.toContain('typeList')
-      expect(grantableNames).not.toContain('profileUpdate')
+      expect(grantablePermissions).toContainEqual({
+        name: 'profileUpdate',
+        method: 'PUT',
+        url: '/api/profile/password',
+        area: 'profile',
+      })
       expect(permissionGroups).toContainEqual(
         expect.objectContaining({
           name: 'user',

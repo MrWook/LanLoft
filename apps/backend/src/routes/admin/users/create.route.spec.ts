@@ -37,6 +37,7 @@ const newUser = {
   password: 'secret-password',
   status: UserStatus.ACTIVE,
   permissionGroupId: 2,
+  mustChangePassword: true,
 }
 
 describe('POST /admin/users/create', () => {
@@ -49,6 +50,7 @@ describe('POST /admin/users/create', () => {
         password: data.password,
         status: data.status ?? null,
         isSuper: data.isSuper,
+        mustChangePassword: data.mustChangePassword ?? false,
         permissionGroupId: data.permissionGroupId,
       }))
     const app = await setupApp()
@@ -66,6 +68,7 @@ describe('POST /admin/users/create', () => {
       status: UserStatus.ACTIVE,
       isSuper: false,
       permissionGroupId: 2,
+      mustChangePassword: true,
     })
     const storedUser = createMock.mock.calls[0][0]
     expect(storedUser).toMatchObject({
@@ -73,12 +76,38 @@ describe('POST /admin/users/create', () => {
       status: UserStatus.ACTIVE,
       permissionGroupId: 2,
       isSuper: false,
+      mustChangePassword: true,
     })
     expect(storedUser.password).not.toBe('secret-password')
     expect(await bcrypt.compare('secret-password', storedUser.password)).toBe(
       true,
     )
     expect(response.json()).not.toHaveProperty('password')
+  })
+
+  it('should create a user who keeps the password the admin chose', async () => {
+    const createMock = vi
+      .spyOn(UsersRepository.prototype, 'create')
+      .mockImplementation(async (data) => ({
+        id: 3,
+        username: data.username,
+        password: data.password,
+        status: data.status ?? null,
+        isSuper: data.isSuper,
+        mustChangePassword: data.mustChangePassword ?? false,
+        permissionGroupId: data.permissionGroupId,
+      }))
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { ...newUser, mustChangePassword: false },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().mustChangePassword).toBe(false)
+    expect(createMock.mock.calls[0][0].mustChangePassword).toBe(false)
   })
 
   it('should reject a password longer than bcrypt can handle', async () => {

@@ -7,12 +7,20 @@ import UsersRepository from '../../../db/repository/Users'
 const findSessionUser = async (
   db: MySql2Database,
   userId: number,
-): Promise<{ permissionGroupId: number; isSuper: boolean } | null> => {
+): Promise<{
+  permissionGroupId: number
+  isSuper: boolean
+  mustChangePassword: boolean
+} | null> => {
   const user = await new UsersRepository(db).findSession(userId)
   if (user?.status !== UserStatus.ACTIVE) {
     return null
   }
-  return { permissionGroupId: user.permissionGroupId, isSuper: user.isSuper }
+  return {
+    permissionGroupId: user.permissionGroupId,
+    isSuper: user.isSuper,
+    mustChangePassword: user.mustChangePassword,
+  }
 }
 
 export default findSessionUser

@@ -13,6 +13,7 @@ export const editUserBodySchema = Type.Object({
   password: Type.Union([Type.Literal(''), passwordTypebox]),
   status: Type.Enum(UserStatus),
   permissionGroupId: Type.Number(),
+  mustChangePassword: Type.Boolean(),
 })
 
 export const editUserPayloadSchema = emptyResponseTypebox

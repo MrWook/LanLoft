@@ -101,6 +101,34 @@ describe('DialogLogin', () => {
     ).not.toBeInTheDocument()
   })
 
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'should send the user to the profile for mustChangePassword %s: %s',
+    async (mustChangePassword, isSent) => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        exp: '2099-01-01T00:00:00.000Z',
+        username: 'admin',
+        userId: 1,
+        mustChangePassword,
+        permissions: [],
+      })
+      renderComponent(DialogLogin)
+      await openDialog()
+
+      await fillForm('admin', 'secret')
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      await waitFor(() => {
+        expect(useUser().user.value.isLoggedIn).toBe(true)
+      })
+      expect(vi.mocked(navigateTo).mock.calls).toEqual(
+        isSent ? [['/profile']] : [],
+      )
+    },
+  )
+
   it('should stay open when the login fails', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
     renderComponent(DialogLogin)

@@ -127,6 +127,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           exp: addDays(new Date(), expiresIn),
           username: user.username,
           userId: user.id,
+          mustChangePassword: user.mustChangePassword,
         })
     },
   )

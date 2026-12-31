@@ -37,6 +37,7 @@ describe('POST /authenticate/me', () => {
       status: UserStatus.ACTIVE,
       permissionGroupId: 2,
       isSuper: false,
+      mustChangePassword: false,
     })
   })
 
@@ -79,6 +80,7 @@ describe('POST /authenticate/me', () => {
       status: 'loggedIn',
       username: 'user1',
       userId: 5,
+      mustChangePassword: false,
     })
     expect(payload.permissions).toHaveLength(2)
     expect(payload.permissions).toEqual(
@@ -93,6 +95,34 @@ describe('POST /authenticate/me', () => {
       ]),
     )
     expect(findByGroupIdMock).toHaveBeenCalledWith(2)
+  })
+
+  // read from the database, as the password may have been changed or reset since the login
+  it('should tell when the user has to change the password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      status: UserStatus.ACTIVE,
+      permissionGroupId: 2,
+      isSuper: false,
+      mustChangePassword: true,
+    })
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockResolvedValue([])
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: {
+        authorization: app.jwt.sign(userPayload, { expiresIn: '3d' }),
+      },
+    })
+
+    expect(response.json()).toMatchObject({
+      status: 'loggedIn',
+      mustChangePassword: true,
+    })
   })
 
   it('should return the token expiry as an ISO date like the login route', async () => {
@@ -121,6 +151,7 @@ describe('POST /authenticate/me', () => {
         status,
         permissionGroupId: 2,
         isSuper: false,
+        mustChangePassword: false,
       })
       const app = await setupApp()
 
@@ -141,6 +172,7 @@ describe('POST /authenticate/me', () => {
       status: UserStatus.ACTIVE,
       permissionGroupId: 7,
       isSuper: false,
+      mustChangePassword: false,
     })
     const findByGroupIdMock = vi
       .spyOn(PermissionsRepository.prototype, 'findByGroupId')

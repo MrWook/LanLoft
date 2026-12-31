@@ -64,6 +64,36 @@ describe('UsersRepository', () => {
     expect(user?.username).toBe(seeded.username)
   })
 
+  it('should find what the session needs, without the password hash', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+      status: UserStatus.BLOCKED,
+      isSuper: true,
+      mustChangePassword: true,
+    })
+
+    expect(await usersRepository.findSession(seeded.id)).toEqual({
+      status: UserStatus.BLOCKED,
+      permissionGroupId: permissionGroup.id,
+      isSuper: true,
+      mustChangePassword: true,
+    })
+  })
+
+  it('should find no session of an unknown user', async () => {
+    expect(await usersRepository.findSession(2_000_000_000)).toBeNull()
+  })
+
+  // the migration adds the column with this default, so the users from before it aren't locked out
+  it('should not flag a user unless told to', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+
+    const user = await usersRepository.findById(seeded.id)
+    expect(user?.mustChangePassword).toBe(false)
+  })
+
   it('should create a user', async () => {
     const data = {
       username: randomUUID(),
@@ -86,6 +116,23 @@ describe('UsersRepository', () => {
     await usersRepository.update(seeded.id, { username: newUsername })
     const user = await usersRepository.findById(seeded.id)
     expect(user?.username).toBe(newUsername)
+  })
+
+  it('should clear the flag together with the password', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+      mustChangePassword: true,
+    })
+
+    await usersRepository.update(seeded.id, {
+      password: 'newHash',
+      mustChangePassword: false,
+    })
+    const user = await usersRepository.findById(seeded.id)
+    expect(user).toMatchObject({
+      password: 'newHash',
+      mustChangePassword: false,
+    })
   })
 
   it('should remove a user', async () => {

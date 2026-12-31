@@ -12,6 +12,7 @@ describe('GET /admin/users/list', () => {
         permissionGroupId: 1,
         status: 'active',
         isSuper: false,
+        mustChangePassword: false,
         password: 'hashedpassword',
       },
     ]

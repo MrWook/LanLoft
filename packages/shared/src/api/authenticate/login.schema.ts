@@ -19,6 +19,8 @@ export const loginPayloadSchema = Type.Object({
   exp: Type.String({ format: 'date-time' }),
   username: Type.String(),
   userId: Type.Number(),
+  // the user may use nothing but the password change until they chose a new password
+  mustChangePassword: Type.Boolean(),
 })
 
 export type LoginBodySchema = Static<typeof loginBodySchema>

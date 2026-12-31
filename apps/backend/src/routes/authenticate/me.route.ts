@@ -11,7 +11,9 @@ import { JwtContent } from '../../types'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const buildResponseData = async (
-    userData: JwtContent | null,
+    userData:
+      | (JwtContent & NonNullable<Awaited<ReturnType<typeof findSessionUser>>>)
+      | null,
     cookies: FastifyRequest['cookies'],
   ) => {
     if (userData) {
@@ -31,6 +33,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         exp: new Date(userData.exp * 1000).toISOString(),
         username: userData.username,
         userId: userData.userId,
+        mustChangePassword: userData.mustChangePassword,
       }
     }
     if (cookies[fastify.config.APP_STATIC.jwt.cookieName]) {

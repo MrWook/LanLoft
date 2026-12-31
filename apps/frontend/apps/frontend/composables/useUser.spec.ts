@@ -18,6 +18,7 @@ const loggedInUser = {
   userId: 1,
   exp: '2026-10-16T12:00:00.000Z',
   isLoggedIn: true,
+  mustChangePassword: false,
   permissions,
 }
 const loggedOutUser = {
@@ -25,6 +26,7 @@ const loggedOutUser = {
   userId: null,
   exp: null,
   isLoggedIn: false,
+  mustChangePassword: false,
   permissions: [],
 }
 
@@ -48,6 +50,7 @@ describe('useUser', () => {
         username: 'admin',
         userId: 1,
         exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: false,
         permissions,
       })
       const { user, login } = useUser()
@@ -60,6 +63,21 @@ describe('useUser', () => {
         'login',
       )
       expect(user.value).toEqual(loggedInUser)
+    })
+
+    it('should keep that the user has to change the password', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: true,
+        permissions,
+      })
+      const { user, login } = useUser()
+
+      await login({ username: 'admin', password: 'secret' })
+
+      expect(user.value.mustChangePassword).toBe(true)
     })
 
     it('should stay logged out when the login failed', async () => {
@@ -76,6 +94,8 @@ describe('useUser', () => {
       vi.mocked(useApiCall).mockResolvedValue(true)
       const { user, logout } = useUser()
       user.value = { ...loggedInUser }
+
+      user.value.mustChangePassword = true
 
       await logout()
 
@@ -120,6 +140,39 @@ describe('useUser', () => {
       expect(user.value).toEqual(loggedInUser)
     })
 
+    it('should keep that the user has to change the password', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        status: MeStatus.LOGGED_IN,
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: true,
+        permissions,
+      })
+      const { user, checkUser } = useUser()
+
+      await checkUser()
+
+      expect(user.value.mustChangePassword).toBe(true)
+    })
+
+    // a backend from before the flag sends none, which doesn't hold the user on the profile
+    it('should not hold the user on the profile when me sends no flag', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        status: MeStatus.LOGGED_IN,
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-16T12:00:00.000Z',
+        permissions,
+      })
+      const { user, checkUser } = useUser()
+      user.value.mustChangePassword = true
+
+      await checkUser()
+
+      expect(user.value.mustChangePassword).toBe(false)
+    })
+
     it.each([
       ['the request failed', null],
       [
@@ -162,6 +215,35 @@ describe('useUser', () => {
         'logout',
       )
       expect(user.value).toEqual(loggedOutUser)
+    })
+  })
+
+  describe('changePassword', () => {
+    const body = { currentPassword: 'old-secret', newPassword: 'new-secret' }
+
+    it('should change the password and drop the flag', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({})
+      const { user, changePassword } = useUser()
+      user.value = { ...loggedInUser, mustChangePassword: true }
+
+      expect(await changePassword(body)).toBe(true)
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/profile/password',
+        { method: 'put', body },
+        'pages.profile.changePassword',
+      )
+      expect(user.value.mustChangePassword).toBe(false)
+    })
+
+    it('should keep the flag when the change failed', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      const { user, changePassword } = useUser()
+      user.value = { ...loggedInUser, mustChangePassword: true }
+
+      expect(await changePassword(body)).toBe(false)
+
+      expect(user.value.mustChangePassword).toBe(true)
     })
   })
 

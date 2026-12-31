@@ -77,6 +77,10 @@ const save = async () => {
   if (success) {
     resetForm()
     dialogClose()
+    // the backend refuses everything else until the password is changed
+    if (user.value.mustChangePassword) {
+      await navigateTo('/profile')
+    }
   }
 }
 </script>

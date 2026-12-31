@@ -9,6 +9,10 @@ import {
   type MePayloadSchema,
   MeStatus,
 } from '@repo/shared/src/api/authenticate/me.schema'
+import {
+  type ChangePasswordBodySchema,
+  type ChangePasswordPayloadSchema,
+} from '@repo/shared/src/api/profile/changePassword.schema'
 
 export interface User {
   username: string | null
@@ -16,6 +20,8 @@ export interface User {
   // this is an iso date string
   exp: string | null
   isLoggedIn: boolean
+  // the password was set by someone else, the backend refuses everything but its change until then
+  mustChangePassword: boolean
   permissions: PermissionsTypebox
 }
 
@@ -26,6 +32,7 @@ export default () => {
       userId: null,
       exp: null,
       isLoggedIn: false,
+      mustChangePassword: false,
       permissions: [],
     }
   })
@@ -35,6 +42,7 @@ export default () => {
     user.value.username = null
     user.value.userId = null
     user.value.isLoggedIn = false
+    user.value.mustChangePassword = false
     user.value.permissions = []
   }
 
@@ -89,6 +97,7 @@ export default () => {
     user.value.username = response.username!
     user.value.userId = response.userId!
     user.value.permissions = response.permissions
+    user.value.mustChangePassword = response.mustChangePassword ?? false
     user.value.isLoggedIn = true
 
     return true
@@ -115,7 +124,29 @@ export default () => {
     user.value.username = response.username
     user.value.userId = response.userId
     user.value.permissions = response.permissions
+    user.value.mustChangePassword = response.mustChangePassword
     user.value.isLoggedIn = true
+    return true
+  }
+
+  const changePassword = async (body: ChangePasswordBodySchema) => {
+    const apiConfig = {
+      route: '/profile/password',
+      method: 'put' as const,
+    }
+
+    const response = await useApiCall<ChangePasswordPayloadSchema>(
+      apiConfig.route,
+      {
+        method: apiConfig.method,
+        body,
+      },
+      'pages.profile.changePassword',
+    )
+    if (!response) {
+      return false
+    }
+    user.value.mustChangePassword = false
     return true
   }
 
@@ -127,6 +158,7 @@ export default () => {
     login,
     logout,
     checkUser,
+    changePassword,
     isExpired,
   }
 }

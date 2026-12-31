@@ -7,6 +7,7 @@ export const listUserEntry = Type.Object({
   status: Type.Enum(UserStatus),
   isSuper: Type.Boolean(),
   permissionGroupId: Type.Number(),
+  mustChangePassword: Type.Boolean(),
 })
 
 export const listUserPayloadSchema = Type.Array(listUserEntry)

@@ -28,6 +28,7 @@ class UsersRepository {
         status: usersTable.status,
         permissionGroupId: usersTable.permissionGroupId,
         isSuper: usersTable.isSuper,
+        mustChangePassword: usersTable.mustChangePassword,
       })
       .from(usersTable)
       .where(eq(usersTable.id, id))

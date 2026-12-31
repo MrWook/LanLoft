@@ -29,6 +29,8 @@ const usersTable = mysqlTable(
     password: mediumtext('password').notNull(),
     status: mysqlEnum('status', statusArray),
     isSuper: boolean('isSuper').notNull(),
+    // set when someone else chose the password (the seed, an admin), the user then has to replace it before anything else
+    mustChangePassword: boolean('mustChangePassword').notNull().default(false),
     permissionGroupId: int('permissionGroupId')
       .notNull()
       .references(() => permissionGroupsTable.id, {

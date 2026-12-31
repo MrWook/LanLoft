@@ -1,0 +1,115 @@
+<template>
+  <VRow>
+    <VCol cols="12">
+      <LayoutWidgetPageHeader name="profile" />
+    </VCol>
+    <VCol cols="12">
+      <!-- remounted after a change, as emptying the fields would show them as invalid -->
+      <LayoutWidgetForm
+        :key="formKey"
+        :title="$t('pages.profile.passwordTitle')"
+        :btn-secondary-show="false"
+        :enable-content-actions="true"
+        :is-loading="isLoading"
+        @primary="save"
+      >
+        <VRow>
+          <VCol cols="12">
+            <p data-testid="profile-username">
+              {{ $t('pages.profile.username', { username: user.username }) }}
+            </p>
+          </VCol>
+          <VCol v-if="user.mustChangePassword" cols="12">
+            <VAlert type="warning" data-testid="profile-must-change-password">
+              {{ $t('pages.profile.mustChangePassword') }}
+            </VAlert>
+          </VCol>
+          <!-- a username field, hidden, lets password managers store the new password for the right account -->
+          <input
+            type="text"
+            name="username"
+            autocomplete="username"
+            :value="user.username"
+            hidden
+            readonly
+          />
+          <VCol cols="12">
+            <VTextField
+              v-model="model.currentPassword"
+              name="currentPassword"
+              type="password"
+              autocomplete="current-password"
+              :label="$t('pages.profile.currentPassword')"
+              :rules="[ruleRequire]"
+            />
+          </VCol>
+          <VCol cols="12" md="6">
+            <VTextField
+              v-model="model.newPassword"
+              name="newPassword"
+              type="password"
+              autocomplete="new-password"
+              :label="$t('pages.profile.newPassword')"
+              :rules="[ruleRequire, ruleMinLength(PASSWORD_MIN_LENGTH)]"
+            />
+          </VCol>
+          <VCol cols="12" md="6">
+            <VTextField
+              v-model="model.confirmPassword"
+              name="confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              :label="$t('pages.profile.confirmPassword')"
+              :rules="[ruleRequire, ruleMatchesNewPassword]"
+            />
+          </VCol>
+        </VRow>
+      </LayoutWidgetForm>
+    </VCol>
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import { useI18n } from 'vue-i18n'
+import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
+import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
+import { ruleMinLength, ruleRequire } from '~/utils/formRules'
+import useUser from '~/composables/useUser'
+import { PASSWORD_MIN_LENGTH } from '@repo/shared/src/api/admin/users/createUser.schema'
+
+const $i18n = useI18n()
+useHead({
+  title: $i18n.t('pages.profile.header'),
+})
+
+const { user, changePassword } = useUser()
+
+const emptyModel = () => ({
+  currentPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+})
+const model = ref(emptyModel())
+const formKey = ref(0)
+
+// a typo in a password nobody can read would lock the user out
+const ruleMatchesNewPassword = (value: string) => {
+  return value === model.value.newPassword
+    ? true
+    : $i18n.t('pages.profile.passwordMismatch')
+}
+
+const isLoading = ref(false)
+const save = async () => {
+  isLoading.value = true
+  const success = await changePassword({
+    currentPassword: model.value.currentPassword,
+    newPassword: model.value.newPassword,
+  })
+  isLoading.value = false
+  if (success) {
+    model.value = emptyModel()
+    formKey.value++
+  }
+}
+</script>

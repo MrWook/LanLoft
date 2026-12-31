@@ -36,6 +36,7 @@ const createUser = (status = UserStatus.ACTIVE) => ({
   password: passwordHash,
   status,
   isSuper: false,
+  mustChangePassword: false,
   permissionGroupId: 2,
 })
 
@@ -68,6 +69,7 @@ describe('POST /authenticate/login', () => {
     const payload = response.json()
     expect(payload.username).toBe('user1')
     expect(payload.userId).toBe(5)
+    expect(payload.mustChangePassword).toBe(false)
     // '/forbidden' is left out as the group has no permission for it
     expect(payload.permissions).toHaveLength(2)
     expect(payload.permissions).toEqual(
@@ -106,6 +108,28 @@ describe('POST /authenticate/login', () => {
       sub: 'user1',
       aud: 'http://localhost:2999',
     })
+  })
+
+  // the frontend sends the user to the profile page with it
+  it('should tell when the user has to change the password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue({
+      ...createUser(),
+      mustChangePassword: true,
+    })
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockResolvedValue([])
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: 'user1', password: 'secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().mustChangePassword).toBe(true)
   })
 
   it('should only send the auth cookie via https when the frontend uses https', async () => {

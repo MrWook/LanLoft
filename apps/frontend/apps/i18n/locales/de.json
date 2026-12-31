@@ -607,7 +607,8 @@
         "username": "Benutzername",
         "status": "Status",
         "permissionGroupId": "Berechtigungsgruppe",
-        "password": "Passwort"
+        "password": "Passwort",
+        "mustChangePassword": "Muss bei der nächsten Anmeldung ein neues Passwort wählen"
       },
       "status": {
         "registered": "Registriert",
@@ -658,7 +659,8 @@
         "generalPoll": "Abstimmungen",
         "generalRules": "Regeln",
         "generalSeating": "Sitzplan",
-        "markup": "FAQ und Texte"
+        "markup": "FAQ und Texte",
+        "profile": "Profil"
       },
       "permissions": {
         "feedbackList": "Feedback ansehen",
@@ -753,7 +755,8 @@
         "ordersAdminReport": "Bestellauswertung ansehen",
         "ordersBalanceView": "Guthaben ansehen",
         "ordersBalanceEdit": "Guthaben aufladen, auszahlen und Karten zuordnen",
-        "ordersAdminSell": "An der Theke verkaufen"
+        "ordersAdminSell": "An der Theke verkaufen",
+        "profileUpdate": "Eigenes Passwort ändern"
       }
     },
     "ordersAdmin": {
@@ -1179,6 +1182,19 @@
       "home": {
         "header": "Mitspieler gesucht"
       }
+    },
+    "profile": {
+      "header": "Profil",
+      "username": "Angemeldet als {username}",
+      "passwordTitle": "Passwort ändern",
+      "mustChangePassword": "Dein Passwort hat jemand anderes festgelegt. Wähle ein eigenes, bevor es weitergeht.",
+      "currentPassword": "Aktuelles Passwort",
+      "newPassword": "Neues Passwort",
+      "confirmPassword": "Neues Passwort wiederholen",
+      "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+      "changePassword": {
+        "success": "Passwort geändert"
+      }
     }
   },
   "feedback": {
@@ -1196,7 +1212,8 @@
     "username": "Nickname",
     "password": "Passwort",
     "error": "Anmeldung fehlgeschlagen",
-    "success": "Erfolgreich angemeldet"
+    "success": "Erfolgreich angemeldet",
+    "profile": "Profil"
   },
   "logout": {
     "logout": "Abmelden",
@@ -1314,7 +1331,10 @@
       "tooManyRequests": "Zu viele Versuche. Warte etwas und versuche es dann noch einmal.",
       "usernameTaken": "Diesen Benutzernamen gibt es schon.",
       "downloadNameTaken": "Einen Download mit diesem Namen gibt es schon.",
-      "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat."
+      "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
+      "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
+      "currentPasswordInvalid": "Das aktuelle Passwort ist falsch.",
+      "passwordUnchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden."
     }
   },
   "server": {

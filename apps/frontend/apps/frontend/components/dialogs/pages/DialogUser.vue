@@ -27,6 +27,15 @@
             type="password"
           />
         </VCol>
+        <VCol cols="12">
+          <!-- whoever sets a password for someone else knows it, so the user replaces it on the next login -->
+          <VCheckbox
+            v-model="model.mustChangePassword"
+            name="mustChangePassword"
+            :label="$t('pages.users.dialog.mustChangePassword')"
+            hide-details
+          />
+        </VCol>
         <VCol v-if="!isSuper" cols="12">
           <VSelect
             v-model="model.permissionGroupId"
@@ -92,6 +101,7 @@ const model = ref<CreateUserBodySchema>({
   password: '',
   permissionGroupId: 1,
   status: UserStatus.REGISTERED,
+  mustChangePassword: true,
 })
 
 const resetForm = () => {
@@ -100,6 +110,7 @@ const resetForm = () => {
     password: '',
     permissionGroupId: 1,
     status: UserStatus.REGISTERED,
+    mustChangePassword: true,
   }
 }
 
@@ -127,6 +138,7 @@ watch(
         password: '',
         permissionGroupId: newModelData.permissionGroupId,
         status: newModelData.status,
+        mustChangePassword: newModelData.mustChangePassword,
       }
       isSuper.value = newModelData.isSuper
       model.value = newModel

@@ -81,6 +81,7 @@ const pages: {
     readyTestId: 'seating-editor-tools',
   },
   // the error page, shown for every page that does not exist
+  { name: 'profile', path: '/profile', readyTestId: 'profile-username' },
   { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
 
@@ -141,3 +142,25 @@ for (const { name, path, readyTestId, prepare } of pages) {
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true })
   })
 }
+
+test.describe('logged in as a user whose password the admin chose', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test('the profile asking for a new password looks as before', async ({
+    page,
+  }) => {
+    // the context shares the session cookie of its request with the page
+    const response = await page.request.post(
+      `${visual.apiUrl}/api/authenticate/login`,
+      { data: { username: 'anna', password: visual.adminPassword } },
+    )
+    expect(response.ok()).toBe(true)
+    await page.goto('/profile')
+    await waitForHydration(page)
+    await expect(page.getByTestId('profile-must-change-password')).toBeVisible()
+
+    await expect(page).toHaveScreenshot('profile-must-change-password.png', {
+      fullPage: true,
+    })
+  })
+})

@@ -13,6 +13,7 @@ const body = {
   password: 'secret',
   status: UserStatus.ACTIVE,
   permissionGroupId: 2,
+  mustChangePassword: true,
 }
 
 describe('useUsers', () => {

@@ -4,6 +4,8 @@ import PermissionsRepository from '../../../db/repository/Permissions'
 import findSessionUser from './findSessionUser'
 import { JwtContent } from '../../../types'
 
+export const PASSWORD_CHANGE_ROUTE_NAME = 'profileUpdate'
+
 const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onRequest', async (request) => {
     if (request.routeOptions.config.isPermissionNeeded) {
@@ -16,6 +18,18 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
       }
       // the routes read the user from here, with the group of now rather than the one of the login
       request.user = { ...request.user!, ...user }
+
+      // Someone else chose the password, so it may be known to others: the password change is the only route left,
+      // and it is open whatever the group holds, as the user would be stuck otherwise
+      if (user.mustChangePassword) {
+        if (request.routeOptions.config.name !== PASSWORD_CHANGE_ROUTE_NAME) {
+          throw fastify.customErrors.passwordChangeRequired({
+            origin: 'Authentication middleware',
+          })
+        }
+        return
+      }
+
       const permissionsRepository = new PermissionsRepository(fastify.db)
 
       const foundPermission = await permissionsRepository.findRoutePermission(

@@ -41,6 +41,8 @@ export const loginAsAttendee = async (
       password: attendeePassword,
       permissionGroupId: userGroup.id,
       status: 'active',
+      // a flagged attendee would be held on the profile until they chose a password of their own
+      mustChangePassword: false,
     },
   })
   expect(response.status()).toBe(200)

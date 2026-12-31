@@ -28,6 +28,8 @@ export default async function seedUsers(
         status: UserStatus.ACTIVE,
         isSuper: true,
         permissionGroupId: 1,
+        // whoever read the password from the log or the compose file knows it too
+        mustChangePassword: true,
       },
     ])
     .execute()

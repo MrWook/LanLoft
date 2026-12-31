@@ -23,6 +23,7 @@ export const storedUser = (
   password: 'hash',
   status: UserStatus.ACTIVE,
   isSuper: false,
+  mustChangePassword: false,
   permissionGroupId: 2,
   ...overrides,
 })

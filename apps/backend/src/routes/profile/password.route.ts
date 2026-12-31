@@ -1,0 +1,74 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import bcrypt from 'bcrypt'
+import {
+  changePasswordBodySchema,
+  changePasswordPayloadSchema,
+} from '@repo/shared/src/api/profile/changePassword.schema'
+import UsersRepository from '../../db/repository/Users'
+import { EnvironmentKey } from '../../fastify/plugins/env'
+import { PASSWORD_CHANGE_ROUTE_NAME } from '../../fastify/plugins/authenticate/authentication'
+import requireRequestUser from '../gaming/tournaments/helper/requireRequestUser'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Change the password of the logged in user',
+    tags: ['Profile'],
+    body: changePasswordBodySchema,
+    response: {
+      200: changePasswordPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
+
+  fastify.put(
+    '/password',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: PASSWORD_CHANGE_ROUTE_NAME,
+        // every try runs bcrypt against the current password, so it doesn't serve to guess it
+        rateLimit: { max: 5, timeWindow: '1 minute' },
+      },
+    },
+    async (request) => {
+      const { userId } = requireRequestUser(
+        fastify,
+        request,
+        PASSWORD_CHANGE_ROUTE_NAME,
+      )
+      const usersRepository = new UsersRepository(fastify.db)
+      const user = await usersRepository.findById(userId)
+      if (!user) {
+        throw fastify.customErrors.userNotFound({
+          origin: PASSWORD_CHANGE_ROUTE_NAME,
+        })
+      }
+
+      // the session alone doesn't do, as someone could use a computer left logged in at the party
+      if (
+        !(await bcrypt.compare(request.body.currentPassword, user.password))
+      ) {
+        throw fastify.customErrors.currentPasswordInvalid({
+          origin: PASSWORD_CHANGE_ROUTE_NAME,
+        })
+      }
+      // the flag would go while the password others may know stays
+      if (request.body.newPassword === request.body.currentPassword) {
+        throw fastify.customErrors.passwordUnchanged({
+          origin: PASSWORD_CHANGE_ROUTE_NAME,
+        })
+      }
+
+      await usersRepository.update(user.id, {
+        password: await bcrypt.hash(
+          request.body.newPassword,
+          fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
+        ),
+        mustChangePassword: false,
+      })
+    },
+  )
+}
+
+export default routes

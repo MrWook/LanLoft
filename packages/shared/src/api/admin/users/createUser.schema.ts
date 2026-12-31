@@ -14,6 +14,7 @@ export const createUserBodySchema = Type.Object({
   password: passwordTypebox,
   status: Type.Enum(UserStatus),
   permissionGroupId: Type.Number(),
+  mustChangePassword: Type.Boolean(),
 })
 
 // without the password hash
@@ -23,6 +24,7 @@ export const createUserPayloadSchema = Type.Object({
   status: Type.Enum(UserStatus),
   isSuper: Type.Boolean(),
   permissionGroupId: Type.Number(),
+  mustChangePassword: Type.Boolean(),
 })
 
 export type CreateUserBodySchema = Static<typeof createUserBodySchema>

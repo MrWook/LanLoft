@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { ErrorCodes, errors } from './customErrors'
+
+const readLocale = (locale: string): { fetch: { errors: object } } =>
+  JSON.parse(
+    readFileSync(
+      path.join(
+        __dirname,
+        `../../../../frontend/apps/i18n/locales/${locale}.json`,
+      ),
+      'utf8',
+    ),
+  )
 
 describe('customErrors', () => {
   it('should define exactly one error per error code', () => {
@@ -12,4 +25,16 @@ describe('customErrors', () => {
       httpCode: 404,
     })
   })
+
+  // the frontend shows fetch.errors.<code> and falls back to a generic message without it
+  it.each(['de', 'en'])(
+    'should have a %s translation for every error code',
+    (locale) => {
+      const translated = Object.keys(readLocale(locale).fetch.errors)
+
+      expect(
+        Object.values(ErrorCodes).filter((code) => !translated.includes(code)),
+      ).toEqual([])
+    },
+  )
 })

@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { VLayout } from 'vuetify/components'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import renderComponent from '~~/tests/utils/renderComponent'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import useUser from '~/composables/useUser'
 import Header from './Header.vue'
 
 type HeaderProps = InstanceType<typeof Header>['$props']
@@ -18,6 +21,13 @@ const renderHeader = (props: Partial<HeaderProps> = {}) => {
         h(Header, { title: 'LanLoft', showLogoutButton: false, ...props }),
     },
     global: {
+      // the profile button is a router link, which has no href without a router
+      plugins: [
+        createRouter({
+          history: createMemoryHistory(),
+          routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
+        }),
+      ],
       // The dialogs bring their own api calls and are covered by their own specs, like the sound switch
       stubs: {
         DialogLogin: true,
@@ -76,6 +86,45 @@ describe('Header', () => {
     await userEvent.click(screen.getByRole('button', { name: /login\.logout/ }))
 
     expect(onLogout).toHaveBeenCalledOnce()
+  })
+
+  it('should hide the profile link while logged out', () => {
+    renderHeader()
+
+    expect(
+      screen.queryByRole('link', { name: /login\.profile/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should hide the profile link without the permission to change the password', () => {
+    grantPermissions()
+
+    renderHeader()
+
+    expect(
+      screen.queryByRole('link', { name: /login\.profile/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should link to the profile with the permission to change the password', () => {
+    grantPermissions('profileUpdate')
+
+    renderHeader()
+
+    expect(
+      screen.getByRole('link', { name: /login\.profile/ }),
+    ).toHaveAttribute('href', '/profile')
+  })
+
+  it('should link to the profile without the permission when the password has to be changed', () => {
+    grantPermissions()
+    useUser().user.value.mustChangePassword = true
+
+    renderHeader()
+
+    expect(
+      screen.getByRole('link', { name: /login\.profile/ }),
+    ).toHaveAttribute('href', '/profile')
   })
 
   it('should offer the login and the feedback dialog', () => {
