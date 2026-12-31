@@ -12,6 +12,7 @@ const startServer = async () => {
       closeStaleGameSearches: true,
       remindTimetable: true,
       remindHelpDesk: true,
+      reopenShop: true,
       sendScheduledAnnouncements: true,
       pruneAuditLog: true,
       watchStorage: true,

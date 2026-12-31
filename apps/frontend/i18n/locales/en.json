@@ -2747,6 +2747,8 @@
       "settingsQuietHoursInvalid": "Set both times of the quiet hours or leave both empty.",
       "settingsPartyDatesInvalid": "The party can't start after its last day.",
       "shopOpeningHoursOverlap": "The opening hours of the shop can't overlap.",
+      "shopClosed": "The shop is closed.",
+      "shopReopensInPast": "The reopening time is in the past.",
       "orderItemUnavailable": "Something in your cart is no longer available.",
       "orderOutOfStock": "Not enough left in stock.",
       "orderStockTooHigh": "The stock would exceed its maximum of 100,000.",

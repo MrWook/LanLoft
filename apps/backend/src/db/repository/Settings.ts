@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import settingsTable, { SettingsTable } from '../schema/independent/settings'
 
 // the zone of a fresh install, and the one the code falls back to while the setting is missing
@@ -32,6 +32,16 @@ class SettingsRepository {
       .where(eq(settingsTable.name, name))
       .for('update')
       .execute()
+  }
+
+  // Sets the value only when it differs and resolves whether this call changed the row, so of several callers racing
+  // for the same change only one gets true
+  async change(name: string, value: string): Promise<boolean> {
+    const [result] = await this.db
+      .update(settingsTable)
+      .set({ value })
+      .where(and(eq(settingsTable.name, name), ne(settingsTable.value, value)))
+    return result.affectedRows > 0
   }
 
   async update(name: string, value: string) {

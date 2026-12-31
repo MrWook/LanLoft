@@ -34,6 +34,7 @@ export enum NotificationKey {
   FOLLOWED_GAME_SEARCH = 'followedGameSearch',
   FOLLOWED_GAME_TOURNAMENT = 'followedGameTournament',
   STORAGE_LOW = 'storageLow',
+  SHOP_REOPENED = 'shopReopened',
 }
 
 // The frontend page a click on the push notification opens, with {name} placeholders the backend fills from the params
@@ -76,4 +77,5 @@ export const NOTIFICATION_PATHS: Record<NotificationKey, string> = {
   [NotificationKey.FOLLOWED_GAME_TOURNAMENT]:
     '/gaming/tournaments/{tournamentId}',
   [NotificationKey.STORAGE_LOW]: '/admin/settings?tab=maintenance',
+  [NotificationKey.SHOP_REOPENED]: '/general/orders',
 }

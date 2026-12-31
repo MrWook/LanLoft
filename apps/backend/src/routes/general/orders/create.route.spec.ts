@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import OrdersRepository from '../../../db/repository/Orders'
+import SettingsRepository from '../../../db/repository/Settings'
 import UsersRepository from '../../../db/repository/Users'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
@@ -29,7 +30,18 @@ const create = async (body: object = payload) =>
     payload: body,
   })
 
+const stubSettings = (settings: Record<string, string>) =>
+  vi
+    .spyOn(SettingsRepository.prototype, 'findAll')
+    .mockResolvedValue(
+      Object.entries(settings).map(([name, value]) => ({ name, value })),
+    )
+
 describe('POST /general/orders', () => {
+  beforeEach(() => {
+    stubSettings({})
+  })
+
   it('should need a permission and publish the orders topic', async () => {
     expect(await routeConfigsOf(createRoute)).toEqual([
       {
@@ -166,6 +178,30 @@ describe('POST /general/orders', () => {
       expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
+
+  it('refuses an order while closed with 409 shopClosed', async () => {
+    stubSettings({ shopClosed: 'true', shopClosedReason: 'Fryer broken' })
+    const placeMock = vi.spyOn(OrdersRepository.prototype, 'place')
+
+    const response = await create()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.shopClosed)
+    expect(placeMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses an order outside the opening hours', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T15:00:00.000Z'))
+    stubSettings({ shopOpeningHours: '10:00-12:00', timeZone: 'UTC' })
+    const placeMock = vi.spyOn(OrdersRepository.prototype, 'place')
+
+    const response = await create()
+    vi.useRealTimers()
+
+    expect(response.statusCode).toBe(409)
+    expect(placeMock).not.toHaveBeenCalled()
+  })
 
   it('should answer 401 without a user', async () => {
     const placeMock = vi.spyOn(OrdersRepository.prototype, 'place')

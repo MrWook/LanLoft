@@ -91,6 +91,18 @@ describe('notificationText', () => {
     ).toBe(expected)
   })
 
+  it.each([
+    ['de', 'Der Shop ist wieder geöffnet.'],
+    ['en', 'The shop is open again.'],
+  ])('fills the shop reopened text in %s', (language, expected) => {
+    expect(notificationText(language, NotificationKey.SHOP_REOPENED, {})).toBe(
+      expected,
+    )
+    expect(notificationPath(NotificationKey.SHOP_REOPENED, {})).toBe(
+      '/general/orders',
+    )
+  })
+
   it('links the storage warning to the maintenance tab', () => {
     expect(notificationPath(NotificationKey.STORAGE_LOW, {})).toBe(
       '/admin/settings?tab=maintenance',

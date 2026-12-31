@@ -55,6 +55,7 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.FOLLOWED_GAME_SEARCH]: NotificationArea.GAME_FOLLOWS,
   [NotificationKey.FOLLOWED_GAME_TOURNAMENT]: NotificationArea.GAME_FOLLOWS,
   [NotificationKey.STORAGE_LOW]: NotificationArea.STORAGE,
+  [NotificationKey.SHOP_REOPENED]: NotificationArea.ORDERS,
 }
 
 // The permission whose holders get the area's notifications. An area without an entry reaches every user whose page

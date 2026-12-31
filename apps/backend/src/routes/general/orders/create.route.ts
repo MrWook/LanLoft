@@ -5,6 +5,9 @@ import {
   placeOrderBodySchema,
 } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrdersRepository from '../../../db/repository/Orders'
+import SettingsRepository from '../../../db/repository/Settings'
+import isShopOpen from '../../../services/orders/isShopOpen'
+import readShopSettings from '../../../services/orders/readShopSettings'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
 import notifyLowStock from '../../admin/orders/helper/notifyLowStock'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -18,6 +21,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: orderIdPayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.post(
@@ -32,6 +36,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const user = requireRequestUser(fastify, request, 'ordersCreate')
+
+      // The counter's switch and the opening hours close the shop for attendees only; the sale and the queue go on
+      const shop = await readShopSettings(new SettingsRepository(fastify.db))
+      if (!isShopOpen(shop, new Date(), shop.timeZone)) {
+        throw fastify.customErrors.shopClosed({ origin: 'ordersCreate' })
+      }
 
       let placed: Awaited<ReturnType<OrdersRepository['place']>>
       try {

@@ -7,6 +7,7 @@ import type { ViewAs } from '../src/fastify/plugins/authenticate/effectivePermis
 import PlayingService from '../src/services/Playing'
 import type GamedigGameServerPoll from '../src/helper/GamedigGameServerPoll'
 import type LanServerSync from '../src/helper/LanServerSync'
+import type ShopReopener from '../src/helper/ShopReopener'
 import type PartySimulation from '../src/services/simulation/PartySimulation'
 import LiveUpdatesService from '../src/services/LiveUpdates'
 import type LatestRelease from '../src/services/version/LatestRelease'
@@ -34,6 +35,9 @@ declare module 'fastify' {
     lanServerSync: LanServerSync | null
     // the runner of the admin's party simulation, stopped when the server closes
     partySimulation: PartySimulation
+    // reopens the shop at the time the counter named or at a window start, also where createServer does not start it
+    // (the tests), as the counter route announces a reopening through it
+    shopReopener: ShopReopener
     liveUpdates: LiveUpdatesService
     notifier: Notifier
     // the newest GitHub release, which the admin's version route compares with the running version

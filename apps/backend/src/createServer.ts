@@ -25,6 +25,7 @@ import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncem
 import sendAnnouncement from './services/announcements/sendAnnouncement'
 import TimetableReminder from './helper/TimetableReminder'
 import HelpDeskReminder from './helper/HelpDeskReminder'
+import ShopReopener from './helper/ShopReopener'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
 import UsersRepository from './db/repository/Users'
@@ -50,6 +51,8 @@ interface CreateServerOptions {
   remindTimetable?: boolean
   // Only the running app reminds about help requests nobody took, the tests don't notify anybody on their own
   remindHelpDesk?: boolean
+  // Only the running app reopens the shop at the time the counter named, the tests don't notify anybody on their own
+  reopenShop?: boolean
   // Only the running app sends the scheduled announcements, the tests keep the pending ones they stored
   sendScheduledAnnouncements?: boolean
   // Only the running app prunes the audit log, the tests keep the rows they wrote
@@ -66,6 +69,7 @@ const createServer = async ({
   closeStaleGameSearches = false,
   remindTimetable = false,
   remindHelpDesk = false,
+  reopenShop = false,
   sendScheduledAnnouncements = false,
   pruneAuditLog = false,
   watchStorage = false,
@@ -147,6 +151,24 @@ const createServer = async ({
         })
       : null
   fastify.decorate('lanServerSync', lanServerSync)
+
+  // Decorated before the routes, as the counter route announces a reopening through it; only the running app starts
+  // its timer.
+  const shopReopener = new ShopReopener({
+    settings: new SettingsRepository(fastify.db),
+    findRecipientIds: async () =>
+      await new UsersRepository(fastify.db).findActiveIdsByRoutePermission(
+        'ordersCreate',
+      ),
+    notifier: {
+      notify: (...args) => fastify.notifier.notify(...args),
+    },
+    publish: (topics) => {
+      fastify.liveUpdates.publish(topics)
+    },
+    log: fastify.log,
+  })
+  fastify.decorate('shopReopener', shopReopener)
 
   await fastify.register(pluginAutoload, {
     dir: path.join(__dirname, 'routes'),
@@ -323,6 +345,18 @@ const createServer = async ({
     // needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await helpDeskReminder.stop()
+    })
+  }
+
+  if (reopenShop) {
+    fastify.addHook('onListen', async () => {
+      // what came due while the app was down reopens now; not awaited as nothing waits for it
+      void shopReopener.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a running tick still
+    // needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await shopReopener.stop()
     })
   }
 

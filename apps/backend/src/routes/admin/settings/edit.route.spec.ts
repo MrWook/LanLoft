@@ -8,6 +8,7 @@ import MenuRepository from '../../../db/repository/Menu'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import type GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
+import type ShopReopener from '../../../helper/ShopReopener'
 import editSettingsRoute from './edit.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -19,16 +20,19 @@ const transaction = vi.fn(async (run: (tx: MySql2Database) => Promise<void>) =>
 
 // mockReset drops a module-level implementation before each test, so every app gets a fresh one
 let agentTokenChanged = vi.fn()
+let rearm = vi.fn()
 
 // the shared poll of createServer, which the route only tells of another token
 const setupApp = async () => {
   agentTokenChanged = vi.fn().mockResolvedValue(undefined)
+  rearm = vi.fn().mockResolvedValue(undefined)
   const app = await setupFastify({
     db: { transaction } as unknown as MySql2Database,
   })
   app.decorate('gameServerPoll', {
     agentTokenChanged,
   } as unknown as GamedigGameServerPoll)
+  app.decorate('shopReopener', { rearm } as unknown as ShopReopener)
   app.register(editSettingsRoute, { prefix: '/edit' })
   return app
 }
@@ -240,6 +244,32 @@ describe('PUT /admin/settings/edit', () => {
 
     expect(response.statusCode).toBe(200)
     expect(agentTokenChanged).not.toHaveBeenCalled()
+  })
+
+  it.each([{ shopOpeningHours: '10:00-12:00' }, { timeZone: 'Europe/Berlin' }])(
+    'should rearm the shop reopener when %o is saved',
+    async (settings) => {
+      vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+        undefined,
+      )
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit(settings)
+
+      expect(response.statusCode).toBe(200)
+      expect(rearm).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('should not rearm the shop reopener when the hours and the time zone are not sent', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+      undefined,
+    )
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    await edit({ language: 'en' })
+
+    expect(rearm).not.toHaveBeenCalled()
   })
 
   it.each(['Europe/Atlantis', 'CET+1', ''])(

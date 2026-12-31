@@ -16,6 +16,7 @@ import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
 import StorageWatcher from './helper/StorageWatcher'
 import TimetableReminder from './helper/TimetableReminder'
+import ShopReopener from './helper/ShopReopener'
 import HelpDeskReminder from './helper/HelpDeskReminder'
 import AnnouncementScheduler from './helper/AnnouncementScheduler'
 import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
@@ -440,6 +441,34 @@ describe('routes', () => {
       expect(asAttendee.statusCode).toBe(403)
       expect(edit.statusCode).toBe(403)
       expect(await liveUpdate).toEqual({ type: 'topics', topics: ['markup'] })
+    })
+
+    it('refuses a caller without ordersAdminSell with 403', async () => {
+      const orders = await groupIdOf('orders')
+      const url = '/api/admin/orders/counter/open'
+      const open = { isClosed: false, reason: '', reopensAt: null }
+
+      const liveUpdate = nextLiveUpdate()
+      const asAttendee = await app.inject({
+        method: 'PUT',
+        url,
+        cookies: await attendeeCookie(2),
+        payload: open,
+      })
+      const asOrders = await app.inject({
+        method: 'PUT',
+        url,
+        cookies: await attendeeCookie(orders),
+        payload: open,
+      })
+
+      expect(asAttendee.statusCode).toBe(403)
+      expect(asOrders.statusCode).toBe(200)
+      // the sent update must not leak into the next spec's listener
+      expect(await liveUpdate).toEqual({
+        type: 'topics',
+        topics: ['orders', 'settings'],
+      })
     })
 
     it('should let a tournaments member create a tournament and keep the attendee permissions', async () => {
@@ -1239,6 +1268,41 @@ describe('closing stale game searches', () => {
 
     expect(closer.closeNow).not.toHaveBeenCalled()
     expect(closer.start).not.toHaveBeenCalled()
+  })
+})
+
+describe('reopening the shop', () => {
+  it('should start the reopener once listening and stop it on close', async () => {
+    const start = vi
+      .spyOn(ShopReopener.prototype, 'start')
+      .mockResolvedValue(undefined)
+    const stop = vi
+      .spyOn(ShopReopener.prototype, 'stop')
+      .mockResolvedValue(undefined)
+    const app = await createServer({ reopenShop: true })
+
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(start).toHaveBeenCalledOnce()
+    })
+    expect(stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(stop).toHaveBeenCalledOnce()
+  })
+
+  it('should not start the reopener by default', async () => {
+    const start = vi
+      .spyOn(ShopReopener.prototype, 'start')
+      .mockResolvedValue(undefined)
+    const app = await createServer()
+
+    await app.listen({ port: 0 })
+    await app.close()
+
+    expect(start).not.toHaveBeenCalled()
   })
 })
 

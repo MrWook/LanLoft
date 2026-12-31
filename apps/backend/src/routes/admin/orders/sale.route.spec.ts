@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import OrdersRepository from '../../../db/repository/Orders'
+import SettingsRepository from '../../../db/repository/Settings'
 import UsersRepository from '../../../db/repository/Users'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
@@ -211,6 +212,23 @@ describe('POST /admin/orders/sales', () => {
       expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
+
+  it('sells while closed', async () => {
+    const findAllMock = vi
+      .spyOn(SettingsRepository.prototype, 'findAll')
+      .mockResolvedValue([{ name: 'shopClosed', value: 'true' }])
+    vi.spyOn(OrdersRepository.prototype, 'sell').mockResolvedValue({
+      id: 12,
+      balance: null,
+      isCharged: false,
+      lowStock: [],
+    })
+
+    const response = await sell()
+
+    expect(response.statusCode).toBe(200)
+    expect(findAllMock).not.toHaveBeenCalled()
+  })
 
   it('should answer 401 without a user', async () => {
     const sellMock = vi.spyOn(OrdersRepository.prototype, 'sell')

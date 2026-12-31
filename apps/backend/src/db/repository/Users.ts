@@ -16,6 +16,8 @@ import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
 import permissionGroupsTable from '../schema/permissionGroups'
+import permissionsTable from '../schema/permissions'
+import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import locksTable, { USER_NAMES_LOCK } from '../schema/independent/locks'
 import seatingOccupantsTable from '../schema/seating/seatingOccupants'
 import helpDeskTicketsTable from '../schema/helpDeskTickets'
@@ -259,6 +261,41 @@ class UsersRepository {
         and(
           inArray(permissionGroupsTable.name, groupNames),
           eq(usersTable.status, UserStatus.ACTIVE),
+        ),
+      )
+      .execute()
+    return rows.map((row) => row.id)
+  }
+
+  // The ids of the active users whose group holds the route's permission, the attendee group's permissions counting for
+  // every group
+  async findActiveIdsByRoutePermission(routeName: string): Promise<number[]> {
+    const holders = await this.db
+      .select({ groupId: permissionsTable.permissionGroupId })
+      .from(permissionsTable)
+      .where(eq(permissionsTable.routeName, routeName))
+      .execute()
+    const groupIds = holders.map((holder) => holder.groupId)
+    if (groupIds.length === 0) {
+      return []
+    }
+    const attendeeGroups = await this.db
+      .select({ id: permissionGroupsTable.id })
+      .from(permissionGroupsTable)
+      .where(eq(permissionGroupsTable.name, ATTENDEE_PERMISSION_GROUP_NAME))
+      .execute()
+    const attendeeGroup = attendeeGroups.at(0)
+    const isHeldByAttendees =
+      attendeeGroup !== undefined && groupIds.includes(attendeeGroup.id)
+    const rows = await this.db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(
+        and(
+          eq(usersTable.status, UserStatus.ACTIVE),
+          isHeldByAttendees
+            ? undefined
+            : inArray(usersTable.permissionGroupId, groupIds),
         ),
       )
       .execute()

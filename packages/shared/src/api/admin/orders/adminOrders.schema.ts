@@ -45,6 +45,21 @@ export const lockOpenOrdersPayloadSchema = Type.Object({
   locked: Type.Integer(),
 })
 
+export const SHOP_CLOSED_REASON_MAX_LENGTH = 200
+
+// The counter closes the shop with a reason and the time it expects to reopen, or opens it again; the reason and the
+// time only count while closing
+export const counterOpenBodySchema = Type.Object({
+  isClosed: Type.Boolean(),
+  reason: Type.String({ maxLength: SHOP_CLOSED_REASON_MAX_LENGTH }),
+  reopensAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+})
+
+// What the shop holds after the change
+export const counterOpenPayloadSchema = counterOpenBodySchema
+
+export type CounterOpenBody = Static<typeof counterOpenBodySchema>
+export type CounterOpenPayload = Static<typeof counterOpenPayloadSchema>
 export type AdminOrdersQuery = Static<typeof adminOrdersQuerySchema>
 export type AdminOrderListPayload = Static<typeof adminOrderListPayloadSchema>
 export type UpdateOrderStatusBody = Static<typeof updateOrderStatusBodySchema>

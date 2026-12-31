@@ -78,6 +78,8 @@ export enum ErrorCodes {
   settingsQuietHoursInvalid = 'settingsQuietHoursInvalid',
   settingsPartyDatesInvalid = 'settingsPartyDatesInvalid',
   shopOpeningHoursOverlap = 'shopOpeningHoursOverlap',
+  shopClosed = 'shopClosed',
+  shopReopensInPast = 'shopReopensInPast',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
   orderStockTooHigh = 'orderStockTooHigh',
@@ -424,6 +426,13 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.shopOpeningHoursOverlap]: {
     message: 'The opening hours of the shop overlap',
+  },
+  [ErrorCodes.shopClosed]: {
+    message: 'The shop is closed',
+    httpCode: 409,
+  },
+  [ErrorCodes.shopReopensInPast]: {
+    message: 'The shop would reopen in the past',
   },
   [ErrorCodes.orderItemUnavailable]: {
     message: "An item or bundle of the order isn't available",

@@ -115,6 +115,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
       await saveSettings(fastify.db, settings, request.body.menu)
 
+      // a new window or zone moves the next window start
+      if (
+        request.body.settings.shopOpeningHours !== undefined ||
+        timeZone !== undefined
+      ) {
+        await fastify.shopReopener.rearm()
+      }
+
       // not awaited, as clearing the token starts a poll of every server
       if (sentToken !== undefined && sentToken !== storedToken) {
         fastify.gameServerPoll.agentTokenChanged().catch((error: unknown) => {
