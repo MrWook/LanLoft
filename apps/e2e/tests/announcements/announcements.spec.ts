@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test'
+import {
+  type APIRequestContext,
+  type BrowserContext,
+  expect,
+  test,
+} from '@playwright/test'
 import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
 import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
@@ -108,6 +113,30 @@ test('only one of the open tabs chimes for a new announcement', async ({
   context,
   request,
 }) => {
+  // the strip stays silent during the admin's night, which follows the party's default hours (01:00–09:00), so the
+  // test switches it off for its own run and puts back what was stored afterwards
+  const notifications = apiUrl('/profile/notifications')
+  const stored = await request.get(notifications)
+  expect(stored.status()).toBe(200)
+  const { mutedAreas, quietHours } = (await stored.json()) as {
+    mutedAreas: string[]
+    quietHours: unknown
+  }
+  const silenced = await request.put(notifications, {
+    data: { mutedAreas: [], quietHours: { mode: 'off' } },
+  })
+  expect(silenced.status()).toBe(200)
+  try {
+    await expectOneChime(context, request)
+  } finally {
+    await request.put(notifications, { data: { mutedAreas, quietHours } })
+  }
+})
+
+const expectOneChime = async (
+  context: BrowserContext,
+  request: APIRequestContext,
+) => {
   await countTones(context)
   const tabs = [await context.newPage(), await context.newPage()]
   for (const tab of tabs) {
@@ -146,7 +175,7 @@ test('only one of the open tabs chimes for a new announcement', async ({
   expect((await chimesOf(first)) + (await chimesOf(second))).toBe(
     chimesBefore + 1,
   )
-})
+}
 
 test('an announcement for specific users pops up only for them', async ({
   page,

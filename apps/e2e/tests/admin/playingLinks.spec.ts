@@ -73,8 +73,11 @@ const playerChip = (game: Locator, name: string) =>
   game.getByText(name, { exact: true })
 
 const openPlayerMenu = async (page: Page, game: Locator, name: string) => {
-  await playerChip(game, name).click()
   const menu = page.getByTestId('playing-player-menu')
+  // A write closes its menu, which fades out for a moment after the chip already shows the new name: a click on the
+  // chip meanwhile only toggles the closing menu, and the fading one would pass for the new one
+  await expect(menu).toBeHidden()
+  await playerChip(game, name).click()
   await expect(menu).toBeVisible()
   return menu
 }
