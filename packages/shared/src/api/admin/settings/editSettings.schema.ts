@@ -70,6 +70,8 @@ export const editableSettingsTypebox = Type.Object(
       Type.String({ pattern: QUIET_HOURS_PATTERN }),
     ),
     quietHoursEnd: Type.Optional(Type.String({ pattern: QUIET_HOURS_PATTERN })),
+    // whether every panel of the big screen shows a small QR code in its corner
+    screenQrCorner: Type.Optional(flagTypebox),
     screenInterval: Type.Optional(
       Type.Integer({
         minimum: SCREEN_INTERVAL_MIN,

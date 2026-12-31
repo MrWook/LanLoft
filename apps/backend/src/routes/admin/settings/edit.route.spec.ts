@@ -422,8 +422,9 @@ describe('PUT /admin/settings/edit', () => {
       timeZone: 'Europe/Berlin',
       selfRegistration: 'true',
       selfRegistrationApproval: 'false',
-      screenPanels: 'nowNext,livestream,duty',
+      screenPanels: 'nowNext,livestream,duty,qrCode',
       screenInterval: '20',
+      screenQrCorner: 'true',
     })
 
     expect(response.statusCode).toBe(200)
@@ -436,9 +437,25 @@ describe('PUT /admin/settings/edit', () => {
       timeZone: 'Europe/Berlin',
       selfRegistration: 'true',
       selfRegistrationApproval: 'false',
-      screenPanels: 'nowNext,livestream,duty',
+      screenPanels: 'nowNext,livestream,duty,qrCode',
       screenInterval: '20',
+      screenQrCorner: 'true',
     })
+  })
+
+  it('should keep a screenPanels setting without qrCode', async () => {
+    const updateSettingMock = vi
+      .spyOn(SettingsRepository.prototype, 'update')
+      .mockResolvedValue(undefined)
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({ screenPanels: 'nowNext,tournaments' })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateSettingMock).toHaveBeenCalledExactlyOnceWith(
+      'screenPanels',
+      'nowNext,tournaments',
+    )
   })
 
   it.each(['', 'https://stream.lan/live.flv', 'wss://stream.lan/live.flv'])(
@@ -472,6 +489,7 @@ describe('PUT /admin/settings/edit', () => {
     { setting: 'selfRegistrationApproval', value: '' },
     { setting: 'screenPanels', value: 'nowNext,clock' },
     { setting: 'screenPanels', value: '' },
+    { setting: 'screenQrCorner', value: 'yes' },
     { setting: 'screenInterval', value: '4' },
     { setting: 'screenInterval', value: '301' },
     { setting: 'screenInterval', value: 'often' },

@@ -53,6 +53,11 @@ export default async function seedSettings(db: MySql2Database) {
         value: '20',
       },
       {
+        // whether every panel of the big screen shows a small QR code in its corner
+        name: 'screenQrCorner',
+        value: 'false',
+      },
+      {
         // whether the party simulation may run; only the database changes it, no route or page does
         name: 'simulationAvailable',
         value: 'false',

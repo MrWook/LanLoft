@@ -24,6 +24,10 @@ describe('seedSettings', () => {
     })
   })
 
+  it('should seed the QR code corner of the big screen as off', async () => {
+    expect(await seededSettings()).toMatchObject({ screenQrCorner: 'false' })
+  })
+
   it('should seed simulationAvailable as false', async () => {
     expect(await seededSettings()).toMatchObject({
       simulationAvailable: 'false',

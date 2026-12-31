@@ -361,6 +361,9 @@ const isEmpty = (panel: ScreenPanel) => {
       return !seatingPlan.value
     case 'sponsors':
       return sponsors.value.length === 0
+    case 'qrCode':
+      // the address of the screen is always there to encode
+      return false
     case 'livestream':
       return !settings.value.config.livestreamUrl || isLivestreamOffline.value
   }
