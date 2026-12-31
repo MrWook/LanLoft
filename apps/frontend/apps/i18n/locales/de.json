@@ -62,6 +62,19 @@
         "language": "Sprache"
       }
     },
+    "announcements": {
+      "header": "Ansagen",
+      "empty": "Noch keine Ansagen",
+      "dialog": {
+        "header": "Ansage senden",
+        "message": "Nachricht"
+      },
+      "strip": {
+        "label": "Ansage",
+        "close": "Ansage schließen",
+        "waiting": "{count} weitere Ansagen warten"
+      }
+    },
     "games": {
       "header": "Spielinformationen",
       "text": "Hier findest du zusätzliche Informationen zu den Spielen, damit sie im LAN laufen. Wenn du ein Spiel spielen willst, das zusätzlichen Aufwand braucht, melde dich bei einem der Veranstalter.",

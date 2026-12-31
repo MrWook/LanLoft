@@ -62,6 +62,19 @@
         "language": "Language"
       }
     },
+    "announcements": {
+      "header": "Announcements",
+      "empty": "No announcements yet",
+      "dialog": {
+        "header": "Send announcement",
+        "message": "Message"
+      },
+      "strip": {
+        "label": "Announcement",
+        "close": "Close announcement",
+        "waiting": "{count} more announcements waiting"
+      }
+    },
     "games": {
       "header": "Game information",
       "text": "Here you can find additional information about the games to play them successfully on the LAN. If you have a game that requires additional effort, please contact one of the organisers.",
