@@ -44,6 +44,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       ...envConfig,
+      publicUrl: `${envConfig.apiUrl}/public`,
       staticUrl: `${envConfig.apiUrl}/public/files`,
       imageUrl: `${envConfig.apiUrl}/public/images`,
       filesUrl: `${envConfig.apiUrl}/api/files`,

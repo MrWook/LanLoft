@@ -35,6 +35,7 @@
     "downloads": {
       "header": "Downloads",
       "download": "Download",
+      "noDownloads": "Es gibt bisher keine Dateien zum herunterladen.",
       "dialog": {
         "header": "Download hinzufügen",
         "name": "Name",

@@ -32,6 +32,7 @@
     "downloads": {
       "header": "Downloads",
       "download": "Download",
+      "noDownloads": "There are no downloads yet.",
       "dialog": {
         "header": "Add download",
         "name": "Name",
