@@ -3,7 +3,7 @@ interface Attempts {
   resetAt: number
 }
 
-// Counts the failed logins of a key (the IP and the username) within a time window, so passwords can't be tried as
+// Counts the failed logins of a key (the IP and the user) within a time window, so passwords can't be tried as
 // fast as bcrypt allows. Only failures count, so an attendee who logs in on several devices is never locked out.
 // Kept in memory: a restart of the backend forgets them, which is fine for the few days of a LAN party
 class FailedLogins {

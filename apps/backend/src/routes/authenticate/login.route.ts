@@ -28,24 +28,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       fastify.config.APP_STATIC.password.bcryptCost,
     ))
 
-  // null for a wrong username or password
-  const validateUser = async (username: string, password: string) => {
-    const usersRepository = new UsersRepository(fastify.db)
-    const user = await usersRepository.findByUsername(username)
-    const compared = await bcrypt.compare(
-      password,
-      user?.password ?? (await getDummyHash()),
-    )
-    if (!user || !compared) {
-      return null
-    }
-
-    if (user.status !== UserStatus.ACTIVE) {
-      throw fastify.customErrors.userDisabled({ origin: 'login: status check' })
-    }
-
-    return user
-  }
+  // The failures count per user: the database finds one by every spelling its collation takes for the same name
+  // (case, accents, trailing spaces), which would each get tries of their own. A name of nobody counts for itself
+  const attemptsKeyOf = (
+    ip: string,
+    username: string,
+    user: { id: number } | null,
+  ) =>
+    user
+      ? `${ip} user ${user.id.toString()}`
+      : `${ip} name ${username.toLowerCase().trimEnd()}`
 
   const schema = {
     description: 'Login',
@@ -61,17 +53,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/login',
     { schema, config: { isPermissionNeeded: false, name: 'login' } },
     async (request, reply) => {
-      const attemptsKey = `${request.ip} ${request.body.username}`
+      const { username, password } = request.body
+      const usersRepository = new UsersRepository(fastify.db)
+      const user = await usersRepository.findByUsername(username)
+
+      const attemptsKey = attemptsKeyOf(request.ip, username, user)
       if (failedLogins.isLocked(attemptsKey)) {
         throw fastify.customErrors.tooManyRequests({ origin: 'login' })
       }
-      const user = await validateUser(
-        request.body.username,
-        request.body.password,
+      // counted before the compare and taken back by a success, so tries sent at once can't all pass the check
+      // while bcrypt runs; nothing is awaited between the check and the count
+      failedLogins.addFailure(attemptsKey)
+
+      const compared = await bcrypt.compare(
+        password,
+        user?.password ?? (await getDummyHash()),
       )
-      if (!user) {
-        failedLogins.addFailure(attemptsKey)
+      if (!user || !compared) {
         throw fastify.customErrors.loginInvalid({ origin: 'login' })
+      }
+      if (user.status !== UserStatus.ACTIVE) {
+        throw fastify.customErrors.userDisabled({
+          origin: 'login: status check',
+        })
       }
       failedLogins.reset(attemptsKey)
 

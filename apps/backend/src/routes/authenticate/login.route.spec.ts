@@ -229,9 +229,12 @@ describe('POST /authenticate/login', () => {
       expect(locked.cookies).toHaveLength(0)
     })
 
-    it('should keep the lock to the IP and the username', async () => {
-      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
-        createUser(),
+    it('should keep the lock to the IP and the user', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockImplementation(
+        async (username) =>
+          username === 'user2'
+            ? { ...createUser(), id: 6, username: 'user2' }
+            : createUser(),
       )
       vi.spyOn(
         PermissionsRepository.prototype,
@@ -260,6 +263,64 @@ describe('POST /authenticate/login', () => {
       for (let attempt = 0; attempt < 15; attempt += 1) {
         expect((await login(app, { password: 'secret' })).statusCode).toBe(200)
       }
+    })
+
+    it('should count every spelling the database takes for the same user', async () => {
+      // the collation finds the user by case, accents and trailing spaces
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(),
+      )
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const spelling =
+          attempt % 2 === 0 ? 'USER1' : `user1${' '.repeat(attempt)}`
+        expect((await login(app, { username: spelling })).statusCode).toBe(400)
+      }
+
+      expect((await login(app, { username: 'üser1' })).statusCode).toBe(429)
+    })
+
+    it('should count the case and trailing spaces of an unknown name as one', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        null,
+      )
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const spelling =
+          attempt % 2 === 0 ? 'NOBODY' : `nobody${' '.repeat(attempt)}`
+        await login(app, { username: spelling })
+      }
+
+      expect((await login(app, { username: 'Nobody' })).statusCode).toBe(429)
+    })
+
+    it('should refuse the tries beyond 10 that are sent at once', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(),
+      )
+      const compareSpy = vi.spyOn(bcrypt, 'compare')
+      const app = await setupApp()
+
+      const responses = await Promise.all(
+        Array.from({ length: 25 }, () => login(app)),
+      )
+
+      const statusCodes = responses.map((response) => response.statusCode)
+      expect(statusCodes.filter((code) => code === 400)).toHaveLength(10)
+      expect(statusCodes.filter((code) => code === 429)).toHaveLength(15)
+      expect(compareSpy).toHaveBeenCalledTimes(10)
+    })
+
+    it('should keep counting the failures of a disabled user', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(UserStatus.BLOCKED),
+      )
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await login(app)
+      }
+
+      expect((await login(app, { password: 'secret' })).statusCode).toBe(429)
     })
   })
 
