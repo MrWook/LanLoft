@@ -304,14 +304,14 @@ describe('PUT /general/food-runs/:id/status', () => {
       ],
       [
         [ATTENDEE.userId],
-        NotificationKey.FOOD_RUN_CANCELED_HAND_BACK,
-        { title: 'Pizza', foodRunId: 4, amount: 2450 },
-        OTHER_ATTENDEE.userId,
-      ],
-      [
-        [ATTENDEE.userId],
-        NotificationKey.FOOD_RUN_CANCELED_TOP_UP,
-        { title: 'Pizza', foodRunId: 4, amount: 2000, balance: -2000 },
+        NotificationKey.FOOD_RUN_CANCELED_HAND_BACK_TOP_UP,
+        {
+          title: 'Pizza',
+          foodRunId: 4,
+          amount: 2450,
+          topUp: 2000,
+          balance: -2000,
+        },
         OTHER_ATTENDEE.userId,
       ],
       [

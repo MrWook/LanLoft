@@ -72,6 +72,7 @@ describe('notificationText', () => {
         host: 'Mia',
         amount: 1550,
         balance: -1550,
+        topUp: 2000,
       }
 
       for (const key of Object.values(NotificationKey)) {
@@ -394,6 +395,28 @@ describe('notificationText', () => {
           balance: -123005,
         }),
       ).toBe(topUp)
+    },
+  )
+
+  it.each([
+    [
+      'de',
+      '"Pizza" wurde abgesagt. Gib die 15,50 € zurück, die dir bar gezahlt wurden; die Seite der Sammelbestellung zeigt, wer wie viel bekommt. Die Erstattungen haben dein Guthaben auf -20,00 € gebracht, lade 20,00 € auf.',
+    ],
+    [
+      'en',
+      '"Pizza" was canceled. Hand back the €15.50 paid to you in cash; the food run\'s page shows who gets how much. The refunds left your balance at -€20.00, top up €20.00.',
+    ],
+  ])(
+    'tells the host both what to hand back and what to top up in %s',
+    (language, text) => {
+      expect(
+        notificationText(
+          language,
+          NotificationKey.FOOD_RUN_CANCELED_HAND_BACK_TOP_UP,
+          { title: 'Pizza', amount: 1550, topUp: 2000, balance: -2000 },
+        ),
+      ).toBe(text)
     },
   )
 

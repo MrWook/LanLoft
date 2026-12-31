@@ -63,14 +63,26 @@ const cancelNotifications = (
     (sum, share) => sum + share.amount,
     0,
   )
-  if (hostId !== null && cashTotal > 0) {
+  // The host hears both in one push when they owe cash back and have to top up
+  if (hostId !== null && cashTotal > 0 && hostTopUp > 0) {
+    notifications.push({
+      recipients: [hostId],
+      key: NotificationKey.FOOD_RUN_CANCELED_HAND_BACK_TOP_UP,
+      params: {
+        title,
+        foodRunId,
+        amount: cashTotal,
+        topUp: hostTopUp,
+        balance: -hostTopUp,
+      },
+    })
+  } else if (hostId !== null && cashTotal > 0) {
     notifications.push({
       recipients: [hostId],
       key: NotificationKey.FOOD_RUN_CANCELED_HAND_BACK,
       params: { title, foodRunId, amount: cashTotal },
     })
-  }
-  if (hostId !== null && hostTopUp > 0) {
+  } else if (hostId !== null && hostTopUp > 0) {
     notifications.push({
       recipients: [hostId],
       key: NotificationKey.FOOD_RUN_CANCELED_TOP_UP,

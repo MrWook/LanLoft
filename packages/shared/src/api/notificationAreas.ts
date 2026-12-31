@@ -57,6 +57,8 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
     NotificationArea.FOOD_RUNS,
   [NotificationKey.FOOD_RUN_CANCELED_HAND_BACK]: NotificationArea.FOOD_RUNS,
   [NotificationKey.FOOD_RUN_CANCELED_TOP_UP]: NotificationArea.FOOD_RUNS,
+  [NotificationKey.FOOD_RUN_CANCELED_HAND_BACK_TOP_UP]:
+    NotificationArea.FOOD_RUNS,
   [NotificationKey.FOOD_RUN_PAY_CASH]: NotificationArea.FOOD_RUNS,
   [NotificationKey.FOOD_RUN_REPRICED]: NotificationArea.FOOD_RUNS,
   [NotificationKey.DUTY_SHIFT_OFFERED]: NotificationArea.DUTY,

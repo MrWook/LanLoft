@@ -75,6 +75,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '"{title}" wurde abgesagt. Gib die {amount:money} zurück, die dir bar gezahlt wurden; die Seite der Sammelbestellung zeigt, wer wie viel bekommt.',
     [NotificationKey.FOOD_RUN_CANCELED_TOP_UP]:
       '"{title}" wurde abgesagt. Die Erstattungen haben dein Guthaben auf {balance:money} gebracht, lade {amount:money} auf.',
+    [NotificationKey.FOOD_RUN_CANCELED_HAND_BACK_TOP_UP]:
+      '"{title}" wurde abgesagt. Gib die {amount:money} zurück, die dir bar gezahlt wurden; die Seite der Sammelbestellung zeigt, wer wie viel bekommt. Die Erstattungen haben dein Guthaben auf {balance:money} gebracht, lade {topUp:money} auf.',
     [NotificationKey.FOOD_RUN_PAY_CASH]:
       '"{title}" ist bestellt. Bitte bezahle deinen Anteil bar.',
     [NotificationKey.FOOD_RUN_REPRICED]:
@@ -171,6 +173,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '"{title}" was canceled. Hand back the {amount:money} paid to you in cash; the food run\'s page shows who gets how much.',
     [NotificationKey.FOOD_RUN_CANCELED_TOP_UP]:
       '"{title}" was canceled. The refunds left your balance at {balance:money}, top up {amount:money}.',
+    [NotificationKey.FOOD_RUN_CANCELED_HAND_BACK_TOP_UP]:
+      '"{title}" was canceled. Hand back the {amount:money} paid to you in cash; the food run\'s page shows who gets how much. The refunds left your balance at {balance:money}, top up {topUp:money}.',
     [NotificationKey.FOOD_RUN_PAY_CASH]:
       '"{title}" is ordered. Please pay your share in cash.',
     [NotificationKey.FOOD_RUN_REPRICED]:
