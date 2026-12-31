@@ -17,7 +17,7 @@ export interface StoredFile {
 }
 
 // A taken name is refused, as a download is offered under its name, or with renameTaken stored under the name with a
-// random suffix, which images always are, since nobody sees their names
+// random suffix; an image always gets one, since nobody sees its name
 export interface CreateFileOptions {
   renameTaken?: boolean
 }
@@ -200,17 +200,18 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     }
 
     // The name of a download file is what attendees download, so a taken one is refused. An image's name is never
-    // shown, so a taken one gets a random suffix, e.g. a sponsor's new logo.png while the old one is still stored,
-    // and so does a pasted screenshot, which every browser names image.png
-    let claimed = await claimName(uploadedName)
+    // shown, so it always gets a random suffix: its path never serves another picture, not even once it was deleted
+    // and a logo.png uploaded again, so the browser may keep it for good (see uploadHeaders.ts). A taken name with
+    // renameTaken gets a suffix as well, e.g. a pasted screenshot, which every browser names image.png
+    const suffixedName = () =>
+      withRandomSuffix(uploadedName, FILE_PATH_MAX_LENGTH - folder.length)
+    let claimed = await claimName(isFile ? uploadedName : suffixedName())
     for (
       let attempt = 0;
       !claimed && renameTaken && attempt < NAME_ATTEMPTS;
       attempt++
     ) {
-      claimed = await claimName(
-        withRandomSuffix(uploadedName, FILE_PATH_MAX_LENGTH - folder.length),
-      )
+      claimed = await claimName(suffixedName())
     }
     if (!claimed) {
       throw fastify.customErrors.fileAlreadyExists({

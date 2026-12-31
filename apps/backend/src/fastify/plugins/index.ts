@@ -111,7 +111,7 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     prefix: '/public/',
     // hides the incoming folder of the uploads
     dotfiles: 'ignore',
-    setHeaders: createUploadHeaders(uploadPaths.uploadPath),
+    setHeaders: createUploadHeaders(uploadPaths),
   })
 
   await fastify.register(pluginDrizzle)

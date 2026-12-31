@@ -147,30 +147,41 @@ describe('createFile plugin', () => {
     await expectNoIncomingFiles()
   })
 
-  it('should write images into the images folder', async () => {
+  it('should write images into the images folder under a suffixed name', async () => {
     const createMock = vi
       .spyOn(FilesRepository.prototype, 'create')
-      .mockResolvedValue({ id: 5, name: 'cover.png', filePath: '' })
+      .mockResolvedValue({ id: 5, name: '', filePath: '' })
     const app = await setupApp()
 
     const response = await upload(app, 'cover.png', 'png', 'images')
 
     // nothing shows the size or checksum of an image, so it is not hashed
-    expect(response.json()).toEqual({
+    const { filename, ...stored } = response.json()
+    expect(filename).toMatch(/^cover-[0-9a-f]{8}\.png$/)
+    expect(stored).toEqual({ id: 5, filePath: `/images/${filename}` })
+    expect(createMock).toHaveBeenCalledExactlyOnceWith({
+      name: filename,
+      filePath: `/images/${filename}`,
+    })
+    expect(fs.existsSync(path.join(uploadPath, 'images', filename))).toBe(true)
+    expect(fs.readdirSync(path.join(uploadPath, 'files'))).toEqual([])
+  })
+
+  // the browser keeps an image for good, so a new one must not take the path of a deleted one
+  it('should store an image again under another name', async () => {
+    vi.spyOn(FilesRepository.prototype, 'create').mockResolvedValue({
       id: 5,
-      filename: 'cover.png',
-      filePath: '/images/cover.png',
+      name: '',
+      filePath: '',
     })
-    expect(createMock).toHaveBeenCalledWith({
-      name: 'cover.png',
-      filePath: '/images/cover.png',
-    })
-    expect(fs.existsSync(path.join(uploadPath, 'images', 'cover.png'))).toBe(
-      true,
-    )
-    expect(fs.existsSync(path.join(uploadPath, 'files', 'cover.png'))).toBe(
-      false,
-    )
+    const app = await setupApp()
+
+    const first = await upload(app, 'logo.png', 'first', 'images')
+    fs.rmSync(path.join(uploadPath, 'images', first.json().filename))
+    const second = await upload(app, 'logo.png', 'second', 'images')
+
+    expect(second.json().filename).toMatch(/^logo-[0-9a-f]{8}\.png$/)
+    expect(second.json().filename).not.toBe(first.json().filename)
   })
 
   it('should cut a long name to its column and keep the extension', async () => {
@@ -179,21 +190,16 @@ describe('createFile plugin', () => {
       .mockResolvedValue({ id: 7, name: '', filePath: '' })
     const app = await setupApp()
 
-    const response = await upload(
-      app,
-      `${'a'.repeat(178)} bbbbbb.png`,
-      'png',
-      'images',
-    )
+    const response = await upload(app, `${'a'.repeat(179)} bbbbbb.zip`, 'zip')
 
-    // "/images/" leaves 183 of the 191 characters, and the cut's dash goes
-    const filename = `${'a'.repeat(178)}.png`
+    // "/files/" leaves 184 of the 191 characters, and the cut's dash goes
+    const filename = `${'a'.repeat(179)}.zip`
     expect(response.statusCode).toBe(200)
     expect(createMock).toHaveBeenCalledWith({
       name: filename,
-      filePath: `/images/${filename}`,
+      filePath: `/files/${filename}`,
     })
-    expect(fs.existsSync(path.join(uploadPath, 'images', filename))).toBe(true)
+    expect(fs.existsSync(path.join(uploadPath, 'files', filename))).toBe(true)
   })
 
   it.each(['???', '..', '.'])(
@@ -367,7 +373,7 @@ describe('createFile plugin', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('fileAlreadyExists')
-    // the uploaded name and 5 suffixed ones
+    // the first suffixed name and 5 more
     expect(createMock).toHaveBeenCalledTimes(6)
     expect(fs.readdirSync(path.join(uploadPath, 'images'))).toEqual([])
     await expectNoIncomingFiles()

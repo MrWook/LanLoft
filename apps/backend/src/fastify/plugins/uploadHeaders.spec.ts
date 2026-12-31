@@ -20,7 +20,10 @@ describe('upload headers', () => {
       root: [assetsPath, uploadPath],
       prefix: '/public/',
       dotfiles: 'ignore',
-      setHeaders: createUploadHeaders(uploadPath),
+      setHeaders: createUploadHeaders({
+        uploadPath,
+        imagesPath: path.join(uploadPath, 'images'),
+      }),
     })
     return app
   }
@@ -69,6 +72,32 @@ describe('upload headers', () => {
     },
   )
 
+  it('should let the browser keep an uploaded image for good', async () => {
+    fs.writeFileSync(
+      path.join(uploadPath, 'images', 'logo-1a2b3c4d.png'),
+      'png',
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      url: '/public/images/logo-1a2b3c4d.png',
+    })
+
+    expect(response.headers['cache-control']).toBe(
+      'public, max-age=31536000, immutable',
+    )
+  })
+
+  // a download's name comes back once it was deleted
+  it('should let the browser ask again for an uploaded file', async () => {
+    fs.writeFileSync(path.join(uploadPath, 'files', 'cover.png'), 'png')
+    const app = await setupApp()
+
+    const response = await app.inject({ url: '/public/files/cover.png' })
+
+    expect(response.headers['cache-control']).toBe('public, max-age=0')
+  })
+
   it('should serve a shipped asset as it is', async () => {
     fs.writeFileSync(path.join(assetsPath, 'images', 'placeholder.png'), 'png')
     const app = await setupApp()
@@ -78,6 +107,7 @@ describe('upload headers', () => {
     expect(response.statusCode).toBe(200)
     expect(response.body).toBe('png')
     expect(response.headers['content-security-policy']).not.toContain('sandbox')
+    expect(response.headers['cache-control']).toBe('public, max-age=0')
   })
 
   it('should prefer the asset over an upload of the same name', async () => {
