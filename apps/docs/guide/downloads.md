@@ -31,7 +31,7 @@ check that a big download arrived intact.
 ## Categories, games and must-haves
 
 The downloads page shows its downloads in sections, one per **category**, for example "Games", "Patches" and "Tools".
-A section can be folded; all of them start open. Downloads without a category come last, under **Other**, and an
+A section can be folded; all of them start open. Downloads without a category come last, under **Without category**, and an
 empty section is not shown.
 
 - **Categories:** **Categories** at the top of the page opens the list. Add one, rename it, remove it, and move it up
