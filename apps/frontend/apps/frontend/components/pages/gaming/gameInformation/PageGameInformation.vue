@@ -94,9 +94,12 @@ const props = withDefaults(defineProps<Props>(), {
 const $gameInformation = useGameInformation()
 const { settings } = useSettings()
 
-const { data, refresh } = await useAsyncData('games-list', async () => {
-  return await $gameInformation.apiList(settings.value.config.language)
-})
+const { data, refresh } = await useAsyncData(
+  'game-informaton-list',
+  async () => {
+    return await $gameInformation.apiList(settings.value.config.language)
+  },
+)
 const poll = useTimeoutPoll(refresh, pollInterval)
 poll.resume()
 

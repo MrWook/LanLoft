@@ -1,4 +1,6 @@
 import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
+import manifest from './config/manifest'
+import head from './config/head'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -23,7 +25,9 @@ export default defineNuxtConfig({
   // buildDir: 'nuxt',
   srcDir: 'apps/frontend/',
   serverDir: 'apps/server',
-
+  dir: {
+    public: 'apps/public',
+  },
   css: [
     'vuetify/lib/styles/main.sass',
     // TODO change google fonts to something open source inside this repo
@@ -44,6 +48,7 @@ export default defineNuxtConfig({
         defaultLocale: 'de',
       },
     ],
+    '@vite-pwa/nuxt',
   ],
 
   runtimeConfig: {
@@ -64,6 +69,19 @@ export default defineNuxtConfig({
       imageUrl: '',
       imageNotFound: '',
       filesUrl: '',
+    },
+  },
+  app: {
+    head,
+  },
+  pwa: {
+    devOptions: {
+      enabled: true, // test PWA in dev
+    },
+    registerType: 'autoUpdate',
+    manifest,
+    workbox: {
+      navigateFallback: '/',
     },
   },
 })
