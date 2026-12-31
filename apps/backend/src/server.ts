@@ -30,11 +30,12 @@ const createServer = async () => {
     'playingService',
     new PlayingService(new PlayingRepository(fastify.db)),
   )
-  await fastify.register(routeRegister)
+  await fastify.register(routeRegister, { prefix: 'api' })
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function
   fastify.get('/.well-known/server-health', async () => {})
 
+  console.log(fastify.routes)
   await fastify.ready()
   fastify.swagger()
   return fastify
