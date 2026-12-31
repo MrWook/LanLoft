@@ -1278,6 +1278,12 @@
     "orders": {
       "empty": "There is nothing to order right now.",
       "stockLeft": "{count} left",
+      "filter": {
+        "diets": "Diet",
+        "without": "Without",
+        "hidesAll": "The filter hides everything on offer.",
+        "clear": "Clear filter"
+      },
       "itemTags": "Tags",
       "tagKinds": {
         "diet": "Diet",

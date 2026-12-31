@@ -1,6 +1,8 @@
 import {
   ITEM_TAGS,
   ItemTagKind,
+  VEGAN_TAG_ID,
+  VEGETARIAN_TAG_ID,
 } from '@repo/shared/src/api/general/orders/itemTags'
 
 type ItemTag = (typeof ITEM_TAGS)[number]
@@ -22,3 +24,22 @@ export const shownTags = (tagIds: readonly number[]): ItemTag[] =>
 
 export const tagsOfKind = (kind: ItemTagKind): ItemTag[] =>
   ITEM_TAGS.filter((tag) => tag.kind === kind)
+
+export interface TagFilter {
+  readonly diets: readonly number[]
+  readonly without: readonly number[]
+}
+
+export const EMPTY_TAG_FILTER: TagFilter = { diets: [], without: [] }
+
+// An all-vegan entry carries only the vegan tag, so vegetarian is met by vegan as well
+const hasDiet = (tagIds: readonly number[], diet: number) =>
+  tagIds.includes(diet) ||
+  (diet === VEGETARIAN_TAG_ID && tagIds.includes(VEGAN_TAG_ID))
+
+export const matchesTagFilter = (
+  tagIds: readonly number[],
+  filter: TagFilter,
+): boolean =>
+  filter.diets.every((diet) => hasDiet(tagIds, diet)) &&
+  !filter.without.some((tagId) => tagIds.includes(tagId))

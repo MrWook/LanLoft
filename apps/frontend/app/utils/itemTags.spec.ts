@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { ItemTagKind } from '@repo/shared/src/api/general/orders/itemTags'
-import { ITEM_TAG_KIND_ORDER, shownTags, tagsOfKind } from './itemTags'
+import {
+  EMPTY_TAG_FILTER,
+  ITEM_TAG_KIND_ORDER,
+  matchesTagFilter,
+  shownTags,
+  tagsOfKind,
+} from './itemTags'
 
 describe('itemTags', () => {
   describe('shownTags', () => {
@@ -23,6 +29,35 @@ describe('itemTags', () => {
         'vegetarian',
         'vegan',
       ])
+    })
+  })
+
+  describe('matchesTagFilter', () => {
+    it('should match everything with the empty filter', () => {
+      expect(matchesTagFilter([], EMPTY_TAG_FILTER)).toBe(true)
+    })
+
+    it('should meet vegetarian with vegan too', () => {
+      const filter = { diets: [1], without: [] }
+
+      expect(matchesTagFilter([2], filter)).toBe(true)
+      expect(matchesTagFilter([], filter)).toBe(false)
+    })
+
+    it('should not meet vegan with vegetarian', () => {
+      expect(matchesTagFilter([1], { diets: [2], without: [] })).toBe(false)
+    })
+
+    it('should refuse an entry with a tag that is left out', () => {
+      const filter = { diets: [], without: [11] }
+
+      expect(matchesTagFilter([2, 11], filter)).toBe(false)
+      expect(matchesTagFilter([2], filter)).toBe(true)
+    })
+
+    it('should need every diet and none of the left out tags', () => {
+      expect(matchesTagFilter([2, 4], { diets: [2], without: [4] })).toBe(false)
+      expect(matchesTagFilter([2], { diets: [2], without: [4] })).toBe(true)
     })
   })
 

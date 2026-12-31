@@ -17,9 +17,24 @@
     </VCol>
 
     <VCol v-if="hasOffer" cols="12">
+      <OrderTagFilter v-model="tagFilter" />
+    </VCol>
+
+    <VCol v-if="hasOffer && !hasShownEntries" cols="12">
+      <div class="text-center" data-testid="orders-filter-hides-all">
+        <div class="text-h6 text-grey-lighten-1 mb-4">
+          {{ $t('orders.filter.hidesAll') }}
+        </div>
+        <VBtn variant="tonal" @click="tagFilter = EMPTY_TAG_FILTER">
+          {{ $t('orders.filter.clear') }}
+        </VBtn>
+      </div>
+    </VCol>
+
+    <VCol v-if="hasOffer && hasShownEntries" cols="12">
       <LayoutWidgetGrid>
         <OrderOfferCard
-          v-for="bundle in catalog.bundles"
+          v-for="bundle in shownBundles"
           :key="`bundle-${bundle.id}`"
           :entry="bundle"
           :kind="OrderLineKind.BUNDLE"
@@ -27,7 +42,7 @@
           @add="onAdd(OrderLineKind.BUNDLE, bundle)"
         />
         <OrderOfferCard
-          v-for="item in catalog.items"
+          v-for="item in shownItems"
           :key="`item-${item.id}`"
           :entry="item"
           :kind="OrderLineKind.ITEM"
@@ -37,11 +52,11 @@
       </LayoutWidgetGrid>
     </VCol>
 
-    <VCol v-else-if="isCatalogLoadFailed" cols="12">
+    <VCol v-else-if="!hasOffer && isCatalogLoadFailed" cols="12">
       <LoadFailed :on-retry="refreshCatalog" />
     </VCol>
 
-    <VCol v-else cols="12">
+    <VCol v-else-if="!hasOffer" cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
           <div class="text-center" data-testid="orders-empty">
@@ -105,12 +120,18 @@ import OrderBalance from '~/components/pages/general/orders/OrderBalance.vue'
 import OrderCard from '~/components/pages/general/orders/OrderCard.vue'
 import OrderCart from '~/components/pages/general/orders/OrderCart.vue'
 import OrderOfferCard from '~/components/pages/general/orders/OrderOfferCard.vue'
+import OrderTagFilter from '~/components/pages/general/orders/OrderTagFilter.vue'
 import useOrders from '~/composables/pages/general/useOrders'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useUser from '~/composables/useUser'
+import {
+  EMPTY_TAG_FILTER,
+  matchesTagFilter,
+  type TagFilter,
+} from '~/utils/itemTags'
 import {
   addToCart,
   type CartLine,
@@ -196,6 +217,23 @@ const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])
 const isCatalogLoadFailed = useLoadFailed(catalogData)
 const hasOffer = computed(
   () => catalog.value.bundles.length > 0 || catalog.value.items.length > 0,
+)
+
+// The filter only hides entries in the grid. The cart, its total and the checkout keep using the whole catalog, so a
+// line the filter hides is still ordered.
+const tagFilter = ref<TagFilter>(EMPTY_TAG_FILTER)
+const shownBundles = computed(() =>
+  catalog.value.bundles.filter(({ tagIds }) =>
+    matchesTagFilter(tagIds, tagFilter.value),
+  ),
+)
+const shownItems = computed(() =>
+  catalog.value.items.filter(({ tagIds }) =>
+    matchesTagFilter(tagIds, tagFilter.value),
+  ),
+)
+const hasShownEntries = computed(
+  () => shownBundles.value.length > 0 || shownItems.value.length > 0,
 )
 
 // a failed reload keeps the balance shown

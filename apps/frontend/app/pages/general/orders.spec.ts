@@ -1016,4 +1016,122 @@ describe('orders page', () => {
       expect(screen.queryByTestId('orders-empty')).not.toBeInTheDocument()
     })
   })
+
+  describe('the filter', () => {
+    // the bundle is vegan, the chips carry milk and the rest has no tag
+    const tagged: OrderCatalogPayload = {
+      ...catalog,
+      items: catalog.items.map((item) =>
+        item.name === 'Chips' ? { ...item, tagIds: [11] } : item,
+      ),
+      bundles: catalog.bundles.map((bundle) => ({ ...bundle, tagIds: [2] })),
+    }
+    const chooseDiet = async (key: string) => {
+      // the cards show the tags as well
+      await userEvent.click(
+        within(screen.getByTestId('order-tag-filter-diets')).getByText(
+          `orders.tags.${key}`,
+        ),
+      )
+    }
+    const chooseWithout = async (key: string) => {
+      await userEvent.click(
+        screen.getByRole('combobox', { name: 'orders.filter.without' }),
+      )
+      await userEvent.click(
+        await within(screen.getByRole('listbox')).findByText(
+          `orders.tags.${key}`,
+        ),
+      )
+    }
+
+    beforeEach(() => {
+      apiCatalog.mockResolvedValue(tagged)
+    })
+
+    it('should hide an untagged entry and keep a vegan bundle when vegan is chosen', async () => {
+      await renderPage()
+
+      await chooseDiet('vegan')
+
+      expect(cardNames()).toEqual(['Menü'])
+    })
+
+    it('should keep a vegan bundle when vegetarian is chosen', async () => {
+      await renderPage()
+
+      await chooseDiet('vegetarian')
+
+      expect(cardNames()).toEqual(['Menü'])
+    })
+
+    it('should hide an entry with a tag that is left out', async () => {
+      await renderPage()
+
+      await chooseWithout('milk')
+
+      expect(cardNames()).toEqual(['Menü', 'Cola', 'Wasser'])
+    })
+
+    it('should say so and offer to clear a filter that hides everything', async () => {
+      apiCatalog.mockResolvedValue({
+        ...tagged,
+        items: tagged.items.map((item) => ({ ...item, tagIds: [11] })),
+        bundles: tagged.bundles.map((bundle) => ({ ...bundle, tagIds: [11] })),
+      })
+      await renderPage()
+
+      await chooseWithout('milk')
+
+      expect(screen.queryAllByTestId('order-offer-card')).toEqual([])
+      expect(screen.getByTestId('orders-filter-hides-all')).toHaveTextContent(
+        'orders.filter.hidesAll',
+      )
+      // the offer is not empty, only filtered out
+      expect(screen.queryByTestId('orders-empty')).not.toBeInTheDocument()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'orders.filter.clear' }),
+      )
+
+      expect(cardNames()).toEqual(['Menü', 'Cola', 'Chips', 'Wasser'])
+    })
+
+    it('should keep what the filter hides in the cart and its total', async () => {
+      grantPermissions('ordersCreate')
+      await renderPage()
+      await addToCart('Cola')
+
+      await chooseDiet('vegan')
+
+      expect(cardNames()).toEqual(['Menü'])
+      const rows = screen.getAllByTestId('order-cart-row')
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toHaveTextContent('Cola')
+      expect(screen.getByTestId('order-cart-total')).toHaveTextContent(
+        'currency 2.5',
+      )
+    })
+
+    it('should still show the filter and change nothing without a tag on any entry', async () => {
+      apiCatalog.mockResolvedValue(catalog)
+
+      await renderPage()
+
+      expect(screen.getByTestId('order-tag-filter')).toBeVisible()
+      expect(cardNames()).toEqual(['Menü', 'Cola', 'Chips', 'Wasser'])
+    })
+
+    it('should not show the filter without an offer', async () => {
+      apiCatalog.mockResolvedValue({
+        items: [],
+        bundles: [],
+        paymentMethods: [],
+      })
+
+      await renderPage()
+
+      expect(screen.queryByTestId('order-tag-filter')).not.toBeInTheDocument()
+    })
+  })
 })

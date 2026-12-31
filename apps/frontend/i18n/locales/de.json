@@ -1220,6 +1220,12 @@
     "orders": {
       "empty": "Gerade gibt es nichts zu bestellen.",
       "stockLeft": "Noch {count}",
+      "filter": {
+        "diets": "Ernährung",
+        "without": "Ohne",
+        "hidesAll": "Der Filter blendet das ganze Angebot aus.",
+        "clear": "Filter zurücksetzen"
+      },
       "itemTags": "Kennzeichnungen",
       "tagKinds": {
         "diet": "Ernährung",
