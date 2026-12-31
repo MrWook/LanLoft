@@ -52,6 +52,7 @@
 import { useI18n } from 'vue-i18n'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import useProfile from '~/composables/pages/general/useProfile'
+import useUser from '~/composables/useUser'
 import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 
 // the limits of the columns, see profile.schema.ts
@@ -61,6 +62,7 @@ const HANDLE_MAX_LENGTH = 64
 const handleFields = ['steam', 'discord', 'battleNet', 'epic'] as const
 
 const $i18n = useI18n()
+const { user } = useUser()
 const { profile, nicknameTaken, isAllowedToEdit, load, save } = useProfile()
 
 const model = ref<ProfileFields>({
@@ -83,6 +85,15 @@ const fillModel = () => {
 }
 watch(profile, fillModel, { immediate: true })
 onMounted(load)
+// the load is skipped while the password has to change, so it follows once the change is done
+watch(
+  () => user.value.mustChangePassword,
+  (mustChangePassword) => {
+    if (!mustChangePassword) {
+      void load()
+    }
+  },
+)
 
 const nicknameErrors = computed(() => {
   return nicknameTaken.value ? [$i18n.t('fetch.errors.nicknameTaken')] : []

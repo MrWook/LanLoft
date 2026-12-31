@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import useUser from '~/composables/useUser'
 import renderComponent from '~~/tests/utils/renderComponent'
 import type { ProfileDetail } from '@repo/shared/src/api/profile/profile.schema'
 import ProfileCard from './ProfileCard.vue'
@@ -11,12 +12,13 @@ const profile = ref<ProfileDetail | null>(null)
 const nicknameTaken = ref(false)
 const isAllowedToEdit = ref(true)
 const save = vi.fn()
+const load = vi.fn()
 vi.mock('~/composables/pages/general/useProfile', () => ({
   default: () => ({
     profile,
     nicknameTaken,
     isAllowedToEdit,
-    load: vi.fn(),
+    load,
     save,
   }),
 }))
@@ -35,6 +37,8 @@ describe('ProfileCard', () => {
     nicknameTaken.value = false
     isAllowedToEdit.value = true
     save.mockReset()
+    load.mockReset()
+    useUser().user.value.mustChangePassword = false
     save.mockResolvedValue(true)
   })
 
@@ -93,5 +97,17 @@ describe('ProfileCard', () => {
     renderComponent(ProfileCard)
 
     expect(screen.getByText('fetch.errors.nicknameTaken')).toBeInTheDocument()
+  })
+
+  it('should load once the forced password change is done', async () => {
+    useUser().user.value.mustChangePassword = true
+    renderComponent(ProfileCard)
+    load.mockClear()
+
+    useUser().user.value.mustChangePassword = false
+
+    await waitFor(() => {
+      expect(load).toHaveBeenCalledOnce()
+    })
   })
 })

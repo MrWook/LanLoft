@@ -1,5 +1,6 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
+import useUser from '~/composables/useUser'
 import type {
   ProfileDetail,
   ProfileFields,
@@ -8,6 +9,7 @@ import type {
 export default function useProfile() {
   const apiBasePath = '/profile'
   const $permissions = usePermissions()
+  const { user } = useUser()
 
   const isAllowedToView = computed(() => {
     return $permissions.checkPermissionByRouteName('profileDetail')
@@ -21,7 +23,8 @@ export default function useProfile() {
   const nicknameTaken = ref(false)
 
   const load = async () => {
-    if (!isAllowedToView.value) {
+    // the backend refuses everything but the password change until then, and the toast of that refusal would be noise
+    if (!isAllowedToView.value || user.value.mustChangePassword) {
       return
     }
     profile.value = await useApiCall<ProfileDetail>(apiBasePath, {})

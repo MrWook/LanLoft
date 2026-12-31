@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useProfile from './useProfile'
@@ -18,6 +19,18 @@ const detail = { username: 'gordon', ...fields }
 describe('useProfile', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
+    useUser().user.value.mustChangePassword = false
+  })
+
+  it('should not load the profile while the password has to change', async () => {
+    grantPermissions('profileDetail')
+    useUser().user.value.mustChangePassword = true
+
+    const $profile = useProfile()
+    await $profile.load()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+    expect($profile.profile.value).toBeNull()
   })
 
   it('should load the profile when the user may see it', async () => {
