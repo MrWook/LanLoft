@@ -186,28 +186,6 @@ describe('POST /gaming/game-server', () => {
     expect(pollNow).toHaveBeenCalledOnce()
   })
 
-  it('should answer without a poll where the server polls nothing', async () => {
-    vi.spyOn(GameServersRepository.prototype, 'create').mockResolvedValue({
-      id: 2,
-    })
-    const app = await setupFastify()
-    app.decorate('gameServerPoll', null)
-    app.register(createGameServerRoute, { prefix: '/game-server' })
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/game-server',
-      payload: {
-        gamedigId: 'counterstrike2',
-        ip: '192.168.1.10',
-        port: '27015',
-        customServer: false,
-      },
-    })
-
-    expect(response.statusCode).toBe(200)
-  })
-
   it.each([
     ['gamedigId', GAME_SERVER_GAMEDIG_ID_MAX_LENGTH],
     ['ip', GAME_SERVER_IP_MAX_LENGTH],

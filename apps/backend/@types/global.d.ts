@@ -23,8 +23,9 @@ declare module 'fastify' {
     db: MySql2Database
     customErrors: CustomErrors
     playingService: PlayingService
-    // the poll of the game servers, null where createServer does not poll them (the tests)
-    gameServerPoll: GamedigGameServerPoll | null
+    // the poll of the game servers, also where createServer does not start it (the tests), as the agent's report
+    // goes through it
+    gameServerPoll: GamedigGameServerPoll
     // the copy of the lan-server's players, null without APP_LAN_SERVER_DB_PATH and where createServer does not
     // sync (the tests); the archive pauses it
     lanServerSync: LanServerSync | null

@@ -43,7 +43,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!request.body.customServer) {
         // not awaited, the server info is updated in the background; the route's own live update goes out before
         // it is in, the poll publishes another once it changed
-        fastify.gameServerPoll?.pollNow().catch((error: unknown) => {
+        fastify.gameServerPoll.pollNow().catch((error: unknown) => {
           fastify.log.error({ err: error }, 'Polling the game servers failed')
         })
       }

@@ -4,6 +4,7 @@ import type { QueryOptions, QueryResult } from 'gamedig'
 import GameServersRepository from '../db/repository/GameServers'
 import GamedigGameServerPoll, {
   type GamedigGameServerPollOptions,
+  AGENT_OFFLINE_AFTER_MS,
   DOWN_NOTIFICATION_MAX_AGE_MS,
 } from './GamedigGameServerPoll'
 import { GAME_SERVER_POLL_INTERVAL_MS } from '@repo/shared/src/gameServers/queryGameServer'
@@ -242,8 +243,17 @@ describe('GamedigGameServerPoll', () => {
     })
 
     it('should poll once more after a running poll, however often it was asked meanwhile', async () => {
+      // the running poll is held once it read the servers, so it may have read them before the change
+      let finishRead: (() => void) | undefined
       const findAllWithInfoMock = vi
         .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishRead = () => {
+              resolve([createServerRow(1)])
+            }
+          }),
+        )
         .mockResolvedValue([createServerRow(1)])
       vi.spyOn(
         GameServersRepository.prototype,
@@ -253,7 +263,11 @@ describe('GamedigGameServerPoll', () => {
       const poll = createPoll()
 
       const running = poll.handlePolling()
+      await vi.waitFor(() => {
+        expect(findAllWithInfoMock).toHaveBeenCalledOnce()
+      })
       await Promise.all([poll.pollNow(), poll.pollNow(), poll.pollNow()])
+      finishRead?.()
       await running
 
       expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
@@ -865,6 +879,234 @@ describe('GamedigGameServerPoll', () => {
 
       expect(updateMock).toHaveBeenCalledWith(1, queriedInfo(1))
       expect(log.error).toHaveBeenCalled()
+    })
+  })
+
+  describe('agent', () => {
+    const AGENT_TOKEN = 't'.repeat(32)
+
+    const setupAgent = (token = AGENT_TOKEN) => {
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'findAllWithInfo',
+      ).mockResolvedValue([createServerRow(1)])
+      const updateMock = vi
+        .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
+        .mockResolvedValue(undefined)
+      queryMock.mockResolvedValue(queryResult)
+      const readAgentToken = vi.fn(() => Promise.resolve(token))
+      const onPolled = vi.fn()
+      const onAgentOffline = vi.fn(() => Promise.resolve())
+      const poll = createPoll(onPolled, { readAgentToken, onAgentOffline })
+      return { poll, updateMock, readAgentToken, onPolled, onAgentOffline }
+    }
+
+    const report = (online = true) => [
+      {
+        server: createServerRow(1, false, emptyInfo(1)),
+        info: online ? queriedInfo(1) : emptyInfo(1),
+      },
+    ]
+
+    // an agent whose last report is older than the limit, seen by a tick
+    const goOffline = async (agent: ReturnType<typeof setupAgent>) => {
+      await agent.poll.receiveReport(report())
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS + 1)
+      await agent.poll.handlePolling()
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.clearAllTimers()
+      vi.useRealTimers()
+    })
+
+    it('should query nothing while an agent token is set', async () => {
+      const { poll, updateMock } = setupAgent()
+
+      await poll.handlePolling()
+
+      expect(queryMock).not.toHaveBeenCalled()
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    it('should poll by itself again once the token is cleared', async () => {
+      const { poll, readAgentToken } = setupAgent()
+      await poll.handlePolling()
+      readAgentToken.mockResolvedValue('')
+
+      await poll.handlePolling()
+
+      expect(queryMock).toHaveBeenCalledOnce()
+    })
+
+    it('should store a report like an own poll', async () => {
+      const { poll, updateMock, onPolled } = setupAgent()
+
+      await poll.receiveReport(report())
+
+      expect(updateMock).toHaveBeenCalledWith(1, queriedInfo(1))
+      expect(onPolled).toHaveBeenCalledOnce()
+    })
+
+    it('should push SERVER_DOWN on the second down report', async () => {
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'updateGameServerInfos',
+      ).mockResolvedValue(undefined)
+      const onDown = vi.fn(() => Promise.resolve())
+      const events: {
+        id: number
+        online: boolean
+        at: Date
+        notifyPending: boolean
+      }[] = [{ id: 1, online: true, at: new Date(), notifyPending: false }]
+      const statusEvents = {
+        findLast: vi.fn(() =>
+          Promise.resolve({ ...events[events.length - 1] }),
+        ),
+        insert: vi.fn(
+          (_id: number, online: boolean, at: Date, notifyPending = false) => {
+            events.push({ id: events.length + 1, online, at, notifyPending })
+            return Promise.resolve()
+          },
+        ),
+        claimNotification: vi.fn((id: number) => {
+          const event = events.find((entry) => entry.id === id)
+          const claimed = event?.notifyPending === true
+          if (event) {
+            event.notifyPending = false
+          }
+          return Promise.resolve(claimed)
+        }),
+      }
+      const poll = createPoll(undefined, {
+        readAgentToken: () => Promise.resolve(AGENT_TOKEN),
+        statusEvents,
+        onDown,
+      })
+
+      vi.advanceTimersByTime(GAME_SERVER_POLL_INTERVAL_MS)
+      await poll.receiveReport(report(false))
+      expect(onDown).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(GAME_SERVER_POLL_INTERVAL_MS)
+      await poll.receiveReport(report(false))
+
+      expect(onDown).toHaveBeenCalledOnce()
+    })
+
+    it('should go offline once two minutes pass without a report, and tell it once', async () => {
+      const agent = setupAgent()
+
+      await goOffline(agent)
+      expect(agent.poll.isAgentOffline).toBe(true)
+      expect(agent.onAgentOffline).toHaveBeenCalledOnce()
+
+      vi.advanceTimersByTime(GAME_SERVER_POLL_INTERVAL_MS)
+      await agent.poll.handlePolling()
+      expect(agent.onAgentOffline).toHaveBeenCalledOnce()
+    })
+
+    it('should let the page know when the agent goes offline', async () => {
+      const agent = setupAgent()
+      await agent.poll.receiveReport(report())
+      agent.onPolled.mockClear()
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS + 1)
+
+      await agent.poll.handlePolling()
+
+      expect(agent.onPolled).toHaveBeenCalledOnce()
+    })
+
+    it('should not go offline within two minutes of a report', async () => {
+      const agent = setupAgent()
+      await agent.poll.receiveReport(report())
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS)
+
+      await agent.poll.handlePolling()
+
+      expect(agent.poll.isAgentOffline).toBe(false)
+    })
+
+    it('should go offline even when telling it fails', async () => {
+      const agent = setupAgent()
+      agent.onAgentOffline.mockRejectedValueOnce(new Error('push failed'))
+
+      await goOffline(agent)
+
+      expect(agent.poll.isAgentOffline).toBe(true)
+      expect(log.error).toHaveBeenCalledWith(
+        { err: expect.any(Error) },
+        'Telling that the poll agent is offline failed',
+      )
+    })
+
+    it('should not go offline without a first report', async () => {
+      const { poll, onAgentOffline } = setupAgent()
+      vi.advanceTimersByTime(10 * 60_000)
+
+      await poll.handlePolling()
+
+      expect(poll.isAgentOffline).toBe(false)
+      expect(onAgentOffline).not.toHaveBeenCalled()
+    })
+
+    it('should end the offline period with a new report', async () => {
+      const agent = setupAgent()
+      await goOffline(agent)
+      agent.onPolled.mockClear()
+      // the same info as the last report, so only the end of the offline period is news
+      await agent.poll.receiveReport([
+        {
+          server: createServerRow(1, false, queriedInfo(1)),
+          info: queriedInfo(1),
+        },
+      ])
+
+      expect(agent.poll.isAgentOffline).toBe(false)
+      expect(agent.onPolled).toHaveBeenCalledOnce()
+    })
+
+    it('should end the offline period once the token is cleared', async () => {
+      const agent = setupAgent()
+      await goOffline(agent)
+      agent.readAgentToken.mockResolvedValue('')
+      // the own poll finds what the agent reported last, so only the end of the offline period is news
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'findAllWithInfo',
+      ).mockResolvedValue([createServerRow(1, false, queriedInfo(1))])
+      agent.onPolled.mockClear()
+
+      await agent.poll.handlePolling()
+
+      expect(agent.poll.isAgentOffline).toBe(false)
+      expect(agent.onPolled).toHaveBeenCalledOnce()
+    })
+
+    it('should forget the heartbeat once the token is cleared, so a token set again waits for a first report', async () => {
+      const agent = setupAgent()
+      await agent.poll.receiveReport(report())
+      agent.readAgentToken.mockResolvedValue('')
+      await agent.poll.handlePolling()
+      agent.readAgentToken.mockResolvedValue(AGENT_TOKEN)
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS + 1)
+
+      await agent.poll.handlePolling()
+
+      expect(agent.poll.isAgentOffline).toBe(false)
+    })
+
+    it('should not poll on pollNow while a token is set', async () => {
+      const { poll, readAgentToken } = setupAgent()
+
+      await poll.pollNow()
+
+      expect(readAgentToken).toHaveBeenCalled()
+      expect(queryMock).not.toHaveBeenCalled()
     })
   })
 })

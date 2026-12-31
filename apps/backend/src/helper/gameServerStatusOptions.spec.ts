@@ -24,4 +24,24 @@ describe('gameServerStatusOptions', () => {
       { name: 'CS2' },
     )
   })
+
+  it('should tell the active users of the admin and the servers group that the poll agent is offline', async () => {
+    const find = vi
+      .spyOn(UsersRepository.prototype, 'findActiveIdsByGroupNames')
+      .mockResolvedValue([1, 5])
+    const notify = vi.fn().mockResolvedValue(undefined)
+    const fastify = {
+      db: {},
+      notifier: { notify },
+    } as unknown as FastifyInstance
+
+    await gameServerStatusOptions(fastify).onAgentOffline!()
+
+    expect(find).toHaveBeenCalledExactlyOnceWith(['admin', 'servers'])
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      [1, 5],
+      NotificationKey.GAME_SERVER_AGENT_OFFLINE,
+      {},
+    )
+  })
 })

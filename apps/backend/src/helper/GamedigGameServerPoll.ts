@@ -41,6 +41,22 @@ export interface GamedigGameServerPollOptions {
   >
   // called once per outage, when the server did not answer two polls in a row
   onDown?: (server: { id: number; name: string }) => Promise<void>
+  // the token of the poll agent; while one is set, the agent queries the servers and the poll only watches its reports
+  readAgentToken?: () => Promise<string>
+  // called once per offline period of the agent
+  onAgentOffline?: () => Promise<void>
+}
+
+// Four missed rounds of the agent, so a single lost report or a slow round doesn't tell the orga it is gone.
+export const AGENT_OFFLINE_AFTER_MS = 2 * 60_000
+
+export type ServerWithInfo = Awaited<
+  ReturnType<GameServersRepository['findAllWithInfo']>
+>[number]
+
+interface ServerResult {
+  server: ServerWithInfo
+  info: GameServersInfoTable
 }
 
 export default class GamedigGameServerPoll {
@@ -51,10 +67,20 @@ export default class GamedigGameServerPoll {
 
   private intervalId: NodeJS.Timeout | null = null
 
+  // The time of the agent's last report, kept in memory only: after a restart an agent goes offline only once it
+  // reported, as a backend that never heard of one has nothing to tell.
+  private heartbeat: number | null = null
+
+  private agentOffline = false
+
   constructor(
     private gameServersRepository: GameServersRepository,
     private options: GamedigGameServerPollOptions,
   ) {}
+
+  public get isAgentOffline() {
+    return this.agentOffline
+  }
 
   // A failing log must not stop the info of the servers from being stored, so a failure is only logged.
   private async recordStatus(
@@ -145,14 +171,14 @@ export default class GamedigGameServerPoll {
     return info
   }
 
-  private async pollServers() {
-    const gameServers = await this.fetchServersToPoll()
+  private readAgentToken() {
+    return this.options.readAgentToken?.() ?? Promise.resolve('')
+  }
+
+  // Answers whether the info of a server changed, so the caller decides whether that is news.
+  private async storeInfos(results: ServerResult[]) {
     const changed = await Promise.all(
-      gameServers.map(async (gameServer) => {
-        const info = await this.fetchGameServerData(
-          gameServer.gameServers,
-          gameServer.gameServerInfo,
-        )
+      results.map(async ({ server: gameServer, info }) => {
         // one server whose info can't be stored must not cost the others their round, nor itself its status
         let isStored = true
         try {
@@ -180,9 +206,79 @@ export default class GamedigGameServerPoll {
         return isStored && !isSameInfo(info, gameServer.gameServerInfo)
       }),
     )
-    if (changed.includes(true)) {
+    return changed.includes(true)
+  }
+
+  // The own poll and the agent's report store their results the same way, so the status events, SERVER_DOWN and the
+  // live update work alike for both.
+  public async storeResults(results: ServerResult[]) {
+    const isChanged = await this.storeInfos(results)
+    if (isChanged) {
       this.options.onPolled?.()
     }
+  }
+
+  public async receiveReport(results: ServerResult[]) {
+    const wasOffline = this.agentOffline
+    const isChanged = await this.storeInfos(results)
+    this.heartbeat = Date.now()
+    this.agentOffline = false
+    // the end of an offline period is news to the page, which drops its hint, even when no info changed
+    if (isChanged || wasOffline) {
+      this.options.onPolled?.()
+    }
+  }
+
+  private async checkHeartbeat() {
+    if (
+      this.heartbeat === null ||
+      this.agentOffline ||
+      Date.now() - this.heartbeat <= AGENT_OFFLINE_AFTER_MS
+    ) {
+      return
+    }
+    this.agentOffline = true
+    // a failed push must not keep the page from showing the agent as offline
+    try {
+      await this.options.onAgentOffline?.()
+    } catch (error) {
+      this.options.log.error(
+        { err: error },
+        'Telling that the poll agent is offline failed',
+      )
+    }
+    this.options.onPolled?.()
+  }
+
+  private async pollServers() {
+    const gameServers = await this.fetchServersToPoll()
+    const results = await Promise.all(
+      gameServers.map(async (server) => ({
+        server,
+        info: await this.fetchGameServerData(
+          server.gameServers,
+          server.gameServerInfo,
+        ),
+      })),
+    )
+    await this.storeResults(results)
+  }
+
+  // The token is read on every tick, so setting or clearing it takes effect without a restart.
+  private async tick() {
+    const token = await this.readAgentToken()
+    if (token) {
+      await this.checkHeartbeat()
+      return
+    }
+    const wasOffline = this.agentOffline
+    // a token set again later waits for a first report of its agent
+    this.heartbeat = null
+    this.agentOffline = false
+    if (wasOffline) {
+      this.options.onPolled?.()
+    }
+    await this.pollUntilDone()
   }
 
   private async pollUntilDone() {
@@ -198,7 +294,7 @@ export default class GamedigGameServerPoll {
       return
     }
     // a failed poll must not block all following ones
-    this.polling = this.pollUntilDone().finally(() => {
+    this.polling = this.tick().finally(() => {
       this.polling = undefined
     })
     await this.polling
@@ -206,6 +302,8 @@ export default class GamedigGameServerPoll {
 
   // Asked for by a server that was just created or edited. A running poll may have read the servers before the
   // change, so it polls once more when done; the asks in the meantime share that one poll, so clicks never stack.
+  // While an agent token is set, the tick queries nothing, as the agent picks the change up in its next round; the
+  // token is read inside the tick, so the shutdown waits for that read too.
   public async pollNow() {
     if (this.polling) {
       this.isPollRequested = true

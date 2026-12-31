@@ -27,6 +27,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{displayName} möchte "{title}" von dir ausleihen.',
     [NotificationKey.SERVER_DOWN]:
       'Der Gameserver {name} antwortet nicht mehr.',
+    [NotificationKey.GAME_SERVER_AGENT_OFFLINE]:
+      'Der Poll-Agent der Gameserver meldet sich nicht mehr.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Deine Anmeldung wurde freigegeben.',
     [NotificationKey.TIMETABLE_REMINDER]: '"{title}" beginnt um {time} Uhr.',
     [NotificationKey.HELP_DESK_REQUEST]:
@@ -72,6 +74,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.BOARD_BORROW_REQUEST]:
       '{displayName} would like to borrow "{title}" from you.',
     [NotificationKey.SERVER_DOWN]: 'The game server {name} no longer answers.',
+    [NotificationKey.GAME_SERVER_AGENT_OFFLINE]:
+      'The poll agent of the game servers no longer reports.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Your sign-up has been approved.',
     [NotificationKey.TIMETABLE_REMINDER]: '"{title}" starts at {time}.',
     [NotificationKey.HELP_DESK_REQUEST]:

@@ -97,16 +97,22 @@ const createServer = async ({
   })
 
   // The one poll of the servers, which the routes ask to run now after a change, so a click never queries every
-  // server on its own. Without it (the tests) a change leaves the stored info as it is.
-  const gamedigGameServerPoll = pollGameServers
-    ? new GamedigGameServerPoll(new GameServersRepository(fastify.db), {
-        log: fastify.log,
-        ...gameServerStatusOptions(fastify),
-        onPolled: () => {
-          fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
-        },
-      })
-    : null
+  // server on its own. It always exists, as the agent's report goes through it too; only the running app starts it, so
+  // in the tests a change leaves the stored info as it is.
+  const gamedigGameServerPoll = new GamedigGameServerPoll(
+    new GameServersRepository(fastify.db),
+    {
+      log: fastify.log,
+      ...gameServerStatusOptions(fastify),
+      onPolled: () => {
+        fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
+      },
+      readAgentToken: () =>
+        new SettingsRepository(fastify.db)
+          .findValue('gameServerPollAgentToken')
+          .then((value) => value ?? ''),
+    },
+  )
   fastify.decorate('gameServerPoll', gamedigGameServerPoll)
 
   // The copy of the lan-server's players, decorated before the routes so the archive can pause it.
@@ -141,7 +147,7 @@ const createServer = async ({
     await fastify.db.execute(sql`select 1`)
   })
 
-  if (gamedigGameServerPoll) {
+  if (pollGameServers) {
     fastify.addHook('onListen', async () => {
       // the stored info is from before the start, not awaited as unreachable servers take a while
       void gamedigGameServerPoll.handlePolling().catch((error: unknown) => {

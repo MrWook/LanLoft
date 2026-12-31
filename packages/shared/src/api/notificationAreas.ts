@@ -26,6 +26,7 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.SEAT_ASSIGNED]: NotificationArea.SEATING,
   [NotificationKey.BOARD_BORROW_REQUEST]: NotificationArea.BOARD,
   [NotificationKey.SERVER_DOWN]: NotificationArea.GAME_SERVERS,
+  [NotificationKey.GAME_SERVER_AGENT_OFFLINE]: NotificationArea.GAME_SERVERS,
   [NotificationKey.SIGN_UP_APPROVED]: NotificationArea.ACCOUNT,
   [NotificationKey.TIMETABLE_REMINDER]: NotificationArea.TIMETABLE,
   [NotificationKey.HELP_DESK_REQUEST]: NotificationArea.HELP_DESK,
