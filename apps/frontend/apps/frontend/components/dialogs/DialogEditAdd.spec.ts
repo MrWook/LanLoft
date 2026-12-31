@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
-import { screen } from '@testing-library/vue'
+import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { VTextField } from 'vuetify/components'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -47,27 +47,84 @@ describe('DialogEditAdd', () => {
   )
 
   it.each([
-    [false, 'form.submit', 'save'],
-    [true, 'form.edit', 'edit'],
+    [false, 'form.submit', 'onSave'],
+    [true, 'form.edit', 'onEdit'],
   ] as const)(
-    'should use %s for isEdit with the %s button emitting %s',
-    async (isEdit, buttonName, event) => {
-      const view = renderComponent(DialogEditAdd, {
-        props: { modelValue: true, title: 'Rule', isEdit },
+    'should use %s for isEdit with the %s button calling %s',
+    async (isEdit, buttonName, handler) => {
+      const onSave = vi.fn()
+      const onEdit = vi.fn()
+      renderComponent(DialogEditAdd, {
+        props: { modelValue: true, title: 'Rule', isEdit, onSave, onEdit },
       })
 
       await userEvent.click(
         await screen.findByRole('button', { name: buttonName }),
       )
 
-      expect(view.emitted(event)).toHaveLength(1)
-      expect(view.emitted(event === 'save' ? 'edit' : 'save')).toBeUndefined()
+      const handlers = { onSave, onEdit }
+      expect(handlers[handler]).toHaveBeenCalledOnce()
+      expect(
+        handlers[handler === 'onSave' ? 'onEdit' : 'onSave'],
+      ).not.toHaveBeenCalled()
     },
   )
 
+  it('should call the handler once until it settled', async () => {
+    let finish: () => void = () => undefined
+    const onSave = vi.fn(
+      () =>
+        // eslint-disable-next-line compat/compat
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
+    renderComponent(DialogEditAdd, {
+      props: { modelValue: true, title: 'Rule', onSave },
+    })
+    const button = await screen.findByRole('button', { name: 'form.submit' })
+
+    await userEvent.click(button)
+    await userEvent.click(button)
+    expect(onSave).toHaveBeenCalledOnce()
+    expect(button).toBeDisabled()
+
+    finish()
+    await waitFor(() => {
+      expect(button).toBeEnabled()
+    })
+    await userEvent.click(button)
+    expect(onSave).toHaveBeenCalledTimes(2)
+  })
+
+  it('should take a save again after the handler failed', async () => {
+    const onSave = vi.fn().mockRejectedValueOnce(new Error('refused'))
+    // the dialog passes the failure on, so it reaches the app's error handler, which Nuxt sets in the app
+    const errorHandler = vi.fn()
+    renderComponent(DialogEditAdd, {
+      props: { modelValue: true, title: 'Rule', onSave },
+      global: { config: { errorHandler } },
+    })
+    const button = await screen.findByRole('button', { name: 'form.submit' })
+
+    await userEvent.click(button)
+    await waitFor(() => {
+      expect(button).toBeEnabled()
+    })
+    await userEvent.click(button)
+
+    expect(onSave).toHaveBeenCalledTimes(2)
+    expect(errorHandler).toHaveBeenCalledWith(
+      new Error('refused'),
+      expect.anything(),
+      expect.anything(),
+    )
+  })
+
   it('should not submit while the content is invalid', async () => {
-    const view = renderComponent(DialogEditAdd, {
-      props: { modelValue: true, title: 'Rule' },
+    const onSave = vi.fn()
+    renderComponent(DialogEditAdd, {
+      props: { modelValue: true, title: 'Rule', onSave },
       slots: {
         default: () =>
           h(VTextField, {
@@ -82,12 +139,13 @@ describe('DialogEditAdd', () => {
     )
 
     expect(await screen.findByText('Text is missing')).toBeInTheDocument()
-    expect(view.emitted('save')).toBeUndefined()
+    expect(onSave).not.toHaveBeenCalled()
   })
 
   it('should close on cancel', async () => {
+    const onSave = vi.fn()
     const view = renderComponent(DialogEditAdd, {
-      props: { modelValue: true, title: 'Rule' },
+      props: { modelValue: true, title: 'Rule', onSave },
     })
 
     await userEvent.click(
@@ -95,6 +153,6 @@ describe('DialogEditAdd', () => {
     )
 
     expect(view.emitted('update:modelValue')).toEqual([[false]])
-    expect(view.emitted('save')).toBeUndefined()
+    expect(onSave).not.toHaveBeenCalled()
   })
 })

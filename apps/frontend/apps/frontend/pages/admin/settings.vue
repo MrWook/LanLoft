@@ -15,7 +15,7 @@
           <!-- side by side on wide screens, a single date needs no full width -->
           <VCol cols="12" md="6">
             <VTextField
-              v-model="lanPartyStart"
+              v-model="form.lanPartyStart"
               name="lanPartyStart"
               :label="$t('pages.settings.lanPartyStart')"
               type="date"
@@ -23,7 +23,7 @@
           </VCol>
           <VCol cols="12" md="6">
             <VTextField
-              v-model="lanPartyEnd"
+              v-model="form.lanPartyEnd"
               name="lanPartyEnd"
               :label="$t('pages.settings.lanPartyEnd')"
               :rules="[ruleRequire]"
@@ -32,7 +32,7 @@
           </VCol>
           <VCol cols="12" md="6">
             <VSelect
-              v-model="settings.config.language"
+              v-model="form.language"
               name="language"
               :label="$t('pages.settings.language')"
               :rules="[ruleRequire]"
@@ -41,7 +41,7 @@
           </VCol>
           <VCol cols="12" md="6">
             <VTextField
-              v-model="settings.config.name"
+              v-model="form.name"
               name="name"
               :label="$t('pages.settings.name')"
               :rules="[ruleRequire]"
@@ -51,7 +51,7 @@
           </VCol>
           <VCol cols="12">
             <VAutocomplete
-              v-model="settings.config.timeZone"
+              v-model="form.timeZone"
               name="timeZone"
               :label="$t('pages.settings.timeZone')"
               :hint="$t('pages.settings.timeZoneHint')"
@@ -62,7 +62,7 @@
           </VCol>
           <VCol cols="12">
             <VTextField
-              v-model="settings.config.livestreamUrl"
+              v-model="form.livestreamUrl"
               name="livestreamUrl"
               :label="$t('pages.settings.livestreamUrl')"
               :hint="$t('pages.settings.livestreamUrlHint')"
@@ -71,7 +71,7 @@
           </VCol>
           <VCol cols="12" md="6">
             <VSwitch
-              v-model="settings.config.selfRegistration"
+              v-model="form.selfRegistration"
               name="selfRegistration"
               color="primary"
               :label="$t('pages.settings.selfRegistration')"
@@ -81,18 +81,18 @@
           </VCol>
           <VCol cols="12" md="6">
             <VSwitch
-              v-model="settings.config.selfRegistrationApproval"
+              v-model="form.selfRegistrationApproval"
               name="selfRegistrationApproval"
               color="primary"
               :label="$t('pages.settings.selfRegistrationApproval')"
               :hint="$t('pages.settings.selfRegistrationApprovalHint')"
-              :disabled="!settings.config.selfRegistration"
+              :disabled="!form.selfRegistration"
               persistent-hint
             />
           </VCol>
           <VCol cols="12" md="8">
             <VSelect
-              v-model="settings.config.screenPanels"
+              v-model="form.screenPanels"
               name="screenPanels"
               :label="$t('pages.settings.screenPanels')"
               :hint="$t('pages.settings.screenPanelsHint')"
@@ -105,7 +105,7 @@
           </VCol>
           <VCol cols="12" md="4">
             <VTextField
-              v-model.number="settings.config.screenInterval"
+              v-model.number="form.screenInterval"
               name="screenInterval"
               :label="$t('pages.settings.screenInterval')"
               :hint="$t('pages.settings.screenIntervalHint')"
@@ -190,29 +190,30 @@
 <script lang="ts" setup>
 import { mdiArchive, mdiDownload, mdiMonitor } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
-import { format } from 'date-fns'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import { Language } from '~/types'
 import useDatabaseExport from '~/composables/admin/useDatabaseExport'
 import DialogArchiveParty from '~/components/pages/admin/settings/DialogArchiveParty.vue'
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'
-import type { MenuRoutes } from '~/composables/useSettings'
+import type { Config, MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 
+const { ruleRequire } = useFormRules()
+
 const $i18n = useI18n()
 useHead({
   title: $i18n.t('menu.system.settings'),
 })
 
-const { settings } = useSettings()
+const { settings, getSettings } = useSettings()
 
 // The settings and the archive are separate permissions, so an admin of the settings may not be allowed to archive.
 const { checkPermissionByRouteName } = usePermissions()
@@ -247,33 +248,24 @@ const screenIntervalRule = (value: unknown) =>
   (Number.isInteger(value) && Number(value) >= 5 && Number(value) <= 300) ||
   $i18n.t('pages.settings.screenIntervalRange')
 
-const lanPartyStart = ref()
-const lanPartyEnd = ref()
+// A party day is a calendar day the database holds as midnight UTC, so it is read in UTC: in the device's zone a
+// visitor west of Greenwich would see the day before. The form edits a copy, so a value typed and left unsaved, or a
+// save the backend refused, doesn't change the header and the dates of the whole app.
+const toPartyDay = (date: Date | null) =>
+  (date ?? new Date()).toISOString().slice(0, 10)
+const copySettings = () => ({
+  ...settings.value.config,
+  screenPanels: [...settings.value.config.screenPanels],
+  lanPartyStart: toPartyDay(settings.value.config.lanPartyStart),
+  lanPartyEnd: toPartyDay(settings.value.config.lanPartyEnd),
+})
+const form = ref<
+  Omit<Config, 'lanPartyStart' | 'lanPartyEnd'> & {
+    lanPartyStart: string
+    lanPartyEnd: string
+  }
+>(copySettings())
 const selectedMenuEntries = ref<string[]>([])
-
-watch(
-  () => settings.value.config.lanPartyStart,
-  (newValue) => {
-    lanPartyStart.value = format(newValue ?? new Date(), 'yyyy-MM-dd')
-  },
-  { immediate: true },
-)
-
-watch(lanPartyStart, (newValue) => {
-  settings.value.config.lanPartyStart = new Date(newValue)
-})
-
-watch(
-  () => settings.value.config.lanPartyEnd,
-  (newValue) => {
-    lanPartyEnd.value = format(newValue ?? new Date(), 'yyyy-MM-dd')
-  },
-  { immediate: true },
-)
-
-watch(lanPartyEnd, (newValue) => {
-  settings.value.config.lanPartyEnd = new Date(newValue)
-})
 const { exportDatabase, isLoading: isExportLoading } = useDatabaseExport()
 const isArchiveDialogOpen = ref(false)
 
@@ -320,22 +312,20 @@ const activeEntriesWithChildren = (
 const isLoading = ref(false)
 const save = async () => {
   isLoading.value = true
-  await useApiCall<Blob>('/admin/settings', {
+  const response = await useApiCall('/admin/settings', {
     method: 'put',
     body: {
       settings: {
-        lanPartyStart: settings.value.config.lanPartyStart,
-        lanPartyEnd: settings.value.config.lanPartyEnd,
-        language: settings.value.config.language,
-        name: settings.value.config.name,
-        livestreamUrl: settings.value.config.livestreamUrl,
-        timeZone: settings.value.config.timeZone,
-        selfRegistration: String(settings.value.config.selfRegistration),
-        selfRegistrationApproval: String(
-          settings.value.config.selfRegistrationApproval,
-        ),
-        screenPanels: settings.value.config.screenPanels.join(','),
-        screenInterval: String(settings.value.config.screenInterval),
+        lanPartyStart: form.value.lanPartyStart,
+        lanPartyEnd: form.value.lanPartyEnd,
+        language: form.value.language,
+        name: form.value.name,
+        livestreamUrl: form.value.livestreamUrl,
+        timeZone: form.value.timeZone,
+        selfRegistration: String(form.value.selfRegistration),
+        selfRegistrationApproval: String(form.value.selfRegistrationApproval),
+        screenPanels: form.value.screenPanels.join(','),
+        screenInterval: String(form.value.screenInterval),
       },
       menu: activeEntriesWithChildren(
         selectedMenuEntries.value,
@@ -343,6 +333,11 @@ const save = async () => {
       ),
     },
   })
+  // the stored settings, menu activations included, so the next save starts from them
+  if (response) {
+    await getSettings()
+    form.value = copySettings()
+  }
 
   isLoading.value = false
 }

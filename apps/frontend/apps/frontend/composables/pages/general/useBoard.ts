@@ -1,4 +1,5 @@
 import useApiCall from '~/composables/utils/useApiCall'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
@@ -25,9 +26,10 @@ export default function useBoard() {
   const isLoaded = ref(false)
   const kindFilter = ref<BoardPostKind | null>(null)
 
+  const newestRequest = useNewestRequest()
   const load = async () => {
-    const payload = await apiList()
-    // a failed reload keeps the list that is shown
+    const payload = await newestRequest(apiList)
+    // An answer older than the newest load is dropped, a failed reload keeps the list that is shown.
     if (payload) {
       allPosts.value = payload.posts
       isLoaded.value = true

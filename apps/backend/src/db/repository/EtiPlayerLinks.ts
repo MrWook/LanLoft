@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import etiPlayersTable from '../schema/independent/etiPlayers'
 import etiPlayerLinksTable from '../schema/independent/etiPlayerLinks'
 import usersTable from '../schema/users'
+import isMissingReference from '../isMissingReference'
 
 class EtiPlayerLinksRepository {
   constructor(protected db: MySql2Database) {
@@ -112,8 +113,8 @@ class EtiPlayerLinksRepository {
     return result[0].affectedRows > 0
   }
 
-  // Staff set or clear a link whoever holds it. It reports false only for an unknown player, so clearing a player
-  // without a link succeeds.
+  // Staff set or clear a link whoever holds it. It reports false for an unknown player and for a user deleted after the
+  // route checked them, so clearing a player without a link succeeds.
   async set(playerId: number, userId: number | null): Promise<boolean> {
     const player = await this.findPlayerKey(playerId)
     if (!player) {
@@ -132,11 +133,18 @@ class EtiPlayerLinksRepository {
       return true
     }
     const linkedAt = new Date()
-    await this.db
-      .insert(etiPlayerLinksTable)
-      .values({ ...player, userId, linkedAt })
-      .onDuplicateKeyUpdate({ set: { userId, linkedAt } })
-      .execute()
+    try {
+      await this.db
+        .insert(etiPlayerLinksTable)
+        .values({ ...player, userId, linkedAt })
+        .onDuplicateKeyUpdate({ set: { userId, linkedAt } })
+        .execute()
+    } catch (error) {
+      if (isMissingReference(error, 'etiPlayerLinks_userId_users_id_fkey')) {
+        return false
+      }
+      throw error
+    }
     return true
   }
 

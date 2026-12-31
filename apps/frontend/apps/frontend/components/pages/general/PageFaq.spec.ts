@@ -395,6 +395,21 @@ describe('PageFaq', () => {
     expect($markup.apiDetail).toHaveBeenCalledOnce()
   })
 
+  it('should reload the preview on a live update even for an admin', async () => {
+    const $markup = mockMarkup(true)
+    await renderPage({ isPreview: true, showMoreLink: '/general/faq' })
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '# FAQ\n\n## Where do I park?',
+    })
+
+    publishLiveUpdate(LiveUpdateTopic.MARKUP)
+    await flushPromises()
+
+    expect($markup.apiDetail).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Where do I park?')).toBeInTheDocument()
+  })
+
   it('should stop reloading once unmounted', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $markup = mockMarkup()

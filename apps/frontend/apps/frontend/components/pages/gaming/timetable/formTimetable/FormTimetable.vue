@@ -33,6 +33,7 @@
 
 <script lang="ts" setup>
 import { format } from 'date-fns'
+import { tz } from '@date-fns/tz'
 import FormTimetableEventMenu from '~/components/pages/gaming/timetable/formTimetable/FormTimetableEventMenu.vue'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import getShownHours from '~/components/pages/gaming/timetable/formTimetable/getShownHours'
@@ -55,13 +56,12 @@ interface Calendar {
 
 const { settings } = useSettings()
 
-// VCalendar types start as a day string (Vuetify 4.3), so both days go in as one
-const start = computed(() => {
-  return format(settings.value.config.lanPartyStart ?? new Date(), 'yyyy-MM-dd')
-})
-const end = computed(() => {
-  return format(settings.value.config.lanPartyEnd ?? new Date(), 'yyyy-MM-dd')
-})
+// VCalendar types start as a day string (Vuetify 4.3), so both days go in as one. A party day is held as midnight UTC
+// and read in UTC, as in the device's zone a party west of Greenwich would start a day early.
+const toCalendarDay = (date: Date | null) =>
+  format(date ?? new Date(), 'yyyy-MM-dd', { in: tz('UTC') })
+const start = computed(() => toCalendarDay(settings.value.config.lanPartyStart))
+const end = computed(() => toCalendarDay(settings.value.config.lanPartyEnd))
 const props = defineProps<Props>()
 
 const $emit = defineEmits(['edit', 'delete', 'remind'])

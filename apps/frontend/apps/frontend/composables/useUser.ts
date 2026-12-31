@@ -105,11 +105,15 @@ export default () => {
     // grab the app before the first await, on the server the Nuxt context is gone after it
     const nuxtApp = useNuxtApp()
     const headers = useRequestHeaders(['cookie'])
-    // todo add possibilty to ignore successfull toast
-    const response = await useApiCall<MePayloadSchema>(apiConfig.route, {
-      method: apiConfig.method,
-      headers,
-    })
+    // 'authenticate.me' has no texts, so the check (also run on every PERMISSIONS update) shows no success toast
+    const response = await useApiCall<MePayloadSchema>(
+      apiConfig.route,
+      {
+        method: apiConfig.method,
+        headers,
+      },
+      'authenticate.me',
+    )
     if (!response || response.status === MeStatus.NOT_LOGGED_IN) {
       return false
     }

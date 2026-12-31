@@ -71,8 +71,9 @@ const getCurrentTimeLines = () => {
 describe('FormTimetable', () => {
   beforeEach(() => {
     const { settings } = useSettings()
-    settings.value.config.lanPartyStart = new Date(2026, 9, 16, 16, 0)
-    settings.value.config.lanPartyEnd = new Date(2026, 9, 18, 12, 0)
+    // a party day is stored as midnight UTC
+    settings.value.config.lanPartyStart = new Date('2026-10-16T00:00:00Z')
+    settings.value.config.lanPartyEnd = new Date('2026-10-18T00:00:00Z')
   })
 
   afterEach(() => {
@@ -92,6 +93,19 @@ describe('FormTimetable', () => {
       expect(getDayHeaders()).toEqual(days)
     },
   )
+
+  // West of Greenwich, the device's zone would read midnight UTC as the day before.
+  it('should start with the first party day whatever the zone of the device', () => {
+    useSettings().settings.value.config.language = Language.EN
+    vi.stubEnv('TZ', 'America/New_York')
+    try {
+      renderTimetable()
+
+      expect(getDayHeaders()[0]).toBe('Fri16')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 
   it('should render the events of the shown days', () => {
     renderTimetable()

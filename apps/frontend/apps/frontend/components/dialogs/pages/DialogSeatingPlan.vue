@@ -74,13 +74,11 @@ const sizeLimits = {
 }
 
 const ruleName = (value: string) => {
-  return value.trim() === ''
-    ? $i18n.t('pages.seatingAdmin.dialog.required')
-    : true
+  return value.trim() === '' ? $i18n.t('form.validation.required') : true
 }
 const ruleMeters = (value: string | number) => {
   if (String(value).trim() === '') {
-    return $i18n.t('pages.seatingAdmin.dialog.required')
+    return $i18n.t('form.validation.required')
   }
   const meters = parseMeters(value)
   if (meters === null) {

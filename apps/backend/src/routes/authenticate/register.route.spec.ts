@@ -238,7 +238,7 @@ describe('POST /authenticate/register', () => {
     mockSettings({ selfRegistration: 'false' })
     const app = await setupApp()
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 60; i++) {
       await register(app)
     }
     const refused = await register(app)

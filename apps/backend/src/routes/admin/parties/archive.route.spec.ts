@@ -21,9 +21,20 @@ const archive = async (
   payload: object,
   lanServerSync: Pick<LanServerSync, 'pause'> | null = null,
   stop: () => Promise<void> = () => Promise.resolve(),
+  events: string[] = [],
 ) => {
   const app = await setupFastify()
-  app.decorate('partySimulation', { stop } as never)
+  const suspend = async <T>(
+    work: (stopSimulation: () => Promise<void>) => Promise<T>,
+  ) => {
+    events.push('suspended')
+    try {
+      return await work(stop)
+    } finally {
+      events.push('released')
+    }
+  }
+  app.decorate('partySimulation', { suspend } as never)
   app.decorate('lanServerSync', lanServerSync as LanServerSync | null)
   app.register(archiveRoute, { prefix: '/parties' })
   return await app.inject({ method: 'POST', url: '/parties/archive', payload })
@@ -96,8 +107,9 @@ describe('POST /admin/parties/archive', () => {
     expect(events).toEqual(['paused', 'archived', 'resumed'])
   })
 
-  // A tick that wrote during the wipe would leave simulated rows behind, and the loop would go on with deleted users.
-  it('stops the party simulation before the wipe', async () => {
+  // A tick that wrote during the wipe would leave simulated rows behind, and the loop would go on with deleted users;
+  // a start before the commit would build on them, so the archive holds the simulation until it is done.
+  it('suspends the party simulation and stops it before the wipe', async () => {
     const events: string[] = []
     vi.mocked(archiveParty).mockImplementation(
       async (_db, _next, beforeWipe) => {
@@ -111,10 +123,10 @@ describe('POST /admin/parties/archive', () => {
       return Promise.resolve()
     }
 
-    const response = await archive(NEXT_PARTY, null, stop)
+    const response = await archive(NEXT_PARTY, null, stop, events)
 
     expect(response.statusCode).toBe(200)
-    expect(events).toEqual(['stopped', 'archived'])
+    expect(events).toEqual(['suspended', 'stopped', 'archived', 'released'])
   })
 
   it('rejects start after end', async () => {

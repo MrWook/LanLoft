@@ -23,7 +23,7 @@
         v-model="selectedGames"
         :headers="headers"
         :search="filter.search"
-        :items="data || []"
+        :items="data"
         item-value="name"
         :loading="status === 'pending'"
         show-select
@@ -100,6 +100,8 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogUpdateData from '~/components/dialogs/pages/DialogUpdateData.vue'
 import useGames from '~/composables/admin/useGames'
 import AdminGamesFilter from '~/components/pages/admin/AdminGamesFilter.vue'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
+import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 
 // Composables
 const $games = useGames()
@@ -111,9 +113,14 @@ useHead({
 })
 
 // Data fetching
-const { data, refresh, status } = await useAsyncData('games-list', async () => {
+const {
+  data: loadedGames,
+  refresh,
+  status,
+} = await useAsyncData('games-list', async () => {
   return await $games.apiList()
 })
+const data = useLastLoaded<ListGamesPayloadSchema>(loadedGames, [])
 
 // Selection state
 const selectedGames = ref<string[]>([])
@@ -144,7 +151,7 @@ const headers: DataTableHeader[] = [
 ]
 
 const canMergeSelected = computed(() => {
-  if (selectedGames.value.length !== 2 || !data.value) return false
+  if (selectedGames.value.length !== 2) return false
 
   const game1 = data.value.find((g) => g.name === selectedGames.value[0])
   const game2 = data.value.find((g) => g.name === selectedGames.value[1])
@@ -187,7 +194,7 @@ const onUpdateDataSuccess = async () => {
 }
 
 const onMergeSelected = () => {
-  if (selectedGames.value.length !== 2 || !data.value) return
+  if (selectedGames.value.length !== 2) return
 
   const game1 = data.value.find((g) => g.name === selectedGames.value[0])
   const game2 = data.value.find((g) => g.name === selectedGames.value[1])
@@ -214,12 +221,11 @@ const onConfirmMerge = async () => {
     sourceName: selectedGames.value[1],
   })
 
+  // A refused merge mostly means another admin merged or removed one of the games first, so the list is reloaded
+  // either way and the retry starts from what is stored. The selection stays only after a failure, to retry it.
+  await refresh()
   if (result?.success) {
-    await refresh()
     clearSelection()
-    // Show success notification
-  } else {
-    // Show error notification
   }
 }
 </script>

@@ -4,7 +4,10 @@ import { computed, type ComputedRef } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type DetailsGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/detailsGameInformation.schema'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
@@ -190,5 +193,82 @@ describe('game information details page', () => {
       7,
       'Knee deep in the dead',
     )
+  })
+
+  it('should show the changed content on a live update', async () => {
+    const $gameInformation = mockGameInformation()
+    await renderAsyncComponent(GameInformationDetails)
+    $gameInformation.apiDetail.mockResolvedValue({
+      ...details,
+      content: 'Knee deep in the dead',
+    })
+
+    publishLiveUpdate(LiveUpdateTopic.GAME_INFORMATION)
+    await flushPromises()
+
+    expect($gameInformation.apiDetail).toHaveBeenLastCalledWith(
+      'doom',
+      Language.EN,
+      expect.any(Function),
+    )
+    expect(screen.getByTestId('markdown-view')).toHaveTextContent(
+      'Knee deep in the dead',
+    )
+  })
+
+  it('should show the not found page once the game went away', async () => {
+    const showError = vi.fn()
+    vi.stubGlobal('showError', showError)
+    const $gameInformation = mockGameInformation()
+    await renderAsyncComponent(GameInformationDetails)
+    $gameInformation.apiDetail.mockImplementation(
+      async (
+        _slug: string,
+        _language: string,
+        onError: (code: unknown) => boolean,
+      ) => (onError('notFound') ? null : details),
+    )
+
+    publishLiveUpdate(LiveUpdateTopic.GAME_INFORMATION)
+    await flushPromises()
+
+    expect(showError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ status: 404, fatal: true }),
+    )
+  })
+
+  it('should keep the last content when the reload fails otherwise', async () => {
+    const showError = vi.fn()
+    vi.stubGlobal('showError', showError)
+    const $gameInformation = mockGameInformation()
+    await renderAsyncComponent(GameInformationDetails)
+    $gameInformation.apiDetail.mockImplementation(
+      // the toast of useApiCall tells about the failure, so the page doesn't take it over
+      async (
+        _slug: string,
+        _language: string,
+        onError: (code: unknown) => boolean,
+      ) => (onError('internalServerError') ? details : null),
+    )
+
+    publishLiveUpdate(LiveUpdateTopic.GAME_INFORMATION)
+    await flushPromises()
+
+    expect(showError).not.toHaveBeenCalled()
+    expect(screen.getByTestId('markdown-view')).toHaveTextContent(
+      'Rip and tear',
+    )
+  })
+
+  it('should not reload on a live update while the content can be edited', async () => {
+    const $gameInformation = mockGameInformation(true)
+    await renderAsyncComponent(GameInformationDetails)
+    await userEvent.type(screen.getByRole('textbox'), ' and rip')
+
+    publishLiveUpdate(LiveUpdateTopic.GAME_INFORMATION)
+    await flushPromises()
+
+    expect($gameInformation.apiDetail).toHaveBeenCalledOnce()
+    expect(screen.getByRole('textbox')).toHaveValue('Rip and tear and rip')
   })
 })

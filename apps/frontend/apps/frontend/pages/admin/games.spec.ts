@@ -313,22 +313,39 @@ describe('games page', () => {
     expect(getCheckbox('Quake')).not.toBeChecked()
   })
 
-  it('should keep the selection when merging fails', async () => {
-    const $games = mockGames({ isAllowedToMerge: true, canMergeGames: true })
-    $games.apiMerge.mockResolvedValue(null)
-    await renderPage()
-    await selectGames('Quake', 'Quake III')
-
+  const confirmMerge = async () => {
     await userEvent.click(queryMergeButton()!)
     await userEvent.click(
       within(await screen.findByTestId('dialog-wrapper')).getByRole('button', {
         name: 'pages.gamesAdmin.merge.action',
       }),
     )
+  }
+
+  // Another admin may have merged or removed one of the games first, so the stale rows would refuse the retry too.
+  it('should reload the games and keep the selection when merging fails', async () => {
+    const $games = mockGames({ isAllowedToMerge: true, canMergeGames: true })
+    $games.apiMerge.mockResolvedValue(null)
+    await renderPage()
+    await selectGames('Quake', 'Quake III')
+
+    await confirmMerge()
 
     expect($games.apiMerge).toHaveBeenCalledOnce()
-    expect($games.apiList).toHaveBeenCalledOnce()
+    expect($games.apiList).toHaveBeenCalledTimes(2)
     expect(getCheckbox('Quake')).toBeChecked()
+  })
+
+  it('should keep the listed games when the reload fails', async () => {
+    const $games = mockGames({ isAllowedToMerge: true, canMergeGames: true })
+    await renderPage()
+    $games.apiList.mockResolvedValue(null)
+    await selectGames('Quake', 'Quake III')
+
+    await confirmMerge()
+
+    expect($games.apiList).toHaveBeenCalledTimes(2)
+    expect(table().getByRole('cell', { name: 'Doom' })).toBeInTheDocument()
   })
 
   it('should open the dialog to update the game data', async () => {

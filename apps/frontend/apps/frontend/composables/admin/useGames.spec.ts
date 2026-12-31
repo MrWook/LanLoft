@@ -20,10 +20,10 @@ describe('useGames', () => {
     expect(useApiCall).toHaveBeenCalledWith('/admin/games', {})
   })
 
-  it('should list no games when the request failed', async () => {
+  it('should answer null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useGames().apiList()).toEqual([])
+    expect(await useGames().apiList()).toBeNull()
   })
 
   it.each([

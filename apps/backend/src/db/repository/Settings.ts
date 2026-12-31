@@ -2,6 +2,9 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
 import settingsTable, { SettingsTable } from '../schema/independent/settings'
 
+// the zone of a fresh install, and the one the code falls back to while the setting is missing
+export const DEFAULT_TIME_ZONE = 'Europe/Berlin'
+
 class SettingsRepository {
   constructor(protected db: MySql2Database) {
     this.db = db

@@ -12,9 +12,28 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  # Only the highest version without a pre-release part moves :latest and becomes the latest release: a v1.3.0-rc.1 or
+  # a v1.1.5 backport after v1.2.0 would otherwise hand every latest install the candidate or an older version.
+  channel:
+    runs-on: ubuntu-latest
+    outputs:
+      latest: ${{ steps.check.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: check
+        run: |
+          highest=$(git tag --list 'v*' | grep -v -- - | sort -V | tail -n 1)
+          if [[ "$GITHUB_REF_NAME" != *-* && "$GITHUB_REF_NAME" == "$highest" ]]; then
+            echo latest=true >> "$GITHUB_OUTPUT"
+          else
+            echo latest=false >> "$GITHUB_OUTPUT"
+          fi
+
   # the third-party actions are pinned to a commit, as this job may push images
   images:
-    needs: ci
+    needs: [ci, channel]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,7 +59,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # v1.2.0 is pushed as :1.2.0, :<commit> and :latest, so an update can go back to the image before
+      # v1.2.0 is pushed as :1.2.0, :<commit> and :latest, so an update can go back to the image before; see channel
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -48,7 +67,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=sha,prefix=
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ needs.channel.outputs.latest == 'true' }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           # the folder, not the git checkout, so the frontend's build and .dockerignore apply
@@ -60,11 +79,18 @@ jobs:
 
   # only after both images are pushed, as the setup scripts pin the newest release in a fresh .env
   release:
-    needs: images
+    needs: [channel, images]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+      # a pre-release is never GitHub's latest release, so the setup scripts never pin it
+      - run: |
+          flags=(--latest="$IS_LATEST")
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_LATEST: ${{ needs.channel.outputs.latest }}

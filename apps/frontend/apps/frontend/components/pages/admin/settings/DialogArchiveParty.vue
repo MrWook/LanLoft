@@ -128,13 +128,15 @@ import useParties from '~/composables/pages/general/useParties'
 import useSettings from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   type ArchivePartyPayload,
   PARTY_NAME_MAX_LENGTH,
 } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import type { OpenLoansPayload } from '@repo/shared/src/api/admin/parties/openLoans.schema'
+
+const { ruleRequire } = useFormRules()
 
 const isOpen = defineModel<boolean>()
 

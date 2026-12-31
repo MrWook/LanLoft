@@ -23,7 +23,7 @@ vi.mock('~/composables/pages/gaming/useTournaments', () => ({
 }))
 
 const texts = 'pages.tournaments.teams.dialog'
-const required = 'pages.tournaments.dialog.validation.required'
+const required = 'form.validation.required'
 
 interface RenderOptions {
   teamSize?: number

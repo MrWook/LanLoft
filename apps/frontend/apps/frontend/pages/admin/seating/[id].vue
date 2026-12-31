@@ -49,7 +49,7 @@
           :counter="SEATING_PLAN_NAME_MAX_LENGTH"
           :maxlength="SEATING_PLAN_NAME_MAX_LENGTH"
           :error-messages="
-            draft.name.trim() ? [] : [$t('pages.seatingAdmin.dialog.required')]
+            draft.name.trim() ? [] : [$t('form.validation.required')]
           "
           @update:model-value="onRename"
         />

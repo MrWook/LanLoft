@@ -1,5 +1,6 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import settingsTable from '../schema/independent/settings'
+import { DEFAULT_TIME_ZONE } from '../repository/Settings'
 
 export default async function seedSettings(db: MySql2Database) {
   await db
@@ -29,7 +30,7 @@ export default async function seedSettings(db: MySql2Database) {
       {
         // the IANA time zone of the LAN party, every date the frontend shows is in it
         name: 'timeZone',
-        value: 'Europe/Berlin',
+        value: DEFAULT_TIME_ZONE,
       },
       {
         // whether visitors may sign up on their own, else only an admin creates accounts

@@ -26,7 +26,10 @@
 <script lang="ts" setup>
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { eachDayOfInterval, format } from 'date-fns'
-import { ruleRequire } from '~/utils/formRules'
+import { tz } from '@date-fns/tz'
+import useFormRules from '~/composables/utils/useFormRules'
+
+const { ruleRequire } = useFormRules()
 
 interface Props {
   modelValue?: string
@@ -44,14 +47,18 @@ const select = ref({
   time: '',
 })
 
+// The party days are calendar days held as midnight UTC, so they are counted and named in UTC: in the device's zone
+// a party west of Greenwich would start a day early, and in the party's zone a label could name another day than its
+// value. The time of day typed for a day stays in the device's zone, see toDayAndTime.
 const days = computed(() => {
-  const result = eachDayOfInterval({
-    start: props.start,
-    end: props.end,
-  })
+  const result = eachDayOfInterval(
+    { start: props.start, end: props.end },
+    { in: tz('UTC') },
+  )
   return result.map((entry) => ({
     title: $i18n.d(entry, {
       key: 'weekDay',
+      timeZone: 'UTC',
     }),
     value: format(entry, 'yyyy-MM-dd'),
   }))

@@ -1,3 +1,6 @@
+// Loaded before createServer, which reads APP_LOG_LEVEL and APP_TRUST_PROXY while it builds Fastify, before
+// @fastify/env loads the .env for every other key.
+import 'dotenv/config'
 import createServer from './createServer'
 
 const startServer = async () => {

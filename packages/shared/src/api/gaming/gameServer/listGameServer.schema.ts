@@ -2,7 +2,7 @@ import { Type, type Static } from '@fastify/type-provider-typebox'
 
 const gameServerPlayer = Type.Object({
   name: Type.Optional(Type.String()),
-  raw: Type.Optional(Type.Record(Type.String(), Type.String())),
+  raw: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   ping: Type.Optional(Type.Number()),
   score: Type.Optional(Type.Number()),
   team: Type.Optional(Type.String()),

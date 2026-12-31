@@ -115,9 +115,9 @@ const hasCard = computed(() =>
 
 // the backend works out whether the uid is a valid one
 const ruleRequired = (value: string) =>
-  value.trim() === '' ? $i18n.t('pages.ordersAdmin.validation.required') : true
+  value.trim() === '' ? $i18n.t('form.validation.required') : true
 const ruleUser = (value: number | null) =>
-  value === null ? $i18n.t('pages.ordersAdmin.validation.required') : true
+  value === null ? $i18n.t('form.validation.required') : true
 
 // The button is disabled while the request is on its way, so a second click can't send the card twice
 const isLinking = ref(false)

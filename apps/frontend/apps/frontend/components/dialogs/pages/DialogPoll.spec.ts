@@ -147,7 +147,9 @@ describe('DialogPoll', () => {
 
       await submit()
 
-      expect(await screen.findAllByText('is required.')).toHaveLength(2)
+      expect(
+        await screen.findAllByText('form.validation.required'),
+      ).toHaveLength(2)
       expect(apiCreate).not.toHaveBeenCalled()
     })
 
@@ -162,7 +164,7 @@ describe('DialogPoll', () => {
       await submit()
 
       expect(
-        await screen.findByText(/^needs to be later than/),
+        await screen.findByText('form.validation.minDate'),
       ).toBeInTheDocument()
       expect(apiCreate).not.toHaveBeenCalled()
     })

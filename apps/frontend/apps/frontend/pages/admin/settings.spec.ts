@@ -2,9 +2,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { nextTick } from 'vue'
 import renderComponent from '~~/tests/utils/renderComponent'
-import useSettings, { type MenuRoutes } from '~/composables/useSettings'
+import useSettings, {
+  type Config,
+  type MenuRoutes,
+} from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import download from '~/utils/download'
 import { Language } from '~/types'
@@ -16,11 +18,16 @@ vi.mock('~/utils/download', () => ({
   default: vi.fn(),
 }))
 
-const renderPage = async (menu: MenuRoutes[] = []) => {
+// The form copies the settings on setup, so a test changes them through config before the page renders.
+const renderPage = async (
+  menu: MenuRoutes[] = [],
+  config: Partial<Config> = {},
+) => {
   const { settings } = useSettings()
   settings.value.config = {
-    lanPartyStart: new Date('2026-10-16T12:00:00'),
-    lanPartyEnd: new Date('2026-10-18T12:00:00'),
+    // a party day is stored as midnight UTC
+    lanPartyStart: new Date('2026-10-16T00:00:00Z'),
+    lanPartyEnd: new Date('2026-10-18T00:00:00Z'),
     language: Language.EN,
     name: 'LanLoft',
     livestreamUrl: 'http://stream.lan/live/lanloft.flv',
@@ -29,6 +36,7 @@ const renderPage = async (menu: MenuRoutes[] = []) => {
     selfRegistrationApproval: true,
     screenPanels: ['nowNext', 'playing'],
     screenInterval: 20,
+    ...config,
   }
   settings.value.menu = menu
   renderComponent(Settings)
@@ -116,8 +124,8 @@ describe('settings page', () => {
       method: 'put',
       body: {
         settings: {
-          lanPartyStart: new Date('2026-10-16T12:00:00'),
-          lanPartyEnd: new Date('2026-10-18T12:00:00'),
+          lanPartyStart: '2026-10-16',
+          lanPartyEnd: '2026-10-18',
           language: Language.EN,
           name: 'LanLoft',
           livestreamUrl: 'http://stream.lan/live/lanloft.flv',
@@ -153,8 +161,8 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings).toEqual({
-      lanPartyStart: new Date('2026-10-20'),
-      lanPartyEnd: new Date('2026-10-22'),
+      lanPartyStart: '2026-10-20',
+      lanPartyEnd: '2026-10-22',
       language: Language.EN,
       name: 'Frag',
       livestreamUrl: 'http://obs.lan/live/stage.flv',
@@ -164,7 +172,64 @@ describe('settings page', () => {
       screenPanels: 'nowNext,playing',
       screenInterval: '20',
     })
-    expect(settings.value.config.lanPartyStart).toEqual(new Date('2026-10-20'))
+    // the app keeps the stored settings until the backend took the new ones
+    expect(settings.value.config.name).toBe('LanLoft')
+  })
+
+  it('should show the stored settings after a save', async () => {
+    const settings = await renderPage()
+    vi.mocked(useApiCall)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce({
+        settings: {
+          lanPartyStart: '2026-10-20',
+          lanPartyEnd: '2026-10-22',
+          language: Language.EN,
+          name: 'Frag',
+          livestreamUrl: '',
+          timeZone: 'Europe/Berlin',
+        },
+        menu: [],
+      })
+
+    await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+    await userEvent.type(screen.getByLabelText('pages.settings.name'), 'Frag')
+    await save()
+
+    await waitFor(() => {
+      expect(useApiCall).toHaveBeenLastCalledWith('/admin/settings', {
+        method: 'get',
+      })
+    })
+    await waitFor(() => {
+      expect(settings.value.config.name).toBe('Frag')
+    })
+    expect(screen.getByLabelText('pages.settings.lanPartyStart')).toHaveValue(
+      '2026-10-20',
+    )
+  })
+
+  it('should not change the settings of the app while editing', async () => {
+    const settings = await renderPage()
+
+    await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+    await userEvent.type(screen.getByLabelText('pages.settings.name'), 'Frag')
+
+    expect(settings.value.config.name).toBe('LanLoft')
+  })
+
+  // West of Greenwich, the device's zone would read midnight UTC as the day before.
+  it('should show the party days as stored whatever the zone of the device', async () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    try {
+      await renderPage()
+
+      expect(screen.getByLabelText('pages.settings.lanPartyStart')).toHaveValue(
+        '2026-10-16',
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('should keep the approval switch disabled while signing up is off', async () => {
@@ -197,8 +262,7 @@ describe('settings page', () => {
   })
 
   it('should save the screen panels in the order they were selected', async () => {
-    const settings = await renderPage()
-    settings.value.config.screenPanels = []
+    await renderPage([], { screenPanels: [] })
 
     await userEvent.click(screen.getByLabelText('pages.settings.screenPanels'))
     await userEvent.click(
@@ -217,9 +281,7 @@ describe('settings page', () => {
   })
 
   it('should not save without a screen panel', async () => {
-    const settings = await renderPage()
-    settings.value.config.screenPanels = []
-    await nextTick()
+    await renderPage([], { screenPanels: [] })
 
     await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
 
@@ -262,7 +324,9 @@ describe('settings page', () => {
     await userEvent.clear(screen.getByLabelText('pages.settings.name'))
     await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
 
-    expect(await screen.findByText('is required.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
   })
 
@@ -283,12 +347,13 @@ describe('settings page', () => {
   })
 
   it('should not save without a time zone', async () => {
-    const settings = await renderPage()
-    settings.value.config.timeZone = ''
+    await renderPage([], { timeZone: '' })
 
     await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
 
-    expect(await screen.findByText('is required.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
   })
 

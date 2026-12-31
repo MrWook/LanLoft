@@ -169,10 +169,10 @@ const stockLimits = { min: 0, max: ORDER_STOCK_MAX }
 
 // the backend refuses a name of only spaces as well
 const ruleName = (value: string) =>
-  value.trim() === '' ? $i18n.t('pages.ordersAdmin.validation.required') : true
+  value.trim() === '' ? $i18n.t('form.validation.required') : true
 const rulePrice = (value: string) => {
   if (value.trim() === '') {
-    return $i18n.t('pages.ordersAdmin.validation.required')
+    return $i18n.t('form.validation.required')
   }
   const price = parsePriceInput(value)
   return price !== null && price <= ORDER_PRICE_MAX

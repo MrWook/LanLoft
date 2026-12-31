@@ -286,6 +286,7 @@ import useUser from '~/composables/useUser'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
 import useOrders from '~/composables/pages/general/useOrders'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import foodRunStatusColors from '~/utils/foodRunStatusColors'
 import pollInterval from '~/utils/pollInterval'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
@@ -326,21 +327,28 @@ const runId = /^[1-9]\d*$/.test(routeId) ? Number(routeId) : null
 
 const loadBalance = async () => {
   if (!$orders.isAllowedToListOwn.value) {
-    return
+    return null
   }
-  const payload = await $orders.apiBalance()
-  // A failed reload keeps the balance shown.
-  if (payload) {
-    balance.value = payload.balance
-  }
+  return await $orders.apiBalance()
 }
 
+// A change of the page and the live updates reload at once, so only the answers of the newest reload are shown.
+const newestRequest = useNewestRequest()
 const refresh = async () => {
   if (runId !== null) {
-    const [loaded] = await Promise.all([$foodRuns.get(runId), loadBalance()])
-    // A failed reload keeps the run shown.
+    const answers = await newestRequest(
+      async () => await Promise.all([$foodRuns.get(runId), loadBalance()]),
+    )
+    if (answers === undefined) {
+      return
+    }
+    const [loaded, ownBalance] = answers
+    // A failed reload keeps the run and the balance shown.
     if (loaded) {
       run.value = loaded
+    }
+    if (ownBalance) {
+      balance.value = ownBalance.balance
     }
   }
   isLoaded.value = true

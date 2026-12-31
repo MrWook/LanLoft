@@ -62,9 +62,7 @@ watch(isDialogOpen, (isOpen) => {
 })
 
 const ruleRequireText = (value: string) => {
-  return value.trim() === ''
-    ? $i18n.t('pages.tournaments.dialog.validation.required')
-    : true
+  return value.trim() === '' ? $i18n.t('form.validation.required') : true
 }
 
 const onSave = async () => {

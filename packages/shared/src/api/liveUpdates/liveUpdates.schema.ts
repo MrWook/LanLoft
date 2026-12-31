@@ -22,6 +22,8 @@ export enum LiveUpdateTopic {
   DUTY = 'duty',
   HELP_DESK = 'helpDesk',
   FOOD_RUNS = 'foodRuns',
+  // the routes a user holds, which the frontend loads again for its menu and buttons
+  PERMISSIONS = 'permissions',
 }
 
 export interface LiveUpdatesMessage {

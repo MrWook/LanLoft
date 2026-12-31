@@ -124,6 +124,20 @@ describe('usePermissions', () => {
         { admin: ['users'] },
       ])
     })
+
+    // an admin who changes the user's group, which checkUser then loads
+    it('should follow a change of the permissions while logged in', () => {
+      allowRoute('GET', '/api/admin/users')
+      const { userMenu } = usePermissions()
+      expect(keys(userMenu.value)).toEqual([
+        { general: ['rules'] },
+        { admin: ['users'] },
+      ])
+
+      useUser().user.value.permissions = []
+
+      expect(keys(userMenu.value)).toEqual([{ general: ['rules'] }])
+    })
   })
 
   describe('checkRoutePermission', () => {
@@ -177,6 +191,23 @@ describe('usePermissions', () => {
       grantPermissions('settingsEdit')
 
       expect(checkIfRouteIsAllowed('/admin/settings')).toBe(true)
+    })
+
+    it('should check a page below a protected entry against that entry', () => {
+      const { checkIfRouteIsAllowed } = usePermissions()
+
+      expect(checkIfRouteIsAllowed('/admin/users/7')).toBe(false)
+      expect(checkIfRouteIsAllowed('/admin/users/7/print')).toBe(false)
+
+      allowRoute('GET', '/api/admin/users')
+
+      expect(checkIfRouteIsAllowed('/admin/users/7')).toBe(true)
+    })
+
+    it('should match an entry only at a segment boundary', () => {
+      expect(usePermissions().checkIfRouteIsAllowed('/admin/usersExport')).toBe(
+        true,
+      )
     })
   })
 })

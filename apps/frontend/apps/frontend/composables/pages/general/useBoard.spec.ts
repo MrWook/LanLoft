@@ -48,6 +48,20 @@ const borrowedByMe = post({
 })
 const found = post({ id: 4, kind: BoardPostKind.FOUND, author: alyx })
 
+// The first request answers only when the test says so, every later one at once.
+const holdFirstAnswer = () => {
+  let answer: (value: unknown) => void = vi.fn()
+  vi.mocked(useApiCall).mockReturnValueOnce(
+    // eslint-disable-next-line compat/compat
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+  return (value: unknown) => {
+    answer(value)
+  }
+}
+
 describe('useBoard', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
@@ -73,6 +87,19 @@ describe('useBoard', () => {
     await $board.load()
 
     expect($board.posts.value).toHaveLength(4)
+  })
+
+  it('should drop an older answer that arrives after a newer one', async () => {
+    const answerFirst = holdFirstAnswer()
+    vi.mocked(useApiCall).mockResolvedValue({ posts: [ownLend] })
+    const $board = useBoard()
+
+    const first = $board.load()
+    await $board.load()
+    answerFirst({ posts: [ownLend, lentByMe] })
+    await first
+
+    expect($board.posts.value).toEqual([ownLend])
   })
 
   it('should filter by kind', async () => {

@@ -58,9 +58,11 @@ import {
   USERNAME_MAX_LENGTH,
 } from '@repo/shared/src/api/admin/users/createUser.schema'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
-import { ruleMinLength, ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import useUser from '~/composables/useUser'
 import useSettings from '~/composables/useSettings'
+
+const { ruleMinLength, ruleRequire } = useFormRules()
 
 const isDialogOpen = defineModel<boolean>({ required: true })
 

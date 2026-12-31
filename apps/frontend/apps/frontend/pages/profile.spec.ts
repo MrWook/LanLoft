@@ -139,7 +139,9 @@ describe('profile page', () => {
 
     await save()
 
-    expect(await screen.findAllByText('is required.')).toHaveLength(3)
+    expect(await screen.findAllByText('form.validation.required')).toHaveLength(
+      3,
+    )
     expect(useApiCall).not.toHaveBeenCalled()
   })
 
@@ -150,7 +152,7 @@ describe('profile page', () => {
     await save()
 
     expect(
-      await screen.findByText('needs at least 2 characters.'),
+      await screen.findByText('form.validation.minLength'),
     ).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
   })
@@ -192,7 +194,9 @@ describe('profile page', () => {
     expect(
       screen.queryByText('pages.profile.mustChangePassword'),
     ).not.toBeInTheDocument()
-    expect(screen.queryByText('is required.')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('form.validation.required'),
+    ).not.toBeInTheDocument()
   })
 
   it('should keep the form when the change fails', async () => {

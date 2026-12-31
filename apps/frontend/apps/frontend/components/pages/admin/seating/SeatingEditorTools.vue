@@ -175,7 +175,7 @@ const typedHall = () => {
 
 const ruleHall = (value: string, axis: Axis) => {
   if (value.trim() === '') {
-    return $i18n.t('pages.seatingAdmin.dialog.required')
+    return $i18n.t('form.validation.required')
   }
   if (parseMeters(value) === null) {
     return $i18n.t('pages.seatingAdmin.dialog.sizeDecimals')

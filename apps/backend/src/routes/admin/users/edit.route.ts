@@ -44,6 +44,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           LiveUpdateTopic.USERS,
           LiveUpdateTopic.SEATING,
           LiveUpdateTopic.HELP_DESK,
+          // the group and isSuper decide what the user holds
+          LiveUpdateTopic.PERMISSIONS,
         ],
       },
     },

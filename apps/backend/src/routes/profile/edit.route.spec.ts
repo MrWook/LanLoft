@@ -1,4 +1,5 @@
 import type { RouteOptions } from 'fastify'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import UsersRepository from '../../db/repository/Users'
@@ -48,7 +49,15 @@ describe('PUT /profile', () => {
         config: {
           name: 'profileEdit',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+          liveUpdateTopics: [
+            LiveUpdateTopic.ATTENDEES,
+            LiveUpdateTopic.USERS,
+            LiveUpdateTopic.BOARD,
+            LiveUpdateTopic.DUTY,
+            LiveUpdateTopic.HELP_DESK,
+            LiveUpdateTopic.FOOD_RUNS,
+            LiveUpdateTopic.PLAYING,
+          ],
         },
       },
     ])
@@ -62,7 +71,7 @@ describe('PUT /profile', () => {
       id: 5,
       username: 'user1',
       password: 'hash',
-      status: null,
+      status: UserStatus.ACTIVE,
       isSuper: false,
       mustChangePassword: false,
       passwordChangedAt: null,

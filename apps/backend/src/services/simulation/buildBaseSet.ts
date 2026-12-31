@@ -11,7 +11,9 @@ import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderType
 import type { LayoutElement } from '@repo/shared/src/api/admin/seating/editSeatingPlan.schema'
 import UsersRepository from '../../db/repository/Users'
 import PermissionGroupsRepository from '../../db/repository/PermissionGroups'
-import SettingsRepository from '../../db/repository/Settings'
+import SettingsRepository, {
+  DEFAULT_TIME_ZONE,
+} from '../../db/repository/Settings'
 import SeatingRepository from '../../db/repository/Seating'
 import OrderCatalogRepository from '../../db/repository/OrderCatalog'
 import type SimulationClient from './SimulationClient'
@@ -119,7 +121,7 @@ const ensureUsers = async (fastify: FastifyInstance): Promise<SimUser[]> => {
 
 const ensurePartyDates = async (fastify: FastifyInstance) => {
   const settings = new SettingsRepository(fastify.db)
-  const timeZone = (await settings.findValue('timeZone')) ?? 'Europe/Berlin'
+  const timeZone = (await settings.findValue('timeZone')) ?? DEFAULT_TIME_ZONE
   const today = todayIn(timeZone)
   const start = (await settings.findValue('lanPartyStart')) ?? ''
   const end = (await settings.findValue('lanPartyEnd')) ?? ''

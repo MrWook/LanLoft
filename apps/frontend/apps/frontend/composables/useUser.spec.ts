@@ -282,10 +282,11 @@ describe('useUser', () => {
       expect(await checkUser()).toBe(true)
 
       expect(useRequestHeaders).toHaveBeenCalledWith(['cookie'])
-      expect(useApiCall).toHaveBeenCalledWith('/authenticate/me', {
-        method: 'post',
-        headers: { cookie: 'token=abc' },
-      })
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/authenticate/me',
+        { method: 'post', headers: { cookie: 'token=abc' } },
+        'authenticate.me',
+      )
       expect(user.value).toEqual(loggedInUser)
     })
 

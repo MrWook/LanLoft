@@ -1,4 +1,5 @@
 import useApiCall from '~/composables/utils/useApiCall'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import usePermissions from '~/composables/usePermissions'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
@@ -47,11 +48,17 @@ export default function useHelpDesk() {
   const isQueueLoaded = ref(false)
 
   // the route is behind helpDeskMine, so the call of someone without it would only fail
+  // Each list has its own newest request, as one load reads both.
+  const newestMine = useNewestRequest()
+  const newestQueue = useNewestRequest()
   const loadMine = async () => {
     if (!isAllowedToSeeMine.value) {
       return
     }
-    const payload = await apiMine()
+    const payload = await newestMine(apiMine)
+    if (payload === undefined) {
+      return
+    }
     loadedMine.value = payload?.tickets ?? null
     if (payload) {
       isMineLoaded.value = true
@@ -63,7 +70,10 @@ export default function useHelpDesk() {
     if (!isAllowedToSeeQueue.value) {
       return
     }
-    const payload = await apiQueue()
+    const payload = await newestQueue(apiQueue)
+    if (payload === undefined) {
+      return
+    }
     loadedQueue.value = payload?.tickets ?? null
     if (payload) {
       isQueueLoaded.value = true

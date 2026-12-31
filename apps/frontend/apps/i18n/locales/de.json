@@ -11,7 +11,10 @@
       "ipRequired": "IP-Adresse ist erforderlich",
       "ipInvalid": "Ungültiges IP-Adressformat",
       "portRange": "Port muss zwischen 1 und 65535 liegen",
-      "gameRequired": "Spielauswahl ist erforderlich"
+      "gameRequired": "Spielauswahl ist erforderlich",
+      "required": "Das ist ein Pflichtfeld.",
+      "minLength": "Braucht mindestens {minLength} Zeichen.",
+      "minDate": "Muss nach {date} liegen."
     }
   },
   "pages": {
@@ -129,13 +132,10 @@
     },
     "games": {
       "header": "Spielinformationen",
-      "text": "Hier findest du zusätzliche Informationen zu den Spielen, damit sie im LAN laufen. Wenn du ein Spiel spielen willst, das zusätzlichen Aufwand braucht, melde dich bei einem der Veranstalter.",
       "dialog": {
         "header": "Spiel hinzufügen",
         "editHeader": "Spiel bearbeiten",
         "name": "Spielname",
-        "content": "Inhalt",
-        "language": "Sprache",
         "game": "Spiel",
         "gameHint": "Das Cover dieses Spiels wird in der Liste gezeigt"
       }
@@ -173,20 +173,7 @@
       }
     },
     "server": {
-      "header": "Game-Server",
-      "dialog": {
-        "header": "Server hinzufügen",
-        "name": "Servername eingeben",
-        "nameSelect": "Servername auswählen",
-        "ip": "IP-Adresse",
-        "port": "Port",
-        "customServer": "Spiel nicht in der Liste."
-      },
-      "nameView": "Servername",
-      "player": "Spieler",
-      "map": "Map",
-      "serverOffline": "Serverinformationen konnten nicht abgerufen werden.",
-      "serverInfoMissing": "Keine weiteren Serverinformationen vorhanden."
+      "header": "Game-Server"
     },
     "poll": {
       "header": "Abstimmungen",
@@ -241,9 +228,6 @@
         "drafts": "Entwürfe",
         "done": "Beendete Turniere"
       },
-      "startsAt": "Beginn",
-      "game": "Spiel",
-      "mode": "Modus",
       "teamCount": "Noch kein Team | Ein Team | {n} Teams",
       "teamCountMax": "{n}/{max} Teams",
       "teamSize": "{size}v{size}",
@@ -425,7 +409,6 @@
         "start": "Turnier starten",
         "reset": "Zurücksetzen",
         "addTeam": "Team hinzufügen",
-        "editTeam": "Team bearbeiten",
         "removeTeam": "Team entfernen",
         "addMember": "Mitglied hinzufügen",
         "removeMember": "Mitglied entfernen",
@@ -531,7 +514,6 @@
         "pointsPerRank": "Punkte pro Platz",
         "pointsPerRankHint": "Durch Kommas getrennt, der beste Platz zuerst, z. B. 10, 8, 6",
         "validation": {
-          "required": "Das ist ein Pflichtfeld.",
           "range": "Der Wert muss zwischen {min} und {max} liegen.",
           "minTeamSize": "Die Mindestzahl darf nicht größer sein als die Teamgröße.",
           "advanceInvalid": "Es müssen weniger Teams weiterkommen, als im Match spielen, und die Teams pro Match müssen sich gleichmäßig auf die Weiterkommenden aufteilen lassen.",
@@ -594,8 +576,7 @@
       }
     },
     "playing": {
-      "header": "Wird gerade gespielt",
-      "list": "Spieler:"
+      "header": "Wird gerade gespielt"
     },
     "livestream": {
       "header": "Livestream",
@@ -988,7 +969,6 @@
         "debt": "Geschuldet"
       },
       "validation": {
-        "required": "Das ist ein Pflichtfeld.",
         "priceInvalid": "Gib einen Preis von {min} bis {max} € an, mit höchstens zwei Nachkommastellen.",
         "stockInvalid": "Gib eine ganze Zahl von {min} bis {max} an oder lass das Feld leer.",
         "quantityInvalid": "Gib eine ganze Zahl von {min} bis {max} an.",
@@ -1136,10 +1116,8 @@
         "clearLink": "Verknüpfung entfernen"
       },
       "server": {
-        "addServer": "Server hinzufügen",
         "noServers": "Noch keine Game-Server eingetragen",
         "noServersSubtext": "Leg den ersten Game-Server über „Hinzufügen“ an.",
-        "description": "Verwalte und überwache deine Game-Server",
         "dialog": {
           "addTitle": "Game-Server hinzufügen",
           "editTitle": "Game-Server bearbeiten",
@@ -1155,17 +1133,11 @@
           "monitored": "Überwacht"
         },
         "messages": {
-          "serverAdded": "Game-Server erfolgreich hinzugefügt",
-          "serverUpdated": "Game-Server erfolgreich aktualisiert",
-          "serverDeleted": "Game-Server erfolgreich gelöscht",
-          "serverDeleteError": "Fehler beim Löschen des Game-Servers",
-          "copiedToClipboard": "IP-Adresse in die Zwischenablage kopiert",
-          "copyError": "Fehler beim Kopieren in die Zwischenablage"
+          "copiedToClipboard": "IP-Adresse in die Zwischenablage kopiert"
         },
         "info": {
           "ipAddress": "IP-Adresse",
           "serverName": "Servername",
-          "status": "Status",
           "online": "Online",
           "offline": "Offline",
           "players": "Spieler",
@@ -1257,7 +1229,6 @@
         "depth": "Tiefe der Halle",
         "header": "Sitzplan hinzufügen",
         "name": "Name",
-        "required": "Das ist ein Pflichtfeld.",
         "sizeDecimals": "In Metern mit höchstens einer Nachkommastelle, z. B. 19,6.",
         "sizeRange": "Der Wert muss zwischen {min} und {max} m liegen.",
         "width": "Breite der Halle"
@@ -1735,7 +1706,6 @@
     }
   },
   "logout": {
-    "logout": "Abmelden",
     "error": "Abmelden fehlgeschlagen",
     "success": "Erfolgreich abgemeldet"
   },
@@ -1747,8 +1717,7 @@
       "attendees": "Teilnehmer",
       "rules": "Regeln",
       "faq": "FAQ",
-      "downloads": "Downloads",
-      "merchandise": "Merchandise"
+      "downloads": "Downloads"
     },
     "gaming": {
       "title": "Gaming",
@@ -1784,10 +1753,7 @@
       "permissionGroups": "Berechtigungen",
       "settings": "Einstellungen",
       "auditLog": "Änderungsprotokoll"
-    },
-    "orderSystem": "Wampenpflege",
-    "logout": "Abmelden",
-    "game": "{currentGame} Informationen"
+    }
   },
   "fetch": {
     "errors": {
@@ -1899,7 +1865,8 @@
       "foodRunPaidByBalance": "Der Anteil wurde mit Guthaben bezahlt.",
       "playerAlreadyLinked": "Dieser Rechner gehört bereits jemand anderem.",
       "simulationUnavailable": "Die Party-Simulation ist ausgeschaltet.",
-      "simulationRunning": "Die Party-Simulation läuft bereits."
+      "simulationRunning": "Die Party-Simulation läuft bereits.",
+      "simulationSuspended": "Die Party wird gerade archiviert, starte die Simulation danach noch einmal."
     }
   },
   "server": {
@@ -1908,14 +1875,8 @@
     "API_PUT_SUCCEED": "Das Bearbeiten war erfolgreich.",
     "API_FAILED": "Es ist ein Fehler aufgetreten"
   },
-  "languages": {
-    "de": "Deutsch",
-    "en": "Englisch"
-  },
-  "descriptionMissing": "Beschreibung fehlt",
   "showMore": "Mehr",
   "add": "Hinzufügen",
-  "update": "Aktualisieren",
   "remove": "Entfernen",
   "edit": "Bearbeiten",
   "back": "Zurück",

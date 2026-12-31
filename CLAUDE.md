@@ -31,7 +31,7 @@ yarn test:visual  # turbo run test:visual — screenshot comparison, starts its 
 yarn format       # prettier --write on **/*.{ts,tsx,md}
 ```
 
-To scope a command to one workspace, either `cd` into it or use Turbo's filter, e.g. `turbo run test --filter=@lan-loft/backend`.
+To scope a command to one workspace, either `cd` into it or use Turbo's filter, e.g. `turbo run test --filter=@lan-loft/backend`. `test`, `typecheck`, `lint` and `lint:check` depend on the script-less `transit` task (`"dependsOn": ["^transit"]`), which puts the hashes of the workspaces a workspace depends on into its own, so a change in `packages/shared` is no cache hit for the apps.
 
 Never run the kinds of tests at the same time: run `yarn test`, `yarn test:e2e` and `yarn test:visual` one after another, each only once the previous one has finished.
 

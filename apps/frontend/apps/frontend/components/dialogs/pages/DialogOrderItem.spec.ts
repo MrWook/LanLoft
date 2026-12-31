@@ -312,7 +312,7 @@ describe('DialogOrderItem', () => {
       await submit()
 
       expect(
-        await screen.findAllByText(`${texts}.validation.required`),
+        await screen.findAllByText('form.validation.required'),
       ).toHaveLength(2)
       expect(apiSaveItem).not.toHaveBeenCalled()
       expect(view.emitted('saved')).toBeUndefined()
@@ -327,7 +327,7 @@ describe('DialogOrderItem', () => {
       await submit()
 
       expect(
-        await screen.findByText(`${texts}.validation.required`),
+        await screen.findByText('form.validation.required'),
       ).toBeInTheDocument()
       expect(apiSaveItem).not.toHaveBeenCalled()
     })

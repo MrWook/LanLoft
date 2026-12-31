@@ -2,34 +2,33 @@ import useSettings from './useSettings'
 import type { MenuRoutes } from './useSettings'
 import useUser from './useUser'
 
-interface PermissionState {
-  userMenu: MenuRoutes[]
-}
-
-const state = reactive<PermissionState>({
-  userMenu: [],
-})
-
 export default () => {
   const { user } = useUser()
   const { settings } = useSettings()
 
-  const getMenuEntry = (
-    menu: MenuRoutes[],
-    path: string,
-  ): MenuRoutes | null => {
+  const getMenuEntries = (menu: MenuRoutes[]): MenuRoutes[] => {
+    return menu.flatMap((entry) => {
+      return entry.children ? getMenuEntries(entry.children) : [entry]
+    })
+  }
+
+  // A page below a menu entry (a tournament, a food run, the seating editor) belongs to that entry, so it takes the
+  // entry with the longest path that ends at a segment boundary of the page's path
+  const getMenuEntry = (menu: MenuRoutes[], path: string) => {
     let searchedEntry: MenuRoutes | null = null
-    menu.forEach((entry) => {
-      if (entry.children) {
-        const temp = getMenuEntry(entry.children, path)
-        if (temp) {
-          searchedEntry = temp
-        }
-      } else if (entry.props?.to === path) {
+    getMenuEntries(menu).forEach((entry) => {
+      const to = entry.props?.to
+      if (!to || (path !== to && !path.startsWith(`${to}/`))) {
+        return
+      }
+      if (
+        !searchedEntry ||
+        to.length > (searchedEntry.props?.to?.length ?? 0)
+      ) {
         searchedEntry = entry
       }
     })
-    return searchedEntry
+    return searchedEntry as MenuRoutes | null
   }
 
   const checkRoutePermission = (path: string, method: string) => {
@@ -86,13 +85,9 @@ export default () => {
     }, [])
   }
 
-  watch(
-    [() => settings.value.menu, () => user.value.isLoggedIn],
-    () => {
-      state.userMenu = parseMenuWithPermissions(settings.value.menu)
-    },
-    { immediate: true, deep: true },
-  )
+  // A computed of the request's own state, so a server render never shares a menu with another visitor, it follows a
+  // change of the permissions too, and a call per navigation (the auth middleware) leaves no watcher behind
+  const userMenu = computed(() => parseMenuWithPermissions(settings.value.menu))
 
   const checkIfRouteIsAllowed = (pathTo: string) => {
     // home is always allowed
@@ -112,7 +107,7 @@ export default () => {
   }
 
   return {
-    ...toRefs(state),
+    userMenu,
     checkRoutePermission,
     checkIfRouteIsAllowed,
     checkPermissionByRouteName,

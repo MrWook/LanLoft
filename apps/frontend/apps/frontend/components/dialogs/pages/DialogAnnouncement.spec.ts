@@ -123,7 +123,9 @@ describe('DialogAnnouncement', () => {
       await screen.findByRole('button', { name: 'form.submit' }),
     )
 
-    expect(await screen.findByText('is required.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
     expect(apiCreate).not.toHaveBeenCalled()
     expect(view.emitted('save')).toBeUndefined()
   })

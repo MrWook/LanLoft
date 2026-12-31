@@ -333,7 +333,8 @@ describe('screen page', () => {
     })
   })
 
-  it('should refetch the settings and follow them when they change', async () => {
+  // plugins/settingsAndPermissions refetches the settings on SETTINGS for the whole app
+  it('should follow the settings when they change', async () => {
     configure(['nowNext'])
     data.timetable = [running]
     settingsResponse = {
@@ -352,7 +353,7 @@ describe('screen page', () => {
     await renderPage()
     expect(screen.getByTestId('screen-now')).toBeInTheDocument()
 
-    publishLiveUpdate(LiveUpdateTopic.SETTINGS)
+    await useSettings().getSettings()
 
     await waitFor(() => {
       expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
@@ -538,19 +539,18 @@ describe('screen page', () => {
     ])
 
     await renderPage()
+    const urls = () => vi.mocked(useApiCall).mock.calls.map(([url]) => url)
+    const loaded = urls().length
     publishLiveUpdate(
       LiveUpdateTopic.TIMETABLE,
       LiveUpdateTopic.ANNOUNCEMENTS,
       LiveUpdateTopic.TOURNAMENTS,
       LiveUpdateTopic.PLAYING,
       LiveUpdateTopic.DUTY,
-      LiveUpdateTopic.SETTINGS,
     )
 
-    const urls = () => vi.mocked(useApiCall).mock.calls.map(([url]) => url)
-    // the settings come with the app otherwise, the live update makes the page fetch them itself
     await waitFor(() => {
-      expect(urls()).toContain('/admin/settings')
+      expect(urls().length).toBeGreaterThan(loaded)
     })
     for (const url of urls()) {
       expect(SCREEN_ROUTES).toContain(url)

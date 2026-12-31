@@ -17,7 +17,7 @@ describe('GET /gaming/timetable.ics', () => {
       {
         id: 2,
         title: 'Finals',
-        details: null,
+        details: '',
         start: new Date('2026-11-22T17:00:00Z'),
         end: new Date('2026-11-22T18:00:00Z'),
       },

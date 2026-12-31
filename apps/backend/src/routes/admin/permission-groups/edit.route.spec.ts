@@ -1,3 +1,4 @@
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import pluginRoutes from '@fastify/routes'
@@ -63,7 +64,11 @@ describe('PUT /admin/permission-groups/:id', () => {
     expect(routes).toEqual([
       {
         method: 'PUT',
-        config: { name: 'permissionGroupsEdit', isPermissionNeeded: true },
+        config: {
+          name: 'permissionGroupsEdit',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.PERMISSIONS],
+        },
       },
     ])
   })

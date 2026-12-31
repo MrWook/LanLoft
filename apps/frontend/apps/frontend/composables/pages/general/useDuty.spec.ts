@@ -34,6 +34,20 @@ const saturday = shift(
   '2019-11-23T12:00:00.000Z',
 )
 
+// The first request answers only when the test says so, every later one at once.
+const holdFirstAnswer = () => {
+  let answer: (value: unknown) => void = vi.fn()
+  vi.mocked(useApiCall).mockReturnValueOnce(
+    // eslint-disable-next-line compat/compat
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+  return (value: unknown) => {
+    answer(value)
+  }
+}
+
 describe('useDuty', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
@@ -48,6 +62,19 @@ describe('useDuty', () => {
 
     expect(useApiCall).toHaveBeenCalledWith('/general/duty', {})
     expect($duty.isLoaded.value).toBe(true)
+  })
+
+  it('should drop an older answer that arrives after a newer one', async () => {
+    const answerFirst = holdFirstAnswer()
+    vi.mocked(useApiCall).mockResolvedValue({ shifts: [saturday] })
+    const $duty = useDuty()
+
+    const first = $duty.load()
+    await $duty.load()
+    answerFirst({ shifts: [evening, saturday] })
+    await first
+
+    expect($duty.shifts.value).toEqual([saturday])
   })
 
   it('should group by the day a shift starts in the party time zone', async () => {

@@ -70,7 +70,7 @@
 <script lang="ts" setup>
 import { addHours, format, startOfHour } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useDuty from '~/composables/pages/general/useDuty'
 import { type DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
@@ -79,6 +79,8 @@ import {
   DUTY_NOTE_MAX_LENGTH,
   DUTY_TITLE_MAX_LENGTH,
 } from '@repo/shared/src/api/general/duty/dutyFields.schema'
+
+const { ruleRequire } = useFormRules()
 
 interface Props {
   modelValue: boolean

@@ -40,6 +40,8 @@ import MarkdownView from '~/components/common/MarkdownView.vue'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
 import ButtonBack from '~/components/common/buttons/ButtonBack.vue'
 import useSettings from '~/composables/useSettings'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
 const route = useRoute()
@@ -55,6 +57,31 @@ const { data } = await useAsyncData(`game-details-${slug}`, async () => {
 if (!data.value) {
   throw createError({ status: 404, fatal: true })
 }
+
+// Another editor's change shows here as well. An editor keeps their own copy, so a reload never overwrites what they
+// typed and did not save yet. A game removed or renamed meanwhile answers 404 and shows the error page, while any
+// other failure keeps the last version on screen.
+useLiveUpdates(LiveUpdateTopic.GAME_INFORMATION, async () => {
+  if ($gameInformation.isAllowedToUpdate.value) {
+    return
+  }
+  let isGone = false
+  const response = await $gameInformation.apiDetail(
+    slug,
+    settings.value.config.language,
+    (code) => {
+      isGone = code === 'notFound'
+      return isGone
+    },
+  )
+  if (response) {
+    data.value = response
+    return
+  }
+  if (isGone) {
+    showError(createError({ status: 404, fatal: true }))
+  }
+})
 
 useHead({
   title: computed(() => {

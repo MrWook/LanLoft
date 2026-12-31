@@ -110,6 +110,7 @@ export enum ErrorCodes {
   playerAlreadyLinked = 'playerAlreadyLinked',
   simulationUnavailable = 'simulationUnavailable',
   simulationRunning = 'simulationRunning',
+  simulationSuspended = 'simulationSuspended',
 }
 
 interface ErrorDefinition {
@@ -470,6 +471,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.simulationRunning]: {
     message: 'The party simulation is already running',
+    httpCode: 409,
+  },
+  // The archive holds the simulation until it committed, a start after it works again
+  [ErrorCodes.simulationSuspended]: {
+    message: 'The party simulation cannot start while a party is archived',
     httpCode: 409,
   },
 }

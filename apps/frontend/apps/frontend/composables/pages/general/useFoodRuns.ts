@@ -1,4 +1,5 @@
 import useApiCall from '~/composables/utils/useApiCall'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
 import type { CreateFoodRunBody } from '@repo/shared/src/api/general/foodRuns/createFoodRun.schema'
 import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
@@ -19,9 +20,12 @@ export default function useFoodRuns() {
   // Tells the empty list of the first load from a party where nobody started a run.
   const isLoaded = ref(false)
 
+  const newestRequest = useNewestRequest()
   const refresh = async () => {
-    const payload = await useApiCall<ListFoodRunsPayload>(apiBasePath, {})
-    // A failed reload keeps the list that is shown.
+    const payload = await newestRequest(
+      async () => await useApiCall<ListFoodRunsPayload>(apiBasePath, {}),
+    )
+    // An answer older than the newest load is dropped, a failed reload keeps the list that is shown.
     if (payload) {
       runs.value = payload
       isLoaded.value = true

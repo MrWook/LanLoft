@@ -60,10 +60,11 @@ vi.mock('vue-i18n', () => ({
 beforeEach(() => {
   const states = new Map<string, Ref>()
   // Returns the key, so specs assert on the translation keys, and the format
-  // and the number for n, like the $n of renderComponent
+  // and the value for n and d, like the $n and $d of renderComponent
   const i18n = {
     t: vi.fn((key: string) => key),
     n: vi.fn((value: number, format: string) => `${format} ${value}`),
+    d: vi.fn((date: Date, format: string) => `${format} ${date.toISOString()}`),
     te: vi.fn((_key: string) => false),
     locale: ref('de'),
   }

@@ -4,7 +4,9 @@ import {
   listAnnouncementsQuerystringSchema,
 } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
-import SettingsRepository from '../../../db/repository/Settings'
+import SettingsRepository, {
+  DEFAULT_TIME_ZONE,
+} from '../../../db/repository/Settings'
 import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 import getAnnouncementsSince from './helper/getAnnouncementsSince'
 
@@ -34,6 +36,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const lanPartyStart = settings.find(
         (setting) => setting.name === 'lanPartyStart',
       )?.value
+      const timeZone =
+        settings.find((setting) => setting.name === 'timeZone')?.value ??
+        DEFAULT_TIME_ZONE
 
       // the public ones, and for a logged in user the ones targeted at them as well, unless only the public ones are
       // asked for, so that the limit counts no personal one
@@ -42,7 +47,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         : await findRequestUser(fastify.db, request)
       const now = new Date()
       const announcements = await announcementsRepository.findNewest(
-        getAnnouncementsSince(lanPartyStart, now),
+        getAnnouncementsSince(lanPartyStart, now, timeZone),
         ANNOUNCEMENTS_LIMIT,
         user?.userId ?? null,
       )

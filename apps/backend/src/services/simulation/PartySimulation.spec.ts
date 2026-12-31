@@ -19,6 +19,7 @@ const fastify = {
   log,
   customErrors: {
     simulationRunning: () => new Error('simulationRunning'),
+    simulationSuspended: () => new Error('simulationSuspended'),
   },
 } as unknown as FastifyInstance
 
@@ -206,9 +207,14 @@ describe('PartySimulation', () => {
 
     const first = simulation.start()
     void simulation.stop()
-    await simulation.start()
+    const second = simulation.start()
+    // the second build waits for the first, as both would create the same users
+    await vi.advanceTimersByTimeAsync(0)
+    expect(buildBaseSet).toHaveBeenCalledTimes(1)
     finishFirst([])
     await first
+    await second
+    expect(buildBaseSet).toHaveBeenCalledTimes(2)
 
     expect(vi.getTimerCount()).toBe(1)
     await vi.advanceTimersByTimeAsync(3000)
@@ -318,5 +324,37 @@ describe('PartySimulation', () => {
     finishers[0]()
     await stopping
     expect(stopped).toBe(true)
+  })
+
+  it('suspend refuses a start until its work settled and hands it the stop', async () => {
+    const run = vi.fn().mockResolvedValue('done')
+    const simulation = create([createAction(run)])
+    await simulation.start()
+
+    let refusal: unknown
+    const result = await simulation.suspend(async (stop) => {
+      await stop()
+      refusal = await simulation.start().catch((error: unknown) => error)
+      return 'archived'
+    })
+
+    expect(result).toBe('archived')
+    expect(refusal).toEqual(new Error('simulationSuspended'))
+    expect(simulation.status().running).toBe(false)
+    await simulation.start()
+    expect(simulation.status().running).toBe(true)
+    await simulation.stop()
+  })
+
+  it('suspend leaves a running simulation alone until the work stops it', async () => {
+    const simulation = create([createAction(async () => 'done')])
+    await simulation.start()
+
+    await expect(
+      simulation.suspend(() => Promise.reject(new Error('refused'))),
+    ).rejects.toThrow('refused')
+
+    expect(simulation.status().running).toBe(true)
+    await simulation.stop()
   })
 })

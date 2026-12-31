@@ -94,7 +94,7 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import usePermissionGroups, {
   type PermissionArea,
@@ -105,6 +105,8 @@ import {
 } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import { type CreatePermissionGroupBodySchema } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
 import { FULL_ADMIN_PERMISSIONS } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+
+const { ruleRequire } = useFormRules()
 
 export interface Props {
   modelValue: boolean

@@ -410,4 +410,28 @@ describe('food run page', () => {
     expect(screen.getByTestId('page-header-title')).toHaveTextContent('Pizza')
     expect(screen.queryByTestId('food-run-not-found')).toBeNull()
   })
+
+  it('drops an older answer that arrives after a newer one', async () => {
+    setLiveUpdatesConnected(true)
+    await renderPage()
+    let answerFirst: (value: GetFoodRunResponse) => void = vi.fn()
+    get.mockReturnValueOnce(
+      // eslint-disable-next-line compat/compat
+      new Promise((resolve) => {
+        answerFirst = resolve
+      }),
+    )
+    get.mockResolvedValue(createRun({ title: 'Pizza Night' }))
+
+    publishLiveUpdate(LiveUpdateTopic.FOOD_RUNS)
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+    await flushPromises()
+    answerFirst(createRun({ title: 'Pizza Old' }))
+    await flushPromises()
+
+    expect(get).toHaveBeenCalledTimes(3)
+    expect(screen.getByTestId('page-header-title')).toHaveTextContent(
+      'Pizza Night',
+    )
+  })
 })

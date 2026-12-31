@@ -21,6 +21,10 @@ import FoodRunsTestRepository from '~/tests/db/repositories/FoodRunsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
 import ordersTable, { OrdersTableNew } from '~/src/db/schema/orders/orders'
 import itemsTable, { ItemsTableNew } from '~/src/db/schema/orders/items'
 import paymentMethodsTable, {
@@ -2094,9 +2098,6 @@ describe('OrdersRepository', () => {
   })
 })
 
-// In this file because totals() sums every transaction of the database, and the specs of the other files run in parallel
-// with this one: the tests of a file run one after the other, so a total taken before and after a test holds only
-// that test's transactions
 describe('BalanceRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: BalanceTestRepository
@@ -2119,13 +2120,6 @@ describe('BalanceRepository', () => {
     })
     userIds.push(user.id)
     return user
-  }
-
-  // Deletes the user as the admin does, keeping the ids of the transactions that stay without it
-  const deleteUser = async (id: number) => {
-    const transactions = await repository.findTransactionsOf(id)
-    transactionIds.push(...transactions.map((transaction) => transaction.id))
-    await usersRepository.deleteEntry(id)
   }
 
   beforeAll(async () => {
@@ -2723,136 +2717,160 @@ describe('BalanceRepository', () => {
       expect(await isFree(high.id)).toBe(true)
     })
   })
+})
 
-  describe('totals', () => {
-    it('should grow by the top-ups, payouts, payments and refunds of the test', async () => {
-      const user = await seedUser()
-      const staff = await seedUser()
-      const before = await repository.totals()
+// totals() sums every transaction of the database, and the specs of the other files write transactions while these run,
+// so the tests take their totals before and after in a database of their own. It is dropped afterwards, so they leave
+// their rows behind.
+describe('BalanceRepository totals', () => {
+  let isolated: IsolatedDatabase
+  let repository: BalanceTestRepository
+  let usersRepository: UsersTestRepository
+  let permissionGroupId: number
 
-      await repository.book(
-        user.id,
-        BalanceTransactionKind.TOP_UP,
-        3000,
-        staff.id,
-        nowInSeconds(),
-      )
-      await repository.book(
-        user.id,
-        BalanceTransactionKind.PAYOUT,
-        1000,
-        staff.id,
-        nowInSeconds(),
-      )
-      await repository.seedTransaction(
-        user.id,
-        -500,
-        BalanceTransactionKind.PAYMENT,
-      )
-      await repository.seedTransaction(
-        user.id,
-        200,
-        BalanceTransactionKind.REFUND,
-      )
-      const after = await repository.totals()
+  const seedUser = async () =>
+    await usersRepository.seedEntry({ permissionGroupId })
 
-      // spent is what the payments took without the refunds; outstanding is what the users still hold
-      expect({
-        topUps: after.topUps - before.topUps,
-        payouts: after.payouts - before.payouts,
-        spent: after.spent - before.spent,
-        outstanding: after.outstanding - before.outstanding,
-      }).toEqual({ topUps: 3000, payouts: 1000, spent: 300, outstanding: 1700 })
-    })
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    repository = new BalanceTestRepository(isolated.db)
+    usersRepository = new UsersTestRepository(isolated.db)
+    permissionGroupId = (
+      await new PermissionGroupsTestRepository(isolated.db).seedEntry()
+    ).id
+  }, ISOLATED_DATABASE_TIMEOUT)
 
-    it('should stay the same through a sent and a canceled food run', async () => {
-      const host = await seedUser()
-      const payer = await seedUser()
-      await repository.seedTransaction(payer.id, 3000)
-      const foodRuns = new FoodRunsTestRepository(drizzleSetup.db)
-      const now = nowInSeconds()
-      const { id } = await foodRuns.create(
-        host.id,
+  afterAll(async () => {
+    await isolated.stop()
+  })
+
+  it('should grow by the top-ups, payouts, payments and refunds of the test', async () => {
+    const user = await seedUser()
+    const staff = await seedUser()
+    const before = await repository.totals()
+
+    await repository.book(
+      user.id,
+      BalanceTransactionKind.TOP_UP,
+      3000,
+      staff.id,
+      nowInSeconds(),
+    )
+    await repository.book(
+      user.id,
+      BalanceTransactionKind.PAYOUT,
+      1000,
+      staff.id,
+      nowInSeconds(),
+    )
+    await repository.seedTransaction(
+      user.id,
+      -500,
+      BalanceTransactionKind.PAYMENT,
+    )
+    await repository.seedTransaction(
+      user.id,
+      200,
+      BalanceTransactionKind.REFUND,
+    )
+    const after = await repository.totals()
+
+    // spent is what the payments took without the refunds; outstanding is what the users still hold
+    expect({
+      topUps: after.topUps - before.topUps,
+      payouts: after.payouts - before.payouts,
+      spent: after.spent - before.spent,
+      outstanding: after.outstanding - before.outstanding,
+    }).toEqual({ topUps: 3000, payouts: 1000, spent: 300, outstanding: 1700 })
+  })
+
+  it('should stay the same through a sent and a canceled food run', async () => {
+    const host = await seedUser()
+    const payer = await seedUser()
+    await repository.seedTransaction(payer.id, 3000)
+    const foodRuns = new FoodRunsTestRepository(isolated.db)
+    const now = nowInSeconds()
+    const { id } = await foodRuns.create(
+      host.id,
+      {
+        title: `Food run ${randomUUID().slice(0, 8)}`,
+        description: '',
+        deadline: new Date(now.getTime() + 3_600_000).toISOString(),
+        menu: [{ name: 'Pizza', price: 950 }],
+      },
+      now,
+    )
+    try {
+      const [pizza] = await foodRuns.findMenu(id)
+      await foodRuns.setOwnLines(
+        id,
+        payer.id,
         {
-          title: `Food run ${randomUUID().slice(0, 8)}`,
-          description: '',
-          deadline: new Date(now.getTime() + 3_600_000).toISOString(),
-          menu: [{ name: 'Pizza', price: 950 }],
+          payment: FoodRunPayment.BALANCE,
+          lines: [{ menuItemId: pizza.id, quantity: 2, note: '' }],
         },
         now,
       )
-      try {
-        const [pizza] = await foodRuns.findMenu(id)
-        await foodRuns.setOwnLines(
-          id,
-          payer.id,
-          {
-            payment: FoodRunPayment.BALANCE,
-            lines: [{ menuItemId: pizza.id, quantity: 2, note: '' }],
-          },
-          now,
-        )
-        const before = await repository.totals()
+      const before = await repository.totals()
 
-        await foodRuns.send(id, host.id, now)
-        const sent = await repository.totals()
-        await foodRuns.cancel(id, host.id, now)
-        const canceled = await repository.totals()
+      await foodRuns.send(id, host.id, now)
+      const sent = await repository.totals()
+      await foodRuns.cancel(id, host.id, now)
+      const canceled = await repository.totals()
 
-        // the payment and the credit move money between two users, so the report sees no spending and no new money
-        for (const after of [sent, canceled]) {
-          expect({
-            topUps: after.topUps - before.topUps,
-            payouts: after.payouts - before.payouts,
-            spent: after.spent - before.spent,
-            outstanding: after.outstanding - before.outstanding,
-            debt: after.debt - before.debt,
-          }).toEqual({
-            topUps: 0,
-            payouts: 0,
-            spent: 0,
-            outstanding: 0,
-            debt: 0,
-          })
-        }
-      } finally {
-        await foodRuns.deleteTransactionsOfRuns([id])
-        await foodRuns.deleteRuns([id])
+      // the payment and the credit move money between two users, so the report sees no spending and no new money
+      for (const after of [sent, canceled]) {
+        expect({
+          topUps: after.topUps - before.topUps,
+          payouts: after.payouts - before.payouts,
+          spent: after.spent - before.spent,
+          outstanding: after.outstanding - before.outstanding,
+          debt: after.debt - before.debt,
+        }).toEqual({
+          topUps: 0,
+          payouts: 0,
+          spent: 0,
+          outstanding: 0,
+          debt: 0,
+        })
       }
-    })
+    } finally {
+      await foodRuns.deleteTransactionsOfRuns([id])
+      await foodRuns.deleteRuns([id])
+    }
+  })
 
-    // A canceled food run can leave its host below 0, which must not cancel out what another user holds
-    it('should count what the users hold and what they owe apart', async () => {
-      const holder = await seedUser()
-      const debtor = await seedUser()
-      const before = await repository.totals()
+  // A canceled food run can leave its host below 0, which must not cancel out what another user holds
+  it('should count what the users hold and what they owe apart', async () => {
+    const holder = await seedUser()
+    const debtor = await seedUser()
+    const before = await repository.totals()
 
-      await repository.seedTransaction(holder.id, 2200)
-      await repository.seedTransaction(
-        debtor.id,
-        -2200,
-        BalanceTransactionKind.FOOD_RUN_REFUND,
-      )
-      const after = await repository.totals()
+    await repository.seedTransaction(holder.id, 2200)
+    await repository.seedTransaction(
+      debtor.id,
+      -2200,
+      BalanceTransactionKind.FOOD_RUN_REFUND,
+    )
+    const after = await repository.totals()
 
-      expect({
-        outstanding: after.outstanding - before.outstanding,
-        debt: after.debt - before.debt,
-      }).toEqual({ outstanding: 2200, debt: 2200 })
-    })
+    expect({
+      outstanding: after.outstanding - before.outstanding,
+      debt: after.debt - before.debt,
+    }).toEqual({ outstanding: 2200, debt: 2200 })
+  })
 
-    it('should not count the transactions of a deleted user as outstanding', async () => {
-      const user = await seedUser()
-      const before = await repository.totals()
-      await repository.seedTransaction(user.id, 800)
+  it('should not count the transactions of a deleted user as outstanding', async () => {
+    const user = await seedUser()
+    const before = await repository.totals()
+    await repository.seedTransaction(user.id, 800)
 
-      await deleteUser(user.id)
-      const after = await repository.totals()
+    await usersRepository.deleteEntry(user.id)
+    const after = await repository.totals()
 
-      expect({
-        topUps: after.topUps - before.topUps,
-        outstanding: after.outstanding - before.outstanding,
-      }).toEqual({ topUps: 800, outstanding: 0 })
-    })
+    expect({
+      topUps: after.topUps - before.topUps,
+      outstanding: after.outstanding - before.outstanding,
+    }).toEqual({ topUps: 800, outstanding: 0 })
   })
 })

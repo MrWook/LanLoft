@@ -29,8 +29,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: ROUTE_NAME,
-        // The other desk phones show the change.
-        liveUpdateTopics: [LiveUpdateTopic.USERS],
+        // The other desk phones show the change, and the recap counts who checked in.
+        liveUpdateTopics: [LiveUpdateTopic.USERS, LiveUpdateTopic.ATTENDEES],
       },
     },
     async (request) => {

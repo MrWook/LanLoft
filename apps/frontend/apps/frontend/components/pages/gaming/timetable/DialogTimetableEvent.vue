@@ -46,12 +46,14 @@
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import FormDayTimePicker from '~/components/common/form/FormDayTimePicker.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useSettings from '~/composables/useSettings'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+
+const { ruleRequire } = useFormRules()
 
 const { settings } = useSettings()
 

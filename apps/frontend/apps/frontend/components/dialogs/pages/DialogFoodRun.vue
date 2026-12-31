@@ -100,7 +100,7 @@
 import { mdiDelete, mdiPlus } from '@mdi/js'
 import { addHours, format, startOfHour } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
@@ -115,6 +115,8 @@ import {
   ORDER_NAME_MAX_LENGTH,
   ORDER_PRICE_MAX,
 } from '@repo/shared/src/api/general/orders/orderTypes'
+
+const { ruleRequire } = useFormRules()
 
 interface Props {
   modelValue: boolean

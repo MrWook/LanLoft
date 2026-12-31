@@ -38,8 +38,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: false,
         name: 'register',
-        // every sign-up hashes a password and adds an account, so one visitor can't flood the users
-        rateLimit: { max: 5, timeWindow: '15 minutes' },
+        // Every sign-up hashes a password and adds an account, so the limit caps that load. It counts per IP, and at the
+        // party every attendee comes from the venue's address, so it is set for everyone signing up at the start at once.
+        // Junk accounts are kept out by the approval setting, not by the limit
+        rateLimit: { max: 60, timeWindow: '15 minutes' },
         // an active attendee shows up in the attendee list
         liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
       },

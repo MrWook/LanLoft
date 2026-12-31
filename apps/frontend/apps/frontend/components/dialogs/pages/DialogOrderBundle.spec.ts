@@ -398,7 +398,7 @@ describe('DialogOrderBundle', () => {
 
       // the name, the price and the item of the row
       expect(
-        await screen.findAllByText(`${texts}.validation.required`),
+        await screen.findAllByText('form.validation.required'),
       ).toHaveLength(3)
       expect(apiSaveBundle).not.toHaveBeenCalled()
       expect(view.emitted('saved')).toBeUndefined()
@@ -437,7 +437,7 @@ describe('DialogOrderBundle', () => {
       await submit()
 
       expect(
-        await screen.findByText(`${texts}.validation.required`),
+        await screen.findByText('form.validation.required'),
       ).toBeInTheDocument()
       expect(apiSaveBundle).not.toHaveBeenCalled()
     })

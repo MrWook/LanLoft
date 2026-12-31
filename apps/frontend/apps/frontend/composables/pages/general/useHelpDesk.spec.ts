@@ -24,6 +24,20 @@ const ticket = (id: number): HelpDeskTicketEntry => ({
   claimer: null,
 })
 
+// The first request answers only when the test says so, every later one at once.
+const holdFirstAnswer = () => {
+  let answer: (value: unknown) => void = vi.fn()
+  vi.mocked(useApiCall).mockReturnValueOnce(
+    // eslint-disable-next-line compat/compat
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+  return (value: unknown) => {
+    answer(value)
+  }
+}
+
 describe('useHelpDesk', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
@@ -90,6 +104,20 @@ describe('useHelpDesk', () => {
     await nextTick()
 
     expect($helpDesk.mine.value).toEqual([ticket(1)])
+  })
+
+  it('drops an older answer that arrives after a newer one', async () => {
+    const answerFirst = holdFirstAnswer()
+    vi.mocked(useApiCall).mockResolvedValue({ tickets: [ticket(2)] })
+    const $helpDesk = useHelpDesk()
+
+    const first = $helpDesk.loadMine()
+    await $helpDesk.loadMine()
+    answerFirst({ tickets: [ticket(1)] })
+    await first
+    await nextTick()
+
+    expect($helpDesk.mine.value).toEqual([ticket(2)])
   })
 
   it('does not reload when a claim fails', async () => {

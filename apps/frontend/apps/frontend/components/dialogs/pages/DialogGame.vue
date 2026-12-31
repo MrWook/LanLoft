@@ -43,7 +43,7 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
@@ -55,6 +55,8 @@ import {
   type CreateGameInformationBodySchema,
 } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
+
+const { ruleRequire } = useFormRules()
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
@@ -101,7 +103,7 @@ watch(
       return
     }
     isLoadingGames.value = true
-    games.value = await $games.apiList()
+    games.value = (await $games.apiList()) ?? []
     isLoadingGames.value = false
   },
   { immediate: true },

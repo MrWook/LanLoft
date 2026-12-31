@@ -1,4 +1,5 @@
 import useApiCall from '~/composables/utils/useApiCall'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
 import type {
   AttendanceEntry,
@@ -56,12 +57,13 @@ export default function useAttendance() {
   const isPending = (id: number, toggle: AttendanceToggle) =>
     pendingToggles.value.has(toggleKey(id, toggle))
 
+  const newestRequest = useNewestRequest()
   const load = async () => {
-    const payload = await useApiCall<ListAttendancePayloadSchema>(
-      apiBasePath,
-      {},
+    const payload = await newestRequest(
+      async () =>
+        await useApiCall<ListAttendancePayloadSchema>(apiBasePath, {}),
     )
-    // A failed reload keeps the list that is shown.
+    // An answer older than the newest load is dropped, a failed reload keeps the list that is shown.
     if (payload) {
       entries.value = payload.users
       isLoaded.value = true

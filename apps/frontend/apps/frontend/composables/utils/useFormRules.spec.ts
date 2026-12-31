@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import useFormRules from './useFormRules'
+
+describe('useFormRules', () => {
+  describe('ruleRequire', () => {
+    it.each(['text', 1, 0, true, ['entry']])('should accept %j', (value) => {
+      expect(useFormRules().ruleRequire(value)).toBe(true)
+    })
+
+    it.each(['', null, undefined])('should reject %j', (value) => {
+      expect(useFormRules().ruleRequire(value)).toBe('form.validation.required')
+    })
+  })
+
+  describe('ruleMinLength', () => {
+    it.each(['12345678', '123456789'])('should accept %s', (value) => {
+      expect(useFormRules().ruleMinLength(8)(value)).toBe(true)
+    })
+
+    it('should reject a shorter value with the minimum length', () => {
+      expect(useFormRules().ruleMinLength(8)('1234567')).toBe(
+        'form.validation.minLength',
+      )
+      expect(useI18n().t).toHaveBeenCalledWith('form.validation.minLength', {
+        minLength: 8,
+      })
+    })
+
+    it('should leave an empty value to ruleRequire', () => {
+      expect(useFormRules().ruleMinLength(8)('')).toBe(true)
+    })
+  })
+
+  describe('ruleMinDate', () => {
+    // local time, like the value of a datetime-local input
+    const minDate = new Date(2026, 9, 14, 12, 0)
+
+    it.each(['2026-10-14T12:00', '2026-10-14T12:01', '2027-01-01T00:00'])(
+      'should accept %s',
+      (value) => {
+        expect(useFormRules().ruleMinDate(minDate)(value)).toBe(true)
+      },
+    )
+
+    it.each(['2026-10-14T11:59', 'not a date'])(
+      'should reject %s with the date in the format of the language',
+      (value) => {
+        expect(useFormRules().ruleMinDate(minDate)(value)).toBe(
+          'form.validation.minDate',
+        )
+        expect(useI18n().d).toHaveBeenCalledWith(minDate, 'dateDayTime')
+        expect(useI18n().t).toHaveBeenCalledWith('form.validation.minDate', {
+          date: `dateDayTime ${minDate.toISOString()}`,
+        })
+      },
+    )
+  })
+})

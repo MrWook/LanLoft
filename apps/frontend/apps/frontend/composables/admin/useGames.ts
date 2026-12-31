@@ -11,12 +11,9 @@ export default function useGames() {
   const apiBasePath = '/admin/games'
 
   // API Methods
-  const apiList = async (): Promise<ListGamesPayloadSchema> => {
-    const response = await useApiCall<ListGamesPayloadSchema>(apiBasePath, {})
-    if (!response) {
-      return []
-    }
-    return response
+  // null on a failure, so the games page can keep the list it shows instead of emptying it
+  const apiList = async (): Promise<ListGamesPayloadSchema | null> => {
+    return await useApiCall<ListGamesPayloadSchema>(apiBasePath, {})
   }
 
   const apiUpdateData =

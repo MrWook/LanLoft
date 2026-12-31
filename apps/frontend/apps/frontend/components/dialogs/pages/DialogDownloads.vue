@@ -108,7 +108,7 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useDownloads from '~/composables/pages/general/useDownloads'
@@ -118,6 +118,8 @@ import {
   isAllowedDownloadUrl,
 } from '@repo/shared/src/api/general/downloads/downloadUrl'
 import { DOWNLOAD_NAME_MAX_LENGTH } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
+
+const { ruleRequire } = useFormRules()
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean

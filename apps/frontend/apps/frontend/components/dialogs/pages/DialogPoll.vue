@@ -105,7 +105,7 @@
 import { mdiClose, mdiPlus } from '@mdi/js'
 import { addHours, format } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleMinDate, ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import usePolls from '~/composables/pages/general/usePolls'
 import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
@@ -116,6 +116,8 @@ import {
   POLL_MIN_ITEMS,
   POLL_TITLE_MAX_LENGTH,
 } from '@repo/shared/src/api/general/poll/pollFields.schema'
+
+const { ruleMinDate, ruleRequire } = useFormRules()
 
 interface Props {
   modelValue: boolean

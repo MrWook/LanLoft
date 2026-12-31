@@ -45,7 +45,9 @@ describe('DialogFeedback', () => {
     await userEvent.type(screen.getByLabelText('feedback.username'), 'Gordon')
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
-    expect(await screen.findByText('is required.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
   })
 

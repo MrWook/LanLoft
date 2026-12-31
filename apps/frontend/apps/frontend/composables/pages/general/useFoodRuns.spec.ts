@@ -42,6 +42,20 @@ const translate = (messagesOfLanguage: object, key: string) =>
       messagesOfLanguage,
     )
 
+// The first request answers only when the test says so, every later one at once.
+const holdFirstAnswer = () => {
+  let answer: (value: unknown) => void = vi.fn()
+  vi.mocked(useApiCall).mockReturnValueOnce(
+    // eslint-disable-next-line compat/compat
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+  return (value: unknown) => {
+    answer(value)
+  }
+}
+
 describe('useFoodRuns', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
@@ -59,6 +73,19 @@ describe('useFoodRuns', () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(null)
     await $foodRuns.refresh()
     expect($foodRuns.runs.value).toEqual([run])
+  })
+
+  it('drops an older answer that arrives after a newer one', async () => {
+    const answerFirst = holdFirstAnswer()
+    vi.mocked(useApiCall).mockResolvedValue([])
+    const $foodRuns = useFoodRuns()
+
+    const first = $foodRuns.refresh()
+    await $foodRuns.refresh()
+    answerFirst([run])
+    await first
+
+    expect($foodRuns.runs.value).toEqual([])
   })
 
   it('loads one run', async () => {

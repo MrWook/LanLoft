@@ -55,7 +55,9 @@ describe('DialogRule', () => {
       await screen.findByRole('button', { name: 'form.submit' }),
     )
 
-    expect(await screen.findAllByText('is required.')).toHaveLength(2)
+    expect(await screen.findAllByText('form.validation.required')).toHaveLength(
+      2,
+    )
     expect(apiCreate).not.toHaveBeenCalled()
   })
 

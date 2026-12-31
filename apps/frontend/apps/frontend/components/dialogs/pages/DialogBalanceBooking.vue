@@ -92,7 +92,7 @@ const toCents = (value: string): number | null => {
 }
 const ruleAmount = (value: string) => {
   if (value.trim() === '') {
-    return $i18n.t('pages.ordersAdmin.validation.required')
+    return $i18n.t('form.validation.required')
   }
   return toCents(value) === null
     ? $i18n.t('pages.ordersAdmin.validation.amountInvalid', {

@@ -37,7 +37,7 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useRules from '~/composables/pages/general/useRules'
@@ -47,6 +47,8 @@ import {
   type CreateRuleBodySchema,
 } from '@repo/shared/src/api/general/rules/createRule.schema'
 import { LANGUAGES, type Language } from '@repo/shared/src/api/language.schema'
+
+const { ruleRequire } = useFormRules()
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean

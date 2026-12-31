@@ -28,7 +28,7 @@ const usersTable = mysqlTable(
     id: int('id').autoincrement().primaryKey(),
     username: varchar('username', { length: 191 }).notNull(),
     password: mediumtext('password').notNull(),
-    status: mysqlEnum('status', statusArray),
+    status: mysqlEnum('status', statusArray).notNull(),
     isSuper: boolean('isSuper').notNull(),
     // set when someone else chose the password (the seed, an admin), the user then has to replace it before anything else
     mustChangePassword: boolean('mustChangePassword').notNull().default(false),

@@ -19,7 +19,7 @@ import AuditLogPruner from './helper/AuditLogPruner'
 import AuditLogRepository from './db/repository/AuditLog'
 import TimetableReminder from './helper/TimetableReminder'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
-import SettingsRepository from './db/repository/Settings'
+import SettingsRepository, { DEFAULT_TIME_ZONE } from './db/repository/Settings'
 import PartySimulation from './services/simulation/PartySimulation'
 import trustProxy from './helper/trustProxy'
 import { NotificationKey } from './services/notifications/messages'
@@ -225,7 +225,7 @@ const createServer = async ({
       },
       timeZone: async () =>
         (await new SettingsRepository(fastify.db).findValue('timeZone')) ??
-        'Europe/Berlin',
+        DEFAULT_TIME_ZONE,
       log: fastify.log,
     })
     fastify.addHook('onListen', async () => {

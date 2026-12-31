@@ -3,13 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { format } from 'date-fns'
 import renderComponent from '~~/tests/utils/renderComponent'
 import FormDayTimePicker from './FormDayTimePicker.vue'
 
-// Friday evening until Sunday afternoon
-const start = new Date('2026-10-16T18:00:00')
-const end = new Date('2026-10-18T14:00:00')
+// Friday until Sunday, the party days stored as midnight UTC
+const start = new Date('2026-10-16T00:00:00Z')
+const end = new Date('2026-10-18T00:00:00Z')
 
 // Local times, so the expectations work in every timezone
 const isoDate = (localDateTime: string) => new Date(localDateTime).toISOString()
@@ -39,8 +38,13 @@ describe('FormDayTimePicker', () => {
   let formatDate: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
-    // The shared i18n fake has no date formatting
-    formatDate = vi.fn((date: Date) => format(date, 'EEEE'))
+    // The shared i18n fake has no date formatting, this one honours the zone it is given
+    formatDate = vi.fn((date: Date, options: { timeZone?: string }) =>
+      new Intl.DateTimeFormat('en', {
+        weekday: 'long',
+        timeZone: options.timeZone,
+      }).format(date),
+    )
     const i18n = useI18n()
     vi.stubGlobal('useI18n', () => ({ ...i18n, d: formatDate }))
   })
@@ -65,7 +69,32 @@ describe('FormDayTimePicker', () => {
     ])
     expect(formatDate).toHaveBeenCalledWith(expect.any(Date), {
       key: 'weekDay',
+      timeZone: 'UTC',
     })
+  })
+
+  // West of Greenwich, the device's zone would read midnight UTC as the day before.
+  it('should offer the party days whatever the zone of the device', async () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    try {
+      const view = renderPicker()
+
+      await chooseDay('Saturday')
+      await chooseTime('14:30')
+
+      expect(view.emitted('update:modelValue')).toEqual([
+        [isoDate('2026-10-17T14:30:00')],
+      ])
+      await userEvent.click(getDayField())
+      const options = await screen.findAllByRole('option')
+      expect(options.map((option) => option.textContent)).toEqual([
+        'Friday',
+        'Saturday',
+        'Sunday',
+      ])
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('should offer the times in 15 minute steps', async () => {

@@ -60,9 +60,11 @@
 import { mdiLogin } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import DialogRegister from '~/components/dialogs/DialogRegister.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import useUser from '~/composables/useUser'
 import useSettings from '~/composables/useSettings'
+
+const { ruleRequire } = useFormRules()
 
 const isDialogOpen = ref(false)
 const dialogClose = () => {

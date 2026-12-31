@@ -16,9 +16,12 @@
       ],
       "dependsOn": ["^build"]
     },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "test": {
       "outputs": ["tests/coverage/**", "tests/reports/**"],
-      "dependsOn": [],
+      "dependsOn": ["transit"],
       "env": ["AI_AGENT", "CLAUDECODE", "CLAUDE_CODE"]
     },
     "test:e2e": {
@@ -31,15 +34,15 @@
     },
     "lint": {
       "outputs": [],
-      "dependsOn": []
+      "dependsOn": ["transit"]
     },
     "lint:check": {
       "outputs": [],
-      "dependsOn": []
+      "dependsOn": ["transit"]
     },
     "typecheck": {
       "outputs": [],
-      "dependsOn": []
+      "dependsOn": ["transit"]
     },
     "dev": {
       "cache": false,

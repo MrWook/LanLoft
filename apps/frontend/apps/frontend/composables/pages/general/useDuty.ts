@@ -1,4 +1,5 @@
 import { format } from 'date-fns'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import useTimeZone from '~/composables/useTimeZone'
@@ -47,9 +48,10 @@ export default function useDuty() {
   // tells the empty list of the first load from a rota nobody planned
   const isLoaded = ref(false)
 
+  const newestRequest = useNewestRequest()
   const load = async () => {
-    const payload = await apiList()
-    // a failed reload keeps the list that is shown
+    const payload = await newestRequest(apiList)
+    // An answer older than the newest load is dropped, a failed reload keeps the list that is shown.
     if (payload) {
       shifts.value = payload.shifts
       isLoaded.value = true

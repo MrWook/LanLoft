@@ -48,6 +48,8 @@ const drizzlePlugin: FastifyPluginAsync = async (fastify) => {
         `Seeded the super user "admin" with the password "${generatedAdminPassword}", change it after the first login`,
       )
     }
+  } else {
+    fastify.log.info('Drizzle skipped seeding, the database is seeded already')
   }
 }
 

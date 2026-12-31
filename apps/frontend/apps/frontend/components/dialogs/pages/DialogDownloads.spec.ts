@@ -88,7 +88,9 @@ describe('DialogDownloads', () => {
       await screen.findByRole('button', { name: 'form.submit' }),
     )
 
-    expect(await screen.findAllByText('is required.')).toHaveLength(3)
+    expect(await screen.findAllByText('form.validation.required')).toHaveLength(
+      3,
+    )
     expect(apiCreate).not.toHaveBeenCalled()
   })
 

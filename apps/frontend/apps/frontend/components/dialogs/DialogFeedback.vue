@@ -41,13 +41,15 @@
 <script lang="ts" setup>
 import { mdiComment } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
 import {
   FEEDBACK_MAX_LENGTH,
   FEEDBACK_USERNAME_MAX_LENGTH,
 } from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
 import useApiCall from '~/composables/utils/useApiCall'
+
+const { ruleRequire } = useFormRules()
 
 const dialog = ref(false)
 const dialogClose = () => {

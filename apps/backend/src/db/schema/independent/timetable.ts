@@ -11,7 +11,7 @@ import { Type } from '@fastify/type-provider-typebox'
 export const timetableTable = mysqlTable('timetable', {
   id: int('id').autoincrement().primaryKey(),
   title: varchar('title', { length: 191 }).notNull(),
-  details: longtext('details').default('NULL'),
+  details: longtext('details').notNull().default(''),
   start: datetime('start', { mode: 'date' }).notNull(),
   end: datetime('end', { mode: 'date' }).notNull(),
 })

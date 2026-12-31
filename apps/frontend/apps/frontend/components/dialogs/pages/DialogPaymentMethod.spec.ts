@@ -214,7 +214,7 @@ describe('DialogPaymentMethod', () => {
       await submit()
 
       expect(
-        await screen.findByText(`${texts}.validation.required`),
+        await screen.findByText('form.validation.required'),
       ).toBeInTheDocument()
       expect(apiSavePaymentMethod).not.toHaveBeenCalled()
       expect(view.emitted('saved')).toBeUndefined()

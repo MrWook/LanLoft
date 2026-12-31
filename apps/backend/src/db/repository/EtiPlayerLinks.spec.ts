@@ -206,6 +206,15 @@ describe('EtiPlayerLinksRepository', () => {
     expect(await links.set(2147483000, null)).toBe(false)
   })
 
+  it('should report false for the link to a user deleted after the route checked them', async () => {
+    const user = await users.seedEntry({ permissionGroupId })
+    const player = await seedPlayer()
+    await users.deleteEntry(user.id)
+
+    expect(await links.set(player.id, user.id)).toBe(false)
+    expect(await links.findByPlayerId(player.id)).toBeUndefined()
+  })
+
   it('should keep the link when the player row is wiped and recreated with the same source and key', async () => {
     const user = await seedUser()
     const key = { source: EtiPlayerSource.LAN_SERVER, sourceKey: '42' }

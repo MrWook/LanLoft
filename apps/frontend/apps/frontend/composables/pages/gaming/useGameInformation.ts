@@ -22,10 +22,16 @@ export default function useGameInformation() {
     return response
   }
 
-  const apiDetail = async (slug: string, language: string) => {
+  const apiDetail = async (
+    slug: string,
+    language: string,
+    onError?: (code: unknown) => boolean,
+  ) => {
     const response = await useApiCall<DetailsGameInformationPayloadSchema>(
       `${apiBasePath}/${slug}?language=${language}`,
       {},
+      undefined,
+      onError,
     )
     if (!response) {
       return null

@@ -27,7 +27,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: ROUTE_NAME,
-        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+        // the nickname shows wherever a user's name does: the attendees, the users list, the board, the duty plan, the
+        // help desk, the food runs and a linked player on the playing page
+        liveUpdateTopics: [
+          LiveUpdateTopic.ATTENDEES,
+          LiveUpdateTopic.USERS,
+          LiveUpdateTopic.BOARD,
+          LiveUpdateTopic.DUTY,
+          LiveUpdateTopic.HELP_DESK,
+          LiveUpdateTopic.FOOD_RUNS,
+          LiveUpdateTopic.PLAYING,
+        ],
       },
     },
     async (request) => {

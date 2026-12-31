@@ -14,7 +14,7 @@ yarn test / yarn test:coverage
 yarn lint / yarn typecheck   # typecheck runs `nuxi typecheck`
 ```
 
-Run a single frontend test file: `yarn test apps/frontend/composables/useUser.spec.ts` (from `apps/frontend`). Both apps run Vitest 5. Yarn keeps a copy of Vitest in each app (its `magic-string` differs from the root's), while `@testing-library/jest-dom` sits in the root, so its own Vitest types would extend the root copy: `apps/frontend/@types/jestDom.d.ts` adds the matchers to the frontend's copy.
+Run a single frontend test file: `yarn test apps/frontend/composables/useUser.spec.ts` (from `apps/frontend`), not `yarn vitest`: Yarn 1 starts the root `node_modules/.bin/vitest`, which links to the backend's copy, so the specs' `vitest` (the frontend's copy) finds no runner and every jsdom spec fails with "Vitest failed to find the runner" in `tests/setup/nuxt.ts`. Both apps run Vitest 5. Yarn keeps a copy of Vitest in each app (its `magic-string` differs from the root's), while `@testing-library/jest-dom` sits in the root, so its own Vitest types would extend the root copy: `apps/frontend/@types/jestDom.d.ts` adds the matchers to the frontend's copy.
 
 ## Nuxt layout and conventions
 
@@ -31,9 +31,11 @@ Composables are split into `composables/admin/*` (admin-only features), `composa
 
 Put a list of `LayoutWidget` cards into a `LayoutWidgetGrid` instead of a `VCol` per card: `LayoutWidget` has a min-width of 300px, and the `VCol` columns, which follow the viewport width rather than the room next to the sidebar, get narrower than that, so the cards overlap. A card whose title users type (a game, a poll, a tournament) gets `wrap-title`, which lets a long title wrap onto further lines instead of cutting it off.
 
-The public big screen `/screen` (`pages/screen.vue`) uses the chromeless `screen` layout (`layouts/screen.vue`), has no menu entry (`auth.global.ts` admits it) and calls only routes without `isPermissionNeeded`; keep it that way, as the hall's display is logged out. It follows the `settings` live-update topic to pick up changed panels.
+The public big screen `/screen` (`pages/screen.vue`) uses the chromeless `screen` layout (`layouts/screen.vue`), has no menu entry (`auth.global.ts` admits it) and calls only routes without `isPermissionNeeded`; keep it that way, as the hall's display is logged out. Changed panels arrive through the app-wide settings reload (see `live-updates.md`).
 
 `middleware/auth.global.ts` lets a user only onto pages whose menu entry they hold, and keeps a user whose `mustChangePassword` is set (from login or me, kept in `useUser`) on `/profile` until `changePassword` clears it, since the backend refuses everything else meanwhile. Whatever the layout requests on every page, such as the header's balance chip (`components/layout/HeaderBalance.vue` through `useOwnBalance`) and the home page's my-weekend block (`useMyWeekend`), therefore requests nothing while the flag is set and loads once it clears: the backend would answer with 403, and its toast would show on `/profile` over the one of the login.
+
+Form rules come from `composables/utils/useFormRules.ts` (`ruleRequire`, `ruleMinLength`, `ruleMinDate`), which translate through `form.validation.*`; a rule of one form only stays in its component. `DialogEditAdd` takes the save as the props `onSave`/`onEdit`, not as emits, so it awaits them and keeps the button disabled meanwhile, and a double click doesn't save twice. A form that edits stored state (`pages/admin/settings.vue`) works on a copy and reloads the stored values after a save, so an unsaved or refused value never shows elsewhere in the app.
 
 A page or section that refetches shows its data through `useLastLoaded(data, initial)` (`composables/utils/useLastLoaded.ts`): `useApiCall` resolves null when a request fails, and the composable keeps the last data that arrived, so a failed reload neither empties the list nor claims there is nothing.
 
@@ -41,7 +43,7 @@ The recap (`pages/general/recap/index.vue`) loads the Hall of Fame in the browse
 
 The audit log page (`pages/admin/audit-log.vue`, `useAuditLog`) loads in the browser (`server: false`) like the recap: the composable's state is not part of the server's payload, so a load on the server would leave the table empty after the hydration. It shows each action with the label of the permission groups page (`pages.permissionGroups.permissions.<name>`), and a name without one as it is stored.
 
-Dates show in the time zone of the LAN party, the `timeZone` setting (Europe/Berlin by default), so the server-rendered page and the hydrated one agree whatever zone the server (a container runs in UTC) or the device is set to. `$d` gets the zone through its formats (`plugins/timeZone.ts`); date-fns gets it with every call that formats a date or compares days, e.g. `format(date, 'HH:mm', { in: inTimeZone.value })` with `inTimeZone` from `composables/useTimeZone.ts`. The timetable calendar (VCalendar knows no zone) and the date fields of the dialogs render in the browser only and stay in the device's zone. Specs build these dates as UTC instants and expect the Berlin time, so they pass on a machine in any zone (try `TZ=UTC yarn test`).
+Dates show in the time zone of the LAN party, the `timeZone` setting (Europe/Berlin by default), so the server-rendered page and the hydrated one agree whatever zone the server (a container runs in UTC) or the device is set to. `$d` gets the zone through its formats (`plugins/timeZone.ts`); date-fns gets it with every call that formats a date or compares days, e.g. `format(date, 'HH:mm', { in: inTimeZone.value })` with `inTimeZone` from `composables/useTimeZone.ts`. The party days (`lanPartyStart`, `lanPartyEnd`) are calendar days stored as midnight UTC, so they are read in UTC (`FormDayTimePicker`, the settings form), not in the party's zone. The timetable calendar (VCalendar knows no zone) and the date fields of the dialogs render in the browser only and stay in the device's zone. Specs build these dates as UTC instants and expect the Berlin time, so they pass on a machine in any zone (try `TZ=UTC yarn test`).
 
 ## Testing
 

@@ -203,7 +203,8 @@ Files that belong to this machine only (notes, database dumps, the files of a pa
 Pushing a tag `v<version>` builds both images and pushes them as `:<version>`, `:<commit>` and
 `:latest` (`.github/workflows/release.yml`), once the checks of the CI passed, and then creates the GitHub release with
 generated notes. The setup scripts write the newest release into a fresh `.env`, so it only appears once both images
-exist:
+exist. A pre-release tag (`v1.3.0-rc.1`) becomes a GitHub pre-release, and it and a tag below the highest version (a
+`v1.1.5` after `v1.2.0`) move neither `:latest` nor the latest release:
 
 ```sh
 git tag v1.2.0

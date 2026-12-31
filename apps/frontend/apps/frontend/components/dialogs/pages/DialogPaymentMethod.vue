@@ -105,7 +105,7 @@ watch(isDialogOpen, (isOpen) => {
 
 // the backend refuses a name of only spaces as well
 const ruleName = (value: string) =>
-  value.trim() === '' ? $i18n.t('pages.ordersAdmin.validation.required') : true
+  value.trim() === '' ? $i18n.t('form.validation.required') : true
 
 // The button is disabled while the request is on its way, so a second click can't add the method twice
 const isSaving = ref(false)

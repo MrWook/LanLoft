@@ -4,13 +4,7 @@ export const detailFileParamsSchema = Type.Object({
   name: Type.String(),
 })
 
-export const selectFilesSchemaEntry = Type.Object({
-  id: Type.Number(),
-  name: Type.String(),
-  filePath: Type.String(),
-})
-
-export const detailFilePayloadSchema = Type.Array(selectFilesSchemaEntry)
+// The route streams the stored file itself, so Swagger shows a binary body and nothing serializes it
+export const detailFilePayloadSchema = Type.String({ format: 'binary' })
 
 export type DetailFileParamsSchema = Static<typeof detailFileParamsSchema>
-export type DetailFilePayloadSchema = Static<typeof detailFilePayloadSchema>

@@ -11,7 +11,10 @@
       "ipRequired": "IP address is required",
       "ipInvalid": "Invalid IP address format",
       "portRange": "Port must be between 1 and 65535",
-      "gameRequired": "Game selection is required"
+      "gameRequired": "Game selection is required",
+      "required": "This field is required.",
+      "minLength": "Needs at least {minLength} characters.",
+      "minDate": "Needs to be later than {date}."
     }
   },
   "pages": {
@@ -129,13 +132,10 @@
     },
     "games": {
       "header": "Game information",
-      "text": "Here you can find additional information about the games to play them successfully on the LAN. If you have a game that requires additional effort, please contact one of the organisers.",
       "dialog": {
         "header": "Add game",
         "editHeader": "Edit game",
         "name": "Game name",
-        "content": "Content",
-        "language": "Language",
         "game": "Game",
         "gameHint": "The list shows the box art of this game"
       }
@@ -173,20 +173,7 @@
       }
     },
     "server": {
-      "header": "Game servers",
-      "dialog": {
-        "header": "Add server",
-        "name": "Enter server name",
-        "nameSelect": "Select server name",
-        "ip": "IP address",
-        "port": "Port",
-        "customServer": "Game not in list"
-      },
-      "nameView": "Server name",
-      "player": "Player",
-      "map": "Map",
-      "serverOffline": "Server information could not be fetched.",
-      "serverInfoMissing": "No further server information available."
+      "header": "Game servers"
     },
     "poll": {
       "header": "Polls",
@@ -241,9 +228,6 @@
         "drafts": "Drafts",
         "done": "Finished tournaments"
       },
-      "startsAt": "Starts",
-      "game": "Game",
-      "mode": "Mode",
       "teamCount": "No teams yet | One team | {n} teams",
       "teamCountMax": "{n}/{max} teams",
       "teamSize": "{size}v{size}",
@@ -425,7 +409,6 @@
         "start": "Start tournament",
         "reset": "Reset",
         "addTeam": "Add team",
-        "editTeam": "Edit team",
         "removeTeam": "Remove team",
         "addMember": "Add member",
         "removeMember": "Remove member",
@@ -531,7 +514,6 @@
         "pointsPerRank": "Points per place",
         "pointsPerRankHint": "Separated by commas, the best place first, e.g. 10, 8, 6",
         "validation": {
-          "required": "This field is required.",
           "range": "The value must be between {min} and {max}.",
           "minTeamSize": "The minimum cannot be larger than the team size.",
           "advanceInvalid": "Fewer teams must move on than play in the match, and the teams per match must split evenly among those moving on.",
@@ -594,8 +576,7 @@
       }
     },
     "playing": {
-      "header": "Now playing",
-      "list": "Player:"
+      "header": "Now playing"
     },
     "livestream": {
       "header": "Livestream",
@@ -617,10 +598,8 @@
         "clearLink": "Remove the link"
       },
       "server": {
-        "addServer": "Add server",
         "noServers": "No game servers added yet",
         "noServersSubtext": "Add the first game server with “Add”.",
-        "description": "Manage and monitor your game servers",
         "dialog": {
           "addTitle": "Add Game Server",
           "editTitle": "Edit Game Server",
@@ -636,17 +615,11 @@
           "monitored": "Monitored"
         },
         "messages": {
-          "serverAdded": "Game server added successfully",
-          "serverUpdated": "Game server updated successfully",
-          "serverDeleted": "Game server deleted successfully",
-          "serverDeleteError": "Failed to delete game server",
-          "copiedToClipboard": "IP address copied to clipboard",
-          "copyError": "Failed to copy to clipboard"
+          "copiedToClipboard": "IP address copied to clipboard"
         },
         "info": {
           "ipAddress": "IP Address",
           "serverName": "Server Name",
-          "status": "Status",
           "online": "Online",
           "offline": "Offline",
           "players": "Players",
@@ -1049,7 +1022,6 @@
         "debt": "Owed"
       },
       "validation": {
-        "required": "This field is required.",
         "priceInvalid": "Enter a price from {min} to {max} € with at most two decimals.",
         "stockInvalid": "Enter a whole number from {min} to {max}, or leave the field empty.",
         "quantityInvalid": "Enter a whole number from {min} to {max}.",
@@ -1257,7 +1229,6 @@
         "depth": "Depth of the hall",
         "header": "Add seating plan",
         "name": "Name",
-        "required": "This field is required.",
         "sizeDecimals": "In meters with at most one decimal, e.g. 19.6.",
         "sizeRange": "The value must be between {min} and {max} m.",
         "width": "Width of the hall"
@@ -1735,7 +1706,6 @@
     }
   },
   "logout": {
-    "logout": "Log out",
     "error": "Logout failed",
     "success": "Logged out"
   },
@@ -1747,8 +1717,7 @@
       "attendees": "Attendees",
       "rules": "Rules",
       "faq": "FAQ",
-      "downloads": "Downloads",
-      "merchandise": "Merchandise"
+      "downloads": "Downloads"
     },
     "gaming": {
       "title": "Gaming",
@@ -1784,10 +1753,7 @@
       "permissionGroups": "Permission groups",
       "settings": "Settings",
       "auditLog": "Audit log"
-    },
-    "orderSystem": "Order",
-    "logout": "Log out",
-    "game": "{currentGame} information"
+    }
   },
   "fetch": {
     "errors": {
@@ -1899,7 +1865,8 @@
       "foodRunPaidByBalance": "The share was paid from the balance.",
       "playerAlreadyLinked": "This machine already belongs to someone else.",
       "simulationUnavailable": "The party simulation is switched off.",
-      "simulationRunning": "The party simulation is already running."
+      "simulationRunning": "The party simulation is already running.",
+      "simulationSuspended": "The party is being archived, start the simulation again afterwards."
     }
   },
   "server": {
@@ -1908,14 +1875,8 @@
     "API_PUT_SUCCEED": "The edit was successful",
     "API_FAILED": "An error occurred"
   },
-  "languages": {
-    "de": "German",
-    "en": "English"
-  },
-  "descriptionMissing": "Description missing",
   "showMore": "Show more",
   "add": "Add",
-  "update": "Update",
   "remove": "Remove",
   "edit": "Edit",
   "back": "Back",

@@ -115,9 +115,7 @@ describe('DialogBalanceBooking', () => {
 
         expect(
           await screen.findByText(
-            euros === ''
-              ? 'pages.ordersAdmin.validation.required'
-              : amountInvalid,
+            euros === '' ? 'form.validation.required' : amountInvalid,
           ),
         ).toBeInTheDocument()
         expect(apiBook).not.toHaveBeenCalled()

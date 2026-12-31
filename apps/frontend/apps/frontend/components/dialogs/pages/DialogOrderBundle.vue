@@ -245,10 +245,10 @@ const quantityLimits = { min: 1, max: ORDER_LINE_MAX_QUANTITY }
 
 // the backend refuses a name of only spaces as well
 const ruleName = (value: string) =>
-  value.trim() === '' ? $i18n.t('pages.ordersAdmin.validation.required') : true
+  value.trim() === '' ? $i18n.t('form.validation.required') : true
 const rulePrice = (value: string) => {
   if (value.trim() === '') {
-    return $i18n.t('pages.ordersAdmin.validation.required')
+    return $i18n.t('form.validation.required')
   }
   const price = parsePriceInput(value)
   return price !== null && price <= ORDER_PRICE_MAX
@@ -256,7 +256,7 @@ const rulePrice = (value: string) => {
     : $i18n.t('pages.ordersAdmin.validation.priceInvalid', priceLimits)
 }
 const ruleItem = (value: number | null) =>
-  value === null ? $i18n.t('pages.ordersAdmin.validation.required') : true
+  value === null ? $i18n.t('form.validation.required') : true
 // null for anything but a whole number in range
 const parseQuantity = (value: string): number | null => {
   const text = value.trim()

@@ -1,4 +1,5 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
+import { emptyResponseTypebox } from '../emptyResponse.schema'
 
 export const createFileBodySchema = Type.Object({
   file: Type.Ref('#multipartSharedSchema', {
@@ -6,7 +7,6 @@ export const createFileBodySchema = Type.Object({
   }),
 })
 
-export const createFilePayloadSchema = Type.Object({}) // No 200 response defined, so export an empty object
+export const createFilePayloadSchema = emptyResponseTypebox
 
 export type CreateFileBodySchema = Static<typeof createFileBodySchema>
-export type CreateFilePayloadSchema = Static<typeof createFilePayloadSchema>

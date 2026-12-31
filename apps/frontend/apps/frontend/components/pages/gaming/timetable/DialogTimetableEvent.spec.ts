@@ -157,7 +157,9 @@ describe('DialogTimetableEvent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
     expect($timetable.apiCreate).not.toHaveBeenCalled()
-    expect(await screen.findByText('is required.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
   })
 
   it('should keep the dialog open when creating fails', async () => {

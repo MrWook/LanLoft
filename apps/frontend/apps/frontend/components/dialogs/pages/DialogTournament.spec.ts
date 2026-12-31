@@ -605,7 +605,7 @@ describe('DialogTournament', () => {
         await submit()
 
         expect(
-          await screen.findAllByText(`${validation}.required`),
+          await screen.findAllByText('form.validation.required'),
         ).toHaveLength(1)
         expect(apiCreate).not.toHaveBeenCalled()
       })
@@ -618,7 +618,7 @@ describe('DialogTournament', () => {
         await submit()
 
         expect(
-          await screen.findByText(`${validation}.required`),
+          await screen.findByText('form.validation.required'),
         ).toBeInTheDocument()
         expect(apiCreate).not.toHaveBeenCalled()
       })
@@ -643,7 +643,7 @@ describe('DialogTournament', () => {
 
         expect(
           await screen.findByText(
-            value === '' ? `${validation}.required` : `${validation}.range`,
+            value === '' ? 'form.validation.required' : `${validation}.range`,
           ),
         ).toBeInTheDocument()
         expect(apiCreate).not.toHaveBeenCalled()

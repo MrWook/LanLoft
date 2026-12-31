@@ -41,13 +41,15 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useUsers from '~/composables/pages/admin/useUsers'
 import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+
+const { ruleRequire } = useFormRules()
 
 interface Props {
   modelValue: boolean

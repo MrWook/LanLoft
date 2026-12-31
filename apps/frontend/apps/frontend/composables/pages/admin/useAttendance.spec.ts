@@ -26,6 +26,20 @@ const payload: ListAttendancePayloadSchema = {
   counts: { active: 3, paid: 1, checkedIn: 1 },
 }
 
+// The first request answers only when the test says so, every later one at once.
+const holdFirstAnswer = () => {
+  let answer: (value: unknown) => void = vi.fn()
+  vi.mocked(useApiCall).mockReturnValueOnce(
+    // eslint-disable-next-line compat/compat
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+  return (value: unknown) => {
+    answer(value)
+  }
+}
+
 describe('useAttendance', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
@@ -55,6 +69,20 @@ describe('useAttendance', () => {
     await $attendance.load()
 
     expect($attendance.entries.value).toEqual(payload.users)
+  })
+
+  it('should drop an older answer that arrives after a newer one', async () => {
+    const answerFirst = holdFirstAnswer()
+    const newer = { ...payload, users: payload.users.slice(0, 1) }
+    vi.mocked(useApiCall).mockResolvedValue(newer)
+    const $attendance = useAttendance()
+
+    const first = $attendance.load()
+    await $attendance.load()
+    answerFirst(payload)
+    await first
+
+    expect($attendance.entries.value).toEqual(newer.users)
   })
 
   it('should filter ignoring case and accents', async () => {

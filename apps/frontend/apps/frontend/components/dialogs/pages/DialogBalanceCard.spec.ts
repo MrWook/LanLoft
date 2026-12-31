@@ -13,7 +13,7 @@ vi.mock('~/composables/pages/admin/useOrderCounter', () => ({
 }))
 
 const counter = 'pages.ordersAdmin.counter'
-const required = 'pages.ordersAdmin.validation.required'
+const required = 'form.validation.required'
 
 const accounts: BalanceAccount[] = [
   { userId: 5, username: 'anna', cardUid: 'A1B2C3D4', balance: 2000 },

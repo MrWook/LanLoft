@@ -41,6 +41,22 @@ describe('useGameInformation', () => {
     expect(useApiCall).toHaveBeenCalledWith(
       '/gaming/game-information/counter-strike-2?language=de',
       {},
+      undefined,
+      undefined,
+    )
+  })
+
+  it('should hand the error handler of the caller on to the request', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const onError = vi.fn()
+
+    await useGameInformation().apiDetail('counter-strike-2', 'de', onError)
+
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/gaming/game-information/counter-strike-2?language=de',
+      {},
+      undefined,
+      onError,
     )
   })
 

@@ -111,9 +111,10 @@ const $markup = useMarkup()
 const { data, refresh } = await useAsyncData('faq-details', async () => {
   return await $markup.apiDetail(markupName)
 })
-// Not while the FAQ can be edited here, a refresh would overwrite the changes that aren't saved yet
+// Not while the FAQ can be edited here, a refresh would overwrite the changes that aren't saved yet. The preview on the
+// home page has no editor, so it follows every change, an admin's too.
 useLiveUpdates(LiveUpdateTopic.MARKUP, async () => {
-  if (!$markup.isAllowedToUpdate.value) {
+  if (props.isPreview || !$markup.isAllowedToUpdate.value) {
     await refresh()
   }
 })

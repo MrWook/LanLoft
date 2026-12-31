@@ -411,7 +411,7 @@ watch(
       return
     }
     isLoadingGames.value = true
-    games.value = await $games.apiList()
+    games.value = (await $games.apiList()) ?? []
     isLoadingGames.value = false
   },
   { immediate: true },
@@ -446,13 +446,13 @@ const isInRange = (
 }
 
 const ruleRequireText = (value: string) => {
-  return value.trim() === '' ? message('required') : true
+  return value.trim() === '' ? $i18n.t('form.validation.required') : true
 }
 const ruleInteger =
   (limits: { min: number; max: number }, isRequired: boolean) =>
   (value: string) => {
     if (value.trim() === '') {
-      return isRequired ? message('required') : true
+      return isRequired ? $i18n.t('form.validation.required') : true
     }
     return isInRange(value, limits) ? true : message('range', limits)
   }

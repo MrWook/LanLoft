@@ -54,6 +54,9 @@ export default class PartySimulation {
   // changes with every start and stop, so a build or tick of an earlier run never touches the current one
   private runId = 0
 
+  // While above 0 no start is let through, see suspend.
+  private suspensions = 0
+
   constructor(
     private fastify: FastifyInstance,
     options: SimulationOptions = {},
@@ -72,6 +75,9 @@ export default class PartySimulation {
   }
 
   async start(): Promise<void> {
+    if (this.suspensions > 0) {
+      throw this.fastify.customErrors.simulationSuspended()
+    }
     if (this.running) {
       throw this.fastify.customErrors.simulationRunning()
     }
@@ -79,6 +85,16 @@ export default class PartySimulation {
     this.running = true
     this.runId += 1
     const id = this.runId
+    // A stop resets the state before it waits for the build of its run, so a start in between would build beside
+    // that build, and both would create the same users, plan and items without a lock. The new build waits for it;
+    // without one it starts at once, so a stop right after the start already finds it to wait for.
+    if (this.builds.size > 0) {
+      await Promise.allSettled([...this.builds])
+      // a stop during the wait ended this run before it built anything
+      if (this.runId !== id) {
+        return
+      }
+    }
     const client = new SimulationClient(this.fastify)
     const build = buildBaseSet(this.fastify, client)
     // stop waits for the build, as the database must stay open while it writes
@@ -110,6 +126,20 @@ export default class PartySimulation {
   async stop(): Promise<void> {
     this.reset()
     await Promise.allSettled([...this.builds, ...this.ticks])
+  }
+
+  // Runs work while no start is let through, and hands it the stop, which the work calls once it no longer wants to
+  // leave the simulation running. The archive needs it: a start between its stop and its commit would build on the
+  // simulated users it deletes, which the start still sees until the commit.
+  async suspend<T>(
+    work: (stop: () => Promise<void>) => Promise<T>,
+  ): Promise<T> {
+    this.suspensions += 1
+    try {
+      return await work(() => this.stop())
+    } finally {
+      this.suspensions -= 1
+    }
   }
 
   status(): SimulationStatus {

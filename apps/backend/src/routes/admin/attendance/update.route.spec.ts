@@ -43,7 +43,7 @@ describe('PUT /admin/attendance/:id', () => {
         config: {
           name: 'attendanceUpdate',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.USERS],
+          liveUpdateTopics: [LiveUpdateTopic.USERS, LiveUpdateTopic.ATTENDEES],
         },
       },
     ])

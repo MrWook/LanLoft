@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   editPermissionGroupBodySchema,
   editPermissionGroupParamsSchema,
@@ -31,7 +32,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/:id',
     {
       schema,
-      config: { isPermissionNeeded: true, name: 'permissionGroupsEdit' },
+      config: {
+        isPermissionNeeded: true,
+        name: 'permissionGroupsEdit',
+        liveUpdateTopics: [LiveUpdateTopic.PERMISSIONS],
+      },
     },
     async (request) => {
       const permissionGroupsRepository = new PermissionGroupsRepository(

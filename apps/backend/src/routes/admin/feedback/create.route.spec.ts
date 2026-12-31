@@ -76,7 +76,7 @@ describe('POST /admin/feedback/create', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
-  it('should refuse more than 5 feedbacks a minute from one IP', async () => {
+  it('should refuse more than 30 feedbacks a minute from one IP', async () => {
     const createMock = vi
       .spyOn(FeedbackRepository.prototype, 'create')
       .mockResolvedValue(storedFeedback)
@@ -88,7 +88,7 @@ describe('POST /admin/feedback/create', () => {
         payload: { feedback: 'Great!', username: '' },
         remoteAddress,
       })
-    for (let feedback = 0; feedback < 5; feedback += 1) {
+    for (let feedback = 0; feedback < 30; feedback += 1) {
       expect((await send('10.0.0.1')).statusCode).toBe(200)
     }
 
@@ -96,7 +96,7 @@ describe('POST /admin/feedback/create', () => {
 
     expect(refused.statusCode).toBe(429)
     expect(refused.json().code).toBe('tooManyRequests')
-    expect(createMock).toHaveBeenCalledTimes(5)
+    expect(createMock).toHaveBeenCalledTimes(30)
     expect((await send('10.0.0.2')).statusCode).toBe(200)
   })
 })

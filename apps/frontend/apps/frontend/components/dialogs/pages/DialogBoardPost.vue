@@ -63,7 +63,7 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import useFormRules from '~/composables/utils/useFormRules'
 import { BOARD_KIND_LIST } from '~/utils/boardKinds'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useBoard from '~/composables/pages/general/useBoard'
@@ -73,6 +73,8 @@ import {
   BOARD_TITLE_MAX_LENGTH,
   BoardPostKind,
 } from '@repo/shared/src/api/general/board/boardFields.schema'
+
+const { ruleRequire } = useFormRules()
 
 interface Props {
   modelValue: boolean
