@@ -95,12 +95,13 @@ keep it, or serve LanLoft over HTTPS.
 Uploads (downloads, sponsor logos, pictures) and the database share the disk of the server with a full backup that
 the admin area or `setup.sh backup` writes there. Old backups you keep on the server fill it fastest.
 
-LanLoft keeps a reserve free (the larger of 1 GiB and 5 % of the disk). Once the free space drops below 10 % of
-the disk or 5 GiB, every admin gets a notification, once, and the **Storage space** card in the settings (Maintenance
+LanLoft keeps a reserve free (the larger of 1 GiB and 5 % of the disk). Once the free space drops below the larger of
+10 % of the disk and 5 GiB, every admin gets a notification, once, and the **Storage space** card in the settings (Maintenance
 tab) shows a warning. It sends the notification again only after the free space recovered and dropped again.
 
-Once an upload or a backup would eat into the reserve, LanLoft refuses it with "There is not enough free storage space
-for this", before anything is written. Nothing is deleted on its own.
+Once an upload, a restore or a backup would eat into the reserve, LanLoft refuses it with "There is not enough free
+storage space for this", before anything is written. An upload that arrives in chunks without a stated length can't be
+checked up front, only by the limits of the upload itself. Nothing is deleted on its own.
 
 To free space:
 

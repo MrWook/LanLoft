@@ -37,6 +37,8 @@ it starts.
 If a download fails, e.g. because the internet is gone or the version doesn't exist, the script puts the old
 `.env` and `docker-compose.yml` back and LanLoft keeps running as before.
 
+If the backup is refused because the disk is too full, the script stops before anything changes, so LanLoft keeps running as before. Free up space first, see [Troubleshooting](./troubleshooting).
+
 When the backend isn't running, there is nothing to back up. The script then asks before it goes on.
 
 ## By hand
