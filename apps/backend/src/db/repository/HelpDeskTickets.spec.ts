@@ -415,7 +415,7 @@ describe('HelpDeskTicketsRepository', () => {
       expect(due.find((row) => row.id === first.id)).toEqual({
         id: first.id,
         userId: asker.id,
-        category: HelpDeskCategory.OTHER,
+        text: first.text,
         seatLabel: 'A3',
         reminderStage: 0,
         nextStage: 1,

@@ -88,7 +88,7 @@ const rowColumns = {
 export interface DueHelpDeskReminder {
   id: number
   userId: number
-  category: HelpDeskCategory
+  text: string
   seatLabel: string | null
   reminderStage: number
   nextStage: 1 | 2
@@ -330,7 +330,8 @@ class HelpDeskTicketsRepository {
 
   // The open tickets whose next reminder is due: the first after the delay, the second after twice the delay, both
   // counted from queuedAt. A ticket at stage 0 that is past twice the delay gets the first stage only, the second
-  // follows once the stage is raised, so no ticket jumps straight to the orga.
+  // follows once the stage is raised, so no ticket jumps straight to the orga. A ticket whose claimer was deleted is
+  // open again with its old queuedAt, so it is usually overdue at once and follows the same two steps.
   async findDueReminders(
     now: Date,
     delayMinutes: number,
@@ -340,7 +341,7 @@ class HelpDeskTicketsRepository {
       .select({
         id: helpDeskTicketsTable.id,
         userId: helpDeskTicketsTable.userId,
-        category: helpDeskTicketsTable.category,
+        text: helpDeskTicketsTable.text,
         seatLabel: helpDeskTicketsTable.seatLabel,
         reminderStage: helpDeskTicketsTable.reminderStage,
       })

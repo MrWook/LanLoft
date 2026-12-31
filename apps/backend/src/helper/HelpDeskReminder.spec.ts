@@ -16,6 +16,7 @@ interface FakeTicket {
   id: number
   userId: number
   category: HelpDeskCategory
+  text: string
   seatLabel: string | null
   queuedAt: Date
   reminderStage: number
@@ -82,6 +83,7 @@ const setup = (initialSetting: string | null = String(DELAY)) => {
       id: tickets.length + 1,
       userId: 3,
       category: HelpDeskCategory.OTHER,
+      text: 'Kabel',
       seatLabel: 'A3',
       queuedAt: START,
       reminderStage: 0,
@@ -121,7 +123,8 @@ describe('HelpDeskReminder', () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       [7],
       NotificationKey.HELP_DESK_REMINDER,
-      { category: HelpDeskCategory.OTHER, seat: 'A3' },
+      { seat: 'A3', text: 'Kabel' },
+      3,
     )
   })
 
@@ -134,7 +137,36 @@ describe('HelpDeskReminder', () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       [7],
       NotificationKey.HELP_DESK_REMINDER_NO_SEAT,
-      { category: HelpDeskCategory.OTHER },
+      { seat: '', text: 'Kabel' },
+      3,
+    )
+  })
+
+  it('names the request in the push, not its category enum value', async () => {
+    const { reminder, add, notify } = setup()
+    add({ category: HelpDeskCategory.NETWORK, text: 'Kein Netz' })
+
+    await reminder.tick(at(DELAY))
+
+    const params = notify.mock.calls.at(0)?.at(2)
+    expect(params).toEqual({ seat: 'A3', text: 'Kein Netz' })
+    expect(JSON.stringify(params)).not.toContain(HelpDeskCategory.NETWORK)
+  })
+
+  it('leaves the asker out of the orga reminder', async () => {
+    const { reminder, add, notify, findOrga } = setup()
+    findOrga.mockResolvedValue([3, 8])
+    const ticket = add()
+    await reminder.tick(at(DELAY))
+    notify.mockClear()
+
+    await reminder.tick(at(DELAY * 2))
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      [3, 8],
+      NotificationKey.HELP_DESK_REMINDER,
+      { seat: 'A3', text: 'Kabel' },
+      ticket.userId,
     )
   })
 
@@ -152,7 +184,8 @@ describe('HelpDeskReminder', () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       [8, 9],
       NotificationKey.HELP_DESK_REMINDER,
-      { category: HelpDeskCategory.OTHER, seat: 'A3' },
+      { seat: 'A3', text: 'Kabel' },
+      3,
     )
   })
 
@@ -165,6 +198,7 @@ describe('HelpDeskReminder', () => {
       [7],
       expect.anything() as unknown,
       expect.anything() as unknown,
+      3,
     )
     await reminder.tick(at(DELAY * 3 + 1))
 
@@ -173,6 +207,7 @@ describe('HelpDeskReminder', () => {
       [8, 9],
       NotificationKey.HELP_DESK_REMINDER,
       expect.anything() as unknown,
+      3,
     )
   })
 
@@ -260,12 +295,14 @@ describe('HelpDeskReminder', () => {
       [7],
       NotificationKey.HELP_DESK_REMINDER,
       expect.anything() as unknown,
+      3,
     )
     expect(notify).toHaveBeenNthCalledWith(
       2,
       [8, 9],
       NotificationKey.HELP_DESK_REMINDER,
       expect.anything() as unknown,
+      3,
     )
   })
 
@@ -297,6 +334,7 @@ describe('HelpDeskReminder', () => {
       [8, 9],
       NotificationKey.HELP_DESK_REMINDER,
       expect.anything() as unknown,
+      3,
     )
   })
 
@@ -315,12 +353,14 @@ describe('HelpDeskReminder', () => {
       [7, 8],
       NotificationKey.HELP_DESK_REMINDER,
       expect.anything() as unknown,
+      3,
     )
     expect(notify).toHaveBeenNthCalledWith(
       2,
       [8, 9],
       NotificationKey.HELP_DESK_REMINDER,
       expect.anything() as unknown,
+      3,
     )
   })
 

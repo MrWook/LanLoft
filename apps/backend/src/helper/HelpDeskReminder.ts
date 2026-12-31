@@ -51,19 +51,16 @@ export default class HelpDeskReminder {
       ticket.nextStage === 1
         ? await this.options.findDutyUserIds(now, ticket.userId)
         : await this.options.findOrgaUserIds()
-    const { seatLabel, category } = ticket
-    if (seatLabel === null) {
-      await notifier.notify(
-        [...new Set(recipients)],
-        NotificationKey.HELP_DESK_REMINDER_NO_SEAT,
-        { category },
-      )
-      return
-    }
+    const { seatLabel, text } = ticket
+    // The text of the request, not its category: the category is an enum value that has no wording in the texts. Both
+    // stages leave out the asker, who may sit in the duty or the orga group themselves.
     await notifier.notify(
       [...new Set(recipients)],
-      NotificationKey.HELP_DESK_REMINDER,
-      { category, seat: seatLabel },
+      seatLabel === null
+        ? NotificationKey.HELP_DESK_REMINDER_NO_SEAT
+        : NotificationKey.HELP_DESK_REMINDER,
+      { seat: seatLabel ?? '', text },
+      ticket.userId,
     )
   }
 

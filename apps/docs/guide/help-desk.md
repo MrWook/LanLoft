@@ -41,6 +41,12 @@ Then it stays quiet. A request someone took or closed gets no reminder, and when
 starts again. The reminder follows the usual [push notification](./announcements-screen#push-notifications) rules: quiet hours and muted areas hold the push back. Set the
 delay to 0 to switch the reminders off.
 
+The asker never gets a reminder about their own request, even when they are on duty or in the `orga` group. The
+second reminder counts from the moment the request entered the queue, not from the first reminder: a request that is
+already overdue when the first one goes out (the delay was just switched on or lowered, or LanLoft was down) reminds
+the orga a minute after the duty. This also holds for a request whose taker was deleted, which keeps its old waiting
+time. With nobody on duty the first reminder reaches no one but still counts, so only the `orga` reminder follows.
+
 ## Saved answers
 
 Answers you give again and again, such as "Please check that the cable is plugged in", can be saved once. Click

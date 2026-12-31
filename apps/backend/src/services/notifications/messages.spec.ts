@@ -226,18 +226,18 @@ describe('notificationPath', () => {
 
 describe('help desk reminder', () => {
   it('formats the reminder', () => {
-    const params = { category: 'Netzwerk', seat: 'A3' }
+    const params = { seat: 'A3', text: 'Kein Netz' }
 
     expect(
       notificationText('de', NotificationKey.HELP_DESK_REMINDER, params),
-    ).toBe('Eine Anfrage (Netzwerk, Platz A3) wartet noch auf Hilfe.')
+    ).toBe('Eine Anfrage wartet noch auf Hilfe (Platz A3): Kein Netz')
     expect(
       notificationText('en', NotificationKey.HELP_DESK_REMINDER, params),
-    ).toBe('A request (Netzwerk, seat A3) is still waiting for help.')
+    ).toBe('A request is still waiting for help (seat A3): Kein Netz')
   })
 
   it('formats the reminder without a seat', () => {
-    const params = { category: 'Netzwerk' }
+    const params = { text: 'Kein Netz' }
 
     expect(
       notificationText(
@@ -245,13 +245,13 @@ describe('help desk reminder', () => {
         NotificationKey.HELP_DESK_REMINDER_NO_SEAT,
         params,
       ),
-    ).toBe('Eine Anfrage (Netzwerk) wartet noch auf Hilfe.')
+    ).toBe('Eine Anfrage wartet noch auf Hilfe: Kein Netz')
     expect(
       notificationText(
         'en',
         NotificationKey.HELP_DESK_REMINDER_NO_SEAT,
         params,
       ),
-    ).toBe('A request (Netzwerk) is still waiting for help.')
+    ).toBe('A request is still waiting for help: Kein Netz')
   })
 })
