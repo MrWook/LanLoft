@@ -18,6 +18,7 @@ interface FakeTicket {
   category: HelpDeskCategory
   text: string
   seatLabel: string | null
+  claimedName: string | null
   queuedAt: Date
   reminderStage: number
   isClaimed: boolean
@@ -85,6 +86,7 @@ const setup = (initialSetting: string | null = String(DELAY)) => {
       category: HelpDeskCategory.OTHER,
       text: 'Kabel',
       seatLabel: 'A3',
+      claimedName: null,
       queuedAt: START,
       reminderStage: 0,
       isClaimed: false,
@@ -151,6 +153,51 @@ describe('HelpDeskReminder', () => {
     const params = notify.mock.calls.at(0)?.at(2)
     expect(params).toEqual({ seat: 'A3', text: 'Kein Netz' })
     expect(JSON.stringify(params)).not.toContain(HelpDeskCategory.NETWORK)
+  })
+
+  it('names what a password request waits for and the typed name', async () => {
+    const { reminder, add, notify, findDuty } = setup()
+    add({
+      category: HelpDeskCategory.PASSWORD,
+      text: 'Tisch 4',
+      claimedName: 'Gast42',
+    })
+    add({ category: HelpDeskCategory.PASSWORD, text: '', claimedName: 'Gast7' })
+
+    await reminder.tick(at(DELAY))
+
+    expect(notify).toHaveBeenNthCalledWith(
+      1,
+      [7],
+      NotificationKey.HELP_DESK_PASSWORD_REMINDER,
+      { displayName: 'Gast42', text: 'Tisch 4' },
+      undefined,
+    )
+    expect(notify).toHaveBeenNthCalledWith(
+      2,
+      [7],
+      NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT,
+      { displayName: 'Gast7', text: '' },
+      undefined,
+    )
+    // the account the typed name matched may not have asked, so it is not left out, as the request didn't leave it out
+    expect(findDuty).toHaveBeenCalledWith(at(DELAY), null)
+  })
+
+  it('leaves nobody out of the orga reminder of a password request', async () => {
+    const { reminder, add, notify, findOrga } = setup()
+    findOrga.mockResolvedValue([3, 8])
+    add({ category: HelpDeskCategory.PASSWORD, text: '', claimedName: 'Gast7' })
+
+    await reminder.tick(at(DELAY))
+    await reminder.tick(at(DELAY * 2))
+
+    expect(notify).toHaveBeenLastCalledWith(
+      [3, 8],
+      NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT,
+      { displayName: 'Gast7', text: '' },
+      undefined,
+    )
   })
 
   it('leaves the asker out of the orga reminder', async () => {

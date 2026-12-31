@@ -59,6 +59,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Eine Anfrage wartet noch auf Hilfe (Platz {seat}): {text}',
     [NotificationKey.HELP_DESK_REMINDER_NO_SEAT]:
       'Eine Anfrage wartet noch auf Hilfe: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REMINDER]:
+      'Eine Anfrage wartet noch auf Hilfe, {displayName} hat das Passwort vergessen: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT]:
+      'Eine Anfrage wartet noch auf Hilfe, {displayName} hat das Passwort vergessen.',
     [NotificationKey.FOOD_RUN_ARRIVED]: 'Das Essen von "{title}" ist da!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" wurde abgesagt. Bezahltes Guthaben ist zurückgebucht.',
@@ -137,6 +141,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'A request is still waiting for help (seat {seat}): {text}',
     [NotificationKey.HELP_DESK_REMINDER_NO_SEAT]:
       'A request is still waiting for help: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REMINDER]:
+      'A request is still waiting for help, {displayName} forgot their password: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT]:
+      'A request is still waiting for help, {displayName} forgot their password.',
     [NotificationKey.FOOD_RUN_ARRIVED]: 'The food of "{title}" is here!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" was canceled. Balance payments have been refunded.',

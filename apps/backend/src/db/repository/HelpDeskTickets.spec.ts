@@ -542,6 +542,8 @@ describe('HelpDeskTicketsRepository', () => {
       const first = await seed(asker.id, {
         queuedAt: at('11:50'),
         seatLabel: 'A3',
+        category: HelpDeskCategory.PASSWORD,
+        claimedName: 'Gast42',
       })
       const second = await seed(asker.id, {
         queuedAt: at('11:40'),
@@ -560,8 +562,10 @@ describe('HelpDeskTicketsRepository', () => {
       expect(due.find((row) => row.id === first.id)).toEqual({
         id: first.id,
         userId: asker.id,
+        category: HelpDeskCategory.PASSWORD,
         text: first.text,
         seatLabel: 'A3',
+        claimedName: 'Gast42',
         reminderStage: 0,
         nextStage: 1,
       })

@@ -4,6 +4,7 @@ import type { DueHelpDeskReminder } from '../db/repository/HelpDeskTickets'
 import type SettingsRepository from '../db/repository/Settings'
 import type Notifier from '../services/notifications/Notifier'
 import { NotificationKey } from '../services/notifications/messages'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 
 export type { DueHelpDeskReminder }
 
@@ -31,6 +32,34 @@ const parseDelayMinutes = (value: string | null): number => {
   return Number.isInteger(delay) && delay > 0 ? delay : 0
 }
 
+// The key and params of a reminder. A request names its text, not its category: the category is an enum value that has
+// no wording in the texts. A password request has no text without the place the asker typed, so it names what is
+// waiting and the typed name, like the message of the request itself.
+const reminderMessage = ({
+  category,
+  claimedName,
+  seatLabel,
+  text,
+}: Readonly<DueHelpDeskReminder>): [
+  NotificationKey,
+  Record<string, string>,
+] => {
+  if (category === HelpDeskCategory.PASSWORD) {
+    return [
+      text === ''
+        ? NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT
+        : NotificationKey.HELP_DESK_PASSWORD_REMINDER,
+      { displayName: claimedName ?? '', text },
+    ]
+  }
+  return [
+    seatLabel === null
+      ? NotificationKey.HELP_DESK_REMINDER_NO_SEAT
+      : NotificationKey.HELP_DESK_REMINDER,
+    { seat: seatLabel ?? '', text },
+  ]
+}
+
 export default class HelpDeskReminder {
   private intervalId: NodeJS.Timeout | null = null
 
@@ -47,21 +76,22 @@ export default class HelpDeskReminder {
     if (!isAdvanced) {
       return
     }
+    // Both stages leave out the asker, who may sit in the duty or the orga group themselves. The user of a password
+    // request is only the account its typed name matched, not who asked, so it is told like the request itself told
+    // it.
+    const askerId =
+      ticket.category === HelpDeskCategory.PASSWORD ? null : ticket.userId
     const recipients =
       ticket.nextStage === 1
-        ? await this.options.findDutyUserIds(now, ticket.userId)
+        ? await this.options.findDutyUserIds(now, askerId)
         : await this.options.findOrgaUserIds()
-    const { seatLabel, text } = ticket
-    // The text of the request, not its category: the category is an enum value that has no wording in the texts. Both
-    // stages leave out the asker, who may sit in the duty or the orga group themselves.
+    const [key, params] = reminderMessage(ticket)
+    // The notifier takes no null, and a request without an asker has nobody to leave out.
     await notifier.notify(
       [...new Set(recipients)],
-      seatLabel === null
-        ? NotificationKey.HELP_DESK_REMINDER_NO_SEAT
-        : NotificationKey.HELP_DESK_REMINDER,
-      { seat: seatLabel ?? '', text },
-      // The notifier takes no null, and a request without a user has nobody to leave out.
-      ticket.userId ?? undefined,
+      key,
+      params,
+      askerId ?? undefined,
     )
   }
 

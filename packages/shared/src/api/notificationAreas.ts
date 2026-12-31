@@ -47,6 +47,9 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.HELP_DESK_HANDED_BACK]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_REMINDER]: NotificationArea.HELP_DESK,
   [NotificationKey.HELP_DESK_REMINDER_NO_SEAT]: NotificationArea.HELP_DESK,
+  [NotificationKey.HELP_DESK_PASSWORD_REMINDER]: NotificationArea.HELP_DESK,
+  [NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT]:
+    NotificationArea.HELP_DESK,
   [NotificationKey.FOOD_RUN_ARRIVED]: NotificationArea.FOOD_RUNS,
   [NotificationKey.FOOD_RUN_CANCELED]: NotificationArea.FOOD_RUNS,
   [NotificationKey.FOOD_RUN_PAY_CASH]: NotificationArea.FOOD_RUNS,

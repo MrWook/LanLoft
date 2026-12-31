@@ -116,6 +116,10 @@ export default class WebhookSender {
 
   private isStarted = false
 
+  // set by stop(), so a run leaves its backlog after the delivery in flight instead of holding up the shutdown; runNow
+  // of a sender that never started, as the specs call it, still sends everything due
+  private isStopped = false
+
   private running?: Promise<void>
 
   // a wake during a run makes the run look once more, so a delivery stored meanwhile isn't left to the poll
@@ -237,7 +241,8 @@ export default class WebhookSender {
   // Sends every delivery that is due, one after another; never rejects, a failure of the database is logged
   public async runNow(): Promise<void> {
     try {
-      for (;;) {
+      // a stop during the run is read anew before each delivery
+      while (!this.isStopped) {
         const due = await this.options.deliveries.findOldestDue(this.now())
         if (due === null) {
           return
@@ -275,6 +280,7 @@ export default class WebhookSender {
       return
     }
     this.isStarted = true
+    this.isStopped = false
     void this.tick()
     this.interval = setInterval(() => {
       void this.tick()
@@ -296,6 +302,7 @@ export default class WebhookSender {
 
   public async stop(): Promise<void> {
     this.isStarted = false
+    this.isStopped = true
     if (this.interval !== null) {
       clearInterval(this.interval)
       this.interval = null

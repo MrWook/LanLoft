@@ -382,6 +382,47 @@ describe('WebhookSender', () => {
     await sender.stop()
   })
 
+  it('leaves the backlog on a stop after the delivery in flight', async () => {
+    const rows = [delivery({ id: 1 }), delivery({ id: 2 })]
+    const answer = Promise.withResolvers<Response>()
+    const fetchMock = vi.fn<typeof fetch>(async () => await answer.promise)
+    const { sender } = setup(rows, fetchMock)
+    sender.start()
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledOnce()
+    })
+
+    const stopping = sender.stop()
+    answer.resolve(new Response(null, { status: 204 }))
+    await stopping
+
+    // the first one went out and is gone, the second waits for the next start
+    expect(rows).toEqual([expect.objectContaining({ id: 2 }) as unknown])
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('sends the backlog on a start after a stop', async () => {
+    const rows = [delivery({ id: 1 }), delivery({ id: 2 })]
+    const answer = Promise.withResolvers<Response>()
+    const fetchMock = vi.fn<typeof fetch>(async () => await answer.promise)
+    const { sender } = setup(rows, fetchMock)
+    sender.start()
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledOnce()
+    })
+    const stopping = sender.stop()
+    answer.resolve(new Response(null, { status: 204 }))
+    await stopping
+
+    sender.start()
+
+    await vi.waitFor(() => {
+      expect(rows).toEqual([])
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await sender.stop()
+  })
+
   it('does nothing on a wake before it started', async () => {
     const rows = [delivery()]
     const fetchMock = answering(204)
@@ -433,6 +474,35 @@ describe('WebhookSender', () => {
         expect.objectContaining({ body: '{"content":"left over"}' }) as unknown,
       )
       expect(await deliveries.findAll()).toEqual([])
+    })
+
+    it('keeps a wait under a second that a 429 asks for', async () => {
+      await deliveries.deleteAll()
+      const webhook = await webhooks.seedEntry({ url: URL_OF_HOOK })
+      await deliveries.seedEntry({
+        webhookId: webhook.id,
+        nextAttemptAt: START,
+      })
+      const fetchMock = answering(429, '{"retry_after":0.4,"global":false}')
+      const sender = new WebhookSender({
+        deliveries,
+        fetch: fetchMock,
+        assertPublic: async () => undefined,
+        now: () => START,
+        log: { warn: vi.fn(), error: vi.fn() },
+      })
+
+      await sender.runNow()
+
+      // cut to the second, the wait would be due at once and the run would send it again right away
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(await deliveries.findAll()).toEqual([
+        expect.objectContaining({
+          attempts: 0,
+          rateLimits: 1,
+          nextAttemptAt: new Date(START.getTime() + 400),
+        }) as unknown,
+      ])
     })
   })
 })

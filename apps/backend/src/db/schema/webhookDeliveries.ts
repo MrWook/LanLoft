@@ -32,7 +32,11 @@ export const webhookDeliveriesTable = mysqlTable(
     attempts: int('attempts').notNull().default(0),
     // the times a receiver answered 429; up to 3 of them wait for its retry_after without counting as an attempt
     rateLimits: int('rateLimits').notNull().default(0),
-    nextAttemptAt: datetime('nextAttemptAt', { mode: 'date' }).notNull(),
+    // with milliseconds, so a rate limit's wait under a second isn't cut to a time that is already due
+    nextAttemptAt: datetime('nextAttemptAt', {
+      mode: 'date',
+      fsp: 3,
+    }).notNull(),
     lastError: varchar('lastError', { length: 255 }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
   },

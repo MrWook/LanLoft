@@ -102,6 +102,9 @@ const rowColumns = {
 export interface DueHelpDeskReminder {
   id: number
   userId: number | null
+  category: HelpDeskCategory
+  // the name typed into a password request, null for the other categories
+  claimedName: string | null
   text: string
   seatLabel: string | null
   reminderStage: number
@@ -394,6 +397,8 @@ class HelpDeskTicketsRepository {
       .select({
         id: helpDeskTicketsTable.id,
         userId: helpDeskTicketsTable.userId,
+        category: helpDeskTicketsTable.category,
+        claimedName: helpDeskTicketsTable.claimedName,
         text: helpDeskTicketsTable.text,
         seatLabel: helpDeskTicketsTable.seatLabel,
         reminderStage: helpDeskTicketsTable.reminderStage,

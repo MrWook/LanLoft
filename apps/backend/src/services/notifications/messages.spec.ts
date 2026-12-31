@@ -407,6 +407,30 @@ describe('help desk reminder', () => {
     ).toBe('A request is still waiting for help: Kein Netz')
   })
 
+  it('formats the reminder of a password request with and without a place', () => {
+    const params = { displayName: 'Gast42', text: 'Tisch 4' }
+
+    expect(
+      notificationText(
+        'de',
+        NotificationKey.HELP_DESK_PASSWORD_REMINDER,
+        params,
+      ),
+    ).toBe(
+      'Eine Anfrage wartet noch auf Hilfe, Gast42 hat das Passwort vergessen: Tisch 4',
+    )
+    expect(
+      notificationText(
+        'en',
+        NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT,
+        params,
+      ),
+    ).toBe('A request is still waiting for help, Gast42 forgot their password.')
+    expect(
+      notificationPath(NotificationKey.HELP_DESK_PASSWORD_REMINDER, params),
+    ).toBe('/general/help-desk')
+  })
+
   it('formats the notices of a followed game', () => {
     const search = { creator: 'Neo', game: 'Quake' }
     const tournament = { tournament: 'LAN Cup', tournamentId: 3, game: 'Quake' }

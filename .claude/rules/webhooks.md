@@ -56,7 +56,10 @@ before covers. A URL with credentials is not sent (`lastError` says so), and a f
 other outcome counts an attempt and waits 1, 5 and 15 minutes (`WEBHOOK_MAX_ATTEMPTS` = 4), and a delivery with every
 attempt used stays as failed with its `lastError`. A 429 with `retry_after` (Discord's body) or `Retry-After` waits as asked without counting
 an attempt, up to three times per delivery (`MAX_RATE_LIMITS`), at most 15 minutes (`MAX_RETRY_AFTER_MS`); a 429 beyond
-those, without either, or asking for a longer or non-finite wait counts an attempt like any other failure. A delivery of
+those, without either, or asking for a longer or non-finite wait counts an attempt like any other failure. `nextAttemptAt`
+holds milliseconds (`fsp: 3`), so a wait under a second isn't cut to a time that is already due. `stop()` (the `onClose`
+hook, which a SIGTERM and the restart after a restore wait on) lets the run finish the delivery in flight and leave the
+rest for the next start, rather than sending the whole backlog first. A delivery of
 an inactive webhook waits and goes out once it is active again, to its URL as it is then (the payload was formatted
 when it was stored). The payload, with its envelope `sentAt`, is fixed when the delivery is stored, so every retry
 sends the same body. The archive's wipe (`services/parties/wipeParty.ts`) deletes the deliveries

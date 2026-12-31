@@ -1,0 +1,1 @@
+ALTER TABLE `webhookDeliveries` MODIFY COLUMN `nextAttemptAt` datetime(3) NOT NULL;
