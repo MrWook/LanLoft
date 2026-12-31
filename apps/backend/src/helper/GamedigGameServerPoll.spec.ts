@@ -511,6 +511,12 @@ describe('GamedigGameServerPoll', () => {
       await stopping
     })
 
+    it('should stop at once when the poll never started', async () => {
+      const poll = createPoll()
+
+      expect(await isSettledSoon(poll.stopPoll())).toBe(true)
+    })
+
     it('should start no poll once stopped', async () => {
       const held = holdPoll()
       const poll = createPoll()
@@ -1044,14 +1050,71 @@ describe('GamedigGameServerPoll', () => {
       )
     })
 
-    it('should not go offline without a first report', async () => {
-      const { poll, onAgentOffline } = setupAgent()
-      vi.advanceTimersByTime(10 * 60_000)
+    it('should not go offline within two minutes of the first tick that saw the token', async () => {
+      const { poll } = setupAgent()
+      await poll.handlePolling()
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS)
 
       await poll.handlePolling()
 
       expect(poll.isAgentOffline).toBe(false)
+    })
+
+    it('should go offline once two minutes pass after the first tick that saw the token without any report', async () => {
+      const { poll, onPolled } = setupAgent()
+      await poll.handlePolling()
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS + 1)
+
+      await poll.handlePolling()
+
+      expect(poll.isAgentOffline).toBe(true)
+      expect(onPolled).toHaveBeenCalledOnce()
+    })
+
+    it('should send no push for an agent that never reported', async () => {
+      const { poll, onAgentOffline } = setupAgent()
+      await poll.handlePolling()
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS + 1)
+
+      await poll.handlePolling()
+      vi.advanceTimersByTime(GAME_SERVER_POLL_INTERVAL_MS)
+      await poll.handlePolling()
+
+      expect(poll.isAgentOffline).toBe(true)
       expect(onAgentOffline).not.toHaveBeenCalled()
+    })
+
+    it('should end the offline period of an agent that never reported with its first report', async () => {
+      const { poll, onPolled } = setupAgent()
+      await poll.handlePolling()
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS + 1)
+      await poll.handlePolling()
+      onPolled.mockClear()
+
+      await poll.receiveReport([
+        {
+          server: createServerRow(1, false, queriedInfo(1)),
+          info: queriedInfo(1),
+        },
+      ])
+
+      expect(poll.isAgentOffline).toBe(false)
+      expect(onPolled).toHaveBeenCalledOnce()
+    })
+
+    it('should count the time without a report anew once the token was cleared and set again', async () => {
+      const agent = setupAgent()
+      await agent.poll.handlePolling()
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS)
+      agent.readAgentToken.mockResolvedValue('')
+      await agent.poll.handlePolling()
+      agent.readAgentToken.mockResolvedValue(AGENT_TOKEN)
+      await agent.poll.handlePolling()
+      vi.advanceTimersByTime(GAME_SERVER_POLL_INTERVAL_MS)
+
+      await agent.poll.handlePolling()
+
+      expect(agent.poll.isAgentOffline).toBe(false)
     })
 
     it('should end the offline period with a new report', async () => {
@@ -1087,7 +1150,7 @@ describe('GamedigGameServerPoll', () => {
       expect(agent.onPolled).toHaveBeenCalledOnce()
     })
 
-    it('should forget the heartbeat once the token is cleared, so a token set again waits for a first report', async () => {
+    it('should forget the heartbeat once the token is cleared, so a token set again counts from its first tick', async () => {
       const agent = setupAgent()
       await agent.poll.receiveReport(report())
       agent.readAgentToken.mockResolvedValue('')

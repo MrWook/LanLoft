@@ -67,9 +67,12 @@ export default class GamedigGameServerPoll {
 
   private intervalId: NodeJS.Timeout | null = null
 
-  // The time of the agent's last report, kept in memory only: after a restart an agent goes offline only once it
-  // reported, as a backend that never heard of one has nothing to tell.
+  // The time of the agent's last report, kept in memory only, so a restart forgets it.
   private heartbeat: number | null = null
+
+  // The first tick that saw the token while no report came yet, so an agent that never reports after a restart
+  // still shows as offline instead of the info it stored before.
+  private waitingSince: number | null = null
 
   private agentOffline = false
 
@@ -222,6 +225,7 @@ export default class GamedigGameServerPoll {
     const wasOffline = this.agentOffline
     const isChanged = await this.storeInfos(results)
     this.heartbeat = Date.now()
+    this.waitingSince = null
     this.agentOffline = false
     // the end of an offline period is news to the page, which drops its hint, even when no info changed
     if (isChanged || wasOffline) {
@@ -230,22 +234,27 @@ export default class GamedigGameServerPoll {
   }
 
   private async checkHeartbeat() {
-    if (
-      this.heartbeat === null ||
-      this.agentOffline ||
-      Date.now() - this.heartbeat <= AGENT_OFFLINE_AFTER_MS
-    ) {
+    const now = Date.now()
+    if (this.heartbeat === null && this.waitingSince === null) {
+      this.waitingSince = now
+    }
+    const lastSign = this.heartbeat ?? this.waitingSince ?? now
+    if (this.agentOffline || now - lastSign <= AGENT_OFFLINE_AFTER_MS) {
       return
     }
     this.agentOffline = true
-    // a failed push must not keep the page from showing the agent as offline
-    try {
-      await this.options.onAgentOffline?.()
-    } catch (error) {
-      this.options.log.error(
-        { err: error },
-        'Telling that the poll agent is offline failed',
-      )
+    // Only an agent that reported is one the orga set up and lost, so only that one is worth a push; one that never
+    // reported since the start is shown as offline on the page alone.
+    if (this.heartbeat !== null) {
+      // a failed push must not keep the page from showing the agent as offline
+      try {
+        await this.options.onAgentOffline?.()
+      } catch (error) {
+        this.options.log.error(
+          { err: error },
+          'Telling that the poll agent is offline failed',
+        )
+      }
     }
     this.options.onPolled?.()
   }
@@ -272,8 +281,9 @@ export default class GamedigGameServerPoll {
       return
     }
     const wasOffline = this.agentOffline
-    // a token set again later waits for a first report of its agent
+    // a token set again later counts the time without a report from its first tick
     this.heartbeat = null
+    this.waitingSince = null
     this.agentOffline = false
     if (wasOffline) {
       this.options.onPolled?.()
