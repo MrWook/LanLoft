@@ -24,7 +24,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const permissionGroups = await permissionGroupsRepository.findAll()
       return {
-        permissionGroups: permissionGroups ?? [],
+        permissionGroups,
         userStatus: Object.values(UserStatus),
       }
     },

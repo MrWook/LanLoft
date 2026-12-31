@@ -1,10 +1,4 @@
-import {
-  mysqlTable,
-  varchar,
-  serial,
-  boolean,
-  int,
-} from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, boolean, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'

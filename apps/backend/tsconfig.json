@@ -9,7 +9,7 @@
     "src",
     "specs",
     "@types",
-    "drizzle.config.ts",
+    "./drizzle.config.ts",
     "./vite.config.mts"
   ]
 }
