@@ -16,7 +16,7 @@ import {
 } from '../../general/orders/orderTypes'
 
 // At least one character that is not whitespace
-const nameTypebox = Type.String({
+export const nameTypebox = Type.String({
   minLength: 1,
   maxLength: ORDER_NAME_MAX_LENGTH,
   pattern: '\\S',
