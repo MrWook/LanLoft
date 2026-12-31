@@ -36,9 +36,6 @@ type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 // What the loading queries need, so that they run on the database as well as in a transaction
 type Reader = Pick<MySql2Database, 'select'>
 
-// The keys of the matches a state change creates start with this, a stored match has String(id)
-const NEW_KEY_PREFIX = 'new:'
-
 // Rows per statement, which keeps the statements of a big round robin below the packet limit
 const BATCH_SIZE = 500
 
@@ -260,12 +257,14 @@ class TournamentMatchesRepository {
           matches: stored.map(toEngineMatch),
         }
 
+        // The change gets a copy: the state itself is what the difference is taken from, so a change that mutates what
+        // it gets can't hide its own writes
         await this.store(
           transaction,
           tournamentId,
           state,
           stored,
-          change(state),
+          change(structuredClone(state)),
           now,
         )
       },
@@ -386,10 +385,13 @@ class TournamentMatchesRepository {
         .execute()
     }
 
-    // Which id each new key got
+    // Which id each new key got. The rows that were not stored before are the ones just inserted, and each of them is
+    // the only match of its place: a new match on the place of a kept one (or of another new one) would let a key
+    // resolve to the wrong id, and the links would be stored wrongly.
     const createdIds = new Map<string, number>()
     if (created.length) {
-      const placed = await transaction
+      const storedIds = new Set(stored.map((match) => match.id))
+      const rows = await transaction
         .select({
           id: tournamentMatchesTable.id,
           stage: tournamentMatchesTable.stage,
@@ -400,23 +402,45 @@ class TournamentMatchesRepository {
         .from(tournamentMatchesTable)
         .where(eq(tournamentMatchesTable.tournamentId, tournamentId))
         .execute()
-      const idsByPlace = new Map(placed.map((row) => [placeOf(row), row.id]))
+      const insertedRows = rows.filter((row) => !storedIds.has(row.id))
+      if (insertedRows.length !== created.length) {
+        throw new Error(
+          `${created.length} matches were created but ${insertedRows.length} were stored`,
+        )
+      }
+
+      const keptPlaces = new Set(
+        rows.filter((row) => storedIds.has(row.id)).map(placeOf),
+      )
+      const idsByPlace = new Map<string, number>()
+      for (const row of insertedRows) {
+        const place = placeOf(row)
+        if (keptPlaces.has(place) || idsByPlace.has(place)) {
+          throw new Error(`More than one match is at ${place}`)
+        }
+        idsByPlace.set(place, row.id)
+      }
 
       for (const match of created) {
         const id = idsByPlace.get(placeOf(match))
         if (id === undefined) {
-          throw new Error(`Match ${match.key} was not stored`)
+          throw new Error(`Match ${match.key} was not stored as created`)
         }
         createdIds.set(match.key, id)
       }
     }
 
+    // A key is a match of the change: a created one or a kept stored one, the removed ones are gone
+    const removed = new Set(removedKeys)
+    const keptKeys = new Set(
+      stored.map((match) => match.key).filter((key) => !removed.has(key)),
+    )
     const idOf = (key: string): number => {
       const id = createdIds.get(key)
       if (id !== undefined) {
         return id
       }
-      if (key.startsWith(NEW_KEY_PREFIX)) {
+      if (!keptKeys.has(key)) {
         throw new Error(`Match ${key} is not part of the change`)
       }
       return Number(key)

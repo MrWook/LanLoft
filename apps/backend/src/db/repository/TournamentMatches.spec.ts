@@ -21,7 +21,11 @@ import {
   startTournament,
 } from '~/src/services/tournament/stateChanges'
 import { cloneMatches } from '~/src/services/tournament/settle'
-import type { TournamentState } from '~/src/services/tournament/types'
+import type {
+  EngineMatch,
+  StateChange,
+  TournamentState,
+} from '~/src/services/tournament/types'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMatchStage,
@@ -151,6 +155,87 @@ describe('TournamentMatchesRepository', () => {
         ]),
       now,
     )
+  }
+
+  const placeOf = (match: {
+    stage: string
+    group: number | null
+    round: number
+    position: number
+  }) =>
+    `${match.stage}:${match.group ?? 'none'}:${match.round}:${match.position}`
+
+  // The stored matches are what the change produced: per place the same status, slots, teams and, as the place of
+  // the match they point to, the same links
+  const expectStoredAs = (produced: EngineMatch[], stored: StoredMatch[]) => {
+    const storedAt = new Map(stored.map((match) => [placeOf(match), match]))
+    const producedByKey = new Map(produced.map((match) => [match.key, match]))
+    const linked = (key: string | null) =>
+      key === null ? null : storedAt.get(placeOf(producedByKey.get(key)!))!.key
+
+    expect(stored).toHaveLength(produced.length)
+    for (const match of produced) {
+      expect(storedAt.get(placeOf(match)), placeOf(match)).toMatchObject({
+        status: match.status,
+        isBye: match.isBye,
+        nextKey: linked(match.nextKey),
+        nextSlot: match.nextSlot,
+        loserNextKey: linked(match.loserNextKey),
+        loserNextSlot: match.loserNextSlot,
+        placeFrom: match.placeFrom,
+        reportedByTeamId: match.reportedByTeamId,
+        teams: [...match.teams].sort(
+          (a, b) => a.slot - b.slot || a.teamId - b.teamId,
+        ),
+      })
+    }
+  }
+
+  const newMatch = (overwrite: Partial<EngineMatch>): EngineMatch => ({
+    key: 'new:extra',
+    stage: TournamentMatchStage.THIRD_PLACE,
+    group: null,
+    round: 1,
+    position: 0,
+    status: PENDING,
+    isBye: false,
+    nextKey: null,
+    nextSlot: null,
+    loserNextKey: null,
+    loserNextSlot: null,
+    placeFrom: null,
+    reportedByTeamId: null,
+    teams: [],
+    ...overwrite,
+  })
+
+  // The change fails with a plain error that names the problem, and neither it nor the status it would have set
+  // is stored
+  const expectRefusedAndUnchanged = async (
+    tournamentId: number,
+    change: (state: TournamentState) => StateChange,
+    message: RegExp,
+  ) => {
+    const before = await repository.findByTournament(tournamentId)
+
+    const error = await repository
+      .applyChange(
+        tournamentId,
+        (state) => ({ ...change(state), status: TournamentStatus.DONE }),
+        CONFIRM,
+      )
+      .then(
+        () => null,
+        (reason: unknown) => reason,
+      )
+
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(TournamentError)
+    expect((error as Error).message).toMatch(message)
+    expect(await repository.findByTournament(tournamentId)).toEqual(before)
+    expect(await tournamentRepository.findById(tournamentId)).toMatchObject({
+      status: TournamentStatus.RUNNING,
+    })
   }
 
   const findMatch = async (tournamentId: number, id: number) => {
@@ -331,14 +416,19 @@ describe('TournamentMatchesRepository', () => {
   describe('applyChange', () => {
     it('should store a started single elimination tournament with its links, seeds and status', async () => {
       const { tournament, teams } = await seedTeams(4)
+      let produced: StateChange | undefined
 
       await repository.applyChange(
         tournament.id,
-        (state) => startTournament(state, never),
+        (state) => {
+          produced = startTournament(state, never)
+          return produced
+        },
         START,
       )
 
       const matches = await repository.findByTournament(tournament.id)
+      expectStoredAs(produced!.matches!, matches)
       expect(matches).toHaveLength(3)
       const [firstSemi, secondSemi, final] = matches
       expect(
@@ -744,6 +834,33 @@ describe('TournamentMatchesRepository', () => {
       expect(final.teams.map((team) => team.teamId)).toEqual([second.teamId])
     })
 
+    it('should keep the time of the report when an admin sets the result of a reported match', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+      const [first, second] = bySlot(semi)
+      await reportFirstWins(teams, semi, REPORT, tournament.id)
+
+      await repository.applyChange(
+        tournament.id,
+        (state) =>
+          setResult(state, semi.key, [
+            { teamId: first.teamId, score: 0, rank: null },
+            { teamId: second.teamId, score: 3, rank: null },
+          ]),
+        CONFIRM,
+      )
+
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: DONE,
+        reportedAt: REPORT,
+        finishedAt: CONFIRM,
+        teams: [
+          { teamId: first.teamId, score: 0, rank: 2 },
+          { teamId: second.teamId, score: 3, rank: 1 },
+        ],
+      })
+    })
+
     it('should delete all matches and their teams on a reset and keep the seeds', async () => {
       const { tournament, teams } = await seedRunning(4)
       const matchIds = (await repository.findByTournament(tournament.id)).map(
@@ -804,17 +921,25 @@ describe('TournamentMatchesRepository', () => {
 
       // The loser of the first group now wins it: the semi finals are drawn again
       const [first, second] = bySlot(groupMatches[0])
+      let produced: StateChange | undefined
       await repository.applyChange(
         tournament.id,
-        (state) =>
-          setResult(state, groupMatches[0].key, [
+        (state) => {
+          produced = setResult(state, groupMatches[0].key, [
             { teamId: first.teamId, score: 0, rank: null },
             { teamId: second.teamId, score: 5, rank: null },
-          ]),
+          ])
+          return produced
+        },
         at(30),
       )
 
       const corrected = await repository.findByTournament(tournament.id)
+      // The change removed the playoffs and drew them again, which is what is stored, teams and links by place
+      expect(
+        produced!.matches!.filter((match) => match.key.startsWith('new:')),
+      ).toHaveLength(3)
+      expectStoredAs(produced!.matches!, corrected)
       const redrawn = corrected.filter((match) => match.stage === PLAYOFFS)
       expect(redrawn).toHaveLength(3)
       expect(redrawn.filter((match) => playoffIds.includes(match.id))).toEqual(
@@ -906,6 +1031,118 @@ describe('TournamentMatchesRepository', () => {
           loserNextSlot: 0,
         })
       }
+    })
+  })
+
+  describe('applyChange with matches that do not fit', () => {
+    it('should store a change that mutates the state it gets', async () => {
+      const { tournament } = await seedRunning(4)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+
+      await repository.applyChange(
+        tournament.id,
+        (state) => {
+          state.matches[0].status = DISPUTED
+          return { matches: state.matches }
+        },
+        CONFIRM,
+      )
+
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: DISPUTED,
+      })
+    })
+
+    it('should refuse a new match on the place of a kept one', async () => {
+      const { tournament } = await seedRunning(4)
+
+      await expectRefusedAndUnchanged(
+        tournament.id,
+        (state) => ({
+          matches: [
+            ...state.matches,
+            newMatch({ stage: BRACKET, round: 1, position: 0 }),
+          ],
+        }),
+        /More than one match is at bracket:none:1:0/,
+      )
+    })
+
+    it('should refuse two new matches on the same place', async () => {
+      const { tournament } = await seedRunning(4)
+
+      await expectRefusedAndUnchanged(
+        tournament.id,
+        (state) => ({
+          matches: [
+            ...state.matches,
+            newMatch({ key: 'new:a' }),
+            newMatch({ key: 'new:b' }),
+          ],
+        }),
+        /More than one match is at thirdPlace:none:1:0/,
+      )
+    })
+
+    it('should refuse a new match that is not stored at the place it was created with', async () => {
+      const { tournament } = await seedRunning(4)
+
+      // A position that is not a whole number is rounded by the column
+      await expectRefusedAndUnchanged(
+        tournament.id,
+        (state) => ({
+          matches: [...state.matches, newMatch({ position: 6.5 })],
+        }),
+        /Match new:extra was not stored as created/,
+      )
+    })
+
+    it('should refuse a link to a stored match that the change removes', async () => {
+      const { tournament } = await seedRunning(4)
+      const [, , final] = await repository.findByTournament(tournament.id)
+
+      await expectRefusedAndUnchanged(
+        tournament.id,
+        (state) => ({
+          matches: state.matches
+            .filter((match) => match.key !== final.key)
+            .map((match) =>
+              match.round === 1
+                ? { ...match, nextSlot: 1 - match.nextSlot! }
+                : match,
+            ),
+        }),
+        new RegExp(`Match ${final.key} is not part of the change`),
+      )
+    })
+
+    it('should refuse a link to a stored match that does not exist', async () => {
+      const { tournament } = await seedRunning(4)
+
+      await expectRefusedAndUnchanged(
+        tournament.id,
+        (state) => ({
+          matches: state.matches.map((match, index) =>
+            index === 0 ? { ...match, nextKey: '2000000000' } : match,
+          ),
+        }),
+        /Match 2000000000 is not part of the change/,
+      )
+    })
+
+    it('should refuse a link to a new match that the change does not create', async () => {
+      const { tournament } = await seedRunning(4)
+
+      await expectRefusedAndUnchanged(
+        tournament.id,
+        (state) => ({
+          matches: [
+            ...state.matches,
+            newMatch({ nextKey: 'new:missing', nextSlot: 0 }),
+          ],
+        }),
+        /Match new:missing is not part of the change/,
+      )
     })
   })
 
