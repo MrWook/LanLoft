@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { eq } from 'drizzle-orm'
+import type { FastifyInstance } from 'fastify'
+import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import buildBaseSet from '../buildBaseSet'
+import SimulationClient from '../SimulationClient'
+import type { SimUser } from '../simulatedUsers'
+import { SIMULATION_ACTIONS } from './index'
+import checkIn from './checkIn'
+import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
+import type { ActionContext, ActionResult } from './types'
+import createServer from '~/src/createServer'
+import UsersRepository from '~/src/db/repository/Users'
+import TournamentRepository from '~/src/db/repository/Tournament'
+import usersTable from '~/src/db/schema/users'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+
+// Mulberry32, so every run of the spec makes the same choices
+const seededRandom = (seed: number) => {
+  let state = seed
+  return () => {
+    state = (state + 0x6d2b79f5) | 0
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const isServerError = (result: ActionResult) =>
+  typeof result === 'object' && result.statusCode >= 500
+
+// The server runs on a database of its own, since the actions fill whole tables. The tests share the party they build,
+// so the one that deletes a staff user comes last.
+describe('simulation actions', () => {
+  let isolated: IsolatedDatabase
+  let fastify: FastifyInstance
+  let context: ActionContext
+  let users: SimUser[]
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    vi.stubEnv('APP_MYSQL_DATABASE', isolated.name)
+    fastify = await createServer()
+    const client = new SimulationClient(fastify)
+    users = await buildBaseSet(fastify, client)
+    context = { fastify, client, users, random: seededRandom(42) }
+  }, ISOLATED_DATABASE_TIMEOUT)
+
+  afterAll(async () => {
+    await fastify.close()
+    vi.unstubAllEnvs()
+    await isolated.stop()
+  })
+
+  it('each action runs 30 times without an answer of 500 or more', async () => {
+    const resultsByAction = new Map<string, ActionResult[]>()
+    for (const action of SIMULATION_ACTIONS) {
+      const results: ActionResult[] = []
+      for (let call = 0; call < 30; call++) {
+        results.push(await action.run(context))
+      }
+      resultsByAction.set(action.name, results)
+    }
+
+    for (const [name, results] of resultsByAction) {
+      expect(results.filter(isServerError), name).toEqual([])
+    }
+    const multiStep = ['announcement', 'tournament', 'foodRun']
+    for (const [name, results] of resultsByAction) {
+      if (!multiStep.includes(name)) {
+        expect(results, name).toContain('done')
+      }
+    }
+  }, 120_000)
+
+  it('the tournament action plays a tournament to a finished state within 400 calls', async () => {
+    const tournaments = new TournamentRepository(fastify.db)
+    const isFinished = async () => {
+      const all = await tournaments.findAll(true)
+      return all.some(
+        (entry) =>
+          entry.name.startsWith(SIM_TOURNAMENT_PREFIX) &&
+          entry.status === TournamentStatus.DONE,
+      )
+    }
+
+    let finished = false
+    for (let call = 0; call < 400 && !finished; call++) {
+      const result = await tournament.run(context)
+      expect(isServerError(result)).toBe(false)
+      finished = await isFinished()
+    }
+
+    expect(finished).toBe(true)
+  }, 120_000)
+
+  it('checkIn skips when every attendee is checked in', async () => {
+    for (let call = 0; call < 60; call++) {
+      const result = await checkIn.run(context)
+      if (result === 'skipped') {
+        break
+      }
+    }
+
+    const result = await checkIn.run(context)
+
+    expect(result).toBe('skipped')
+    const attendees = users.filter((user) => user.role === 'attendee')
+    const all = await new UsersRepository(fastify.db).findAll()
+    const unchecked = all.filter(
+      (row) =>
+        attendees.some((attendee) => attendee.id === row.id) &&
+        row.checkedInAt === null,
+    )
+    expect(unchecked).toEqual([])
+  })
+
+  it('an action skips when its user was deleted meanwhile', async () => {
+    await isolated.db
+      .update(usersTable)
+      .set({ checkedInAt: null })
+      .where(eq(usersTable.username, 'sim-01'))
+      .execute()
+    const entrance = users.find((user) => user.role === 'entrance')!
+    const removal = await new UsersRepository(fastify.db).remove(entrance.id)
+    expect(removal).toBe('removed')
+
+    const result = await checkIn.run(context)
+
+    expect(result).toBe('skipped')
+  })
+})

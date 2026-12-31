@@ -60,6 +60,11 @@ export default class SimulationClient {
       payload: body === undefined ? undefined : (body as object),
       cookies: { [this.fastify.config.APP_STATIC.jwt.cookieName]: token },
     })
+    // A password change or a block ends the session of the token; dropping it lets the next request sign a fresh one
+    // once the user may act again.
+    if (response.statusCode === 401) {
+      this.tokens.delete(user.id)
+    }
     const isJson = (response.headers['content-type'] ?? '').includes(
       'application/json',
     )
