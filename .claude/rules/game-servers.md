@@ -1,15 +1,15 @@
 ---
 paths:
-  - "apps/poll-agent/**"
-  - "**/*{g,G}ameServer*"
-  - "**/game-server/**"
-  - "**/gameServer/**"
-  - "**/gameServers/**"
-  - "**/*Gamedig*"
-  - "**/PageServer*"
+  - 'apps/poll-agent/**'
+  - '**/*{g,G}ameServer*'
+  - '**/game-server/**'
+  - '**/gameServer/**'
+  - '**/gameServers/**'
+  - '**/*Gamedig*'
+  - '**/PageServer*'
 ---
 
-# Game servers and the poll agent
+# Game servers and the LAN agent
 
 The servers page (`components/pages/gaming/PageServer.vue`, `useGameServers`) lists the game servers an admin added (`gameServers`, with the polled `gameServersInfo` and the status changes in `gameServerStatusEvents`). A custom server is shown as entered and never queried, so its status is always unknown. The organizers' pages are `apps/docs/guide/game-servers.md` (with "A LanLoft hosted online" for the agent), `settings.md` and `troubleshooting.md`; a change of the agent's setup or behaviour goes into them.
 
@@ -20,12 +20,12 @@ The servers page (`components/pages/gaming/PageServer.vue`, `useGameServers`) li
 
 - **Simulated servers.** `gameServers.isSimulated` marks a server the party simulation feeds. The own poll (`fetchServersToPoll`), `agent/servers.route.ts` and `agent/report.route.ts` skip it, so it never switches the poll into agent mode nor counts for the heartbeat; `list.route.ts` keeps its stored status while the agent is offline. `GamedigGameServerPoll.receiveSimulated(results)` stores its results through the same serial chain (info, status events, `SERVER_DOWN`, live update), re-reads the rows and drops a result of a server that is not simulated; `storeResults` also drops a result whose flag changed meanwhile, so the poll and the simulation never write each other's servers. The archive deletes them with `deleteSimulatedGameServers` (`services/parties/`), and an admin's edit keeps the flag, so a simulated server edited to a real address stays simulated and unpolled until the archive deletes it, since the simulation only runs on test setups. Stopping the simulation leaves the simulated servers at their last stored state until the archive.
 
-## The poll agent (`apps/poll-agent`)
+## The LAN agent (`apps/poll-agent`)
 
-A LanLoft hosted online can't reach the game servers in the LAN, so a small Node script on a machine in the LAN queries them and reports to it.
+A LanLoft hosted online can't reach the game servers or serve files inside the LAN, so a small Node script on a machine in the LAN does both and reports to it. The workspace keeps the name `apps/poll-agent`; the agent has two roles, the game server poll (`--poll`, on by default, `--no-poll` switches it off) and the downloads (`--downloads`, off by default, with `--folder` default `downloads`, `--port` default 8080 and `--public-url`), also set by `LANLOFT_POLL` / `LANLOFT_DOWNLOADS`, `LANLOFT_FOLDER`, `LANLOFT_PORT` and `LANLOFT_PUBLIC_URL`. One token (`gameServerPollAgentToken`, "LAN agent token" in the texts) serves both, and the heartbeat is shared: a downloads report calls `GamedigGameServerPoll.touchAgent(token)`, so an agent with only `--downloads` keeps the heartbeat alive but sends no server results. The downloads role (`src/downloads/`) and the backend routes `general/downloads/agent/{wanted,report,status}.route.ts` (the last needs `downloadsEdit`) are in `content.md`.
 
 - `src/agent.ts` reads the config (`config.ts`: `--url`/`--token` or `LANLOFT_URL`/`LANLOFT_AGENT_TOKEN`; the token is trimmed, the url must be http or https) and runs `runRound` every `GAME_SERVER_POLL_INTERVAL_MS`, wrapped in `skipWhileRunning` so a slow round never overlaps the next. A round `GET`s `/api/gaming/game-server/agent/servers`, queries each with `queryGameServer` and `POST`s the results to `/api/gaming/game-server/agent/report`, both with `Authorization: Bearer <token>` and a timeout of 20 s (`REQUEST_TIMEOUT_MS`). `runRound` never throws, so one failed round never ends the agent; a 401 is logged as a wrong or cleared token.
-- `build.mjs` bundles it with esbuild into one `dist/lanloft-poll-agent.mjs` (ESM, `node24`) with a `createRequire` banner, since GameDig is CommonJS. `release.yml` builds it and attaches it to the GitHub release, which the docs link to. Commands in the workspace: `yarn build`, `yarn test`, `yarn lint`, `yarn typecheck`.
+- `build.mjs` bundles it with esbuild into one `dist/lanloft-agent.mjs` (ESM, `node24`) with a `createRequire` banner, since GameDig is CommonJS. `release.yml` builds it and attaches it to the GitHub release, which the docs link to, together with a copy `lanloft-poll-agent.mjs` under the old name for this release, so a link in an old guide still works. Commands in the workspace: `yarn build`, `yarn test`, `yarn lint`, `yarn typecheck`.
 - **Backend side.** `routes/gaming/game-server/agent/servers.route.ts` (`gameServerAgentServers`, the non-custom servers) and `report.route.ts` (`gameServerAgentReport`, answers 204) are `isPermissionNeeded: false`, limited to 60 requests a minute, and checked by `agentTokenPreHandler` (`agent/helper/checkAgentToken.ts`): it compares the SHA-256 digests of the sent and stored token with `timingSafeEqual`, never matches an empty stored token, and refuses with `agentTokenInvalid`. The report keeps the last result per server id, skips deleted, custom and moved servers (logged at info), cuts name and map with `toColumnLength` and hands them to `fastify.gameServerPoll.receiveReport(results, token)`; a false answer is `agentTokenInvalid` too. The schemas are `packages/shared/src/api/gaming/gameServer/agent/{agentServers,agentReport}.schema.ts`.
 - **The token** is the setting `gameServerPollAgentToken` (seeded, migration `20261207173822_game_server_poll_agent_token`), edited on the settings page (Generate, Copy, Clear; `useSettings`). `admin/settings/edit.route.ts` tells the poll only when the token sent differs from the stored one, since the page sends it with every save, and doesn't await it, as clearing it starts a poll of every server.
 - **The heartbeat** is in memory only. An agent that sent no report for `AGENT_OFFLINE_AFTER_MS` (2 minutes, four missed rounds) is offline; `waitingSince` counts from the first tick with a token, so an agent that never reported since a restart turns offline too. `onAgentOffline` pushes `GAME_SERVER_AGENT_OFFLINE` once per offline period, and only for an agent that had reported before, as one that never did was never set up. While offline, `list.route.ts` returns `agentOffline` and the status of every non-custom server as unknown, since the stored one is stale, and `PageServer.vue` shows a banner and, on each server, `agentUnknownHint` in place of the "about to be checked" hint; the next report ends it and publishes even when no info changed.

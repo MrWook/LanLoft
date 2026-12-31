@@ -5,8 +5,92 @@
         <LayoutWidgetPageHeader
           name="downloads"
           :allowed="$downloads.isAllowedToAdd.value"
-          @add="openAdd"
+          @add="openAddUpload"
         ></LayoutWidgetPageHeader>
+      </VCol>
+
+      <!-- only for the editors, the agent's folder and its disk are theirs to look after -->
+      <VCol v-if="agentStatus" cols="12" data-testid="agent-card">
+        <LayoutWidget :title="$t('pages.downloads.agent.title')">
+          <template #widget-content>
+            <VChip
+              size="small"
+              :color="agentStatus.online ? 'success' : 'warning'"
+              data-testid="agent-online"
+            >
+              {{
+                agentStatus.online
+                  ? $t('pages.downloads.agent.online')
+                  : $t('pages.downloads.agent.offline')
+              }}
+            </VChip>
+            <p
+              v-if="agentStatus.freeBytes !== null"
+              class="text-body-2 mt-4"
+              data-testid="agent-free"
+            >
+              {{
+                $t('pages.downloads.agent.freeSpace', {
+                  size: formatBytes(agentStatus.freeBytes, $i18n.locale.value),
+                })
+              }}
+            </p>
+            <div
+              v-if="refusedNames.length"
+              class="mt-4"
+              data-testid="agent-refused"
+            >
+              <p class="text-body-2">
+                {{ $t('pages.downloads.agent.refused') }}
+              </p>
+              <ul class="text-body-2">
+                <li v-for="name in refusedNames" :key="name">{{ name }}</li>
+              </ul>
+            </div>
+            <div class="mt-4" data-testid="agent-loose">
+              <p class="text-subtitle-2">
+                {{ $t('pages.downloads.agent.loose') }}
+              </p>
+              <p
+                v-if="agentStatus.looseFiles.length === 0"
+                class="text-body-2 text-medium-emphasis"
+              >
+                {{ $t('pages.downloads.agent.noLoose') }}
+              </p>
+              <ul v-else class="agent-loose-list">
+                <li
+                  v-for="file in agentStatus.looseFiles"
+                  :key="file.name"
+                  class="d-flex align-center ga-2"
+                  data-testid="agent-loose-file"
+                >
+                  <span class="agent-loose-name text-body-2">
+                    {{ file.name }}
+                  </span>
+                  <span class="text-caption text-medium-emphasis text-no-wrap">
+                    {{ formatBytes(file.size, $i18n.locale.value) }}
+                  </span>
+                  <VSpacer />
+                  <VBtn
+                    v-if="$downloads.isAllowedToAdd.value"
+                    size="small"
+                    variant="tonal"
+                    color="primary"
+                    :aria-label="
+                      $t('pages.downloads.agent.publishName', {
+                        name: file.name,
+                      })
+                    "
+                    data-testid="agent-publish"
+                    @click="openPublish(file)"
+                  >
+                    {{ $t('pages.downloads.agent.publish') }}
+                  </VBtn>
+                </li>
+              </ul>
+            </div>
+          </template>
+        </LayoutWidget>
       </VCol>
 
       <VCol v-if="downloads?.length" cols="12">
@@ -36,8 +120,8 @@
             </template>
             <template #widget-content>
               <a
-                v-if="countedUrl(download)"
-                :href="countedUrl(download)"
+                v-if="primaryUrl(download)"
+                :href="primaryUrl(download)"
                 :download="isLink(download) ? undefined : download.filename"
                 :target="linkTarget(download)"
                 :rel="linkRel(download)"
@@ -77,6 +161,21 @@
               >
                 {{ download.description }}
               </p>
+              <VChip
+                v-if="lanBadge(download)"
+                size="small"
+                :color="lanBadge(download)?.color"
+                :prepend-icon="lanBadge(download)?.icon"
+                class="mt-4"
+                data-testid="download-lan-status"
+              >
+                {{
+                  $t(
+                    lanBadge(download)?.key ?? '',
+                    lanBadge(download)?.params ?? {},
+                  )
+                }}
+              </VChip>
               <code
                 v-if="isCopyOnly(download)"
                 class="download-path d-block text-caption mt-4"
@@ -129,8 +228,31 @@
             </template>
             <template #widget-content-action>
               <!-- a stored link is never rendered unless it passed isAllowedDownloadUrl -->
+              <!-- the copy in the LAN is the fast one, so the button prefers it; it opens in a new tab, since the page may be https and the agent is plain http -->
               <VBtn
-                v-if="!isLink(download)"
+                v-if="download.lanUrl"
+                :href="download.lanUrl"
+                :prepend-icon="mdiDownload"
+                color="primary"
+                variant="flat"
+                class="flex-grow-1"
+                data-testid="download-link"
+                target="_blank"
+                rel="noopener"
+              >
+                <template v-if="displaySize(download) === null">
+                  {{ $t('pages.downloads.download') }}
+                </template>
+                <template v-else>
+                  {{
+                    $t('pages.downloads.downloadWithSize', {
+                      size: displaySize(download),
+                    })
+                  }}
+                </template>
+              </VBtn>
+              <VBtn
+                v-else-if="!isLink(download)"
                 :href="countedUrl(download)"
                 :download="download.filename"
                 :prepend-icon="mdiDownload"
@@ -195,7 +317,7 @@
       </VCol>
 
       <VCol v-if="isLoadFailed" cols="12">
-        <LoadFailed :on-retry="refresh" />
+        <LoadFailed :on-retry="reload" />
       </VCol>
 
       <!-- without downloads -->
@@ -225,8 +347,9 @@
       v-if="$downloads.isAllowedToAdd.value || $downloads.isAllowedToEdit.value"
       v-model="isDialogEditAddOpen"
       :data="editData"
-      @save="refresh"
-      @edit="refresh"
+      :agent-file="agentFile"
+      @save="reload"
+      @edit="reload"
     />
 
     <!-- Delete Confirmation Dialog -->
@@ -241,10 +364,13 @@
 
 <script lang="ts" setup>
 import {
+  mdiAlertOutline,
+  mdiCheck,
   mdiContentCopy,
   mdiCounter,
   mdiDownload,
   mdiDownloadOff,
+  mdiLanConnect,
   mdiOpenInNew,
 } from '@mdi/js'
 import DialogDownloads from '~/components/dialogs/pages/DialogDownloads.vue'
@@ -254,6 +380,7 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
+import type { AgentStatusPayload } from '@repo/shared/src/api/general/downloads/agent/agentStatus.schema'
 import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
@@ -304,8 +431,14 @@ const displaySize = (download: ListDownloadsEntry) => {
   return bytes === null ? null : formatBytes(bytes, $i18n.locale.value)
 }
 // The Steam client takes a steam:// link and the page stays, so a new tab would be left empty.
+// The copy in the LAN always opens in one, whatever the link is.
 const opensNewTab = (download: ListDownloadsEntry) =>
-  download.url === null || !/^steam:\/\//i.test(download.url)
+  download.lanUrl !== null ||
+  download.url === null ||
+  !/^steam:\/\//i.test(download.url)
+// The image leads where the button does.
+const primaryUrl = (download: ListDownloadsEntry) =>
+  download.lanUrl ?? countedUrl(download)
 const linkTarget = (download: ListDownloadsEntry) =>
   opensNewTab(download) ? '_blank' : undefined
 const linkRel = (download: ListDownloadsEntry) =>
@@ -313,13 +446,97 @@ const linkRel = (download: ListDownloadsEntry) =>
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListDownloadsEntry>()
 
+// The loose file of the agent that the dialog publishes, none for an upload or a link.
+const agentFile = ref<AgentStatusPayload['looseFiles'][number]>()
+const openAddUpload = () => {
+  agentFile.value = undefined
+  openAdd()
+}
+const openPublish = (file: AgentStatusPayload['looseFiles'][number]) => {
+  agentFile.value = file
+  openAdd()
+}
+
 const { data, refresh } = await useAsyncData('downloads-list', async () => {
   return await $downloads.apiList()
 })
+// Only an editor asks for the agent's status, the route needs the permission to edit downloads.
+const { data: agentData, refresh: refreshAgent } = await useAsyncData(
+  'downloads-agent',
+  async () =>
+    $downloads.isAllowedToEdit.value ? await $downloads.apiAgentStatus() : null,
+)
+const reload = async () => {
+  await Promise.all([refresh(), refreshAgent()])
+}
 // a failed reload keeps the downloads shown
 const downloads = useLastLoaded(data, [])
+// The card shows once an agent with the downloads role reported, so a party without one sees nothing of it.
+const agentStatus = computed(() => {
+  const status = agentData.value
+  return status?.roles.includes('downloads') ? status : null
+})
+const refusedNames = computed(() =>
+  (agentStatus.value?.refused ?? []).map(
+    (id) =>
+      downloads.value.find((download) => download.id === id)?.name ?? `#${id}`,
+  ),
+)
+
+interface LanBadge {
+  // the key and its parameters, which the template translates
+  key: string
+  params?: Record<string, number>
+  color: string
+  icon: string
+}
+// A failed fetch is for the editors, who can do something about it; an attendee only learns what helps him.
+const lanBadge = (download: ListDownloadsEntry): LanBadge | null => {
+  const lan = download.lanStatus
+  if (lan === null) {
+    return null
+  }
+  switch (lan.status) {
+    case 'ready':
+      return download.lanUrl === null
+        ? null
+        : {
+            key: 'pages.downloads.lan.ready',
+            color: 'success',
+            icon: mdiCheck,
+          }
+    case 'fetching':
+      return {
+        key:
+          lan.percent === null
+            ? 'pages.downloads.lan.fetchingUnknown'
+            : 'pages.downloads.lan.fetching',
+        params: { percent: Math.round(lan.percent ?? 0) },
+        color: 'info',
+        icon: mdiLanConnect,
+      }
+    case 'noSpace':
+      return {
+        key: 'pages.downloads.lan.noSpace',
+        color: 'warning',
+        icon: mdiAlertOutline,
+      }
+    case 'failed':
+      return $downloads.isAllowedToEdit.value
+        ? {
+            key: 'pages.downloads.lan.failed',
+            color: 'warning',
+            icon: mdiAlertOutline,
+          }
+        : null
+    default: {
+      const unreachable: never = lan.status
+      return unreachable
+    }
+  }
+}
 const isLoadFailed = useLoadFailed(data)
-useLiveUpdates(LiveUpdateTopic.DOWNLOADS, refresh)
+useLiveUpdates(LiveUpdateTopic.DOWNLOADS, reload)
 const { highlightedId } = useHighlight(computed(() => Boolean(data.value)))
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
@@ -327,7 +544,7 @@ const { isConfirmDialogOpen, confirmDialogData, onDelete } =
 const onConfirmRemove = async (download: ListDownloadsEntry) => {
   const success = await $downloads.apiDelete(download.id)
   if (success) {
-    await refresh()
+    await reload()
   }
 }
 </script>
@@ -346,6 +563,16 @@ const onConfirmRemove = async (download: ListDownloadsEntry) => {
 .download-path,
 .download-checksum {
   // a checksum has no spaces, so it breaks anywhere instead of widening the card
+  overflow-wrap: anywhere;
+}
+
+.agent-loose-list {
+  list-style: none;
+  padding: 0;
+}
+
+.agent-loose-name {
+  // a long file name breaks instead of pushing the button out of the card
   overflow-wrap: anywhere;
 }
 

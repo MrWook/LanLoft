@@ -171,7 +171,7 @@ Keep in mind:
 
 - To the server, every attendee comes from the hall's one public IP.
 - Downloads and the livestream go through the hall's internet line, so offer large files on a machine in the hall too.
-- LanLoft can't reach the game servers in the hall. Run the [poll agent](./game-servers#a-lanloft-hosted-online) there.
+- LanLoft can't reach the game servers in the hall. Run the [LAN agent](./game-servers#a-lanloft-hosted-online) there.
 - The lan-server's own ports beyond its web address (e.g. the chat) need their own rules in the server's firewall.
 
 ## During the party

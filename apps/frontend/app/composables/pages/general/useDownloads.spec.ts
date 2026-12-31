@@ -14,6 +14,37 @@ describe('useDownloads', () => {
     expect(useApiCall).toHaveBeenCalledWith('/general/downloads', {})
   })
 
+  it('should read the status of the download agent', async () => {
+    const status = { online: true, roles: ['downloads'] }
+    vi.mocked(useApiCall).mockResolvedValue(status)
+
+    expect(await useDownloads().apiAgentStatus()).toEqual(status)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/downloads/agent/status',
+      {},
+    )
+  })
+
+  it('should send a loose file of the agent as form fields', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ id: 4 })
+
+    await useDownloads().apiCreate({
+      name: 'Patch',
+      description: '',
+      image: new File(['png'], 'patch.png'),
+      agentFile: { name: 'patch.zip', size: 2048 },
+    })
+
+    const options = vi.mocked(useApiCall).mock.calls.at(-1)?.[1]
+    const body = options?.body
+    expect(body).toBeInstanceOf(FormData)
+    if (body instanceof FormData) {
+      expect(body.get('agentFileName')).toBe('patch.zip')
+      expect(body.get('agentFileSize')).toBe('2048')
+      expect(body.has('file')).toBe(false)
+    }
+  })
+
   it('should answer null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 

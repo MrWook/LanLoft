@@ -97,7 +97,7 @@ jobs:
             flags+=(--prerelease)
           fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
-          # the LAN agent for an online LanLoft, see the README
+          # the LAN agent for an online LanLoft, see the docs
           # a copy under the old name for this release, so a link in an old guide still works
           cp apps/poll-agent/dist/lanloft-agent.mjs apps/poll-agent/dist/lanloft-poll-agent.mjs
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" apps/poll-agent/dist/lanloft-agent.mjs apps/poll-agent/dist/lanloft-poll-agent.mjs

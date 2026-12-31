@@ -152,6 +152,40 @@ describe('DialogDownloads', () => {
     })
   })
 
+  it('should publish a loose file of the agent with a name and an image only', async () => {
+    apiCreate.mockResolvedValue(created(7))
+    renderComponent(DialogDownloads, {
+      props: {
+        modelValue: true,
+        agentFile: { name: 'patch.zip', size: 2048 },
+      },
+    })
+
+    expect(await screen.findByTestId('agent-file')).toHaveTextContent(
+      'pages.downloads.dialog.agentFile',
+    )
+    expect(
+      screen.queryByLabelText('pages.downloads.dialog.file'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('pages.downloads.dialog.name')).toHaveValue(
+      'patch',
+    )
+    await userEvent.upload(
+      screen.getByLabelText('pages.downloads.dialog.image'),
+      image,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    await waitFor(() => {
+      expect(apiCreate).toHaveBeenCalledWith({
+        name: 'patch',
+        description: '',
+        image,
+        agentFile: { name: 'patch.zip', size: 2048 },
+      })
+    })
+  })
+
   it('should require name, file and image', async () => {
     renderComponent(DialogDownloads, { props: { modelValue: true } })
 

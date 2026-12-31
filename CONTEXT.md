@@ -8,7 +8,7 @@ LanLoft is a companion web app for running LAN parties: it catalogs games and se
 
 **ETI**:
 The LAN-party launcher on the attendees' machines that tells LanLoft which game a machine plays. Two sources feed the Playing page: the old ETI launcher, which calls LanLoft itself, and the lan-server of the current launcher, whose database LanLoft copies.
-_Avoid_: Client, agent (the Poll agent)
+_Avoid_: Client, agent (the LAN agent)
 
 **Player**:
 One machine or account of one source, keyed by a hardware Hash (old launcher) or the lan-server's uid. A person who uses both sources is two Players.
@@ -53,8 +53,8 @@ _Avoid_: Server status
 **Custom server**:
 A Game server that is shown as entered and never polled, so its status is always unknown.
 
-**Poll agent**:
-A small Node script on a machine in the LAN that polls the Game servers for a LanLoft hosted online and reports the results to it, authenticated by the agent token of the settings.
+**LAN agent**:
+A small Node script on a machine in the LAN for a LanLoft hosted online, authenticated by the agent token of the settings. Its poll role polls the Game servers and reports the results; its downloads role keeps a copy of the Downloads and serves it in the LAN. The Poll agent is the LAN agent with the poll role.
 _Avoid_: ETI, client
 
 **Game search**:

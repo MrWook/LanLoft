@@ -80,7 +80,7 @@ the kiosk browser.
 
 ## The game servers show "Not checked yet"
 
-LanLoft hasn't reached the server yet, or a poll agent token is set but no agent reports. See
+LanLoft hasn't reached the server yet, or a LAN agent token is set but no agent with the poll role reports. See
 [Game servers](./game-servers).
 
 ## The emoji picker shows only a short list

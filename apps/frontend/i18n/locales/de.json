@@ -116,7 +116,26 @@
         "sizeInvalid": "Gib die Größe als ganze Zahl in Byte ein.",
         "checksum": "SHA-256-Prüfsumme (optional)",
         "checksumInvalid": "Gib 64 Hexadezimalzeichen ein.",
-        "uploading": "Wird hochgeladen. Lass diese Seite offen, bis sich der Dialog schließt, eine große Datei braucht ein paar Minuten."
+        "uploading": "Wird hochgeladen. Lass diese Seite offen, bis sich der Dialog schließt, eine große Datei braucht ein paar Minuten.",
+        "agentFile": "Datei im Ordner des Agenten: {name} ({size}). Sie wird nur im LAN ausgeliefert."
+      },
+      "lan": {
+        "ready": "Im LAN",
+        "fetching": "Wird geholt {percent} %",
+        "fetchingUnknown": "Wird geholt",
+        "noSpace": "Kein Platz auf dem Agenten",
+        "failed": "Der Agent konnte sie nicht holen"
+      },
+      "agent": {
+        "title": "LAN-Agent",
+        "online": "Online",
+        "offline": "Offline",
+        "freeSpace": "Freier Platz auf dem Agenten: {size}",
+        "refused": "Der Agent hat diese Downloads nicht geholt:",
+        "loose": "Im Ordner des Agenten",
+        "noLoose": "Keine losen Dateien. Lege eine Datei in den Ordner des Agenten, um sie hier zu veröffentlichen.",
+        "publish": "Veröffentlichen",
+        "publishName": "{name} veröffentlichen"
       }
     },
     "rules": {
@@ -843,8 +862,8 @@
       "name": "Name der Party",
       "livestreamUrl": "Livestream-URL",
       "livestreamUrlHint": "Adresse des FLV-Streams, z. B. http://stream.lan/live/lanloft.flv. Ohne Adresse zeigt die Livestream-Seite keinen Player.",
-      "gameServerPollAgentToken": "Token des Poll-Agenten",
-      "gameServerPollAgentTokenHint": "Mit einem Token fragt der Server die Gameserver nicht mehr selbst ab, nur noch die Meldungen des Agenten zählen. Leer heißt, der Server fragt sie selbst ab.",
+      "gameServerPollAgentToken": "LAN-Agent-Token",
+      "gameServerPollAgentTokenHint": "Mit einem Token fragt der Server die Gameserver nicht mehr selbst ab, nur noch die Meldungen des Agenten zählen. Leer heißt, der Server fragt sie selbst ab. Dasselbe Token lässt den Agenten die Downloads im LAN ausliefern, welche Rollen er auch hat.",
       "gameServerPollAgentTokenGenerate": "Token erzeugen",
       "gameServerPollAgentTokenCopy": "Token kopieren",
       "gameServerPollAgentTokenClear": "Token entfernen",
@@ -1047,7 +1066,7 @@
       "lanPartyEndBeforeStart": "Das Ende darf nicht vor dem Beginn liegen.",
       "menuReset": "Änderungen verwerfen",
       "gameServerPollAgentTokenReplaceTitle": "Token ersetzen?",
-      "gameServerPollAgentTokenReplaceText": "Der Poll-Agent sendet noch das aktuelle Token. Sobald du das neue speicherst, lehnt der Server seine Meldungen ab, bis du das neue Token in die Konfiguration des Agenten einträgst.",
+      "gameServerPollAgentTokenReplaceText": "Der LAN-Agent sendet noch das aktuelle Token. Sobald du das neue speicherst, lehnt der Server seine Meldungen ab, bis du das neue Token in die Konfiguration des Agenten einträgst.",
       "storage": {
         "header": "Speicherplatz",
         "failed": "Die Speichernutzung konnte nicht geladen werden.",
@@ -2921,7 +2940,7 @@
       "permissionGroupNotFound": "Die Berechtigungsgruppe gibt es nicht mehr. Lade die Seite neu und wähle eine andere.",
       "viewAsGroupInvalid": "Die App lässt sich nicht als diese Berechtigungsgruppe ansehen. Wähle eine andere.",
       "gameServerNotFound": "Den Game-Server gibt es nicht mehr. Lade die Seite neu und wähle einen anderen.",
-      "agentTokenInvalid": "Das Token des Poll-Agenten fehlt oder ist falsch.",
+      "agentTokenInvalid": "Das Token des LAN-Agenten fehlt oder ist falsch.",
       "timetableEntryInvalid": "Ein Termin muss nach seinem Beginn enden.",
       "timetableEntryChanged": "Der Termin hat sich inzwischen geändert, bitte prüfe ihn erneut.",
       "chatReactionLimit": "Du kannst kein weiteres Emoji hinzufügen: Diese Nachricht hat schon die meisten verschiedenen Reaktionen.",

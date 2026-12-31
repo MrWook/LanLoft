@@ -78,9 +78,10 @@ already only at their next change (someone joins or leaves, the team is renamed 
 ## Integrations
 
 - **Livestream URL:** the address of your stream. See [Livestream](./livestream).
-- **Token of the poll agent:** only for a LanLoft hosted online. See
-  [Game servers](./game-servers#a-lanloft-hosted-online). **Generate token** asks first when a token is saved already, since
-  a running poll agent with the old token is refused once the new one is saved.
+- **LAN agent token:** only for a LanLoft hosted online. One token serves the agent whichever roles it runs, the game
+  servers and the [downloads](./downloads#a-lanloft-hosted-online). See
+  [Game servers](./game-servers#a-lanloft-hosted-online). **Generate token** asks first when a token is saved already,
+  since a running LAN agent with the old token is refused once the new one is saved.
 
 ## Maintenance and archive
 

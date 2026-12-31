@@ -1,5 +1,6 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
+import type { AgentStatusPayload } from '@repo/shared/src/api/general/downloads/agent/agentStatus.schema'
 import type { ListDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import type { CreateDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
 import type { RemoveDownloadsParamsSchema } from '@repo/shared/src/api/general/downloads/removeDownloads.schema'
@@ -14,6 +15,8 @@ export interface DownloadsCreateBody {
   url?: string
   size?: string
   checksum?: string
+  // a loose file of the download agent, published instead of an upload or a link
+  agentFile?: { name: string; size: number }
 }
 
 export default function useDownloads() {
@@ -21,6 +24,13 @@ export default function useDownloads() {
 
   const apiList = async () => {
     return await useApiCall<ListDownloadsPayloadSchema>(apiBasePath, {})
+  }
+
+  const apiAgentStatus = async () => {
+    return await useApiCall<AgentStatusPayload>(
+      `${apiBasePath}/agent/status`,
+      {},
+    )
   }
 
   const toFormData = (body: DownloadsCreateBody) => {
@@ -31,6 +41,10 @@ export default function useDownloads() {
     // an edit without a new image keeps the old one
     if (body.image) {
       formData.append('image', body.image)
+    }
+    if (body.agentFile) {
+      formData.append('agentFileName', body.agentFile.name)
+      formData.append('agentFileSize', String(body.agentFile.size))
     }
     formData.append('name', body.name)
     if (body.description.trim()) {
@@ -86,6 +100,7 @@ export default function useDownloads() {
 
   return {
     apiList,
+    apiAgentStatus,
     apiCreate,
     apiEdit,
     apiDelete,

@@ -28,16 +28,18 @@ says that the agent is missing.
 ## A LanLoft hosted online
 
 If LanLoft runs on a server on the internet instead of in the hall, it can't reach the game servers. A small agent on
-any PC in the LAN asks them instead and reports to LanLoft.
+any PC in the LAN asks them instead and reports to LanLoft. The same agent can also serve the
+[downloads](./downloads#a-lanloft-hosted-online) in the LAN, so it is called the **LAN agent**; the game servers are its
+poll role.
 
-1. Open **System → Settings** and click **Generate token** next to **Token of the poll agent**. Save, then **Copy
-   token**.
-2. On a PC in the LAN with [Node.js 24](https://nodejs.org/), download `lanloft-poll-agent.mjs` from the
-   [release](https://github.com/MrWook/LanLoft/releases) of your LanLoft version.
+1. Open **System → Settings** and click **Generate token** next to **LAN agent token**. Save, then **Copy token**.
+2. On a PC in the LAN with [Node.js 24](https://nodejs.org/), download `lanloft-agent.mjs` from the
+   [release](https://github.com/MrWook/LanLoft/releases) of your LanLoft version. The old name `lanloft-poll-agent.mjs`
+   stays attached to the release for now, so an old link still works.
 3. Start it:
 
    ```sh
-   node lanloft-poll-agent.mjs --url https://<address of the LanLoft> --token <agent token>
+   node lanloft-agent.mjs --url https://<address of the LanLoft> --token <agent token>
    ```
 
 Keep it running for the whole party. It logs how many servers answer.
@@ -45,7 +47,15 @@ Keep it running for the whole party. It logs how many servers answer.
 While no agent reports, the servers page says "The poll agent does not report". **Clear token** in the settings stops
 the agent and lets LanLoft ask the servers itself again.
 
+::: details The roles of the agent
+The agent has two roles. `--poll` (the game servers) is on by default, so the command above keeps working;
+`--no-poll` switches it off. `--downloads` (the downloads of the LAN) is off by default. An agent started with
+`--no-poll --downloads` serves the downloads only: its reports still count as the heartbeat, but no game server
+results come, so the servers page shows every server as "Not checked yet" and says that the agent is missing. Run a
+second agent with the poll role, or none on a LanLoft that polls itself.
+:::
+
 ::: details Environment variables instead of flags
-`LANLOFT_URL` and `LANLOFT_AGENT_TOKEN` work instead of `--url` and `--token`. A refused token is logged, and the agent
-keeps trying.
+`LANLOFT_URL` and `LANLOFT_AGENT_TOKEN` work instead of `--url` and `--token`, `LANLOFT_POLL` and `LANLOFT_DOWNLOADS`
+(`true` or `false`) instead of `--poll` and `--downloads`. A refused token is logged, and the agent keeps trying.
 :::

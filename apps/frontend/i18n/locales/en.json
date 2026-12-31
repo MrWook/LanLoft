@@ -116,7 +116,26 @@
         "sizeInvalid": "Enter the size as a whole number of bytes.",
         "checksum": "SHA-256 checksum (optional)",
         "checksumInvalid": "Enter 64 hexadecimal characters.",
-        "uploading": "Uploading. Keep this page open until the dialog closes, a large file takes a few minutes."
+        "uploading": "Uploading. Keep this page open until the dialog closes, a large file takes a few minutes.",
+        "agentFile": "File in the agent's folder: {name} ({size}). It is served in the LAN only."
+      },
+      "lan": {
+        "ready": "In the LAN",
+        "fetching": "Being fetched {percent} %",
+        "fetchingUnknown": "Being fetched",
+        "noSpace": "No space on the agent",
+        "failed": "The agent could not fetch it"
+      },
+      "agent": {
+        "title": "LAN agent",
+        "online": "Online",
+        "offline": "Offline",
+        "freeSpace": "Free space on the agent: {size}",
+        "refused": "The agent did not fetch these downloads:",
+        "loose": "In the agent's folder",
+        "noLoose": "No loose files. Put a file into the folder of the agent to publish it here.",
+        "publish": "Publish",
+        "publishName": "Publish {name}"
       }
     },
     "rules": {
@@ -911,8 +930,8 @@
       "name": "Party name",
       "livestreamUrl": "Livestream URL",
       "livestreamUrlHint": "Address of the FLV stream, e.g. http://stream.lan/live/lanloft.flv. Without one, the livestream page shows no player.",
-      "gameServerPollAgentToken": "Token of the poll agent",
-      "gameServerPollAgentTokenHint": "With a token the server stops polling the game servers itself and only the reports of the agent count. Empty means the server polls them itself.",
+      "gameServerPollAgentToken": "LAN agent token",
+      "gameServerPollAgentTokenHint": "With a token the server stops polling the game servers itself and only the reports of the agent count. Empty means the server polls them itself. The same token lets the agent serve the downloads in the LAN, whichever roles it runs.",
       "gameServerPollAgentTokenGenerate": "Generate token",
       "gameServerPollAgentTokenCopy": "Copy token",
       "gameServerPollAgentTokenClear": "Clear token",
@@ -1115,7 +1134,7 @@
       "lanPartyEndBeforeStart": "The end must not be before the start.",
       "menuReset": "Discard changes",
       "gameServerPollAgentTokenReplaceTitle": "Replace the token?",
-      "gameServerPollAgentTokenReplaceText": "The poll agent still sends the current token. Once you save the new one, the server refuses its reports until you put the new token into the configuration of the agent.",
+      "gameServerPollAgentTokenReplaceText": "The LAN agent still sends the current token. Once you save the new one, the server refuses its reports until you put the new token into the configuration of the agent.",
       "storage": {
         "header": "Storage space",
         "failed": "The storage usage could not be loaded.",
@@ -2921,7 +2940,7 @@
       "permissionGroupNotFound": "The permission group no longer exists. Reload the page and pick another one.",
       "viewAsGroupInvalid": "The app cannot be viewed as this permission group. Pick another one.",
       "gameServerNotFound": "The game server no longer exists. Reload the page and pick another one.",
-      "agentTokenInvalid": "The token of the poll agent is missing or wrong.",
+      "agentTokenInvalid": "The token of the LAN agent is missing or wrong.",
       "timetableEntryInvalid": "A timetable entry must end after it starts.",
       "timetableEntryChanged": "The entry changed meanwhile, please check it again.",
       "chatReactionLimit": "You can't add another emoji: this message already has the most different reactions.",

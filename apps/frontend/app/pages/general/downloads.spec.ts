@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, type PropType } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import type { AgentStatusPayload } from '@repo/shared/src/api/general/downloads/agent/agentStatus.schema'
 import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
@@ -55,11 +56,23 @@ const downloads: ListDownloadsEntry[] = [
   },
 ]
 
+const agentStatus: AgentStatusPayload = {
+  online: true,
+  roles: ['downloads'],
+  freeBytes: 5_368_709_120,
+  looseFiles: [{ name: 'patch.zip', size: 2048 }],
+  refused: [2],
+}
+
 // Shows whether the page opened the dialog and lets a test emit its events
 const DialogDownloads = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
     data: { type: Object as PropType<ListDownloadsEntry>, default: undefined },
+    agentFile: {
+      type: Object as PropType<AgentStatusPayload['looseFiles'][number]>,
+      default: undefined,
+    },
   },
   emits: ['save', 'edit'],
   setup: (props, { emit }) => {
@@ -76,6 +89,7 @@ const DialogDownloads = defineComponent({
             {
               'data-testid': 'dialog-downloads',
               'data-edit-name': props.data?.name,
+              'data-agent-file': props.agentFile?.name,
             },
             [
               h('button', { onClick: save }, 'dialog save'),
@@ -95,6 +109,7 @@ interface Permissions {
 const mockDownloads = (permissions: Permissions = {}) => {
   const $downloads = {
     apiList: vi.fn().mockResolvedValue(downloads),
+    apiAgentStatus: vi.fn().mockResolvedValue(null),
     apiCreate: vi.fn(),
     apiEdit: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),
@@ -606,6 +621,139 @@ describe('downloads page', () => {
 
     expect($downloads.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
     expect($downloads.apiList).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('downloads page with the LAN agent', () => {
+  const withLan = (
+    lan: Pick<ListDownloadsEntry, 'lanUrl' | 'lanStatus'>,
+    permissions: Permissions = {},
+  ) => {
+    const $downloads = mockDownloads(permissions)
+    $downloads.apiList.mockResolvedValue([{ ...downloads[0], ...lan }])
+    return $downloads
+  }
+
+  it('should show the LAN badge and link the LAN copy in a new tab', async () => {
+    withLan({
+      lanUrl: 'http://10.0.0.5:8080/files/1/maps.zip',
+      lanStatus: { status: 'ready', percent: 100 },
+    })
+
+    await renderPage()
+
+    const widget = getDownloadWidget('Map Pack')
+    expect(within(widget).getByTestId('download-lan-status')).toHaveTextContent(
+      'pages.downloads.lan.ready',
+    )
+    const button = within(widget).getByTestId('download-link')
+    expect(button).toHaveAttribute(
+      'href',
+      'http://10.0.0.5:8080/files/1/maps.zip',
+    )
+    expect(button).toHaveAttribute('target', '_blank')
+    expect(within(widget).getByTestId('download-image-link')).toHaveAttribute(
+      'href',
+      'http://10.0.0.5:8080/files/1/maps.zip',
+    )
+  })
+
+  it('should link the backend while there is no LAN copy', async () => {
+    withLan({ lanUrl: null, lanStatus: null })
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-link')).toHaveAttribute(
+      'href',
+      'http://localhost:3000/api/general/downloads/1/file',
+    )
+    expect(screen.queryByTestId('download-lan-status')).not.toBeInTheDocument()
+  })
+
+  it('should show the percent of a fetching download', async () => {
+    withLan({ lanUrl: null, lanStatus: { status: 'fetching', percent: 43.2 } })
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-lan-status')).toHaveTextContent(
+      'pages.downloads.lan.fetching {"percent":43}',
+    )
+  })
+
+  it('should show no-space', async () => {
+    withLan({ lanUrl: null, lanStatus: { status: 'noSpace', percent: null } })
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-lan-status')).toHaveTextContent(
+      'pages.downloads.lan.noSpace',
+    )
+  })
+
+  it('should show a failed fetch to an editor only', async () => {
+    const failed = { status: 'failed', percent: null } as const
+    withLan({ lanUrl: null, lanStatus: failed })
+    const view = await renderPage()
+    expect(screen.queryByTestId('download-lan-status')).not.toBeInTheDocument()
+    view.unmount()
+
+    withLan({ lanUrl: null, lanStatus: failed }, { isAllowedToEdit: true })
+    await renderPage()
+
+    expect(screen.getByTestId('download-lan-status')).toHaveTextContent(
+      'pages.downloads.lan.failed',
+    )
+  })
+
+  it('should list the loose files for an editor and publish one', async () => {
+    const $downloads = mockDownloads({
+      isAllowedToEdit: true,
+      isAllowedToAdd: true,
+    })
+    $downloads.apiAgentStatus.mockResolvedValue(agentStatus)
+    await renderPage()
+
+    expect(screen.getByTestId('agent-online')).toHaveTextContent(
+      'pages.downloads.agent.online',
+    )
+    expect(screen.getByTestId('agent-free')).toHaveTextContent(
+      'pages.downloads.agent.freeSpace',
+    )
+    expect(screen.getByTestId('agent-refused')).toHaveTextContent(
+      'Voice Client',
+    )
+    expect(screen.getByTestId('agent-loose-file')).toHaveTextContent(
+      'patch.zip',
+    )
+
+    await userEvent.click(screen.getByTestId('agent-publish'))
+
+    expect(screen.getByTestId('dialog-downloads')).toHaveAttribute(
+      'data-agent-file',
+      'patch.zip',
+    )
+  })
+
+  it('should hide the agent card from attendees', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiAgentStatus.mockResolvedValue(agentStatus)
+
+    await renderPage()
+
+    expect($downloads.apiAgentStatus).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('agent-card')).not.toBeInTheDocument()
+  })
+
+  it('should hide the agent card without a downloads agent', async () => {
+    const $downloads = mockDownloads({ isAllowedToEdit: true })
+    $downloads.apiAgentStatus.mockResolvedValue({
+      ...agentStatus,
+      roles: ['poll'],
+    })
+
+    await renderPage()
+
+    expect(screen.queryByTestId('agent-card')).not.toBeInTheDocument()
   })
 })
 

@@ -26,14 +26,14 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 - **[Seating plan](./seating):** attendees pick and change their seat and search for a person or a seat; the organizers
   draw the hall in an editor.
 - **[Attendees](./check-in#the-attendees-page):** everyone at the party with their seat and the game they play.
-- **[Downloads](./downloads):** uploads of up to 8 GiB with a checksum, or links to a network share or Steam, with a count of the fetches.
+- **[Downloads](./downloads):** uploads of up to 8 GiB with a checksum, or links to a network share or Steam, with a count of the fetches. A LAN agent in the hall can keep a copy of each file for a LanLoft hosted online.
 
 ## Play
 
 - **[Who's playing what](./eti):** the games running in the hall and who plays them, reported by ETI. LanLoft serves the
   `launcher.ini` of the ETI clients itself.
 - **[Game servers](./game-servers):** the servers of the LAN with their map, players and the last 24 hours, polled
-  every 30 seconds, with a notification when one goes down. A poll agent in the hall reports them to a LanLoft hosted
+  every 30 seconds, with a notification when one goes down. A LAN agent in the hall reports them to a LanLoft hosted
   online.
 - **[Find teammates](./game-search):** a search for players that others join with one click.
 - **[Tournaments](./tournaments):** sign-up, teams, check-in, seeding and the brackets, in seven modes from single

@@ -30,7 +30,22 @@
             auto-grow
           />
         </VCol>
-        <VCol cols="12">
+        <VCol v-if="agentFile" cols="12">
+          <VAlert
+            type="info"
+            variant="tonal"
+            density="compact"
+            data-testid="agent-file"
+          >
+            {{
+              $t('pages.downloads.dialog.agentFile', {
+                name: agentFile.name,
+                size: formatBytes(agentFile.size, $i18n.locale.value),
+              })
+            }}
+          </VAlert>
+        </VCol>
+        <VCol v-else cols="12">
           <VBtnToggle
             v-model="source"
             mandatory
@@ -47,7 +62,7 @@
             </VBtn>
           </VBtnToggle>
         </VCol>
-        <VCol v-if="source === 'file'" cols="12">
+        <VCol v-if="!agentFile && source === 'file'" cols="12">
           <VFileInput
             v-model="model.file"
             name="file"
@@ -57,7 +72,7 @@
             :rules="isFileKept ? [] : [ruleRequire]"
           />
         </VCol>
-        <template v-else>
+        <template v-else-if="!agentFile">
           <VCol cols="12">
             <VTextField
               v-model="model.url"
@@ -152,6 +167,8 @@ const { ruleRequire } = useFormRules()
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
   data?: ListDownloadsEntry
+  // a loose file of the download agent to publish, for an add only
+  agentFile?: { name: string; size: number }
 }
 
 const props = defineProps<Props>()
@@ -185,6 +202,8 @@ const resetForm = () => {
 useFillOnOpen(props, (download) => {
   if (!download) {
     resetForm()
+    // the file name without its extension is a start for the name
+    model.value.name = props.agentFile?.name.replace(/\.[^.]*$/, '') ?? ''
     return
   }
   model.value = {
@@ -245,6 +264,9 @@ const $downloads = useDownloads()
 const formBody = () => {
   const { description, image } = model.value
   const name = model.value.name.trim()
+  if (props.agentFile) {
+    return { name, description, image, agentFile: props.agentFile }
+  }
   return source.value === 'file'
     ? { name, description, file: model.value.file, image }
     : {
