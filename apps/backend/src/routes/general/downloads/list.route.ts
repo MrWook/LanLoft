@@ -7,6 +7,7 @@ import {
 import DownloadsRepository from '../../../db/repository/Downloads'
 import agentFetchName from './helper/agentFetchName'
 import holdsPermission from '../../../fastify/plugins/authenticate/holdsPermission'
+import heldOf from './helper/agentHeldOf'
 
 // The report's schema already limits the address to http(s), but a link on the page is no place to rely on one check.
 const readLanBase = (publicUrl: string | null): string | null => {
@@ -47,13 +48,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     }
   }
 
-  // The link to the agent's copy, only while the agent answers and has the file whole: a fetched download when its
+  // The link to the agent's copy, only while the agent answers, its downloads role still reports (the poll role keeps
+  // the heartbeat fresh without it) and it has the file whole: a fetched download when its
   // report says ready, a loose file while the agent still lists it.
   const getLanUrl = (
     download: Awaited<ReturnType<DownloadsRepository['findAll']>>[number],
   ) => {
     const publicUrl = readLanBase(fastify.downloadAgent.publicUrl)
-    if (publicUrl === null || !fastify.gameServerPoll.isAgentOnline()) {
+    if (
+      publicUrl === null ||
+      !fastify.gameServerPoll.isAgentOnline() ||
+      !fastify.downloadAgent.isReporting()
+    ) {
       return null
     }
     const isAgentFile = download.agentFileName !== null
@@ -61,7 +67,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       ? fastify.downloadAgent
           .looseFiles()
           .some((loose) => loose.name === download.agentFileName)
-      : fastify.downloadAgent.statusOf(download.id)?.status === 'ready'
+      : fastify.downloadAgent.statusOf(download.id, heldOf(download))
+          ?.status === 'ready'
     if (!isReady) {
       return null
     }
@@ -78,7 +85,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   ) => {
     const reported =
       download.agentFileName === null
-        ? fastify.downloadAgent.statusOf(download.id)
+        ? fastify.downloadAgent.statusOf(download.id, heldOf(download))
         : null
     if (!reported) {
       return null

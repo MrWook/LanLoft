@@ -38,6 +38,7 @@ import timetableRemindersTable from '~/src/db/schema/timetableReminders'
 import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
 import TimetableTestRepository from '~/tests/db/repositories/TimetableTest'
 import DutyShiftsTestRepository from '~/tests/db/repositories/DutyShiftsTest'
+import DutyShiftsRepository from '~/src/db/repository/DutyShifts'
 import timetableTable from '~/src/db/schema/independent/timetable'
 import dutyShiftsTable from '~/src/db/schema/dutyShifts'
 import dutyShiftSeriesTable from '~/src/db/schema/dutyShiftSeries'
@@ -744,6 +745,53 @@ describe('archiveParty', () => {
         dutySeries: 1,
       })
       expect(result.leftOut).toEqual([])
+    })
+
+    it('does not bring back a deleted series and carries its kept shifts once', async () => {
+      await startParty('2026-05-01', '2026-05-03')
+      const repository = new DutyShiftsRepository(isolated.db)
+      // Four shifts every 4 hours from Friday 18:00, deleted once the first two had started
+      const seriesId = await repository.createSeries(
+        {
+          title: 'Bar',
+          note: null,
+          firstStart: new Date('2026-05-01T16:00:00.000Z'),
+          lastStart: new Date('2026-05-02T04:00:00.000Z'),
+          durationMinutes: 240,
+          intervalMinutes: 240,
+        },
+        [
+          ['2026-05-01T16:00:00.000Z', '2026-05-01T20:00:00.000Z'],
+          ['2026-05-01T20:00:00.000Z', '2026-05-02T00:00:00.000Z'],
+          ['2026-05-02T00:00:00.000Z', '2026-05-02T04:00:00.000Z'],
+          ['2026-05-02T04:00:00.000Z', '2026-05-02T08:00:00.000Z'],
+        ].map(([start, end]) => ({
+          start: new Date(start),
+          end: new Date(end),
+        })),
+      )
+      await repository.removeSeries(
+        seriesId,
+        new Date('2026-05-01T22:00:00.000Z'),
+        false,
+      )
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-17',
+      })
+
+      expect(await isolated.db.select().from(dutyShiftSeriesTable)).toEqual([])
+      expect(await readShifts()).toMatchObject([
+        { start: new Date('2026-05-15T16:00:00.000Z'), seriesId: null },
+        { start: new Date('2026-05-15T20:00:00.000Z'), seriesId: null },
+      ])
+      expect(result.carriedOver).toEqual({
+        timetable: 0,
+        dutyShifts: 2,
+        dutySeries: 0,
+      })
     })
 
     it('cuts a series that runs past a shorter party', async () => {

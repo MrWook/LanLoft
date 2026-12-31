@@ -14,6 +14,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import type GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
 import type ShopReopener from '../../../helper/ShopReopener'
+import DownloadAgentState from '../../../helper/DownloadAgentState'
 import editSettingsRoute from './edit.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -26,11 +27,20 @@ const transaction = vi.fn(async (run: (tx: MySql2Database) => Promise<void>) =>
 // mockReset drops a module-level implementation before each test, so every app gets a fresh one
 let agentTokenChanged = vi.fn()
 let rearm = vi.fn()
+let downloadAgent = new DownloadAgentState()
 
 // the shared poll of createServer, which the route only tells of another token
 const setupApp = async () => {
   agentTokenChanged = vi.fn().mockResolvedValue(undefined)
   rearm = vi.fn().mockResolvedValue(undefined)
+  downloadAgent = new DownloadAgentState()
+  downloadAgent.receive({
+    roles: ['downloads'],
+    publicUrl: 'http://10.0.0.5:8080',
+    downloads: [],
+    looseFiles: [],
+    freeBytes: 1,
+  })
   const app = await setupFastify({
     db: { transaction } as unknown as MySql2Database,
   })
@@ -38,6 +48,7 @@ const setupApp = async () => {
     agentTokenChanged,
   } as unknown as GamedigGameServerPoll)
   app.decorate('shopReopener', { rearm } as unknown as ShopReopener)
+  app.decorate('downloadAgent', downloadAgent)
   app.register(editSettingsRoute, { prefix: '/edit' })
   return app
 }
@@ -204,6 +215,8 @@ describe('PUT /admin/settings/edit', () => {
       )
       // the poll switches between its own polling and the agent's reports at once, not on its next tick
       expect(agentTokenChanged).toHaveBeenCalledOnce()
+      // the downloads report of the old agent is forgotten with its token
+      expect(downloadAgent.publicUrl).toBeNull()
     },
   )
 
@@ -223,6 +236,7 @@ describe('PUT /admin/settings/edit', () => {
 
       expect(response.statusCode).toBe(200)
       expect(agentTokenChanged).not.toHaveBeenCalled()
+      expect(downloadAgent.publicUrl).toBe('http://10.0.0.5:8080')
     },
   )
 

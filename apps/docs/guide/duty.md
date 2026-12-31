@@ -34,7 +34,7 @@ A shift of a series carries a repeat icon.
 
 **Delete series** (in the row of such a shift, for who may, `dutySeriesRemove`) deletes the shifts of the series that
 have not started. If some of them have a holder, a list shows them first and the holders are told once you confirm.
-Shifts that have already started stay.
+Shifts that have already started stay as single shifts, and the series is gone, so the next party does not get it again.
 
 ![The duty rota](../../e2e/visual/__screenshots__/darwin/pages/duty.png)
 

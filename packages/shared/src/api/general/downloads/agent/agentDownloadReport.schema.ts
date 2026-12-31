@@ -1,4 +1,5 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
+import { DOWNLOAD_URL_MAX_LENGTH } from '../downloadUrl'
 
 export const agentDownloadReportBodySchema = Type.Object({
   roles: Type.Array(
@@ -18,6 +19,13 @@ export const agentDownloadReportBodySchema = Type.Object({
         Type.Literal('noSpace'),
       ]),
       bytes: Type.Integer({ minimum: 0 }),
+      // What the entry was made for, the name, source and checksum of the wanted download, so the LanLoft counts it
+      // only for the download as it is now and not for one an editor changed since the agent read it. The null comes
+      // first, as AJV's coercion would turn a null into '' in a string branch tried before it. A link's name is the end of
+      // its address, so it may be as long as the address.
+      name: Type.String({ maxLength: DOWNLOAD_URL_MAX_LENGTH }),
+      source: Type.String({ maxLength: 4096 }),
+      checksum: Type.Union([Type.Null(), Type.String({ maxLength: 128 })]),
     }),
     { maxItems: 1000 },
   ),

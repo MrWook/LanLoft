@@ -113,25 +113,27 @@ interface Props {
   modelValue: boolean
   // The page loads the categories in their order, so the dialog lists them as they come.
   categories: readonly DownloadCategory[]
+  // A change reloads the page's categories and downloads, since a rename shows in both. It is a prop rather than an
+  // event, so the dialog can wait until the page holds the new list.
+  onChanged: () => Promise<unknown>
 }
 
 const props = defineProps<Props>()
-// A change reloads the page's categories and downloads, since a rename shows in both.
-const $emit = defineEmits<{
+defineEmits<{
   'update:modelValue': [isOpen: boolean]
-  'changed': []
 }>()
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $categories = useDownloadCategories()
 
-// One request at a time, so a second click cannot send a list made from the old order.
+// One request at a time, and busy until the page reloaded, so a second click cannot send a list made from the order
+// before the first change.
 const isBusy = ref(false)
 const run = async (request: () => Promise<unknown>) => {
   isBusy.value = true
   try {
     const answer = await request()
     if (answer) {
-      $emit('changed')
+      await props.onChanged()
     }
     return Boolean(answer)
   } finally {

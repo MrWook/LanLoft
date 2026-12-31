@@ -185,6 +185,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // not awaited, as clearing the token starts a poll of every server
       if (sentToken !== undefined && sentToken !== storedToken) {
+        fastify.downloadAgent.clear()
         fastify.gameServerPoll.agentTokenChanged().catch((error: unknown) => {
           fastify.log.error({ err: error }, 'Polling the game servers failed')
         })

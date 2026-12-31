@@ -457,7 +457,7 @@
       v-if="$categories.isAllowedToEdit.value"
       v-model="isCategoriesOpen"
       :categories="categories"
-      @changed="reload"
+      :on-changed="reload"
     />
 
     <!-- the dialog to add or edit a download -->

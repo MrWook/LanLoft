@@ -32,10 +32,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
 
   // The status is stored already, so a failing lookup only drops the notice. A tournament without a game has no
-  // followers.
+  // followers. The orga who opened it already knows, like the members.
   const notifyOpened = async (
     tournamentRepository: TournamentRepository,
     tournament: { id: number; name: string; gameName: string | null },
+    actorId: number | undefined,
   ) => {
     const { gameName } = tournament
     if (gameName === null) {
@@ -53,7 +54,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           tournamentId: tournament.id,
           game: gameName,
         },
-        excludeUserIds: memberUserIds,
+        excludeUserIds:
+          actorId === undefined ? memberUserIds : [...memberUserIds, actorId],
       })
     } catch (error) {
       fastify.log.error({ err: error }, 'Notifying the game followers failed')
@@ -86,7 +88,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
       if (changed) {
         if (before && before.status !== TournamentStatus.REGISTRATION) {
-          await notifyOpened(tournamentRepository, before)
+          await notifyOpened(tournamentRepository, before, request.user?.userId)
         }
         return
       }

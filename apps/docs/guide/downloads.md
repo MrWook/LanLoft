@@ -72,7 +72,9 @@ node lanloft-agent.mjs --url https://<address of the LanLoft> --token <agent tok
   less than 1 GiB of the disk free is not fetched. A download you delete is deleted from the folder too.
 - A card shows **In the LAN** once the agent has the file, **Being fetched 43 %** while it fetches, and **No space on
   the agent** when the disk is too full. The button then leads to the copy in the LAN and opens it in a new tab. Fetches
-  of that copy are not counted, and the card's button falls back to the online file while the agent is offline.
+  of that copy are not counted, and the card's button falls back to the online file while the agent is offline or has
+  not reported its files for 2 minutes. After you replace a download's file or link, the card leads to the online file
+  until the agent fetched the new one, and a new agent token forgets the files of the old agent.
 - Whoever may edit downloads sees the **LAN agent** card with its free space, the downloads it did not fetch and the
   files in its folder.
 

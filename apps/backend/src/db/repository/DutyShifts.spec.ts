@@ -573,6 +573,16 @@ describe('DutyShiftsRepository', () => {
       expect(await repository.findBySeries(seriesId)).toHaveLength(0)
     })
 
+    it('deletes the series, so a second delete finds nothing', async () => {
+      const { seriesId } = await makeSeries()
+
+      await repository.removeSeries(seriesId, NOW, false)
+
+      expect(await repository.removeSeries(seriesId, NOW, true)).toEqual({
+        status: 'notFound',
+      })
+    })
+
     it('answers an unknown series', async () => {
       expect(await repository.removeSeries(0, NOW, false)).toEqual({
         status: 'notFound',
@@ -597,6 +607,11 @@ describe('DutyShiftsRepository', () => {
         ],
       })
       expect(await repository.findBySeries(seriesId)).toHaveLength(4)
+      // The series stays until the delete is confirmed
+      expect(await repository.removeSeries(seriesId, NOW, true)).toMatchObject({
+        status: 'deleted',
+        kept: 3,
+      })
     })
 
     it('does not ask about a held shift that has started', async () => {

@@ -46,6 +46,14 @@ const wantedItem = (downloadId: number, name = 'game.zip') => ({
   source: `https://lan.example/api/files/${name}`,
 })
 
+// What each entry of the report names of the wanted download it was made for.
+const pickIdentity = ({ downloadId, name, source, checksum }: AgentWanted) => ({
+  downloadId,
+  name,
+  source,
+  checksum,
+})
+
 // A finished download as an earlier round left it: the file and the sidecar that vouches for it.
 const writeReady = async (item: AgentWanted, text = content) => {
   const directory = join(folder, String(item.downloadId))
@@ -144,9 +152,13 @@ describe('runDownloadRound', () => {
       roles: ['downloads'],
       publicUrl: 'http://10.0.0.5:8080',
       downloads: [
-        { downloadId: 1, status: 'ready', bytes: content.length },
-        { downloadId: 2, status: 'failed', bytes: 0 },
-        { downloadId: 3, status: 'failed', bytes: 0 },
+        {
+          ...pickIdentity(wantedItem(1)),
+          status: 'ready',
+          bytes: content.length,
+        },
+        { ...pickIdentity(wantedItem(2, 'b.zip')), status: 'failed', bytes: 0 },
+        { ...pickIdentity(wantedItem(3, 'c.zip')), status: 'failed', bytes: 0 },
       ],
       looseFiles: [{ name: 'map.bsp', size: 3 }],
       freeBytes: expect.any(Number) as number,

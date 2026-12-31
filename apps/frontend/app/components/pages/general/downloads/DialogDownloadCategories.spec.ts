@@ -30,9 +30,11 @@ const mockCategories = () => {
   return $categories
 }
 
-const renderDialog = () =>
+const renderDialog = (
+  onChanged: () => Promise<unknown> = vi.fn().mockResolvedValue(undefined),
+) =>
   renderComponent(DialogDownloadCategories, {
-    props: { modelValue: true, categories },
+    props: { modelValue: true, categories, onChanged },
   })
 
 const rows = () => screen.getAllByTestId('download-category')
@@ -55,7 +57,8 @@ describe('DialogDownloadCategories', () => {
   })
 
   it('adds, renames, removes and moves a category', async () => {
-    const view = renderDialog()
+    const onChanged = vi.fn().mockResolvedValue(undefined)
+    renderDialog(onChanged)
 
     // adds one
     await userEvent.type(
@@ -109,7 +112,48 @@ describe('DialogDownloadCategories', () => {
     })
 
     // each change tells the page to reload
-    expect(view.emitted('changed')).toHaveLength(5)
+    expect(onChanged).toHaveBeenCalledTimes(5)
+  })
+
+  // the page's list still says Game, Patch, Tool until its reload is done
+  it('waits for the page to reload before the next move', async () => {
+    const reload = { done: (): void => undefined }
+    const onChanged = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          reload.done = resolve
+        }),
+    )
+    const view = renderDialog(onChanged)
+
+    await userEvent.click(
+      within(rows()[2]).getByTestId('download-category-move-up'),
+    )
+    await waitFor(() => {
+      expect(onChanged).toHaveBeenCalledOnce()
+    })
+    expect(
+      within(rows()[0]).getByTestId('download-category-move-down'),
+    ).toBeDisabled()
+
+    await view.rerender({
+      modelValue: true,
+      categories: [categories[0], categories[2], categories[1]],
+      onChanged,
+    })
+    reload.done()
+    await waitFor(() => {
+      expect(
+        within(rows()[0]).getByTestId('download-category-move-down'),
+      ).toBeEnabled()
+    })
+
+    await userEvent.click(
+      within(rows()[0]).getByTestId('download-category-move-down'),
+    )
+    await waitFor(() => {
+      expect($categories.apiOrder).toHaveBeenLastCalledWith([3, 1, 2])
+    })
   })
 
   it('cannot move the first category up or the last one down', () => {
@@ -125,7 +169,8 @@ describe('DialogDownloadCategories', () => {
 
   it('does not tell the page of a change that failed', async () => {
     $categories.apiCreate.mockResolvedValue(null)
-    const view = renderDialog()
+    const onChanged = vi.fn().mockResolvedValue(undefined)
+    renderDialog(onChanged)
 
     await userEvent.type(
       screen.getByLabelText('pages.downloads.categories.name'),
@@ -138,7 +183,7 @@ describe('DialogDownloadCategories', () => {
     await waitFor(() => {
       expect($categories.apiCreate).toHaveBeenCalled()
     })
-    expect(view.emitted('changed')).toBeUndefined()
+    expect(onChanged).not.toHaveBeenCalled()
   })
 
   it('does not add a blank name', async () => {

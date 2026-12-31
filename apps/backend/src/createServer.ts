@@ -169,8 +169,17 @@ const createServer = async ({
   )
   fastify.decorate('gameServerPoll', gamedigGameServerPoll)
 
-  // The last report of the download agent, kept in memory only like the heartbeat.
-  fastify.decorate('downloadAgent', new DownloadAgentState())
+  // The last report of the download agent, kept in memory only like the heartbeat. A report that aged or was cleared
+  // takes the LAN links off the downloads page, like a flip of the heartbeat.
+  fastify.decorate(
+    'downloadAgent',
+    new DownloadAgentState(() => {
+      fastify.liveUpdates.publish([LiveUpdateTopic.DOWNLOADS])
+    }),
+  )
+  fastify.addHook('onClose', async () => {
+    fastify.downloadAgent.stopAging()
+  })
 
   // The copy of the lan-server's players, decorated before the routes so the archive can pause it.
   const lanServerDbPath = fastify.config.APP_LAN_SERVER_DB_PATH

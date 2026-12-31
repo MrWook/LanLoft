@@ -7,15 +7,14 @@ import TournamentRepository from '../../../db/repository/Tournament'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
 import { storedTournament } from '../../../../tests/tournament/stored'
 import statusRoute from './status.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
-const inject = async (payload: object, url = '/tournaments/3/status') => {
-  const app = await setupFastify()
-  app.register(statusRoute, { prefix: '/tournaments' })
-  return await app.inject({ method: 'PUT', url, payload })
-}
+// The orga who changes the status is user 5, who follows no game unless a spec says so
+const inject = async (payload: object, url = '/tournaments/3/status') =>
+  await injectAs(statusRoute, { method: 'PUT', url, payload })
 
 describe('PUT /gaming/tournaments/:id/status', () => {
   it('should need a permission and publish the tournaments topic', async () => {
@@ -161,6 +160,22 @@ describe('PUT /gaming/tournaments/:id/status', () => {
       expect(followersMock).toHaveBeenCalledWith('Quake')
       expect(notifyMock).toHaveBeenCalledWith(
         [6, 8],
+        NotificationKey.FOLLOWED_GAME_TOURNAMENT,
+        { tournament: 'LAN Cup', tournamentId: 3, game: 'Quake' },
+      )
+    })
+
+    it('should leave out the orga who opened it', async () => {
+      const { notifyMock } = setup()
+      vi.spyOn(
+        GameFollowsRepository.prototype,
+        'findFollowers',
+      ).mockResolvedValue([ATTENDEE.userId, 6])
+
+      await inject({ status: TournamentStatus.REGISTRATION })
+
+      expect(notifyMock).toHaveBeenCalledWith(
+        [6],
         NotificationKey.FOLLOWED_GAME_TOURNAMENT,
         { tournament: 'LAN Cup', tournamentId: 3, game: 'Quake' },
       )

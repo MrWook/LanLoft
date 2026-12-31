@@ -29,6 +29,21 @@ export interface DownloadRoundDeps {
 
 type ReportedDownload = AgentDownloadReportBody['downloads'][number]
 
+// Each entry names the wanted download it was made for, so the LanLoft can tell a report of the round before an edit
+// (the progress reports of a long fetch carry the round's wanted list for minutes) from one of the download as it is now.
+const entryOf = (
+  item: AgentWanted,
+  status: ReportedDownload['status'],
+  bytes: number,
+): ReportedDownload => ({
+  downloadId: item.downloadId,
+  status,
+  bytes,
+  name: item.name,
+  source: item.source,
+  checksum: item.checksum,
+})
+
 const AGENT_PATH = '/api/general/downloads/agent'
 
 // A fetch of a big file outlasts the time after which the LanLoft shows the agent as offline, so it reports on the way.
@@ -197,17 +212,12 @@ export async function runDownloadRound(
         if (outcome) {
           reported.push(outcome)
         } else if (isReady(item, scan, metas)) {
-          reported.push({
-            downloadId: item.downloadId,
-            status: 'ready',
-            bytes: findReadySize(item, scan, metas) ?? 0,
-          })
+          reported.push(
+            entryOf(item, 'ready', findReadySize(item, scan, metas) ?? 0),
+          )
         } else {
-          reported.push({
-            downloadId: item.downloadId,
-            status: 'fetching',
-            bytes: await readPartBytes(deps.fs, downloads.folder, item),
-          })
+          const bytes = await readPartBytes(deps.fs, downloads.folder, item)
+          reported.push(entryOf(item, 'fetching', bytes))
         }
       }
       return {
@@ -230,11 +240,7 @@ export async function runDownloadRound(
         item,
         downloads.folder,
         (bytes) => {
-          outcomes.set(item.downloadId, {
-            downloadId: item.downloadId,
-            status: 'fetching',
-            bytes,
-          })
+          outcomes.set(item.downloadId, entryOf(item, 'fetching', bytes))
           if (deps.now() - lastReportAt >= PROGRESS_REPORT_INTERVAL_MS) {
             lastReportAt = deps.now()
             void buildReport()
@@ -252,11 +258,8 @@ export async function runDownloadRound(
       if (result === 'ready') {
         break
       }
-      outcomes.set(item.downloadId, {
-        downloadId: item.downloadId,
-        status: result,
-        bytes: await readPartBytes(deps.fs, downloads.folder, item),
-      })
+      const partBytes = await readPartBytes(deps.fs, downloads.folder, item)
+      outcomes.set(item.downloadId, entryOf(item, result, partBytes))
       // A file that fails or does not fit must not hold back the ones behind it.
     }
     scan = await scanFolder(downloads.folder, deps.fs)

@@ -178,10 +178,12 @@ class DutyShiftsRepository {
     })
   }
 
-  // Deletes the shifts of a series that have not started and keeps the others, which lose their series. The shifts are
-  // locked first, so a take can't change a holder between the check and the delete; a delete confirmed against a list
-  // that changed meanwhile still deletes, as the holders get a notification. Without confirmHeld, held shifts among
-  // the deletable ones stop the delete before anything changed.
+  // Deletes the shifts of a series that have not started and the series itself and keeps the others, which lose their
+  // series. The series row goes too, as the carry-over of the archive rebuilds every series it finds, and would bring
+  // a deleted one back next to the started shifts it carries as single ones. The series row and the shifts are locked
+  // first, so a second delete waits and then finds nothing and a take can't change a holder between the check and the
+  // delete; a delete confirmed against a list that changed meanwhile still deletes, as the holders get a notification.
+  // Without confirmHeld, held shifts among the deletable ones stop the delete before anything changed.
   async removeSeries(
     seriesId: number,
     now: Date,
@@ -192,6 +194,7 @@ class DutyShiftsRepository {
         .select({ id: dutyShiftSeriesTable.id })
         .from(dutyShiftSeriesTable)
         .where(eq(dutyShiftSeriesTable.id, seriesId))
+        .for('update')
         .execute()
       if (!series[0]) {
         return { status: 'notFound' }
@@ -268,6 +271,10 @@ class DutyShiftsRepository {
           )
           .execute()
       }
+      await tx
+        .delete(dutyShiftSeriesTable)
+        .where(eq(dutyShiftSeriesTable.id, seriesId))
+        .execute()
       return {
         status: 'deleted',
         kept: kept.length,
