@@ -5,6 +5,7 @@ import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
 import type { ViewAs } from '../src/fastify/plugins/authenticate/effectivePermissions'
 import PlayingService from '../src/services/Playing'
+import type DownloadAgentState from '../src/helper/DownloadAgentState'
 import type GamedigGameServerPoll from '../src/helper/GamedigGameServerPoll'
 import type LanServerSync from '../src/helper/LanServerSync'
 import type ShopReopener from '../src/helper/ShopReopener'
@@ -30,6 +31,7 @@ declare module 'fastify' {
     // the poll of the game servers, also where createServer does not start it (the tests), as the agent's report
     // goes through it
     gameServerPoll: GamedigGameServerPoll
+    downloadAgent: DownloadAgentState
     // the copy of the lan-server's players, null without APP_LAN_SERVER_DB_PATH and where createServer does not
     // sync (the tests); the archive pauses it
     lanServerSync: LanServerSync | null

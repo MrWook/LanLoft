@@ -1127,6 +1127,42 @@ describe('GamedigGameServerPoll', () => {
       expect(onPolled).toHaveBeenCalledOnce()
     })
 
+    it('should end an offline period when the agent touches the poll', async () => {
+      const agent = setupAgent()
+      await goOffline(agent)
+      expect(agent.poll.isAgentOffline).toBe(true)
+      agent.onPolled.mockClear()
+
+      const isTouched = await agent.poll.touchAgent(AGENT_TOKEN)
+
+      expect(isTouched).toBe(true)
+      expect(agent.poll.isAgentOffline).toBe(false)
+      expect(agent.poll.isAgentOnline()).toBe(true)
+      expect(agent.onPolled).toHaveBeenCalledOnce()
+    })
+
+    it('should keep the agent online while only touched', async () => {
+      const agent = setupAgent()
+      await agent.poll.touchAgent(AGENT_TOKEN)
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS - 1)
+      await agent.poll.touchAgent(AGENT_TOKEN)
+      vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS - 1)
+
+      await agent.poll.handlePolling()
+
+      expect(agent.poll.isAgentOffline).toBe(false)
+      expect(agent.onAgentOffline).not.toHaveBeenCalled()
+    })
+
+    it('should refuse a replaced token when touched', async () => {
+      const agent = setupAgent()
+
+      const isTouched = await agent.poll.touchAgent('other'.repeat(8))
+
+      expect(isTouched).toBe(false)
+      expect(agent.poll.isAgentOnline()).toBe(false)
+    })
+
     it('should push SERVER_DOWN on the second down report', async () => {
       vi.spyOn(
         GameServersRepository.prototype,

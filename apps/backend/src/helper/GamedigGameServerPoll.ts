@@ -273,6 +273,33 @@ export default class GamedigGameServerPoll {
     return isStored
   }
 
+  // The downloads report of the agent is a sign of life too, for an agent that has only that role and sends no server
+  // results. The token is compared again in its turn, like a report's. Answers whether the token still is the current one.
+  public async touchAgent(token: string) {
+    let isTouched = false
+    await this.storeSerially(async () => {
+      const currentToken = await this.readAgentToken()
+      if (currentToken === '' || currentToken !== token) {
+        return
+      }
+      isTouched = true
+      const wasOffline = this.agentOffline
+      this.heartbeat = Date.now()
+      this.waitingSince = null
+      this.agentOffline = false
+      // the end of an offline period is news to the page, which drops its hint
+      if (wasOffline) {
+        this.options.onPolled?.()
+      }
+    })
+    return isTouched
+  }
+
+  // Whether the agent reported lately, for the downloads page to know that a LAN copy can be fetched.
+  public isAgentOnline() {
+    return this.heartbeat !== null && !this.agentOffline
+  }
+
   // The party simulation feeds its servers here, never the real ones: the rows are read again in the server's turn and
   // a result of a server that is not simulated is dropped, so the simulation can't write a real server's status. It
   // touches neither the agent's heartbeat nor the own poll.

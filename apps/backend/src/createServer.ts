@@ -10,6 +10,7 @@ import EtiPlayersRepository from './db/repository/EtiPlayers'
 import EtiGameSessionsRepository from './db/repository/EtiGameSessions'
 import GameServersRepository from './db/repository/GameServers'
 import GameSearchRepository from './db/repository/GameSearch'
+import DownloadAgentState from './helper/DownloadAgentState'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import gameServerStatusOptions from './helper/gameServerStatusOptions'
 import GameSearchCloser from './helper/GameSearchCloser'
@@ -141,6 +142,9 @@ const createServer = async ({
     },
   )
   fastify.decorate('gameServerPoll', gamedigGameServerPoll)
+
+  // The last report of the download agent, kept in memory only like the heartbeat.
+  fastify.decorate('downloadAgent', new DownloadAgentState())
 
   // The copy of the lan-server's players, decorated before the routes so the archive can pause it.
   const lanServerDbPath = fastify.config.APP_LAN_SERVER_DB_PATH
