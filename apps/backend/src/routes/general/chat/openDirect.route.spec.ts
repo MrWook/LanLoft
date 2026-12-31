@@ -94,14 +94,15 @@ describe('POST /general/chat/direct', () => {
     expect(openMock).toHaveBeenCalledWith(5, 6)
   })
 
-  it('sends conversation.changed to both users', async () => {
+  it('sends conversation.changed only to the opener, so an empty direct message tells the partner nothing', async () => {
     setup()
     const { liveUpdates, prepare } = chatLiveUpdates()
     const usersMock = vi.spyOn(liveUpdates, 'sendToUsers')
 
     await open(6, prepare)
 
-    expect(usersMock).toHaveBeenCalledWith([5, 6], {
+    expect(usersMock).toHaveBeenCalledTimes(1)
+    expect(usersMock).toHaveBeenCalledWith([5], {
       kind: 'conversation.changed',
       conversationId: 7,
     })

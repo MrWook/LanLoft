@@ -494,6 +494,92 @@ describe('LiveUpdatesService', () => {
       expect(client.send).toHaveBeenCalledOnce()
     })
 
+    it('should hold the chat events of a socket until its permissions loaded and then send them in order', async () => {
+      let resolveLoad: (held: readonly string[]) => void = () => undefined
+      const service = createService(
+        () =>
+          new Promise((resolve) => {
+            resolveLoad = resolve
+          }),
+      )
+      const client = createClient()
+      service.addClient(client as unknown as WebSocket, {
+        user: attendee,
+        verify: async () => attendee,
+      })
+      const direct = {
+        kind: 'conversation.changed',
+        conversationId: 6,
+      } as const
+
+      service.sendToHolders('chatList', event)
+      service.sendToUsers([1], direct)
+      expect(client.send).not.toHaveBeenCalled()
+
+      resolveLoad(['chatList'])
+      await vi.advanceTimersByTimeAsync(0)
+
+      const chatEvents = sentTopics(client).filter(
+        (message) =>
+          typeof message === 'object' &&
+          message !== null &&
+          'event' in message &&
+          typeof message.event === 'object' &&
+          message.event !== null &&
+          'kind' in message.event &&
+          message.event.kind === 'conversation.changed',
+      )
+      expect(chatEvents).toEqual([
+        { type: 'chat', event },
+        { type: 'chat', event: direct },
+      ])
+    })
+
+    it('should drop the held room events once the loaded permissions lack chatList', async () => {
+      let resolveLoad: (held: readonly string[]) => void = () => undefined
+      const service = createService(
+        () =>
+          new Promise((resolve) => {
+            resolveLoad = resolve
+          }),
+      )
+      const client = createClient()
+      service.addClient(client as unknown as WebSocket, {
+        user: attendee,
+        verify: async () => attendee,
+      })
+      const direct = {
+        kind: 'conversation.changed',
+        conversationId: 6,
+      } as const
+
+      service.sendToHolders('chatList', event)
+      service.sendToUsers([1], direct)
+      resolveLoad([])
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(sentTopics(client)).toEqual([{ type: 'chat', event: direct }])
+    })
+
+    it('should drop the held room events when the first load fails', async () => {
+      const service = createService(() => Promise.reject(new Error('down')))
+      const client = createClient()
+      service.addClient(client as unknown as WebSocket, {
+        user: attendee,
+        verify: async () => attendee,
+      })
+      const direct = {
+        kind: 'conversation.changed',
+        conversationId: 6,
+      } as const
+
+      service.sendToHolders('chatList', event)
+      service.sendToUsers([1], direct)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(sentTopics(client)).toEqual([{ type: 'chat', event: direct }])
+    })
+
     it('should not fail when a socket closes while its permissions load', async () => {
       let resolveLoad: (held: readonly string[]) => void = () => undefined
       const service = createService(

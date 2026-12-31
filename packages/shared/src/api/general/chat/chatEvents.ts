@@ -19,3 +19,6 @@ export type ChatEvent =
       reactions: ChatReaction[]
     }
   | { kind: 'presence.changed'; userId: number; isOnline: boolean }
+  // The archive of a party deleted the chat groups and direct messages and emptied the chat rooms, so a client loads
+  // its conversations and counts again.
+  | { kind: 'party.archived' }

@@ -51,5 +51,5 @@ messages or start a conversation, and no notification goes out. Attendees can st
 
 ::: warning After the party
 The [archive](./after-the-party) deletes every chat message, chat group and direct message. The chat rooms stay, empty.
-Chat messages are no record of the party and aren't in the audit log either.
+Chat messages are no record of the party and aren't in the audit log either. A chat that is open during the archive empties itself; nobody has to reload.
 :::

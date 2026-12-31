@@ -72,6 +72,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const id = fastify.lanServerSync
           ? await fastify.lanServerSync.pause(run)
           : await run()
+        // The wipe changed every conversation, which no topic stands for. The event goes out once the transaction
+        // committed, so a client that reloads at once reads the empty chat.
+        fastify.liveUpdates.sendToHolders('chatList', {
+          kind: 'party.archived',
+        })
         return { id }
       } catch (error) {
         if (error instanceof PartyArchiveError) {

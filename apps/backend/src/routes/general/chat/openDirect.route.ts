@@ -53,8 +53,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const conversation = await new ChatConversationsRepository(
         fastify.db,
       ).findOrCreateDirect(userId, partnerId)
-      // The partner learns of a new direct message from the event, the opener's own sockets too
-      fastify.liveUpdates.sendToUsers([userId, partnerId], {
+      // Only the opener's other sockets learn of it: the partner learns of the direct message with its first chat
+      // message, so opening one and writing nothing tells them nothing
+      fastify.liveUpdates.sendToUsers([userId], {
         kind: 'conversation.changed',
         conversationId: conversation.id,
       })

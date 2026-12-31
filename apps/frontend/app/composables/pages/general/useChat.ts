@@ -594,6 +594,24 @@ export default function useChat() {
     }
   }
 
+  // The archive deleted the chat groups and direct messages, so an open one closes with the sidebar's reload, and
+  // emptied the chat rooms, so an open one shows its messages of now.
+  const handleArchived = async () => {
+    await Promise.all([loadConversations(), loadUsers()])
+    const id = openId.value
+    if (id === null) {
+      return
+    }
+    messages.value = []
+    hasOlder.value = false
+    const page = await fetchMessages(id, {})
+    if (openId.value !== id || !page) {
+      return
+    }
+    messages.value = mergeMessages(page, messages.value)
+    hasOlder.value = page.length >= CHAT_PAGE_LIMIT
+  }
+
   const handleEvent = async (event: ChatEvent) => {
     switch (event.kind) {
       case 'message.created':
@@ -623,6 +641,9 @@ export default function useChat() {
         break
       case 'conversation.read':
         await handleRead(event.conversationId, event.messageId)
+        break
+      case 'party.archived':
+        await handleArchived()
         break
       case 'presence.changed': {
         const online = new Set(onlineIds.value)

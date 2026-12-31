@@ -6,6 +6,7 @@ import PartyArchiveError from '../../../services/parties/PartyArchiveError'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import type LanServerSync from '../../../helper/LanServerSync'
+import LiveUpdatesService from '../../../services/LiveUpdates'
 import archiveRoute from './archive.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -23,8 +24,10 @@ const archive = async (
   lanServerSync: Pick<LanServerSync, 'pause'> | null = null,
   stop: () => Promise<void> = () => Promise.resolve(),
   events: string[] = [],
+  liveUpdates = new LiveUpdatesService(),
 ) => {
   const app = await setupFastify()
+  app.decorate('liveUpdates', liveUpdates)
   const suspend = async <T>(
     work: (stopSimulation: () => Promise<void>) => Promise<T>,
   ) => {
@@ -128,6 +131,53 @@ describe('POST /admin/parties/archive', () => {
 
     expect(response.statusCode).toBe(200)
     expect(events).toEqual(['suspended', 'stopped', 'archived', 'released'])
+  })
+
+  // The wipe deleted the chat groups and direct messages and emptied the chat rooms, which no topic stands for.
+  it('tells the open chats about the archive once it committed', async () => {
+    const liveUpdates = new LiveUpdatesService()
+    const holdersMock = vi.spyOn(liveUpdates, 'sendToHolders')
+    const events: string[] = []
+    holdersMock.mockImplementation(() => {
+      events.push('told')
+    })
+    vi.mocked(archiveParty).mockImplementation(async () => {
+      events.push('archived')
+      return Promise.resolve(6)
+    })
+
+    const response = await archive(
+      NEXT_PARTY,
+      null,
+      () => Promise.resolve(),
+      events,
+      liveUpdates,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(holdersMock).toHaveBeenCalledExactlyOnceWith('chatList', {
+      kind: 'party.archived',
+    })
+    expect(events).toEqual(['suspended', 'archived', 'released', 'told'])
+  })
+
+  it('tells the chats nothing when the archive failed', async () => {
+    const liveUpdates = new LiveUpdatesService()
+    const holdersMock = vi.spyOn(liveUpdates, 'sendToHolders')
+    vi.mocked(archiveParty).mockRejectedValue(
+      new PartyArchiveError(ErrorCodes.partyOpenMoney),
+    )
+
+    const response = await archive(
+      NEXT_PARTY,
+      null,
+      () => Promise.resolve(),
+      [],
+      liveUpdates,
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(holdersMock).not.toHaveBeenCalled()
   })
 
   it('rejects start after end', async () => {

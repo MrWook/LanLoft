@@ -220,6 +220,17 @@ describe('useChatUnread', () => {
     expect(listCalls()).toHaveLength(3)
   })
 
+  it('counts again after the archive of the party emptied the chat', async () => {
+    const { count } = await setup()
+
+    conversations = [conversation({ unreadCount: 0 })]
+    publishChatEvent({ kind: 'party.archived' })
+    await flushPromises()
+
+    expect(count.value).toBe(0)
+    expect(listCalls()).toHaveLength(2)
+  })
+
   it('clears a conversation the viewer read on another device', async () => {
     const { count } = await setup()
 

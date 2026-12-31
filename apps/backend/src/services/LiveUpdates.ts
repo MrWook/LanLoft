@@ -13,8 +13,13 @@ export interface LiveUpdatesSession {
   verify: () => Promise<RequestUser | null>
 }
 
+type ChatReceiverCheck = (session: SocketSession) => boolean
+
 interface SocketSession extends LiveUpdatesSession {
   held: ReadonlySet<string>
+  // The chat events sent before the first load of the permissions settled, which decides whether a room event reaches
+  // the socket; null once it settled. They go out in their order then, or are dropped by the loaded permissions.
+  heldChat: { data: string; isReceiver: ChatReceiverCheck }[] | null
   // Counts the lookups and the permission loads of the socket, so only the latest one of each applies
   verifyRequests: number
   heldRequests: number
@@ -71,6 +76,7 @@ class LiveUpdatesService {
       this.sessions.set(client, {
         ...session,
         held: new Set(),
+        heldChat: [],
         verifyRequests: 0,
         heldRequests: 0,
         isStale: false,
@@ -239,11 +245,22 @@ class LiveUpdatesService {
     if (held) {
       current.held = held
       current.isStale = false
-      return
+    } else {
+      // Rights that can't be confirmed are none, until the heartbeat loads them again
+      current.held = new Set()
+      current.isStale = true
     }
-    // Rights that can't be confirmed are none, until the heartbeat loads them again
-    current.held = new Set()
-    current.isStale = true
+    this.releaseHeldChat(client, current)
+  }
+
+  private releaseHeldChat(client: WebSocket, session: SocketSession) {
+    const queued = session.heldChat
+    session.heldChat = null
+    queued?.forEach(({ data, isReceiver }) => {
+      if (client.readyState === client.OPEN && isReceiver(session)) {
+        client.send(data)
+      }
+    })
   }
 
   // Reads the user again: a user who is gone or blocked loses the socket, a changed group loads its permissions
@@ -269,6 +286,7 @@ class LiveUpdatesService {
       if (isForcingReload && failed?.verifyRequests === request) {
         failed.held = new Set()
         failed.isStale = true
+        this.releaseHeldChat(client, failed)
       }
       return
     }
@@ -292,13 +310,16 @@ class LiveUpdatesService {
     }
   }
 
-  private sendChat(
-    event: ChatEvent,
-    isReceiver: (session: SocketSession) => boolean,
-  ) {
+  private sendChat(event: ChatEvent, isReceiver: ChatReceiverCheck) {
     const message: LiveUpdatesMessage = { type: 'chat', event }
     const data = JSON.stringify(message)
     this.sessions.forEach((session, client) => {
+      // Until the permissions are known, an empty set would drop a room event the socket may see, so the events wait.
+      // The events for users wait with them, so they all arrive in the order they were sent.
+      if (session.heldChat) {
+        session.heldChat.push({ data, isReceiver })
+        return
+      }
       if (client.readyState === client.OPEN && isReceiver(session)) {
         client.send(data)
       }

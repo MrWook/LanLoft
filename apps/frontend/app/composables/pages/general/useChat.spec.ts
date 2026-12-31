@@ -516,6 +516,40 @@ describe('useChat', () => {
     expect($chat.conversations.value.at(0)?.name).toBe('Renamed')
   })
 
+  describe('after the archive of the party', () => {
+    it('empties the open chat room, which stays', async () => {
+      const $chat = await setup()
+      await $chat.open(10)
+
+      server.conversations = [conversation()]
+      server.pages['10 latest'] = []
+      publishChatEvent({ kind: 'party.archived' })
+      await vi.waitFor(() => {
+        expect($chat.messages.value).toEqual([])
+      })
+
+      expect($chat.openId.value).toBe(10)
+      expect($chat.conversations.value.map(({ id }) => id)).toEqual([10])
+    })
+
+    it('closes an open direct message, which was deleted', async () => {
+      server.pages['11 latest'] = [message(5, { conversationId: 11 })]
+      const $chat = await setup()
+      await $chat.open(11)
+
+      server.conversations = [conversation()]
+      publishChatEvent({ kind: 'party.archived' })
+      await vi.waitFor(() => {
+        expect($chat.openId.value).toBeNull()
+      })
+
+      expect($chat.messages.value).toEqual([])
+      expect(useChatUnreadState().value.byConversation).toEqual({
+        10: { unreadCount: 0, lastMessageId: null },
+      })
+    })
+  })
+
   it('jumps to an older message by loading pages until it is there', async () => {
     server.pages['10 latest'] = range(101, 150)
     server.pages['10 before=101'] = range(51, 100)

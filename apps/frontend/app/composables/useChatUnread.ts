@@ -282,7 +282,10 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
       handleCreated(event.message)
     } else if (event.kind === 'message.deleted') {
       handleDeleted(event.conversationId)
-    } else if (event.kind === 'conversation.changed') {
+    } else if (
+      event.kind === 'conversation.changed' ||
+      event.kind === 'party.archived'
+    ) {
       request(false)
     } else if (event.kind === 'conversation.read') {
       handleRead(event.conversationId, event.messageId)
