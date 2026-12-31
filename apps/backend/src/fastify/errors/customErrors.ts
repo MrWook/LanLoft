@@ -24,6 +24,22 @@ export enum ErrorCodes {
   gamesNotMergeable = 'gamesNotMergeable',
   markupAlreadyExists = 'markupAlreadyExists',
   gameInformationAlreadyExists = 'gameInformationAlreadyExists',
+  tournamentNotOpen = 'tournamentNotOpen',
+  tournamentNotRunning = 'tournamentNotRunning',
+  tournamentFull = 'tournamentFull',
+  tournamentTeamFull = 'tournamentTeamFull',
+  tournamentAlreadySignedUp = 'tournamentAlreadySignedUp',
+  tournamentNotSignedUp = 'tournamentNotSignedUp',
+  tournamentTeamNameTaken = 'tournamentTeamNameTaken',
+  tournamentTeamIncomplete = 'tournamentTeamIncomplete',
+  tournamentNotParticipant = 'tournamentNotParticipant',
+  tournamentOwnReport = 'tournamentOwnReport',
+  tournamentMatchNotReady = 'tournamentMatchNotReady',
+  tournamentResultInvalid = 'tournamentResultInvalid',
+  tournamentResultLocked = 'tournamentResultLocked',
+  tournamentNotEnoughTeams = 'tournamentNotEnoughTeams',
+  tournamentSettingsInvalid = 'tournamentSettingsInvalid',
+  tournamentSettingsLocked = 'tournamentSettingsLocked',
 }
 
 interface ErrorDefinition {
@@ -104,6 +120,56 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.gameInformationAlreadyExists]: {
     message: 'Game information with this name and language already exists',
+  },
+  [ErrorCodes.tournamentNotOpen]: {
+    message: 'The tournament is not open for sign-ups',
+  },
+  [ErrorCodes.tournamentNotRunning]: {
+    message: 'The tournament is not running',
+  },
+  [ErrorCodes.tournamentFull]: {
+    message: 'The tournament is full',
+  },
+  [ErrorCodes.tournamentTeamFull]: {
+    message: 'The team is full',
+  },
+  [ErrorCodes.tournamentAlreadySignedUp]: {
+    message: 'The user is already signed up for this tournament',
+  },
+  [ErrorCodes.tournamentNotSignedUp]: {
+    message: 'The user is not signed up for this tournament',
+  },
+  [ErrorCodes.tournamentTeamNameTaken]: {
+    message: 'A team with this name already exists in the tournament',
+  },
+  [ErrorCodes.tournamentTeamIncomplete]: {
+    message: 'The team does not have enough members',
+  },
+  [ErrorCodes.tournamentNotParticipant]: {
+    message: 'The user does not take part in this match',
+  },
+  [ErrorCodes.tournamentOwnReport]: {
+    message: 'A team cannot confirm its own result',
+  },
+  [ErrorCodes.tournamentMatchNotReady]: {
+    message: 'The match is not ready to be played',
+  },
+  [ErrorCodes.tournamentResultInvalid]: {
+    message: 'The result is not valid for this match',
+  },
+  [ErrorCodes.tournamentResultLocked]: {
+    message:
+      'The result can no longer be changed, the next match has been played',
+  },
+  [ErrorCodes.tournamentNotEnoughTeams]: {
+    message: 'The tournament does not have enough teams to start',
+  },
+  [ErrorCodes.tournamentSettingsInvalid]: {
+    message: 'The settings are not valid for this tournament mode',
+  },
+  [ErrorCodes.tournamentSettingsLocked]: {
+    message:
+      'The settings can no longer be changed once the tournament has started',
   },
 }
 

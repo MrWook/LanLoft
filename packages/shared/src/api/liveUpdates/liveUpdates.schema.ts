@@ -11,6 +11,7 @@ export enum LiveUpdateTopic {
   FEEDBACK = 'feedback',
   ANNOUNCEMENTS = 'announcements',
   POLLS = 'polls',
+  TOURNAMENTS = 'tournaments',
 }
 
 export interface LiveUpdatesMessage {
