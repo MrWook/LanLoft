@@ -147,6 +147,13 @@ describe('OrderCard', () => {
     },
   )
 
+  // A free order is booked as paid without taking any cash, so its cancel owes nothing
+  it('should not tell of cash owed for a canceled free order', () => {
+    renderCard({ status: OrderStatus.CANCELED, isPaid: true, total: 0 })
+
+    expect(screen.queryByTestId('order-cash-owed')).not.toBeInTheDocument()
+  })
+
   it('should still say whether a done order is paid', () => {
     renderCard({ status: OrderStatus.DONE })
 

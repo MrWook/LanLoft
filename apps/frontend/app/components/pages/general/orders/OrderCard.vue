@@ -110,9 +110,13 @@ const isCancelOffered = computed(
 const isFinal = computed(() => isOrderFinal(props.order.status))
 
 // A cancel refunds a charge on the balance, which clears paid, so a canceled order that is still paid was paid at the
-// counter by a manual method: the counter owes its cash until it hands it back and clears paid
+// counter by a manual method: the counter owes its cash until it hands it back and clears paid. A free order took no
+// cash, so it owes none, whatever its paid flag says
 const isCashOwed = computed(
-  () => props.order.status === OrderStatus.CANCELED && props.order.isPaid,
+  () =>
+    props.order.status === OrderStatus.CANCELED &&
+    props.order.isPaid &&
+    props.order.total > 0,
 )
 
 // The counter has started on an open order, so the attendee can't cancel it anymore

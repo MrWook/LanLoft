@@ -494,3 +494,34 @@ test('the counter hands back the cash of a paid order it rejects, and of one the
   expect(isPaidOf(rejectedId)).toBe(false)
   expect(isPaidOf(canceledId)).toBe(true)
 })
+
+test('a canceled free order owes no cash, even when the counter marked it paid', async ({
+  browser,
+  request,
+}) => {
+  const paymentMethodId = await createPaymentMethod(request, paymentMethodName)
+  const itemId = await createOrderItem(request, { name: itemName, price: 0 })
+  const { attendee, context } = await loginAttendee(browser, request, 'a')
+  const orderId = await placeOrder(context.request, {
+    paymentMethodId,
+    note,
+    lines: [{ kind: OrderLineKind.ITEM, id: itemId, quantity: 1 }],
+  })
+  // the counter marks it paid, though no cash changed hands
+  const paid = await request.put(
+    apiUrl(`${ordersAdminPath}/${String(orderId)}/paid`),
+    { data: { isPaid: true } },
+  )
+  expect(paid.status()).toBe(200)
+
+  const ownOrder = orderCard(attendee, note)
+  await ownOrder.getByTestId('order-cancel').click()
+  await attendee
+    .getByRole('dialog')
+    .getByRole('button', { name: labels.own.cancel, exact: true })
+    .click()
+  await expect(ownOrder.getByTestId('order-status')).toHaveText(
+    labels.status.canceled,
+  )
+  await expect(ownOrder.getByTestId('order-cash-owed')).toHaveCount(0)
+})
