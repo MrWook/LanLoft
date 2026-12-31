@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import SettingsRepository from '../../../../db/repository/Settings'
 import ScheduledAnnouncementsRepository from '../../../../db/repository/ScheduledAnnouncements'
 import Notifier, {
   type AnnouncementResult,
@@ -213,5 +214,70 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
     expect(response.json()).toEqual({ id: null })
     expect(find).toHaveBeenCalledTimes(2)
     expect(announce).toHaveBeenCalledOnce()
+  })
+
+  it('should not send a repeating entry again that the scheduler moved to its next time', async () => {
+    const repeat = (sendAt: string) => ({
+      everyHours: 24,
+      until: null,
+      sendAt: new Date(sendAt),
+    })
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+    const find = vi
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
+      .mockResolvedValueOnce({
+        id: 4,
+        message: 'Doors open',
+        takeoverSeconds: null,
+        targets: [],
+        repeat: repeat('2026-12-01T19:30:00.000Z'),
+      })
+      .mockResolvedValueOnce({
+        id: 4,
+        message: 'Doors open',
+        takeoverSeconds: null,
+        targets: [],
+        repeat: repeat('2026-12-02T19:30:00.000Z'),
+      })
+    const announce = mockSend(null)
+
+    const response = await send('4')
+
+    expect(response.json()).toEqual({ id: null })
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(announce).toHaveBeenCalledOnce()
+  })
+
+  it('should send what is stored when a repeating entry was edited after the read', async () => {
+    const repeat = {
+      everyHours: 24,
+      until: null,
+      sendAt: new Date('2026-12-01T19:30:00.000Z'),
+    }
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+    vi.spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
+      .mockResolvedValueOnce({
+        id: 4,
+        message: 'Doors open',
+        takeoverSeconds: null,
+        targets: [],
+        repeat,
+      })
+      .mockResolvedValueOnce({
+        id: 4,
+        message: 'Doors at nine',
+        takeoverSeconds: null,
+        targets: [],
+        repeat,
+      })
+    const announce = vi
+      .spyOn(Notifier.prototype, 'announceWithId')
+      .mockResolvedValueOnce({ outcome: 'sent', id: null })
+      .mockResolvedValueOnce({ outcome: 'sent', id: 8 })
+
+    const response = await send('4')
+
+    expect(response.json()).toEqual({ id: 8 })
+    expect(announce).toHaveBeenCalledTimes(2)
   })
 })

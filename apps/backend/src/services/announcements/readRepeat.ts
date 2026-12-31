@@ -18,8 +18,8 @@ export default async function readRepeat(
     input.repeatEveryHours !== undefined && input.repeatUntil === undefined
   let partyEnd: Date | null = null
   if (needsPartyEnd) {
-    const schedule = await findPartySchedule(settings)
-    ;({ partyEnd } = schedule)
+    const { partyEnd: end } = await findPartySchedule(settings)
+    partyEnd = end
   }
   const repeat = checkRepeat(input, partyEnd)
   switch (repeat.status) {

@@ -5,8 +5,30 @@ import {
   sendScheduledAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import SettingsRepository from '../../../../db/repository/Settings'
-import ScheduledAnnouncementsRepository from '../../../../db/repository/ScheduledAnnouncements'
+import ScheduledAnnouncementsRepository, {
+  type DueScheduledAnnouncement,
+} from '../../../../db/repository/ScheduledAnnouncements'
 import sendAnnouncement from '../../../../services/announcements/sendAnnouncement'
+
+const isSameTime = (first: Date | null, second: Date | null) =>
+  first?.getTime() === second?.getTime()
+
+const isMovedByScheduler = (
+  before: DueScheduledAnnouncement,
+  after: DueScheduledAnnouncement,
+) => {
+  if (!before.repeat || !after.repeat) {
+    return false
+  }
+  return (
+    !isSameTime(before.repeat.sendAt, after.repeat.sendAt) &&
+    before.message === after.message &&
+    before.takeoverSeconds === after.takeoverSeconds &&
+    JSON.stringify(before.targets) === JSON.stringify(after.targets) &&
+    before.repeat.everyHours === after.repeat.everyHours &&
+    isSameTime(before.repeat.until, after.repeat.until)
+  )
+}
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -42,6 +64,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         },
         log: fastify.log,
       }
+      const toSendable = (entry: DueScheduledAnnouncement) => ({
+        message: entry.message,
+        targets: entry.targets,
+        scheduledId: entry.id,
+        takeoverSeconds: entry.takeoverSeconds,
+        repeat: entry.repeat,
+      })
       const findEntry = async () => {
         const entry = await scheduled.findById(request.params.id)
         if (!entry) {
@@ -49,31 +78,26 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             origin: 'announcementsScheduledEdit',
           })
         }
-        return {
-          message: entry.message,
-          targets: entry.targets,
-          scheduledId: entry.id,
-          takeoverSeconds: entry.takeoverSeconds,
-          repeat: entry.repeat,
-        }
+        return entry
       }
 
       // The path of the scheduler, which deletes the entry with the announcement it stores (a repeating one moves to
-      // its next time after now), so a run of the scheduler at the same moment sends it once.
-      let result = await sendAnnouncement(dependencies, await findEntry())
+      // its next time after now), so a run of the scheduler at the same moment sends it once (see the retry below).
+      const firstRead = await findEntry()
+      let result = await sendAnnouncement(dependencies, toSendable(firstRead))
       // An entry that is still there after a send without an id was edited after the read above (the send leaves such
       // an entry alone), so it is read again and what is stored goes out. Once only: a second edit in between is left
       // to the scheduler, which sends the entry at its time. An entry that is gone was sent by a run of the scheduler.
+      // A repeating entry is not gone after that run, it only moved to its next time, so one that differs from the
+      // first read by nothing but its time is the scheduler's move and is not sent again. An edit of the time alone
+      // looks the same and is left to the scheduler too, which is safe: the entry goes out at the time it now has.
       if (result.outcome === 'sent' && result.id === null) {
         const stillPending = await scheduled.findById(request.params.id)
-        if (stillPending) {
-          result = await sendAnnouncement(dependencies, {
-            message: stillPending.message,
-            targets: stillPending.targets,
-            scheduledId: stillPending.id,
-            takeoverSeconds: stillPending.takeoverSeconds,
-            repeat: stillPending.repeat,
-          })
+        if (stillPending && !isMovedByScheduler(firstRead, stillPending)) {
+          result = await sendAnnouncement(
+            dependencies,
+            toSendable(stillPending),
+          )
         }
       }
       const { outcome, id } = result
