@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DutyShiftsRepository from '../../../db/repository/DutyShifts'
+import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
 import {
   injectAs,
   routeConfigsOf,
@@ -8,6 +9,13 @@ import { dutyShiftRow } from '../../../../tests/duty/fixtures'
 import nowDutyRoute from './now.route'
 
 describe('GET /general/duty/now', () => {
+  beforeEach(() => {
+    vi.spyOn(
+      HelpDeskTicketsRepository.prototype,
+      'countOpen',
+    ).mockResolvedValue(0)
+  })
+
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -60,6 +68,7 @@ describe('GET /general/duty/now', () => {
         start: '2026-11-21T12:00:00.000Z',
         end: '2026-11-21T14:00:00.000Z',
       },
+      openTickets: 0,
     })
   })
 
@@ -75,7 +84,7 @@ describe('GET /general/duty/now', () => {
       null,
     )
 
-    expect(response.json()).toEqual({ running: [], next: null })
+    expect(response.json()).toEqual({ running: [], next: null, openTickets: 0 })
   })
 
   it('should leave the name of an unassigned shift null', async () => {
@@ -94,5 +103,29 @@ describe('GET /general/duty/now', () => {
     )
 
     expect(response.json().running[0].displayName).toBeNull()
+  })
+
+  it('adds the count of open tickets and nothing else about them', async () => {
+    vi.spyOn(
+      DutyShiftsRepository.prototype,
+      'findRunningAndNext',
+    ).mockResolvedValue({ running: [], next: null })
+    vi.spyOn(
+      HelpDeskTicketsRepository.prototype,
+      'countOpen',
+    ).mockResolvedValue(2)
+
+    const response = await injectAs(
+      nowDutyRoute,
+      { method: 'GET', url: '/tournaments/now' },
+      null,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({
+      running: [],
+      next: null,
+      openTickets: 2,
+    })
   })
 })

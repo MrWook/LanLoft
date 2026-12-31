@@ -25,6 +25,7 @@
           v-else-if="current === 'duty'"
           :running="dutyRunning"
           :next="dutyNext"
+          :open-tickets="duty?.openTickets ?? 0"
         />
         <ScreenLivestream
           v-else-if="current === 'livestream'"
@@ -108,7 +109,10 @@ useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, announcements.refresh)
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, tournaments.refresh)
 useLiveUpdates(LiveUpdateTopic.PLAYING, playingGames.refresh)
-useLiveUpdates(LiveUpdateTopic.DUTY, dutyNow.refresh)
+useLiveUpdates(
+  [LiveUpdateTopic.DUTY, LiveUpdateTopic.HELP_DESK],
+  dutyNow.refresh,
+)
 // the panels, their interval and the livestream url are settings an admin changes while the screen runs
 useLiveUpdates(LiveUpdateTopic.SETTINGS, getSettings)
 

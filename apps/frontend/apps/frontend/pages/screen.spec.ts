@@ -100,7 +100,7 @@ const emptyData = (): Data => ({
   announcements: [],
   tournaments: { ownMatches: [], liveMatches: [] },
   playing: [],
-  duty: { running: [], next: null },
+  duty: { running: [], next: null, openTickets: 0 },
 })
 
 let data: Data
@@ -429,11 +429,39 @@ describe('screen page', () => {
         },
       ],
       next: null,
+      openTickets: 0,
     }
     publishLiveUpdate(LiveUpdateTopic.DUTY)
 
     await waitFor(() => {
       expect(screen.getByTestId('screen-duty-running')).toHaveTextContent('Bar')
+    })
+  })
+
+  it('refreshes the duty panel on a help desk push', async () => {
+    configure(['duty'])
+    data.duty = {
+      running: [
+        {
+          title: 'Bar',
+          displayName: 'Gordon',
+          start: '2019-11-22T12:00:00.000Z',
+          end: '2019-11-22T14:00:00.000Z',
+        },
+      ],
+      next: null,
+      openTickets: 0,
+    }
+    await renderPage()
+    expect(
+      screen.queryByTestId('screen-duty-help-desk'),
+    ).not.toBeInTheDocument()
+
+    data.duty = { ...data.duty, openTickets: 2 }
+    publishLiveUpdate(LiveUpdateTopic.HELP_DESK)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-duty-help-desk')).toBeInTheDocument()
     })
   })
 
@@ -449,12 +477,13 @@ describe('screen page', () => {
         },
       ],
       next: null,
+      openTickets: 0,
     }
     await renderPage()
     expect(screen.getByTestId('screen-duty-running')).toHaveTextContent('Bar')
 
     // the server answers with the shift gone from the moment it ended
-    data.duty = { running: [], next: null }
+    data.duty = { running: [], next: null, openTickets: 0 }
     await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
 
     await waitFor(() => {
@@ -476,6 +505,7 @@ describe('screen page', () => {
         },
       ],
       next: null,
+      openTickets: 0,
     }
     await renderPage()
     expect(dutyCalls()).toBe(1)

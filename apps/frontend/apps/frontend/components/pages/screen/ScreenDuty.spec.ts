@@ -36,6 +36,7 @@ describe('screen duty', () => {
           '2019-11-22T14:00:00.000Z',
           '2019-11-22T15:30:00.000Z',
         ),
+        openTickets: 0,
       },
     })
 
@@ -55,7 +56,9 @@ describe('screen duty', () => {
   })
 
   it('shows nothing for a missing next shift', () => {
-    renderComponent(ScreenDuty, { props: { running: [], next: null } })
+    renderComponent(ScreenDuty, {
+      props: { running: [], next: null, openTickets: 0 },
+    })
 
     expect(screen.queryByTestId('screen-duty-next')).not.toBeInTheDocument()
     expect(screen.queryByTestId('screen-duty-running')).not.toBeInTheDocument()
@@ -71,12 +74,34 @@ describe('screen duty', () => {
       ),
     )
 
-    renderComponent(ScreenDuty, { props: { running, next: null } })
+    renderComponent(ScreenDuty, {
+      props: { running, next: null, openTickets: 0 },
+    })
 
     expect(screen.getAllByTestId('screen-duty-running')).toHaveLength(4)
     expect(screen.queryByText('Shift 5')).not.toBeInTheDocument()
     expect(screen.getByTestId('screen-duty-more')).toHaveTextContent(
       'pages.screen.more',
     )
+  })
+
+  it('shows the open help requests', () => {
+    renderComponent(ScreenDuty, {
+      props: { running: [], next: null, openTickets: 3 },
+    })
+
+    expect(screen.getByTestId('screen-duty-help-desk')).toHaveTextContent(
+      'pages.screen.helpDeskOpen',
+    )
+  })
+
+  it('hides them at 0', () => {
+    renderComponent(ScreenDuty, {
+      props: { running: [], next: null, openTickets: 0 },
+    })
+
+    expect(
+      screen.queryByTestId('screen-duty-help-desk'),
+    ).not.toBeInTheDocument()
   })
 })

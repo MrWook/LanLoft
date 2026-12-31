@@ -12,5 +12,7 @@ export type DutyNowEntry = Static<typeof dutyNowEntry>
 export const nowDutyPayloadSchema = Type.Object({
   running: Type.Array(dutyNowEntry),
   next: Type.Union([dutyNowEntry, Type.Null()]),
+  // only the count of the tickets nobody holds, a text, name or seat of one never reaches the public screen
+  openTickets: Type.Integer({ minimum: 0 }),
 })
 export type NowDutyPayloadSchema = Static<typeof nowDutyPayloadSchema>

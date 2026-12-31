@@ -40,6 +40,13 @@
         </span>
       </p>
     </section>
+    <p
+      v-if="openTickets > 0"
+      class="screen-duty__help-desk"
+      data-testid="screen-duty-help-desk"
+    >
+      {{ $t('pages.screen.helpDeskOpen', { n: openTickets }) }}
+    </p>
   </div>
 </template>
 
@@ -51,6 +58,7 @@ import useTimeZone from '~/composables/useTimeZone'
 interface Props {
   running: DutyNowEntry[]
   next: DutyNowEntry | null
+  openTickets: number
 }
 
 const props = defineProps<Props>()
@@ -101,6 +109,13 @@ const timeRange = (shift: DutyNowEntry) => {
   margin: 2vh 0 0;
   color: rgb(var(--v-theme-dim));
   font-size: clamp(1rem, 2vw, 3rem);
+}
+
+.screen-duty__help-desk {
+  margin: 0;
+  color: rgb(var(--v-theme-error));
+  font-size: clamp(1.25rem, 2.6vw, 4rem);
+  font-weight: 700;
 }
 
 .screen-duty__shift {

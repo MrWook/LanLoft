@@ -1370,6 +1370,7 @@
       "dutyNow": "On duty",
       "dutyNext": "Next on duty",
       "dutyOpen": "Still open",
+      "helpDeskOpen": "{n} open help requests",
       "more": "+{n} more"
     },
     "board": {

@@ -3,6 +3,7 @@ import { nowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.
 import DutyShiftsRepository, {
   type DutyShiftRow,
 } from '../../../db/repository/DutyShifts'
+import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
 import toDisplayName from './helper/toDisplayName'
 
 const toEntry = (row: DutyShiftRow) => ({
@@ -15,7 +16,7 @@ const toEntry = (row: DutyShiftRow) => ({
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description:
-      'The shifts running now and the next one, for the public big screen. It leaves out the notes',
+      'The shifts running now and the next one, for the public big screen. It leaves out the notes and shows only the count of open help desk tickets',
     tags: ['duty'],
     response: {
       200: nowDutyPayloadSchema,
@@ -31,13 +32,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async () => {
-      const { running, next } = await new DutyShiftsRepository(
-        fastify.db,
-      ).findRunningAndNext(new Date())
+      const [{ running, next }, openTickets] = await Promise.all([
+        new DutyShiftsRepository(fastify.db).findRunningAndNext(new Date()),
+        new HelpDeskTicketsRepository(fastify.db).countOpen(),
+      ])
 
       return {
         running: running.map(toEntry),
         next: next ? toEntry(next) : null,
+        openTickets,
       }
     },
   )
