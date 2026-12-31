@@ -159,6 +159,28 @@ describe('markdownFactory', () => {
       expect(render('#FAQ')).toBe('<h1 id="faq">FAQ</h1>')
     })
 
+    it('should accept a heading without a space right below a line', () => {
+      expect(render('Intro\n##Q1\nA1')).toBe(
+        '<p>Intro</p>\n<h2 id="q1">Q1</h2>\n<p>A1</p>',
+      )
+    })
+
+    it('should keep a # without a space in code as written', () => {
+      expect(render('```\n#x\n```')).toBe('<pre><code>#x\n</code></pre>')
+    })
+
+    it('should render the markdown inside a raw html block', () => {
+      expect(render('<div>\n**bold**\nline2\n</div>')).toBe(
+        '<p>&lt;div&gt;<br><strong>bold</strong><br>line2<br>&lt;/div&gt;</p>',
+      )
+    })
+
+    it('should find a heading inside a raw html block', () => {
+      expect(render('<center>\n# Title\n</center>')).toContain(
+        '<h1 id="title">Title</h1>',
+      )
+    })
+
     it('should lowercase a custom id', () => {
       expect(render('# A {MyId}')).toBe('<h1 id="myid">A</h1>')
     })

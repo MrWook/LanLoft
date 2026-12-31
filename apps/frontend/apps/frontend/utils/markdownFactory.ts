@@ -30,8 +30,34 @@ const escapeHtml = (text: string) =>
 // `# Title {id}` sets the id of a heading, a syntax the content written for showdown uses
 const customIdRegex = /\s*\{([^}]*)\}\s*$/
 
-// The heading tokenizer of marked needs a space after the `#`, content written for showdown often has none
-const headingRegex = /^ {0,3}(#{1,6})(?!#)([^\n]*)(?:\n+|$)/
+// Marked needs a space after the `#` of a heading, also where it interrupts a paragraph,
+// while content written for showdown often has none. Fenced code stays as written.
+const withHeadingSpaces = (markdown: string) => {
+  let fence: string | undefined
+  return markdown
+    .split('\n')
+    .map((line) => {
+      const fenceMatch = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+      if (fenceMatch) {
+        if (!fence) {
+          fence = fenceMatch[1]
+        } else if (fenceMatch[1].startsWith(fence)) {
+          fence = undefined
+        }
+        return line
+      }
+      return fence ? line : line.replace(/^( {0,3}#{1,6})(?=[^#\s])/, '$1 ')
+    })
+    .join('\n')
+}
+
+// The brackets of a raw html block are kept as placeholders while the markdown inside it is rendered.
+// Escaping them as `&lt;`/`&gt;` right away would make marked escape them a second time (`&amp;lt;`)
+const escapedLt = '\uE000'
+const escapedGt = '\uE001'
+
+const restoreEscapedHtml = (html: string) =>
+  html.replace(/\uE000/g, '&lt;').replace(/\uE001/g, '&gt;')
 
 // the start of an <https://…>, <ftp://…> or <name@example.com> link
 const autoLinkRegex =
@@ -56,20 +82,6 @@ export default function markdownFactory(api: string) {
     // Parses line breaks as like GitHub does, without needing 2 spaces at the end of the line
     breaks: true,
     tokenizer: {
-      heading(src) {
-        const match = headingRegex.exec(src)
-        if (!match) {
-          return undefined
-        }
-        const text = match[2].replace(/(?:^|[ \t]+)#+[ \t]*$/, '').trim()
-        return {
-          type: 'heading',
-          raw: match[0],
-          depth: match[1].length,
-          text,
-          tokens: this.lexer.inline(text),
-        }
-      },
       // only the autolinks showdown accepted, e.g. `<javascript:…>` stays text instead of becoming a link
       autolink(src) {
         return autoLinkRegex.test(src) ? false : undefined
@@ -80,9 +92,13 @@ export default function markdownFactory(api: string) {
       },
     },
     renderer: {
-      // raw html is never rendered, it shows as text
+      // Raw html is never rendered, it shows as text. The markdown inside a block of it still renders, like with showdown
       html({ text, block }: Tokens.HTML | Tokens.Tag) {
-        return block ? `<p>${escapeHtml(text.trim())}</p>\n` : escapeHtml(text)
+        if (!block) {
+          return escapeHtml(text)
+        }
+        const escaped = text.replace(/</g, escapedLt).replace(/>/g, escapedGt)
+        return this.parser.parse(marked.lexer(escaped))
       },
       heading({ tokens, depth, text }) {
         let id = text
@@ -129,6 +145,8 @@ export default function markdownFactory(api: string) {
 
   return (markdown: string) => {
     headingIds.clear()
-    return sanitizeInput(marked.parse(markdown, { async: false }).trim())
+    const source = withHeadingSpaces(markdown.replace(/[\uE000\uE001]/g, ''))
+    const html = marked.parse(source, { async: false })
+    return sanitizeInput(restoreEscapedHtml(html).trim())
   }
 }
