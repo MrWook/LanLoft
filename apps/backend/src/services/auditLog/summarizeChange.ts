@@ -16,14 +16,16 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 interface Limits {
   maxDepth: number
   maxArrayEntries: number
+  // the keys the route names as secret beyond SECRET_KEY, such as the URL of a webhook
+  secretKeys: ReadonlySet<string>
 }
 
-const BODY_LIMITS: Limits = {
+const BODY_LIMITS = {
   maxDepth: MAX_DEPTH,
   maxArrayEntries: MAX_ARRAY_ENTRIES,
 }
 // The explicit change is never cut, so only its secrets are replaced.
-const CHANGE_LIMITS: Limits = {
+const CHANGE_LIMITS = {
   maxDepth: Infinity,
   maxArrayEntries: Infinity,
 }
@@ -66,9 +68,10 @@ const redact = (
     }
     const result: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(part)) {
-      result[key] = isSecretKey(key)
-        ? REDACTED
-        : redact(entry, depth + 1, seen, limits)
+      result[key] =
+        isSecretKey(key) || limits.secretKeys.has(key)
+          ? REDACTED
+          : redact(entry, depth + 1, seen, limits)
     }
     return result
   } finally {
@@ -85,11 +88,17 @@ const safeStringify = (value: unknown): string => {
   }
 }
 
+// The secret keys are the route's `auditSecretKeys`, redacted at any depth like the ones SECRET_KEY matches
 export const summarizeChange = (
   body: unknown,
   change?: Record<string, unknown>,
+  secretKeys: readonly string[] = [],
 ): string | null => {
-  const redactedBody = redact(body, 0, new WeakSet(), BODY_LIMITS)
+  const keys = new Set(secretKeys)
+  const redactedBody = redact(body, 0, new WeakSet(), {
+    ...BODY_LIMITS,
+    secretKeys: keys,
+  })
   const bodyPart =
     isRecord(redactedBody) || Array.isArray(redactedBody) ? redactedBody : {}
   const hasBody = Array.isArray(bodyPart)
@@ -98,10 +107,10 @@ export const summarizeChange = (
   const redactedChange =
     change === undefined
       ? undefined
-      : (redact(change, 0, new WeakSet(), CHANGE_LIMITS) as Record<
-          string,
-          unknown
-        >)
+      : (redact(change, 0, new WeakSet(), {
+          ...CHANGE_LIMITS,
+          secretKeys: keys,
+        }) as Record<string, unknown>)
   const hasChange =
     redactedChange !== undefined && Object.keys(redactedChange).length > 0
 

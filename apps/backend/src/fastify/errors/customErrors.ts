@@ -187,6 +187,9 @@ export enum ErrorCodes {
   screenPanelWindowInvalid = 'screenPanelWindowInvalid',
   screenPanelUnknownInSetting = 'screenPanelUnknownInSetting',
   screenPanelImageType = 'screenPanelImageType',
+  webhookUrlNotHttps = 'webhookUrlNotHttps',
+  webhookUrlNotPublic = 'webhookUrlNotPublic',
+  webhookNotFound = 'webhookNotFound',
 }
 
 interface ErrorDefinition {
@@ -850,6 +853,18 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.screenPanelImageType]: {
     message: 'The image must be a PNG, JPEG or WebP file',
     httpCode: 400,
+  },
+  [ErrorCodes.webhookUrlNotHttps]: {
+    message: 'The webhook URL must start with https://',
+    httpCode: 400,
+  },
+  [ErrorCodes.webhookUrlNotPublic]: {
+    message: 'The webhook URL resolves to an address in a private network',
+    httpCode: 400,
+  },
+  [ErrorCodes.webhookNotFound]: {
+    message: 'The webhook does not exist',
+    httpCode: 404,
   },
 }
 

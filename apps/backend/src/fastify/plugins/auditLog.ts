@@ -59,7 +59,11 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
         detail?.targetId !== undefined
           ? detail.targetId
           : findTargetId(request.params, detail?.answerId ?? null),
-      change: summarizeChange(request.body, detail?.change),
+      change: summarizeChange(
+        request.body,
+        detail?.change,
+        config.auditSecretKeys,
+      ),
       viewAsGroupId:
         detail?.viewAsGroupId !== undefined
           ? detail.viewAsGroupId
@@ -96,10 +100,14 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
                 ...row,
                 scope,
                 userId: null,
-                change: summarizeChange(request.body, {
-                  ...detail?.change,
-                  deletedUser: entry.username,
-                }),
+                change: summarizeChange(
+                  request.body,
+                  {
+                    ...detail?.change,
+                    deletedUser: entry.username,
+                  },
+                  config.auditSecretKeys,
+                ),
               },
         )
       }

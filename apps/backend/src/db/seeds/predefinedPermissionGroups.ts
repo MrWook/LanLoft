@@ -126,6 +126,8 @@ export const ADMIN_ONLY_PERMISSIONS: string[] = [
   'settingsVersion',
   'settingsBackup',
   'settingsStorage',
+  'settingsWebhooksList',
+  'settingsWebhooksEdit',
   'permissionGroupsList',
   'permissionGroupsCreate',
   'permissionGroupsEdit',

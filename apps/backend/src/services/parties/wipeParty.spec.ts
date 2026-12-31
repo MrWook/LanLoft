@@ -107,6 +107,9 @@ import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
 import ScreenPanelsTestRepository from '~/tests/db/repositories/ScreenPanelsTest'
 import screenPanelsTable from '~/src/db/schema/screenPanels'
+import WebhooksTestRepository from '~/tests/db/repositories/WebhooksTest'
+import WebhookDeliveriesTestRepository from '~/tests/db/repositories/WebhookDeliveriesTest'
+import webhooksTable from '~/src/db/schema/webhooks'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -594,6 +597,26 @@ describe('wipeParty', () => {
 
     expect(await clicks.list()).toEqual([])
     expect(await countRows(sponsorsTable)).toBe(sponsorsBefore)
+  })
+
+  // The admins set the webhooks up once, while the messages waiting for them belong to the party
+  it('deletes the deliveries and keeps the webhooks', async () => {
+    const webhooks = new WebhooksTestRepository(isolated.db)
+    const deliveries = new WebhookDeliveriesTestRepository(isolated.db)
+    const webhook = await webhooks.seedEntry({ name: 'Kept webhook' })
+    await deliveries.seedEntry({ webhookId: webhook.id })
+    await deliveries.seedEntry({ webhookId: webhook.id, attempts: 4 })
+    const webhooksBefore = await countRows(webhooksTable)
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await deliveries.findAll()).toEqual([])
+    expect(await countRows(webhooksTable)).toBe(webhooksBefore)
+    expect(await webhooks.findRow(webhook.id)).toMatchObject({
+      name: 'Kept webhook',
+    })
   })
 
   // the link names the machine by its source and key, so it finds the player again once it reports at the next party

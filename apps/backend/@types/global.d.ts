@@ -9,6 +9,7 @@ import type DownloadAgentState from '../src/helper/DownloadAgentState'
 import type GamedigGameServerPoll from '../src/helper/GamedigGameServerPoll'
 import type LanServerSync from '../src/helper/LanServerSync'
 import type ShopReopener from '../src/helper/ShopReopener'
+import type WebhookSender from '../src/helper/WebhookSender'
 import type PartySimulation from '../src/services/simulation/PartySimulation'
 import LiveUpdatesService from '../src/services/LiveUpdates'
 import type LatestRelease from '../src/services/version/LatestRelease'
@@ -40,6 +41,9 @@ declare module 'fastify' {
     // reopens the shop at the time the counter named or at a window start, also where createServer does not start it
     // (the tests), as the counter route announces a reopening through it
     shopReopener: ShopReopener
+    // sends the deliveries of the webhooks, also where createServer does not start it (the tests), as the test route
+    // sends through it and the triggers wake it
+    webhook: WebhookSender
     liveUpdates: LiveUpdatesService
     notifier: Notifier
     // the newest GitHub release, which the admin's version route compares with the running version
@@ -74,6 +78,9 @@ declare module 'fastify' {
     isViewAsExempt?: boolean
     // overrides whether the route is audited: false opts a write out, true audits a read, see plugins/auditLog.ts
     audit?: boolean
+    // the keys of the body the audit log redacts besides the ones that look secret by name, such as the URL of a
+    // webhook, see services/auditLog/summarizeChange.ts
+    auditSecretKeys?: string[]
   }
 }
 declare global {

@@ -32,6 +32,20 @@ describe('summarizeChange', () => {
     )
   })
 
+  it('redacts the keys the route names as secret', () => {
+    const summary = summarizeChange(
+      { name: 'Discord', url: 'https://discord.com/api/webhooks/1/abcd' },
+      { previous: { url: 'https://example.com/old' } },
+      ['url'],
+    )
+
+    expect(JSON.parse(summary ?? '{}')).toEqual({
+      name: 'Discord',
+      url: REDACTED,
+      previous: { url: REDACTED },
+    })
+  })
+
   it('keeps the mustChangePassword flag', () => {
     expect(summarizeChange({ mustChangePassword: true, password: 'x' })).toBe(
       JSON.stringify({ mustChangePassword: true, password: REDACTED }),

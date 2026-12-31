@@ -31,6 +31,9 @@ import HelpDeskReminder from './helper/HelpDeskReminder'
 import DutyShiftReminder from './helper/DutyShiftReminder'
 import DutyShiftsRepository from './db/repository/DutyShifts'
 import ShopReopener from './helper/ShopReopener'
+import WebhookSender from './helper/WebhookSender'
+import WebhookDeliveriesRepository from './db/repository/WebhookDeliveries'
+import assertPublicAddress from './services/webhooks/assertPublicAddress'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
 import UsersRepository from './db/repository/Users'
@@ -72,6 +75,8 @@ interface CreateServerOptions {
   // Only the running app copies the lan-server's players, and only with APP_LAN_SERVER_DB_PATH set; the tests keep
   // the sessions they stored
   syncLanServer?: boolean
+  // Only the running app sends the deliveries of the webhooks, the tests keep the ones they stored
+  sendWebhooks?: boolean
 }
 
 const createServer = async ({
@@ -85,6 +90,7 @@ const createServer = async ({
   pruneAuditLog = false,
   watchStorage = false,
   syncLanServer = false,
+  sendWebhooks = false,
 }: CreateServerOptions = {}) => {
   const formatters = {
     level(label: string) {
@@ -197,6 +203,16 @@ const createServer = async ({
     log: fastify.log,
   })
   fastify.decorate('shopReopener', shopReopener)
+
+  // Decorated before the routes, as the test route sends through it and the triggers wake it; only the running app
+  // starts it, a wake before does nothing.
+  const webhookSender = new WebhookSender({
+    deliveries: new WebhookDeliveriesRepository(fastify.db),
+    fetch: globalThis.fetch,
+    assertPublic: assertPublicAddress,
+    log: fastify.log,
+  })
+  fastify.decorate('webhook', webhookSender)
 
   await fastify.register(pluginAutoload, {
     dir: path.join(__dirname, 'routes'),
@@ -413,6 +429,18 @@ const createServer = async ({
     // needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await shopReopener.stop()
+    })
+  }
+
+  if (sendWebhooks) {
+    fastify.addHook('onListen', async () => {
+      // the deliveries left from before a restart go out now
+      webhookSender.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a running send still
+    // needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await webhookSender.stop()
     })
   }
 
