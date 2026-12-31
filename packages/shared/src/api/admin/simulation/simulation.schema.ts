@@ -7,6 +7,7 @@ export const SIMULATION_ACTION_NAMES = [
   'takeSeat',
   'playGame',
   'gameServer',
+  'chat',
   'order',
   'handleOrder',
   'foodRun',

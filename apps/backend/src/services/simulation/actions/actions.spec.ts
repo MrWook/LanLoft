@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { eq, isNotNull } from 'drizzle-orm'
+import { eq, isNotNull, inArray } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { toTokenTime } from '../../../fastify/plugins/authenticate/passwordChangedAt'
+import { getSessionEpoch } from '../../../fastify/plugins/authenticate/sessionEpoch'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import buildBaseSet from '../buildBaseSet'
@@ -8,6 +12,7 @@ import SimulationClient from '../SimulationClient'
 import type { SimUser } from '../simulatedUsers'
 import { SIMULATION_ACTIONS } from './index'
 import board from './board'
+import chat from './chat'
 import checkIn from './checkIn'
 import duty, { rememberSimShift, SIM_DUTY_TITLES } from './duty'
 import dutySwap from './dutySwap'
@@ -22,10 +27,15 @@ import createServer from '~/src/createServer'
 import BoardPostsRepository from '~/src/db/repository/BoardPosts'
 import DutyShiftsRepository from '~/src/db/repository/DutyShifts'
 import FeedbackRepository from '~/src/db/repository/Feedback'
+import MenuRepository from '~/src/db/repository/Menu'
 import PollRepository from '~/src/db/repository/Poll'
 import TimetableRepository from '~/src/db/repository/Timetable'
 import UsersRepository from '~/src/db/repository/Users'
 import TournamentRepository from '~/src/db/repository/Tournament'
+import chatConversationsTable from '~/src/db/schema/chat/chatConversations'
+import chatMembersTable from '~/src/db/schema/chat/chatMembers'
+import chatMentionsTable from '~/src/db/schema/chat/chatMentions'
+import chatMessagesTable from '~/src/db/schema/chat/chatMessages'
 import foodRunLinesTable from '~/src/db/schema/foodRuns/foodRunLines'
 import foodRunMenuItemsTable from '~/src/db/schema/foodRuns/foodRunMenuItems'
 import gameServersTable from '~/src/db/schema/gameServers'
@@ -399,6 +409,125 @@ describe('simulation actions', () => {
       await fastify.db.insert(gameServersTable).values(servers)
     }
   })
+
+  it('chat fills a chat room and involves only simulated users', async () => {
+    for (let call = 0; call < 80; call++) {
+      const result = await chat.run(context)
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const simIds = new Set(users.map((user) => user.id))
+    const conversations = await fastify.db.select().from(chatConversationsTable)
+    const messages = await fastify.db.select().from(chatMessagesTable)
+    const general = conversations.find((row) => row.name === 'general')
+    expect(
+      messages.filter((message) => message.conversationId === general?.id)
+        .length,
+    ).toBeGreaterThan(0)
+    const mentions = await fastify.db.select().from(chatMentionsTable)
+    expect(mentions.length).toBeGreaterThan(0)
+    for (const mention of mentions) {
+      expect(simIds.has(mention.userId)).toBe(true)
+    }
+    const authors = new Map(
+      messages.map((message) => [message.id, message.authorId]),
+    )
+    const replies = messages.filter((message) => message.replyToMessageId)
+    expect(replies.length).toBeGreaterThan(0)
+    for (const reply of replies) {
+      expect(simIds.has(authors.get(reply.replyToMessageId ?? 0) ?? 0)).toBe(
+        true,
+      )
+    }
+    const privateIds = conversations
+      .filter((row) => row.kind !== ChatConversationKind.ROOM)
+      .map((row) => row.id)
+    expect(
+      conversations.some((row) => row.kind === ChatConversationKind.DIRECT),
+    ).toBe(true)
+    expect(
+      conversations.some((row) => row.kind === ChatConversationKind.GROUP),
+    ).toBe(true)
+    const members = await fastify.db
+      .select()
+      .from(chatMembersTable)
+      .where(inArray(chatMembersTable.conversationId, privateIds))
+    for (const member of members) {
+      expect(simIds.has(member.userId)).toBe(true)
+    }
+  }, 120_000)
+
+  it('chat never replies to a real attendee', async () => {
+    const [sample] = users.filter((user) => user.role === 'attendee')
+    const real = await new UsersRepository(fastify.db).create({
+      username: 'real-chatter',
+      password: 'x',
+      status: UserStatus.ACTIVE,
+      isSuper: false,
+      mustChangePassword: false,
+      isSimulated: false,
+      permissionGroupId: sample.permissionGroupId,
+      nickname: 'RealChatter',
+      clanTag: null,
+      steam: null,
+      discord: null,
+      battleNet: null,
+      epic: null,
+    })
+    const [general] = await fastify.db
+      .select()
+      .from(chatConversationsTable)
+      .where(eq(chatConversationsTable.name, 'general'))
+    const token = fastify.jwt.sign(
+      {
+        userId: real.id,
+        username: real.username,
+        permissionGroupId: real.permissionGroupId,
+        isSuper: false,
+        passwordChangedAt: toTokenTime(real.passwordChangedAt),
+        sessionEpoch: getSessionEpoch(),
+      },
+      { sub: real.username, expiresIn: '1d' },
+    )
+    const response = await fastify.inject({
+      method: 'POST',
+      url: `/api/general/chat/${String(general.id)}/messages`,
+      payload: { body: 'Hello from a real person' },
+      cookies: { [fastify.config.APP_STATIC.jwt.cookieName]: token },
+    })
+    expect(response.statusCode).toBe(200)
+
+    for (let call = 0; call < 30; call++) {
+      await chat.run(context)
+    }
+
+    const messages = await fastify.db.select().from(chatMessagesTable)
+    const realIds = messages
+      .filter((message) => message.authorId === real.id)
+      .map((message) => message.id)
+    expect(realIds.length).toBe(1)
+    expect(
+      messages.filter((message) =>
+        realIds.includes(message.replyToMessageId ?? 0),
+      ),
+    ).toEqual([])
+  }, 120_000)
+
+  it('chat skips while the chat is switched off', async () => {
+    const menu = new MenuRepository(fastify.db)
+    const entry = (await menu.findAll()).find((row) => row.titleKey === 'chat')
+    if (!entry) {
+      throw new Error('the menu entry chat is missing')
+    }
+    await menu.deactivateEntry(entry.id)
+    try {
+      for (let call = 0; call < 10; call++) {
+        expect(await chat.run(context)).toBe('skipped')
+      }
+    } finally {
+      await menu.activateEntry(entry.id)
+    }
+  }, 60_000)
 
   it('an action skips when its user was deleted meanwhile', async () => {
     await isolated.db

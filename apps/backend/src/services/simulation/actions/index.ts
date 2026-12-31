@@ -1,5 +1,6 @@
 import announcement from './announcement'
 import board from './board'
+import chat from './chat'
 import checkIn from './checkIn'
 import duty from './duty'
 import dutySwap from './dutySwap'
@@ -23,6 +24,7 @@ export const SIMULATION_ACTIONS: SimulationAction[] = [
   takeSeat,
   playGame,
   gameServer,
+  chat,
   order,
   handleOrder,
   foodRun,

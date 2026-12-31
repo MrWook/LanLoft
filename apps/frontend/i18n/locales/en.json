@@ -1007,7 +1007,8 @@
           "duty": "Duty shifts",
           "dutySwap": "Shift swaps",
           "feedback": "Feedback",
-          "gameServer": "Game servers"
+          "gameServer": "Game servers",
+          "chat": "Chat messages"
         },
         "noActionsYet": "No actions yet.",
         "actionsHeader": "Actions so far"

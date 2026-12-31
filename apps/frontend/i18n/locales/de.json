@@ -939,7 +939,8 @@
           "duty": "Dienstschichten",
           "dutySwap": "Schichttausche",
           "feedback": "Feedback",
-          "gameServer": "Gameserver"
+          "gameServer": "Gameserver",
+          "chat": "Chatnachrichten"
         },
         "noActionsYet": "Noch keine Aktionen.",
         "actionsHeader": "Bisherige Aktionen"
