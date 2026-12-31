@@ -6,6 +6,7 @@ import {
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
 import ChatPinsRepository from '../../../db/repository/chat/ChatPins'
+import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import {
@@ -18,6 +19,7 @@ import {
   configsOf,
   conversationRow,
   messageRow,
+  mockChatActive,
   mockReadable,
 } from '../../../../tests/chat/chatRoutes'
 import pinRoute from './pin.route'
@@ -38,6 +40,11 @@ const setup = (
   overrides: Partial<ReturnType<typeof conversationRow>> = {},
   stored = messageRow({ conversationId: 7 }),
 ) => {
+  mockChatActive()
+  vi.spyOn(
+    ChatBlocksRepository.prototype,
+    'isBlockedEitherWay',
+  ).mockResolvedValue(false)
   mockReadable({ ...conversationRow(kind, 7), ownerId: 5, ...overrides })
   vi.spyOn(
     ChatConversationsRepository.prototype,
@@ -238,5 +245,29 @@ describe('PUT /general/chat/messages/:id/pin', () => {
     })
 
     expect(audits[0]).toBeUndefined()
+  })
+
+  it('answers 404 while the chat is inactive', async () => {
+    const writeMock = setup()
+    mockChatActive(false)
+
+    const response = await pin()
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.notFound)
+    expect(writeMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 in a direct message with a block', async () => {
+    const writeMock = setup(ChatConversationKind.DIRECT)
+    vi.spyOn(
+      ChatBlocksRepository.prototype,
+      'isBlockedEitherWay',
+    ).mockResolvedValue(true)
+
+    const response = await pin()
+
+    expect(response.statusCode).toBe(404)
+    expect(writeMock).not.toHaveBeenCalled()
   })
 })

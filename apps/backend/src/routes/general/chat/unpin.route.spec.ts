@@ -3,6 +3,7 @@ import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.sch
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
 import ChatPinsRepository from '../../../db/repository/chat/ChatPins'
+import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
@@ -11,6 +12,7 @@ import {
   configsOf,
   conversationRow,
   messageRow,
+  mockChatActive,
   mockReadable,
 } from '../../../../tests/chat/chatRoutes'
 import unpinRoute from './unpin.route'
@@ -22,6 +24,11 @@ const setup = (
   kind: ChatConversationKind = ChatConversationKind.GROUP,
   wasPinned = true,
 ) => {
+  mockChatActive()
+  vi.spyOn(
+    ChatBlocksRepository.prototype,
+    'isBlockedEitherWay',
+  ).mockResolvedValue(false)
   mockReadable({ ...conversationRow(kind, 7), ownerId: 5 })
   vi.spyOn(
     ChatConversationsRepository.prototype,
@@ -121,5 +128,29 @@ describe('DELETE /general/chat/messages/:id/pin', () => {
     expect(response.statusCode).toBe(404)
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.notFound)
     expect(unpinMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 while the chat is inactive', async () => {
+    const writeMock = setup()
+    mockChatActive(false)
+
+    const response = await unpin()
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.notFound)
+    expect(writeMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 in a direct message with a block', async () => {
+    const writeMock = setup(ChatConversationKind.DIRECT)
+    vi.spyOn(
+      ChatBlocksRepository.prototype,
+      'isBlockedEitherWay',
+    ).mockResolvedValue(true)
+
+    const response = await unpin()
+
+    expect(response.statusCode).toBe(404)
+    expect(writeMock).not.toHaveBeenCalled()
   })
 })
