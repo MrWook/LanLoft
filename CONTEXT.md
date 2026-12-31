@@ -189,6 +189,10 @@ _Avoid_: Ranking, leaderboard (the free-for-all view), table (a group's or the r
 A single sellable product with a price and description.
 _Avoid_: Product
 
+**Item tag**:
+A fixed diet (vegetarian, vegan), content (caffeine, alcohol) or allergen mark on an Item. An Item group carries the tags that follow from its Items.
+_Avoid_: Label, category
+
 **Item group**:
 Several Items sold together as one purchasable unit; "bundle" in the UI and the docs, Item group in the code (`itemGroups`).
 _Avoid_: Package, combo

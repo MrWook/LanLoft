@@ -14,6 +14,8 @@ All of this is under **Organisation → Orders**.
    - **Balance, charged when ordering:** attendees pay from a prepaid balance (see below).
 2. **Items:** add what you sell, with **Name**, **Price (€)**, an **Image** and the **Stock**. An empty stock means
    unlimited, 0 means sold out. Switch off **On offer** to hide an item.
+   Choose **Tags** for what an item is or holds: **Diet** (vegetarian, vegan), **Contains** (caffeine, alcohol) and
+   the **Allergens**. The shop shows them on the offer.
 3. **Bundles** (optional): combine items into one offer, e.g. "Pizza + drink".
 
 ::: tip Minimum stock
@@ -27,6 +29,12 @@ on the **Shopping list** with how many to buy.
 
 On **Party → Order**, attendees **Add to cart**, pick a **Payment method**, add a **Note** if needed and **Place
 order**. Under **My orders** they follow it, and can **Cancel order** until the counter locks it.
+
+Above the offer attendees filter by **Diet** and leave out what they avoid under **Without**, e.g. milk or alcohol.
+The filter only lives on the page and starts empty again on a reload.
+
+A bundle has no tags of its own, they follow from its items: it is vegetarian or vegan only when every item is, and it
+carries an allergen, caffeine or alcohol as soon as one item does.
 
 ![The shop](../../e2e/visual/__screenshots__/darwin/pages/orders.png)
 
