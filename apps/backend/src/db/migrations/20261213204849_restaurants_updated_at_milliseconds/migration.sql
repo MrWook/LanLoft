@@ -1,0 +1,1 @@
+ALTER TABLE `restaurants` MODIFY COLUMN `updatedAt` datetime(3) NOT NULL;

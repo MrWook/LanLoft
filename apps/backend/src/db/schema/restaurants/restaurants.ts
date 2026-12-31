@@ -18,7 +18,8 @@ const restaurantsTable = mysqlTable(
     id: int('id').autoincrement().primaryKey(),
     name: varchar('name', { length: RESTAURANT_NAME_MAX_LENGTH }).notNull(),
     phone: varchar('phone', { length: RESTAURANT_PHONE_MAX_LENGTH }),
-    updatedAt: datetime('updatedAt', { mode: 'date' }).notNull(),
+    // Milliseconds, so two writes within a second differ and the version check of a save sees the other one.
+    updatedAt: datetime('updatedAt', { mode: 'date', fsp: 3 }).notNull(),
   },
   (table) => [uniqueIndex('restaurants_name_unique').on(table.name)],
 )

@@ -257,6 +257,36 @@ describe('RestaurantRepository', () => {
       expect(code).toBe(ErrorCodes.restaurantChanged)
       expect(await repository.findMenu(id)).toEqual([COLA])
     })
+
+    it('should tell two writes within one second apart', async () => {
+      const id = await repository.seedEntry({ menu: [COLA] })
+      const firstWrite = new Date('2026-12-01T12:00:00.200Z')
+      await repository.replace(
+        id,
+        { name: 'Roma', phone: null, menu: [PIZZA], loadedUpdatedAt: SEEDED },
+        firstWrite,
+      )
+
+      // A page loaded before the first write carries the second's start, not its stored time
+      const code = await codeOf(
+        repository.replace(
+          id,
+          {
+            name: 'Zorba',
+            phone: null,
+            menu: [SALAD],
+            loadedUpdatedAt: '2026-12-01T12:00:00.000Z',
+          },
+          new Date('2026-12-01T12:00:00.700Z'),
+        ),
+      )
+
+      expect(code).toBe(ErrorCodes.restaurantChanged)
+      expect((await repository.list())[0].updatedAt).toBe(
+        firstWrite.toISOString(),
+      )
+      expect(await repository.findMenu(id)).toEqual([PIZZA])
+    })
   })
 
   describe('remove', () => {
