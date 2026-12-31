@@ -70,6 +70,13 @@ module.exports = {
     "no-shadow": "off",
     "@typescript-eslint/no-shadow": ["error"],
     "no-return-await": "off",
+    // drizzle
+    "drizzle/enforce-delete-with-where": [
+      "error",
+      {
+        drizzleObjectName: 'db',
+      },
+    ],
   },
   overrides: [
     {

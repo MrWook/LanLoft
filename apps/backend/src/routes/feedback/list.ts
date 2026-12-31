@@ -1,7 +1,6 @@
-import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import feedbackTable, {
-  selectFeedbackSchema,
-} from '../../db/schema/independent/feedback'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { selectFeedbackSchema } from '../../db/schema/independent/feedback'
+import FeedbackRepository from '../../db/repository/Feedback'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -17,7 +16,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/feedback',
     { schema, config: { isPermissionNeeded: true, name: 'feedbackList' } },
     async () => {
-      return await fastify.db.select().from(feedbackTable)
+      const feedbackRepository = new FeedbackRepository(fastify.db)
+      return await feedbackRepository.findAll()
     },
   )
 }

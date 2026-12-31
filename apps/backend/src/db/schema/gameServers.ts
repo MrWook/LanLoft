@@ -1,20 +1,25 @@
-import { mysqlTable, varchar, boolean, int } from 'drizzle-orm/mysql-core'
+import {
+  mysqlTable,
+  varchar,
+  boolean,
+  int,
+  longtext,
+} from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
-import { relations } from 'drizzle-orm/relations'
-import gameServersInfoTable from './gameServersInfo'
 
 const gameServersTable = mysqlTable('gameServer', {
   id: int('id').autoincrement().primaryKey(),
-  name: varchar('name', { length: 191 }).notNull(),
+  gameName: varchar('gameName', { length: 191 }).notNull(),
   ip: varchar('ip', { length: 191 }).notNull(),
   port: varchar('port', { length: 5 }).notNull(),
   customServer: boolean('customServer').default(false).notNull(),
+  serverName: varchar('serverName', { length: 191 }),
+  map: varchar('map', { length: 191 }),
+  maxPlayers: int('maxPlayers'),
+  players: longtext('players'),
+  bots: longtext('bots'),
 })
-
-export const gameServerRelations = relations(gameServersTable, ({ many }) => ({
-  gameServersInfos: many(gameServersInfoTable),
-}))
 
 export default gameServersTable
 

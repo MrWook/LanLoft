@@ -65,12 +65,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           open: false,
           path: `/${parsedMenu[foundEntryIndex].title}${entry.path}`,
         })
-        // eslint-disable-next-line drizzle/enforce-delete-with-where
         parsedMenu[index].delete = true
       }
     })
 
-    // eslint-disable-next-line drizzle/enforce-delete-with-where
     parsedMenu = parsedMenu.filter((entry) => !entry.delete)
 
     return parsedMenu
