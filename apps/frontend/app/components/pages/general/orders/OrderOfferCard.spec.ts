@@ -200,7 +200,7 @@ describe('OrderOfferCard', () => {
         screen
           .getAllByTestId('order-offer-tag')
           .map((tag) => tag.textContent.trim()),
-      ).toEqual(['orders.tags.vegan', 'orders.tags.milk'])
+      ).toEqual(['pages.orders.tags.vegan', 'pages.orders.tags.milk'])
     })
 
     it('should show no tag row without tags', () => {
@@ -213,7 +213,7 @@ describe('OrderOfferCard', () => {
       renderCard({ ...menu, tagIds: [4] }, { kind: OrderLineKind.BUNDLE })
 
       expect(screen.getByTestId('order-offer-tag')).toHaveTextContent(
-        'orders.tags.alcohol',
+        'pages.orders.tags.alcohol',
       )
     })
   })

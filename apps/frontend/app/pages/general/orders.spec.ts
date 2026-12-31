@@ -1030,17 +1030,17 @@ describe('orders page', () => {
       // the cards show the tags as well
       await userEvent.click(
         within(screen.getByTestId('order-tag-filter-diets')).getByText(
-          `orders.tags.${key}`,
+          `pages.orders.tags.${key}`,
         ),
       )
     }
     const chooseWithout = async (key: string) => {
       await userEvent.click(
-        screen.getByRole('combobox', { name: 'orders.filter.without' }),
+        screen.getByRole('combobox', { name: 'pages.orders.filter.without' }),
       )
       await userEvent.click(
         await within(screen.getByRole('listbox')).findByText(
-          `orders.tags.${key}`,
+          `pages.orders.tags.${key}`,
         ),
       )
     }
@@ -1085,13 +1085,13 @@ describe('orders page', () => {
 
       expect(screen.queryAllByTestId('order-offer-card')).toEqual([])
       expect(screen.getByTestId('orders-filter-hides-all')).toHaveTextContent(
-        'orders.filter.hidesAll',
+        'pages.orders.filter.hidesAll',
       )
       // the offer is not empty, only filtered out
       expect(screen.queryByTestId('orders-empty')).not.toBeInTheDocument()
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'orders.filter.clear' }),
+        screen.getByRole('button', { name: 'pages.orders.filter.clear' }),
       )
 
       expect(cardNames()).toEqual(['Menü', 'Cola', 'Chips', 'Wasser'])

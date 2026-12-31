@@ -7,7 +7,7 @@
       :model-value="model.diets"
       multiple
       color="primary"
-      :aria-label="$t('orders.filter.diets')"
+      :aria-label="$t('pages.orders.filter.diets')"
       data-testid="order-tag-filter-diets"
       @update:model-value="onDiets"
     >
@@ -18,12 +18,12 @@
         filter
         variant="outlined"
       >
-        {{ $t(`orders.tags.${tag.key}`) }}
+        {{ $t(`pages.orders.tags.${tag.key}`) }}
       </VChip>
     </VChipGroup>
     <VAutocomplete
       :model-value="model.without"
-      :label="$t('orders.filter.without')"
+      :label="$t('pages.orders.filter.without')"
       :items="withoutItems"
       multiple
       chips
@@ -48,9 +48,12 @@ const dietTags = tagsOfKind(ItemTagKind.DIET)
 // What a person leaves out: the contents, then the allergens, each under its own subheader
 const withoutItems = computed(() =>
   [ItemTagKind.CONTENT, ItemTagKind.ALLERGEN].flatMap((kind) => [
-    { type: 'subheader' as const, title: $i18n.t(`orders.tagKinds.${kind}`) },
+    {
+      type: 'subheader' as const,
+      title: $i18n.t(`pages.orders.tagKinds.${kind}`),
+    },
     ...tagsOfKind(kind).map((tag) => ({
-      title: $i18n.t(`orders.tags.${tag.key}`),
+      title: $i18n.t(`pages.orders.tags.${tag.key}`),
       value: tag.id,
     })),
   ]),

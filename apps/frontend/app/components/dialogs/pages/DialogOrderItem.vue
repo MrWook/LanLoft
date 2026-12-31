@@ -70,7 +70,7 @@
           <VAutocomplete
             v-model="model.tagIds"
             name="tagIds"
-            :label="$t('orders.itemTags')"
+            :label="$t('pages.orders.itemTags')"
             :items="tagItems"
             multiple
             chips
@@ -189,9 +189,12 @@ const createForm = (): ItemForm =>
 // Each kind of tag sits under its own subheader
 const tagItems = computed(() =>
   ITEM_TAG_KIND_ORDER.flatMap((kind) => [
-    { type: 'subheader' as const, title: $i18n.t(`orders.tagKinds.${kind}`) },
+    {
+      type: 'subheader' as const,
+      title: $i18n.t(`pages.orders.tagKinds.${kind}`),
+    },
     ...tagsOfKind(kind).map((tag) => ({
-      title: $i18n.t(`orders.tags.${tag.key}`),
+      title: $i18n.t(`pages.orders.tags.${tag.key}`),
       value: tag.id,
     })),
   ]),

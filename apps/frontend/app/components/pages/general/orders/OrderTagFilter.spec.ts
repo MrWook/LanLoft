@@ -23,17 +23,17 @@ describe('OrderTagFilter', () => {
   it('should offer the diets as chips', () => {
     renderFilter()
 
-    expect(screen.getByText('orders.tags.vegetarian')).toBeVisible()
-    expect(screen.getByText('orders.tags.vegan')).toBeVisible()
+    expect(screen.getByText('pages.orders.tags.vegetarian')).toBeVisible()
+    expect(screen.getByText('pages.orders.tags.vegan')).toBeVisible()
   })
 
   it('should choose and drop a diet', async () => {
     const filter = renderFilter()
 
-    await userEvent.click(screen.getByText('orders.tags.vegan'))
+    await userEvent.click(screen.getByText('pages.orders.tags.vegan'))
     expect(filter.value.diets).toEqual([2])
 
-    await userEvent.click(screen.getByText('orders.tags.vegan'))
+    await userEvent.click(screen.getByText('pages.orders.tags.vegan'))
     expect(filter.value.diets).toEqual([])
   })
 
@@ -41,10 +41,10 @@ describe('OrderTagFilter', () => {
     const filter = renderFilter()
 
     await userEvent.click(
-      screen.getByRole('combobox', { name: 'orders.filter.without' }),
+      screen.getByRole('combobox', { name: 'pages.orders.filter.without' }),
     )
-    expect(await screen.findByText('orders.tags.caffeine')).toBeVisible()
-    await userEvent.click(await screen.findByText('orders.tags.milk'))
+    expect(await screen.findByText('pages.orders.tags.caffeine')).toBeVisible()
+    await userEvent.click(await screen.findByText('pages.orders.tags.milk'))
 
     expect(filter.value.without).toEqual([11])
     expect(filter.value.diets).toEqual([])
@@ -54,11 +54,11 @@ describe('OrderTagFilter', () => {
     renderFilter()
 
     await userEvent.click(
-      screen.getByRole('combobox', { name: 'orders.filter.without' }),
+      screen.getByRole('combobox', { name: 'pages.orders.filter.without' }),
     )
-    await screen.findByText('orders.tags.milk')
+    await screen.findByText('pages.orders.tags.milk')
 
     // the only vegan text left is the chip
-    expect(screen.getAllByText('orders.tags.vegan')).toHaveLength(1)
+    expect(screen.getAllByText('pages.orders.tags.vegan')).toHaveLength(1)
   })
 })

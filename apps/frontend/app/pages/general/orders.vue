@@ -23,10 +23,10 @@
     <VCol v-if="hasOffer && !hasShownEntries" cols="12">
       <div class="text-center" data-testid="orders-filter-hides-all">
         <div class="text-h6 text-grey-lighten-1 mb-4">
-          {{ $t('orders.filter.hidesAll') }}
+          {{ $t('pages.orders.filter.hidesAll') }}
         </div>
         <VBtn variant="tonal" @click="tagFilter = EMPTY_TAG_FILTER">
-          {{ $t('orders.filter.clear') }}
+          {{ $t('pages.orders.filter.clear') }}
         </VBtn>
       </div>
     </VCol>

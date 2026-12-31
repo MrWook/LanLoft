@@ -40,7 +40,7 @@
           variant="tonal"
           data-testid="order-offer-tag"
         >
-          {{ $t(`orders.tags.${tag.key}`) }}
+          {{ $t(`pages.orders.tags.${tag.key}`) }}
         </VChip>
       </div>
       <ul v-if="contents.length" class="order-offer-card__contents">
