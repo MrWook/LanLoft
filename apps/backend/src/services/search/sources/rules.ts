@@ -8,7 +8,7 @@ const RULE_TITLE_LENGTH = 50
 
 const ruleSource: SearchSource = {
   kind: 'rule',
-  permission: 'rulesList',
+  permission: null,
   menuKey: 'rules',
   find: async (db, query) => {
     const rows = await db

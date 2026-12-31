@@ -7,7 +7,7 @@ import titleMatchFirst from './titleMatchFirst'
 // The tournaments the attendee list links to, found by their name or their game.
 const tournamentSource: SearchSource = {
   kind: 'tournament',
-  permission: 'tournamentList',
+  permission: null,
   menuKey: 'tournaments',
   find: async (db, query) => {
     const rows = await db

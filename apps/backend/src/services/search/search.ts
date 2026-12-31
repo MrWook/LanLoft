@@ -11,8 +11,8 @@ import { SEARCH_HITS_PER_SOURCE, type SearchQuery } from './types'
 
 export const SEARCH_TEXT_MIN_LENGTH = 2
 
-// The hits of every source the request may open: the user holds its list permission (a guest only a public one) and
-// its menu entry is active, like the page itself.
+// The hits of every source the request may open: its menu entry is active and, for the pages whose routes need a
+// permission (attendees, board), the user holds it; the other pages are open to every visitor, a guest included.
 const search = async (
   fastify: FastifyInstance,
   request: FastifyRequest,

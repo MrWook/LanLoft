@@ -5,7 +5,7 @@ import type { SearchSource } from '../types'
 // The games with an information page in the language, found by their name.
 const gameSource: SearchSource = {
   kind: 'game',
-  permission: 'gameInformationList',
+  permission: null,
   menuKey: 'gameInformation',
   find: async (db, query) => {
     const rows = await db

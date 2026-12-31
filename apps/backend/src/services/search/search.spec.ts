@@ -9,6 +9,11 @@ import {
 } from 'vitest'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
+import GameInformationTestRepository from '~/tests/db/repositories/GameInformationTest'
+import ListsTestRepository from '~/tests/db/repositories/ListsTest'
+import TimetableTestRepository from '~/tests/db/repositories/TimetableTest'
+import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
 import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
 import FilesTestRepository from '~/tests/db/repositories/FilesTest'
@@ -182,7 +187,7 @@ describe('search', () => {
     })
     downloadIds.push(byName.id)
     mockMenu(allMenuKeys)
-    mockPermissions(['downloadsList'])
+    mockPermissions([])
 
     const { groups } = await search(fastify, request, {
       q: word,
@@ -192,5 +197,56 @@ describe('search', () => {
     expect(groups).toHaveLength(1)
     expect(groups[0].hits).toHaveLength(5)
     expect(groups[0].hits[0].id).toBe(String(byName.id))
+  })
+
+  it('should find the public pages for a guest but no attendee or board post', async () => {
+    const word = uniqueWord()
+    const gameInformation = new GameInformationTestRepository(drizzleSetup.db)
+    const tournaments = new TournamentTestRepository(drizzleSetup.db)
+    const lists = new ListsTestRepository(drizzleSetup.db)
+    const timetable = new TimetableTestRepository(drizzleSetup.db)
+    const nick = await users.seedEntry({
+      permissionGroupId: groupId,
+      nickname: `nick-${word}`,
+    })
+    extraUserIds.push(nick.id)
+    postIds.push((await posts.seedEntry(userId, { title: `Post ${word}` })).id)
+    const download = await downloads.seedEntry({
+      name: `dl-${word}`,
+      description: null,
+      fileId,
+      imageId: fileId,
+    })
+    downloadIds.push(download.id)
+    const game = await gameInformation.seedEntry({
+      name: `game ${word}`,
+      slug: `game-${word}`,
+      language: 'de',
+    })
+    const tournament = await tournaments.seedEntry({
+      name: `cup ${word}`,
+      status: TournamentStatus.RUNNING,
+    })
+    const rule = await lists.seedEntry({ language: 'de', text: `rule ${word}` })
+    const entry = await timetable.seedEntry({ title: `slot ${word}` })
+    mockMenu(allMenuKeys)
+    mockPermissions([])
+
+    const { groups } = await search(fastify, request, {
+      q: word,
+      language: 'de',
+    })
+
+    expect(groups.map((group) => group.kind)).toEqual([
+      'game',
+      'tournament',
+      'rule',
+      'download',
+      'timetable',
+    ])
+    await gameInformation.deleteEntry(game.id)
+    await tournaments.deleteEntry(tournament.id)
+    await lists.deleteEntry(rule.id)
+    await timetable.deleteEntry(entry.id)
   })
 })

@@ -6,7 +6,7 @@ import titleMatchFirst from './titleMatchFirst'
 
 const timetableSource: SearchSource = {
   kind: 'timetable',
-  permission: 'timetableList',
+  permission: null,
   menuKey: 'timetable',
   find: async (db, query) => {
     const rows = await db

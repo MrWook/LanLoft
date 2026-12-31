@@ -6,7 +6,7 @@ import titleMatchFirst from './titleMatchFirst'
 
 const downloadSource: SearchSource = {
   kind: 'download',
-  permission: 'downloadsList',
+  permission: null,
   menuKey: 'downloads',
   find: async (db, query) => {
     const rows = await db
