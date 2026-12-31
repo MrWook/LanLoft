@@ -20,6 +20,7 @@ import AuditLogRepository from './db/repository/AuditLog'
 import TimetableReminder from './helper/TimetableReminder'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
 import SettingsRepository from './db/repository/Settings'
+import PartySimulation from './services/simulation/PartySimulation'
 import trustProxy from './helper/trustProxy'
 import { NotificationKey } from './services/notifications/messages'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -238,6 +239,13 @@ const createServer = async ({
       await timetableReminder.stop()
     })
   }
+
+  fastify.decorate('partySimulation', new PartySimulation(fastify))
+  // runs before the onClose hook of the drizzle plugin, which closes the database connection a
+  // running tick still needs, as the onClose hooks run in reverse order of registration
+  fastify.addHook('onClose', async () => {
+    await fastify.partySimulation.stop()
+  })
 
   await fastify.ready()
   fastify.swagger()

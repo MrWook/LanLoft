@@ -108,6 +108,8 @@ export enum ErrorCodes {
   foodRunChanged = 'foodRunChanged',
   foodRunPaidByBalance = 'foodRunPaidByBalance',
   playerAlreadyLinked = 'playerAlreadyLinked',
+  simulationUnavailable = 'simulationUnavailable',
+  simulationRunning = 'simulationRunning',
 }
 
 interface ErrorDefinition {
@@ -461,6 +463,13 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.playerAlreadyLinked]: {
     message: 'The player is already linked to a user',
     httpCode: 409,
+  },
+  [ErrorCodes.simulationUnavailable]: {
+    message: 'The party simulation is switched off in the settings table',
+    httpCode: 403,
+  },
+  [ErrorCodes.simulationRunning]: {
+    message: 'The party simulation is already running',
   },
 }
 

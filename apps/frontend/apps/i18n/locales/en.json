@@ -1862,7 +1862,9 @@
       "foodRunEmpty": "Nobody ordered anything yet.",
       "foodRunChanged": "The participants kept changing, please try again.",
       "foodRunPaidByBalance": "The share was paid from the balance.",
-      "playerAlreadyLinked": "This machine already belongs to someone else."
+      "playerAlreadyLinked": "This machine already belongs to someone else.",
+      "simulationUnavailable": "The party simulation is switched off.",
+      "simulationRunning": "The party simulation is already running."
     }
   },
   "server": {

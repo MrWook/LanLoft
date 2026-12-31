@@ -1862,7 +1862,9 @@
       "foodRunEmpty": "Es hat noch niemand etwas bestellt.",
       "foodRunChanged": "Die Teilnehmenden haben sich laufend geändert, bitte versuche es noch einmal.",
       "foodRunPaidByBalance": "Der Anteil wurde mit Guthaben bezahlt.",
-      "playerAlreadyLinked": "Dieser Rechner gehört bereits jemand anderem."
+      "playerAlreadyLinked": "Dieser Rechner gehört bereits jemand anderem.",
+      "simulationUnavailable": "Die Party-Simulation ist ausgeschaltet.",
+      "simulationRunning": "Die Party-Simulation läuft bereits."
     }
   },
   "server": {
