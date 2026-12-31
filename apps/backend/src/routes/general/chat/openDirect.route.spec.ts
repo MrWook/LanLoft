@@ -70,7 +70,7 @@ const open = async (userId: number, prepare = chatLiveUpdates().prepare) =>
   )
 
 describe('POST /general/chat/direct', () => {
-  it('should need the chatWrite permission and keep the audit', async () => {
+  it('should need the chatWrite permission and skip the audit', async () => {
     const [{ method, config }] = await configsOf(openDirectRoute)
 
     expect(method).toBe('POST')
@@ -78,7 +78,7 @@ describe('POST /general/chat/direct', () => {
       name: 'chatWrite',
       isPermissionNeeded: true,
     })
-    expect(config).not.toMatchObject({ audit: false })
+    expect(config).toMatchObject({ audit: false })
   })
 
   it('opens the existing direct message instead of a second', async () => {

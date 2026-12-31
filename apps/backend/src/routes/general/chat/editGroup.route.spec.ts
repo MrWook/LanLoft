@@ -106,6 +106,20 @@ describe('PATCH /general/chat/groups/:id', () => {
     expect(editMock).not.toHaveBeenCalled()
   })
 
+  it('refuses an edit of a group that a feature owns', async () => {
+    const { editMock } = setup()
+    mockReadable({
+      ...conversationRow(ChatConversationKind.GROUP, 8),
+      ownerId: 5,
+      ownerFeature: 'tournament',
+    })
+
+    const response = await edit()
+
+    expect(response.statusCode).toBe(403)
+    expect(editMock).not.toHaveBeenCalled()
+  })
+
   it("answers notFound for a user who isn't a member", async () => {
     const { editMock } = setup()
     mockReadable(null)
@@ -144,6 +158,22 @@ describe('PATCH /general/chat/groups/:id', () => {
     expect(editMock).not.toHaveBeenCalled()
   })
 
+  it('keeps a member who blocked the owner while adding another', async () => {
+    const { editMock } = setup()
+    const blockersMock = vi
+      .spyOn(ChatBlocksRepository.prototype, 'findBlockersOf')
+      .mockImplementation(
+        async (_writerId, among) =>
+          await Promise.resolve(among.filter((id) => id === 6)),
+      )
+
+    const response = await edit({ memberIds: [6, 7] })
+
+    expect(response.statusCode).toBe(200)
+    expect(blockersMock).toHaveBeenCalledWith(5, [7])
+    expect(editMock).toHaveBeenCalledWith(8, { memberIds: [6, 7] })
+  })
+
   it("refuses a member who isn't an attendee or lacks chatList with notFound", async () => {
     const { editMock } = setup()
 
@@ -154,6 +184,11 @@ describe('PATCH /general/chat/groups/:id', () => {
       PermissionsRepository.prototype,
       'findHolderIds',
     ).mockResolvedValue([])
+    // The first edit used up the members from before the change
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findMemberIds',
+    ).mockResolvedValue([5, 6])
     const withoutList = await edit({ memberIds: [7] })
     expect(withoutList.statusCode).toBe(404)
     expect(editMock).not.toHaveBeenCalled()

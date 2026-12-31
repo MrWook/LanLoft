@@ -26,7 +26,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/direct',
     {
       schema,
-      config: { isPermissionNeeded: true, name: 'chatWrite' },
+      config: {
+        isPermissionNeeded: true,
+        name: 'chatWrite',
+        // The audit log records room and group management, not who talks to whom
+        audit: false,
+      },
     },
     async (request) => {
       const { userId } = requireRequestUser(fastify, request, 'chatWrite')

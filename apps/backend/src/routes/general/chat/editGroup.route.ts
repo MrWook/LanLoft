@@ -51,12 +51,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (group.ownerId !== userId) {
         throw fastify.customErrors.accessDenied({ origin: 'chatWrite' })
       }
-      if (memberIds !== undefined) {
-        await assertChatMembers(fastify, userId, memberIds)
-      }
-
       const conversations = new ChatConversationsRepository(fastify.db)
       const before = await conversations.findMemberIds(id)
+      // Only the new members are checked: a member who blocked the owner, or lost the chat, since joining stays, and a
+      // failure on a kept member would tell the owner who blocked them.
+      if (memberIds !== undefined) {
+        await assertChatMembers(
+          fastify,
+          userId,
+          memberIds.filter((memberId) => !before.includes(memberId)),
+        )
+      }
       const change: ChatGroupChange = {}
       if (name !== undefined) {
         change.name = name
