@@ -55,4 +55,12 @@ describe('env', () => {
 
     await expect(loadConfig()).rejects.toThrow('APP_ADMIN_INITIAL_PASSWORD')
   })
+  // Set to an empty value, as a local .env fills an unset one; empty counts as unset and leaves the sync off.
+  it('APP_LAN_SERVER_DB_PATH is optional', async () => {
+    vi.stubEnv('APP_LAN_SERVER_DB_PATH', '')
+
+    const config = await loadConfig()
+
+    expect(config.APP_LAN_SERVER_DB_PATH).toBe('')
+  })
 })

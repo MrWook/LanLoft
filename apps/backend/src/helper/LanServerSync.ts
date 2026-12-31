@@ -1,0 +1,184 @@
+import type { FastifyBaseLogger } from 'fastify'
+import type EtiPlayersRepository from '../db/repository/EtiPlayers'
+import type EtiGameSessionsRepository from '../db/repository/EtiGameSessions'
+import type { OpenSessionSummary } from '../db/repository/EtiGameSessions'
+import type PartiesRepository from '../db/repository/Parties'
+import type { EtiGameSessionNew } from '../db/schema/independent/etiGameSessions'
+import { EtiPlayerSource } from '../db/schema/independent/etiPlayers'
+import readLanServerDb, {
+  type LanServerPlayer,
+} from '../services/lanServer/readLanServerDb'
+
+export const LAN_SERVER_SYNC_INTERVAL_MS = 5_000
+
+interface LanServerSyncDeps {
+  players: EtiPlayersRepository
+  sessions: EtiGameSessionsRepository
+  parties: Pick<PartiesRepository, 'findLastArchivedAt'>
+  log: FastifyBaseLogger
+  // called once per tick when the open sessions the playing page shows changed
+  onChanged: () => void
+  read?: typeof readLanServerDb
+}
+
+// The lan-server leaves a field it doesn't know empty, which LanLoft stores as unknown.
+const orNull = (value: string) => (value === '' ? null : value)
+
+const toPlayer = (player: LanServerPlayer) => ({
+  source: EtiPlayerSource.LAN_SERVER,
+  sourceKey: player.uid,
+  // the page needs a name, so a player without a nickname shows its machine
+  name: player.nickname || player.hostname || player.uid,
+  ip: player.ipAddress,
+  hostname: orNull(player.hostname),
+  macAddress: orNull(player.macAddress),
+  cpu: orNull(player.cpu),
+  gpu: orNull(player.gpu),
+  mainboard: orNull(player.mainboard),
+  osEdition: orNull(player.osEdition),
+  ramGb: player.ramGb === 0 ? null : player.ramGb,
+  firstSeenAt: player.firstSeen,
+  lastSeenAt: player.lastSeen,
+})
+
+// Compared as a sorted list of keys, so the same sessions in another order count as unchanged.
+const snapshotKey = (summary: OpenSessionSummary[]) =>
+  summary
+    .map((entry) =>
+      JSON.stringify([entry.playerId, entry.player, entry.etiGameId]),
+    )
+    .sort()
+    .join('\n')
+
+// Copies the lan-server's players and game sessions into the eti tables, so its players show on the playing page.
+export default class LanServerSync {
+  private intervalId: NodeJS.Timeout | null = null
+
+  private syncing?: Promise<void>
+
+  // The warnings are logged once when the state starts, so a missing file doesn't fill the log every 5 seconds.
+  private isFailing = false
+
+  private isResetWarned = false
+
+  private read: typeof readLanServerDb
+
+  constructor(
+    private path: string,
+    private deps: LanServerSyncDeps,
+  ) {
+    this.read = deps.read ?? readLanServerDb
+  }
+
+  private async tick() {
+    const { players, sessions, parties, log } = this.deps
+    const cutoff = await parties.findLastArchivedAt()
+    const afterSessionId = await sessions.findMaxLanServerSessionId()
+    const openSessionIds = await sessions.findOpenLanServerSessionIds()
+
+    const source = this.read(this.path, { afterSessionId, openSessionIds })
+    if (source.skippedRows > 0) {
+      log.warn(
+        { skippedRows: source.skippedRows },
+        'Skipped unreadable rows of the lan-server database',
+      )
+    }
+
+    // A fresh database starts its ids at 1 again, below the stored ones, so the new sessions would never be read.
+    if (source.maxSessionId < afterSessionId) {
+      if (!this.isResetWarned) {
+        this.isResetWarned = true
+        log.warn(
+          { maxSessionId: source.maxSessionId, afterSessionId },
+          'The lan-server database was reset, archive the party or restart with a cleared database to sync again',
+        )
+      }
+      return
+    }
+    this.isResetWarned = false
+
+    const before = snapshotKey(await sessions.findOpenSummary())
+
+    const playerIds = new Map<string, number>()
+    for (const player of source.players) {
+      if (cutoff && player.lastSeen < cutoff) {
+        continue
+      }
+      const id = await players.upsert(toPlayer(player))
+      playerIds.set(player.uid, id)
+    }
+
+    // A session that ended before the last archive belongs to the archived party, one still open at it is copied
+    // with its real start, so whoever plays through the archive shows again.
+    const copied: (EtiGameSessionNew & { lanServerSessionId: number })[] = []
+    for (const session of source.sessions) {
+      const playerId = playerIds.get(session.uid)
+      const isArchived =
+        cutoff !== null && session.endedAt !== null && session.endedAt < cutoff
+      if (playerId === undefined || isArchived) {
+        continue
+      }
+      copied.push({
+        playerId,
+        etiGameId: session.gameId,
+        startedAt: session.startedAt,
+        endedAt: session.endedAt,
+        // an open session has no duration yet, the source reports 0 for it
+        durationSeconds:
+          session.endedAt === null ? null : session.durationSeconds,
+        lanServerSessionId: session.id,
+      })
+    }
+    await sessions.upsertLanServerSessions(copied)
+    await sessions.endSupersededOpenSessions()
+
+    const after = snapshotKey(await sessions.findOpenSummary())
+    if (after !== before) {
+      this.deps.onChanged()
+    }
+  }
+
+  private async run() {
+    try {
+      await this.tick()
+      if (this.isFailing) {
+        this.isFailing = false
+        this.deps.log.info('Syncing the lan-server database works again')
+      }
+    } catch (error) {
+      // a missing file, a lock or a schema mismatch, which the next tick tries again
+      if (!this.isFailing) {
+        this.isFailing = true
+        this.deps.log.warn(
+          { err: error },
+          'Syncing the lan-server database failed',
+        )
+      }
+    }
+  }
+
+  // never rejects; a sync that is still running is awaited instead of started a second time
+  public async syncNow() {
+    this.syncing ??= this.run().finally(() => {
+      this.syncing = undefined
+    })
+    await this.syncing
+  }
+
+  public start() {
+    if (this.intervalId !== null) {
+      return
+    }
+    this.intervalId = setInterval(() => {
+      void this.syncNow()
+    }, LAN_SERVER_SYNC_INTERVAL_MS)
+  }
+
+  public async stop() {
+    if (this.intervalId !== null) {
+      clearInterval(this.intervalId)
+      this.intervalId = null
+    }
+    await this.syncing
+  }
+}

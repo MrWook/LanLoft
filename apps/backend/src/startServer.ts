@@ -9,6 +9,7 @@ const startServer = async () => {
       closeStaleGameSearches: true,
       remindTimetable: true,
       pruneAuditLog: true,
+      syncLanServer: true,
     })
   } catch (err) {
     console.error(err)

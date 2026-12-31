@@ -22,6 +22,14 @@ class PartiesTestRepository extends PartiesRepository {
   async deleteEntry(id: number) {
     await this.db.delete(partiesTable).where(eq(partiesTable.id, id)).execute()
   }
+
+  async setCreatedAt(id: number, createdAt: Date) {
+    await this.db
+      .update(partiesTable)
+      .set({ createdAt })
+      .where(eq(partiesTable.id, id))
+      .execute()
+  }
 }
 
 export default PartiesTestRepository

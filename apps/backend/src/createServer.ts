@@ -13,6 +13,8 @@ import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import gameServerStatusOptions from './helper/gameServerStatusOptions'
 import GameSearchCloser from './helper/GameSearchCloser'
+import LanServerSync from './helper/LanServerSync'
+import PartiesRepository from './db/repository/Parties'
 import AuditLogPruner from './helper/AuditLogPruner'
 import AuditLogRepository from './db/repository/AuditLog'
 import TimetableReminder from './helper/TimetableReminder'
@@ -33,6 +35,9 @@ interface CreateServerOptions {
   remindTimetable?: boolean
   // Only the running app prunes the audit log, the tests keep the rows they wrote
   pruneAuditLog?: boolean
+  // Only the running app copies the lan-server's players, and only with APP_LAN_SERVER_DB_PATH set; the tests keep
+  // the sessions they stored
+  syncLanServer?: boolean
 }
 
 const createServer = async ({
@@ -40,6 +45,7 @@ const createServer = async ({
   closeStaleGameSearches = false,
   remindTimetable = false,
   pruneAuditLog = false,
+  syncLanServer = false,
 }: CreateServerOptions = {}) => {
   const formatters = {
     level(label: string) {
@@ -125,6 +131,29 @@ const createServer = async ({
     // first poll too
     fastify.addHook('onClose', async () => {
       await gamedigGameServerPoll.stopPoll()
+    })
+  }
+
+  const lanServerDbPath = fastify.config.APP_LAN_SERVER_DB_PATH
+  if (syncLanServer && lanServerDbPath) {
+    const lanServerSync = new LanServerSync(lanServerDbPath, {
+      players: new EtiPlayersRepository(fastify.db),
+      sessions: new EtiGameSessionsRepository(fastify.db),
+      parties: new PartiesRepository(fastify.db),
+      log: fastify.log,
+      onChanged: () => {
+        fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
+      },
+    })
+    fastify.addHook('onListen', async () => {
+      // copies what the lan-server stored while the app was down, not awaited as nothing waits for it
+      void lanServerSync.syncNow()
+      lanServerSync.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a
+    // running sync still needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await lanServerSync.stop()
     })
   }
 

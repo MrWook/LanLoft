@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
+import { eq } from 'drizzle-orm'
 import etiGameSessionsTable from '~/src/db/schema/independent/etiGameSessions'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
@@ -108,5 +109,108 @@ describe('EtiGameSessionsRepository', () => {
     const summary = await sessions.findOpenSummary()
     expect(summary).toHaveLength(1)
     expect(summary[0].etiGameId).toBe('not-a-game')
+  })
+  const lanServerSession = (
+    playerId: number,
+    lanServerSessionId: number,
+    overwrite: Partial<{
+      etiGameId: string
+      startedAt: Date
+      endedAt: Date | null
+      durationSeconds: number | null
+    }> = {},
+  ) => ({
+    playerId,
+    lanServerSessionId,
+    etiGameId: 'WC3',
+    startedAt: new Date('2026-11-26T08:26:00Z'),
+    endedAt: null,
+    durationSeconds: null,
+    ...overwrite,
+  })
+
+  const findByLanServerId = async (lanServerSessionId: number) => {
+    const [session] = await drizzleSetup.db
+      .select()
+      .from(etiGameSessionsTable)
+      .where(eq(etiGameSessionsTable.lanServerSessionId, lanServerSessionId))
+    return session
+  }
+
+  it('upsertLanServerSessions should insert new sessions and fill the end of a known one', async () => {
+    const player = await players.seedEntry()
+    await sessions.upsertLanServerSessions([
+      lanServerSession(player.id, 1),
+      lanServerSession(player.id, 2, {
+        etiGameId: 'ROCKET',
+        startedAt: new Date('2026-11-26T09:39:00Z'),
+      }),
+    ])
+
+    await sessions.upsertLanServerSessions([
+      lanServerSession(player.id, 1, {
+        endedAt: new Date('2026-11-26T09:00:00Z'),
+        durationSeconds: 2040,
+      }),
+    ])
+
+    const first = await findByLanServerId(1)
+    expect(first.endedAt).toEqual(new Date('2026-11-26T09:00:00Z'))
+    expect(first.durationSeconds).toBe(2040)
+    expect(first.startedAt).toEqual(new Date('2026-11-26T08:26:00Z'))
+    const second = await findByLanServerId(2)
+    expect(second.etiGameId).toBe('ROCKET')
+    expect(second.endedAt).toBeNull()
+    expect(await sessions.findMaxLanServerSessionId()).toBe(2)
+    expect(await sessions.findOpenLanServerSessionIds()).toEqual([2])
+  })
+
+  it('upsertLanServerSessions should not reopen a session ended in LanLoft', async () => {
+    const player = await players.seedEntry()
+    await sessions.upsertLanServerSessions([lanServerSession(player.id, 1)])
+    await sessions.endOpenByPlayer(player.id, new Date('2026-11-26T08:30:00Z'))
+
+    await sessions.upsertLanServerSessions([lanServerSession(player.id, 1)])
+    await sessions.upsertLanServerSessions([
+      lanServerSession(player.id, 1, {
+        endedAt: new Date('2026-11-26T09:00:00Z'),
+        durationSeconds: 2040,
+      }),
+    ])
+
+    const session = await findByLanServerId(1)
+    expect(session.endedAt).toEqual(new Date('2026-11-26T08:30:00Z'))
+    expect(session.durationSeconds).toBe(240)
+    expect(await sessions.findOpenLanServerSessionIds()).toEqual([])
+  })
+
+  it("endSupersededOpenSessions should end the older open session at the newer one's start", async () => {
+    const player = await players.seedEntry()
+    const other = await players.seedEntry()
+    await sessions.upsertLanServerSessions([
+      lanServerSession(player.id, 1),
+      lanServerSession(player.id, 2, {
+        etiGameId: 'ROCKET',
+        startedAt: new Date('2026-11-26T09:39:00Z'),
+      }),
+      lanServerSession(other.id, 3),
+    ])
+
+    const ended = await sessions.endSupersededOpenSessions()
+
+    expect(ended).toBe(1)
+    const wc3 = await findByLanServerId(1)
+    expect(wc3.endedAt).toEqual(new Date('2026-11-26T09:39:00Z'))
+    expect(wc3.durationSeconds).toBe(4380)
+    expect((await findByLanServerId(2)).endedAt).toBeNull()
+    expect((await findByLanServerId(3)).endedAt).toBeNull()
+    expect(await sessions.endSupersededOpenSessions()).toBe(0)
+  })
+
+  it('findMaxLanServerSessionId should return 0 without lan-server sessions', async () => {
+    const player = await players.seedEntry()
+    await sessions.open(player.id, 'aoe', new Date())
+
+    expect(await sessions.findMaxLanServerSessionId()).toBe(0)
   })
 })

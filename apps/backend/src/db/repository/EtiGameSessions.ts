@@ -1,7 +1,9 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import type { ResultSetHeader } from 'mysql2'
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import etiGameSessionsTable, {
   EtiGameSession,
+  EtiGameSessionNew,
 } from '../schema/independent/etiGameSessions'
 import etiPlayersTable from '../schema/independent/etiPlayers'
 import { gamesTable } from '../schema/independent/games'
@@ -126,6 +128,85 @@ class EtiGameSessionsRepository {
       )
       .where(isNull(etiGameSessionsTable.endedAt))
       .execute()
+  }
+  // 0 when no lan-server session is stored, so the sync reads the source from its first id.
+  async findMaxLanServerSessionId(): Promise<number> {
+    const [result] = await this.db
+      .select({
+        maxId: sql<
+          number | null
+        >`MAX(${etiGameSessionsTable.lanServerSessionId})`.mapWith(Number),
+      })
+      .from(etiGameSessionsTable)
+      .execute()
+    return result?.maxId ?? 0
+  }
+
+  async findOpenLanServerSessionIds(): Promise<number[]> {
+    const rows = await this.db
+      .select({ id: etiGameSessionsTable.lanServerSessionId })
+      .from(etiGameSessionsTable)
+      .where(
+        and(
+          isNull(etiGameSessionsTable.endedAt),
+          isNotNull(etiGameSessionsTable.lanServerSessionId),
+        ),
+      )
+      .execute()
+    return rows.map((row) => Number(row.id))
+  }
+
+  // A known session only takes over an end it lacks: the COALESCE never sets endedAt back to null, so a session an
+  // admin or the one-open-session rule ended stays ended while the lan-server still has it open. The start, the game
+  // and the player stay as first copied.
+  async upsertLanServerSessions(
+    sessions: (EtiGameSessionNew & { lanServerSessionId: number })[],
+  ): Promise<void> {
+    if (sessions.length === 0) {
+      return
+    }
+    await this.db
+      .insert(etiGameSessionsTable)
+      .values(sessions)
+      .onDuplicateKeyUpdate({
+        set: {
+          endedAt: sql`COALESCE(${etiGameSessionsTable.endedAt}, VALUES(${etiGameSessionsTable.endedAt}))`,
+          durationSeconds: sql`COALESCE(${etiGameSessionsTable.durationSeconds}, VALUES(${etiGameSessionsTable.durationSeconds}))`,
+        },
+      })
+      .execute()
+  }
+
+  // A player has at most one open session: the lan-server can leave an old one open when it misses the end. Every open
+  // session with a later open one of the same player ends at the start of the player's next session, whether that one
+  // is open or not. The ids and the start of the next session are read in a derived table, which the database builds
+  // before the update, as an update may not read the table it writes in a plain subquery.
+  async endSupersededOpenSessions(): Promise<number> {
+    const [result] = await this.db.execute(sql`
+      UPDATE \`etiGameSessions\` AS stale
+      INNER JOIN (
+        SELECT superseded.\`id\`, MIN(later.\`startedAt\`) AS nextStartedAt
+        FROM \`etiGameSessions\` AS superseded
+        INNER JOIN \`etiGameSessions\` AS later
+          ON later.\`playerId\` = superseded.\`playerId\`
+          AND (later.\`startedAt\` > superseded.\`startedAt\`
+            OR (later.\`startedAt\` = superseded.\`startedAt\` AND later.\`id\` > superseded.\`id\`))
+        WHERE superseded.\`endedAt\` IS NULL
+          AND EXISTS (
+            SELECT 1 FROM \`etiGameSessions\` AS newer
+            WHERE newer.\`playerId\` = superseded.\`playerId\`
+              AND newer.\`endedAt\` IS NULL
+              AND (newer.\`startedAt\` > superseded.\`startedAt\`
+                OR (newer.\`startedAt\` = superseded.\`startedAt\` AND newer.\`id\` > superseded.\`id\`))
+          )
+        GROUP BY superseded.\`id\`
+      ) AS successor ON successor.\`id\` = stale.\`id\`
+      SET stale.\`endedAt\` = successor.nextStartedAt,
+        stale.\`durationSeconds\` = TIMESTAMPDIFF(SECOND, stale.\`startedAt\`, successor.nextStartedAt)
+      WHERE stale.\`endedAt\` IS NULL
+    `)
+    // an UPDATE answers with a result header, which the type of execute does not know
+    return (result as ResultSetHeader).affectedRows
   }
 }
 

@@ -20,6 +20,7 @@ export enum EnvironmentKey {
   APP_VAPID_PUBLIC_KEY = 'APP_VAPID_PUBLIC_KEY',
   APP_VAPID_PRIVATE_KEY = 'APP_VAPID_PRIVATE_KEY',
   APP_VAPID_SUBJECT = 'APP_VAPID_SUBJECT',
+  APP_LAN_SERVER_DB_PATH = 'APP_LAN_SERVER_DB_PATH',
 }
 
 export interface APP_STATIC {
@@ -69,6 +70,7 @@ export interface Config {
   [EnvironmentKey.APP_VAPID_PUBLIC_KEY]?: string
   [EnvironmentKey.APP_VAPID_PRIVATE_KEY]?: string
   [EnvironmentKey.APP_VAPID_SUBJECT]?: string
+  [EnvironmentKey.APP_LAN_SERVER_DB_PATH]?: string
   [EnvironmentKey.APP_STATIC]: APP_STATIC
 }
 
@@ -84,12 +86,14 @@ export const getUploadPaths = (uploadPath: string): UploadPaths => ({
 // both from the location of this file, so they don't depend on the working directory the backend was started from
 const backendPath = path.join(__dirname, '..', '..', '..')
 const assetsPath = path.join(backendPath, 'src', 'public')
-// Web Push is on only when all three VAPID keys are set, see services/notifications/getVapidConfig.ts
+// Web Push is on only when all three VAPID keys are set, see services/notifications/getVapidConfig.ts; the lan-server
+// sync runs only with a database path, see createServer.ts
 const OPTIONAL_KEYS = new Set<string>([
   EnvironmentKey.APP_ADMIN_INITIAL_PASSWORD,
   EnvironmentKey.APP_VAPID_PUBLIC_KEY,
   EnvironmentKey.APP_VAPID_PRIVATE_KEY,
   EnvironmentKey.APP_VAPID_SUBJECT,
+  EnvironmentKey.APP_LAN_SERVER_DB_PATH,
 ])
 const schema = {
   type: 'object',
@@ -173,6 +177,8 @@ const schema = {
     APP_VAPID_PRIVATE_KEY: { type: 'string' },
     // a mailto: or https: url, which the push services use to reach the operator
     APP_VAPID_SUBJECT: { type: 'string' },
+    // the lan-server's players.db, read-only; empty or unset leaves the sync off, see helper/LanServerSync.ts
+    APP_LAN_SERVER_DB_PATH: { type: 'string' },
   },
 }
 const envConfig: FastifyPluginAsync = async (fastify) => {

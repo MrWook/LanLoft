@@ -102,4 +102,23 @@ describe('PartiesRepository', () => {
   it('finds no party that does not exist', async () => {
     expect(await repository.findById(999_999)).toBeNull()
   })
+  it('findLastArchivedAt should return the newest createdAt or null', async () => {
+    expect(await repository.findLastArchivedAt()).toBeNull()
+    const old = await insert(
+      'Old',
+      '2024-05-01T10:00:00Z',
+      '2024-05-03T10:00:00Z',
+    )
+    const recent = await insert(
+      'Recent',
+      '2025-05-01T10:00:00Z',
+      '2025-05-03T10:00:00Z',
+    )
+    await repository.setCreatedAt(recent, new Date('2026-11-26T09:00:00Z'))
+    await repository.setCreatedAt(old, new Date('2026-11-27T09:00:00Z'))
+
+    expect(await repository.findLastArchivedAt()).toEqual(
+      new Date('2026-11-27T09:00:00Z'),
+    )
+  })
 })

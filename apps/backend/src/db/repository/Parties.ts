@@ -48,6 +48,17 @@ class PartiesRepository {
     return Boolean(party?.isRecent)
   }
 
+  // The time of the last archive, from which on the lan-server sync copies sessions and players; null before the first.
+  async findLastArchivedAt(): Promise<Date | null> {
+    const [party] = await this.db
+      .select({ createdAt: partiesTable.createdAt })
+      .from(partiesTable)
+      .orderBy(desc(partiesTable.createdAt), desc(partiesTable.id))
+      .limit(1)
+      .execute()
+    return party?.createdAt ?? null
+  }
+
   async insert(party: {
     name: string
     start: Date
