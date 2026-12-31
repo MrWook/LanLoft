@@ -2,10 +2,15 @@ import type { FastifyBaseLogger } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type AnnouncementsRepository from '../../db/repository/Announcements'
 import type SettingsRepository from '../../db/repository/Settings'
-import { type NotificationKey, notificationText } from './messages'
+import {
+  type NotificationKey,
+  notificationPath,
+  notificationText,
+} from './messages'
 
 export interface PushSender {
-  send(userIds: number[], text: string): Promise<void>
+  // The path is the page of the app a click on the notification opens.
+  send(userIds: number[], text: string, path: string): Promise<void>
 }
 
 interface NotifierDependencies {
@@ -56,7 +61,7 @@ export default class Notifier {
       // Not awaited: a slow push service must not hold up the response of the route.
       // Wrapped in a promise, so a sender that throws right away fails as a push, not as the announcement.
       void new Promise<void>((resolve) => {
-        resolve(push?.send(recipients, text))
+        resolve(push?.send(recipients, text, notificationPath(key, params)))
       }).catch((error: unknown) => {
         log.warn({ err: error }, 'Sending the push notification failed')
       })

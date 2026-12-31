@@ -24,14 +24,14 @@ interface WebPushSenderDependencies {
 export default class WebPushSender implements PushSender {
   constructor(private readonly dependencies: WebPushSenderDependencies) {}
 
-  async send(userIds: number[], text: string): Promise<void> {
+  async send(userIds: number[], text: string, path: string): Promise<void> {
     const { subscriptions, settings, log } = this.dependencies
     const rows = await subscriptions.findByUserIds(userIds)
     if (rows.length === 0) {
       return
     }
     const title = (await settings.findValue('name')) ?? 'LanLoft'
-    const payload = JSON.stringify({ title, body: text, url: '/' })
+    const payload = JSON.stringify({ title, body: text, url: path })
 
     // One failing device must not keep the others from their notification, so none of the sends rejects.
     await Promise.all(

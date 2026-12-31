@@ -193,7 +193,7 @@ describe('PUT /general/food-runs/:id/menu/:itemId', () => {
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [7, 8],
       NotificationKey.FOOD_RUN_REPRICED,
-      { title: 'Pizza' },
+      { title: 'Pizza', foodRunId: 4 },
       ATTENDEE.userId,
     )
   })

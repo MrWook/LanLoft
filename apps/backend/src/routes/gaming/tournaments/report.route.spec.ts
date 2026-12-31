@@ -375,7 +375,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
       expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
         [5, 6],
         NotificationKey.RESULT_REPORTED,
-        { tournament: 'Spring Cup' },
+        { tournament: 'Spring Cup', tournamentId: 3 },
         5,
       )
     })

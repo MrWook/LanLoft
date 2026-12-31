@@ -24,6 +24,7 @@ interface TestClient {
   visibilityState?: 'visible' | 'hidden'
   focus: () => Promise<TestClient>
   navigate: (url: string) => Promise<TestClient | null>
+  postMessage?: (message: unknown) => void
 }
 
 type Listener = (event: TestEvent) => void
@@ -282,11 +283,12 @@ describe('push-sw', () => {
     expect(openWindow).toHaveBeenCalledWith('https://lan.example/orders')
   })
 
-  it('closes the notification and only focuses an open client of the app', async () => {
+  it('closes the notification, focuses an open client of the app and asks it to route to the page', async () => {
     const client: TestClient = {
       url: 'https://lan.example/timetable',
       focus: vi.fn(),
       navigate: vi.fn(),
+      postMessage: vi.fn(),
     }
     vi.mocked(client.focus).mockResolvedValue(client)
     matchAll.mockResolvedValue([client])
@@ -300,6 +302,10 @@ describe('push-sw', () => {
     // navigating would reload the open tab and lose what the attendee is doing in it
     expect(client.navigate).not.toHaveBeenCalled()
     expect(client.focus).toHaveBeenCalled()
+    expect(client.postMessage).toHaveBeenCalledWith({
+      type: 'push-navigate',
+      url: 'https://lan.example/orders',
+    })
     expect(openWindow).not.toHaveBeenCalled()
   })
 

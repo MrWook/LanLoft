@@ -69,7 +69,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [7],
       NotificationKey.FOOD_RUN_PAY_CASH,
-      { title: 'Pizza' },
+      { title: 'Pizza', foodRunId: 4 },
       ATTENDEE.userId,
     )
   })
@@ -135,7 +135,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [ATTENDEE.userId, 7],
       NotificationKey.FOOD_RUN_ARRIVED,
-      { title: 'Pizza' },
+      { title: 'Pizza', foodRunId: 4 },
       ATTENDEE.userId,
     )
   })
@@ -163,7 +163,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [ATTENDEE.userId, 7],
       NotificationKey.FOOD_RUN_CANCELED,
-      { title: 'Pizza' },
+      { title: 'Pizza', foodRunId: 4 },
       ATTENDEE.userId,
     )
   })
@@ -192,7 +192,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [7],
       NotificationKey.FOOD_RUN_PAY_CASH,
-      { title: 'Pizza' },
+      { title: 'Pizza', foodRunId: 4 },
       OTHER_ATTENDEE.userId,
     )
   })
@@ -222,7 +222,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [7, ATTENDEE.userId],
       NotificationKey.FOOD_RUN_CANCELED,
-      { title: 'Pizza' },
+      { title: 'Pizza', foodRunId: 4 },
       OTHER_ATTENDEE.userId,
     )
   })

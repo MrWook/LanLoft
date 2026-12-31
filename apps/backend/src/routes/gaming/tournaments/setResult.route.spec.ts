@@ -231,14 +231,14 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
         1,
         [5, 6],
         NotificationKey.RESULT_SETTLED,
-        { tournament: 'Spring Cup' },
+        { tournament: 'Spring Cup', tournamentId: 3 },
         42,
       )
       expect(notifyMock).toHaveBeenNthCalledWith(
         2,
         [5, 6],
         NotificationKey.MATCH_READY,
-        { tournament: 'Spring Cup' },
+        { tournament: 'Spring Cup', tournamentId: 3 },
         undefined,
       )
     })
@@ -254,7 +254,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
       expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
         [5, 6],
         NotificationKey.RESULT_SETTLED,
-        { tournament: 'Spring Cup' },
+        { tournament: 'Spring Cup', tournamentId: 3 },
         undefined,
       )
     })
@@ -273,7 +273,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
       expect(notifyMock).toHaveBeenCalledWith(
         [7, 8],
         NotificationKey.MATCH_READY,
-        { tournament: 'Spring Cup' },
+        { tournament: 'Spring Cup', tournamentId: 3 },
         undefined,
       )
     })

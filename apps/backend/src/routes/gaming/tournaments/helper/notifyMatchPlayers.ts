@@ -39,7 +39,7 @@ const notifyMatchPlayers = async (
       await fastify.notifier.notify(
         await tournamentRepository.findMatchUserIds(matchIds),
         key,
-        { tournament: tournament.name },
+        { tournament: tournament.name, tournamentId },
         exceptUserId,
       )
     } catch (error) {

@@ -103,7 +103,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       await fastify.notifier.notify(
         recipients,
         key,
-        { title: run.title },
+        { title: run.title, foodRunId: id },
         user.userId,
       )
     },

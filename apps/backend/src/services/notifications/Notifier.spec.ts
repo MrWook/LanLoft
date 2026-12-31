@@ -71,7 +71,27 @@ describe('Notifier', () => {
 
     await notifier.notify([3], NotificationKey.ORDER_READY, { order: 2 })
 
-    expect(send).toHaveBeenCalledWith([3], 'Your order #2 is ready for pickup.')
+    expect(send).toHaveBeenCalledWith(
+      [3],
+      'Your order #2 is ready for pickup.',
+      '/general/orders',
+    )
+  })
+
+  it('pushes the page the notification is about', async () => {
+    const send = vi.fn().mockResolvedValue(undefined)
+    const { notifier } = setup({ send })
+
+    await notifier.notify([3], NotificationKey.FOOD_RUN_ARRIVED, {
+      title: 'Pizza',
+      foodRunId: 4,
+    })
+
+    expect(send).toHaveBeenCalledWith(
+      [3],
+      'The food of "Pizza" is here!',
+      '/general/food-runs/4',
+    )
   })
 
   it('logs a failed push as a warning', async () => {

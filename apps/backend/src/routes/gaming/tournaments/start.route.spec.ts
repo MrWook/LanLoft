@@ -194,7 +194,7 @@ describe('POST /gaming/tournaments/:id/start', () => {
       expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
         [5, 6, 7, 8],
         NotificationKey.MATCH_READY,
-        { tournament: 'Spring Cup' },
+        { tournament: 'Spring Cup', tournamentId: 3 },
         undefined,
       )
     })

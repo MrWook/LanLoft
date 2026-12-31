@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
-import { NotificationKey, notificationText } from './messages'
+import { NotificationKey, notificationPath, notificationText } from './messages'
 
 describe('notificationText', () => {
   it('fills the params into the german text', () => {
@@ -154,5 +154,36 @@ describe('notificationText', () => {
     expect(
       notificationText(language, NotificationKey.FOOD_RUN_PAY_CASH, params),
     ).toBe(cash)
+  })
+})
+
+describe('notificationPath', () => {
+  it('fills the id into the path of the page', () => {
+    expect(
+      notificationPath(NotificationKey.MATCH_READY, {
+        tournament: 'CS2',
+        tournamentId: 3,
+      }),
+    ).toBe('/gaming/tournaments/3')
+  })
+
+  it('gives the page of a key without an id', () => {
+    expect(notificationPath(NotificationKey.HELP_DESK_CLAIMED, {})).toBe(
+      '/general/help-desk',
+    )
+  })
+
+  it('falls back to the home page when the id is missing', () => {
+    expect(
+      notificationPath(NotificationKey.FOOD_RUN_REPRICED, { title: 'Pizza' }),
+    ).toBe('/')
+  })
+
+  it('encodes a param that would leave the path', () => {
+    expect(
+      notificationPath(NotificationKey.FOOD_RUN_ARRIVED, {
+        foodRunId: '../admin',
+      }),
+    ).toBe('/general/food-runs/..%2Fadmin')
   })
 })

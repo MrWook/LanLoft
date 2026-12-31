@@ -75,9 +75,15 @@ self.addEventListener('notificationclick', (event) => {
         if (!client) {
           return self.clients.openWindow(url)
         }
-        // Only focusing keeps the page the attendee is on, a navigation would reload it. Focusing rejects for clients
-        // this worker may not control, and the click must still end in a visible window.
-        return client.focus().catch(() => self.clients.openWindow(url))
+        // A navigation of the client would reload the app, so the tab is asked to route to the page itself
+        // (plugins/pushNavigation.client.ts). Focusing rejects for clients this worker may not control, and the
+        // click must still end in a visible window.
+        return client
+          .focus()
+          .then((focused) => {
+            focused.postMessage({ type: 'push-navigate', url })
+          })
+          .catch(() => self.clients.openWindow(url))
       }),
   )
 })

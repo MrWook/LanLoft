@@ -32,14 +32,14 @@ describe('notifyMatchPlayers', () => {
       1,
       [3, 4],
       NotificationKey.RESULT_SETTLED,
-      { tournament: 'CS2' },
+      { tournament: 'CS2', tournamentId: 1 },
       3,
     )
     expect(notify).toHaveBeenNthCalledWith(
       2,
       [5],
       NotificationKey.MATCH_READY,
-      { tournament: 'CS2' },
+      { tournament: 'CS2', tournamentId: 1 },
       undefined,
     )
   })
@@ -61,7 +61,7 @@ describe('notifyMatchPlayers', () => {
     expect(notify).toHaveBeenCalledWith(
       [5],
       NotificationKey.MATCH_READY,
-      { tournament: 'CS2' },
+      { tournament: 'CS2', tournamentId: 1 },
       undefined,
     )
     expect(logError).toHaveBeenCalledTimes(1)

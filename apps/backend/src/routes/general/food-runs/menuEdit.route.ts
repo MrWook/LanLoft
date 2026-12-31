@@ -78,7 +78,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       await fastify.notifier.notify(
         result.repricedUserIds,
         NotificationKey.FOOD_RUN_REPRICED,
-        { title: run.title },
+        { title: run.title, foodRunId: id },
         user.userId,
       )
     },
