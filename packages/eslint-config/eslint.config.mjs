@@ -24,7 +24,7 @@ export default defineConfig([
     'test/coverage',
     '**/http',
     '**/.turbo',
-    '**/.drizzle',
+    '**/migrations',
     '**/.nuxt',
     '**/.idea',
     '**/.output',

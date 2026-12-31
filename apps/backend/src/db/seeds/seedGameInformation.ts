@@ -6,39 +6,92 @@ export default async function seedGameInformation(db: MySql2Database) {
     .insert(gameInformationTable)
     .values([
       {
+        id: 1,
         name: 'Call of Duty 2',
         slug: 'call-of-duty-2',
-        language: 'de',
         content:
-          '# Call of Duty 2\nUm dies zu spielen muss im Lan Launcher ein key Generiert werden. \nDies kann man auf der Spiele Seite in der Linken unteren Ecke machen. \nDieser muss dann im Spiel in den Mehrspieler optionen eingegeben werden\n',
+          '# Call of Duty 2\nUm dies zu spielen muss im Lan Launcher ein key Generiert werden. \nDies kann man auf der Spiele Seite in der Linken unteren Ecke machen. \nDieser muss dann im Spiel in den Mehrspieler optionen eingegeben werden..\n',
+        language: 'de',
       },
       {
+        id: 2,
         name: 'Battlefield Bad Company 2',
         slug: 'battlefield-bad-company-2',
-        language: 'de',
         content:
-          '# Battlefield Bad Company 2\nUm sich mit dem Lan Master Server zu verbinden muss die Datei `D:\\LAN\\bfbc2\\local\\bfbc2.ini` bearbeiten werden.\nDort muss der Host auf `192.168.3.15` gesetzte werden.\nDanach kann das spiel gestartet werden. Im Spielmenü musst du dann auf Anmelden klicken und dort auf erstellen.\nHier musst du wie im normalen Spiel einen Account erstellen, wobei du fake daten verwenden kannst. Du musst sie dir nur für später merken\n',
+          '# Battlefield Bad Company 2\n\n\nUm sich mit dem Lan Master Server zu verbinden muss die Datei `D:\\LAN\\bfbc2\\local\\bfbc2.ini` bearbeiten werden.\n\nDort muss der Host auf `192.168.3.15` gesetzte werden.\n\nDanach kann das spiel gestartet werden. Im Spielmenü musst du dann auf Anmelden klicken und dort auf erstellen.\nHier musst du wie im normalen Spiel einen Account erstellen, wobei du fake daten verwenden kannst. Du musst sie dir nur für später merken2\n',
+        language: 'de',
       },
       {
+        id: 3,
         name: 'Battlefield 1942',
         slug: 'battlefield-1942',
-        language: 'de',
         content:
-          '# Battlefield 1942\nGebt als Server-IP folgende ein: \n192.168.3.15\n\nDie Installation schlägt bei manchen fehl, hier eine Anleitung um es trotzdem zum laufen zu bringen:\n\nDie Installation im ETI Launcher wird als inkomplett angezeigt.\nGehe in den Ordner, den du für den ETI Launcher als Installationspfad ausgewählt hast.\nGehe in den bf1942 Ordner und kopiere den Speicherort. \nSuche auf deinem PC nach "powershell", führe einen Rechtsklick aus und wähle "Als Administrator ausführen"\nGebe "cd" ein und führe einen Rechtsklick in dem Konsolenfenster aus (fügt den Speicherort der Installation ein)\n\nAls nächstes Starten wir das Spiel mit:\n.\\game_start.cmd .\\local 0 de test\n',
+          '# Battlefield 1942\nGebt als Server-IP folgende ein: \n`192.168.3.201`\nDie Installation schlägt bei manchen fehl, hier eine Anleitung um es trotzdem zum laufen zu bringen:\n\nDie Installation wird als inkomplett angezeigt.\nGehe in den Ordner, den du als Installationspfad ausgewählt hast.\nGehe in den bf1942 Ordner und kopiere den Speicherort. \nSuche auf deinem PC nach "powershell", führe einen Rechtsklick aus und wähle "Als Administrator ausführen"\nGebe "cd" ein und führe einen Rechtsklick in dem Konsolenfenster aus [fügt den Speicherort der Installation ein]\n\nAls nächstes Starten wir das Spiel mit:\n.\\game_start.cmd .\\local 0 de test',
+        language: 'de',
       },
       {
-        name: 'Battlefield 3',
+        id: 4,
+        name: 'Battlefield 3 & 4',
         slug: 'battlefield-3',
-        language: 'de',
         content:
-          '# Battlefield 3\n\nSpiel starten dann öffnet sich eine Konsole.\nZunächst muss man die Nummer drei auswählen. Dort wählt man seine Windows version.\nIm Anschluss zurück ins Hauptmenü der Konsole.\nDort wählt man die Nummer zwei und gibt als IP folgendes ein`192.168.3.15`.\nWenn man auf `enter` drückt öffnet sich der Browser für Battlelog. Dort klickt man auf registrieren. Dafür kann eine Fake E-Mail adresse benutzt werden.',
+          '# Battlefield 3 & 4\n\n## Custom Master Server Anleitung\n\n1. **Spiel starten:** Dadurch öffnet sich ein CMD-Fenster.\n2. **Serverwahl:** Geben Sie `2` für die Option `Enter Battlelog IP-Address` ein.\n3. **IP-Adresse eingeben:** Tippen Sie die Master Server IP `192.168.3.201` ein.\n4. **Battlelog-Zugang:** Drücken Sie `Enter`. Ihr Standardbrowser öffnet sich und zeigt das Battlelog an.\n5. **Registrierung:** \n   - Klicken Sie auf `Anmelden` und dann auf `Registrieren`.\n   - Geben Sie eine beliebige E-Mail-Adresse und ein einfaches, merkbares Passwort ein.\n   - **Hinweis:** Die E-Mail-Adresse wird nicht verifiziert und es werden keine E-Mails an diese Adresse gesendet.\n',
+        language: 'de',
       },
       {
+        id: 5,
         name: 'Warcraft 3',
         slug: 'warcraft-3',
-        language: 'de',
         content:
-          '#Warcraft 3\n\nEs kann sein das es mehrfach gestartet werden muss.\nWenn es gestartet ist und dort ein Fenster aufgeht mit `Migration`, diesen erst gewähren lassen. Mit hoher Wahrscheinlichkeit schlägt die Migration fehl. Dann einfach auf `ignorieren` klicken und dann auf `ok`',
+          '#Warcraft 3\n\nEs kann sein das es mehrfach gestartet werden muss.\nWenn es gestartet ist und dort ein Fenster aufgeht mit `Migration`, diesen erst gewähren lassen. Mit hoher Wahrscheinlichkeit schlägt die Migration fehl. Dann einfach auf `ignorieren` klicken und dann auf `ok`\n\nWenn man neue Maps braucht oder spezifische maps braucht kann man diese sich hier runterladen [https://wc3maps.com/maps][https://wc3maps.com/maps]',
+        language: 'de',
+      },
+      {
+        id: 6,
+        name: 'DC++',
+        slug: 'DC++',
+        content:
+          '#Idioten-How2 für den Chatserver: DC++\n\nDamit ihr mit anderen Nutzern auf der LAN chatten und eure selbstgedrehten Videos/Fotos tauschen könnt hier eine Anleitung, wie ihr euch zu dem Chatserver verbindet.\n\n##Installation:\n\nUm auf den Chatserver zuzugreifen müsst ihr euch die Client-Software herunterladen. \nDas "Original" DC++ funktioniert bei den meisten am Besten:\n\n[Download DC++][https://intranet.lan.example/static/downloads/DCPlusPlus-0.881.exe]\n\n\nDa es die wenigsten Probleme mit DC++ gibt empfehlen wir diesen Client als erstes zu testen und ORDENTLICH zu konfigurieren.\n\n\n##Konfiguration:\nSolltet ihr von eurer Firewall gefragt werden, ob der Client durch darf müsst ihr dies natürlich erlauben. Keine Angst, das LAN ist nach und von außen von einer Firewall geschützt.\n\n\n\nEgal welchen Client ihr Nutzt, als erstes gebt ihr euch einen Nickname!\n ![nick.png][http://localhost:3000/public/files/nick.png]\nWählt eure LAN-Karte aus [gerade mit mehreren LAN-Geräten ist das nicht unwichtig] und sucht danach die "Connection Settings" bzw. "Verbindungseinstellungen". Dort klickt ihr euch durch, bis ihr eine "Aktive Verbindung" einstellen könnt.\n![mode.png][http://localhost:3000/public/files/mode.png]\n\n\n\n## Verbindung\n\nDie IP des Servers, 192.168.3.150, tragt ihr am Besten in den Favoriten ein [Symbol mit Sternchen].\n\n![adress.png][http://localhost:3000/public/files/adress.png]\n\nIn Regel gibt der Server eine Meldung aus, sollte es nicht geklappt haben. Bekommt ihr aber einen Timeout ist das wahrscheinlichste Szenario, dass der DC Server gerade nicht an ist. Sollte es bei eurem Sitznachbarn funktionieren überprüft eure Settings gewissenhaft.',
+        language: 'de',
+      },
+      {
+        id: 7,
+        name: 'Call of Duty 4 Modern Warfare',
+        slug: 'Call-of-Duty-4-Modern-Warfare',
+        content:
+          '# Call of Duty 4 Modern Warfare\nZunächst einmal muss das spiel installiert und einmal gestartet worden sein, wobei ihr euch ein eigenes Profil angelegt habt.\nUm level 55 für die Lan zu sein kann man sich [hier][/static/markdown/2b74ba84-e789-432d-8698-d2ee1e4eb983.zip] ein Profile und key code runterladen.\nDen Content von `userName` in folgenden Pfad werfen `YOUR_PATH\\cod4\\local\\players\\profiles\\YOUR_PROFILE_NAME`.\nDen keycode könnt kann man im Spiel unter `Einstellungen/Multiplayer Einstellungen` hinterlegen',
+        language: 'de',
+      },
+      {
+        id: 8,
+        name: 'Call of Duty 6 Modern Warfare 2',
+        slug: 'Call-of-Duty-6-Modern-Warfare-2',
+        content:
+          '# Call Of Duty 6 Modern Warfare 2  \n\n\nUm alle Freischaltungen zu haben, einmal im Menü auf Barracks gehen und dort kann man "unlock all" klicken.\nWenn Ihr die Auflösung nicht ändern könnt, weil das Spiel dabei abschmiert, könnt ihr in `YOUR_PATH\\cod6\\local\\players\\iw4x_config.cfg` den Eintrag `seta r_mode "2560x1440"` so editieren wie ihr eure config braucht.\n',
+        language: 'de',
+      },
+      {
+        id: 9,
+        name: 'C&C Generals Zero:Hour',
+        slug: 'CandC-Generals-Zero:Hour',
+        content:
+          '# C&C Generals Zero:Hour\n\nWenn ihr einen DirectX Fehler beim starten habt und eine AMD Grafikkarte gibt es ein Problem mit den Treibern. Dafür müsst ihr folgende zwei Dateien aus dem Spieleverzeichnis löschen. `YOUR_PATH/cncgen/local/dbghelp.dll` und `YOUR_PATH/cncgen/local/ZeroHour/dbghelp.dll`',
+        language: 'de',
+      },
+      {
+        id: 10,
+        name: 'RenegadeX',
+        slug: 'RenegadeX',
+        content:
+          '#RenegadeX \n\n## Spielername\nDen Multiplayer Spielername kann man im launcher oben links über Servern ändern.\n\n## Multiplayer server\nAufgrund bestimmter Einschränkungen werden die Server nicht in der allgemeinen Serverliste angezeigt. Um sie zu erreichen, ist eine manuelle Eingabe erforderlich:\n\n1. Im Launcher die Option Single Player auswählen.\n2. Zum Mehrspieler-Browser navigieren.\n3. Die IP-Adresse und den Port des gewünschten Servers eingeben.\n\nEine Übersicht der verfügbaren Server befindet sich [hier][https://intranet.lan.example/server].\n',
+        language: 'de',
+      },
+      {
+        id: 11,
+        name: 'Counter Strike 1.6',
+        slug: 'Counter-Strike-1.6',
+        content:
+          '# Counter Strike 1.6\n\nMit der ETI version landet der Server nicht in der Browser liste diese muss mit der console aufgerufen werden. `connect 192.168.3.225:27015`.\n\nUm die Fun maps schneller runterzuladen gibt es [hier][/downloads] die Dateien die man unter folgenden ordner packen muss: `YOUR_PATH\\goldsrc\\local\\ls-cs16\\cstrike_downloads`',
+        language: 'de',
       },
     ])
     .execute()

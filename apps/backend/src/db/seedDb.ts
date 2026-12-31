@@ -1,6 +1,4 @@
-import mysql from 'mysql2/promise'
-import 'dotenv/config'
-import { drizzle } from 'drizzle-orm/mysql2'
+import { MySql2Database } from 'drizzle-orm/mysql2'
 import seedSettings from './seeds/seedSettings'
 import seedMarkupContent from './seeds/seedMarkupContent'
 import seedMenu from './seeds/seedMenu'
@@ -9,17 +7,9 @@ import seedPermissions from './seeds/seedPermissions'
 import seedUsers from './seeds/seedUsers'
 import seedGameInformation from './seeds/seedGameInformation'
 import seedRules from './seeds/seedRules'
+import seedGames from './seeds/seedGames'
 
-const run = async () => {
-  const poolConnection = mysql.createPool({
-    database: process.env.APP_MYSQL_DATABASE,
-    host: process.env.APP_MYSQL_HOST,
-    user: process.env.APP_MYSQL_USER,
-    password: process.env.APP_MYSQL_PASSWORD,
-    port: parseInt(process.env.APP_MYSQL_PORT, 10),
-  })
-  const db = drizzle(poolConnection)
-
+export default async function seedDb(db: MySql2Database) {
   await seedSettings(db)
   await seedMarkupContent(db)
   await seedMenu(db)
@@ -28,10 +18,5 @@ const run = async () => {
   await seedUsers(db)
   await seedGameInformation(db)
   await seedRules(db)
-
-  await poolConnection.end()
+  await seedGames(db)
 }
-
-// this is a script so its not needed to await the main run function
-// eslint-disable-next-line @typescript-eslint/no-floating-promises
-run()

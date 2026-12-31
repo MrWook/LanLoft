@@ -1,7 +1,7 @@
 version: '3.8'
-name: 'lan-loft'
+name: 'lan-loft2'
 networks:
-  lan-loft:
+  lan-loft2:
     driver: bridge
 volumes:
   mariadbdata: {}
@@ -10,18 +10,18 @@ services:
     image: mariadb:11.4.2
     volumes:
       # Preload files for MySQL data
-      - ./src/db/setup:/docker-entrypoint-initdb.d:z
+      - ./apps/backend/src/db/setup:/docker-entrypoint-initdb.d:z
       # We have to save MySQL volume that will be used in upgrade
       - mariadbdata:/var/lib/mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${APP_MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${APP_MYSQL_DATABASE}
-      MYSQL_USER: ${APP_MYSQL_USER}
-      MYSQL_PASSWORD: ${APP_MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: "***REMOVED***"
+      MYSQL_DATABASE: "lanloft"
+      MYSQL_USER: "lanloft"
+      MYSQL_PASSWORD: "abced12345"
     ports:
       - 3306:3306
     networks:
-      - lan-loft
+      - lan-loft2
   frontend:
     image: lanloft-frontend
     environment:
@@ -34,15 +34,17 @@ services:
     ports:
       - 2999:2999
     networks:
-      - lan-loft
+      - lan-loft2
   backend:
     image: lanloft-backend
+    depends_on:
+      - mysql
     environment:
       APP_PORT: "3000"
       APP_FRONTEND: "http://localhost:2999"
-      APP_MYSQL_DATABASE: "orga"
+      APP_MYSQL_DATABASE: "lanloft"
       APP_MYSQL_HOST: "mysql"
-      APP_MYSQL_USER: "orga"
+      APP_MYSQL_USER: "lanloft"
       APP_MYSQL_PASSWORD: "abced12345"
       APP_MYSQL_PORT: "3306"
       APP_JWT_SECRET: "***REMOVED***Secret"
@@ -50,4 +52,4 @@ services:
     ports:
       - 3000:3000
     networks:
-      - lan-loft
+      - lan-loft2

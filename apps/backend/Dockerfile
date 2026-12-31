@@ -1,6 +1,10 @@
 ARG NODE_VERSION=24.13.0
 FROM node:${NODE_VERSION}-slim
 
+LABEL org.opencontainers.image.source=https://github.com/MrWook/LanLoft/tree/main/apps/backend
+LABEL org.opencontainers.image.description="Backend image for LanLoft"
+LABEL org.opencontainers.image.licenses=MIT
+
 ENV NODE_ENV=production
 ENV PORT=3000
 COPY package.json /app/

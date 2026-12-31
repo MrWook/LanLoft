@@ -24,6 +24,17 @@ run
 docker compose up -d
 ```
 
+push 
+```
+echo $GITHUB_PRIVAT_ACCESS_TOKEN | docker login ghcr.io -u USERNAME --password-stdin
+
+docker tag lanloft-frontend:latest ghcr.io/mrwook/lanloft-frontend:latest
+docker tag lanloft-backend:latest ghcr.io/mrwook/lanloft-backend:latest
+
+docker push ghcr.io/mrwook/lanloft-frontend:latest
+docker push ghcr.io/mrwook/lanloft-backend:latest
+```
+
 Idee für preview modus:
 neue seite preview mode
 dort kann man sich eine preview zusammen bauen

@@ -1,7 +1,11 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { drizzle } from 'drizzle-orm/mysql2'
+import { migrate } from 'drizzle-orm/mysql2/migrator'
 import mysql from 'mysql2/promise'
 import fastifyPlugin from 'fastify-plugin'
+import path from 'path'
+import seedDb from '../../db/seedDb'
+import SettingsRepository from '../../db/repository/Settings'
 
 const drizzlePlugin: FastifyPluginAsync = async (fastify) => {
   const poolConnection = mysql.createPool({
@@ -23,6 +27,18 @@ const drizzlePlugin: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onClose', async () => {
     await poolConnection.end()
   })
+
+  fastify.log.info('Drizzle start migration')
+  const migrationsFolder = path.join(__dirname, '../../db/migrations')
+  await migrate(db, { migrationsFolder })
+  fastify.log.info('Drizzle finished migration')
+  const settingsRepository = new SettingsRepository(db)
+  const settings = await settingsRepository.findAll()
+  if (settings.length === 0) {
+    fastify.log.info('Drizzle start seeding')
+    await seedDb(db)
+    fastify.log.info('Drizzle finished seeding')
+  }
 }
 
 export default fastifyPlugin(drizzlePlugin)

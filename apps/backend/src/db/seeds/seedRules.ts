@@ -9,7 +9,7 @@ export default async function seedMenu(db: MySql2Database) {
     .values([
       {
         id: 1,
-        text: 'Straßenschuhe innerhalb der Turnhalle sind verboten.',
+        text: 'Straßenschuhe innerhalb der Aula sind verboten. Bitte zieht diese aus und benutzt Hausschuhe oder Socken.',
         type: ListTypes.RULE,
         language: 'de',
       },
@@ -27,7 +27,7 @@ export default async function seedMenu(db: MySql2Database) {
       },
       {
         id: 5,
-        text: 'Essen am Platz ist verboten.',
+        text: 'Essen und offene Getränke [z.B. Becher, Gläser, Humpen, Trinkschädel etc.] am Platz ist verboten. Snacks und Flaschen sind erlaubt.',
         type: ListTypes.RULE,
         language: 'de',
       },
@@ -39,31 +39,31 @@ export default async function seedMenu(db: MySql2Database) {
       },
       {
         id: 7,
-        text: 'Der Vorraum zu den Toiletten sind die ganze Nacht geöffnet.',
+        text: 'Ab 22:00 Uhr herrscht Nachtruhe.',
         type: ListTypes.RULE,
         language: 'de',
       },
       {
         id: 8,
-        text: 'Ab 22:00 Uhr herrscht Nachtruhe also Klappe halten. Zudem wird ab 01:00 die Halle zu gemacht und um 06:00 wieder geöffnet.',
-        type: ListTypes.RULE,
-        language: 'de',
-      },
-      {
-        id: 9,
         text: 'Es dürfen nur die vorhanden Mehrfachstecker benutzt werden.',
         type: ListTypes.RULE,
         language: 'de',
       },
       {
-        id: 10,
+        id: 9,
         text: 'Es darf nicht auf dem Schulgelände geparkt werden.',
         type: ListTypes.RULE,
         language: 'de',
       },
       {
-        id: 11,
+        id: 10,
         text: 'Keine Essensreste draußen in die Mülltonnen schmeißen.',
+        type: ListTypes.RULE,
+        language: 'de',
+      },
+      {
+        id: 11,
+        text: 'Es dürfen nur Fotos/Videos gemacht werden, wenn keine Gesichter zu sehen sind oder die Personen es erlauben.',
         type: ListTypes.RULE,
         language: 'de',
       },

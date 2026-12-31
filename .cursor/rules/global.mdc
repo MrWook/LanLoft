@@ -100,7 +100,7 @@ Project Structure:
 
 Database (Drizzle ORM):
 - Define schemas in packages/shared/src/db/schema
-- Keep migrations in apps/backend/src/db/.drizzle
+- Keep migrations in apps/backend/src/db/migrations
 - Use repository pattern for database operations
 - Implement proper error handling for database operations
 

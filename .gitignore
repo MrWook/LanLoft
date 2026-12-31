@@ -42,7 +42,6 @@ yarn-error.log*
 
 # turbo
 .turbo
-.drizzle
 apps/backend/src/public/files
 apps/backend/src/public/images
 
