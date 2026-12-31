@@ -126,6 +126,7 @@ export default () => {
   // only drops the subscription, like for any session that is gone.
   const forgetAccount = async () => {
     resetState()
+    await forgetOfflineUser()
     await forgetNotifications(false)
   }
 
@@ -152,7 +153,13 @@ export default () => {
     }
     // the session ended elsewhere, e.g. a logout in another tab, so this tab must not stay logged in
     if (response.status === MeStatus.NOT_LOGGED_IN) {
+      // Only a tab that was logged in leaves pages of that user behind. A guest's load must keep the pages the worker
+      // just cached.
+      const wasLoggedIn = user.value.isLoggedIn
       resetState()
+      if (wasLoggedIn) {
+        await nuxtApp.runWithContext(() => forgetOfflineUser())
+      }
       return false
     }
     if (response.status === MeStatus.INVALID || checkExpiration(response.exp)) {

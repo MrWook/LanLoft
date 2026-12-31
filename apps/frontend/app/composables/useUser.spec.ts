@@ -365,6 +365,17 @@ describe('useUser', () => {
       expect(getReconnectSpy()).toHaveBeenCalledOnce()
     })
 
+    it('clears the cached pages when the account is gone', async () => {
+      storage.set('lanloft-last-user', '1')
+      const { user, forgetAccount } = useUser()
+      user.value = { ...loggedInUser }
+
+      await forgetAccount()
+
+      expect(cacheDelete).toHaveBeenCalledExactlyOnceWith('pages-offline')
+      expect(storage.has('lanloft-last-user')).toBe(false)
+    })
+
     it('should reset the user and drop the subscription in the browser only', async () => {
       const { user, forgetAccount } = useUser()
       user.value = { ...loggedInUser }
@@ -553,6 +564,30 @@ describe('useUser', () => {
   })
 
   describe('checkUser', () => {
+    it('clears the cached pages when the session ended elsewhere', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        status: MeStatus.NOT_LOGGED_IN,
+      })
+      storage.set('lanloft-last-user', '1')
+      const { user, checkUser } = useUser()
+      user.value = { ...loggedInUser }
+
+      expect(await checkUser()).toBe(false)
+
+      expect(cacheDelete).toHaveBeenCalledExactlyOnceWith('pages-offline')
+      expect(storage.has('lanloft-last-user')).toBe(false)
+    })
+
+    it('keeps the cached pages of a guest', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        status: MeStatus.NOT_LOGGED_IN,
+      })
+
+      expect(await useUser().checkUser()).toBe(false)
+
+      expect(cacheDelete).not.toHaveBeenCalled()
+    })
+
     it('should restore the session with the cookie of the request', async () => {
       vi.mocked(useRequestHeaders).mockReturnValue({ cookie: 'token=abc' })
       vi.mocked(useApiCall).mockResolvedValue({
