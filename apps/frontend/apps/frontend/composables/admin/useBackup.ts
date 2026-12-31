@@ -22,8 +22,10 @@ export default function useBackup() {
     if (!file) {
       return false
     }
-    const day = new Date().toISOString().slice(0, 10)
-    download(file, `lanloft-backup-${day}.tar.gz`)
+    // the same name as the backend's backupFileName: the day and the minute in UTC
+    const iso = new Date().toISOString()
+    const time = iso.slice(11, 16).replace(':', '')
+    download(file, `lanloft-backup-${iso.slice(0, 10)}-${time}.tar.gz`)
     return true
   }
 

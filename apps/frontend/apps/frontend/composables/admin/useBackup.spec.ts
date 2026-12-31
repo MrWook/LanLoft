@@ -21,6 +21,7 @@ describe('useBackup', () => {
   })
 
   it('downloads the backup as a file', async () => {
+    vi.setSystemTime(new Date('2026-12-08T09:05:30.000Z'))
     const blob = new Blob(['gz'])
     vi.mocked(useApiCall).mockResolvedValue(blob)
     const { downloadBackup } = useBackup()
@@ -32,7 +33,7 @@ describe('useBackup', () => {
     })
     expect(download).toHaveBeenCalledWith(
       blob,
-      expect.stringMatching(/^lanloft-backup-\d{4}-\d{2}-\d{2}\.tar\.gz$/),
+      'lanloft-backup-2026-12-08-0905.tar.gz',
     )
   })
 

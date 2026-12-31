@@ -3,12 +3,17 @@ import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { screen } from '@testing-library/vue'
 import renderComponent from '~~/tests/utils/renderComponent'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import reloadWhenServerIsBack from '~/utils/reloadWhenServerIsBack'
 import useWakeLock from '~/composables/utils/useWakeLock'
 import ScreenLayout from './screen.vue'
 
 vi.mock('~/composables/utils/useWakeLock', () => ({
   default: vi.fn(() => ({ active: ref(false) })),
 }))
+
+vi.mock('~/utils/reloadWhenServerIsBack')
 
 const renderLayout = () => {
   return renderComponent(ScreenLayout, {
@@ -36,5 +41,13 @@ describe('screen layout', () => {
     renderLayout()
 
     expect(useWakeLock).toHaveBeenCalledOnce()
+  })
+
+  it('should wait for the server and reload when a restore restarts it', () => {
+    renderLayout()
+
+    publishLiveUpdate(LiveUpdateTopic.SERVER_RESTART)
+
+    expect(reloadWhenServerIsBack).toHaveBeenCalledOnce()
   })
 })
