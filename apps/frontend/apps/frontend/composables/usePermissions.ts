@@ -50,6 +50,14 @@ export default () => {
     return Boolean(route)
   }
 
+  // A page is allowed when the user may load its data, unless its entry names the route that grants access
+  const checkMenuEntryPermission = (entry: MenuRoutes) => {
+    if (entry.permissionRouteName) {
+      return checkPermissionByRouteName(entry.permissionRouteName)
+    }
+    return getUserMenuEntryPermission(entry.props?.to ?? '')
+  }
+
   // const checkBtnPermission = () => {}
 
   const parseMenuWithPermissions = (menu: MenuRoutes[]) => {
@@ -61,9 +69,7 @@ export default () => {
         hasChildren = filteredChildren.length > 0
       }
       if (entry.needPermission) {
-        const hasPermissionData = getUserMenuEntryPermission(
-          entry.props?.to ?? '',
-        )
+        const hasPermissionData = checkMenuEntryPermission(entry)
 
         if ((hasPermissionData || hasChildren) && entry.isActive)
           filtered.push({
@@ -101,9 +107,8 @@ export default () => {
     if (!menuEntry.needPermission) {
       return true
     }
-    const hasPermissionData = getUserMenuEntryPermission(pathTo)
 
-    return hasPermissionData
+    return checkMenuEntryPermission(menuEntry)
   }
 
   return {

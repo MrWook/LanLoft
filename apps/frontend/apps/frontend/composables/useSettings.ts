@@ -22,6 +22,8 @@ export interface MenuRoutes {
     fluid?: boolean
   }
   needPermission?: boolean
+  // Route config name that grants access to the page, for pages whose GET route is public (see usePermissions)
+  permissionRouteName?: string
   isActive?: boolean
 }
 

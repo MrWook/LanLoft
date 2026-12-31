@@ -26,7 +26,6 @@
         </VCol>
       </VRow>
 
-      <div>{{ data }}</div>
       <FormDayTimePicker
         v-model="model.start"
         :start="start"

@@ -33,6 +33,23 @@ for (const path of adminPages) {
   })
 }
 
+// Counterpart of tests/public/readOnly.spec.ts
+const editablePages = [
+  '/general/rules',
+  '/general/downloads',
+  '/gaming/gameInformation',
+  '/gaming/server',
+  '/gaming/timetable',
+]
+
+for (const path of editablePages) {
+  test(`admin can add content on ${path}`, async ({ page }) => {
+    await page.goto(path)
+
+    await expect(page.getByTestId('dialog-open-add')).toBeVisible()
+  })
+}
+
 test('users page lists the admin user', async ({ page }) => {
   await page.goto('/admin/users')
 

@@ -5,5 +5,12 @@
     "noUncheckedIndexedAccess": false,
     "types": ["nuxt"]
   },
-  "include": ["./@types", ".nuxt/nuxt.d.ts", "./**/*", "eslint.config.mjs"]
+  // nuxt.d.ts only has the app types, modules.d.ts adds the config keys of modules (e.g. `pwa`) for nuxt.config.ts
+  "include": [
+    "./@types",
+    ".nuxt/nuxt.d.ts",
+    ".nuxt/types/modules.d.ts",
+    "./**/*",
+    "eslint.config.mjs"
+  ]
 }

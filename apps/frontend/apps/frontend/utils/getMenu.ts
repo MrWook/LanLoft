@@ -117,6 +117,8 @@ export default () => {
           key: 'settings',
           props: { to: '/admin/settings', appendIcon: 'mdi-cog' },
           needPermission: true,
+          // every visitor loads the settings, only editing them is restricted
+          permissionRouteName: 'settingsEdit',
         },
         {
           id: 22,

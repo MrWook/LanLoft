@@ -1,3 +1,4 @@
+import type { ModuleOptions } from '@vite-pwa/nuxt'
 import pkg from '../../../package.json'
 
 export default {
@@ -11,15 +12,10 @@ export default {
       type: 'image/png',
     },
   ],
-  dir: 'auto',
   lang: 'de-DE',
   background_color: '#121212',
   theme_color: '#212121',
-  appleStatusBarStyle: 'black-translucent',
   display: 'standalone',
   orientation: 'any',
   start_url: './?pwa',
-  version: pkg.version,
-  pixel_art: false,
-  loadManifestWithCredentials: process.env.NODE_ENV === 'stage',
-}
+} satisfies Exclude<ModuleOptions['manifest'], false | undefined>

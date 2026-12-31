@@ -16,9 +16,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   }
 
+  // Attendees send feedback without an account, the nickname is optional and the IP is stored with it
   fastify.post(
     '',
-    { schema, config: { isPermissionNeeded: true, name: 'feedbackCreate' } },
+    { schema, config: { isPermissionNeeded: false, name: 'feedbackCreate' } },
     async (request) => {
       const feedbackRepository = new FeedbackRepository(fastify.db)
       const result = await feedbackRepository.create({

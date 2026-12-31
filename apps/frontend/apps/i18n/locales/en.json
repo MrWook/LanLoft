@@ -44,7 +44,8 @@
       "header": "Rules",
       "dialog": {
         "header": "Add rule",
-        "name": "Rules"
+        "text": "Rule",
+        "language": "Language"
       }
     },
     "games": {

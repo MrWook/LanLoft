@@ -1,3 +1,4 @@
+import type { AppHeadMetaObject } from 'nuxt/schema'
 import pkg from '../../../package.json'
 
 export default {
@@ -12,27 +13,22 @@ export default {
     },
 
     {
-      hid: 'description',
       name: 'description',
       content: pkg.description,
     },
     {
-      hid: 'author',
       name: 'author',
       content: pkg.author,
     },
     {
-      hid: 'version',
       name: 'version',
       content: pkg.version,
     },
     {
-      hid: 'keywords',
       name: 'keywords',
       content: 'default, superSite, rofl',
     },
     {
-      hid: 'robots',
       name: 'robots',
       content: 'index,follow',
     },
@@ -68,11 +64,9 @@ export default {
       href: '/favicon.ico',
     },
   ],
-  metaInfo: {
-    noscript: [
-      {
-        innerHTML: 'This website requires JavaScript to work properly.',
-      },
-    ],
-  },
-}
+  noscript: [
+    {
+      textContent: 'This website requires JavaScript to work properly.',
+    },
+  ],
+} satisfies AppHeadMetaObject
