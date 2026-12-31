@@ -8,7 +8,7 @@ import {
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import {
   findDroppedImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
 } from '../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -57,7 +57,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'gameInformationUpdateContent',
         })
       }
-      await removeUnusedMarkupImages(
+      await markUnnamedMarkupImages(
         fastify,
         findDroppedImagePaths(before?.content, content),
       )

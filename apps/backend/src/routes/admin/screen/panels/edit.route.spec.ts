@@ -4,7 +4,7 @@ import ScreenPanelsRepository from '../../../../db/repository/ScreenPanels'
 import { ErrorCodes } from '../../../../fastify/errors/customErrors'
 import setupFastify from '../../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../../tests/tournament/routeHarness'
-import { removeUnusedMarkupImages } from '../../../../services/markup/markupImages'
+import { markUnnamedMarkupImages } from '../../../../services/markup/markupImages'
 import editRoute from './edit.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -12,7 +12,7 @@ vi.mock('../../../../services/markup/markupImages', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../../services/markup/markupImages')
   >()),
-  removeUnusedMarkupImages: vi.fn(),
+  markUnnamedMarkupImages: vi.fn(),
 }))
 
 const put = async (payload: object, url = '/admin/screen/panels/3') => {
@@ -65,7 +65,7 @@ describe('PUT /admin/screen/panels/:id', () => {
     const response = await put({ ...body, markup: '![](/public/images/b.png)' })
 
     expect(response.statusCode).toBe(200)
-    expect(removeUnusedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+    expect(markUnnamedMarkupImages).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       ['/images/a.png'],
     )
@@ -121,6 +121,6 @@ describe('PUT /admin/screen/panels/:id', () => {
 
     expect(response.statusCode).toBe(404)
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.screenPanelNotFound)
-    expect(removeUnusedMarkupImages).not.toHaveBeenCalled()
+    expect(markUnnamedMarkupImages).not.toHaveBeenCalled()
   })
 })

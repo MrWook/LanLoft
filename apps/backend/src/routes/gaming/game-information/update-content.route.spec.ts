@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import setupFastify from '../../../../tests/setup/setupFastify'
-import { removeUnusedMarkupImages } from '../../../services/markup/markupImages'
+import { markUnnamedMarkupImages } from '../../../services/markup/markupImages'
 import updateContentRoute from './update-content.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -9,7 +9,7 @@ vi.mock('../../../services/markup/markupImages', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../services/markup/markupImages')
   >()),
-  removeUnusedMarkupImages: vi.fn(),
+  markUnnamedMarkupImages: vi.fn(),
 }))
 
 const SAVED = {
@@ -44,7 +44,7 @@ describe('PUT /gaming/game-information/:id/content', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(removeUnusedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+    expect(markUnnamedMarkupImages).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       ['/images/a.png'],
     )
@@ -148,7 +148,7 @@ describe('PUT /gaming/game-information/:id/content', () => {
 
     expect(response.statusCode).toBe(409)
     expect(response.json<ErrorBody>().code).toBe('gameInformationChanged')
-    expect(removeUnusedMarkupImages).not.toHaveBeenCalled()
+    expect(markUnnamedMarkupImages).not.toHaveBeenCalled()
   })
 
   it('should reject a body without the version', async () => {

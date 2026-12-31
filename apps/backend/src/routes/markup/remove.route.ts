@@ -7,7 +7,7 @@ import {
 import MarkupContentRepository from '../../db/repository/MarkupContent'
 import {
   findMarkupImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
 } from '../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -38,8 +38,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'markupDelete' })
       }
-      // The other language of the page may still name an image, which the check after the delete keeps
-      await removeUnusedMarkupImages(
+      // The other language of the page may still name an image, which the removal after the grace period keeps
+      await markUnnamedMarkupImages(
         fastify,
         findMarkupImagePaths(removed?.content),
       )

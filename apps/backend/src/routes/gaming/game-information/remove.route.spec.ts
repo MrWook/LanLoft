@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { readAudit } from '../../../services/auditLog/auditContext'
-import { removeUnusedMarkupImages } from '../../../services/markup/markupImages'
+import { markUnnamedMarkupImages } from '../../../services/markup/markupImages'
 import removeGameInformationRoute from './remove.route'
 
 vi.mock('../../../services/markup/markupImages', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../services/markup/markupImages')
   >()),
-  removeUnusedMarkupImages: vi.fn(),
+  markUnnamedMarkupImages: vi.fn(),
 }))
 
 const SAVED = {
@@ -47,7 +47,7 @@ describe('DELETE /gaming/game-information/:slug', () => {
     expect(removeMock).toHaveBeenCalledOnce()
     expect(removeMock).toHaveBeenCalledWith('Age-of-Empires-II', 'en')
     // its images go once the row did, unless another text names them
-    expect(removeUnusedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+    expect(markUnnamedMarkupImages).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       new Set(['/images/a.png', '/images/b.png']),
     )
@@ -102,6 +102,6 @@ describe('DELETE /gaming/game-information/:slug', () => {
     })
 
     expect(response.statusCode).toBe(404)
-    expect(removeUnusedMarkupImages).not.toHaveBeenCalled()
+    expect(markUnnamedMarkupImages).not.toHaveBeenCalled()
   })
 })

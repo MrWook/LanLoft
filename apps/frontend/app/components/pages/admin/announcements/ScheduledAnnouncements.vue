@@ -131,6 +131,9 @@ defineProps<Props>()
 const $emit = defineEmits<{
   deleted: []
   sent: []
+  // A send or delete the server refused: the entry was sent, moved on or deleted meanwhile, so the page reloads the
+  // list at once rather than wait for the live update, which a dropped connection may never bring.
+  refused: []
   edit: [announcement: ScheduledAnnouncementEntry]
 }>()
 
@@ -177,6 +180,8 @@ const onConfirmRemove = async (announcement: ScheduledAnnouncementEntry) => {
   const success = await $announcements.apiScheduledDelete(announcement.id)
   if (success) {
     $emit('deleted')
+  } else {
+    $emit('refused')
   }
 }
 
@@ -193,8 +198,15 @@ const onConfirmSendNow = async (announcement: ScheduledAnnouncementEntry) => {
   const response = await runSend(announcement.id, () =>
     $announcements.apiScheduledSend(announcement.id, announcement.sendAt),
   )
+  // A second confirm while the send runs sent nothing (the dialog closes and the row's button waits, so it is only a
+  // guard), the running one tells the page
+  if (response === false) {
+    return
+  }
   if (response) {
     $emit('sent')
+  } else {
+    $emit('refused')
   }
 }
 </script>

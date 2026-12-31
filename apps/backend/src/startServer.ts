@@ -17,6 +17,7 @@ const startServer = async () => {
       sendWebhooks: true,
       sendScheduledAnnouncements: true,
       pruneAuditLog: true,
+      sweepMarkupImages: true,
       watchStorage: true,
       syncLanServer: true,
     })

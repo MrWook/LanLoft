@@ -8,7 +8,7 @@ import GameInformationRepository from '../../../db/repository/GameInformation'
 import { auditRequest } from '../../../services/auditLog/auditContext'
 import {
   findMarkupImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
 } from '../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -57,8 +57,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'gameInformationDelete' })
       }
-      // The game's text in the other language may still name an image, which the check after the delete keeps
-      await removeUnusedMarkupImages(
+      // The game's text in the other language may still name an image, which the removal after the grace period keeps
+      await markUnnamedMarkupImages(
         fastify,
         findMarkupImagePaths(removed?.content),
       )

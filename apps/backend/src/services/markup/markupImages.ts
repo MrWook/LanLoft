@@ -9,6 +9,7 @@ import timetableTable from '../../db/schema/independent/timetable'
 import tournamentsTable from '../../db/schema/tournament/tournaments'
 import foodRunsTable from '../../db/schema/foodRuns/foodRuns'
 import pollTable from '../../db/schema/poll/poll'
+import { isRestoreRunning } from '../backup/restoreLock'
 
 // A pasted image sits in the text as its url below /public, `/public/images/<name>` (older ones `/public/files/<name>`),
 // which the renderer puts the API url in front of. The stored path is that url without /public.
@@ -28,19 +29,51 @@ export const findDroppedImagePaths = (
   return [...findMarkupImagePaths(before)].filter((path) => !kept.has(path))
 }
 
-// Runs once the text is saved or removed, so it sees the committed texts: an image another text still names (another
-// language of the page, a game text) stays, any other loses its file row and its file. The save already holds, so a
-// failure is only logged and leaves an orphan behind.
-export const removeUnusedMarkupImages = async (
-  fastify: Pick<FastifyInstance, 'db' | 'log' | 'removeFile'>,
+// Runs once the text is saved or removed, so a failure leaves the save in place and is only logged. The images are not
+// removed at once: an editor still holds them in its undo, and a save after the undo names them again, so they only
+// start their grace period, after which removeMarkedMarkupImages takes the ones no text names by then.
+export const markUnnamedMarkupImages = async (
+  fastify: Pick<FastifyInstance, 'db' | 'log'>,
   paths: Iterable<string>,
+  now: Date = new Date(),
 ): Promise<void> => {
+  try {
+    await new FilesRepository(fastify.db).markUnreferenced(
+      [...new Set(paths)],
+      now,
+    )
+  } catch (error) {
+    fastify.log.error(
+      { err: error },
+      'Could not mark the images a text no longer names',
+    )
+  }
+}
+
+// Removes every image whose mark is at least the grace period old and that no file column or Markdown text names (an
+// image another text, another language or the undone save names again stays, and loses its mark). A pasted image that
+// was never saved, in a dialog that was cancelled or a tab that was closed, goes the same way, as its upload marks it.
+// A restore replaces the tables and the uploads under it, and the server restarts right after it, so the sweep stops
+// as soon as one runs instead of removing files by rows of the database that is being replaced.
+export const removeMarkedMarkupImages = async (
+  fastify: Pick<FastifyInstance, 'db' | 'log' | 'removeFile'>,
+  cutoff: Date,
+): Promise<void> => {
+  if (isRestoreRunning()) {
+    return
+  }
   const files = new FilesRepository(fastify.db)
-  for (const storedPath of new Set(paths)) {
+  const paths = await files.findMarkedSince(cutoff)
+  for (const storedPath of paths) {
+    if (isRestoreRunning()) {
+      return
+    }
     try {
       const isRemoved = await files.removeUnreferenced(storedPath)
       if (isRemoved) {
         await fastify.removeFile(storedPath)
+      } else {
+        await files.clearMark(storedPath, cutoff)
       }
     } catch (error) {
       fastify.log.error(

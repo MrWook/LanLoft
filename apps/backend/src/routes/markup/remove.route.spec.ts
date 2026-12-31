@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
 import setupFastify from '../../../tests/setup/setupFastify'
-import { removeUnusedMarkupImages } from '../../services/markup/markupImages'
+import { markUnnamedMarkupImages } from '../../services/markup/markupImages'
 import removeMarkupRoute from './remove.route'
 
 vi.mock('../../services/markup/markupImages', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../services/markup/markupImages')
   >()),
-  removeUnusedMarkupImages: vi.fn(),
+  markUnnamedMarkupImages: vi.fn(),
 }))
 
 describe('DELETE /markup/:id', () => {
@@ -38,7 +38,7 @@ describe('DELETE /markup/:id', () => {
     expect(response.body).toBe('')
     expect(removeMock).toHaveBeenCalledWith(4)
     // its images go once the row did, unless another text names them
-    expect(removeUnusedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+    expect(markUnnamedMarkupImages).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       new Set(['/images/a.png']),
     )
@@ -71,6 +71,6 @@ describe('DELETE /markup/:id', () => {
     })
 
     expect(response.statusCode).toBe(404)
-    expect(removeUnusedMarkupImages).not.toHaveBeenCalled()
+    expect(markUnnamedMarkupImages).not.toHaveBeenCalled()
   })
 })

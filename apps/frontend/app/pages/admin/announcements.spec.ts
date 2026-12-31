@@ -57,16 +57,19 @@ const DialogAnnouncement = defineComponent({
   },
 })
 
-// Shows the pending ones it got and lets a test emit that one was deleted, sent or is to be edited
+// Shows the pending ones it got and lets a test emit that one was deleted, sent, refused or is to be edited
 const ScheduledAnnouncements = defineComponent({
   props: { items: { type: Array, default: () => [] } },
-  emits: ['deleted', 'sent', 'edit'],
+  emits: ['deleted', 'sent', 'refused', 'edit'],
   setup: (props, { emit }) => {
     const deleted = () => {
       emit('deleted')
     }
     const sent = () => {
       emit('sent')
+    }
+    const refused = () => {
+      emit('refused')
     }
     const editFirst = () => {
       emit('edit', props.items[0])
@@ -80,6 +83,7 @@ const ScheduledAnnouncements = defineComponent({
         ),
         h('button', { onClick: deleted }, 'scheduled deleted'),
         h('button', { onClick: sent }, 'scheduled sent'),
+        h('button', { onClick: refused }, 'scheduled refused'),
         h('button', { onClick: editFirst }, 'scheduled edit'),
       ])
   },
@@ -262,6 +266,18 @@ describe('announcements admin page', () => {
 
     await userEvent.click(
       screen.getByRole('button', { name: 'scheduled sent' }),
+    )
+
+    expect($announcements.apiScheduledList).toHaveBeenCalledTimes(2)
+    expect($announcements.apiAdminList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should reload both lists at once when a send or delete was refused', async () => {
+    const $announcements = mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'scheduled refused' }),
     )
 
     expect($announcements.apiScheduledList).toHaveBeenCalledTimes(2)

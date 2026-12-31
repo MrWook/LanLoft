@@ -14,6 +14,7 @@
         :items="pending"
         @deleted="refreshAll"
         @sent="refreshAll"
+        @refused="refreshAll"
         @edit="openEditDialog"
       />
     </VCol>

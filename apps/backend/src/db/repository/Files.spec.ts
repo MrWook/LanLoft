@@ -158,4 +158,49 @@ describe('FilesRepository', () => {
       ).toBe(false)
     })
   })
+
+  describe('the mark of an unnamed image', () => {
+    const cutoff = new Date('2026-12-28T12:00:00Z')
+    const seedImage = async () =>
+      await repository.seedEntry({ filePath: `/images/${randomUUID()}.png` })
+
+    it('should find the images marked at the cutoff or earlier, not the later ones', async () => {
+      const old = await seedImage()
+      const fresh = await seedImage()
+      const unmarked = await seedImage()
+      await repository.markUnreferenced([old.filePath], cutoff)
+      await repository.markUnreferenced(
+        [fresh.filePath],
+        new Date('2026-12-28T12:00:01Z'),
+      )
+
+      const paths = await repository.findMarkedSince(cutoff)
+
+      expect(paths).toContain(old.filePath)
+      expect(paths).not.toContain(fresh.filePath)
+      expect(paths).not.toContain(unmarked.filePath)
+      await Promise.all(
+        [old, fresh, unmarked].map(({ id }) => repository.deleteEntry(id)),
+      )
+    })
+
+    it('should mark nothing for an empty list', async () => {
+      await expect(
+        repository.markUnreferenced([], cutoff),
+      ).resolves.toBeUndefined()
+    })
+
+    it('should clear an old mark but keep one a later save set', async () => {
+      const image = await seedImage()
+      await repository.markUnreferenced([image.filePath], cutoff)
+      await repository.clearMark(image.filePath, cutoff)
+      expect(await repository.findMark(image.id)).toBeNull()
+
+      const later = new Date('2026-12-29T08:00:00Z')
+      await repository.markUnreferenced([image.filePath], later)
+      await repository.clearMark(image.filePath, cutoff)
+      expect(await repository.findMark(image.id)).toEqual(later)
+      await repository.deleteEntry(image.id)
+    })
+  })
 })

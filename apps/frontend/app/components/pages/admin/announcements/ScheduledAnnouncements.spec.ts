@@ -210,7 +210,7 @@ describe('ScheduledAnnouncements', () => {
     expect(view.emitted('sent')).toHaveLength(1)
   })
 
-  it('should not tell the page when sending now failed', async () => {
+  it('should ask the page to reload when sending now failed', async () => {
     const $announcements = mockAnnouncements(false, true)
     $announcements.apiScheduledSend.mockResolvedValue(null)
     const view = renderComponent(ScheduledAnnouncements, {
@@ -226,6 +226,8 @@ describe('ScheduledAnnouncements', () => {
     )
 
     expect(view.emitted('sent')).toBeUndefined()
+    // a 409 of an entry that moved on shows its next time at once, not only after the live update
+    expect(view.emitted('refused')).toHaveLength(1)
   })
 
   it('should delete after the confirmation and tell the page', async () => {
@@ -243,7 +245,7 @@ describe('ScheduledAnnouncements', () => {
     expect(view.emitted('deleted')).toHaveLength(1)
   })
 
-  it('should not tell the page when the delete failed', async () => {
+  it('should ask the page to reload when the delete failed', async () => {
     const $announcements = mockAnnouncements(true)
     $announcements.apiScheduledDelete.mockResolvedValue(null)
     const view = renderComponent(ScheduledAnnouncements, {
@@ -256,5 +258,6 @@ describe('ScheduledAnnouncements', () => {
     )
 
     expect(view.emitted('deleted')).toBeUndefined()
+    expect(view.emitted('refused')).toHaveLength(1)
   })
 })

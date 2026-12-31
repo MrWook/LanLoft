@@ -18,6 +18,8 @@ import GameSearchCloser from './helper/GameSearchCloser'
 import LanServerSync from './helper/LanServerSync'
 import PartiesRepository from './db/repository/Parties'
 import AuditLogPruner from './helper/AuditLogPruner'
+import MarkupImageSweeper from './helper/MarkupImageSweeper'
+import { removeMarkedMarkupImages } from './services/markup/markupImages'
 import StorageWatcher, {
   STORAGE_LOW_ALERTED_NAME,
 } from './helper/StorageWatcher'
@@ -76,6 +78,8 @@ interface CreateServerOptions {
   sendScheduledAnnouncements?: boolean
   // Only the running app prunes the audit log, the tests keep the rows they wrote
   pruneAuditLog?: boolean
+  // Only the running app removes the pasted images no text named for a day, the tests keep the files they stored
+  sweepMarkupImages?: boolean
   // Only the running app watches the free space and warns the admins, the tests don't notify anybody on their own
   watchStorage?: boolean
   // Only the running app copies the lan-server's players, and only with APP_LAN_SERVER_DB_PATH set; the tests keep
@@ -94,6 +98,7 @@ const createServer = async ({
   reopenShop = false,
   sendScheduledAnnouncements = false,
   pruneAuditLog = false,
+  sweepMarkupImages = false,
   watchStorage = false,
   syncLanServer = false,
   sendWebhooks = false,
@@ -326,6 +331,25 @@ const createServer = async ({
     // running prune still needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await auditLogPruner.stop()
+    })
+  }
+
+  if (sweepMarkupImages) {
+    const markupImageSweeper = new MarkupImageSweeper(
+      (cutoff) => removeMarkedMarkupImages(fastify, cutoff),
+      (error) => {
+        fastify.log.error({ err: error }, 'Removing unnamed images failed')
+      },
+    )
+    fastify.addHook('onListen', async () => {
+      // removes what passed its grace period while the app was down, not awaited as nothing waits for it
+      void markupImageSweeper.sweepNow()
+      markupImageSweeper.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a running sweep still
+    // needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await markupImageSweeper.stop()
     })
   }
 

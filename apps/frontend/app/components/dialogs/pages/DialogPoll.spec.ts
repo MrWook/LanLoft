@@ -200,7 +200,14 @@ describe('DialogPoll', () => {
       })
       expect(view.emitted('save')).toEqual([[{ id: 8 }]])
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+
+      // the next opening starts from an empty form again
+      await view.rerender({ modelValue: false })
+      await view.rerender({ modelValue: true })
       expect(getTitle()).toHaveValue('')
+      expect(
+        getItems().map((item) => (item as HTMLInputElement).value),
+      ).toEqual(['', ''])
     })
 
     it('should stay open when creating fails', async () => {

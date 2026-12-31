@@ -9,7 +9,7 @@ import ScreenPanelsRepository from '../../../../db/repository/ScreenPanels'
 import isPanelWindowValid from './helper/isPanelWindowValid'
 import {
   findDroppedImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
 } from '../../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -50,7 +50,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'settingsEdit',
         })
       }
-      await removeUnusedMarkupImages(
+      await markUnnamedMarkupImages(
         fastify,
         findDroppedImagePaths(before?.markup, request.body.markup),
       )

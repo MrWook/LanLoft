@@ -6,7 +6,7 @@ import ScreenPanelsRepository from '../../../../db/repository/ScreenPanels'
 import removeScreenPanelImage from './helper/removeScreenPanelImage'
 import {
   findMarkupImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
 } from '../../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -46,8 +46,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       // the row went first, since it references the file
       await removeScreenPanelImage(fastify, removed.image)
-      // the images pasted into its text, unless another text names them too
-      await removeUnusedMarkupImages(
+      // the images pasted into its text go after their grace period, unless another text names them by then
+      await markUnnamedMarkupImages(
         fastify,
         findMarkupImagePaths(before?.markup),
       )

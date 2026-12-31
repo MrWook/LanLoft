@@ -14,6 +14,7 @@ import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameServersRepository from './db/repository/GameServers'
 import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
+import MarkupImageSweeper from './helper/MarkupImageSweeper'
 import StorageWatcher from './helper/StorageWatcher'
 import TimetableReminder from './helper/TimetableReminder'
 import ShopReopener from './helper/ShopReopener'
@@ -1217,6 +1218,38 @@ describe('pruning the audit log', () => {
     await app.close()
 
     expect(pruner.stop).toHaveBeenCalledOnce()
+  })
+})
+
+describe('sweeping the unnamed images', () => {
+  it('sweeps once listening, and not unless asked to', async () => {
+    const sweepNow = vi
+      .spyOn(MarkupImageSweeper.prototype, 'sweepNow')
+      .mockResolvedValue(undefined)
+    const start = vi
+      .spyOn(MarkupImageSweeper.prototype, 'start')
+      .mockReturnValue(undefined)
+    const stop = vi
+      .spyOn(MarkupImageSweeper.prototype, 'stop')
+      .mockResolvedValue(undefined)
+    const idle = await createServer()
+    await idle.listen({ port: 0 })
+    await idle.close()
+    expect(sweepNow).not.toHaveBeenCalled()
+    expect(start).not.toHaveBeenCalled()
+
+    const app = await createServer({ sweepMarkupImages: true })
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(start).toHaveBeenCalledOnce()
+    })
+    expect(sweepNow).toHaveBeenCalledOnce()
+    expect(stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(stop).toHaveBeenCalledOnce()
   })
 })
 

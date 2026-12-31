@@ -250,7 +250,6 @@ const onSave = async () => {
   })
   if (response) {
     $emit('save', { id: response.id })
-    resetForm()
     dialogClose()
   }
 }
@@ -285,7 +284,6 @@ const onEdit = async () => {
   })
   if (success) {
     $emit('edit', { id: data.id })
-    resetForm()
     dialogClose()
   }
 }

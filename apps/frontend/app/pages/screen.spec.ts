@@ -1205,5 +1205,34 @@ describe('screen page', () => {
       expect(message()).toHaveTextContent('Long one')
       expect(playChime).toHaveBeenCalledTimes(2)
     })
+
+    it('chimes for a new takeover after a restore brought back lower ids', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = [takeoverIn(7, 'Before the restore', 30)]
+      await renderPage()
+      await fireEvent.click(
+        screen.getByTestId('screen-enable-sound').closest('.screen-page') ??
+          document.body,
+      )
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(message()).not.toBeInTheDocument()
+      vi.mocked(playChime).mockClear()
+
+      // the restored backup knows only up to id 3, and the screen, which got no reload, refetches after the restart
+      data.announcements = [announcement(3, 'Restored')]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await vi.advanceTimersByTimeAsync(1000)
+
+      data.announcements = [
+        takeoverIn(4, 'After the restore', 300),
+        announcement(3, 'Restored'),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('After the restore')
+      })
+      expect(playChime).toHaveBeenCalledOnce()
+    })
   })
 })

@@ -9,7 +9,7 @@ import { removeHelpDeskImages } from '../../../services/helpDesk/helpDeskImages'
 import PartyArchiveError from '../../../services/parties/PartyArchiveError'
 import {
   findPartyTextImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
 } from '../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -90,7 +90,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         // The pictures of the help requests and the images of the screen's panels went with the rows, so their files
         // go once the commit holds.
         await removeHelpDeskImages(fastify, imagePaths)
-        await removeUnusedMarkupImages(fastify, textImagePaths)
+        await markUnnamedMarkupImages(fastify, textImagePaths)
         // The wipe ended every do not disturb in the column, so the copy for the presence follows.
         fastify.liveUpdates.clearDoNotDisturb()
         // The wipe changed every conversation, which no topic stands for. The event goes out once the transaction

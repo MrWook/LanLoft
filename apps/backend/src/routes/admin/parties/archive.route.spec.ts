@@ -9,7 +9,7 @@ import type LanServerSync from '../../../helper/LanServerSync'
 import LiveUpdatesService from '../../../services/LiveUpdates'
 import {
   findPartyTextImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
 } from '../../../services/markup/markupImages'
 import archiveRoute from './archive.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
@@ -17,7 +17,7 @@ import type { ErrorBody } from '~/tests/utils/errorBody'
 vi.mock('../../../services/parties/archiveParty', () => ({ default: vi.fn() }))
 vi.mock('../../../services/markup/markupImages', () => ({
   findPartyTextImagePaths: vi.fn(),
-  removeUnusedMarkupImages: vi.fn(),
+  markUnnamedMarkupImages: vi.fn(),
 }))
 
 const NO_CARRY_OVER = {
@@ -194,7 +194,7 @@ describe('POST /admin/parties/archive', () => {
     const response = await archive(NEXT_PARTY)
 
     expect(response.statusCode).toBe(200)
-    expect(removeUnusedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+    expect(markUnnamedMarkupImages).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       ['/images/a.png'],
     )
@@ -207,7 +207,7 @@ describe('POST /admin/parties/archive', () => {
     const response = await archive(NEXT_PARTY)
 
     expect(response.statusCode).toBe(500)
-    expect(removeUnusedMarkupImages).not.toHaveBeenCalled()
+    expect(markUnnamedMarkupImages).not.toHaveBeenCalled()
   })
 
   // A tick of the lan-server sync that overlapped the wipe would copy the wiped players and sessions back.

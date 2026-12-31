@@ -11,7 +11,7 @@ import MarkupContentRepository, {
 import isDuplicateEntry from '../../db/isDuplicateEntry'
 import {
   findDroppedImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
 } from '../../services/markup/markupImages'
 
 const NAME_LANGUAGE_INDEX = 'uniqueNameLanguage'
@@ -69,7 +69,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (result === 'changed') {
         throw fastify.customErrors.markupChanged({ origin: 'markupEdit' })
       }
-      await removeUnusedMarkupImages(
+      await markUnnamedMarkupImages(
         fastify,
         findDroppedImagePaths(before?.content, fields.content),
       )

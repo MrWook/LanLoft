@@ -441,6 +441,16 @@ const takeover = ref<RunningTakeover | null>(null)
 // newer one, and an older one that comes back (the newer ran out, ended early or was deleted) stays silent whichever
 // path picks it.
 let newestChimedId: number | null = null
+// A restore (the command line's too, which sends the screen no reload) can bring back lower ids, so the next takeover
+// could get an id the screen already chimed for. The mark therefore never stays above the newest loaded id: a deleted
+// newest one lowers it as well, which is harmless, as every older one that could come back is at most that id.
+const lowerChimedMark = (list: ListAnnouncementsPayloadSchema) => {
+  if (newestChimedId === null) {
+    return
+  }
+  const newestLoadedId = Math.max(0, ...list.announcements.map(({ id }) => id))
+  newestChimedId = Math.min(newestChimedId, newestLoadedId)
+}
 const selectTakeover = (list: ListAnnouncementsPayloadSchema) => {
   const ongoing =
     list.announcements.find(
@@ -486,6 +496,7 @@ watch(
       return
     }
     clockOffset.value = Date.parse(list.serverTime) - Date.now()
+    lowerChimedMark(list)
     selectTakeover(list)
   },
   { immediate: true },

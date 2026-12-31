@@ -5,7 +5,7 @@ import FilesRepository from '../../../../db/repository/Files'
 import { ErrorCodes } from '../../../../fastify/errors/customErrors'
 import setupFastify from '../../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../../tests/tournament/routeHarness'
-import { removeUnusedMarkupImages } from '../../../../services/markup/markupImages'
+import { markUnnamedMarkupImages } from '../../../../services/markup/markupImages'
 import removeRoute from './remove.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -13,7 +13,7 @@ vi.mock('../../../../services/markup/markupImages', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../../services/markup/markupImages')
   >()),
-  removeUnusedMarkupImages: vi.fn(),
+  markUnnamedMarkupImages: vi.fn(),
 }))
 
 const removeFile = vi.fn()
@@ -68,7 +68,7 @@ describe('DELETE /admin/screen/panels/:id', () => {
       removeRowMock.mock.invocationCallOrder[0],
     )
     // the images pasted into its text go too, unless another text names them
-    expect(removeUnusedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+    expect(markUnnamedMarkupImages).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       new Set(['/images/a.png']),
     )
@@ -95,6 +95,6 @@ describe('DELETE /admin/screen/panels/:id', () => {
     expect(response.statusCode).toBe(404)
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.screenPanelNotFound)
     expect(removeFile).not.toHaveBeenCalled()
-    expect(removeUnusedMarkupImages).not.toHaveBeenCalled()
+    expect(markUnnamedMarkupImages).not.toHaveBeenCalled()
   })
 })

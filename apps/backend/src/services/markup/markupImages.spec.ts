@@ -4,11 +4,13 @@ import setupFastify from '../../../tests/setup/setupFastify'
 import getDrizzleClient from '~/tests/setup/getDrizzleClient'
 import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
 import FilesRepository from '../../db/repository/Files'
+import { acquireRestoreLock, releaseRestoreLock } from '../backup/restoreLock'
 import {
   findDroppedImagePaths,
   findMarkupImagePaths,
   findPartyTextImagePaths,
-  removeUnusedMarkupImages,
+  markUnnamedMarkupImages,
+  removeMarkedMarkupImages,
 } from './markupImages'
 
 describe('findMarkupImagePaths', () => {
@@ -58,8 +60,43 @@ describe('findDroppedImagePaths', () => {
   })
 })
 
-describe('removeUnusedMarkupImages', () => {
+describe('markUnnamedMarkupImages', () => {
+  it('should mark every image once, with the given time', async () => {
+    const markUnreferenced = vi
+      .spyOn(FilesRepository.prototype, 'markUnreferenced')
+      .mockResolvedValue(undefined)
+    const app = await setupFastify()
+    const now = new Date('2026-12-29T12:00:00Z')
+
+    await markUnnamedMarkupImages(
+      app,
+      ['/images/a.png', '/images/b.png', '/images/a.png'],
+      now,
+    )
+
+    expect(markUnreferenced).toHaveBeenCalledExactlyOnceWith(
+      ['/images/a.png', '/images/b.png'],
+      now,
+    )
+  })
+
+  it('should only log a failure, as the text is saved already', async () => {
+    vi.spyOn(FilesRepository.prototype, 'markUnreferenced').mockRejectedValue(
+      new Error('gone away'),
+    )
+    const app = await setupFastify()
+    const errorMock = vi.spyOn(app.log, 'error')
+
+    await expect(
+      markUnnamedMarkupImages(app, ['/images/a.png']),
+    ).resolves.toBeUndefined()
+    expect(errorMock).toHaveBeenCalledOnce()
+  })
+})
+
+describe('removeMarkedMarkupImages', () => {
   const removeFile = vi.fn<(storedPath: string) => Promise<void>>()
+  const cutoff = new Date('2026-12-28T12:00:00Z')
   const setup = async () => {
     const app = await setupFastify()
     app.decorate('removeFile', removeFile)
@@ -70,37 +107,84 @@ describe('removeUnusedMarkupImages', () => {
     removeFile.mockReset()
   })
 
-  it('should remove the file of an image no text names any more', async () => {
-    const removeUnreferenced = vi
-      .spyOn(FilesRepository.prototype, 'removeUnreferenced')
-      .mockImplementation(async (path) => path === '/images/a.png')
-
+  it('should remove the file of a marked image no text names and clear the mark of a named one', async () => {
+    const findMarkedSince = vi
+      .spyOn(FilesRepository.prototype, 'findMarkedSince')
+      .mockResolvedValue(['/images/a.png', '/images/kept.png'])
+    vi.spyOn(
+      FilesRepository.prototype,
+      'removeUnreferenced',
+    ).mockImplementation(async (path) => path === '/images/a.png')
+    const clearMark = vi
+      .spyOn(FilesRepository.prototype, 'clearMark')
+      .mockResolvedValue(undefined)
     const { app } = await setup()
 
-    await removeUnusedMarkupImages(app, [
-      '/images/a.png',
-      '/images/kept.png',
-      '/images/a.png',
-    ])
+    await removeMarkedMarkupImages(app, cutoff)
 
-    expect(removeUnreferenced).toHaveBeenCalledTimes(2)
+    expect(findMarkedSince).toHaveBeenCalledExactlyOnceWith(cutoff)
     expect(removeFile).toHaveBeenCalledExactlyOnceWith('/images/a.png')
+    expect(clearMark).toHaveBeenCalledExactlyOnceWith(
+      '/images/kept.png',
+      cutoff,
+    )
   })
 
   it('should log a failure and go on with the next image', async () => {
+    vi.spyOn(FilesRepository.prototype, 'findMarkedSince').mockResolvedValue([
+      '/images/a.png',
+      '/images/b.png',
+    ])
     vi.spyOn(FilesRepository.prototype, 'removeUnreferenced').mockResolvedValue(
       true,
     )
     removeFile
       .mockRejectedValueOnce(new Error('busy'))
       .mockResolvedValueOnce(undefined)
-
     const { app, errorMock } = await setup()
 
-    await removeUnusedMarkupImages(app, ['/images/a.png', '/images/b.png'])
+    await removeMarkedMarkupImages(app, cutoff)
 
     expect(removeFile).toHaveBeenCalledTimes(2)
     expect(errorMock).toHaveBeenCalledOnce()
+  })
+
+  it('should remove nothing while a restore runs', async () => {
+    const findMarkedSince = vi.spyOn(
+      FilesRepository.prototype,
+      'findMarkedSince',
+    )
+    const { app } = await setup()
+    acquireRestoreLock()
+    try {
+      await removeMarkedMarkupImages(app, cutoff)
+    } finally {
+      releaseRestoreLock()
+    }
+
+    expect(findMarkedSince).not.toHaveBeenCalled()
+    expect(removeFile).not.toHaveBeenCalled()
+  })
+
+  it('should stop at the next image once a restore started during the sweep', async () => {
+    vi.spyOn(FilesRepository.prototype, 'findMarkedSince').mockResolvedValue([
+      '/images/a.png',
+      '/images/b.png',
+    ])
+    vi.spyOn(FilesRepository.prototype, 'removeUnreferenced').mockResolvedValue(
+      true,
+    )
+    removeFile.mockImplementationOnce(async () => {
+      acquireRestoreLock()
+    })
+    const { app } = await setup()
+    try {
+      await removeMarkedMarkupImages(app, cutoff)
+    } finally {
+      releaseRestoreLock()
+    }
+
+    expect(removeFile).toHaveBeenCalledExactlyOnceWith('/images/a.png')
   })
 })
 
