@@ -7,11 +7,18 @@ import PermissionsRepository from '../../db/repository/Permissions'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
+import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import loginRoute from './login.route'
 
-const setupApp = async ({ frontend = 'http://localhost:2999' } = {}) => {
+const setupApp = async ({
+  frontend = 'http://localhost:2999',
+  rateLimit = false,
+} = {}) => {
   const app = await setupFastify()
   app.decorate('config', { ...createTestConfig(), APP_FRONTEND: frontend })
+  if (rateLimit) {
+    await registerRateLimit(app)
+  }
   await registerJwt(app)
   await app.register(pluginRoutes)
   app.register(loginRoute)
@@ -392,6 +399,29 @@ describe('POST /authenticate/login', () => {
       expect(statusCodes.filter((code) => code === 400)).toHaveLength(10)
       expect(statusCodes.filter((code) => code === 429)).toHaveLength(15)
       expect(compareSpy).toHaveBeenCalledTimes(10)
+    })
+
+    it('should refuse more than 60 logins a minute from one IP, successful ones too', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(),
+      )
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findHeldRouteNames',
+      ).mockResolvedValue([])
+      const app = await setupApp({ rateLimit: true })
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        expect((await login(app, { password: 'secret' })).statusCode).toBe(200)
+      }
+
+      const refused = await login(app, { password: 'secret' })
+
+      expect(refused.statusCode).toBe(429)
+      expect(refused.json().code).toBe('tooManyRequests')
+      // another IP is counted on its own
+      expect(
+        (await login(app, { password: 'secret', ip: '10.0.0.2' })).statusCode,
+      ).toBe(200)
     })
 
     it('should keep counting the failures of a disabled user', async () => {

@@ -26,6 +26,8 @@ import createUploadHeaders from './uploadHeaders'
 // Game installers and map packs are several GiB, and the multipart plugin answers a larger file with the "file too
 // large" error. The reverse proxy of the compose setup sets no body limit of its own.
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024 * 1024
+export const MAX_UPLOAD_FILES = 2
+export const MAX_UPLOAD_PARTS = 10
 
 // Register plugins
 const pluginRegister: FastifyPluginAsync = async (fastify) => {
@@ -95,7 +97,12 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     onFile(part) {
       return fastify.receiveUpload(this, part)
     },
-    limits: { fileSize: MAX_UPLOAD_BYTES },
+    // the largest form, a download, sends two files (the file and its image) and seven parts
+    limits: {
+      fileSize: MAX_UPLOAD_BYTES,
+      files: MAX_UPLOAD_FILES,
+      parts: MAX_UPLOAD_PARTS,
+    },
   })
   const { assetsPath, uploadPaths } = fastify.config.APP_STATIC
   await fastify.register(pluginStatic, {

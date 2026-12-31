@@ -54,7 +54,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.post(
     '/login',
-    { schema, config: { isPermissionNeeded: false, name: 'login' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: false,
+        name: 'login',
+        // every try runs a bcrypt compare, so one client can't keep the CPU busy; generous, since the attendees of a
+        // party may all come from the same IP and the failed tries are counted on their own below
+        rateLimit: { max: 60, timeWindow: '1 minute' },
+      },
+    },
     async (request, reply) => {
       const { username, password } = request.body
       const usersRepository = new UsersRepository(fastify.db)

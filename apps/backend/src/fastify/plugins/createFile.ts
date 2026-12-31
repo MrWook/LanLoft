@@ -83,6 +83,19 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
       files.map((file) => fs.promises.rm(file, { force: true })),
     )
   }
+  // The parser writes every file to disk before the body schema runs, so only a route that declares multipart in its
+  // `schema.consumes` takes one, and any other route refuses it before a byte is read, e.g. an anonymous login
+  // that would otherwise fill the disk with a few large parallel requests
+  fastify.addHook('onRequest', async (request) => {
+    // isMultipart() is only set by the parser, which runs after this hook
+    if (
+      /^\s*multipart\//i.test(request.headers['content-type'] ?? '') &&
+      !request.routeOptions.schema?.consumes?.includes('multipart/form-data')
+    ) {
+      throw fastify.httpErrors.unsupportedMediaType()
+    }
+  })
+
   // createFile moved the files it took, the rest was not used, e.g. as the request failed its validation
   fastify.addHook('onResponse', removeReceivedFiles)
   fastify.addHook('onRequestAbort', removeReceivedFiles)

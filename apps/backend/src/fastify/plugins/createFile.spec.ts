@@ -8,7 +8,7 @@ import FilesRepository from '../../db/repository/Files'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import createFilePlugin from './createFile'
-import { MAX_UPLOAD_BYTES } from './index'
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, MAX_UPLOAD_PARTS } from './index'
 
 interface UploadBody {
   file: MultipartFile
@@ -19,7 +19,11 @@ describe('createFile plugin', () => {
   let uploadPath: string
 
   // wired like src/fastify/plugins/index.ts, with a route that stores the file it gets, unless told to skip it
-  const setupApp = async ({ fileSize }: { fileSize?: number } = {}) => {
+  const setupApp = async ({
+    fileSize,
+    files,
+    parts,
+  }: { fileSize?: number; files?: number; parts?: number } = {}) => {
     const app = await setupFastify()
     app.decorate('config', createTestConfig({ uploadPath }))
     await app.register(createFilePlugin)
@@ -28,17 +32,23 @@ describe('createFile plugin', () => {
       onFile(part) {
         return app.receiveUpload(this, part)
       },
-      limits: { fileSize },
+      limits: { fileSize, files, parts },
     })
-    app.post('/upload', { config: { name: 'upload' } }, async (request) => {
-      const { file, folder } = request.body as UploadBody
-      if (folder?.value === 'none') {
-        return {}
-      }
-      return folder?.value === 'images'
-        ? app.createFile(file, false)
-        : app.createFile(file)
-    })
+    app.post('/json', { config: { name: 'json' } }, async () => ({}))
+    const schema = { consumes: ['multipart/form-data'] }
+    app.post(
+      '/upload',
+      { schema, config: { name: 'upload' } },
+      async (request) => {
+        const { file, folder } = request.body as UploadBody
+        if (folder?.value === 'none') {
+          return {}
+        }
+        return folder?.value === 'images'
+          ? app.createFile(file, false)
+          : app.createFile(file)
+      },
+    )
     return app
   }
 
@@ -305,6 +315,60 @@ describe('createFile plugin', () => {
     expect(receivedBytes).toBe(MAX_UPLOAD_BYTES)
     expect(createMock).not.toHaveBeenCalled()
   }, 120_000)
+
+  it('should refuse a file on a route that takes no multipart before writing it', async () => {
+    const app = await setupApp()
+    const form = new FormData()
+    form.append('file', new Blob(['zip']), 'unwanted.zip')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/json',
+      payload: form,
+    })
+
+    expect(response.statusCode).toBe(415)
+    expect(incomingFiles()).toEqual([])
+  })
+
+  it('should refuse more files than a form sends', async () => {
+    const createMock = vi.spyOn(FilesRepository.prototype, 'create')
+    const app = await setupApp({ files: MAX_UPLOAD_FILES })
+    const form = new FormData()
+    for (let index = 0; index <= MAX_UPLOAD_FILES; index++) {
+      form.append(
+        `file${index.toString()}`,
+        new Blob(['zip']),
+        `${index.toString()}.zip`,
+      )
+    }
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/upload',
+      payload: form,
+    })
+
+    expect(response.statusCode).toBe(413)
+    expect(createMock).not.toHaveBeenCalled()
+    await expectNoIncomingFiles()
+  })
+
+  it('should refuse more parts than a form sends', async () => {
+    const app = await setupApp({ parts: MAX_UPLOAD_PARTS })
+    const form = new FormData()
+    for (let index = 0; index <= MAX_UPLOAD_PARTS; index++) {
+      form.append(`field${index.toString()}`, 'value')
+    }
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/upload',
+      payload: form,
+    })
+
+    expect(response.statusCode).toBe(413)
+  })
 
   it('should delete a received file the route did not store', async () => {
     const app = await setupApp()
