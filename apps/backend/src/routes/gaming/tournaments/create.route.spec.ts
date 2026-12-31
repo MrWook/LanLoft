@@ -109,6 +109,44 @@ describe('POST /gaming/tournaments', () => {
     )
   })
 
+  it('should store only the settings it knows', async () => {
+    mockGame()
+    const createMock = vi
+      .spyOn(TournamentRepository.prototype, 'create')
+      .mockResolvedValue({ id: 4 })
+
+    const response = await inject({
+      ...body,
+      settings: { bestOf: 3, junk: 'x' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ settings: { bestOf: 3 } }),
+    )
+  })
+
+  it('should keep a null match size, which puts everyone of a free for all in one match', async () => {
+    mockGame()
+    const createMock = vi
+      .spyOn(TournamentRepository.prototype, 'create')
+      .mockResolvedValue({ id: 4 })
+
+    const response = await inject({
+      ...body,
+      mode: TournamentMode.FFA_SCORE,
+      settings: { matchSize: null },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: TournamentMode.FFA_SCORE,
+        settings: { matchSize: null },
+      }),
+    )
+  })
+
   it.each([
     ['a smallest team above the team size', { teamSize: 2, minTeamSize: 3 }],
     [

@@ -203,6 +203,32 @@ describe('PUT /gaming/tournaments/:id', () => {
       },
     )
 
+    it('should not lock a free for all with a null match size when only the name changes', async () => {
+      mockGame()
+      const { changes } = mockUpdate(
+        stored({
+          status: TournamentStatus.RUNNING,
+          mode: TournamentMode.FFA_SCORE,
+          name: 'LAN Cup',
+          settings: { matchSize: null },
+        }),
+      )
+
+      const response = await inject({
+        ...body,
+        mode: TournamentMode.FFA_SCORE,
+        settings: { matchSize: null },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(changes).toEqual([
+        expect.objectContaining({
+          name: 'LAN Cup 2',
+          settings: { matchSize: null },
+        }),
+      ])
+    })
+
     it('should compare the settings as they resolve, not as they are written', async () => {
       mockGame()
       const { changes } = mockUpdate(

@@ -5,28 +5,33 @@ import {
   TournamentResultKind,
 } from './tournamentTypes'
 
-// A setting that a mode does not use is kept as it is, it just has no effect
-export const tournamentSettingsTypebox = Type.Object({
-  // Teams per match, null for everyone in one match
-  matchSize: Type.Optional(
-    Type.Union([Type.Integer({ minimum: 2, maximum: 64 }), Type.Null()]),
-  ),
-  advancePerMatch: Type.Optional(Type.Integer({ minimum: 1 })),
-  thirdPlaceMatch: Type.Optional(Type.Boolean()),
-  bestOf: Type.Optional(Type.Integer({ minimum: 1, maximum: 9 })),
-  groupCount: Type.Optional(Type.Integer({ minimum: 1, maximum: 16 })),
-  advancePerGroup: Type.Optional(Type.Integer({ minimum: 1, maximum: 16 })),
-  pointsWin: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
-  pointsDraw: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
-  pointsLoss: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
-  rounds: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
-  pointsPerRank: Type.Optional(
-    Type.Array(Type.Integer({ minimum: 0, maximum: 1000 }), {
-      minItems: 1,
-      maxItems: 64,
-    }),
-  ),
-})
+// A setting that a mode does not use is kept as it is, it just has no effect. A key that is not a setting is dropped:
+// Fastify removes the additional properties of a schema that forbids them, so it is never stored.
+export const tournamentSettingsTypebox = Type.Object(
+  {
+    // Teams per match, null for everyone in one match. Null comes first, Fastify coerces the body and an integer would
+    // take a null as 0.
+    matchSize: Type.Optional(
+      Type.Union([Type.Null(), Type.Integer({ minimum: 2, maximum: 64 })]),
+    ),
+    advancePerMatch: Type.Optional(Type.Integer({ minimum: 1 })),
+    thirdPlaceMatch: Type.Optional(Type.Boolean()),
+    bestOf: Type.Optional(Type.Integer({ minimum: 1, maximum: 9 })),
+    groupCount: Type.Optional(Type.Integer({ minimum: 1, maximum: 16 })),
+    advancePerGroup: Type.Optional(Type.Integer({ minimum: 1, maximum: 16 })),
+    pointsWin: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
+    pointsDraw: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
+    pointsLoss: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
+    rounds: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
+    pointsPerRank: Type.Optional(
+      Type.Array(Type.Integer({ minimum: 0, maximum: 1000 }), {
+        minItems: 1,
+        maxItems: 64,
+      }),
+    ),
+  },
+  { additionalProperties: false },
+)
 
 export type TournamentSettings = Static<typeof tournamentSettingsTypebox>
 
