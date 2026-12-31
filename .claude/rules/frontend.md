@@ -8,7 +8,7 @@ paths:
 ## Commands
 
 ```
-yarn dev      # nuxt dev --port=2999 --host
+yarn dev      # nuxt dev --port=6100 --host
 yarn build    # nuxt build
 yarn test / yarn test:coverage
 yarn lint / yarn typecheck   # typecheck runs `nuxi typecheck`

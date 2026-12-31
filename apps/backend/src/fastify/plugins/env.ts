@@ -128,11 +128,11 @@ const schema = {
     },
     APP_PORT: {
       type: 'number',
-      default: 3000,
+      default: 6101,
     },
     APP_FRONTEND: {
       type: 'string',
-      default: 'http://localhost:2999',
+      default: 'http://localhost:6100',
     },
     APP_MYSQL_DATABASE: {
       type: 'string',

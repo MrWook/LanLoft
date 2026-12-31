@@ -41,14 +41,14 @@ and Drizzle on MariaDB), the frontend (`apps/frontend`, Nuxt and Vuetify), the e
 ```sh
 yarn install                        # also installs the git hooks
 cd apps/backend && docker compose up -d && cd ../..   # MariaDB for development
-yarn dev                            # backend on :3000, frontend on :2999
+yarn dev                            # backend on :6101, frontend on :6100
 ```
 
 The backend and its database read `apps/backend/.env` (port, database, credentials; copy it from
 `apps/backend/.env.example`, the backend doesn't start without `APP_MYSQL_PASSWORD` and
 `APP_JWT_SECRET`). On its first start the backend migrates and seeds the empty database itself and
 logs the random password of the seeded `admin` once, unless `APP_ADMIN_INITIAL_PASSWORD` sets it; `yarn migrate:generate` in `apps/backend` is only for a change
-of the schema in `src/db/schema`. Swagger UI is at http://localhost:3000/documentation/.
+of the schema in `src/db/schema`. Swagger UI is at http://localhost:6101/documentation/.
 
 | Command            | What it does                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------- |

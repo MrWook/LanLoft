@@ -23,7 +23,7 @@ All root scripts fan out to workspaces via Turborepo; run them from the repo roo
 
 ```
 yarn install
-yarn dev          # turbo run dev — backend on :3000, frontend on :2999
+yarn dev          # turbo run dev — backend on :6101, frontend on :6100
 yarn build        # turbo run build
 yarn lint         # turbo run lint --continue — eslint --fix in every workspace
 yarn lint:check   # turbo run lint:check --continue — eslint without --fix, as the CI runs it

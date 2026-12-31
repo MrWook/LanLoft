@@ -3,10 +3,10 @@ import path from 'node:path'
 // The visual regression tests start their own backend and frontend (playwright.visual.config.ts),
 // on ports next to the ones of `yarn dev` so both can run at the same time.
 export const visual = {
-  apiUrl: 'http://localhost:3100',
-  apiPort: 3100,
-  baseUrl: 'http://localhost:3099',
-  frontendPort: 3099,
+  apiUrl: 'http://localhost:6111',
+  apiPort: 6111,
+  baseUrl: 'http://localhost:6110',
+  frontendPort: 6110,
   adminUsername: 'admin',
   // set on the seeded admin of the throwaway database, see apps/backend/tests/visual/seedExampleData.ts
   adminPassword: 'visual-admin',

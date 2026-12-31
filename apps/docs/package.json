@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vitepress dev",
+    "dev": "vitepress dev --port 6120",
     "build": "vitepress build",
     "preview": "vitepress preview",
     "lint": "eslint --fix .",

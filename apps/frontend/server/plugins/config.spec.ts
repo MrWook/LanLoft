@@ -28,9 +28,9 @@ describe('config plugin', () => {
     config({} as never)
 
     expect(nuxtEnv()).toMatchObject({
-      NUXT_PUBLIC_API_URL: 'http://localhost:3000',
-      NUXT_PUBLIC_I18N_BASE_URL: 'http://localhost:2999',
-      NUXT_API_URL: 'http://localhost:3000',
+      NUXT_PUBLIC_API_URL: 'http://localhost:6101',
+      NUXT_PUBLIC_I18N_BASE_URL: 'http://localhost:6100',
+      NUXT_API_URL: 'http://localhost:6101',
     })
   })
 

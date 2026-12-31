@@ -11,17 +11,17 @@ const buildEnv = (API_URL: string, type = '') => {
   })
 }
 const publicEnv = () => {
-  const API_URL = process.env.LAN_LOFT_PUBLIC_API_URL ?? 'http://localhost:3000'
+  const API_URL = process.env.LAN_LOFT_PUBLIC_API_URL ?? 'http://localhost:6101'
   buildEnv(API_URL, 'PUBLIC_')
   // the base url of the links i18n puts into the page, so the url the browser opens rather than an internal one
   process.env.NUXT_PUBLIC_I18N_BASE_URL =
     process.env.LAN_LOFT_PUBLIC_BASE_URL ??
     process.env.LAN_LOFT_BASE_URL ??
-    'http://localhost:2999'
+    'http://localhost:6100'
 }
 
 const serverEnv = () => {
-  const API_URL = process.env.LAN_LOFT_API_URL ?? 'http://localhost:3000'
+  const API_URL = process.env.LAN_LOFT_API_URL ?? 'http://localhost:6101'
   buildEnv(API_URL)
 }
 

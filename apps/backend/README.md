@@ -16,7 +16,7 @@ needs no further step.
 
 ## Swagger
 
-http://localhost:3000/documentation/, only with `APP_ENV=local`.
+http://localhost:6101/documentation/, only with `APP_ENV=local`.
 
 ## A new menu entry
 
