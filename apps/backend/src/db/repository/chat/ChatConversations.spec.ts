@@ -1,0 +1,561 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import mysql, { type Pool } from 'mysql2/promise'
+import { drizzle } from 'drizzle-orm/mysql2'
+import {
+  CHAT_UNREAD_CAP,
+  ChatConversationKind,
+} from '@repo/shared/src/api/general/chat/chat.schema'
+import ChatConversationsTestRepository from '~/tests/db/repositories/ChatConversationsTest'
+import ChatMessagesTestRepository from '~/tests/db/repositories/ChatMessagesTest'
+import ChatBlocksTestRepository from '~/tests/db/repositories/ChatBlocksTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import ChatConversationsRepository from './ChatConversations'
+
+describe('ChatConversationsRepository', () => {
+  let drizzleSetup: DrizzleSetup
+  let repository: ChatConversationsTestRepository
+  let messagesRepository: ChatMessagesTestRepository
+  let blocksRepository: ChatBlocksTestRepository
+  let usersRepository: UsersTestRepository
+  let permissionGroupId: number
+  const userIds: number[] = []
+  const conversationIds: number[] = []
+
+  const seedUser = async () => {
+    const user = await usersRepository.seedEntry({ permissionGroupId })
+    userIds.push(user.id)
+    return user.id
+  }
+
+  const seedConversation = async (
+    overwriteEntry?: Parameters<typeof repository.seedEntry>[0],
+  ) => {
+    const conversation = await repository.seedEntry(overwriteEntry)
+    conversationIds.push(conversation.id)
+    return conversation
+  }
+
+  const seedDirect = async (userId: number, partnerId: number) => {
+    const conversation = await repository.seedDirect(userId, partnerId)
+    conversationIds.push(conversation.id)
+    return conversation
+  }
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    repository = new ChatConversationsTestRepository(drizzleSetup.db)
+    messagesRepository = new ChatMessagesTestRepository(drizzleSetup.db)
+    blocksRepository = new ChatBlocksTestRepository(drizzleSetup.db)
+    usersRepository = new UsersTestRepository(drizzleSetup.db)
+    const permissionGroup = await new PermissionGroupsTestRepository(
+      drizzleSetup.db,
+    ).seedEntry()
+    permissionGroupId = permissionGroup.id
+  })
+
+  afterEach(async () => {
+    await blocksRepository.deleteOfUsers(userIds)
+    await repository.deleteEntries(conversationIds)
+    conversationIds.length = 0
+  })
+
+  afterAll(async () => {
+    for (const id of userIds) {
+      await usersRepository.deleteEntry(id)
+    }
+    await drizzleSetup.stop()
+  })
+
+  describe('findForUser', () => {
+    it('should list a group only for its members', async () => {
+      const [member, outsider] = [await seedUser(), await seedUser()]
+      const group = await seedConversation()
+      await repository.seedMember(group.id, member)
+
+      const ofMember = await repository.findForUser(member)
+      const ofOutsider = await repository.findForUser(outsider)
+
+      expect(ofMember.map((entry) => entry.id)).toContain(group.id)
+      expect(ofOutsider.map((entry) => entry.id)).not.toContain(group.id)
+    })
+
+    it('should list the rooms by position, then the groups and direct messages by last message', async () => {
+      const [user, partner] = [await seedUser(), await seedUser()]
+      const second = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1002,
+      })
+      const first = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1001,
+      })
+      const older = await seedConversation({ lastMessageId: 5 })
+      const newer = await seedConversation({ lastMessageId: 9 })
+      const quiet = await seedConversation({ lastMessageId: null })
+      await repository.seedMember(older.id, user)
+      await repository.seedMember(newer.id, user)
+      await repository.seedMember(quiet.id, user)
+      const direct = await seedDirect(user, partner)
+
+      const ids = (await repository.findForUser(user)).map((entry) => entry.id)
+
+      const own = [first.id, second.id, newer.id, older.id, direct.id, quiet.id]
+      expect(ids.filter((id) => own.includes(id))).toEqual([
+        first.id,
+        second.id,
+        newer.id,
+        older.id,
+        direct.id,
+        quiet.id,
+      ])
+    })
+
+    it('should name the partner of a direct message and the members of a group', async () => {
+      const [user, partner, other] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const direct = await seedDirect(user, partner)
+      const group = await seedConversation({ ownerId: user })
+      await repository.seedMember(group.id, user)
+      await repository.seedMember(group.id, other)
+
+      const list = await repository.findForUser(user)
+
+      expect(list.find((entry) => entry.id === direct.id)).toMatchObject({
+        kind: ChatConversationKind.DIRECT,
+        partnerId: partner,
+        memberIds: [user, partner].sort((a, b) => a - b),
+      })
+      expect(list.find((entry) => entry.id === group.id)).toMatchObject({
+        partnerId: null,
+        ownerId: user,
+        isFeatureOwned: false,
+        memberIds: [user, other],
+      })
+    })
+
+    it('should count unread messages and mentions after the read marker', async () => {
+      const [user, author] = [await seedUser(), await seedUser()]
+      const group = await seedConversation()
+      const first = await messagesRepository.seedEntry({
+        conversationId: group.id,
+        authorId: author,
+      })
+      await repository.seedMember(group.id, user, {
+        lastReadMessageId: first.id,
+      })
+      const mentioning = await messagesRepository.seedEntry({
+        conversationId: group.id,
+        authorId: author,
+      })
+      await messagesRepository.seedMention(mentioning.id, user)
+      await messagesRepository.seedEntry({
+        conversationId: group.id,
+        authorId: author,
+      })
+
+      const entry = (await repository.findForUser(user)).find(
+        (candidate) => candidate.id === group.id,
+      )
+
+      expect(entry).toMatchObject({
+        unreadCount: 2,
+        mentionCount: 1,
+        lastReadMessageId: first.id,
+      })
+    })
+
+    it("should cap the unread count at 100 and leave out the messages of blocked authors and one's own", async () => {
+      const [user, author, blocked] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const group = await seedConversation()
+      await repository.seedMember(group.id, user)
+      await blocksRepository.block(user, blocked)
+      await messagesRepository.seedEntry({
+        conversationId: group.id,
+        authorId: user,
+      })
+      await messagesRepository.seedEntry({
+        conversationId: group.id,
+        authorId: blocked,
+      })
+      await messagesRepository.seedEntry({
+        conversationId: group.id,
+        authorId: author,
+        body: '',
+        deletedAt: new Date('2025-10-10T11:00:00.000Z'),
+      })
+      const find = async () =>
+        (await repository.findForUser(user)).find(
+          (candidate) => candidate.id === group.id,
+        )
+
+      expect(await find()).toMatchObject({ unreadCount: 0, mentionCount: 0 })
+
+      for (let index = 0; index < CHAT_UNREAD_CAP + 10; index++) {
+        await messagesRepository.seedEntry({
+          conversationId: group.id,
+          authorId: author,
+        })
+      }
+
+      expect((await find())?.unreadCount).toBe(CHAT_UNREAD_CAP + 1)
+    })
+
+    it('should leave out the mentions of blocked authors', async () => {
+      const [user, blocked] = [await seedUser(), await seedUser()]
+      const group = await seedConversation()
+      await repository.seedMember(group.id, user)
+      await blocksRepository.block(user, blocked)
+      const message = await messagesRepository.seedEntry({
+        conversationId: group.id,
+        authorId: blocked,
+      })
+      await messagesRepository.seedMention(message.id, user)
+
+      const entry = (await repository.findForUser(user)).find(
+        (candidate) => candidate.id === group.id,
+      )
+
+      expect(entry?.mentionCount).toBe(0)
+    })
+
+    it('should count the messages of a room after its marker, or all without one', async () => {
+      const [user, author] = [await seedUser(), await seedUser()]
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1003,
+      })
+      const first = await messagesRepository.seedEntry({
+        conversationId: room.id,
+        authorId: author,
+      })
+      await messagesRepository.seedEntry({
+        conversationId: room.id,
+        authorId: author,
+      })
+      const find = async () =>
+        (await repository.findForUser(user)).find(
+          (candidate) => candidate.id === room.id,
+        )
+
+      expect(await find()).toMatchObject({
+        unreadCount: 2,
+        lastReadMessageId: null,
+        memberIds: [],
+      })
+
+      await repository.markRead(room.id, user, first.id)
+
+      expect(await find()).toMatchObject({
+        unreadCount: 1,
+        lastReadMessageId: first.id,
+      })
+    })
+  })
+
+  describe('findReadable', () => {
+    it('should answer a room for everyone and a group or direct message for a member only', async () => {
+      const [member, outsider, partner] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1004,
+      })
+      const group = await seedConversation()
+      await repository.seedMember(group.id, member)
+      const direct = await seedDirect(member, partner)
+
+      expect((await repository.findReadable(room.id, outsider))?.id).toBe(
+        room.id,
+      )
+      expect((await repository.findReadable(group.id, member))?.id).toBe(
+        group.id,
+      )
+      expect(await repository.findReadable(group.id, outsider)).toBeNull()
+      expect(await repository.findReadable(direct.id, outsider)).toBeNull()
+      expect((await repository.findReadable(direct.id, partner))?.id).toBe(
+        direct.id,
+      )
+      expect(await repository.findReadable(-1, member)).toBeNull()
+    })
+  })
+
+  describe('findMemberIds', () => {
+    it('should list the members', async () => {
+      const [first, second] = [await seedUser(), await seedUser()]
+      const group = await seedConversation()
+      await repository.seedMember(group.id, second)
+      await repository.seedMember(group.id, first)
+
+      expect((await repository.findMemberIds(group.id)).sort()).toEqual(
+        [first, second].sort(),
+      )
+    })
+  })
+
+  describe('findOrCreateDirect', () => {
+    it('should store the key with the smaller id first, whatever the order', async () => {
+      const [first, second] = [await seedUser(), await seedUser()]
+      const [low, high] = [first, second].sort((a, b) => a - b)
+
+      const created = await repository.findOrCreateDirect(high, low)
+      conversationIds.push(created.id)
+      const found = await repository.findOrCreateDirect(low, high)
+
+      expect(created).toMatchObject({
+        kind: ChatConversationKind.DIRECT,
+        directKey: `${low}:${high}`,
+        name: null,
+      })
+      expect(found.id).toBe(created.id)
+      expect(
+        (await repository.findMembers(created.id)).map((m) => m.userId),
+      ).toEqual([low, high])
+    })
+
+    describe('at the same time', () => {
+      // transactions on their own connections, the shared client has a single one
+      let pool: Pool
+      let poolRepository: ChatConversationsRepository
+
+      beforeAll(() => {
+        pool = mysql.createPool({
+          host: process.env.TEST_DB_HOST!,
+          port: Number(process.env.TEST_DB_PORT),
+          user: process.env.TEST_DB_USER!,
+          password: process.env.TEST_DB_PASSWORD!,
+          database: process.env.TEST_DB_NAME!,
+          connectionLimit: 4,
+        })
+        poolRepository = new ChatConversationsRepository(
+          drizzle({ client: pool }),
+        )
+      })
+
+      afterAll(async () => {
+        await pool.end()
+      })
+
+      it('should find the conversation a concurrent create made', async () => {
+        const [first, second] = [await seedUser(), await seedUser()]
+
+        const [one, other] = await Promise.all([
+          poolRepository.findOrCreateDirect(first, second),
+          poolRepository.findOrCreateDirect(second, first),
+        ])
+        conversationIds.push(one.id, other.id)
+
+        expect(other.id).toBe(one.id)
+        const rows = await repository.findByDirectKeyForTest(
+          `${Math.min(first, second)}:${Math.max(first, second)}`,
+        )
+        expect(rows).toHaveLength(1)
+        expect(await repository.findMemberIds(one.id)).toHaveLength(2)
+      })
+    })
+  })
+
+  describe('createGroup', () => {
+    it('should make the owner a member without doubling them', async () => {
+      const [owner, member] = [await seedUser(), await seedUser()]
+
+      const id = await repository.createGroup(owner, 'someName', [
+        member,
+        owner,
+        member,
+      ])
+      conversationIds.push(id)
+
+      expect(await repository.findEntry(id)).toMatchObject({
+        kind: ChatConversationKind.GROUP,
+        name: 'someName',
+        ownerId: owner,
+      })
+      expect((await repository.findMemberIds(id)).sort()).toEqual(
+        [owner, member].sort(),
+      )
+    })
+  })
+
+  describe('editGroup', () => {
+    it('should rename and replace the members but keep the owner and the kept members', async () => {
+      const [owner, kept, dropped, added] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const group = await seedConversation({ ownerId: owner })
+      await repository.seedMember(group.id, owner)
+      await repository.seedMember(group.id, kept, { lastReadMessageId: 7 })
+      await repository.seedMember(group.id, dropped)
+
+      await repository.editGroup(group.id, {
+        name: 'renamed',
+        memberIds: [kept, added],
+      })
+
+      expect((await repository.findEntry(group.id))?.name).toBe('renamed')
+      const members = await repository.findMembers(group.id)
+      expect(members.map((member) => member.userId).sort()).toEqual(
+        [owner, kept, added].sort(),
+      )
+      expect(
+        members.find((member) => member.userId === kept)?.lastReadMessageId,
+      ).toBe(7)
+    })
+
+    it('should keep the members when only the name changes', async () => {
+      const owner = await seedUser()
+      const group = await seedConversation({ ownerId: owner })
+      await repository.seedMember(group.id, owner)
+
+      await repository.editGroup(group.id, { name: 'renamed' })
+
+      expect(await repository.findMemberIds(group.id)).toEqual([owner])
+    })
+  })
+
+  describe('leave', () => {
+    it('should hand a group to the longest member when the owner leaves, and delete it with the last', async () => {
+      const [owner, longest, newest] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const group = await seedConversation({ ownerId: owner })
+      await repository.seedMember(group.id, owner, {
+        joinedAt: new Date('2025-10-10T09:00:00.000Z'),
+      })
+      await repository.seedMember(group.id, newest, {
+        joinedAt: new Date('2025-10-10T12:00:00.000Z'),
+      })
+      await repository.seedMember(group.id, longest, {
+        joinedAt: new Date('2025-10-10T10:00:00.000Z'),
+      })
+
+      expect(await repository.leave(group.id, owner)).toEqual({
+        outcome: 'left',
+        ownerId: longest,
+      })
+      expect((await repository.findEntry(group.id))?.ownerId).toBe(longest)
+
+      expect(await repository.leave(group.id, newest)).toEqual({
+        outcome: 'left',
+        ownerId: longest,
+      })
+
+      expect(await repository.leave(group.id, longest)).toEqual({
+        outcome: 'deleted',
+      })
+      expect(await repository.findEntry(group.id)).toBeNull()
+    })
+  })
+
+  describe('markRead', () => {
+    it('should never move the read marker backwards', async () => {
+      const user = await seedUser()
+      const group = await seedConversation()
+      await repository.seedMember(group.id, user)
+      const readOf = async () =>
+        (await repository.findMembers(group.id)).at(0)?.lastReadMessageId
+
+      await repository.markRead(group.id, user, 10)
+      expect(await readOf()).toBe(10)
+
+      await repository.markRead(group.id, user, 4)
+      expect(await readOf()).toBe(10)
+
+      await repository.markRead(group.id, user, 12)
+      expect(await readOf()).toBe(12)
+    })
+  })
+
+  describe('rooms', () => {
+    it('should create a room at the end, rename, reorder and remove it', async () => {
+      const first = await repository.createRoom('first')
+      const second = await repository.createRoom('second')
+      conversationIds.push(first, second)
+      const own = async () =>
+        (await repository.findRooms())
+          .filter((room) => [first, second].includes(room.id))
+          .map((room) => room.id)
+
+      expect(await own()).toEqual([first, second])
+      expect((await repository.findEntry(second))?.position).toBeGreaterThan(
+        (await repository.findEntry(first))?.position ?? Infinity,
+      )
+
+      await repository.reorderRooms([second, first])
+      expect(await own()).toEqual([second, first])
+
+      await repository.renameRoom(first, 'renamed')
+      expect((await repository.findEntry(first))?.name).toBe('renamed')
+
+      expect(await repository.removeRoom(first)).toBe(true)
+      expect(await repository.removeRoom(first)).toBe(false)
+    })
+
+    it('should not rename or remove a group as a room', async () => {
+      const group = await seedConversation({ name: 'someGroup' })
+
+      await repository.renameRoom(group.id, 'renamed')
+
+      expect((await repository.findEntry(group.id))?.name).toBe('someGroup')
+      expect(await repository.removeRoom(group.id)).toBe(false)
+    })
+  })
+
+  describe('removeOfUser', () => {
+    it('should delete the direct messages of the user and hand over their groups', async () => {
+      const [user, partner, longest, newest] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const direct = await seedDirect(user, partner)
+      const ownedGroup = await seedConversation({ ownerId: user })
+      await repository.seedMember(ownedGroup.id, user, {
+        joinedAt: new Date('2025-10-10T09:00:00.000Z'),
+      })
+      await repository.seedMember(ownedGroup.id, newest, {
+        joinedAt: new Date('2025-10-10T12:00:00.000Z'),
+      })
+      await repository.seedMember(ownedGroup.id, longest, {
+        joinedAt: new Date('2025-10-10T10:00:00.000Z'),
+      })
+      const aloneGroup = await seedConversation({ ownerId: user })
+      await repository.seedMember(aloneGroup.id, user)
+      const foreignGroup = await seedConversation({ ownerId: partner })
+      await repository.seedMember(foreignGroup.id, partner)
+      await repository.seedMember(foreignGroup.id, user)
+
+      const affected = await repository.removeOfUser(user)
+
+      expect(affected.sort()).toEqual(
+        [direct.id, ownedGroup.id, aloneGroup.id].sort(),
+      )
+      expect(await repository.findEntry(direct.id)).toBeNull()
+      expect(await repository.findEntry(aloneGroup.id)).toBeNull()
+      expect((await repository.findEntry(ownedGroup.id))?.ownerId).toBe(longest)
+      expect((await repository.findMemberIds(ownedGroup.id)).sort()).toEqual(
+        [longest, newest].sort(),
+      )
+      expect((await repository.findEntry(foreignGroup.id))?.ownerId).toBe(
+        partner,
+      )
+    })
+  })
+})
