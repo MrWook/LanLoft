@@ -16,6 +16,18 @@ export const SCREEN_PANELS = [
 
 export type ScreenPanel = (typeof SCREEN_PANELS)[number]
 
+// An entry of the custom panels is the prefix and the id of its row, so the setting holds them among the built-in ones.
+export const CUSTOM_PANEL_PREFIX = 'custom:'
+
+export type ScreenPanelEntry = ScreenPanel | `custom:${number}`
+
+export const isCustomPanel = (
+  entry: ScreenPanelEntry,
+): entry is `custom:${number}` => entry.startsWith(CUSTOM_PANEL_PREFIX)
+
+export const customPanelId = (entry: `custom:${number}`): number =>
+  Number(entry.slice(CUSTOM_PANEL_PREFIX.length))
+
 // the seconds a panel of the big screen stays on show
 export const SCREEN_INTERVAL_MIN = 5
 export const SCREEN_INTERVAL_MAX = 300

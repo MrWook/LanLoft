@@ -1,9 +1,13 @@
+import { Value } from 'typebox/value'
 import { describe, expect, it } from 'vitest'
 import {
+  customPanelId,
+  isCustomPanel,
   OPENING_HOURS_PATTERN,
   openingHoursOverlap,
   parseOpeningHours,
 } from './settingsTypes'
+import { editableSettingsTypebox } from './editSettings.schema'
 
 // AJV compiles the pattern with the unicode flag
 const isValid = (shopOpeningHours: string) =>
@@ -67,5 +71,24 @@ describe('OPENING_HOURS_PATTERN', () => {
   it('refuses unreadable values', () => {
     expect(isValid('10:00')).toBe(false)
     expect(isValid('10:00-12:00,')).toBe(false)
+  })
+})
+
+describe('custom panels in the screenPanels setting', () => {
+  const isAccepted = (screenPanels: string) =>
+    Value.Check(editableSettingsTypebox, { screenPanels })
+
+  it('accepts custom:12 in screenPanels', () => {
+    expect(isAccepted('nowNext,custom:12,qrCode')).toBe(true)
+  })
+
+  it('refuses custom:abc', () => {
+    expect(isAccepted('custom:abc')).toBe(false)
+  })
+
+  it('reads the id of a custom panel', () => {
+    expect(isCustomPanel('custom:12')).toBe(true)
+    expect(isCustomPanel('nowNext')).toBe(false)
+    expect(customPanelId('custom:12')).toBe(12)
   })
 })

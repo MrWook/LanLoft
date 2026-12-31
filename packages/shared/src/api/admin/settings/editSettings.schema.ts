@@ -3,23 +3,31 @@ import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { languageTypebox } from '../../language.schema'
 import { PARTY_NAME_MAX_LENGTH } from '../parties/archiveParty.schema'
 import {
+  CUSTOM_PANEL_PREFIX,
   HOME_SECTIONS,
   OPENING_HOURS_PATTERN,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
   TIME_PATTERN,
+  customPanelId,
+  isCustomPanel,
   type HomeSection,
   type ScreenPanel,
+  type ScreenPanelEntry,
 } from './settingsTypes'
 
 export {
+  CUSTOM_PANEL_PREFIX,
+  customPanelId,
+  isCustomPanel,
   HOME_SECTIONS,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
   type HomeSection,
   type ScreenPanel,
+  type ScreenPanelEntry,
 }
 
 // The seed stores a day as yyyy-MM-dd, the settings page sends the ISO time of its midnight UTC
@@ -39,7 +47,7 @@ const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
 
 const QUIET_HOURS_PATTERN = `^$|^${TIME_PATTERN}$`
 
-const screenPanelPattern = `(${SCREEN_PANELS.join('|')})`
+const screenPanelPattern = `(${SCREEN_PANELS.join('|')}|${CUSTOM_PANEL_PREFIX}\\d+)`
 const homeSectionPattern = `(${HOME_SECTIONS.join('|')})`
 
 // Every setting is optional, so a client may save one of them. An unknown key fails instead of being stripped by

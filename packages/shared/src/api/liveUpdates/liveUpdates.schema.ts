@@ -25,6 +25,7 @@ export enum LiveUpdateTopic {
   HELP_DESK = 'helpDesk',
   FOOD_RUNS = 'foodRuns',
   SPONSORS = 'sponsors',
+  SCREEN_PANELS = 'screenPanels',
   LAUNCHER_SETTINGS = 'launcherSettings',
   // the routes a user holds, which the frontend loads again for its menu and buttons
   PERMISSIONS = 'permissions',
