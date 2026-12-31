@@ -46,4 +46,46 @@ describe('screen announcement takeover', () => {
       '50%',
     )
   })
+
+  it('should shrink a long message', () => {
+    renderComponent(ScreenAnnouncementTakeover, {
+      props: {
+        announcement: { ...announcement, message: 'x'.repeat(120) },
+        now: new Date('2019-11-22T13:00:45.000Z'),
+        clockOffset: 0,
+      },
+    })
+
+    const message = screen.getByTestId('screen-takeover-message')
+    expect(message).toHaveClass('screen-takeover__message--long')
+    expect(message).not.toHaveClass('screen-takeover__message--very-long')
+  })
+
+  it('should shrink a very long message further', () => {
+    renderComponent(ScreenAnnouncementTakeover, {
+      props: {
+        announcement: { ...announcement, message: 'x'.repeat(250) },
+        now: new Date('2019-11-22T13:00:45.000Z'),
+        clockOffset: 0,
+      },
+    })
+
+    expect(screen.getByTestId('screen-takeover-message')).toHaveClass(
+      'screen-takeover__message--very-long',
+    )
+  })
+
+  it('should keep the full size for a short message', () => {
+    renderComponent(ScreenAnnouncementTakeover, {
+      props: {
+        announcement,
+        now: new Date('2019-11-22T13:00:45.000Z'),
+        clockOffset: 0,
+      },
+    })
+
+    expect(screen.getByTestId('screen-takeover-message')).not.toHaveClass(
+      'screen-takeover__message--long',
+    )
+  })
 })

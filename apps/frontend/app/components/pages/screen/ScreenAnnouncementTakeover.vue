@@ -7,7 +7,14 @@
     <h2 class="screen-takeover__label">
       {{ $t('pages.screen.announcement') }}
     </h2>
-    <p class="screen-takeover__message" data-testid="screen-takeover-message">
+    <p
+      class="screen-takeover__message"
+      :class="{
+        'screen-takeover__message--long': length > LONG_MESSAGE,
+        'screen-takeover__message--very-long': length > VERY_LONG_MESSAGE,
+      }"
+      data-testid="screen-takeover-message"
+    >
       {{ announcement.message }}
     </p>
     <!-- shrinks to the end of the takeover, the width is the share of the time that is left -->
@@ -23,6 +30,7 @@
 
 <script lang="ts" setup>
 import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 
 interface Props {
   announcement: AnnouncementEntry
@@ -32,6 +40,12 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+// The font shrinks with the length like the one of the regular panel, so a long message fits the screen instead of
+// running off it.
+const LONG_MESSAGE = Math.round(ANNOUNCEMENT_MAX_LENGTH * 0.3)
+const VERY_LONG_MESSAGE = Math.round(ANNOUNCEMENT_MAX_LENGTH * 0.65)
+const length = computed(() => props.announcement.message.length)
 
 const share = computed(() => {
   if (!props.announcement.takeoverUntil) {
@@ -73,11 +87,20 @@ const share = computed(() => {
 
 .screen-takeover__message {
   margin: 0;
-  font-size: clamp(3rem, 8vw, 8rem);
+  font-size: max(3rem, min(6.5vw, 11.6vh));
   font-weight: 800;
   line-height: 1.1;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.screen-takeover__message--long {
+  font-size: max(2rem, min(4.2vw, 7.5vh));
+}
+
+.screen-takeover__message--very-long {
+  font-size: max(1.5rem, min(2.8vw, 5vh));
+  font-weight: 700;
 }
 
 .screen-takeover__bar {
