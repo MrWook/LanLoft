@@ -45,6 +45,7 @@
     "fastify": "5.12.8",
     "fastify-plugin": "6.0.1",
     "gamedig": "5.3.3",
+    "marked": "18.3.0",
     "mysql2": "3.24.6",
     "pino": "10.4.0",
     "slugify": "1.6.9",

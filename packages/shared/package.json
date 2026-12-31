@@ -9,17 +9,20 @@
   "scripts": {
     "lint": "eslint --ext .ts --fix .",
     "lint:check": "eslint --ext .ts .",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fastify/type-provider-typebox": "6.3.0",
     "drizzle-orm": "1.0.0-rc.6",
+    "marked": "18.3.0",
     "typebox": "1.4.7",
     "typescript": "6.0.3"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
-    "eslint-plugin-drizzle": "1.0.0-rc.5"
+    "eslint-plugin-drizzle": "1.0.0-rc.5",
+    "vitest": "5.1.1"
   }
 }

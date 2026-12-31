@@ -193,3 +193,15 @@ describe('markdownFactory', () => {
     )
   })
 })
+
+describe('markdownFactory heading ids', () => {
+  it('should render the ids the shared heading sections give', () => {
+    const markdown =
+      '# FAQ\n\n## Wi-Fi?\ntext\n\n## Wi-Fi?\ntext\n\n## Pause {break}\ntext'
+    const ids = [...render(markdown).matchAll(/<h2 id="([^"]*)"/g)].map(
+      (match) => match[1],
+    )
+
+    expect(ids).toEqual(['wi-fi-', 'wi-fi-1', 'break'])
+  })
+})

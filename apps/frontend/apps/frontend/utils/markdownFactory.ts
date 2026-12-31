@@ -1,5 +1,10 @@
 import { Marked } from 'marked'
 import xss from 'xss'
+import {
+  createHeadingIdCounter,
+  HEADING_CUSTOM_ID_REGEX,
+  toHeadingId,
+} from '@repo/shared/src/markdown/headingIds'
 
 // siehe https://github.com/leizongmin/js-xss für options
 const sanitizeInput = (text: string) =>
@@ -12,10 +17,6 @@ const sanitizeInput = (text: string) =>
     },
   })
 
-// allow only whitelisted chars, without double '-'
-const toHeadingId = (text: string) =>
-  text.replace(/[^a-z0-9äöüÄÖÜß]/gi, '-').replace(/(-)+/g, '-')
-
 const htmlEscapes: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -27,9 +28,6 @@ const htmlEscapes: Record<string, string> = {
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => htmlEscapes[char])
 
-// `# Title {id}` sets the id of a heading
-const customIdRegex = /\s*\{([^}]*)\}\s*$/
-
 // the start of an <https://…>, <ftp://…> or <name@example.com> link
 const autoLinkRegex =
   /^<(?:(?:https?|ftp|dict):\/\/|(?:mailto:)?[-.\w]+@[-a-z0-9]+(?:\.[-a-z0-9]+)*\.[a-z]+>)/i
@@ -38,15 +36,7 @@ const autoLinkRegex =
 const wwwLinkRegex = /^<(www\.[^'"<>\s]+)>/
 
 export default function markdownFactory(api: string) {
-  // the ids given in the current render, so equal headings get numbered ids
-  const headingIds = new Map<string, number>()
-
-  const uniqueHeadingId = (text: string) => {
-    const id = toHeadingId(text.toLowerCase())
-    const count = headingIds.get(id) ?? 0
-    headingIds.set(id, count + 1)
-    return count ? `${id}-${count}` : id
-  }
+  let uniqueHeadingId = createHeadingIdCounter()
 
   const marked = new Marked({
     gfm: true,
@@ -66,10 +56,10 @@ export default function markdownFactory(api: string) {
       heading({ tokens, depth, text }) {
         let id = text
         const last = tokens.at(-1)
-        const customId = customIdRegex.exec(text)
+        const customId = HEADING_CUSTOM_ID_REGEX.exec(text)
         if (customId && last?.type === 'text') {
           id = customId[1]
-          last.text = last.text.replace(customIdRegex, '')
+          last.text = last.text.replace(HEADING_CUSTOM_ID_REGEX, '')
           last.raw = last.text
         }
         const content = this.parser.parseInline(tokens)
@@ -107,7 +97,7 @@ export default function markdownFactory(api: string) {
   })
 
   return (markdown: string) => {
-    headingIds.clear()
+    uniqueHeadingId = createHeadingIdCounter()
     return sanitizeInput(marked.parse(markdown, { async: false }).trim())
   }
 }
