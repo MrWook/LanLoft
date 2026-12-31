@@ -15,7 +15,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     tags: ['orders'],
     response: {
       200: shoppingListPayloadSchema,
-      404: { $ref: 'HttpError' },
     },
   }
   fastify.get(

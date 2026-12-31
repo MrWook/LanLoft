@@ -260,7 +260,8 @@ class OrderCatalogRepository {
 
   // Adds bought items to the stock and resolves the new stock, null for an item that doesn't exist or is unlimited.
   // One UPDATE adds and clears the flag, so two restocks at once can't lose one of them; the flag's condition tests
-  // the new stock, since MariaDB applies the assignments left to right and `stock` is assigned first.
+  // the new stock: Drizzle emits the SET clause in the order the columns are declared in the table, `stock` before
+  // `restockAlertedAt`, and MariaDB applies the assignments left to right.
   async restock(id: number, quantity: number): Promise<number | null> {
     return await this.db.transaction(
       async (transaction) => {

@@ -25,6 +25,7 @@ export const itemsTable = mysqlTable(
     // null: no alert; below it a restock alert goes out once
     minStock: int('minStock'),
     // when the stock fell below minStock and the staff was told; stays until the stock is back at the minimum
+    // stock must stay declared before this column: the restock UPDATE relies on the SET order, which follows the declaration order
     restockAlertedAt: datetime('restockAlertedAt', { mode: 'date' }),
     description: text('description').notNull(),
     isActive: boolean('isActive').notNull().default(true),
