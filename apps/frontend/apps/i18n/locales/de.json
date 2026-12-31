@@ -1769,6 +1769,13 @@
         "changed": "Preis geändert",
         "removed": "Entfernt"
       },
+      "admin": {
+        "editHeader": "Restaurant bearbeiten",
+        "dishCount": "Gerichte",
+        "updatedAt": "Zuletzt gespeichert",
+        "actions": "Aktionen",
+        "removeText": "Dieses Restaurant entfernen? Essensrunden, die damit gestartet wurden, behalten ihre Gerichte und verlieren die Verknüpfung."
+      },
       "messages": {
         "save": {
           "success": "Das Restaurant ist gespeichert."
@@ -1856,6 +1863,7 @@
       "checkIn": "Einlass",
       "announcementsAdmin": "Ansagen",
       "ordersAdmin": "Bestellungen",
+      "restaurants": "Restaurants",
       "seatingAdmin": "Sitzpläne",
       "games": "Spiele",
       "feedback": "Feedback"

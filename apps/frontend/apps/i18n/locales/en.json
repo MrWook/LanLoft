@@ -1769,6 +1769,13 @@
         "changed": "Price changed",
         "removed": "Removed"
       },
+      "admin": {
+        "editHeader": "Edit restaurant",
+        "dishCount": "Dishes",
+        "updatedAt": "Last saved",
+        "actions": "Actions",
+        "removeText": "Remove this restaurant? Food runs started from it keep their dishes and lose the link."
+      },
       "messages": {
         "save": {
           "success": "The restaurant is saved."
@@ -1856,6 +1863,7 @@
       "checkIn": "Check-in",
       "announcementsAdmin": "Announcements",
       "ordersAdmin": "Orders",
+      "restaurants": "Restaurants",
       "seatingAdmin": "Seating plans",
       "games": "Games",
       "feedback": "Feedback"
