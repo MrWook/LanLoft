@@ -99,7 +99,7 @@ describe('DELETE /files/:id', () => {
     expect(fs.existsSync(storedFile)).toBe(true)
   })
 
-  it('should do nothing when the file does not exist', async () => {
+  it('should answer 404 when the file does not exist', async () => {
     const findByIdMock = vi
       .spyOn(FilesRepository.prototype, 'findById')
       .mockResolvedValue(null)
@@ -111,7 +111,7 @@ describe('DELETE /files/:id', () => {
       url: '/files/5',
     })
 
-    expect(response.statusCode).toBe(200)
+    expect(response.statusCode).toBe(404)
     expect(findByIdMock).toHaveBeenCalledWith(5)
     expect(removeMock).not.toHaveBeenCalled()
   })

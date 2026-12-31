@@ -24,7 +24,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const filesRepository = new FilesRepository(fastify.db)
       const file = await filesRepository.findById(request.params.id)
       if (!file) {
-        return
+        throw fastify.customErrors.notFound({ origin: 'filesDelete' })
       }
       // the row goes first: downloads and the catalog restrict its delete, and a file they use has to stay on disk
       try {
