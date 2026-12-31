@@ -1,9 +1,13 @@
 import { addMinutes } from 'date-fns'
+import { Value } from 'typebox/value'
 import {
   isTimetableActivity,
   type ListTimetablePayloadSchema,
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
-import type { ListTimetableRemindersPayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetableReminders.schema'
+import {
+  listTimetableRemindersPayloadSchema,
+  type ListTimetableRemindersPayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/listTimetableReminders.schema'
 import type { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import {
   isSuccess,
@@ -35,6 +39,11 @@ export const SIM_TIMETABLE_TITLES = [
 // stay in the list. The ids live in memory only, so after a server restart the earlier entries count as real and stay
 // until the next party archive wipes them.
 const createdIds = new Set<number>()
+
+const isReminderList = (
+  data: unknown,
+): data is ListTimetableRemindersPayloadSchema =>
+  Value.Check(listTimetableRemindersPayloadSchema, data)
 
 // One step of the timetable: the orga keeps entries coming up, then moves, clears or an attendee reminds of one
 const timetable: SimulationAction = {
@@ -132,9 +141,10 @@ const timetable: SimulationAction = {
         if ('result' in reminders) {
           return reminders.result
         }
-        const isReminded = (
-          reminders.data as ListTimetableRemindersPayloadSchema
-        ).timetableIds.includes(target.id)
+        if (!isReminderList(reminders.data)) {
+          return 'skipped'
+        }
+        const isReminded = reminders.data.timetableIds.includes(target.id)
         return await send(context, attendee, {
           method: 'PUT',
           url: `${BASE_URL}/${String(target.id)}/remind`,

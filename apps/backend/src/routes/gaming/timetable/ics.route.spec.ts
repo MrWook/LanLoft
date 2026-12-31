@@ -109,6 +109,15 @@ describe('GET /gaming/timetable.ics', () => {
       expect(eventOf(response.body, 'tournament-')).not.toContain('DTEND')
     })
 
+    // A fixed text would be in one language for every party, and would be wrong for a running tournament
+    it('writes a tournament without a description', async () => {
+      mockTournament()
+
+      const response = await requestCalendar()
+
+      expect(eventOf(response.body, 'tournament-')).not.toContain('DESCRIPTION')
+    })
+
     it('writes LAST-MODIFIED from updatedAt', async () => {
       mockTournament()
 

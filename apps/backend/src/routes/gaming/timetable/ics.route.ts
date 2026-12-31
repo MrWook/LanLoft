@@ -39,11 +39,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         end: entry.end,
         lastModified: entry.updatedAt,
       }))
-      // A tournament has no end: it lasts as long as its matches do
+      // A tournament has no end: it lasts as long as its matches do. It has no description either, as a fixed text
+      // would be in one language for every party.
       const tournamentEvents = tournaments.map((tournament) => ({
         uid: `tournament-${partyId}-${tournament.id}@${request.hostname}`,
         title: tournament.name,
-        details: 'Check-in before the start',
+        details: null,
         start: tournament.startsAt,
         end: null,
         lastModified: tournament.updatedAt,
