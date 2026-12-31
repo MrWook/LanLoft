@@ -139,7 +139,7 @@ describe('PUT /admin/users/edit/:id', () => {
     ).mockImplementation(async (groupId) => groupPermissions[groupId])
   })
 
-  it('should publish the attendees topic', async () => {
+  it('should publish every topic that shows the name or status of a user', async () => {
     const app = await setupFastify()
     const configs: RouteOptions['config'][] = []
     app.addHook('onRoute', ({ config }) => {
@@ -156,7 +156,16 @@ describe('PUT /admin/users/edit/:id', () => {
           LiveUpdateTopic.USERS,
           LiveUpdateTopic.SEATING,
           LiveUpdateTopic.HELP_DESK,
+          LiveUpdateTopic.ANNOUNCEMENTS,
+          LiveUpdateTopic.BOARD,
+          LiveUpdateTopic.DUTY,
+          LiveUpdateTopic.FOOD_RUNS,
+          LiveUpdateTopic.PLAYING,
+          LiveUpdateTopic.GAME_SEARCH,
+          LiveUpdateTopic.TOURNAMENTS,
+          LiveUpdateTopic.ORDERS,
           LiveUpdateTopic.PERMISSIONS,
+          LiveUpdateTopic.PERMISSION_GROUPS,
         ],
       },
     ])

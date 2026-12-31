@@ -1161,5 +1161,49 @@ describe('screen page', () => {
       expect(message()).toHaveTextContent('Long one')
       expect(playChime).not.toHaveBeenCalled()
     })
+
+    it('has no second chime for an older takeover when the newer one ends early or is deleted', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = []
+      await renderPage()
+      await fireEvent.click(
+        screen.getByTestId('screen-enable-sound').closest('.screen-page') ??
+          document.body,
+      )
+      vi.mocked(playChime).mockClear()
+
+      data.announcements = [takeoverIn(1, 'Long one', 600)]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Long one')
+      })
+      data.announcements = [
+        takeoverIn(2, 'Food is here', 300),
+        takeoverIn(1, 'Long one', 600),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Food is here')
+      })
+      expect(playChime).toHaveBeenCalledTimes(2)
+
+      // an admin ends the newer one early, the refresh brings back the older one without a chime
+      data.announcements = [
+        { ...takeoverIn(2, 'Food is here', 300), takeoverUntil: null },
+        takeoverIn(1, 'Long one', 600),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Long one')
+      })
+
+      // deleting the newer one changes nothing either
+      data.announcements = [takeoverIn(1, 'Long one', 600)]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(message()).toHaveTextContent('Long one')
+      expect(playChime).toHaveBeenCalledTimes(2)
+    })
   })
 })

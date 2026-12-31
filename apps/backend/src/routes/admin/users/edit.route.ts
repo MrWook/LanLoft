@@ -51,8 +51,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           LiveUpdateTopic.USERS,
           LiveUpdateTopic.SEATING,
           LiveUpdateTopic.HELP_DESK,
-          // the group and isSuper decide what the user holds
+          // the username shows on these pages too (the announcements name their recipients and the scheduler of a
+          // planned one), and a linked player of a user who isn't active falls back to the name the ETI reports
+          LiveUpdateTopic.ANNOUNCEMENTS,
+          LiveUpdateTopic.BOARD,
+          LiveUpdateTopic.DUTY,
+          LiveUpdateTopic.FOOD_RUNS,
+          LiveUpdateTopic.PLAYING,
+          LiveUpdateTopic.GAME_SEARCH,
+          LiveUpdateTopic.TOURNAMENTS,
+          LiveUpdateTopic.ORDERS,
+          // the group and isSuper decide what the user holds, and the group list counts the users of each group
           LiveUpdateTopic.PERMISSIONS,
+          LiveUpdateTopic.PERMISSION_GROUPS,
         ],
       },
     },

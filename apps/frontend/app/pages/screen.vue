@@ -437,10 +437,11 @@ const takeover = ref<RunningTakeover | null>(null)
 // then holds for the remaining time only. A newer one replaces a running one at once. When the held one runs out,
 // ends early or is deleted, the screen picks again, so an older one that still runs takes over, as on a screen that
 // loads now.
-const selectTakeover = (
-  list: ListAnnouncementsPayloadSchema,
-  isQuiet: boolean,
-) => {
+// The id of the newest takeover that chimed. Takeovers are only made by sending an announcement, so a higher id is a
+// newer one, and an older one that comes back (the newer ran out, ended early or was deleted) stays silent whichever
+// path picks it.
+let newestChimedId: number | null = null
+const selectTakeover = (list: ListAnnouncementsPayloadSchema) => {
   const ongoing =
     list.announcements.find(
       (entry): entry is RunningTakeover =>
@@ -460,7 +461,6 @@ const selectTakeover = (
   ) {
     return
   }
-  const isNewTakeover = takeover.value?.id !== ongoing.id
   takeover.value = ongoing
   hold(
     'announcement',
@@ -468,14 +468,15 @@ const selectTakeover = (
     onTakeoverExpired,
   )
   // an older one that comes back is no news, so it has no chime
-  if (isNewTakeover && !isQuiet) {
+  if (newestChimedId === null || ongoing.id > newestChimedId) {
+    newestChimedId = ongoing.id
     playChime()
   }
 }
 function onTakeoverExpired() {
   takeover.value = null
   if (announcementList.value) {
-    selectTakeover(announcementList.value, true)
+    selectTakeover(announcementList.value)
   }
 }
 watch(
@@ -485,7 +486,7 @@ watch(
       return
     }
     clockOffset.value = Date.parse(list.serverTime) - Date.now()
-    selectTakeover(list, false)
+    selectTakeover(list)
   },
   { immediate: true },
 )

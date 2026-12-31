@@ -23,6 +23,19 @@ import orderItemsTable from '~/src/db/schema/orders/orderItems'
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import TournamentRemindersRepository from '~/src/db/repository/TournamentReminders'
+import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
+import ChatConversationsTestRepository from '~/tests/db/repositories/ChatConversationsTest'
+import ChatMessagesTestRepository from '~/tests/db/repositories/ChatMessagesTest'
+import AnnouncementsTestRepository from '~/tests/db/repositories/AnnouncementsTest'
+import chatBlocksTable from '~/src/db/schema/chat/chatBlocks'
+import dutyAvailabilitiesTable from '~/src/db/schema/dutyAvailabilities'
+import dutyPreferencesTable from '~/src/db/schema/dutyPreferences'
+import pushSubscriptionsTable from '~/src/db/schema/pushSubscriptions'
+import announcementUsersTable from '~/src/db/schema/announcementUsers'
+import announcementsTable from '~/src/db/schema/independent/announcements'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import { inArray } from 'drizzle-orm'
+import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import exportUserData from './exportUserData'
 
 describe('exportUserData', () => {
@@ -222,6 +235,189 @@ describe('exportUserData', () => {
     }
   })
 
+  it('should export the feedback, chat, borrowed things, duty wishes, push devices and targeted announcements of the user, without keys, address or the blocks of others', async () => {
+    const { db } = drizzleSetup
+    const feedbackRepository = new FeedbackTestRepository(db)
+    const conversations = new ChatConversationsTestRepository(db)
+    const messages = new ChatMessagesTestRepository(db)
+    const announcements = new AnnouncementsTestRepository(db)
+    const user = await users.seedEntry({ permissionGroupId })
+    const other = await users.seedEntry({ permissionGroupId })
+    const now = new Date('2026-11-20T10:00:00.000Z')
+    const conversation = await conversations.seedEntry({
+      kind: ChatConversationKind.GROUP,
+      name: 'export-spec group',
+      ownerId: user.id,
+    })
+    const feedbackIds: number[] = []
+    const announcementIds: number[] = []
+    const postIds: number[] = []
+    // the feedback, push and announcement specs count their rows, so this spec removes its own at once
+    try {
+      for (const [userId, label] of [
+        [user.id, 'own'],
+        [other.id, 'foreign'],
+      ] as const) {
+        const entry = await feedbackRepository.seedEntry({
+          userId,
+          ip: '10.9.8.7',
+          username: `export-spec ${label}`,
+          feedback: `${label} feedback`,
+          createdAt: now,
+        })
+        feedbackIds.push(entry.id)
+        await conversations.seedMember(conversation.id, userId, {
+          joinedAt: now,
+        })
+        const message = await messages.seedEntry({
+          conversationId: conversation.id,
+          authorId: userId,
+          body: `${label} message`,
+          createdAt: now,
+        })
+        await messages.seedReaction(
+          message.id,
+          userId,
+          label === 'own' ? '👍' : '🎉',
+        )
+        await db.insert(dutyAvailabilitiesTable).values({
+          userId,
+          start: now,
+          end: new Date('2026-11-20T14:00:00.000Z'),
+          note: `${label} note`,
+        })
+        await db
+          .insert(dutyPreferencesTable)
+          .values({ userId, text: `${label} prefers the bar` })
+        await db.insert(pushSubscriptionsTable).values({
+          userId,
+          endpoint: `https://fcm.googleapis.com/fcm/send/export-spec-${label}-${userId}`,
+          p256dh: `${label}-p256dh-key`,
+          auth: `${label}-auth-key`,
+          createdAt: now,
+        })
+        const announcement = await announcements.seedEntry({
+          message: `${label} announcement`,
+          createdAt: now,
+          isTargeted: true,
+        })
+        announcementIds.push(announcement.id)
+        await db
+          .insert(announcementUsersTable)
+          .values({ announcementId: announcement.id, userId, isSilent: true })
+      }
+      // a lend post of the other user that the user borrowed, and one the other borrowed from the user
+      const borrowed = await posts.seedEntry(other.id, {
+        kind: BoardPostKind.LEND,
+        title: 'export-spec borrowed drill',
+        borrowerUserId: user.id,
+        lentAt: now,
+      })
+      const lent = await posts.seedEntry(user.id, {
+        kind: BoardPostKind.LEND,
+        title: 'export-spec lent cable',
+        borrowerUserId: other.id,
+        lentAt: now,
+      })
+      postIds.push(borrowed.id, lent.id)
+      await db.insert(chatBlocksTable).values([
+        { blockerId: user.id, blockedId: other.id, createdAt: now },
+        { blockerId: other.id, blockedId: user.id, createdAt: now },
+      ])
+
+      const result = await exportUserData(db, user.id)
+
+      expect(result!.feedback).toEqual([
+        expect.objectContaining({
+          id: feedbackIds[0],
+          username: 'export-spec own',
+          feedback: 'own feedback',
+          createdAt: '2026-11-20T10:00:00.000Z',
+          handledAt: null,
+        }),
+      ])
+      expect(result!.chatMessages).toEqual([
+        expect.objectContaining({
+          conversationId: conversation.id,
+          conversationKind: ChatConversationKind.GROUP,
+          conversationName: 'export-spec group',
+          body: 'own message',
+          createdAt: '2026-11-20T10:00:00.000Z',
+          editedAt: null,
+          deletedAt: null,
+        }),
+      ])
+      expect(result!.chatMemberships).toEqual([
+        {
+          conversationId: conversation.id,
+          conversationKind: ChatConversationKind.GROUP,
+          conversationName: 'export-spec group',
+          isOwner: true,
+          joinedAt: '2026-11-20T10:00:00.000Z',
+        },
+      ])
+      expect(result!.borrowedBoardPosts).toEqual([
+        {
+          id: borrowed.id,
+          title: 'export-spec borrowed drill',
+          lentAt: '2026-11-20T10:00:00.000Z',
+          resolvedAt: null,
+        },
+      ])
+      expect(result!.chatReactions).toEqual([
+        { messageId: result!.chatMessages[0].id, emoji: '👍' },
+      ])
+      expect(result!.chatBlocks).toEqual([
+        {
+          blockedUserId: other.id,
+          blockedUsername: other.username,
+          createdAt: '2026-11-20T10:00:00.000Z',
+        },
+      ])
+      expect(result!.dutyAvailabilities).toEqual([
+        {
+          start: '2026-11-20T10:00:00.000Z',
+          end: '2026-11-20T14:00:00.000Z',
+          note: 'own note',
+        },
+      ])
+      expect(result!.dutyPreference).toBe('own prefers the bar')
+      expect(result!.pushSubscriptions).toEqual([
+        {
+          endpoint: `https://fcm.googleapis.com/fcm/send/export-spec-own-${user.id}`,
+          createdAt: '2026-11-20T10:00:00.000Z',
+        },
+      ])
+      expect(result!.targetedAnnouncements).toEqual([
+        {
+          announcementId: announcementIds[0],
+          message: 'own announcement',
+          createdAt: '2026-11-20T10:00:00.000Z',
+          isSilent: true,
+        },
+      ])
+      const exported = JSON.stringify(result)
+      expect(exported).not.toContain('foreign')
+      expect(exported).not.toContain('10.9.8.7')
+      expect(exported).not.toContain('p256dh-key')
+      expect(exported).not.toContain('auth-key')
+    } finally {
+      await db
+        .delete(pushSubscriptionsTable)
+        .where(inArray(pushSubscriptionsTable.userId, [user.id, other.id]))
+      for (const id of feedbackIds) {
+        await feedbackRepository.deleteEntry(id)
+      }
+      if (announcementIds.length) {
+        await db
+          .delete(announcementsTable)
+          .where(inArray(announcementsTable.id, announcementIds))
+      }
+      await posts.deleteEntries(postIds)
+      await conversations.deleteEntries([conversation.id])
+    }
+  })
+
   it('should leave out the password hash and the time it changed', async () => {
     const user = await users.seedEntry({
       permissionGroupId,
@@ -282,6 +478,16 @@ describe('exportUserData', () => {
       notificationMutes: [],
       gameFollows: [],
       homeLayout: { order: null, hiddenSections: [] },
+      borrowedBoardPosts: [],
+      feedback: [],
+      chatMessages: [],
+      chatMemberships: [],
+      chatReactions: [],
+      chatBlocks: [],
+      dutyAvailabilities: [],
+      dutyPreference: null,
+      pushSubscriptions: [],
+      targetedAnnouncements: [],
       auditEntries: [],
     })
     expect(new Date(result!.exportedAt).getTime()).not.toBeNaN()

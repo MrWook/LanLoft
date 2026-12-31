@@ -59,6 +59,8 @@ describe('PUT /profile', () => {
             LiveUpdateTopic.HELP_DESK,
             LiveUpdateTopic.FOOD_RUNS,
             LiveUpdateTopic.PLAYING,
+            LiveUpdateTopic.SEATING,
+            LiveUpdateTopic.GAME_SEARCH,
           ],
         },
       },

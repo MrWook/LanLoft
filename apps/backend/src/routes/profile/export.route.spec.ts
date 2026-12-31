@@ -46,6 +46,16 @@ const payload = {
   notificationMutes: [],
   gameFollows: [],
   homeLayout: { order: null, hiddenSections: [] },
+  borrowedBoardPosts: [],
+  feedback: [],
+  chatMessages: [],
+  chatMemberships: [],
+  chatReactions: [],
+  chatBlocks: [],
+  dutyAvailabilities: [],
+  dutyPreference: null,
+  pushSubscriptions: [],
+  targetedAnnouncements: [],
   auditEntries: [],
 }
 
