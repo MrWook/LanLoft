@@ -591,6 +591,18 @@
       "selfRegistrationHint": "Besucher können sich neben der Anmeldung selbst ein Konto erstellen.",
       "selfRegistrationApproval": "Neue Konten freischalten",
       "selfRegistrationApprovalHint": "Ein registriertes Konto kann sich erst anmelden, wenn ein Admin es unter Benutzer auf aktiv gestellt hat.",
+      "screenPanels": "Panels des Bildschirms",
+      "screenPanelsHint": "Die Panels des Großbildschirms unter /screen, in der Reihenfolge der Auswahl. Ein Panel ohne Inhalt wird übersprungen.",
+      "screenInterval": "Sekunden je Panel",
+      "screenIntervalHint": "Wie lange ein Panel zu sehen ist (5 bis 300).",
+      "screenIntervalRange": "Bitte eine ganze Zahl von 5 bis 300 angeben.",
+      "screenPanel": {
+        "nowNext": "Jetzt und gleich",
+        "announcement": "Ankündigung",
+        "tournaments": "Turniere",
+        "playing": "Wer spielt was",
+        "livestream": "Livestream"
+      },
       "menuSelection": "Menüauswahl",
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
       "exportDatabase": "Datenbank exportieren",

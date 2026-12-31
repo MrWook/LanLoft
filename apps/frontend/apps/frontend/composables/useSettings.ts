@@ -2,6 +2,11 @@ import { addDays } from 'date-fns'
 import useApiCall from '~/composables/utils/useApiCall'
 import getMenu from '~/utils/getMenu'
 import { Language } from '~/types'
+import {
+  parseScreenInterval,
+  parseScreenPanels,
+  type ScreenPanel,
+} from '~/composables/pages/general/useScreenRotation'
 
 export interface Config {
   lanPartyStart: Date | null
@@ -16,6 +21,10 @@ export interface Config {
   selfRegistration: boolean
   // a signed up account waits until an admin activates it
   selfRegistrationApproval: boolean
+  // the panels of the big screen in the order they rotate
+  screenPanels: ScreenPanel[]
+  // the seconds a panel of the big screen stays on show
+  screenInterval: number
 }
 
 export interface MenuRoutes {
@@ -49,6 +58,8 @@ interface SettingsResponse {
     // 'true' or 'false', the settings are strings; missing before their migration ran
     selfRegistration?: string
     selfRegistrationApproval?: string
+    screenPanels?: string
+    screenInterval?: string
   }
   menu: string[]
 }
@@ -67,6 +78,8 @@ export default () => {
         timeZone: 'Europe/Berlin',
         selfRegistration: false,
         selfRegistrationApproval: true,
+        screenPanels: parseScreenPanels(undefined),
+        screenInterval: parseScreenInterval(undefined),
       },
       menu: [],
     }
@@ -131,6 +144,12 @@ export default () => {
       // anything but an explicit 'false' asks for the approval, like the backend
       settings.value.config.selfRegistrationApproval =
         response.settings.selfRegistrationApproval !== 'false'
+      settings.value.config.screenPanels = parseScreenPanels(
+        response.settings.screenPanels,
+      )
+      settings.value.config.screenInterval = parseScreenInterval(
+        response.settings.screenInterval,
+      )
 
       settings.value.menu = normalizeMenuEntry(getMenu(), response.menu)
     }

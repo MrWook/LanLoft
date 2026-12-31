@@ -642,6 +642,18 @@
       "selfRegistrationHint": "Visitors can sign up for an account on their own, next to the login.",
       "selfRegistrationApproval": "Approve new accounts",
       "selfRegistrationApprovalHint": "A signed up account can log in only after an admin set it to active under Users.",
+      "screenPanels": "Screen panels",
+      "screenPanelsHint": "The panels of the big screen at /screen, in the order they are selected. A panel without content is skipped.",
+      "screenInterval": "Seconds per panel",
+      "screenIntervalHint": "How long a panel stays on show (5 to 300).",
+      "screenIntervalRange": "Enter a whole number from 5 to 300.",
+      "screenPanel": {
+        "nowNext": "Now and next",
+        "announcement": "Announcement",
+        "tournaments": "Tournaments",
+        "playing": "Who plays what",
+        "livestream": "Livestream"
+      },
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
       "exportDatabase": "Export database",

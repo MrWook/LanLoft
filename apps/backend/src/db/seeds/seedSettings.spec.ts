@@ -1,0 +1,26 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import seedSettings from './seedSettings'
+
+// Records the rows instead of writing them, as only what the seed hands to the database matters here
+const seededSettings = async () => {
+  const values = vi.fn((_rows: { name: string; value: string }[]) => ({
+    execute: vi.fn().mockResolvedValue(undefined),
+  }))
+  const db = { insert: vi.fn(() => ({ values })) }
+
+  await seedSettings(db as unknown as MySql2Database)
+
+  return Object.fromEntries(
+    values.mock.calls[0][0].map(({ name, value }) => [name, value]),
+  )
+}
+
+describe('seedSettings', () => {
+  it('should seed the panels and the interval of the big screen', async () => {
+    expect(await seededSettings()).toMatchObject({
+      screenPanels: 'nowNext,announcement,tournaments,playing',
+      screenInterval: '20',
+    })
+  })
+})

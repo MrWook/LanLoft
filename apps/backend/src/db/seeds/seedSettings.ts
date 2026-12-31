@@ -41,6 +41,16 @@ export default async function seedSettings(db: MySql2Database) {
         name: 'selfRegistrationApproval',
         value: 'true',
       },
+      {
+        // the panels of the big screen at /screen in the order they rotate, by id
+        name: 'screenPanels',
+        value: 'nowNext,announcement,tournaments,playing',
+      },
+      {
+        // the seconds a panel of the big screen stays on show, from 5 to 300
+        name: 'screenInterval',
+        value: '20',
+      },
     ])
     .execute()
 }

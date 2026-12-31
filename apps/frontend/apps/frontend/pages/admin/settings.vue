@@ -88,6 +88,31 @@
               persistent-hint
             />
           </VCol>
+          <VCol cols="12" md="8">
+            <VSelect
+              v-model="settings.config.screenPanels"
+              name="screenPanels"
+              :label="$t('pages.settings.screenPanels')"
+              :hint="$t('pages.settings.screenPanelsHint')"
+              :items="screenPanelItems"
+              multiple
+              chips
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12" md="4">
+            <VTextField
+              v-model.number="settings.config.screenInterval"
+              name="screenInterval"
+              :label="$t('pages.settings.screenInterval')"
+              :hint="$t('pages.settings.screenIntervalHint')"
+              :rules="[screenIntervalRule]"
+              type="number"
+              min="5"
+              max="300"
+              persistent-hint
+            />
+          </VCol>
           <TreeMenu v-model="selectedMenuEntries" />
         </VRow>
       </LayoutWidgetForm>
@@ -130,6 +155,7 @@ import download from '~/utils/download'
 import useSettings from '~/composables/useSettings'
 import type { MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
+import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 
 const $i18n = useI18n()
@@ -149,6 +175,16 @@ const languages = Object.values(Language).map((language) => ({
 
 // the zones the browser knows, the server checks the chosen one against its own
 const timeZones = Intl.supportedValuesOf('timeZone')
+
+// the select keeps the order of the choices, which is the order the screen rotates in
+const screenPanelItems = SCREEN_PANELS.map((panel) => ({
+  title: $i18n.t(`pages.settings.screenPanel.${panel}`),
+  value: panel,
+}))
+
+const screenIntervalRule = (value: unknown) =>
+  (Number.isInteger(value) && Number(value) >= 5 && Number(value) <= 300) ||
+  $i18n.t('pages.settings.screenIntervalRange')
 
 const lanPartyStart = ref()
 const lanPartyEnd = ref()
@@ -248,6 +284,8 @@ const save = async () => {
         selfRegistrationApproval: String(
           settings.value.config.selfRegistrationApproval,
         ),
+        screenPanels: settings.value.config.screenPanels.join(','),
+        screenInterval: String(settings.value.config.screenInterval),
       },
       menu: activeEntriesWithChildren(
         selectedMenuEntries.value,

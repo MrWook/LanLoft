@@ -15,6 +15,8 @@ const settingsResponse = {
     timeZone: 'America/New_York',
     selfRegistration: 'true',
     selfRegistrationApproval: 'false',
+    screenPanels: 'livestream,nowNext',
+    screenInterval: '45',
   },
   menu: ['general', 'rules', 'downloads', 'admin', 'settings'],
 }
@@ -43,6 +45,8 @@ describe('useSettings', () => {
       timeZone: 'Europe/Berlin',
       selfRegistration: false,
       selfRegistrationApproval: true,
+      screenPanels: ['nowNext', 'announcement', 'tournaments', 'playing'],
+      screenInterval: 20,
     })
     expect(settings.value.menu).toEqual([])
   })
@@ -66,6 +70,26 @@ describe('useSettings', () => {
         timeZone: 'America/New_York',
         selfRegistration: true,
         selfRegistrationApproval: false,
+        screenPanels: ['livestream', 'nowNext'],
+        screenInterval: 45,
+      })
+    })
+
+    it('should fall back to the default screen settings while they are missing', async () => {
+      const response: {
+        settings: Partial<typeof settingsResponse.settings>
+        menu: string[]
+      } = structuredClone(settingsResponse)
+      delete response.settings.screenPanels
+      delete response.settings.screenInterval
+      vi.mocked(useApiCall).mockResolvedValue(response)
+      const { settings: state, getSettings } = useSettings()
+
+      await getSettings()
+
+      expect(state.value.config).toMatchObject({
+        screenPanels: ['nowNext', 'announcement', 'tournaments', 'playing'],
+        screenInterval: 20,
       })
     })
 

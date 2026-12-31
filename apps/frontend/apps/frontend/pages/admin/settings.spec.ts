@@ -25,6 +25,8 @@ const renderPage = async (menu: MenuRoutes[] = []) => {
     timeZone: 'Europe/Berlin',
     selfRegistration: false,
     selfRegistrationApproval: true,
+    screenPanels: ['nowNext', 'playing'],
+    screenInterval: 20,
   }
   settings.value.menu = menu
   renderComponent(Settings)
@@ -120,6 +122,8 @@ describe('settings page', () => {
           timeZone: 'Europe/Berlin',
           selfRegistration: 'false',
           selfRegistrationApproval: 'true',
+          screenPanels: 'nowNext,playing',
+          screenInterval: '20',
         },
         menu: [],
       },
@@ -155,6 +159,8 @@ describe('settings page', () => {
       timeZone: 'Europe/Berlin',
       selfRegistration: 'false',
       selfRegistrationApproval: 'true',
+      screenPanels: 'nowNext,playing',
+      screenInterval: '20',
     })
     expect(settings.value.config.lanPartyStart).toEqual(new Date('2026-10-20'))
   })
@@ -186,6 +192,53 @@ describe('settings page', () => {
       selfRegistration: 'true',
       selfRegistrationApproval: 'false',
     })
+  })
+
+  it('should save the screen panels in the order they were selected', async () => {
+    const settings = await renderPage()
+    settings.value.config.screenPanels = []
+
+    await userEvent.click(screen.getByLabelText('pages.settings.screenPanels'))
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: 'pages.settings.screenPanel.playing',
+      }),
+    )
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: 'pages.settings.screenPanel.nowNext',
+      }),
+    )
+    await save()
+
+    expect(sentBody().settings.screenPanels).toBe('playing,nowNext')
+  })
+
+  it('should save the screen interval in seconds', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.screenInterval'),
+      '45',
+    )
+    await save()
+
+    expect(sentBody().settings.screenInterval).toBe('45')
+  })
+
+  it('should not save a screen interval outside of 5 to 300 seconds', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.screenInterval'),
+      '3',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(
+      await screen.findByText('pages.settings.screenIntervalRange'),
+    ).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
   })
 
   it('should not save without a name', async () => {

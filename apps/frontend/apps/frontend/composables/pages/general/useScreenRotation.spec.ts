@@ -1,0 +1,126 @@
+// vueuse starts its timers in the browser only
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  parseScreenInterval,
+  parseScreenPanels,
+  type ScreenPanel,
+  useScreenRotation,
+} from './useScreenRotation'
+
+describe('useScreenRotation', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should start on the first non-empty panel', () => {
+    const { current } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing']),
+      ref(10),
+      (panel) => panel === 'nowNext',
+    )
+
+    expect(current.value).toBe('announcement')
+  })
+
+  it('should advance after the interval and wrap around', () => {
+    const { current } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'playing']),
+      ref(10),
+      () => false,
+    )
+
+    expect(current.value).toBe('nowNext')
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('playing')
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('nowNext')
+  })
+
+  it('should re-evaluate emptiness on every tick', () => {
+    const emptyPanels = ref<ScreenPanel[]>(['playing'])
+    const { current } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'playing', 'tournaments']),
+      ref(10),
+      (panel) => emptyPanels.value.includes(panel),
+    )
+
+    expect(current.value).toBe('nowNext')
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('tournaments')
+    emptyPanels.value = []
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('nowNext')
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('playing')
+  })
+
+  it('should return null when every panel is empty', () => {
+    const { current } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'playing']),
+      ref(10),
+      () => true,
+    )
+
+    expect(current.value).toBeNull()
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBeNull()
+  })
+
+  it('should show a panel that fills up after every panel was empty', () => {
+    const isEmpty = ref(true)
+    const { current } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext']),
+      ref(10),
+      () => isEmpty.value,
+    )
+
+    isEmpty.value = false
+    vi.advanceTimersByTime(10_000)
+
+    expect(current.value).toBe('nowNext')
+  })
+})
+
+describe('parseScreenInterval', () => {
+  it.each([
+    ['0', 5],
+    ['999', 300],
+    ['abc', 20],
+    [undefined, 20],
+    ['', 20],
+    ['45', 45],
+    ['7.9', 7],
+  ])('should turn %j into %j', (value, expected) => {
+    expect(parseScreenInterval(value)).toBe(expected)
+  })
+})
+
+describe('parseScreenPanels', () => {
+  it('should drop unknown ids and duplicates', () => {
+    expect(parseScreenPanels('playing,foo,playing')).toEqual(['playing'])
+  })
+
+  it('should keep the order of the ids', () => {
+    expect(parseScreenPanels('livestream, nowNext')).toEqual([
+      'livestream',
+      'nowNext',
+    ])
+  })
+
+  it.each([[undefined], [''], ['foo']])(
+    'should fall back to the default for %j',
+    (value) => {
+      expect(parseScreenPanels(value)).toEqual([
+        'nowNext',
+        'announcement',
+        'tournaments',
+        'playing',
+      ])
+    },
+  )
+})
