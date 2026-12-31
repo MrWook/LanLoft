@@ -56,6 +56,7 @@ export default async function seedPermissions(db: MySql2Database) {
       { id: 51, routeName: 'chatList', permissionGroupId: 2 },
       { id: 52, routeName: 'chatWrite', permissionGroupId: 2 },
       { id: 53, routeName: 'chatBlocks', permissionGroupId: 2 },
+      { id: 54, routeName: 'gameFollow', permissionGroupId: 2 },
     ])
     .execute()
 }

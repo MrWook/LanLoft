@@ -44,6 +44,8 @@ const AUDIT_OPT_OUTS: string[] = [
   'chatList',
   // who blocks whom is private
   'chatBlocks',
+  // which games someone follows is private
+  'gameFollow',
 ]
 
 describe('server health', () => {

@@ -43,6 +43,7 @@ import chatMembersTable from '../../db/schema/chat/chatMembers'
 import chatMessagesTable from '../../db/schema/chat/chatMessages'
 import chatReactionsTable from '../../db/schema/chat/chatReactions'
 import chatMentionsTable from '../../db/schema/chat/chatMentions'
+import gameFollowsTable from '../../db/schema/gameFollows'
 
 export type Transaction = Parameters<
   Parameters<MySql2Database['transaction']>[0]
@@ -86,6 +87,7 @@ const WIPED_TABLES = [
   chatMentionsTable,
   chatMessagesTable,
   chatMembersTable,
+  gameFollowsTable,
 ]
 
 // Empties what belongs to one party and keeps what the next one reuses: users and groups, games, seating plans, the

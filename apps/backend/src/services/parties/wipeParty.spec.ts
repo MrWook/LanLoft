@@ -69,6 +69,7 @@ import chatMessagesTable from '~/src/db/schema/chat/chatMessages'
 import chatReactionsTable from '~/src/db/schema/chat/chatReactions'
 import chatMentionsTable from '~/src/db/schema/chat/chatMentions'
 import chatBlocksTable from '~/src/db/schema/chat/chatBlocks'
+import gameFollowsTable from '~/src/db/schema/gameFollows'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -141,6 +142,7 @@ const WIPED: Record<string, MySqlTable> = {
   chatMembers: chatMembersTable,
   chatReactions: chatReactionsTable,
   chatMentions: chatMentionsTable,
+  gameFollows: gameFollowsTable,
 }
 
 // What outlives the party
@@ -261,6 +263,11 @@ describe('wipeParty', () => {
     await db
       .insert(chatBlocksTable)
       .values({ blockerId: userId, blockedId: otherUserId, createdAt: NOW })
+      .execute()
+    const followedGame = await new GamesTestRepository(db).seedEntry()
+    await db
+      .insert(gameFollowsTable)
+      .values({ userId, gameName: followedGame.name, createdAt: NOW })
       .execute()
   }
 

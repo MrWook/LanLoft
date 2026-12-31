@@ -1362,6 +1362,7 @@
         "chatList": "Open the chat and read its conversations",
         "chatWrite": "Write, edit and delete own chat messages and react",
         "chatBlocks": "Block users in the chat",
+        "gameFollow": "Follow games and get notified when a search or a tournament opens",
         "chatRoomsManage": "Create, rename, sort and delete chat rooms",
         "chatModerate": "Delete any message of a chat room",
         "boardModerate": "Edit, delete and lend any board post",

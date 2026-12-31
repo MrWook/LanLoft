@@ -1294,6 +1294,7 @@
         "chatList": "Den Chat öffnen und seine Unterhaltungen lesen",
         "chatWrite": "Eigene Chat-Nachrichten schreiben, bearbeiten, löschen und darauf reagieren",
         "chatBlocks": "Nutzer im Chat blockieren",
+        "gameFollow": "Spiele folgen und benachrichtigt werden, wenn eine Suche oder ein Turnier startet",
         "chatRoomsManage": "Chat-Räume anlegen, umbenennen, sortieren und löschen",
         "chatModerate": "Jede Nachricht eines Chat-Raums löschen",
         "boardModerate": "Alle Posts bearbeiten, löschen und verleihen",
