@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 import useApiCall from '~/composables/utils/useApiCall'
 import useTypes from './useTypes'
 

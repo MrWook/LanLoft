@@ -108,7 +108,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import usePolls from '~/composables/pages/general/usePolls'
-import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import {
   POLL_DESCRIPTION_MAX_LENGTH,
   POLL_ITEM_NAME_MAX_LENGTH,

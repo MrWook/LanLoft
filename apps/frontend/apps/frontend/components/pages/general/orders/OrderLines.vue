@@ -19,7 +19,7 @@
 </template>
 
 <script lang="ts" setup>
-import { type OrderLine } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { OrderLine } from '@repo/shared/src/api/general/orders/orderList.schema'
 
 interface Props {
   lines: OrderLine[]

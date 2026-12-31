@@ -73,8 +73,8 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useDuty from '~/composables/pages/general/useDuty'
-import { type DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
-import { type DutyUserEntry } from '@repo/shared/src/api/general/duty/dutyUsers.schema'
+import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
+import type { DutyUserEntry } from '@repo/shared/src/api/general/duty/dutyUsers.schema'
 import {
   DUTY_NOTE_MAX_LENGTH,
   DUTY_TITLE_MAX_LENGTH,

@@ -76,7 +76,7 @@ import useOrdersAdmin from '~/composables/pages/admin/useOrdersAdmin'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
-import { type ShoppingListPayload } from '@repo/shared/src/api/admin/orders/shoppingList.schema'
+import type { ShoppingListPayload } from '@repo/shared/src/api/admin/orders/shoppingList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 type ShoppingListItem = ShoppingListPayload['items'][number]

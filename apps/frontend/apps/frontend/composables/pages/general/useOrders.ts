@@ -1,10 +1,10 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
-import { type OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
-import { type OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
-import { type OrderListPayload } from '@repo/shared/src/api/general/orders/orderList.schema'
-import { type PlaceOrderBody } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import type { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
+import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import type { OrderListPayload } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { PlaceOrderBody } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 
 type EmptyPayload = typeof emptyResponseTypebox
 

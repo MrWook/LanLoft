@@ -41,7 +41,7 @@ import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useRules from '~/composables/pages/general/useRules'
-import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
+import type { ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
 import {
   RULE_TEXT_MAX_LENGTH,
   type CreateRuleBodySchema,

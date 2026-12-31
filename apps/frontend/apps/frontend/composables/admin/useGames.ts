@@ -1,10 +1,10 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
-import { type UpdateGamesDataResponseSchema } from '@repo/shared/src/api/admin/games/updateGamesData.schema'
-import {
-  type MergeGamesBodySchema,
-  type MergeGamesResponseSchema,
+import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
+import type { UpdateGamesDataResponseSchema } from '@repo/shared/src/api/admin/games/updateGamesData.schema'
+import type {
+  MergeGamesBodySchema,
+  MergeGamesResponseSchema,
 } from '@repo/shared/src/api/admin/games/mergeGames.schema'
 
 export default function useGames() {

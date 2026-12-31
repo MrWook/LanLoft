@@ -59,7 +59,7 @@
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useGameSearch from '~/composables/pages/gaming/useGameSearch'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type GameSearchGamesPayloadSchema } from '@repo/shared/src/api/gaming/gameSearch/gameSearchGames.schema'
+import type { GameSearchGamesPayloadSchema } from '@repo/shared/src/api/gaming/gameSearch/gameSearchGames.schema'
 import {
   GAME_SEARCH_DEFAULT_PLAYERS,
   GAME_SEARCH_MAX_PLAYERS,

@@ -76,7 +76,7 @@ import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import usePermissionGroups from '~/composables/pages/admin/usePermissionGroups'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
-import { type ListPermissionGroupsEntry } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
+import type { ListPermissionGroupsEntry } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $permissionGroups = usePermissionGroups()

@@ -99,11 +99,11 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 import usePermissionGroups, {
   type PermissionArea,
 } from '~/composables/pages/admin/usePermissionGroups'
-import {
-  type GrantablePermissionEntry,
-  type ListPermissionGroupsEntry,
+import type {
+  GrantablePermissionEntry,
+  ListPermissionGroupsEntry,
 } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
-import { type CreatePermissionGroupBodySchema } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
+import type { CreatePermissionGroupBodySchema } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
 import { FULL_ADMIN_PERMISSIONS } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 
 const { ruleRequire } = useFormRules()

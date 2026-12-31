@@ -2,21 +2,21 @@ import { ref } from 'vue'
 import useApiCall from '~/composables/utils/useApiCall'
 import useToast from '~/composables/utils/useToast'
 import usePermissions from '~/composables/usePermissions'
-import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
-import {
-  type CreateUserBodySchema,
-  type CreateUserPayloadSchema,
+import type { ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
+import type {
+  CreateUserBodySchema,
+  CreateUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/createUser.schema'
-import {
-  type EditUserBodySchema,
-  type EditUserPayloadSchema,
+import type {
+  EditUserBodySchema,
+  EditUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
-import { type RemoveUserPayloadSchema } from '@repo/shared/src/api/admin/users/removeUser.schema'
+import type { RemoveUserPayloadSchema } from '@repo/shared/src/api/admin/users/removeUser.schema'
 import {
   APPROVE_USERS_MAX,
   type ApproveUsersPayloadSchema,
 } from '@repo/shared/src/api/admin/users/approveUsers.schema'
-import { type UserStatus } from '@repo/shared/src/api/typeList.schema'
+import type { UserStatus } from '@repo/shared/src/api/userTypes'
 
 export default function useUsers() {
   const apiBasePath = '/admin/users'

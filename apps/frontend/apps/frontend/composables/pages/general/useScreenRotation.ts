@@ -3,7 +3,7 @@ import {
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
   type ScreenPanel,
-} from '@repo/shared/src/api/admin/settings/editSettings.schema'
+} from '@repo/shared/src/api/admin/settings/settingsTypes'
 
 // the server checks the saved setting against the same list
 export { SCREEN_PANELS, type ScreenPanel }

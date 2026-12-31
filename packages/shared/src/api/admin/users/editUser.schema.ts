@@ -1,6 +1,6 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
-import { UserStatus } from '../../typeList.schema'
+import { UserStatus } from '../../userTypes'
 import { USERNAME_MAX_LENGTH, passwordTypebox } from './createUser.schema'
 
 export const editUserParamsSchema = Type.Object({

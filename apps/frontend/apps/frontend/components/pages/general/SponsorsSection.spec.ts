@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
-import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
 import SponsorsSection from './SponsorsSection.vue'

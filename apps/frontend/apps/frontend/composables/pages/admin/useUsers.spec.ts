@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 import { APPROVE_USERS_MAX } from '@repo/shared/src/api/admin/users/approveUsers.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import useToast, { ToastType } from '~/composables/utils/useToast'

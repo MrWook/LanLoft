@@ -1,12 +1,12 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import {
-  type SponsorBody,
-  type SponsorOrderBody,
+import type {
+  SponsorBody,
+  SponsorOrderBody,
 } from '@repo/shared/src/api/admin/sponsors/sponsorsAdmin.schema'
-import {
-  type ListSponsorsPayload,
-  type SponsorEntry,
+import type {
+  ListSponsorsPayload,
+  SponsorEntry,
 } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 
 interface LogoPayload {

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, type EffectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useAnnouncementSound from '~/composables/utils/useAnnouncementSound'
 import useApiCall from '~/composables/utils/useApiCall'

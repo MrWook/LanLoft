@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/vue'
-import { type SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import type { SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import {
   SeatingElementKind,
   SeatingSide,

@@ -67,7 +67,7 @@ import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
-import { type TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
+import type { TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 

@@ -1,19 +1,19 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type ListPollsPayloadSchema } from '@repo/shared/src/api/general/poll/listPolls.schema'
-import {
-  type CreatePollBodySchema,
-  type CreatePollPayloadSchema,
+import type { ListPollsPayloadSchema } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type {
+  CreatePollBodySchema,
+  CreatePollPayloadSchema,
 } from '@repo/shared/src/api/general/poll/createPoll.schema'
-import {
-  type EditPollBodySchema,
-  type EditPollPayloadSchema,
+import type {
+  EditPollBodySchema,
+  EditPollPayloadSchema,
 } from '@repo/shared/src/api/general/poll/editPoll.schema'
-import { type RemovePollPayloadSchema } from '@repo/shared/src/api/general/poll/removePoll.schema'
-import { type ClosePollPayloadSchema } from '@repo/shared/src/api/general/poll/closePoll.schema'
-import {
-  type VotePollBodySchema,
-  type VotePollPayloadSchema,
+import type { RemovePollPayloadSchema } from '@repo/shared/src/api/general/poll/removePoll.schema'
+import type { ClosePollPayloadSchema } from '@repo/shared/src/api/general/poll/closePoll.schema'
+import type {
+  VotePollBodySchema,
+  VotePollPayloadSchema,
 } from '@repo/shared/src/api/general/poll/votePoll.schema'
 
 export default function usePolls() {

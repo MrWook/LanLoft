@@ -113,7 +113,7 @@ import {
   GAME_SERVER_IP_MAX_LENGTH,
   type CreateGameServerBodySchema,
 } from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
-import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import type { ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean

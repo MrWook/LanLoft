@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import { type DutyNowEntry } from '@repo/shared/src/api/general/duty/nowDuty.schema'
+import type { DutyNowEntry } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import ScreenDuty from './ScreenDuty.vue'
 

@@ -111,15 +111,15 @@ import {
   cartRows,
   setCartQuantity,
 } from '~/utils/orderCart'
-import { type OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
-import {
-  type OfferBundle,
-  type OfferItem,
-  type OrderCatalogPayload,
+import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
+import type {
+  OfferBundle,
+  OfferItem,
+  OrderCatalogPayload,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
-import {
-  type OrderEntry,
-  type OrderListPayload,
+import type {
+  OrderEntry,
+  OrderListPayload,
 } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   OrderLineKind,

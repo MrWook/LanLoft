@@ -61,7 +61,7 @@ import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useOrdersAdmin from '~/composables/pages/admin/useOrdersAdmin'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import { type AdminOrderCatalogPayload } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import type { AdminOrderCatalogPayload } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()

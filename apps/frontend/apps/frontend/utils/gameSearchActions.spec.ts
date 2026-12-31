@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 import gameSearchActions, {
   freeSlots,

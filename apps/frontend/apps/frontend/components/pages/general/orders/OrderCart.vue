@@ -84,7 +84,7 @@
 import { mdiMinus, mdiPlus } from '@mdi/js'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import { type CartRow, cartTotal, maxCartQuantity } from '~/utils/orderCart'
-import { type OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import type { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 
 interface Props {
   rows: CartRow[]

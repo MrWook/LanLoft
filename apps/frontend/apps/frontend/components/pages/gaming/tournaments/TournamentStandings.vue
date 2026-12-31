@@ -38,7 +38,7 @@
 import TournamentLeaderboard from '~/components/pages/gaming/tournaments/TournamentLeaderboard.vue'
 import TournamentLeagueTable from '~/components/pages/gaming/tournaments/TournamentLeagueTable.vue'
 import TournamentTable from '~/components/pages/gaming/tournaments/TournamentTable.vue'
-import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 interface Props {

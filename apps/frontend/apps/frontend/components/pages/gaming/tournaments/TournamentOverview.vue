@@ -46,7 +46,7 @@ import {
   settingsSummary,
   type TournamentLabel,
 } from '~/components/pages/gaming/tournaments/tournamentLabels'
-import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 
 interface Props {
   details: TournamentDetails

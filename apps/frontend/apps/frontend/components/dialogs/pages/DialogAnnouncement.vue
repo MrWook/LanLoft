@@ -92,15 +92,15 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useUsers from '~/composables/pages/admin/useUsers'
 import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
-import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
+import type { ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 import {
   type AnnouncementTarget,
   AnnouncementTargetKind,
 } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
-import { type AnnouncementTargetOptionsPayloadSchema } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
+import type { AnnouncementTargetOptionsPayloadSchema } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import useTimeZone from '~/composables/useTimeZone'
 import { TZDate } from '@date-fns/tz'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 
 const $i18n = useI18n()
 const { ruleRequire } = useFormRules()

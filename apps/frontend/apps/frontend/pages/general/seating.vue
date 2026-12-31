@@ -87,9 +87,9 @@ import {
   seatCenter,
   seatCountsBySide,
 } from '~/utils/seating/geometry'
-import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
+import type { ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 
 // pixels per cm below which the names would be too small to read
 const NAME_MIN_SCALE = 0.4

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { screen, waitFor } from '@testing-library/vue'
-import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'

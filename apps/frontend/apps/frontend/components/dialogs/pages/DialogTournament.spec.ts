@@ -4,8 +4,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { type ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
-import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   TournamentMode,
   TournamentStatus,

@@ -67,7 +67,7 @@ import useFormRules from '~/composables/utils/useFormRules'
 import { BOARD_KIND_LIST } from '~/utils/boardKinds'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useBoard from '~/composables/pages/general/useBoard'
-import { type BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
+import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import {
   BOARD_BODY_MAX_LENGTH,
   BOARD_TITLE_MAX_LENGTH,

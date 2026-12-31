@@ -9,7 +9,7 @@ import {
   SeatingElementKind,
   SeatingSide,
 } from '@repo/shared/src/api/general/seating/seatingTypes'
-import { type SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import type { SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'

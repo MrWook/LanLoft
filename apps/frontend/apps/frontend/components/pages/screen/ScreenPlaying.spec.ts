@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/vue'
-import { type GamesListPayloadEntry } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
+import type { GamesListPayloadEntry } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import ScreenPlaying from './ScreenPlaying.vue'
 

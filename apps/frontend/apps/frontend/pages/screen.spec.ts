@@ -2,27 +2,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import { defineComponent } from 'vue'
-import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
-import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
-import {
-  type ListPollsPayloadSchema,
-  type PollEntry,
+import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import type {
+  ListPollsPayloadSchema,
+  PollEntry,
 } from '@repo/shared/src/api/general/poll/listPolls.schema'
-import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
-import { type ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import {
   SeatingElementKind,
   SeatingSide,
 } from '@repo/shared/src/api/general/seating/seatingTypes'
-import { type NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
-import { type CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
-import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
+import type { NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
+import type { CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import type { GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import {
   TournamentMatchStage,
   TournamentMatchStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { type TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import type { TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import { SCREEN_ROUTES } from '@repo/shared/src/api/screenRoutes'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'

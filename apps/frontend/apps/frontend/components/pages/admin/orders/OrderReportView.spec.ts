@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import { type OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
+import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import OrderReportView from './OrderReportView.vue'
 

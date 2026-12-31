@@ -27,6 +27,17 @@ export default defineConfig([
       },
     },
     rules: {
+      // the frontend bundles these files, see the same rules in apps/frontend/eslint.config.mjs
+      '@typescript-eslint/consistent-type-imports': [
+        'error',
+        {
+          prefer: 'type-imports',
+          fixStyle: 'inline-type-imports',
+          // vi.importActual<typeof import('…')> of the specs
+          disallowTypeAnnotations: false,
+        },
+      ],
+      '@typescript-eslint/no-import-type-side-effects': 'error',
       // drizzle
       'drizzle/enforce-delete-with-where': [
         'error',

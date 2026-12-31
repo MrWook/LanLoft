@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import {
-  type OfferBundle,
-  type OfferItem,
+import type {
+  OfferBundle,
+  OfferItem,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import renderComponent from '~~/tests/utils/renderComponent'

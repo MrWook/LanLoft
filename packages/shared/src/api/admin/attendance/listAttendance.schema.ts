@@ -1,5 +1,5 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { UserStatus } from '../../typeList.schema'
+import { UserStatus } from '../../userTypes'
 
 export const attendanceEntry = Type.Object({
   id: Type.Number(),

@@ -1,13 +1,13 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type GameSearchAction } from '~/utils/gameSearchActions'
-import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
-import {
-  type CreateGameSearchBodySchema,
-  type CreateGameSearchPayloadSchema,
+import type { GameSearchAction } from '~/utils/gameSearchActions'
+import type { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import type {
+  CreateGameSearchBodySchema,
+  CreateGameSearchPayloadSchema,
 } from '@repo/shared/src/api/gaming/gameSearch/createGameSearch.schema'
-import { type GameSearchGamesPayloadSchema } from '@repo/shared/src/api/gaming/gameSearch/gameSearchGames.schema'
-import { type ListGameSearchPayloadSchema } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import type { GameSearchGamesPayloadSchema } from '@repo/shared/src/api/gaming/gameSearch/gameSearchGames.schema'
+import type { ListGameSearchPayloadSchema } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 
 type EmptyPayload = typeof emptyResponseTypebox

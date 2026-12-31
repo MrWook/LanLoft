@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import pickScreenPoll from './pickScreenPoll'
 
 const now = new Date('2019-11-22T13:00:00.000Z')

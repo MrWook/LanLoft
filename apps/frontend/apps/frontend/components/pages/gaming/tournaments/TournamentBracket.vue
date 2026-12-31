@@ -74,9 +74,9 @@
 <script lang="ts" setup>
 import TournamentMatchCard from '~/components/pages/gaming/tournaments/TournamentMatchCard.vue'
 import { bracketColumnLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
-import {
-  type TournamentDetailsMatch,
-  type TournamentDetailsTeam,
+import type {
+  TournamentDetailsMatch,
+  TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 
 type Join = 'first' | 'middle' | 'last'

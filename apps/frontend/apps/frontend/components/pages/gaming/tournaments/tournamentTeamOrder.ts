@@ -1,4 +1,4 @@
-import { type TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 
 // The seeded teams in the order of their seeds, then the ones without a seed by name
 export const compareTeamsBySeed = (

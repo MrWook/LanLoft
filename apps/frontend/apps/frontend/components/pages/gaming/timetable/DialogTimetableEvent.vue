@@ -51,7 +51,7 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useSettings from '~/composables/useSettings'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
-import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 
 const { ruleRequire } = useFormRules()
 

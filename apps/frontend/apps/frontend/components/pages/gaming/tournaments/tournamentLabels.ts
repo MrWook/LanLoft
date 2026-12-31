@@ -1,7 +1,7 @@
-import { type TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
-import {
-  type TournamentDetails,
-  type TournamentDetailsMatch,
+import type { TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import type {
+  TournamentDetails,
+  TournamentDetailsMatch,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   TournamentMatchStage,

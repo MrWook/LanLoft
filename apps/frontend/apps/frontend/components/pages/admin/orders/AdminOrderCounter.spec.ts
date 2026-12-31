@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import {
-  type BalanceAccount,
-  type BalanceAccountDetails,
+import type {
+  BalanceAccount,
+  BalanceAccountDetails,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
-import { type OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   BalanceTransactionKind,
   OrderLineKind,

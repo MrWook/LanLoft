@@ -21,7 +21,7 @@ import useGameSearch from '~/composables/pages/gaming/useGameSearch'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { freeSlots } from '~/utils/gameSearchActions'
-import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 

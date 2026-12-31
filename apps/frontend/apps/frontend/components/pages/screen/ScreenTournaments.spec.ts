@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import { type TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import type { TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import {
   TournamentMatchStage,
   TournamentMatchStatus,

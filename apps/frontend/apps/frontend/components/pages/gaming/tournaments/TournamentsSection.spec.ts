@@ -2,9 +2,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
-import {
-  type CurrentTournamentsPayloadSchema,
-  type TournamentMatchSummary,
+import type {
+  CurrentTournamentsPayloadSchema,
+  TournamentMatchSummary,
 } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import {
   TournamentMatchStage,

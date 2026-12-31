@@ -18,7 +18,7 @@
 </template>
 
 <script lang="ts" setup>
-import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import sponsorLogoUrl from '~/utils/sponsorLogoUrl'
 
 interface Props {

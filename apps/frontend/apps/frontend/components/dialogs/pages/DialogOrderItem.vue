@@ -103,9 +103,9 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
-import {
-  type AdminOrderItem,
-  type OrderItemBody,
+import type {
+  AdminOrderItem,
+  OrderItemBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import {
   ORDER_DESCRIPTION_MAX_LENGTH,

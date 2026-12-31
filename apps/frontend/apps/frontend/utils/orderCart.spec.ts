@@ -3,10 +3,10 @@ import {
   OrderLineKind,
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
-import {
-  type OfferBundle,
-  type OfferItem,
-  type OrderCatalogPayload,
+import type {
+  OfferBundle,
+  OfferItem,
+  OrderCatalogPayload,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   addToCart,

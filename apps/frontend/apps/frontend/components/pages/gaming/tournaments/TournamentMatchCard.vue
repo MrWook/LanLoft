@@ -67,9 +67,9 @@
 
 <script lang="ts" setup>
 import { matchStatusColors } from '~/components/pages/gaming/tournaments/tournamentLabels'
-import {
-  type TournamentDetailsMatch,
-  type TournamentDetailsTeam,
+import type {
+  TournamentDetailsMatch,
+  TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 

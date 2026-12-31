@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
 import ScreenNowNext from './ScreenNowNext.vue'

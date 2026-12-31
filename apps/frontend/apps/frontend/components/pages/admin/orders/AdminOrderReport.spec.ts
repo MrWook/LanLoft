@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
-import { type OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
+import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'

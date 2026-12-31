@@ -154,7 +154,7 @@ import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import useTimeZone from '~/composables/useTimeZone'
 import pollInterval from '~/utils/pollInterval'
-import { type DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
+import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()

@@ -1,18 +1,18 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import {
-  type ListAnnouncementsPayloadSchema,
-  type ListAnnouncementsQuerystringSchema,
+import type {
+  ListAnnouncementsPayloadSchema,
+  ListAnnouncementsQuerystringSchema,
 } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
-import {
-  type CreateAnnouncementBodySchema,
-  type CreateAnnouncementPayloadSchema,
+import type {
+  CreateAnnouncementBodySchema,
+  CreateAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
-import { type RemoveAnnouncementPayloadSchema } from '@repo/shared/src/api/general/announcements/removeAnnouncement.schema'
-import { type ListAdminAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
-import {
-  type AnnouncementTargetOptionsPayloadSchema,
-  type ListScheduledAnnouncementsPayloadSchema,
+import type { RemoveAnnouncementPayloadSchema } from '@repo/shared/src/api/general/announcements/removeAnnouncement.schema'
+import type { ListAdminAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
+import type {
+  AnnouncementTargetOptionsPayloadSchema,
+  ListScheduledAnnouncementsPayloadSchema,
 } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 
 export default function useAnnouncements() {

@@ -77,9 +77,9 @@
 
 <script lang="ts" setup>
 import { mdiArrowRightBold } from '@mdi/js'
-import { type TournamentTableColumn } from '~/components/pages/gaming/tournaments/tournamentTableColumn'
-import { type TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
+import type { TournamentTableColumn } from '~/components/pages/gaming/tournaments/tournamentTableColumn'
+import type { TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 
 interface Props {
   // best first

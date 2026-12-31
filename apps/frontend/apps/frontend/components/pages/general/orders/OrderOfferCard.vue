@@ -71,9 +71,9 @@
 <script lang="ts" setup>
 import { mdiCartPlus } from '@mdi/js'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
-import {
-  type OfferBundle,
-  type OfferItem,
+import type {
+  OfferBundle,
+  OfferItem,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 

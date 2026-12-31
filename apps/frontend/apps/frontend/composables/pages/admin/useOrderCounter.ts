@@ -1,13 +1,13 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
-import {
-  type BalanceAccount,
-  type BalanceAccountDetails,
-  type BookBalanceBody,
-  type CardOwnerPayload,
-  type SellBody,
-  type SellPayload,
+import type { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import type {
+  BalanceAccount,
+  BalanceAccountDetails,
+  BookBalanceBody,
+  CardOwnerPayload,
+  SellBody,
+  SellPayload,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
 
 type EmptyPayload = typeof emptyResponseTypebox

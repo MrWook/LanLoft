@@ -2,7 +2,7 @@
 import { defineComponent, h, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
-import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import ScreenSponsors from './ScreenSponsors.vue'
 

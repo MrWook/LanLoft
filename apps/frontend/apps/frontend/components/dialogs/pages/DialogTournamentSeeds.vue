@@ -111,7 +111,7 @@ import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import { sortTeamsBySeed } from '~/components/pages/gaming/tournaments/tournamentTeamOrder'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 
 // An admin puts the teams that get a seed in order, the strongest on top. The start draws the others at random.
 interface Props {

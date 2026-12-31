@@ -170,8 +170,8 @@ import ButtonBack from '~/components/common/buttons/ButtonBack.vue'
 import { tournamentStatusColors } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useUser from '~/composables/useUser'
-import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { type TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
 import {
   TournamentStatus,
   TournamentTeamStatus,

@@ -3,9 +3,9 @@ import {
   SeatingElementKind,
   SeatingSide,
 } from '@repo/shared/src/api/general/seating/seatingTypes'
-import {
-  type SeatingOccupant,
-  type SeatingPlanEntry,
+import type {
+  SeatingOccupant,
+  SeatingPlanEntry,
 } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import { toDraft } from '~/utils/seating/draft'
 import {

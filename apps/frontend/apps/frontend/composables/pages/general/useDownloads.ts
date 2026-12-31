@@ -1,8 +1,8 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type ListDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
-import { type CreateDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
-import { type RemoveDownloadsParamsSchema } from '@repo/shared/src/api/general/downloads/removeDownloads.schema'
+import type { ListDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
+import type { CreateDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
+import type { RemoveDownloadsParamsSchema } from '@repo/shared/src/api/general/downloads/removeDownloads.schema'
 
 export interface DownloadsCreateBody {
   name: string

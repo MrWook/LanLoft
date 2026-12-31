@@ -30,7 +30,7 @@ import useUser from '~/composables/useUser'
 import gameSearchActions, {
   type GameSearchAction,
 } from '~/utils/gameSearchActions'
-import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
 
 interface Props {
   searches: GameSearchEntry[]

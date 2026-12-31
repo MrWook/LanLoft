@@ -1,10 +1,10 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
-import { type GameServerHistoryPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/gameServerHistory.schema'
-import {
-  type CreateGameServerBodySchema,
-  type CreateGameServerPayloadSchema,
+import type { ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import type { GameServerHistoryPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/gameServerHistory.schema'
+import type {
+  CreateGameServerBodySchema,
+  CreateGameServerPayloadSchema,
 } from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
 
 export default function useGameServers() {

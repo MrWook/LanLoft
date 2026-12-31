@@ -71,11 +71,11 @@ import {
   setCartQuantity,
   toRequestLines,
 } from '~/utils/orderCart'
-import {
-  type OfferBundle,
-  type OfferItem,
-  type OfferPaymentMethod,
-  type OrderCatalogPayload,
+import type {
+  OfferBundle,
+  OfferItem,
+  OfferPaymentMethod,
+  OrderCatalogPayload,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   OrderLineKind,

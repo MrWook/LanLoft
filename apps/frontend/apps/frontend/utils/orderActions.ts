@@ -1,4 +1,4 @@
-import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   isOrderStatusChangeAllowed,
   OrderStatus,

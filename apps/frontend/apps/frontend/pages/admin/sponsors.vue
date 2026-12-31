@@ -78,7 +78,7 @@
 import { mdiArrowDown, mdiArrowUp } from '@mdi/js'
 import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
-import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useUser from '~/composables/useUser'

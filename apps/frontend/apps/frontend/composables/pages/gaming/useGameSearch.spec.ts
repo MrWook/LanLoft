@@ -3,8 +3,8 @@ import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import de from '~~/apps/i18n/locales/de.json'
 import en from '~~/apps/i18n/locales/en.json'
-import { type CreateGameSearchBodySchema } from '@repo/shared/src/api/gaming/gameSearch/createGameSearch.schema'
-import { type GameSearchAction } from '~/utils/gameSearchActions'
+import type { CreateGameSearchBodySchema } from '@repo/shared/src/api/gaming/gameSearch/createGameSearch.schema'
+import type { GameSearchAction } from '~/utils/gameSearchActions'
 import useGameSearch from './useGameSearch'
 
 vi.mock('~/composables/utils/useApiCall')

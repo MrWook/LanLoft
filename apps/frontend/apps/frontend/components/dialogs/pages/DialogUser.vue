@@ -82,8 +82,8 @@ import useTypes from '~/composables/useTypes'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useUsers from '~/composables/pages/admin/useUsers'
 import useUser from '~/composables/useUser'
-import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import type { ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import {
   type CreateUserBodySchema,

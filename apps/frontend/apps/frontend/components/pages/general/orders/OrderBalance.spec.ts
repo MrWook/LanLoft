@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import { screen, within } from '@testing-library/vue'
-import { type OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
+import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
 import OrderBalance from './OrderBalance.vue'

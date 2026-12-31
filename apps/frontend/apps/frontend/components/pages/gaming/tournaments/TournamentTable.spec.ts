@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
+import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import {
   cellTexts,
@@ -11,7 +11,7 @@ import {
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import { createStandingRow, createTeam } from '~~/tests/utils/tournamentDetails'
 import TournamentTable from './TournamentTable.vue'
-import { type TournamentTableColumn } from './tournamentTableColumn'
+import type { TournamentTableColumn } from './tournamentTableColumn'
 
 const teams = [1, 2, 3].map((id) => createTeam(id))
 

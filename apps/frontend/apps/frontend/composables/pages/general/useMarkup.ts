@@ -1,15 +1,15 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type DetailMarkupPayloadSchema } from '@repo/shared/src/api/markup/detailMarkup.schema'
-import {
-  type CreateMarkupBodySchema,
-  type CreateMarkupPayloadSchema,
+import type { DetailMarkupPayloadSchema } from '@repo/shared/src/api/markup/detailMarkup.schema'
+import type {
+  CreateMarkupBodySchema,
+  CreateMarkupPayloadSchema,
 } from '@repo/shared/src/api/markup/createMarkup.schema'
-import {
-  type EditMarkupBodySchema,
-  type EditMarkupPayloadSchema,
+import type {
+  EditMarkupBodySchema,
+  EditMarkupPayloadSchema,
 } from '@repo/shared/src/api/markup/editMarkup.schema'
-import { type RemoveMarkupParamsSchema } from '@repo/shared/src/api/markup/removeMarkup.schema'
+import type { RemoveMarkupParamsSchema } from '@repo/shared/src/api/markup/removeMarkup.schema'
 import useSettings from '~/composables/useSettings'
 
 export default function useMarkup() {

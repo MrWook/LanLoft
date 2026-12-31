@@ -1,5 +1,5 @@
 import { isAfter, isBefore } from 'date-fns'
-import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import timetableEventColors, {
   type TimetableEventStatus,

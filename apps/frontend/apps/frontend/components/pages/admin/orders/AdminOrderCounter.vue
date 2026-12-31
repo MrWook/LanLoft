@@ -188,9 +188,9 @@ import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import {
-  type BalanceAccount,
-  type BalanceAccountDetails,
+import type {
+  BalanceAccount,
+  BalanceAccountDetails,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
 import { normalizeCardUid } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'

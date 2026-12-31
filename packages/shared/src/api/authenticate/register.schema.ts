@@ -1,5 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
-import { UserStatus } from '../typeList.schema'
+import { UserStatus } from '../userTypes'
 import { createUserBodySchema } from '../admin/users/createUser.schema'
 import { loginPayloadSchema } from './login.schema'
 

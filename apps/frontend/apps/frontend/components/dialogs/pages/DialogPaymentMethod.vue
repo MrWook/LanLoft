@@ -47,7 +47,7 @@
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type AdminPaymentMethod } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import type { AdminPaymentMethod } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import {
   ORDER_NAME_MAX_LENGTH,
   PaymentMethodKind,

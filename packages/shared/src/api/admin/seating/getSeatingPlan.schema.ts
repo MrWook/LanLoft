@@ -1,4 +1,4 @@
-import { type Static } from '@fastify/type-provider-typebox'
+import type { Static } from '@fastify/type-provider-typebox'
 import { seatingPlanTypebox } from '../../general/seating/seatingPlan.schema'
 
 // The plan with its occupants, for the editor

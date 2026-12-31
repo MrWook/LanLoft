@@ -1,9 +1,9 @@
 // explicit, the auto-imported useStorage is Nitro's
 import { promiseTimeout, tryOnMounted, useStorage } from '@vueuse/core'
-import {
-  type PushKeyPayloadSchema,
-  type PushSubscribeBodySchema,
-  type PushUnsubscribeBodySchema,
+import type {
+  PushKeyPayloadSchema,
+  PushSubscribeBodySchema,
+  PushUnsubscribeBodySchema,
 } from '@repo/shared/src/api/profile/push.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import urlBase64ToUint8Array from '~/composables/utils/urlBase64ToUint8Array'

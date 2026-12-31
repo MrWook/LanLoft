@@ -65,11 +65,11 @@ import {
   roundLabel,
   type TournamentLabel,
 } from '~/components/pages/gaming/tournaments/tournamentLabels'
-import {
-  type TournamentDetails,
-  type TournamentDetailsMatch,
+import type {
+  TournamentDetails,
+  TournamentDetailsMatch,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
+import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 import {
   TournamentMatchStage,
   TournamentMode,

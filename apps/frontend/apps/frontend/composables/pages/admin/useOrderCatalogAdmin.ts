@@ -1,13 +1,13 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
-import {
-  type AdminOrderCatalogPayload,
-  type CatalogImageKind,
-  type OrderBundleBody,
-  type OrderItemBody,
-  type OrderItemEditBody,
-  type PaymentMethodBody,
+import type { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import type {
+  AdminOrderCatalogPayload,
+  CatalogImageKind,
+  OrderBundleBody,
+  OrderItemBody,
+  OrderItemEditBody,
+  PaymentMethodBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 
 type EmptyPayload = typeof emptyResponseTypebox

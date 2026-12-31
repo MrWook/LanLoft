@@ -1,4 +1,4 @@
-import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 
 export type GameSearchAction =

@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import {
-  type AdminOrderCatalogPayload,
-  type AdminPaymentMethod,
+import type {
+  AdminOrderCatalogPayload,
+  AdminPaymentMethod,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import grantPermissions from '~~/tests/utils/grantPermissions'

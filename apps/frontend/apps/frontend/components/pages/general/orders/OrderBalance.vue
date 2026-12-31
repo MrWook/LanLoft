@@ -67,9 +67,9 @@
 
 <script lang="ts" setup>
 import { mdiNfcVariant } from '@mdi/js'
-import {
-  type BalanceTransaction,
-  type OwnBalancePayload,
+import type {
+  BalanceTransaction,
+  OwnBalancePayload,
 } from '@repo/shared/src/api/general/orders/balance.schema'
 
 interface Props {

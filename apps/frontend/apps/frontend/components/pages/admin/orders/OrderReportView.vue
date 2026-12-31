@@ -111,9 +111,9 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  type BalanceTotals,
-  type OrderReportPayload,
+import type {
+  BalanceTotals,
+  OrderReportPayload,
 } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 
 const props = defineProps<{ report: OrderReportPayload }>()

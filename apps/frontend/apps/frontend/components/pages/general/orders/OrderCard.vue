@@ -75,7 +75,7 @@
 <script lang="ts" setup>
 import OrderLines from '~/components/pages/general/orders/OrderLines.vue'
 import OrderStatusChip from '~/components/pages/general/orders/OrderStatusChip.vue'
-import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   isOrderCancelable,
   isOrderFinal,

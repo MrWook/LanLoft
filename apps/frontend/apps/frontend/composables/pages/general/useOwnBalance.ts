@@ -1,5 +1,5 @@
 import { effectScope, onScopeDispose, type EffectScope } from 'vue'
-import { type OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
+import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useOrders from '~/composables/pages/general/useOrders'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'

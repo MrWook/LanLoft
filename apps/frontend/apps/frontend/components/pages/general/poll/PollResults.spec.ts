@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import { type PollItemEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollItemEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import PollResults from './PollResults.vue'
 import pollPalette from './pollPalette'

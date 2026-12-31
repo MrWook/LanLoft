@@ -105,7 +105,7 @@ import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import useTimeZone from '~/composables/useTimeZone'
 import getGameImage from '~/utils/getGameImage'
 import { freeSlots, type GameSearchAction } from '~/utils/gameSearchActions'
-import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+import type { GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 
 interface Props {

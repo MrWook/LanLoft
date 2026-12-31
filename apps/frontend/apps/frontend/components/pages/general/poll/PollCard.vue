@@ -137,7 +137,7 @@ import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import PollResults from '~/components/pages/general/poll/PollResults.vue'
 import usePolls from '~/composables/pages/general/usePolls'
 import useUser from '~/composables/useUser'
-import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 
 interface Props {
   poll: PollEntry

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type SellBody } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import type { SellBody } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'

@@ -86,7 +86,7 @@ import { mdiClose, mdiPlus } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   TOURNAMENT_GUEST_NAME_MAX_LENGTH,
   TOURNAMENT_TEAM_NAME_MAX_LENGTH,

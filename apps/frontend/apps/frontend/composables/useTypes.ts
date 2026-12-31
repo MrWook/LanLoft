@@ -1,8 +1,6 @@
 import useApiCall from '~/composables/utils/useApiCall'
-import {
-  type TypeListPayloadSchema,
-  UserStatus,
-} from '@repo/shared/src/api/typeList.schema'
+import type { TypeListPayloadSchema } from '@repo/shared/src/api/typeList.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 
 export interface TypeList {
   permissionGroups: TypeListPayloadSchema['permissionGroups']

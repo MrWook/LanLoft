@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useTypes from '~/composables/useTypes'
 import useUser from '~/composables/useUser'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 import DialogUser from './DialogUser.vue'
 
 const { apiCreate, apiUpdate } = vi.hoisted(() => ({

@@ -31,6 +31,19 @@ export default defineConfig([
       'vue/valid-v-slot': ['error', { allowModifiers: true }],
       // NOTE: this does not seem to work correctly, and should be enabled if it works again
       'vue/valid-v-for': 'off',
+      // An import that only takes types has to disappear from the bundle: with verbatimModuleSyntax,
+      // `import { type A } from` stays as `import {} from`, which loads the module and with a shared schema
+      // all of TypeBox
+      '@typescript-eslint/consistent-type-imports': [
+        'error',
+        {
+          prefer: 'type-imports',
+          fixStyle: 'inline-type-imports',
+          // vi.importActual<typeof import('…')> of the specs
+          disallowTypeAnnotations: false,
+        },
+      ],
+      '@typescript-eslint/no-import-type-side-effects': 'error',
     },
   },
   {

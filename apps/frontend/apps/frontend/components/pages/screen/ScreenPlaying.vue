@@ -18,7 +18,7 @@
 </template>
 
 <script lang="ts" setup>
-import { type GamesListPayloadEntry } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
+import type { GamesListPayloadEntry } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 
 interface Props {
   games: GamesListPayloadEntry[]

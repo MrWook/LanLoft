@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { type OfferPaymentMethod } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import type { OfferPaymentMethod } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   ORDER_NOTE_MAX_LENGTH,
   OrderLineKind,
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
-import { type CartRow } from '~/utils/orderCart'
+import type { CartRow } from '~/utils/orderCart'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogOrderCheckout from './DialogOrderCheckout.vue'
 

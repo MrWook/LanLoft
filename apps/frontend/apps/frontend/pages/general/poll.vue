@@ -95,7 +95,7 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import pollInterval from '~/utils/pollInterval'
-import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()

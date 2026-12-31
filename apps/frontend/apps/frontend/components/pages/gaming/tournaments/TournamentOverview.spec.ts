@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import { createDetails } from '~~/tests/utils/tournamentDetails'

@@ -117,12 +117,12 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
-import {
-  type TournamentDetails,
-  type TournamentDetailsMatch,
-  type TournamentDetailsTeam,
+import type {
+  TournamentDetails,
+  TournamentDetailsMatch,
+  TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { type TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
+import type { TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 

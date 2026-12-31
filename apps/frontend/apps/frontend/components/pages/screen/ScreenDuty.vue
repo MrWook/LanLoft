@@ -52,7 +52,7 @@
 
 <script lang="ts" setup>
 import { format } from 'date-fns'
-import { type DutyNowEntry } from '@repo/shared/src/api/general/duty/nowDuty.schema'
+import type { DutyNowEntry } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {

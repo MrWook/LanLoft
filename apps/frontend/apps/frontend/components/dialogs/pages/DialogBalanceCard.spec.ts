@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { type BalanceAccount } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import type { BalanceAccount } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogBalanceCard from './DialogBalanceCard.vue'
 

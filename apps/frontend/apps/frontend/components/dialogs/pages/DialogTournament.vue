@@ -187,10 +187,10 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useGames from '~/composables/admin/useGames'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
-import { type CreateTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
-import { type EditTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/editTournament.schema'
-import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
+import type { CreateTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
+import type { EditTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/editTournament.schema'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   resolveTournamentSettings,
   validateTournamentSettings,

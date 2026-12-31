@@ -1,29 +1,29 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
-import { type ListTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
-import { type CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
-import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import {
-  type CreateTournamentBodySchema,
-  type CreateTournamentPayloadSchema,
+import type { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import type { ListTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
+import type { CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type {
+  CreateTournamentBodySchema,
+  CreateTournamentPayloadSchema,
 } from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
-import {
-  type EditTournamentBodySchema,
-  type EditTournamentPayloadSchema,
+import type {
+  EditTournamentBodySchema,
+  EditTournamentPayloadSchema,
 } from '@repo/shared/src/api/gaming/tournaments/editTournament.schema'
-import { type TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
-import {
-  type AdminAddMemberBodySchema,
-  type AdminAddTeamBodySchema,
-  type AdminEditTeamBodySchema,
-  type CreatedTeamPayloadSchema,
+import type { TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
+import type {
+  AdminAddMemberBodySchema,
+  AdminAddTeamBodySchema,
+  AdminEditTeamBodySchema,
+  CreatedTeamPayloadSchema,
 } from '@repo/shared/src/api/gaming/tournaments/teams.schema'
-import {
-  type AnswerResultBodySchema,
-  type MatchServerBodySchema,
-  type ReportResultBodySchema,
-  type SetResultBodySchema,
+import type {
+  AnswerResultBodySchema,
+  MatchServerBodySchema,
+  ReportResultBodySchema,
+  SetResultBodySchema,
 } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 
 type EmptyPayload = typeof emptyResponseTypebox

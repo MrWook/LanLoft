@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import {
-  type AdminOrderBundle,
-  type AdminOrderItem,
+import type {
+  AdminOrderBundle,
+  AdminOrderItem,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogOrderBundle from './DialogOrderBundle.vue'

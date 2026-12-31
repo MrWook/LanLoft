@@ -4,9 +4,9 @@ import { defineComponent, h, ref } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import {
-  type AnnouncementEntry,
-  type ListAnnouncementsPayloadSchema,
+import type {
+  AnnouncementEntry,
+  ListAnnouncementsPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'

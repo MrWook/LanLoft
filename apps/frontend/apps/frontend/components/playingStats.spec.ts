@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
 import { screen } from '@testing-library/vue'
-import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
+import type { GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'

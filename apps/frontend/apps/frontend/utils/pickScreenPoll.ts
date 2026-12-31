@@ -1,4 +1,4 @@
-import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 
 // how long the result of a closed poll stays on the big screen
 export const RECENT_POLL_MS = 60 * 60 * 1000

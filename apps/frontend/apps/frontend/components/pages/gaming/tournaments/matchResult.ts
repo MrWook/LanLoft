@@ -1,5 +1,5 @@
-import { type TournamentLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
-import { type ReportResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
+import type { TournamentLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
+import type { ReportResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 import {
   TOURNAMENT_SCORE_LIMIT,
   TournamentMatchStage,

@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { type OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
-import { type OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
-import {
-  type OrderEntry,
-  type OrderListPayload,
+import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
+import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import type {
+  OrderEntry,
+  OrderListPayload,
 } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   BalanceTransactionKind,

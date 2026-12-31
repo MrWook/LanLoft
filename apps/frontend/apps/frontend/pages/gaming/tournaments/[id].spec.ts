@@ -5,10 +5,10 @@ import { defineComponent, h, type PropType, toValue } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import {
-  type TournamentDetails,
-  type TournamentDetailsMatch,
-  type TournamentDetailsTeam,
+import type {
+  TournamentDetails,
+  TournamentDetailsMatch,
+  TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   TournamentMatchStatus,

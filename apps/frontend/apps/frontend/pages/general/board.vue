@@ -246,7 +246,7 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { BOARD_KIND_LIST, BOARD_KINDS } from '~/utils/boardKinds'
-import { type BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
+import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
-import { type BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
+import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogBoardPost from './DialogBoardPost.vue'
 

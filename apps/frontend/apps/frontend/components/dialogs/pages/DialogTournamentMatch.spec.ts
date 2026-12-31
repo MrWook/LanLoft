@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import {
-  type TournamentDetails,
-  type TournamentDetailsMatch,
+import type {
+  TournamentDetails,
+  TournamentDetailsMatch,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import type { ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import {
   type TournamentSettings,
   resolveTournamentSettings,

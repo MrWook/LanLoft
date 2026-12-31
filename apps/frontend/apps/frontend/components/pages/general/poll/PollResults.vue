@@ -74,7 +74,7 @@
 <script lang="ts" setup>
 import { mdiCheckCircle } from '@mdi/js'
 import { VPie } from 'vuetify/labs/VPie'
-import { type PollItemEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollItemEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import pollPalette from './pollPalette'
 
 interface Props {

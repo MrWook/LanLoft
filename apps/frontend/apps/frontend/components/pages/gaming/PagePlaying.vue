@@ -179,10 +179,10 @@ import {
   mdiGamepadVariantOutline,
   mdiLinkOff,
 } from '@mdi/js'
-import {
-  type GamesListPayloadSchema,
-  type GamesListPayloadEntry,
-  type GamesListPlayer,
+import type {
+  GamesListPayloadSchema,
+  GamesListPayloadEntry,
+  GamesListPlayer,
 } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
@@ -195,7 +195,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useUser from '~/composables/useUser'
-import { type LinkCandidatesPayloadSchema } from '@repo/shared/src/api/gaming/playing/playerLink.schema'
+import type { LinkCandidatesPayloadSchema } from '@repo/shared/src/api/gaming/playing/playerLink.schema'
 
 interface Props {
   maxEntries?: number

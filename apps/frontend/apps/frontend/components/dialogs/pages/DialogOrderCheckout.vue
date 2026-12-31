@@ -75,7 +75,7 @@ import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useOrders from '~/composables/pages/general/useOrders'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { type CartRow, cartTotal, toRequestLines } from '~/utils/orderCart'
-import { type OfferPaymentMethod } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import type { OfferPaymentMethod } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   ORDER_NOTE_MAX_LENGTH,
   PaymentMethodKind,

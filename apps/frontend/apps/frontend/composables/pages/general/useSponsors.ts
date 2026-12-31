@@ -1,5 +1,5 @@
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { type ListSponsorsPayload } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { ListSponsorsPayload } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'

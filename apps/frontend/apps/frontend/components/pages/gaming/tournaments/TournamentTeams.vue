@@ -283,9 +283,9 @@ import { teamStatusColors } from '~/components/pages/gaming/tournaments/tourname
 import { sortTeamsBySeed } from '~/components/pages/gaming/tournaments/tournamentTeamOrder'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useUser from '~/composables/useUser'
-import {
-  type TournamentDetails,
-  type TournamentDetailsTeam,
+import type {
+  TournamentDetails,
+  TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   TournamentStatus,

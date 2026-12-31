@@ -6,9 +6,9 @@ import {
   TournamentStatus,
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import {
-  type TournamentDetails,
-  type TournamentDetailsTeam,
+import type {
+  TournamentDetails,
+  TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'

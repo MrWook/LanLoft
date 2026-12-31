@@ -1,11 +1,6 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 
-export enum UserStatus {
-  REGISTERED = 'registered',
-  ACTIVE = 'active',
-  BLOCKED = 'blocked',
-  DELETED = 'deleted',
-}
+export { UserStatus } from './userTypes'
 
 export const typeListPayloadSchema = Type.Object({
   permissionGroups: Type.Array(

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
-import { type TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
+import type { TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
 import {
   TournamentMode,
   TournamentStatus,

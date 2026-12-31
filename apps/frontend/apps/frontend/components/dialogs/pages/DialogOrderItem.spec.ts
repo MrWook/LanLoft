@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { type AdminOrderItem } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import type { AdminOrderItem } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogOrderItem from './DialogOrderItem.vue'
 

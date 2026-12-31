@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
-import { type PlaceOrderBody } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import type { PlaceOrderBody } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import de from '~~/apps/i18n/locales/de.json'

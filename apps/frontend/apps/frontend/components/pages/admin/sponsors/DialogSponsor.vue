@@ -59,7 +59,7 @@
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useSponsorsAdmin from '~/composables/pages/admin/useSponsorsAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import {
   SPONSOR_LINK_MAX_LENGTH,
   SPONSOR_NAME_MAX_LENGTH,

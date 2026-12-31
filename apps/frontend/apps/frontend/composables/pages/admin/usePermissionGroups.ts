@@ -1,20 +1,20 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import useTypes from '~/composables/useTypes'
-import {
-  type GrantablePermissionEntry,
-  type ListPermissionGroupsEntry,
-  type ListPermissionGroupsPayloadSchema,
+import type {
+  GrantablePermissionEntry,
+  ListPermissionGroupsEntry,
+  ListPermissionGroupsPayloadSchema,
 } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
-import {
-  type CreatePermissionGroupBodySchema,
-  type CreatePermissionGroupPayloadSchema,
+import type {
+  CreatePermissionGroupBodySchema,
+  CreatePermissionGroupPayloadSchema,
 } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
-import {
-  type EditPermissionGroupBodySchema,
-  type EditPermissionGroupPayloadSchema,
+import type {
+  EditPermissionGroupBodySchema,
+  EditPermissionGroupPayloadSchema,
 } from '@repo/shared/src/api/admin/permissionGroups/editPermissionGroup.schema'
-import { type RemovePermissionGroupPayloadSchema } from '@repo/shared/src/api/admin/permissionGroups/removePermissionGroup.schema'
+import type { RemovePermissionGroupPayloadSchema } from '@repo/shared/src/api/admin/permissionGroups/removePermissionGroup.schema'
 import {
   ATTENDEE_PERMISSION_GROUP_NAME,
   isPredefinedPermissionGroup,

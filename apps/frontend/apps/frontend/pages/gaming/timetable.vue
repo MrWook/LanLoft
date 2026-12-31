@@ -69,7 +69,7 @@ import DialogTimetableEvent from '~/components/pages/gaming/timetable/DialogTime
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
-import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import pollInterval from '~/utils/pollInterval'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useHighlight from '~/composables/utils/useHighlight'

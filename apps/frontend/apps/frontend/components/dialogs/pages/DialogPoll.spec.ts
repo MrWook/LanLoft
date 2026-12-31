@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import { POLL_MAX_ITEMS } from '@repo/shared/src/api/general/poll/pollFields.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogPoll from './DialogPoll.vue'

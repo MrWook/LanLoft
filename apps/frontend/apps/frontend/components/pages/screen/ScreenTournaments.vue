@@ -33,7 +33,7 @@
 </template>
 
 <script lang="ts" setup>
-import { type TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import type { TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import { summaryRoundLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
 
 interface Props {

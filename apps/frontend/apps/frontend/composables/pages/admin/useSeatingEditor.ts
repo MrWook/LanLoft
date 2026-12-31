@@ -1,9 +1,9 @@
 import useSeatingPlans from '~/composables/pages/admin/useSeatingPlans'
 import { type DraftPlan, toDraft } from '~/utils/seating/draft'
 import { removedOccupiedSeats, toEditBody } from '~/utils/seating/editLayout'
-import {
-  type SeatingOccupant,
-  type SeatingPlanEntry,
+import type {
+  SeatingOccupant,
+  SeatingPlanEntry,
 } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 
 type Removal = ReturnType<typeof removedOccupiedSeats>[number]

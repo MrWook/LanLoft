@@ -1,12 +1,12 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type ListSeatingPlansPayloadSchema } from '@repo/shared/src/api/admin/seating/listSeatingPlans.schema'
-import { type GetSeatingPlanPayloadSchema } from '@repo/shared/src/api/admin/seating/getSeatingPlan.schema'
-import {
-  type CreateSeatingPlanBodySchema,
-  type CreateSeatingPlanPayloadSchema,
+import type { ListSeatingPlansPayloadSchema } from '@repo/shared/src/api/admin/seating/listSeatingPlans.schema'
+import type { GetSeatingPlanPayloadSchema } from '@repo/shared/src/api/admin/seating/getSeatingPlan.schema'
+import type {
+  CreateSeatingPlanBodySchema,
+  CreateSeatingPlanPayloadSchema,
 } from '@repo/shared/src/api/admin/seating/createSeatingPlan.schema'
-import { type EditSeatingPlanBodySchema } from '@repo/shared/src/api/admin/seating/editSeatingPlan.schema'
+import type { EditSeatingPlanBodySchema } from '@repo/shared/src/api/admin/seating/editSeatingPlan.schema'
 
 export default function useSeatingPlans() {
   const apiBasePath = '/admin/seating'

@@ -7,7 +7,7 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
-import { MeStatus } from '@repo/shared/src/api/authenticate/me.schema'
+import { MeStatus } from '@repo/shared/src/api/authenticate/meTypes'
 import Profile from './profile.vue'
 
 vi.mock('~/composables/utils/useApiCall')

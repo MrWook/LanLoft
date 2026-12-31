@@ -4,7 +4,7 @@ import { ref, type Ref } from 'vue'
 import { fireEvent, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   ADMIN_ORDERS_PAGE_SIZE,
   type AdminOrderListPayload,

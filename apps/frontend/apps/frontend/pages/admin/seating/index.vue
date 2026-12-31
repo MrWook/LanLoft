@@ -109,7 +109,7 @@ import {
   mdiSeatOutline,
 } from '@mdi/js'
 import type { DataTableHeader } from '~/types'
-import { type SeatingPlanSummaryEntry } from '@repo/shared/src/api/admin/seating/listSeatingPlans.schema'
+import type { SeatingPlanSummaryEntry } from '@repo/shared/src/api/admin/seating/listSeatingPlans.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import DialogSeatingPlan from '~/components/dialogs/pages/DialogSeatingPlan.vue'

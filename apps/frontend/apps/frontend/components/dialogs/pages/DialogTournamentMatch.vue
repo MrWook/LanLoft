@@ -220,11 +220,11 @@ import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
-import { type SetResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
-import {
-  type TournamentDetails,
-  type TournamentDetailsMatch,
+import type { ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import type { SetResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
+import type {
+  TournamentDetails,
+  TournamentDetailsMatch,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { getResultKind } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {

@@ -87,9 +87,9 @@ import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
-import {
-  type AdminOrderBundle,
-  type AdminOrderCatalogPayload,
+import type {
+  AdminOrderBundle,
+  AdminOrderCatalogPayload,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 
 interface Props {

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'

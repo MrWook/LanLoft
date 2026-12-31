@@ -49,7 +49,7 @@ import { mdiNfcVariant } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type BalanceAccount } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import type { BalanceAccount } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
 
 // Gives an attendee a card: the one just scanned, or a new one in place of theirs
 interface Props {

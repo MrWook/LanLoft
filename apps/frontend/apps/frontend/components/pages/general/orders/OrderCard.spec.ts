@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   OrderLineKind,
   OrderStatus,

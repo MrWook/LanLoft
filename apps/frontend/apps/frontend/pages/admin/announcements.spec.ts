@@ -9,7 +9,7 @@ import {
   ADMIN_ANNOUNCEMENTS_LIMIT,
   type ListAdminAnnouncementsPayloadSchema,
 } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
-import { type ListScheduledAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
+import type { ListScheduledAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'

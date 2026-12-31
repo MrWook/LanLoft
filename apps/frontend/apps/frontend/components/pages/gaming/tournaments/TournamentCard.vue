@@ -103,7 +103,7 @@ import {
   tournamentStatusColors,
   type TournamentLabel,
 } from '~/components/pages/gaming/tournaments/tournamentLabels'
-import { type TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
+import type { TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
 
 interface Props {
   tournament: TournamentListEntry

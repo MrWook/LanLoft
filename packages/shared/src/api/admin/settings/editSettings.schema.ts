@@ -2,25 +2,19 @@ import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { languageTypebox } from '../../language.schema'
 import { PARTY_NAME_MAX_LENGTH } from '../parties/archiveParty.schema'
+import {
+  SCREEN_INTERVAL_MAX,
+  SCREEN_INTERVAL_MIN,
+  SCREEN_PANELS,
+  type ScreenPanel,
+} from './settingsTypes'
 
-// the panels the big screen at /screen can show, by id
-export const SCREEN_PANELS = [
-  'nowNext',
-  'announcement',
-  'tournaments',
-  'playing',
-  'livestream',
-  'duty',
-  'poll',
-  'seating',
-  'sponsors',
-] as const
-
-export type ScreenPanel = (typeof SCREEN_PANELS)[number]
-
-// the seconds a panel of the big screen stays on show
-export const SCREEN_INTERVAL_MIN = 5
-export const SCREEN_INTERVAL_MAX = 300
+export {
+  SCREEN_INTERVAL_MAX,
+  SCREEN_INTERVAL_MIN,
+  SCREEN_PANELS,
+  type ScreenPanel,
+}
 
 // The seed stores a day as yyyy-MM-dd, the settings page sends the ISO time of its midnight UTC
 const dayTypebox = Type.Union([

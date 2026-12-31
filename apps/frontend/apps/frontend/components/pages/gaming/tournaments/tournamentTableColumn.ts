@@ -1,5 +1,5 @@
-import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
-import { type TournamentLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
+import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
+import type { TournamentLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
 
 // A column of a TournamentTable after the place and the team
 export interface TournamentTableColumn {

@@ -139,10 +139,10 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
-import {
-  type AdminOrderBundle,
-  type AdminOrderItem,
-  type OrderBundleBody,
+import type {
+  AdminOrderBundle,
+  AdminOrderItem,
+  OrderBundleBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import {
   ORDER_BUNDLE_MAX_CONTENTS,

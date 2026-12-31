@@ -1,14 +1,14 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import {
-  type RemovePlayingMachineParamsSchema,
-  type RemovePlayingParamsSchema,
+import type {
+  RemovePlayingMachineParamsSchema,
+  RemovePlayingParamsSchema,
 } from '@repo/shared/src/api/gaming/playing/removePlaying.schema'
-import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
-import {
-  type EditPlayerLinkBodySchema,
-  type LinkCandidatesPayloadSchema,
-  type PlayerLinkPayloadSchema,
+import type { GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
+import type {
+  EditPlayerLinkBodySchema,
+  LinkCandidatesPayloadSchema,
+  PlayerLinkPayloadSchema,
 } from '@repo/shared/src/api/gaming/playing/playerLink.schema'
 
 export default function usePlaying() {

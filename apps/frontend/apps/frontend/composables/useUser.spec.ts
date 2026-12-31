@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MeStatus } from '@repo/shared/src/api/authenticate/me.schema'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { MeStatus } from '@repo/shared/src/api/authenticate/meTypes'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 import useApiCall from '~/composables/utils/useApiCall'
 import {
   dropPushSubscription,

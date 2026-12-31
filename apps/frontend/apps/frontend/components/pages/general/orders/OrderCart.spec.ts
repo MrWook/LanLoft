@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
-import { type CartRow } from '~/utils/orderCart'
+import type { CartRow } from '~/utils/orderCart'
 import renderComponent from '~~/tests/utils/renderComponent'
 import OrderCart from './OrderCart.vue'
 

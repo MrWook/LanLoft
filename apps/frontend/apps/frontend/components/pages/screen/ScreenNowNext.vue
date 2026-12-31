@@ -40,7 +40,7 @@
 
 <script lang="ts" setup>
 import { format } from 'date-fns'
-import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {

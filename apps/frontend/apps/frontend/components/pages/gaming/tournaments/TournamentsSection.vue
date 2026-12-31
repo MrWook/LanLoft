@@ -95,9 +95,9 @@ import {
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import {
-  type CurrentTournamentsPayloadSchema,
-  type TournamentMatchSummary,
+import type {
+  CurrentTournamentsPayloadSchema,
+  TournamentMatchSummary,
 } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 

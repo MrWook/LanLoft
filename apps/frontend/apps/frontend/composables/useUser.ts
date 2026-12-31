@@ -3,23 +3,21 @@ import {
   dropPushSubscription,
   forgetNotifications,
 } from '~/composables/utils/useNotificationOptIn'
-import {
-  type LoginBodySchema,
-  type LoginPayloadSchema,
-  type PermissionsTypebox,
+import type {
+  LoginBodySchema,
+  LoginPayloadSchema,
+  PermissionsTypebox,
 } from '@repo/shared/src/api/authenticate/login.schema'
-import { type LogoutPayloadSchema } from '@repo/shared/src/api/authenticate/logout.schema'
-import {
-  type MePayloadSchema,
-  MeStatus,
-} from '@repo/shared/src/api/authenticate/me.schema'
-import {
-  type RegisterBodySchema,
-  type RegisterPayloadSchema,
+import type { LogoutPayloadSchema } from '@repo/shared/src/api/authenticate/logout.schema'
+import type { MePayloadSchema } from '@repo/shared/src/api/authenticate/me.schema'
+import { MeStatus } from '@repo/shared/src/api/authenticate/meTypes'
+import type {
+  RegisterBodySchema,
+  RegisterPayloadSchema,
 } from '@repo/shared/src/api/authenticate/register.schema'
-import {
-  type ChangePasswordBodySchema,
-  type ChangePasswordPayloadSchema,
+import type {
+  ChangePasswordBodySchema,
+  ChangePasswordPayloadSchema,
 } from '@repo/shared/src/api/profile/changePassword.schema'
 
 export interface User {

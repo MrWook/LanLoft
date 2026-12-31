@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import useApiCall from '~/composables/utils/useApiCall'
-import { type CreateMarkupFilePayloadSchema } from '@repo/shared/src/api/markup/createMarkupFile.schema'
+import type { CreateMarkupFilePayloadSchema } from '@repo/shared/src/api/markup/createMarkupFile.schema'
 
 export interface UploadMarkdownFilePayload {
   file: File

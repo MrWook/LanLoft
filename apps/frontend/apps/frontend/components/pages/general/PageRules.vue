@@ -54,7 +54,7 @@
 
 <script lang="ts" setup>
 import { defineAsyncComponent } from 'vue'
-import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
+import type { ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
 import useRules from '~/composables/pages/general/useRules'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'

@@ -5,9 +5,9 @@ import { computed, defineComponent, h, type PropType } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import {
-  type ListTournamentsPayloadSchema,
-  type TournamentListEntry,
+import type {
+  ListTournamentsPayloadSchema,
+  TournamentListEntry,
 } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
 import {
   TournamentMode,

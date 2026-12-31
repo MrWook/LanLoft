@@ -231,7 +231,7 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { adminOrderActions } from '~/utils/orderActions'
-import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   ADMIN_ORDERS_PAGE_SIZE,
   type AdminOrderListPayload,

@@ -1,6 +1,6 @@
 import { onMounted, readonly, ref, watch } from 'vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { type PendingCountPayloadSchema } from '@repo/shared/src/api/admin/users/pendingCount.schema'
+import type { PendingCountPayloadSchema } from '@repo/shared/src/api/admin/users/pendingCount.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import usePermissions from '~/composables/usePermissions'

@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import {
-  type AdminOrderBundle,
-  type AdminOrderCatalogPayload,
-  type AdminOrderItem,
+import type {
+  AdminOrderBundle,
+  AdminOrderCatalogPayload,
+  AdminOrderItem,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import renderComponent from '~~/tests/utils/renderComponent'

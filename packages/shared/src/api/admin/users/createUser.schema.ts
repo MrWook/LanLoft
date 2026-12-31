@@ -1,5 +1,5 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { UserStatus } from '../../typeList.schema'
+import { UserStatus } from '../../userTypes'
 
 // this is only a lan party page so we don't need strict password rules
 export const PASSWORD_MIN_LENGTH = 2

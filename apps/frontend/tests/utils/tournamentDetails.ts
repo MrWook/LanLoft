@@ -1,9 +1,9 @@
-import {
-  type TournamentDetails,
-  type TournamentDetailsMatch,
-  type TournamentDetailsTeam,
+import type {
+  TournamentDetails,
+  TournamentDetailsMatch,
+  TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
+import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMatchStage,

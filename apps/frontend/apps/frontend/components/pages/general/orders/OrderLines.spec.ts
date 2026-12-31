@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import { type OrderLine } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { OrderLine } from '@repo/shared/src/api/general/orders/orderList.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
 import OrderLines from './OrderLines.vue'

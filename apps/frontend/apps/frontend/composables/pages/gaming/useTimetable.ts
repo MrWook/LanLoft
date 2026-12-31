@@ -1,16 +1,16 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import {
-  type ListTimetablePayloadSchema,
-  type TimetableEntry,
+import type {
+  ListTimetablePayloadSchema,
+  TimetableEntry,
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
-import { type CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
-import {
-  type EditTimetableBodySchema,
-  type EditTimetablePayloadSchema,
+import type { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
+import type {
+  EditTimetableBodySchema,
+  EditTimetablePayloadSchema,
 } from '@repo/shared/src/api/gaming/timetable/editTimetable.schema'
-import { type ListTimetableRemindersPayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetableReminders.schema'
-import { type RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/timetable/removeTimetable.schema'
+import type { ListTimetableRemindersPayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetableReminders.schema'
+import type { RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/timetable/removeTimetable.schema'
 
 export default function useTimetable() {
   const apiBasePath = '/gaming/timetable'

@@ -70,7 +70,7 @@
 <script lang="ts" setup>
 import { defineAsyncComponent } from 'vue'
 import { format, isSameDay } from 'date-fns'
-import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'

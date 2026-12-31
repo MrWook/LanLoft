@@ -29,7 +29,7 @@ import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useAttendees from '~/composables/pages/general/useAttendees'
 import useBoard from '~/composables/pages/general/useBoard'
-import { type BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
+import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 
 const { ruleRequire } = useFormRules()
 

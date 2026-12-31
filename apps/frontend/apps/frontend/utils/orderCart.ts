@@ -2,12 +2,12 @@ import {
   ORDER_LINE_MAX_QUANTITY,
   OrderLineKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
-import {
-  type OfferBundle,
-  type OfferItem,
-  type OrderCatalogPayload,
+import type {
+  OfferBundle,
+  OfferItem,
+  OrderCatalogPayload,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
-import { type RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 
 // A line of the cart: what the attendee put in it, with the name and the price of the moment
 export interface CartLine {

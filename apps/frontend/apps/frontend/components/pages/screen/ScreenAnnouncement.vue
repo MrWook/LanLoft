@@ -27,7 +27,7 @@
 
 <script lang="ts" setup>
 import { format, isSameDay } from 'date-fns'
-import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {

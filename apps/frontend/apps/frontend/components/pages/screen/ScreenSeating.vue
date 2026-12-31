@@ -75,9 +75,9 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  type SeatingOccupant,
-  type SeatingPlanEntry,
+import type {
+  SeatingOccupant,
+  SeatingPlanEntry,
 } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import {
   SeatingElementKind,

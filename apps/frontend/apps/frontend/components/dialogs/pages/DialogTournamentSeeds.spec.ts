@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { type TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import type { TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import { createTeam } from '~~/tests/utils/tournamentDetails'
 import DialogTournamentSeeds from './DialogTournamentSeeds.vue'

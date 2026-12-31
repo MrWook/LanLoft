@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import {
-  type TournamentDetails,
-  type TournamentDetailsMatch,
+import type {
+  TournamentDetails,
+  TournamentDetailsMatch,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { type TournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import type { TournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMatchStage,

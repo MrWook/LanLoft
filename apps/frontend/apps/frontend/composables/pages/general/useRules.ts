@@ -1,15 +1,15 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import { type ListRulesPayloadSchema } from '@repo/shared/src/api/general/rules/listRules.schema'
-import {
-  type CreateRuleBodySchema,
-  type CreateRulePayloadSchema,
+import type { ListRulesPayloadSchema } from '@repo/shared/src/api/general/rules/listRules.schema'
+import type {
+  CreateRuleBodySchema,
+  CreateRulePayloadSchema,
 } from '@repo/shared/src/api/general/rules/createRule.schema'
-import {
-  type EditRuleBodySchema,
-  type EditRulePayloadSchema,
+import type {
+  EditRuleBodySchema,
+  EditRulePayloadSchema,
 } from '@repo/shared/src/api/general/rules/editRule.schema'
-import { type RemoveRuleParamsSchema } from '@repo/shared/src/api/general/rules/removeRule.schema'
+import type { RemoveRuleParamsSchema } from '@repo/shared/src/api/general/rules/removeRule.schema'
 import useSettings from '~/composables/useSettings'
 
 export default function useRules() {

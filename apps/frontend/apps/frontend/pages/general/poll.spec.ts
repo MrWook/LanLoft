@@ -5,9 +5,9 @@ import { computed, defineComponent, h, type PropType } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import {
-  type ListPollsPayloadSchema,
-  type PollEntry,
+import type {
+  ListPollsPayloadSchema,
+  PollEntry,
 } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'

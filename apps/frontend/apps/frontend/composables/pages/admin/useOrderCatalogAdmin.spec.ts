@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  type OrderBundleBody,
-  type OrderItemBody,
-  type PaymentMethodBody,
+import type {
+  OrderBundleBody,
+  OrderItemBody,
+  PaymentMethodBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import useApiCall from '~/composables/utils/useApiCall'

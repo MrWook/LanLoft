@@ -51,7 +51,7 @@
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { UserStatus } from '@repo/shared/src/api/userTypes'
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
