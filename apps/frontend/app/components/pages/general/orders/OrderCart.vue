@@ -71,7 +71,7 @@
         v-if="enableCheckout"
         color="primary"
         variant="flat"
-        :disabled="hasProblem"
+        :disabled="hasProblem || isClosed"
         data-testid="order-cart-checkout"
         @click="$emit('checkout')"
       >
@@ -93,11 +93,14 @@ interface Props {
   enableCheckout?: boolean
   // no quantity can be changed, e.g. while the counter sells the cart
   disabled?: boolean
+  // the shop is closed: the cart stays, an order can't be placed
+  isClosed?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   enableCheckout: true,
   disabled: false,
+  isClosed: false,
 })
 defineEmits<{
   // the quantity the line should have, 0 takes it out

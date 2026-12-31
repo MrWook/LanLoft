@@ -47,6 +47,10 @@ The filter only lives on the page and starts empty again on a reload.
 A bundle has no tags of its own, they follow from its items: it is vegetarian or vegan only when every item is, and it
 carries an allergen, caffeine or alcohol as soon as one item does.
 
+While the shop is closed, a banner on the page says why and when it opens again, and **Checkout** is disabled; the cart
+keeps its lines. The banner appears and disappears by itself, also when a window of the opening hours starts, without
+a reload. An order that gets through to the server while the shop is closed is refused and shows the banner as well.
+
 ![The shop](../../e2e/visual/__screenshots__/darwin/pages/orders.png)
 
 ## At the counter
@@ -59,6 +63,15 @@ The **Queue** tab holds the orders.
 
 **Lock open orders** stops attendees from cancelling, e.g. once you start preparing a batch. Search the queue by number,
 name or note.
+
+## Closing the shop
+
+The **Shop closed** switch at the top of the **Counter** tab closes the shop for orders, e.g. while you cash up or
+restock. It asks for a **Reason**, which the attendees read, and optionally a time under **Opens again at**. At that
+time the shop opens by itself and everyone who may order gets a notification. Switching it off opens the shop at once.
+A time that has passed is refused. Sales over the counter and the queue work while the shop is closed.
+
+The **Shop** group of the [settings](./settings#shop) holds the **opening hours**: outside of them the shop is closed.
 
 ![The order queue](../../e2e/visual/__screenshots__/darwin/pages/admin-orders.png)
 

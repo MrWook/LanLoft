@@ -1,9 +1,6 @@
 import { addDays } from 'date-fns'
 import { TZDate } from '@date-fns/tz'
-import {
-  parseOpeningHours,
-  type OpeningWindow,
-} from '@repo/shared/src/api/admin/settings/settingsTypes'
+import { parseOpeningHours, type OpeningWindow } from './settingsTypes'
 
 // A window is wall-clock time in the party's zone, so a day with a DST change keeps its hours instead of its length.
 const atTime = (day: TZDate, time: string) => {

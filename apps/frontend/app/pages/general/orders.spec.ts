@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
@@ -16,6 +16,7 @@ import {
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
@@ -206,6 +207,13 @@ const orderNumbers = () =>
     .map((card) =>
       within(card).getByTestId('widget-header-text').textContent.trim(),
     )
+
+const openCheckout = async () => {
+  await userEvent.click(
+    screen.getByRole('button', { name: 'pages.orders.cart.checkout' }),
+  )
+  return within(await screen.findByRole('dialog'))
+}
 
 describe('orders page', () => {
   beforeEach(() => {
@@ -467,13 +475,6 @@ describe('orders page', () => {
       grantPermissions('ordersCreate')
     })
 
-    const openCheckout = async () => {
-      await userEvent.click(
-        screen.getByRole('button', { name: 'pages.orders.cart.checkout' }),
-      )
-      return within(await screen.findByRole('dialog'))
-    }
-
     it('should open the dialog with the payment methods of the offer', async () => {
       await renderPage()
       await addToCart('Cola')
@@ -499,14 +500,17 @@ describe('orders page', () => {
       )
       await flushPromises()
 
-      expect(apiPlace).toHaveBeenCalledExactlyOnceWith({
-        paymentMethodId: 1,
-        note: '',
-        lines: [
-          { kind: OrderLineKind.ITEM, id: 1, quantity: 2 },
-          { kind: OrderLineKind.BUNDLE, id: 1, quantity: 1 },
-        ],
-      })
+      expect(apiPlace).toHaveBeenCalledExactlyOnceWith(
+        {
+          paymentMethodId: 1,
+          note: '',
+          lines: [
+            { kind: OrderLineKind.ITEM, id: 1, quantity: 2 },
+            { kind: OrderLineKind.BUNDLE, id: 1, quantity: 1 },
+          ],
+        },
+        expect.any(Function) as (code: unknown) => boolean,
+      )
     })
 
     it('should empty the cart and load the shop again after an order', async () => {
@@ -597,11 +601,14 @@ describe('orders page', () => {
       await flushPromises()
 
       expect(apiPlace).toHaveBeenCalledTimes(2)
-      expect(apiPlace).toHaveBeenLastCalledWith({
-        paymentMethodId: 1,
-        note: '',
-        lines: [{ kind: OrderLineKind.ITEM, id: 2, quantity: 1 }],
-      })
+      expect(apiPlace).toHaveBeenLastCalledWith(
+        {
+          paymentMethodId: 1,
+          note: '',
+          lines: [{ kind: OrderLineKind.ITEM, id: 2, quantity: 1 }],
+        },
+        expect.any(Function) as (code: unknown) => boolean,
+      )
       expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
     })
   })
@@ -901,6 +908,7 @@ describe('orders page', () => {
 
       expect(apiPlace).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ paymentMethodId: 3 }),
+        expect.any(Function) as (code: unknown) => boolean,
       )
       expect(apiBalance).toHaveBeenCalledTimes(2)
       expect(balanceAmount()).toHaveTextContent('currency 2.5')
@@ -1118,6 +1126,77 @@ describe('orders page', () => {
 
       expect(cardNames()).toEqual(['Menü', 'Cola', 'Chips', 'Wasser'])
       expect(screen.queryByTestId('orders-empty')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('the closed shop', () => {
+    const config = () => useSettings().settings.value.config
+    const resetShop = () => {
+      config().shopClosed = false
+      config().shopClosedReason = ''
+      config().shopReopensAt = ''
+      config().shopOpeningHours = ''
+      config().timeZone = 'UTC'
+    }
+    beforeEach(() => {
+      grantPermissions('ordersCreate')
+      resetShop()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      resetShop()
+    })
+
+    it('should disable the cart while closed', async () => {
+      await renderPage()
+      await addToCart('Cola')
+      expect(screen.getByTestId('order-cart-checkout')).toBeEnabled()
+      expect(screen.queryByTestId('shop-closed-banner')).not.toBeInTheDocument()
+
+      config().shopClosed = true
+      config().shopClosedReason = 'Cash up'
+      await flushPromises()
+
+      expect(screen.getByTestId('order-cart-checkout')).toBeDisabled()
+      expect(screen.getByTestId('shop-closed-banner')).toBeVisible()
+      expect(screen.getByTestId('shop-closed-reason')).toHaveTextContent(
+        'Cash up',
+      )
+      // the cart keeps its lines
+      expect(screen.getAllByTestId('order-cart-row')).toHaveLength(1)
+    })
+
+    it('should open at the window start without a reload', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      vi.setSystemTime(new Date('2019-11-22T09:59:58.000Z'))
+      config().shopOpeningHours = '10:00-12:00'
+      await renderPage()
+      expect(screen.getByTestId('shop-closed-banner')).toBeVisible()
+      expect(screen.getByTestId('shop-closed-next')).toBeVisible()
+
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(screen.queryByTestId('shop-closed-banner')).not.toBeInTheDocument()
+    })
+
+    it('should show the banner after a refused order', async () => {
+      apiPlace.mockImplementation(
+        async (_body: object, onError: (code: unknown) => boolean) => {
+          onError('shopClosed')
+          return null
+        },
+      )
+      await renderPage()
+      await addToCart('Cola')
+      const dialog = await openCheckout()
+      expect(screen.queryByTestId('shop-closed-banner')).not.toBeInTheDocument()
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(screen.getByTestId('shop-closed-banner')).toBeVisible()
     })
   })
 

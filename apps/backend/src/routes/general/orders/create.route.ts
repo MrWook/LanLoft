@@ -6,7 +6,7 @@ import {
 } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrdersRepository from '../../../db/repository/Orders'
 import SettingsRepository from '../../../db/repository/Settings'
-import isShopOpen from '../../../services/orders/isShopOpen'
+import isShopOpen from '@repo/shared/src/api/admin/settings/isShopOpen'
 import readShopSettings from '../../../services/orders/readShopSettings'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
 import notifyLowStock from '../../admin/orders/helper/notifyLowStock'

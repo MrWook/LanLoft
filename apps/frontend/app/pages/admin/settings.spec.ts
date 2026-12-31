@@ -47,6 +47,10 @@ const renderPage = async (
     quietHoursEnd: '09:00',
     helpDeskReminderMinutes: 10,
     gameServerPollAgentToken: '',
+    shopClosed: false,
+    shopClosedReason: '',
+    shopReopensAt: '',
+    shopOpeningHours: '',
     ...config,
   }
   setMenu(menu)
@@ -214,6 +218,7 @@ describe('settings page', () => {
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
           helpDeskReminderMinutes: '10',
+          shopOpeningHours: '',
           gameServerPollAgentToken: '',
         },
         menu: [],
@@ -256,6 +261,7 @@ describe('settings page', () => {
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
       helpDeskReminderMinutes: '10',
+      shopOpeningHours: '',
       gameServerPollAgentToken: '',
     })
     // the app keeps the stored settings until the backend took the new ones
@@ -347,6 +353,28 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings).toMatchObject({ helpDeskReminderMinutes: '15' })
+  })
+
+  it('should save two windows', async () => {
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('shop-window-add'))
+    await userEvent.click(screen.getByTestId('shop-window-add'))
+    const from = document.querySelectorAll<HTMLInputElement>(
+      'input[name^="shopWindowFrom"]',
+    )
+    const until = document.querySelectorAll<HTMLInputElement>(
+      'input[name^="shopWindowUntil"]',
+    )
+    await fireEvent.update(from[0], '10:00')
+    await fireEvent.update(until[0], '12:00')
+    await fireEvent.update(from[1], '14:00')
+    await fireEvent.update(until[1], '22:00')
+    await save()
+
+    expect(sentBody().settings).toMatchObject({
+      shopOpeningHours: '10:00-12:00,14:00-22:00',
+    })
   })
 
   it('should save 0 to switch the help desk reminder off', async () => {
@@ -616,6 +644,7 @@ describe('settings page', () => {
       'settings-group-party',
       'settings-group-accounts',
       'settings-group-screen',
+      'settings-group-shop',
       'settings-group-notifications',
       'settings-group-integrations',
     ])

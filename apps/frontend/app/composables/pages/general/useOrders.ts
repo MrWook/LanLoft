@@ -26,11 +26,16 @@ export default function useOrders() {
     return await useApiCall<OwnBalancePayload>(`${apiBasePath}/balance`, {})
   }
 
-  const apiPlace = async (body: PlaceOrderBody) => {
+  // onError sees the code of a refusal, e.g. shopClosed, and lets the toast show as well
+  const apiPlace = async (
+    body: PlaceOrderBody,
+    onError?: (code: unknown) => boolean,
+  ) => {
     return await useApiCall<{ id: number }>(
       apiBasePath,
       { method: 'post', body },
       `${messagePath}.place`,
+      onError,
     )
   }
 

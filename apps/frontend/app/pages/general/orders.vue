@@ -4,6 +4,14 @@
       <LayoutWidgetPageHeader name="orders" :title="$t('menu.party.orders')" />
     </VCol>
 
+    <VCol v-if="isShopClosed" cols="12">
+      <ShopClosedBanner
+        :reason="shopReason"
+        :reopens-at="shopReopensAt"
+        :next-opening="shopNextOpening"
+      />
+    </VCol>
+
     <VCol v-if="shownBalance" cols="12">
       <OrderBalance :balance="shownBalance" />
     </VCol>
@@ -13,6 +21,7 @@
       <div ref="cartElement" tabindex="-1" class="orders-cart">
         <OrderCart
           :rows="rows"
+          :is-closed="isShopClosed"
           @quantity="onQuantity"
           @checkout="isCheckoutOpen = true"
         />
@@ -147,6 +156,7 @@ import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogOrderCheckout from '~/components/dialogs/pages/DialogOrderCheckout.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
+import ShopClosedBanner from '~/components/pages/general/orders/ShopClosedBanner.vue'
 import OrderBalance from '~/components/pages/general/orders/OrderBalance.vue'
 import OrderCard from '~/components/pages/general/orders/OrderCard.vue'
 import OrderCart from '~/components/pages/general/orders/OrderCart.vue'
@@ -158,6 +168,7 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
+import useShopStatus from '~/composables/pages/general/useShopStatus'
 import useUser from '~/composables/useUser'
 import {
   EMPTY_TAG_FILTER,
@@ -193,6 +204,14 @@ useHead({
 })
 
 const $orders = useOrders()
+const {
+  isClosed: isShopClosed,
+  reason: shopReason,
+  reopensAt: shopReopensAt,
+  nextOpening: shopNextOpening,
+  markRefused,
+  clearRefused,
+} = useShopStatus()
 const { user } = useUser()
 const canOrder = computed(() => $orders.isAllowedToOrder.value)
 
@@ -346,13 +365,19 @@ watch([() => user.value.userId, () => $orders.isAllowedToListOwn.value], () => {
 const isCheckoutOpen = ref(false)
 // The new order and the stock it took show up at once, without waiting for the live update
 const onPlaced = async () => {
+  clearRefused()
   cart.value = []
   await refresh()
 }
 
 // A refused order loads the offer again, whose cart then shows what changed, and the balance, which may have been spent
 // meanwhile
-const onFailed = async () => {
+const onFailed = async (code: string | null) => {
+  // The banner shows at once, even before the settings say the shop is closed: the counter's switch reaches this page
+  // by a live update, a window's start by the clock.
+  if (code === 'shopClosed') {
+    markRefused()
+  }
   const balanceRefresh = refreshBalance()
   await refreshCatalog()
   await balanceRefresh

@@ -3,7 +3,9 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import type SettingsRepository from '../db/repository/Settings'
 import type Notifier from '../services/notifications/Notifier'
 import { NotificationKey } from '../services/notifications/messages'
-import isShopOpen, { nextWindowStart } from '../services/orders/isShopOpen'
+import isShopOpen, {
+  nextWindowStart,
+} from '@repo/shared/src/api/admin/settings/isShopOpen'
 import readShopSettings from '../services/orders/readShopSettings'
 
 // A timer longer than a day is armed again after a day, so a changed clock or zone is never followed for long

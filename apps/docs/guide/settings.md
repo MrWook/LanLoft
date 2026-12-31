@@ -47,6 +47,14 @@ from the saved one, **Discard changes** next to the save button brings the saved
 **Big screen panels**, **Seconds per panel** and **QR code in the corner** decide what the TV in the hall shows. See
 [The big screen](./announcements-screen#the-big-screen).
 
+## Shop
+
+**Opening hours of the shop** are one or more windows with a **From** and an **Until** time, e.g. `10:00` to `12:00`
+and `14:00` to `22:00`. Outside of them nobody can order, and the shop page says when it opens again. A window may run
+past midnight (`22:00` to `02:00`), windows must not overlap, and without any window the shop is open all day. The
+times are in the time zone of the party. Closing the shop for a while is done at the counter, see
+[Closing the shop](./orders#closing-the-shop).
+
 ## Notifications
 
 **Quiet hours from** and **Quiet hours until** set the party's quiet hours, e.g. `02:00` to `09:00`. In that time nobody

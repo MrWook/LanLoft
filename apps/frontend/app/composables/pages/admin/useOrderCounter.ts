@@ -1,6 +1,10 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import type { RemoveOrderQuery } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
+import type {
+  CounterOpenBody,
+  CounterOpenPayload,
+  RemoveOrderQuery,
+} from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import type { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import type {
   BalanceAccount,
@@ -98,6 +102,16 @@ export default function useOrderCounter() {
     )
   }
 
+  // The counter closes the shop with a reason and the time it expects to reopen, or opens it again. No success toast:
+  // the switch shows the new state, and an error keeps the message of its code (e.g. a reopening in the past).
+  const apiSetOpen = async (body: CounterOpenBody) => {
+    return await useApiCall<CounterOpenPayload>(
+      '/admin/orders/counter/open',
+      { method: 'put', body },
+      `${messagePath}.shop`,
+    )
+  }
+
   // Every button follows the permission of its own route: looking up cards and accounts, changing them, selling
   const $permissions = usePermissions()
   const isAllowedToView = computed(() => {
@@ -123,6 +137,7 @@ export default function useOrderCounter() {
     apiBook,
     apiSell,
     apiUndoSale,
+    apiSetOpen,
     isAllowedToView,
     isAllowedToEdit,
     isAllowedToSell,

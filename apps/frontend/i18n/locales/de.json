@@ -1022,7 +1022,8 @@
         "accounts": "Konten",
         "screen": "Großbildschirm",
         "notifications": "Benachrichtigungen",
-        "integrations": "Integrationen"
+        "integrations": "Integrationen",
+        "shop": "Shop"
       },
       "lanPartyEndBeforeStart": "Das Ende darf nicht vor dem Beginn liegen.",
       "menuReset": "Änderungen verwerfen",
@@ -1048,7 +1049,15 @@
           "other": "Bild der Hilfe-Anfrage",
           "unused": "Nirgends verwendet"
         }
-      }
+      },
+      "shopOpeningHours": "Öffnungszeiten des Shops",
+      "shopOpeningHoursHint": "Außerhalb dieser Zeiten ist der Shop geschlossen. Ohne Zeitfenster ist er ganztägig offen, solange die Theke ihn nicht schließt.",
+      "shopWindowFrom": "Von",
+      "shopWindowUntil": "Bis",
+      "shopWindowAdd": "Zeitfenster hinzufügen",
+      "shopWindowRemove": "Zeitfenster entfernen",
+      "shopWindowInvalid": "Gib beide Zeiten an, sie müssen sich unterscheiden.",
+      "shopWindowOverlap": "Die Zeitfenster überschneiden sich."
     },
     "users": {
       "filters": {
@@ -1401,7 +1410,16 @@
         "balanceNow": "Guthaben jetzt: {balance}",
         "balanceAfter": "Danach: {balance}",
         "payoutAll": "Ganzes Guthaben ({balance})",
-        "accountsLoadFailed": "Die Teilnehmer konnten nicht geladen werden. Eine aufgelegte Karte findet ihren Teilnehmer trotzdem."
+        "accountsLoadFailed": "Die Teilnehmer konnten nicht geladen werden. Eine aufgelegte Karte findet ihren Teilnehmer trotzdem.",
+        "shopClose": {
+          "switch": "Shop geschlossen",
+          "title": "Shop schließen",
+          "hint": "Solange der Shop geschlossen ist, kann niemand bestellen. Die Teilnehmer sehen den Grund und die Zeit, die du hier angibst.",
+          "save": "Shop schließen",
+          "reason": "Grund",
+          "reopensAt": "Öffnet wieder um",
+          "reopensAtHint": "Optional. Zu dieser Zeit öffnet der Shop von selbst."
+        }
       },
       "report": {
         "quantities": "Mengen",
@@ -1612,6 +1630,12 @@
       "cartBar": {
         "summary": "{count} im Warenkorb",
         "show": "Zum Warenkorb"
+      },
+      "closed": {
+        "title": "Der Shop ist geschlossen",
+        "reason": "{reason}",
+        "reopensAt": "Voraussichtlich wieder geöffnet {time}.",
+        "nextWindow": "Vorerst geschlossen, er öffnet wieder {time}."
       }
     },
     "gaming": {

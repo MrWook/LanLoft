@@ -28,6 +28,7 @@ const {
   apiBook,
   apiSell,
   apiUndoSale,
+  apiSetOpen,
   apiCatalog,
 } = vi.hoisted(() => ({
   apiAccounts: vi.fn(),
@@ -38,6 +39,7 @@ const {
   apiBook: vi.fn(),
   apiSell: vi.fn(),
   apiUndoSale: vi.fn(),
+  apiSetOpen: vi.fn(),
   apiCatalog: vi.fn(),
 }))
 // The requests are mocked, the permissions follow the logged in user like in the app
@@ -57,6 +59,7 @@ vi.mock('~/composables/pages/admin/useOrderCounter', async (importOriginal) => {
       apiBook,
       apiSell,
       apiUndoSale,
+      apiSetOpen,
     }),
   }
 })
@@ -165,7 +168,57 @@ describe('AdminOrderCounter', () => {
     apiBook.mockReset().mockResolvedValue({ balance: 4000 })
     apiSell.mockReset().mockResolvedValue({ id: 30, balance: 1750 })
     apiUndoSale.mockReset().mockResolvedValue({})
+    apiSetOpen.mockReset().mockImplementation(async (body: object) => body)
     apiCatalog.mockReset().mockResolvedValue(offer)
+  })
+
+  describe('the shop switch', () => {
+    beforeEach(() => {
+      grantPermissions(...canSell)
+    })
+
+    it('should close the shop with a reason', async () => {
+      await renderCounter()
+
+      await userEvent.click(screen.getByRole('checkbox'))
+      await userEvent.type(
+        await screen.findByLabelText(`${counter}.shopClose.reason`),
+        'Cash up',
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: `${counter}.shopClose.save` }),
+      )
+      await flushPromises()
+
+      expect(apiSetOpen).toHaveBeenCalledExactlyOnceWith({
+        isClosed: true,
+        reason: 'Cash up',
+        reopensAt: null,
+      })
+      expect(screen.getByRole('checkbox')).toBeChecked()
+    })
+
+    it('should open the shop again when the switch is turned off', async () => {
+      await renderCounter()
+      await userEvent.click(screen.getByRole('checkbox'))
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: `${counter}.shopClose.save`,
+        }),
+      )
+      await flushPromises()
+      apiSetOpen.mockClear()
+
+      await userEvent.click(screen.getByRole('checkbox'))
+      await flushPromises()
+
+      expect(apiSetOpen).toHaveBeenCalledExactlyOnceWith({
+        isClosed: false,
+        reason: '',
+        reopensAt: null,
+      })
+      expect(screen.getByRole('checkbox')).not.toBeChecked()
+    })
   })
 
   describe('the card field', () => {

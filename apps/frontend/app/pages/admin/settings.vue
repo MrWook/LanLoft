@@ -89,7 +89,7 @@
         :btn-secondary-show="false"
         :enable-content-actions="true"
         :is-loading="isLoading"
-        :is-primary-disabled="!isGeneralUnsaved"
+        :is-primary-disabled="!isGeneralUnsaved || isShopOverlapping"
         btn-primary-variant="flat"
         @primary="save"
       >
@@ -230,6 +230,58 @@
               variant="tonal"
             >
               {{ $t('pages.settings.openScreen') }}
+            </VBtn>
+          </VCol>
+          <VCol cols="12">
+            <h2 class="settings-group" data-testid="settings-group-shop">
+              {{ $t('pages.settings.groups.shop') }}
+            </h2>
+            <p class="settings-group-intro">
+              {{ $t('pages.settings.shopOpeningHoursHint') }}
+            </p>
+          </VCol>
+          <VCol
+            v-for="(window, index) in form.shopWindows"
+            :key="index"
+            cols="12"
+          >
+            <div class="shop-window" data-testid="shop-window">
+              <VTextField
+                v-model="window.from"
+                :name="`shopWindowFrom${index}`"
+                :label="$t('pages.settings.shopWindowFrom')"
+                :rules="[shopWindowRule(window)]"
+                type="time"
+              />
+              <VTextField
+                v-model="window.until"
+                :name="`shopWindowUntil${index}`"
+                :label="$t('pages.settings.shopWindowUntil')"
+                :rules="[shopWindowRule(window)]"
+                type="time"
+              />
+              <VBtn
+                :icon="mdiClose"
+                :aria-label="$t('pages.settings.shopWindowRemove')"
+                variant="text"
+                data-testid="shop-window-remove"
+                @click="form.shopWindows.splice(index, 1)"
+              />
+            </div>
+          </VCol>
+          <VCol v-if="isShopOverlapping" cols="12">
+            <VAlert type="error" variant="tonal" data-testid="shop-overlap">
+              {{ $t('pages.settings.shopWindowOverlap') }}
+            </VAlert>
+          </VCol>
+          <VCol cols="12">
+            <VBtn
+              :prepend-icon="mdiPlus"
+              variant="tonal"
+              data-testid="shop-window-add"
+              @click="form.shopWindows.push({ from: '', until: '' })"
+            >
+              {{ $t('pages.settings.shopWindowAdd') }}
             </VBtn>
           </VCol>
           <VCol cols="12">
@@ -430,6 +482,7 @@ import {
   mdiContentCopy,
   mdiKeyPlus,
   mdiMonitor,
+  mdiPlus,
 } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 import useToast from '~/composables/utils/useToast'
@@ -453,6 +506,11 @@ import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue
 import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.vue'
 import SettingsStorage from '~/components/pages/admin/settings/SettingsStorage.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
+import {
+  type OpeningWindow,
+  openingHoursOverlap,
+  parseOpeningHours,
+} from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
 import {
@@ -628,20 +686,55 @@ const quietHoursPairRule = () =>
   (form.value.quietHoursStart === '') === (form.value.quietHoursEnd === '') ||
   $i18n.t('pages.settings.quietHoursPair')
 
+const omitShopSwitch = (config: Config) => {
+  const {
+    shopClosed: _closed,
+    shopClosedReason: _reason,
+    shopReopensAt: _reopensAt,
+    shopOpeningHours: _openingHours,
+    ...rest
+  } = config
+  return rest
+}
+
+// Both times of a window are set and differ, as the backend checks it: the same time twice is no window.
+const shopWindowRule = (window: OpeningWindow) => () =>
+  (window.from !== '' && window.until !== '' && window.from !== window.until) ||
+  $i18n.t('pages.settings.shopWindowInvalid')
+const isShopOverlapping = computed(() =>
+  openingHoursOverlap(
+    form.value.shopWindows.filter(
+      (window) => window.from !== '' && window.until !== '',
+    ),
+  ),
+)
+
 // A party day is a calendar day the database holds as midnight UTC, so it is read in UTC: in the device's zone a
 // visitor west of Greenwich would see the day before. The form edits a copy, so a value typed and left unsaved, or a
 // save the backend refused, doesn't change the header and the dates of the whole app.
 const toPartyDay = (date: Date | null) =>
   (date ?? new Date()).toISOString().slice(0, 10)
+// The counter's switch (shopClosed and what goes with it) isn't part of the form: it changes without this page, and a
+// flip of it is no edit. Only the opening hours are, as a list of windows.
 const copySettings = () => ({
-  ...settings.value.config,
+  ...omitShopSwitch(settings.value.config),
+  shopWindows: parseOpeningHours(settings.value.config.shopOpeningHours),
   screenPanels: [...settings.value.config.screenPanels],
   lanPartyStart: toPartyDay(settings.value.config.lanPartyStart),
   lanPartyEnd: toPartyDay(settings.value.config.lanPartyEnd),
 })
-type SettingsForm = Omit<Config, 'lanPartyStart' | 'lanPartyEnd'> & {
+type SettingsForm = Omit<
+  Config,
+  | 'lanPartyStart'
+  | 'lanPartyEnd'
+  | 'shopClosed'
+  | 'shopClosedReason'
+  | 'shopReopensAt'
+  | 'shopOpeningHours'
+> & {
   lanPartyStart: string
   lanPartyEnd: string
+  shopWindows: OpeningWindow[]
 }
 const form = ref<SettingsForm>(copySettings())
 
@@ -889,6 +982,9 @@ const save = async () => {
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
         helpDeskReminderMinutes: String(form.value.helpDeskReminderMinutes),
+        shopOpeningHours: form.value.shopWindows
+          .map((window) => `${window.from}-${window.until}`)
+          .join(','),
         gameServerPollAgentToken: form.value.gameServerPollAgentToken.trim(),
       },
       // The menu has its own tab and save, so this one sends the stored menu as it is rather than an unsaved selection
@@ -930,6 +1026,11 @@ const saveMenu = async () => {
 .settings-group {
   font-size: 1rem;
   font-weight: 600;
+}
+.shop-window {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
 }
 .settings-group-intro {
   margin-top: 4px;

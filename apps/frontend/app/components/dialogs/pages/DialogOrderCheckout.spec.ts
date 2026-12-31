@@ -373,17 +373,34 @@ describe('DialogOrderCheckout', () => {
 
       await place()
 
-      expect(apiPlace).toHaveBeenCalledExactlyOnceWith({
-        paymentMethodId: 2,
-        note: '',
-        lines: [
-          { kind: OrderLineKind.ITEM, id: 1, quantity: 2 },
-          { kind: OrderLineKind.BUNDLE, id: 4, quantity: 1 },
-        ],
-      })
+      expect(apiPlace).toHaveBeenCalledExactlyOnceWith(
+        {
+          paymentMethodId: 2,
+          note: '',
+          lines: [
+            { kind: OrderLineKind.ITEM, id: 1, quantity: 2 },
+            { kind: OrderLineKind.BUNDLE, id: 4, quantity: 1 },
+          ],
+        },
+        expect.any(Function) as (code: unknown) => boolean,
+      )
       expect(view.emitted('placed')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
       expect(view.emitted('failed')).toBeUndefined()
+    })
+
+    it('should tell the page the code of the refusal', async () => {
+      apiPlace.mockImplementation(
+        async (_body: object, onError: (code: unknown) => boolean) => {
+          onError('shopClosed')
+          return null
+        },
+      )
+      const view = await renderDialog()
+
+      await place()
+
+      expect(view.emitted('failed')).toEqual([['shopClosed']])
     })
 
     it('should send no price or name along', async () => {
@@ -441,7 +458,7 @@ describe('DialogOrderCheckout', () => {
       expect(view.emitted('update:modelValue')).toBeUndefined()
       expect(getNote()).toHaveValue('ohne Zwiebeln')
       // the page looks at the shop again, as it may have changed
-      expect(view.emitted('failed')).toHaveLength(1)
+      expect(view.emitted('failed')).toEqual([[null]])
     })
 
     it('should not send the order a second time while the first is on its way', async () => {

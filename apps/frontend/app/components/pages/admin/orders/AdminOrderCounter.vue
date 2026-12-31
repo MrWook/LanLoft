@@ -1,5 +1,18 @@
 <template>
   <VRow>
+    <!-- the shop opens and closes at the counter: a closed shop refuses every order, whoever sells here -->
+    <VCol v-if="$counter.isAllowedToSell.value" cols="12" class="counter__shop">
+      <VSwitch
+        :model-value="config.shopClosed"
+        :label="$t('pages.ordersAdmin.counter.shopClose.switch')"
+        color="warning"
+        density="compact"
+        hide-details
+        data-testid="counter-shop-closed"
+        @update:model-value="onShopSwitch"
+      />
+      <DialogShopClosed v-model="isShopClosedOpen" @saved="onShopSaved" />
+    </VCol>
     <VCol
       v-if="$counter.isAllowedToView.value"
       cols="12"
@@ -205,12 +218,15 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogBalanceBooking from '~/components/dialogs/pages/DialogBalanceBooking.vue'
 import DialogBalanceCard from '~/components/dialogs/pages/DialogBalanceCard.vue'
 import AdminOrderCounterSale from '~/components/pages/admin/orders/AdminOrderCounterSale.vue'
+import DialogShopClosed from '~/components/pages/admin/orders/DialogShopClosed.vue'
 import OrderBalance from '~/components/pages/general/orders/OrderBalance.vue'
 import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
+import useSettings from '~/composables/useSettings'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
+import type { CounterOpenPayload } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import type {
   BalanceAccount,
   BalanceAccountDetails,
@@ -374,6 +390,32 @@ const refresh = async () => {
   await accountsRefresh
 }
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
+
+// The switch follows the setting: turning it on asks for the reason first and only closes once the dialog saved,
+// turning it off opens the shop at once.
+const { settings } = useSettings()
+const config = computed(() => settings.value.config)
+const isShopClosedOpen = ref(false)
+const onShopSwitch = async (isOn: boolean | null) => {
+  if (isOn) {
+    isShopClosedOpen.value = true
+    return
+  }
+  const response = await $counter.apiSetOpen({
+    isClosed: false,
+    reason: '',
+    reopensAt: null,
+  })
+  if (response) {
+    onShopSaved(response)
+  }
+}
+// The settings follow the SETTINGS live update as well, this only makes the counter that changed it show it at once.
+const onShopSaved = (payload: CounterOpenPayload) => {
+  settings.value.config.shopClosed = payload.isClosed
+  settings.value.config.shopClosedReason = payload.reason
+  settings.value.config.shopReopensAt = payload.reopensAt ?? ''
+}
 
 const isBookingOpen = ref(false)
 const bookingKind = ref<'topUp' | 'payout'>('topUp')

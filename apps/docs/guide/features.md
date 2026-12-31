@@ -60,6 +60,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 ## Shop
 
 - **[Order](./orders):** attendees order drinks and snacks from their seat and pick them up when they are ready.
+- **[Closing the shop](./orders#closing-the-shop):** a switch with a reason and a reopening time at the counter, and
+  opening hours in the settings.
 - **[Counter](./orders#at-the-counter):** the queue of the orders, sales over the counter, items, bundles, stock and a
   shopping list.
 - **[Balances and cards](./orders#balances-and-cards):** prepaid balances on a card or wristband (NFC, or any ID typed in), topped up and paid out

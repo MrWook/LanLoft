@@ -34,6 +34,12 @@ export interface Config {
   helpDeskReminderMinutes: number
   // the secret of the game server poll agent, empty while the server polls itself; only a holder of settingsEdit gets it
   gameServerPollAgentToken: string
+  // the counter's switch of the shop, with the reason and the expected reopening (ISO, empty without one)
+  shopClosed: boolean
+  shopClosedReason: string
+  shopReopensAt: string
+  // the daily windows the shop is open as HH:MM-HH:MM, comma separated, empty means always open
+  shopOpeningHours: string
 }
 
 export interface MenuRoutes {
@@ -75,6 +81,10 @@ interface SettingsResponse {
     quietHoursEnd?: string
     helpDeskReminderMinutes?: string
     gameServerPollAgentToken?: string
+    shopClosed?: string
+    shopClosedReason?: string
+    shopReopensAt?: string
+    shopOpeningHours?: string
   }
   menu: string[]
 }
@@ -100,6 +110,10 @@ export default () => {
         quietHoursEnd: '',
         helpDeskReminderMinutes: 10,
         gameServerPollAgentToken: '',
+        shopClosed: false,
+        shopClosedReason: '',
+        shopReopensAt: '',
+        shopOpeningHours: '',
       },
       activeMenuKeys: null,
     }
@@ -188,6 +202,13 @@ export default () => {
         : 10
       settings.value.config.gameServerPollAgentToken =
         response.settings.gameServerPollAgentToken ?? ''
+      settings.value.config.shopClosed = response.settings.shopClosed === 'true'
+      settings.value.config.shopClosedReason =
+        response.settings.shopClosedReason ?? ''
+      settings.value.config.shopReopensAt =
+        response.settings.shopReopensAt ?? ''
+      settings.value.config.shopOpeningHours =
+        response.settings.shopOpeningHours ?? ''
 
       settings.value.activeMenuKeys = response.menu
     }

@@ -141,8 +141,9 @@ const props = defineProps<Props>()
 const $emit = defineEmits<{
   'update:modelValue': [isOpen: boolean]
   'placed': []
-  // the order was refused, the dialog stays open and the page looks at the offer again
-  'failed': []
+  // the order was refused, the dialog stays open and the page looks at the offer again; the code says why, e.g.
+  // shopClosed, and is null when the response named none
+  'failed': [code: string | null]
 }>()
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $orders = useOrders()
@@ -216,19 +217,26 @@ const onSave = async () => {
     return
   }
   isPlacing.value = true
+  const refusal: { code: string | null } = { code: null }
   try {
-    const response = await $orders.apiPlace({
-      paymentMethodId: paymentMethodId.value,
-      // the backend counts the length of the untrimmed note, the field is limited to it
-      note: note.value.trim(),
-      lines: toRequestLines(props.rows),
-    })
+    const response = await $orders.apiPlace(
+      {
+        paymentMethodId: paymentMethodId.value,
+        // the backend counts the length of the untrimmed note, the field is limited to it
+        note: note.value.trim(),
+        lines: toRequestLines(props.rows),
+      },
+      (code) => {
+        refusal.code = typeof code === 'string' ? code : null
+        return false
+      },
+    )
     if (response) {
       $emit('placed')
       note.value = ''
       isDialogOpen.value = false
     } else {
-      $emit('failed')
+      $emit('failed', refusal.code)
     }
   } finally {
     isPlacing.value = false

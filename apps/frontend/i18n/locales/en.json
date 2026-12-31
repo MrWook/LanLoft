@@ -1090,7 +1090,8 @@
         "accounts": "Accounts",
         "screen": "Big screen",
         "notifications": "Notifications",
-        "integrations": "Integrations"
+        "integrations": "Integrations",
+        "shop": "Shop"
       },
       "lanPartyEndBeforeStart": "The end must not be before the start.",
       "menuReset": "Discard changes",
@@ -1116,7 +1117,15 @@
           "other": "Help desk picture",
           "unused": "Not used anywhere"
         }
-      }
+      },
+      "shopOpeningHours": "Opening hours of the shop",
+      "shopOpeningHoursHint": "Outside these times the shop is closed. Without any window it is open all day, unless the counter closes it.",
+      "shopWindowFrom": "From",
+      "shopWindowUntil": "Until",
+      "shopWindowAdd": "Add window",
+      "shopWindowRemove": "Remove window",
+      "shopWindowInvalid": "Enter both times, they must differ.",
+      "shopWindowOverlap": "The windows overlap."
     },
     "users": {
       "filters": {
@@ -1469,7 +1478,16 @@
         "balanceNow": "Balance now: {balance}",
         "balanceAfter": "Afterwards: {balance}",
         "payoutAll": "Whole balance ({balance})",
-        "accountsLoadFailed": "The attendees could not be loaded. A scanned card still finds its attendee."
+        "accountsLoadFailed": "The attendees could not be loaded. A scanned card still finds its attendee.",
+        "shopClose": {
+          "switch": "Shop closed",
+          "title": "Close the shop",
+          "hint": "Attendees can't order while the shop is closed. They see the reason and the time you give here.",
+          "save": "Close the shop",
+          "reason": "Reason",
+          "reopensAt": "Opens again at",
+          "reopensAtHint": "Optional. The shop opens by itself at this time."
+        }
       },
       "report": {
         "quantities": "Quantities",
@@ -1680,6 +1698,12 @@
       "cartBar": {
         "summary": "{count} in the cart",
         "show": "View cart"
+      },
+      "closed": {
+        "title": "The shop is closed",
+        "reason": "{reason}",
+        "reopensAt": "Expected to open again {time}.",
+        "nextWindow": "Closed for now, it opens again {time}."
       }
     },
     "checkIn": {

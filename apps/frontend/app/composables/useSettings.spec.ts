@@ -80,6 +80,10 @@ describe('useSettings', () => {
         quietHoursEnd: '',
         helpDeskReminderMinutes: 10,
         gameServerPollAgentToken: '',
+        shopClosed: false,
+        shopClosedReason: '',
+        shopReopensAt: '',
+        shopOpeningHours: '',
       })
     })
 

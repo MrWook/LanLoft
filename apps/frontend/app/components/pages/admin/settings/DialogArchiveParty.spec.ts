@@ -107,6 +107,10 @@ const renderDialog = async ({ withDates = true } = {}) => {
     quietHoursEnd: '',
     helpDeskReminderMinutes: 10,
     gameServerPollAgentToken: '',
+    shopClosed: false,
+    shopClosedReason: '',
+    shopReopensAt: '',
+    shopOpeningHours: '',
   }
   renderComponent(DialogArchiveParty, { props: { modelValue: true } })
   await screen.findByText('pages.settings.archive.title')
