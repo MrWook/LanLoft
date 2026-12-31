@@ -9,6 +9,8 @@ export const STAFF_GROUP_PERMISSIONS: Record<
   string[]
 > = {
   orga: [
+    'chatRoomsManage',
+    'chatModerate',
     'timetableCreate',
     'timetableEdit',
     'timetableDelete',

@@ -1,5 +1,6 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { isNotNull, or } from 'drizzle-orm'
+import { inArray, isNotNull, or } from 'drizzle-orm'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import itemsTable from '../../db/schema/orders/items'
 import usersTable from '../../db/schema/users'
 import etiPlayersTable from '../../db/schema/independent/etiPlayers'
@@ -34,6 +35,11 @@ import foodRunMenuItemsTable from '../../db/schema/foodRuns/foodRunMenuItems'
 import foodRunParticipantsTable from '../../db/schema/foodRuns/foodRunParticipants'
 import foodRunLinesTable from '../../db/schema/foodRuns/foodRunLines'
 import gameServerStatusEventsTable from '../../db/schema/gameServerStatusEvents'
+import chatConversationsTable from '../../db/schema/chat/chatConversations'
+import chatMembersTable from '../../db/schema/chat/chatMembers'
+import chatMessagesTable from '../../db/schema/chat/chatMessages'
+import chatReactionsTable from '../../db/schema/chat/chatReactions'
+import chatMentionsTable from '../../db/schema/chat/chatMentions'
 
 export type Transaction = Parameters<
   Parameters<MySql2Database['transaction']>[0]
@@ -72,6 +78,10 @@ const WIPED_TABLES = [
   dutyShiftsTable,
   helpDeskTicketsTable,
   gameServerStatusEventsTable,
+  chatReactionsTable,
+  chatMentionsTable,
+  chatMessagesTable,
+  chatMembersTable,
 ]
 
 // Empties what belongs to one party and keeps what the next one reuses: users and groups, games, seating plans, the
@@ -92,6 +102,22 @@ const wipeParty = async (tx: Transaction): Promise<void> => {
   for (const table of WIPED_TABLES) {
     await tx.delete(table).execute()
   }
+  // The chat rooms stay as the staff set them up, only emptied; the groups and direct messages belong to the party.
+  // The blocks stay, they belong to the users.
+  await tx
+    .delete(chatConversationsTable)
+    .where(
+      inArray(chatConversationsTable.kind, [
+        ChatConversationKind.GROUP,
+        ChatConversationKind.DIRECT,
+      ]),
+    )
+    .execute()
+  await tx
+    .update(chatConversationsTable)
+    .set({ lastMessageId: null })
+    .where(isNotNull(chatConversationsTable.lastMessageId))
+    .execute()
   // The next party's first shortage of an item alerts again
   await tx
     .update(itemsTable)

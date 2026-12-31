@@ -60,6 +60,13 @@ import {
   FoodRunStatus,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import gameServerStatusEventsTable from '~/src/db/schema/gameServerStatusEvents'
+import chatConversationsTable from '~/src/db/schema/chat/chatConversations'
+import chatMembersTable from '~/src/db/schema/chat/chatMembers'
+import chatMessagesTable from '~/src/db/schema/chat/chatMessages'
+import chatReactionsTable from '~/src/db/schema/chat/chatReactions'
+import chatMentionsTable from '~/src/db/schema/chat/chatMentions'
+import chatBlocksTable from '~/src/db/schema/chat/chatBlocks'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
@@ -122,6 +129,10 @@ const WIPED: Record<string, MySqlTable> = {
   foodRunParticipants: foodRunParticipantsTable,
   foodRunLines: foodRunLinesTable,
   gameServerStatusEvents: gameServerStatusEventsTable,
+  chatMessages: chatMessagesTable,
+  chatMembers: chatMembersTable,
+  chatReactions: chatReactionsTable,
+  chatMentions: chatMentionsTable,
 }
 
 // What outlives the party
@@ -143,6 +154,7 @@ const KEPT: Record<string, MySqlTable> = {
   sponsors: sponsorsTable,
   serverSecrets: serverSecretsTable,
   launcherSettings: launcherSettingsTable,
+  chatBlocks: chatBlocksTable,
 }
 
 // A database of its own: the wipe empties whole tables, which the specs on the shared one would lose
@@ -167,6 +179,80 @@ describe('wipeParty', () => {
         ),
       ),
     )
+
+  // A room with a member and a message, a group and a direct message, and a block between two users
+  const seedChat = async () => {
+    const { db } = isolated
+    const [{ insertId: roomId }] = await db
+      .insert(chatConversationsTable)
+      .values({
+        kind: ChatConversationKind.ROOM,
+        name: 'general',
+        position: 0,
+        createdAt: NOW,
+      })
+      .execute()
+    const [{ insertId: groupId }] = await db
+      .insert(chatConversationsTable)
+      .values({
+        kind: ChatConversationKind.GROUP,
+        name: 'Squad',
+        ownerId: userId,
+        createdAt: NOW,
+      })
+      .execute()
+    const [{ insertId: directId }] = await db
+      .insert(chatConversationsTable)
+      .values({
+        kind: ChatConversationKind.DIRECT,
+        directKey: `${userId}:${otherUserId}`,
+        createdAt: NOW,
+      })
+      .execute()
+    await db
+      .insert(chatMembersTable)
+      .values([
+        { conversationId: roomId, userId, joinedAt: NOW },
+        { conversationId: groupId, userId, joinedAt: NOW },
+        { conversationId: directId, userId, joinedAt: NOW },
+      ])
+      .execute()
+    const [{ insertId: messageId }] = await db
+      .insert(chatMessagesTable)
+      .values({
+        conversationId: roomId,
+        authorId: userId,
+        body: 'hello',
+        createdAt: NOW,
+      })
+      .execute()
+    await db
+      .insert(chatMessagesTable)
+      .values({
+        conversationId: groupId,
+        authorId: userId,
+        body: 'hi squad',
+        createdAt: NOW,
+      })
+      .execute()
+    await db
+      .update(chatConversationsTable)
+      .set({ lastMessageId: messageId })
+      .where(eq(chatConversationsTable.id, roomId))
+      .execute()
+    await db
+      .insert(chatReactionsTable)
+      .values({ messageId, userId, emoji: '👍' })
+      .execute()
+    await db
+      .insert(chatMentionsTable)
+      .values({ messageId, userId: otherUserId })
+      .execute()
+    await db
+      .insert(chatBlocksTable)
+      .values({ blockerId: userId, blockedId: otherUserId, createdAt: NOW })
+      .execute()
+  }
 
   // One row or more in every table of the party, linked the way the app links them
   const seedParty = async () => {
@@ -301,6 +387,8 @@ describe('wipeParty', () => {
       .values({ gameServerId: server.id, online: true, at: NOW })
       .execute()
 
+    await seedChat()
+
     await new SettingsTestRepository(db).seedEntry({
       name: 'name',
       value: 'LanLoft',
@@ -329,7 +417,7 @@ describe('wipeParty', () => {
     await isolated.stop()
   })
 
-  it('wipes the party tables and keeps users, games, seating plans and settings', async () => {
+  it('wipes the party tables, deletes the chat messages, groups and direct messages but keeps the rooms emptied, and keeps users, games, seating plans and settings', async () => {
     const seeded = await countAll(WIPED)
     expect(Object.entries(seeded).filter(([, total]) => total === 0)).toEqual(
       [],
@@ -347,6 +435,17 @@ describe('wipeParty', () => {
       Object.fromEntries(Object.keys(WIPED).map((name) => [name, 0])),
     )
     expect(await countAll(KEPT)).toEqual(kept)
+    // The room stays without its messages, the groups and direct messages go; a block is no party data
+    const conversations = await isolated.db
+      .select({
+        kind: chatConversationsTable.kind,
+        lastMessageId: chatConversationsTable.lastMessageId,
+      })
+      .from(chatConversationsTable)
+      .execute()
+    expect(conversations).toEqual([
+      { kind: ChatConversationKind.ROOM, lastMessageId: null },
+    ])
     const users = await isolated.db
       .select({
         paidAt: usersTable.paidAt,

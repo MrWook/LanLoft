@@ -53,6 +53,9 @@ export default async function seedPermissions(db: MySql2Database) {
       { id: 48, routeName: 'foodRunsRestaurantSave', permissionGroupId: 2 },
       { id: 49, routeName: 'profileExport', permissionGroupId: 2 },
       { id: 50, routeName: 'profileDelete', permissionGroupId: 2 },
+      { id: 51, routeName: 'chatList', permissionGroupId: 2 },
+      { id: 52, routeName: 'chatWrite', permissionGroupId: 2 },
+      { id: 53, routeName: 'chatBlocks', permissionGroupId: 2 },
     ])
     .execute()
 }

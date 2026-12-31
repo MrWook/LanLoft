@@ -23,4 +23,10 @@ describe('seedMenu', () => {
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.filter(({ isActive }) => !isActive)).toEqual([])
   })
+
+  it('should seed the chat entry', async () => {
+    const rows = await seededMenu()
+
+    expect(rows).toContainEqual({ id: 45, titleKey: 'chat', isActive: true })
+  })
 })

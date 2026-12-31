@@ -227,6 +227,28 @@ _Avoid_: Group order, delivery
 **Restaurant**:
 A saved restaurant with its menu that a host starts a Food run from; unlike the runs, it survives the archive of a Party.
 
+### Chat
+
+**Chat room**:
+A conversation everyone who may read the chat reads and writes in, set up and renamed by the staff and kept across parties; its name is stored as typed and shown as it is. Emptied, not deleted, when a Party is archived.
+_Avoid_: Channel
+
+**Chat group**:
+A conversation of several attendees that one of them makes and the others are added to, named and owned by its creator. Belongs to one Party and goes with it.
+_Avoid_: Channel, group (alone: a Permission group, a Game search group and a Tournament team are other things)
+
+**Direct message**:
+A conversation of exactly two attendees, one per pair, started by picking a user. Belongs to one Party and goes with it; a block of either user ends it for new messages.
+_Avoid_: DM (in UI texts), private message
+
+**Conversation**:
+The common word for a Chat room, a Chat group or a Direct message, as the code names the table and the routes. Another feature may own one and set its members through a service.
+_Avoid_: Channel, thread
+
+**Chat message**:
+One text of at most 4000 characters in a Conversation, which its author may edit and delete and others may react to, reply to or mention a user in. A deleted one stays as a placeholder.
+_Avoid_: Post, comment
+
 ### Access Control
 
 **Permission group**:
