@@ -37,6 +37,11 @@ const payload = {
   gameSearches: [],
   seat: null,
   timetableReminders: [],
+  dutyShifts: [],
+  hostedFoodRuns: [],
+  balanceCard: null,
+  etiPlayerLinks: [],
+  notificationMutes: [],
   auditEntries: [],
 }
 

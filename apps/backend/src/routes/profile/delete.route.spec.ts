@@ -221,6 +221,7 @@ describe('DELETE /profile', () => {
         LiveUpdateTopic.USERS,
         LiveUpdateTopic.ATTENDEES,
         LiveUpdateTopic.SEATING,
+        LiveUpdateTopic.FEEDBACK,
       ]),
     })
   })

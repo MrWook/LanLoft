@@ -56,6 +56,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           LiveUpdateTopic.DUTY,
           LiveUpdateTopic.HELP_DESK,
           LiveUpdateTopic.FOOD_RUNS,
+          LiveUpdateTopic.FEEDBACK,
         ],
       },
     },

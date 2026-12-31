@@ -128,6 +128,37 @@ const exportTimetableReminderSchema = Type.Object({
   startsAt: dateString,
 })
 
+const exportDutyShiftSchema = Type.Object({
+  id: Type.Integer(),
+  title: Type.String(),
+  start: dateString,
+  end: dateString,
+  note: nullableString,
+  offeredAt: nullableDateString,
+})
+
+const exportHostedFoodRunSchema = Type.Object({
+  id: Type.Integer(),
+  title: Type.String(),
+  description: Type.String(),
+  status: Type.String(),
+  deadline: dateString,
+  createdAt: dateString,
+  orderedAt: nullableDateString,
+  deliveredAt: nullableDateString,
+})
+
+const exportBalanceCardSchema = Type.Object({
+  uid: Type.String(),
+  linkedAt: dateString,
+})
+
+const exportEtiPlayerLinkSchema = Type.Object({
+  source: Type.String(),
+  sourceKey: Type.String(),
+  linkedAt: dateString,
+})
+
 const exportAuditEntrySchema = Type.Object({
   createdAt: dateString,
   method: Type.String(),
@@ -150,6 +181,12 @@ export const exportProfilePayloadSchema = Type.Object({
   gameSearches: Type.Array(exportGameSearchSchema),
   seat: Type.Union([exportSeatSchema, Type.Null()]),
   timetableReminders: Type.Array(exportTimetableReminderSchema),
+  dutyShifts: Type.Array(exportDutyShiftSchema),
+  hostedFoodRuns: Type.Array(exportHostedFoodRunSchema),
+  balanceCard: Type.Union([exportBalanceCardSchema, Type.Null()]),
+  etiPlayerLinks: Type.Array(exportEtiPlayerLinkSchema),
+  // The areas the user turned off
+  notificationMutes: Type.Array(Type.String()),
   auditEntries: Type.Array(exportAuditEntrySchema),
 })
 

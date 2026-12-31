@@ -62,8 +62,20 @@ const deletedItems = [
   'teams',
   'seat',
   'votes',
+  'tickets',
+  'foodRunShares',
+  'reminders',
+  'card',
+  'notificationSettings',
 ] as const
-const keptItems = ['orders', 'transactions', 'dutyShifts'] as const
+const keptItems = [
+  'orders',
+  'transactions',
+  'dutyShifts',
+  'foodRuns',
+  'activityLog',
+  'feedback',
+] as const
 
 const isOpen = defineModel<boolean>()
 const { deleteAccount } = useAccount()

@@ -27,6 +27,10 @@ import seatingPlansTable from '../../db/schema/seating/seatingPlans'
 import timetableRemindersTable from '../../db/schema/timetableReminders'
 import timetableTable from '../../db/schema/independent/timetable'
 import auditLogTable from '../../db/schema/auditLog'
+import dutyShiftsTable from '../../db/schema/dutyShifts'
+import balanceCardsTable from '../../db/schema/orders/balanceCards'
+import etiPlayerLinksTable from '../../db/schema/independent/etiPlayerLinks'
+import notificationMutesTable from '../../db/schema/notificationMutes'
 
 const toIso = (date: Date) => date.toISOString()
 const toNullableIso = (date: Date | null) => (date ? toIso(date) : null)
@@ -251,6 +255,66 @@ const exportUserData = async (
     .orderBy(asc(auditLogTable.id))
     .execute()
 
+  const dutyShifts = await db
+    .select({
+      id: dutyShiftsTable.id,
+      title: dutyShiftsTable.title,
+      start: dutyShiftsTable.start,
+      end: dutyShiftsTable.end,
+      note: dutyShiftsTable.note,
+      offeredAt: dutyShiftsTable.offeredAt,
+    })
+    .from(dutyShiftsTable)
+    .where(eq(dutyShiftsTable.userId, userId))
+    .orderBy(asc(dutyShiftsTable.start), asc(dutyShiftsTable.id))
+    .execute()
+
+  const hostedFoodRuns = await db
+    .select({
+      id: foodRunsTable.id,
+      title: foodRunsTable.title,
+      description: foodRunsTable.description,
+      status: foodRunsTable.status,
+      deadline: foodRunsTable.deadline,
+      createdAt: foodRunsTable.createdAt,
+      orderedAt: foodRunsTable.orderedAt,
+      deliveredAt: foodRunsTable.deliveredAt,
+    })
+    .from(foodRunsTable)
+    .where(eq(foodRunsTable.hostUserId, userId))
+    .orderBy(asc(foodRunsTable.id))
+    .execute()
+
+  const [balanceCard] = await db
+    .select({
+      uid: balanceCardsTable.uid,
+      linkedAt: balanceCardsTable.linkedAt,
+    })
+    .from(balanceCardsTable)
+    .where(eq(balanceCardsTable.userId, userId))
+    .execute()
+
+  const etiPlayerLinks = await db
+    .select({
+      source: etiPlayerLinksTable.source,
+      sourceKey: etiPlayerLinksTable.sourceKey,
+      linkedAt: etiPlayerLinksTable.linkedAt,
+    })
+    .from(etiPlayerLinksTable)
+    .where(eq(etiPlayerLinksTable.userId, userId))
+    .orderBy(
+      asc(etiPlayerLinksTable.linkedAt),
+      asc(etiPlayerLinksTable.sourceKey),
+    )
+    .execute()
+
+  const notificationMutes = await db
+    .select({ area: notificationMutesTable.area })
+    .from(notificationMutesTable)
+    .where(eq(notificationMutesTable.userId, userId))
+    .orderBy(asc(notificationMutesTable.area))
+    .execute()
+
   return {
     exportedAt: toIso(new Date()),
     profile: {
@@ -320,6 +384,27 @@ const exportUserData = async (
       ...reminder,
       startsAt: toIso(reminder.startsAt),
     })),
+    dutyShifts: dutyShifts.map((shift) => ({
+      ...shift,
+      start: toIso(shift.start),
+      end: toIso(shift.end),
+      offeredAt: toNullableIso(shift.offeredAt),
+    })),
+    hostedFoodRuns: hostedFoodRuns.map((run) => ({
+      ...run,
+      deadline: toIso(run.deadline),
+      createdAt: toIso(run.createdAt),
+      orderedAt: toNullableIso(run.orderedAt),
+      deliveredAt: toNullableIso(run.deliveredAt),
+    })),
+    balanceCard: balanceCard
+      ? { uid: balanceCard.uid, linkedAt: toIso(balanceCard.linkedAt) }
+      : null,
+    etiPlayerLinks: etiPlayerLinks.map((link) => ({
+      ...link,
+      linkedAt: toIso(link.linkedAt),
+    })),
+    notificationMutes: notificationMutes.map((mute) => mute.area),
     auditEntries: auditEntries.map((entry) => ({
       createdAt: toIso(entry.createdAt),
       method: entry.method,

@@ -1469,9 +1469,17 @@
             "teams": "Deine Teammitgliedschaften",
             "seat": "Dein Sitzplatz",
             "votes": "Deine Stimmen",
+            "tickets": "Deine Helpdesk-Tickets",
+            "foodRunShares": "Deine Anteile an Essensrunden",
+            "reminders": "Deine Erinnerungen im Zeitplan",
+            "card": "Deine Guthabenkarte",
+            "notificationSettings": "Deine Benachrichtigungseinstellungen",
             "orders": "Bestellungen",
             "transactions": "Guthabenbuchungen",
-            "dutyShifts": "Dienstschichten"
+            "dutyShifts": "Dienstschichten",
+            "foodRuns": "Essensrunden, die du ausrichtest",
+            "activityLog": "Deine Einträge im Aktivitätsprotokoll",
+            "feedback": "Feedback, das du gesendet hast"
           },
           "password": "Dein Passwort",
           "submit": "Endgültig löschen"

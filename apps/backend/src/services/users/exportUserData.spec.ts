@@ -7,6 +7,13 @@ import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
 import HelpDeskTicketsTestRepository from '~/tests/db/repositories/HelpDeskTicketsTest'
 import paymentMethodsTable from '~/src/db/schema/orders/paymentMethods'
+import dutyShiftsTable from '~/src/db/schema/dutyShifts'
+import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
+import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
+import etiPlayerLinksTable from '~/src/db/schema/independent/etiPlayerLinks'
+import notificationMutesTable from '~/src/db/schema/notificationMutes'
+import { EtiPlayerSource } from '~/src/db/schema/independent/etiPlayers'
+import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import ordersTable from '~/src/db/schema/orders/orders'
 import orderItemsTable from '~/src/db/schema/orders/orderItems'
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
@@ -74,6 +81,34 @@ describe('exportUserData', () => {
       routeName: 'profileEdit',
       change: `${label} change`,
     })
+    await db.insert(dutyShiftsTable).values({
+      title: `${label} shift`,
+      userId,
+      start: now,
+      end: new Date('2026-11-20T12:00:00.000Z'),
+    })
+    await db.insert(foodRunsTable).values({
+      title: `${label} run`,
+      description: '',
+      hostUserId: userId,
+      deadline: now,
+      status: FoodRunStatus.OPEN,
+      createdAt: now,
+    })
+    await db.insert(balanceCardsTable).values({
+      uid: `${label}-card-uid`,
+      userId,
+      linkedAt: now,
+    })
+    await db.insert(etiPlayerLinksTable).values({
+      source: EtiPlayerSource.ETI,
+      sourceKey: `${label}-machine`,
+      userId,
+      linkedAt: now,
+    })
+    await db
+      .insert(notificationMutesTable)
+      .values({ userId, area: `${label}-area` })
   }
 
   it('should export only the rows of the user', async () => {
@@ -102,6 +137,20 @@ describe('exportUserData', () => {
     expect(result!.auditEntries.map((entry) => entry.change)).toEqual([
       'first change',
     ])
+    expect(result!.dutyShifts.map((shift) => shift.title)).toEqual([
+      'first shift',
+    ])
+    expect(result!.hostedFoodRuns.map((run) => run.title)).toEqual([
+      'first run',
+    ])
+    expect(result!.balanceCard).toEqual({
+      uid: 'first-card-uid',
+      linkedAt: '2026-11-20T10:00:00.000Z',
+    })
+    expect(result!.etiPlayerLinks.map((link) => link.sourceKey)).toEqual([
+      'first-machine',
+    ])
+    expect(result!.notificationMutes).toEqual(['first-area'])
     expect(JSON.stringify(result)).not.toContain('second')
   })
 
@@ -157,6 +206,11 @@ describe('exportUserData', () => {
       gameSearches: [],
       seat: null,
       timetableReminders: [],
+      dutyShifts: [],
+      hostedFoodRuns: [],
+      balanceCard: null,
+      etiPlayerLinks: [],
+      notificationMutes: [],
       auditEntries: [],
     })
     expect(new Date(result!.exportedAt).getTime()).not.toBeNaN()

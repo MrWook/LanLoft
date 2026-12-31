@@ -1469,9 +1469,17 @@
             "teams": "Your team memberships",
             "seat": "Your seat",
             "votes": "Your votes",
+            "tickets": "Your help desk tickets",
+            "foodRunShares": "Your shares in food runs",
+            "reminders": "Your timetable reminders",
+            "card": "Your balance card",
+            "notificationSettings": "Your notification settings",
             "orders": "Orders",
             "transactions": "Balance transactions",
-            "dutyShifts": "Duty shifts"
+            "dutyShifts": "Duty shifts",
+            "foodRuns": "Food runs you host",
+            "activityLog": "Your entries in the activity log",
+            "feedback": "Feedback you sent"
           },
           "password": "Your password",
           "submit": "Delete account for good"
