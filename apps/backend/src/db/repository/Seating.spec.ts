@@ -70,8 +70,15 @@ describe('SeatingRepository', () => {
     return plan
   }
 
-  const seedUser = async (status = UserStatus.ACTIVE) => {
-    const user = await usersRepository.seedEntry({ permissionGroupId, status })
+  const seedUser = async (
+    status = UserStatus.ACTIVE,
+    clanTag: string | null = null,
+  ) => {
+    const user = await usersRepository.seedEntry({
+      permissionGroupId,
+      status,
+      clanTag,
+    })
     createdUserIds.push(user.id)
     return user
   }
@@ -306,7 +313,7 @@ describe('SeatingRepository', () => {
         side: SeatingSide.TOP,
         position: 1,
         label: '1',
-        occupant: { id: user.id, username: user.username },
+        occupant: { id: user.id, username: user.username, clanTag: null },
       })
     })
 
@@ -507,7 +514,7 @@ describe('SeatingRepository', () => {
         x: 400,
         label: 'Bühne',
       })
-      const user = await seedUser()
+      const user = await seedUser(UserStatus.ACTIVE, 'CLN')
       await repository.seatUser(first.seatIds[0], user.id)
 
       expect(await repository.activatePlan(plan.id)).toBe(true)
@@ -549,7 +556,11 @@ describe('SeatingRepository', () => {
                 side: SeatingSide.LEFT,
                 position: 1,
                 label: 'b',
-                occupant: { id: user.id, username: user.username },
+                occupant: {
+                  id: user.id,
+                  username: user.username,
+                  clanTag: 'CLN',
+                },
               },
             ],
           },

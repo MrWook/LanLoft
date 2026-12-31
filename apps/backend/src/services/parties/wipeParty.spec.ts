@@ -5,6 +5,7 @@ import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import wipeParty from './wipeParty'
+import sponsorsTable from '~/src/db/schema/independent/sponsors'
 import usersTable from '~/src/db/schema/users'
 import gamesTable from '~/src/db/schema/independent/games'
 import settingsTable from '~/src/db/schema/independent/settings'
@@ -75,6 +76,7 @@ import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
 import DutyShiftsTestRepository from '~/tests/db/repositories/DutyShiftsTest'
 import GameServersTestRepository from '~/tests/db/repositories/GameServersTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
+import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -132,6 +134,7 @@ const KEPT: Record<string, MySqlTable> = {
   etiPlayerLinks: etiPlayerLinksTable,
   restaurants: restaurantsTable,
   restaurantMenuItems: restaurantMenuItemsTable,
+  sponsors: sponsorsTable,
 }
 
 // A database of its own: the wipe empties whole tables, which the specs on the shared one would lose
@@ -197,6 +200,8 @@ describe('wipeParty', () => {
     const tournament = await tournaments.seedEntry()
     const team = await tournaments.seedTeam(tournament.id, {}, [{ userId }])
     await tournaments.seedMatch(tournament.id, {}, [{ teamId: team.id }])
+
+    await new SponsorsTestRepository(db).seedEntry()
 
     const announcement = await new AnnouncementsTestRepository(db).seedEntry()
     await db

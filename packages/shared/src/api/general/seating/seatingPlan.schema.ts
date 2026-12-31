@@ -4,6 +4,7 @@ import { SeatingElementKind, SeatingSide } from './seatingTypes'
 export const seatingOccupantTypebox = Type.Object({
   id: Type.Number(),
   username: Type.String(),
+  clanTag: Type.Union([Type.String(), Type.Null()]),
 })
 export type SeatingOccupant = Static<typeof seatingOccupantTypebox>
 

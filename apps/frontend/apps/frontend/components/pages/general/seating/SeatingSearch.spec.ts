@@ -16,7 +16,7 @@ const seat = (
   side: SeatingSide.LEFT,
   position: 0,
   label,
-  occupant: username ? { id: Number(label), username } : null,
+  occupant: username ? { id: Number(label), username, clanTag: null } : null,
 })
 
 const seats = [

@@ -179,6 +179,37 @@ describe('PartyRecap', () => {
     )
   })
 
+  it('should list the sponsors in order and link the ones with a link', () => {
+    renderComponent(PartyRecapView, {
+      props: {
+        recap: {
+          ...recap,
+          sponsors: [
+            { name: 'Acme', link: 'https://acme.example' },
+            { name: 'Globex', link: null },
+          ],
+        },
+      },
+    })
+
+    const sponsors = screen.getAllByTestId('recap-sponsor')
+    expect(sponsors.map((sponsor) => sponsor.textContent?.trim())).toEqual([
+      'Acme',
+      'Globex',
+    ])
+    expect(within(sponsors[0]).getByRole('link')).toHaveAttribute(
+      'href',
+      'https://acme.example',
+    )
+    expect(within(sponsors[1]).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('should show no sponsor block for a recap without sponsors', () => {
+    renderComponent(PartyRecapView, { props: { recap } })
+
+    expect(screen.queryByTestId('recap-sponsors')).not.toBeInTheDocument()
+  })
+
   it('should show empty states', () => {
     renderComponent(PartyRecapView, { props: { recap: empty } })
 

@@ -21,6 +21,7 @@ import useSettings from '~/composables/useSettings'
 import AnnouncementsSection from '~/components/pages/general/AnnouncementsSection.vue'
 import FirstStepsSection from '~/components/pages/general/FirstStepsSection.vue'
 import MyWeekendSection from '~/components/pages/general/weekend/MyWeekendSection.vue'
+import SponsorsSection from '~/components/pages/general/SponsorsSection.vue'
 
 // Async so that only the sections of active pages are loaded
 const PageServer = defineAsyncComponent(
@@ -148,9 +149,15 @@ const elements = [
       maxEntries: 3,
     },
   },
+  // the thank-you for the sponsors comes last, and hides itself without any
+  {
+    name: 'sponsors',
+    component: SponsorsSection,
+    props: {},
+  },
 ]
 
-// a section without a page behind it, the announcements and the weekend, is always active
+// a section without a page behind it, the announcements, the weekend and the sponsors, is always active
 const activeElements = computed(() => {
   return elements.filter(
     (element) =>

@@ -3,7 +3,10 @@ import {
   SeatingElementKind,
   SeatingSide,
 } from '@repo/shared/src/api/general/seating/seatingTypes'
-import { type SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import {
+  type SeatingOccupant,
+  type SeatingPlanEntry,
+} from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import { toDraft } from '~/utils/seating/draft'
 import {
   moveElements,
@@ -21,12 +24,12 @@ vi.mock('~/composables/pages/admin/useSeatingPlans', () => ({
   default: () => ({ apiGet, apiEdit }),
 }))
 
-const anna = { id: 7, username: 'anna' }
-const bob = { id: 9, username: 'bob' }
+const anna = { id: 7, username: 'anna', clanTag: null }
+const bob = { id: 9, username: 'bob', clanTag: null }
 
 // two tables, anna sits on seat 4
 const createPlan = (
-  occupants: Record<number, { id: number; username: string }> = { 14: anna },
+  occupants: Record<number, SeatingOccupant> = { 14: anna },
 ): SeatingPlanEntry => {
   const seat = (
     id: number,

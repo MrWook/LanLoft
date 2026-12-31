@@ -31,6 +31,16 @@ export const partyRecapSchema = Type.Object({
       ),
     }),
   ),
+  // The sponsors in the order the orga put them in, by name and link only: the logo is a file the wipe could orphan.
+  // Optional, since a recap stored before the sponsors existed has none.
+  sponsors: Type.Optional(
+    Type.Array(
+      Type.Object({
+        name: Type.String(),
+        link: Type.Union([Type.String(), Type.Null()]),
+      }),
+    ),
+  ),
   // The orders with the status done count, and the top items are the 5 they hold most.
   orders: Type.Object({
     count: Type.Integer(),

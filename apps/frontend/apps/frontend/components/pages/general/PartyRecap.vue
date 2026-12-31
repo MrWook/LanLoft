@@ -132,6 +132,35 @@
       </template>
     </LayoutWidget>
 
+    <!-- a recap stored before the sponsors existed has none -->
+    <LayoutWidget
+      v-if="recap.sponsors?.length"
+      :title="$t('pages.recap.sponsors')"
+      wrap-title
+      data-testid="recap-sponsors"
+    >
+      <template #widget-content>
+        <ul class="recap-list">
+          <li
+            v-for="(sponsor, index) in recap.sponsors"
+            :key="index"
+            class="recap-row"
+            data-testid="recap-sponsor"
+          >
+            <a
+              v-if="sponsor.link"
+              :href="sponsor.link"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ sponsor.name }}
+            </a>
+            <span v-else>{{ sponsor.name }}</span>
+          </li>
+        </ul>
+      </template>
+    </LayoutWidget>
+
     <!-- the tables are wide, so the money gets a row of its own -->
     <LayoutWidget
       v-if="recap.money"

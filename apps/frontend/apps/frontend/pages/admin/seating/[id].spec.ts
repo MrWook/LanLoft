@@ -50,7 +50,7 @@ const plan: SeatingPlanEntry = {
           side: SeatingSide.BOTTOM,
           position: 0,
           label: '4',
-          occupant: { id: 7, username: 'anna' },
+          occupant: { id: 7, username: 'anna', clanTag: null },
         },
       ],
     },

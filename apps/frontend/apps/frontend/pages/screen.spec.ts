@@ -4,6 +4,16 @@ import { screen, waitFor } from '@testing-library/vue'
 import { defineComponent } from 'vue'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import {
+  type ListPollsPayloadSchema,
+  type PollEntry,
+} from '@repo/shared/src/api/general/poll/listPolls.schema'
+import { type SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import { type ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import {
+  SeatingElementKind,
+  SeatingSide,
+} from '@repo/shared/src/api/general/seating/seatingTypes'
 import { type NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 import { type CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
@@ -94,6 +104,9 @@ interface Data {
   tournaments: CurrentTournamentsPayloadSchema
   playing: GamesListPayloadSchema
   duty: NowDutyPayloadSchema
+  polls: PollEntry[]
+  seating: ListSeatingPayloadSchema
+  sponsors: SponsorEntry[]
 }
 
 const emptyData = (): Data => ({
@@ -102,6 +115,9 @@ const emptyData = (): Data => ({
   tournaments: { ownMatches: [], liveMatches: [] },
   playing: [],
   duty: { running: [], next: null, openTickets: 0 },
+  polls: [],
+  seating: { plan: null },
+  sponsors: [],
 })
 
 let data: Data
@@ -119,6 +135,12 @@ const mockApi = () => {
       '/gaming/tournaments/current': data.tournaments,
       '/gaming/playing/games': data.playing,
       '/general/duty/now': data.duty,
+      '/general/poll': {
+        serverTime: now.toISOString(),
+        polls: data.polls,
+      } satisfies ListPollsPayloadSchema,
+      '/general/seating': data.seating,
+      '/general/sponsors': { sponsors: data.sponsors },
       '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
@@ -133,6 +155,9 @@ const configure = (
     | 'playing'
     | 'livestream'
     | 'duty'
+    | 'poll'
+    | 'seating'
+    | 'sponsors'
   )[],
   livestreamUrl = '',
 ) => {
@@ -359,6 +384,173 @@ describe('screen page', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
+    })
+  })
+
+  const poll = (expires: string): PollEntry => ({
+    id: 1,
+    title: 'Next game',
+    description: '',
+    expires,
+    createdAt: '2019-11-22T09:00:00.000Z',
+    multiSelect: false,
+    items: [
+      { id: 1, name: 'Quake', votes: null },
+      { id: 2, name: 'Unreal', votes: null },
+    ],
+    voters: 4,
+    ownVotes: [],
+  })
+
+  it('should skip the poll panel without a poll', async () => {
+    configure(['poll'])
+
+    await renderPage()
+
+    expect(screen.queryByTestId('screen-poll-title')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+
+  it('should show the open poll and follow its topic', async () => {
+    configure(['poll'])
+    await renderPage()
+    expect(screen.queryByTestId('screen-poll-title')).not.toBeInTheDocument()
+
+    data.polls = [poll('2019-11-22T15:00:00.000Z')]
+    publishLiveUpdate(LiveUpdateTopic.POLLS)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-poll-title')).toHaveTextContent(
+        'Next game',
+      )
+    })
+  })
+
+  it('should turn the poll panel empty an hour after the poll closed without a reload', async () => {
+    configure(['poll'])
+    // closed 30 minutes ago
+    data.polls = [
+      {
+        ...poll('2019-11-22T12:30:00.000Z'),
+        items: [
+          { id: 1, name: 'Quake', votes: 3 },
+          { id: 2, name: 'Unreal', votes: 1 },
+        ],
+      },
+    ]
+    await renderPage()
+    expect(screen.getAllByTestId('screen-poll-result')).toHaveLength(2)
+
+    await vi.advanceTimersByTimeAsync(31 * 60_000)
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('screen-poll-result')).not.toBeInTheDocument()
+    })
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+
+  it('should refetch the poll when it closes while the screen is open', async () => {
+    configure(['poll'])
+    // closes in a minute, the open list carries no counts
+    data.polls = [poll('2019-11-22T13:01:00.000Z')]
+    await renderPage()
+    expect(screen.getAllByTestId('screen-poll-option')).toHaveLength(2)
+
+    data.polls = [
+      {
+        ...poll('2019-11-22T13:01:00.000Z'),
+        items: [
+          { id: 1, name: 'Quake', votes: 3 },
+          { id: 2, name: 'Unreal', votes: 1 },
+        ],
+      },
+    ]
+    await vi.advanceTimersByTimeAsync(61_000)
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('screen-poll-result')[0]).toHaveTextContent(
+        '3',
+      )
+    })
+    expect(screen.getAllByTestId('screen-poll-winner')).toHaveLength(1)
+  })
+
+  const seatingPlan = (): ListSeatingPayloadSchema => ({
+    plan: {
+      id: 1,
+      name: 'Halle',
+      widthCm: 1200,
+      depthCm: 1960,
+      isActive: true,
+      elements: [
+        {
+          id: 2,
+          kind: SeatingElementKind.TABLE,
+          label: '',
+          x: 130,
+          y: 160,
+          widthCm: 80,
+          depthCm: 180,
+          seats: [
+            {
+              id: 3,
+              side: SeatingSide.LEFT,
+              position: 0,
+              label: '1',
+              occupant: { id: 4, username: 'anna', clanTag: 'LAN' },
+            },
+          ],
+        },
+      ],
+    },
+  })
+
+  it('should skip the seating panel without an active plan', async () => {
+    configure(['seating'])
+
+    await renderPage()
+
+    expect(screen.queryByTestId('screen-seating-seat')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+
+  it('should show the seating plan and follow its topic', async () => {
+    configure(['seating'])
+    await renderPage()
+    expect(screen.queryByTestId('screen-seating-seat')).not.toBeInTheDocument()
+
+    data.seating = seatingPlan()
+    publishLiveUpdate(LiveUpdateTopic.SEATING)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-seating-name')).toHaveTextContent(
+        '[LAN] anna',
+      )
+    })
+  })
+
+  it('should skip the sponsors panel without sponsors', async () => {
+    configure(['sponsors'])
+
+    await renderPage()
+
+    expect(screen.queryByTestId('screen-sponsor-name')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+
+  it('should show the sponsors and follow their topic', async () => {
+    data.sponsors = [{ id: 1, name: 'ACME', link: null, logoUrl: null }]
+    configure(['sponsors'])
+    await renderPage()
+    expect(screen.getByTestId('screen-sponsor-name')).toHaveTextContent('ACME')
+
+    data.sponsors = [{ id: 2, name: 'Globex', link: null, logoUrl: null }]
+    publishLiveUpdate(LiveUpdateTopic.SPONSORS)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-sponsor-name')).toHaveTextContent(
+        'Globex',
+      )
     })
   })
 

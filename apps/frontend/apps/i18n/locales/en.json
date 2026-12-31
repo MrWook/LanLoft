@@ -158,6 +158,29 @@
       "noRecipientsLeft": "No recipients left",
       "limited": "Only the newest {count} announcements are shown."
     },
+    "sponsorsAdmin": {
+      "header": "Sponsors",
+      "table": {
+        "name": "Name",
+        "link": "Link",
+        "actions": "Actions"
+      },
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "dialog": {
+        "header": "Add sponsor",
+        "editHeader": "Edit sponsor",
+        "name": "Name",
+        "link": "Link",
+        "linkHint": "Optional. The link must start with http:// or https://.",
+        "linkInvalid": "Enter a link that starts with http:// or https://.",
+        "logo": "Logo (PNG, JPEG or WebP)",
+        "removeLogo": "Remove the logo"
+      }
+    },
+    "sponsors": {
+      "header": "Sponsors"
+    },
     "games": {
       "header": "Game guides",
       "dialog": {
@@ -702,7 +725,10 @@
         "tournaments": "Tournaments",
         "playing": "Who plays what",
         "livestream": "Livestream",
-        "duty": "Duty rota"
+        "duty": "Duty rota",
+        "poll": "Poll",
+        "seating": "Seating plan",
+        "sponsors": "Sponsors"
       },
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
@@ -847,6 +873,7 @@
         "adminSeating": "Seating plans",
         "adminSettings": "Settings",
         "adminSimulation": "Party simulation",
+        "adminSponsors": "Sponsors",
         "adminUsers": "Users",
         "files": "Files",
         "gamingGameInformation": "Game guides",
@@ -938,6 +965,10 @@
         "announcementsDelete": "Delete announcements",
         "announcementsScheduledDelete": "Delete scheduled announcements",
         "announcementsAdminList": "See all announcements with their recipients",
+        "sponsorsAdminList": "See all sponsors",
+        "sponsorsCreate": "Create sponsors",
+        "sponsorsEdit": "Edit and reorder sponsors and change their logo",
+        "sponsorsDelete": "Delete sponsors",
         "downloadsCreate": "Add downloads",
         "downloadsDelete": "Delete downloads",
         "pollCreate": "Add polls",
@@ -1543,7 +1574,12 @@
       "dutyNext": "Next on duty",
       "dutyOpen": "Still open",
       "helpDeskOpen": "{n} open help request | {n} open help requests",
-      "more": "+{n} more"
+      "more": "+{n} more",
+      "poll": "Poll",
+      "pollResult": "Poll result",
+      "pollWinner": "Winner",
+      "seating": "Seating plan",
+      "sponsors": "Sponsors"
     },
     "board": {
       "header": "Notice board",
@@ -1616,6 +1652,7 @@
       "orders": "Orders",
       "ordersDone": "Completed orders",
       "noOrders": "Nothing has been ordered yet.",
+      "sponsors": "Sponsors",
       "money": "Money"
     },
     "duty": {
@@ -1959,6 +1996,7 @@
       "title": "Organisation",
       "checkIn": "Check-in",
       "announcementsAdmin": "Announcements",
+      "sponsorsAdmin": "Sponsors",
       "ordersAdmin": "Orders",
       "restaurants": "Restaurants",
       "seatingAdmin": "Seating plans",
@@ -2046,6 +2084,8 @@
       "orderItemInBundle": "The item is still part of a bundle.",
       "orderPaymentMethodInUse": "Orders use this payment method.",
       "orderImageType": "The image must be a PNG, JPEG or WebP file.",
+      "sponsorLogoType": "The logo must be a PNG, JPEG or WebP file.",
+      "sponsorOrderMismatch": "The order must list every sponsor exactly once.",
       "orderBalanceInsufficient": "Your balance isn't enough.",
       "orderCardInvalid": "This card id is invalid.",
       "orderCardTaken": "This card belongs to someone else.",
