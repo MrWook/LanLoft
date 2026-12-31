@@ -790,6 +790,7 @@
         "payout": "Auszahlen",
         "replaceCard": "Karte ersetzen",
         "unlinkCard": "Karte entfernen",
+        "unlinkConfirm": "Karte von {username} entfernen?",
         "sale": "Verkauf",
         "sellWith": "Bezahlt mit {method}",
         "amount": "Betrag (€)"

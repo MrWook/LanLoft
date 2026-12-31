@@ -3,7 +3,12 @@
     <h2 class="text-h6 mb-4">{{ $t('pages.ordersAdmin.counter.sale') }}</h2>
 
     <template v-if="rows.length">
-      <OrderCart :rows="rows" :enable-checkout="false" @quantity="onQuantity" />
+      <OrderCart
+        :rows="rows"
+        :enable-checkout="false"
+        :disabled="isSelling"
+        @quantity="onQuantity"
+      />
       <!-- one button per active payment method of the shop -->
       <div class="counter-sale__methods">
         <VBtn
@@ -32,6 +37,7 @@
         :entry="bundle"
         :kind="OrderLineKind.BUNDLE"
         :can-order="true"
+        :disabled="isSelling"
         @add="onAdd(OrderLineKind.BUNDLE, bundle)"
       />
       <OrderOfferCard
@@ -40,6 +46,7 @@
         :entry="item"
         :kind="OrderLineKind.ITEM"
         :can-order="true"
+        :disabled="isSelling"
         @add="onAdd(OrderLineKind.ITEM, item)"
       />
     </LayoutWidgetGrid>
@@ -85,6 +92,8 @@ const $emit = defineEmits<{
   // The cart changed or a sale was tried. The counter gives the card field the focus back, so the next scan doesn't
   // land on a button, whose Enter would add or sell once more.
   acted: []
+  // A sale is on its way. A card scanned from now on is the next customer's.
+  selling: []
   // the counter shows the account again and needs the card for the next sale
   sold: []
 }>()
@@ -113,17 +122,25 @@ const offer = useLastLoaded<OrderCatalogPayload>(data, {
 const cart = ref<CartLine[]>([])
 const rows = computed(() => cartRows(cart.value, offer.value))
 
+// The buttons wait for a sale on its way, so a second click can't sell the cart twice. The cart waits as well: the
+// sale empties it, which would drop a line added meanwhile without selling it.
+const isSelling = ref(false)
+
 const onAdd = (kind: OrderLineKind, entry: OfferItem | OfferBundle) => {
+  if (isSelling.value) {
+    return
+  }
   cart.value = addToCart(cart.value, kind, entry)
   $emit('acted')
 }
 const onQuantity = (kind: OrderLineKind, id: number, quantity: number) => {
+  if (isSelling.value) {
+    return
+  }
   cart.value = setCartQuantity(cart.value, kind, id, quantity)
   $emit('acted')
 }
 
-// The buttons wait for a sale on its way, so a second click can't sell the cart twice
-const isSelling = ref(false)
 const canSellWith = (method: OfferPaymentMethod) =>
   !isSelling.value &&
   rows.value.length > 0 &&
@@ -136,6 +153,7 @@ const onSell = async (method: OfferPaymentMethod) => {
     return
   }
   isSelling.value = true
+  $emit('selling')
   try {
     const response = await $counter.apiSell({
       paymentMethodId: method.id,

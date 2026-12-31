@@ -840,6 +840,7 @@
         "payout": "Pay out",
         "replaceCard": "Replace card",
         "unlinkCard": "Unlink card",
+        "unlinkConfirm": "Unlink {username}'s card?",
         "sale": "Sale",
         "sellWith": "Paid with {method}",
         "amount": "Amount (€)"

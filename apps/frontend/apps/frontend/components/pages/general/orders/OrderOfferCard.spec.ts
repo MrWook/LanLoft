@@ -41,7 +41,7 @@ const menu: OfferBundle = {
 
 const renderCard = (
   entry: OfferItem | OfferBundle = cola,
-  props: { kind?: OrderLineKind; canOrder?: boolean } = {},
+  props: { kind?: OrderLineKind; canOrder?: boolean; disabled?: boolean } = {},
 ) => {
   return renderComponent(OrderOfferCard, {
     props: { entry, kind: OrderLineKind.ITEM, canOrder: true, ...props },
@@ -191,6 +191,15 @@ describe('OrderOfferCard', () => {
 
       await userEvent.click(screen.getByTestId('order-offer-add'))
 
+      expect(view.emitted('add')).toBeUndefined()
+    })
+
+    // e.g. while the counter sells its cart
+    it('should not let it be added while disabled', async () => {
+      const view = renderCard(cola, { disabled: true })
+
+      expect(screen.getByTestId('order-offer-add')).toBeDisabled()
+      await userEvent.click(screen.getByTestId('order-offer-add'))
       expect(view.emitted('add')).toBeUndefined()
     })
   })

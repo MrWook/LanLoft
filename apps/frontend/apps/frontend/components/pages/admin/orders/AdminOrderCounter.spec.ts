@@ -111,9 +111,9 @@ const offer: OrderCatalogPayload = {
 }
 
 const counter = 'pages.ordersAdmin.counter'
-const view = ['ordersBalanceView']
-const edit = ['ordersBalanceView', 'ordersBalanceEdit']
-const sell = ['ordersBalanceView', 'ordersAdminSell']
+const canView = ['ordersBalanceView']
+const canEdit = ['ordersBalanceView', 'ordersBalanceEdit']
+const canSell = ['ordersBalanceView', 'ordersAdminSell']
 
 const renderCounter = () => renderAsyncComponent(AdminOrderCounter)
 
@@ -125,6 +125,11 @@ const scan = async (uid: string) => {
 }
 const getUserPick = () =>
   screen.getByRole('combobox', { name: `${counter}.user` })
+const shownUser = () =>
+  getUserPick()
+    .closest('.v-field')
+    ?.querySelector('.v-autocomplete__selection')
+    ?.textContent?.trim()
 const pick = async (username: string) => {
   await userEvent.click(getUserPick())
   await userEvent.click(await screen.findByRole('option', { name: username }))
@@ -159,7 +164,7 @@ describe('AdminOrderCounter', () => {
 
   describe('the card field', () => {
     beforeEach(() => {
-      grantPermissions(...view)
+      grantPermissions(...canView)
     })
 
     it('should have the focus, so the reader types into it', async () => {
@@ -201,6 +206,34 @@ describe('AdminOrderCounter', () => {
       expect(
         account().getAllByTestId('order-balance-transaction'),
       ).toHaveLength(1)
+      expect(shownUser()).toBe('anna')
+      // the attendee is listed already
+      expect(apiAccounts).toHaveBeenCalledOnce()
+    })
+
+    // e.g. an attendee who signed up after the counter was opened
+    it('should load the accounts again for the card of an attendee who is not listed, to show their name', async () => {
+      const carla: BalanceAccountDetails = {
+        userId: 7,
+        username: 'carla',
+        cardUid: 'C0C0C0C0',
+        balance: 0,
+        transactions: [],
+      }
+      apiAccounts
+        .mockResolvedValueOnce(accounts)
+        .mockResolvedValue([...accounts, carla])
+      apiCardOwner.mockResolvedValue({ userId: 7 })
+      apiAccount.mockResolvedValue(carla)
+      await renderCounter()
+
+      await scan('C0C0C0C0')
+
+      expect(apiAccounts).toHaveBeenCalledTimes(2)
+      expect(account().getByTestId('widget-header-text')).toHaveTextContent(
+        'carla',
+      )
+      expect(shownUser()).toBe('carla')
     })
 
     it('should keep the focus after a scan', async () => {
@@ -275,7 +308,7 @@ describe('AdminOrderCounter', () => {
 
   describe('picking an attendee by name', () => {
     beforeEach(() => {
-      grantPermissions(...view)
+      grantPermissions(...canView)
     })
 
     it('should offer every account by name', async () => {
@@ -309,7 +342,7 @@ describe('AdminOrderCounter', () => {
     })
 
     it('should not offer to link it without the permission to edit balances', async () => {
-      grantPermissions(...view)
+      grantPermissions(...canView)
       await renderCounter()
 
       await scan('FFFF0000')
@@ -318,7 +351,7 @@ describe('AdminOrderCounter', () => {
     })
 
     it('should offer to link it with the permission to edit balances', async () => {
-      grantPermissions(...edit)
+      grantPermissions(...canEdit)
       await renderCounter()
 
       await scan('FFFF0000')
@@ -329,7 +362,7 @@ describe('AdminOrderCounter', () => {
     })
 
     it('should link it to the attendee picked in the dialog and show their account', async () => {
-      grantPermissions(...sell, 'ordersBalanceEdit')
+      grantPermissions(...canSell, 'ordersBalanceEdit')
       await renderCounter()
       await scan('FFFF0000')
 
@@ -361,7 +394,7 @@ describe('AdminOrderCounter', () => {
 
   describe('an account', () => {
     it('should offer no change without the permission to edit balances', async () => {
-      grantPermissions(...view)
+      grantPermissions(...canView)
       await renderCounter()
 
       await scan('A1B2C3D4')
@@ -378,7 +411,7 @@ describe('AdminOrderCounter', () => {
 
     describe('with the permission to edit balances', () => {
       beforeEach(() => {
-        grantPermissions(...edit)
+        grantPermissions(...canEdit)
       })
 
       it('should offer to top up, pay out, replace and unlink the card', async () => {
@@ -471,7 +504,16 @@ describe('AdminOrderCounter', () => {
         const dialog = within(await screen.findByRole('dialog'))
 
         expect(apiUnlinkCard).not.toHaveBeenCalled()
-        expect(dialog.getByTestId('dialog-confirm-text')).toBeInTheDocument()
+        // names the attendee, and a card linked again undoes it
+        expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+          `${counter}.unlinkConfirm`,
+        )
+        expect(useI18n().t).toHaveBeenCalledWith(`${counter}.unlinkConfirm`, {
+          username: 'anna',
+        })
+        expect(
+          dialog.queryByTestId('dialog-confirm-irreversible'),
+        ).not.toBeInTheDocument()
 
         await userEvent.click(
           dialog.getByRole('button', { name: `${counter}.unlinkCard` }),
@@ -500,7 +542,7 @@ describe('AdminOrderCounter', () => {
 
   describe('a sale', () => {
     it('should not be offered without the permission to sell', async () => {
-      grantPermissions(...edit)
+      grantPermissions(...canEdit)
 
       await renderCounter()
 
@@ -510,7 +552,7 @@ describe('AdminOrderCounter', () => {
 
     describe('with the permission to sell', () => {
       beforeEach(() => {
-        grantPermissions(...sell)
+        grantPermissions(...canSell)
       })
 
       it('should offer what the shop offers', async () => {
@@ -700,6 +742,75 @@ describe('AdminOrderCounter', () => {
         await flushPromises()
       })
 
+      // the sale empties the cart, which would drop a line added meanwhile without selling it
+      it('should not let the cart change while the sale is on its way', async () => {
+        let answer: (value: { id: number; balance: null }) => void = () =>
+          undefined
+        apiSell.mockReturnValueOnce(
+          // eslint-disable-next-line compat/compat
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+        )
+        await renderCounter()
+        await addToSale('Cola')
+
+        await userEvent.click(sellButton(1))
+
+        screen.getAllByTestId('order-offer-add').forEach((add) => {
+          expect(add).toBeDisabled()
+        })
+        expect(screen.getByTestId('order-cart-more')).toBeDisabled()
+        expect(screen.getByTestId('order-cart-less')).toBeDisabled()
+        expect(
+          within(screen.getByTestId('order-cart')).getByTestId('button-delete'),
+        ).toBeDisabled()
+
+        answer({ id: 30, balance: null })
+        await flushPromises()
+
+        expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+        screen.getAllByTestId('order-offer-add').forEach((add) => {
+          expect(add).toBeEnabled()
+        })
+      })
+
+      it('should keep a card scanned while the sale is on its way for the next sale', async () => {
+        let answer: (value: { id: number; balance: number }) => void = () =>
+          undefined
+        apiSell.mockReturnValueOnce(
+          // eslint-disable-next-line compat/compat
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+        )
+        await renderCounter()
+        await scan('A1B2C3D4')
+        await addToSale('Cola')
+        await userEvent.click(sellButton(3))
+
+        // the next customer shows their card before the sale has answered
+        apiCardOwner.mockResolvedValue({ userId: 6 })
+        apiAccount.mockResolvedValue({ ...ben, cardUid: 'B0B0B0B0' })
+        await scan('B0B0B0B0')
+        answer({ id: 30, balance: 1750 })
+        await flushPromises()
+
+        expect(account().getByTestId('widget-header-text')).toHaveTextContent(
+          'ben',
+        )
+        // ben's account was loaded by the scan, the sale loads no account
+        expect(apiAccount).toHaveBeenCalledTimes(2)
+        await addToSale('Cola')
+        expect(sellButton(3)).toBeEnabled()
+        await sellWith(3)
+        expect(apiSell.mock.calls[1][0]).toEqual({
+          paymentMethodId: 3,
+          lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          cardUid: 'B0B0B0B0',
+        })
+      })
+
       it('should not sell a cart with a line that is gone from the shop', async () => {
         await renderCounter()
         await addToSale('Cola')
@@ -731,7 +842,7 @@ describe('AdminOrderCounter', () => {
 
   describe('keeping up to date', () => {
     it('should load the accounts, the account shown and the offer again on a live update', async () => {
-      grantPermissions(...sell)
+      grantPermissions(...canSell)
       await renderCounter()
       await scan('A1B2C3D4')
       apiAccount.mockResolvedValue({ ...anna, balance: 500 })
@@ -748,7 +859,7 @@ describe('AdminOrderCounter', () => {
     })
 
     it('should keep the account shown when loading it again fails', async () => {
-      grantPermissions(...view)
+      grantPermissions(...canView)
       await renderCounter()
       await scan('A1B2C3D4')
       apiAccount.mockResolvedValue(null)

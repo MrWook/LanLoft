@@ -66,9 +66,17 @@ const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
 const $counter = useOrderCounter()
 
-// A payout hands back up to the balance, by default all of it. The text of the number field, in euros.
+// Validation: the limits of the shared schema, a payout also the balance
+const max = computed(() =>
+  props.kind === 'payout'
+    ? Math.min(props.balance, BALANCE_AMOUNT_MAX)
+    : BALANCE_AMOUNT_MAX,
+)
+
+// A payout hands back up to the balance, by default all of it, or as much as one booking takes. The text of the
+// number field, in euros.
 const createAmount = () =>
-  props.kind === 'payout' ? formatPriceInput(props.balance) : ''
+  props.kind === 'payout' ? formatPriceInput(max.value) : ''
 const amount = ref(createAmount())
 
 // The form starts from the balance whenever the dialog opens, not from what was left in it when it closed
@@ -77,13 +85,6 @@ watch(isDialogOpen, (isOpen) => {
     amount.value = createAmount()
   }
 })
-
-// Validation: the limits of the shared schema, a payout also the balance
-const max = computed(() =>
-  props.kind === 'payout'
-    ? Math.min(props.balance, BALANCE_AMOUNT_MAX)
-    : BALANCE_AMOUNT_MAX,
-)
 // null for anything the rule refuses
 const toCents = (value: string): number | null => {
   const cents = parsePriceInput(value)

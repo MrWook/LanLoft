@@ -179,6 +179,10 @@ describe('the counter texts', () => {
     'counter.payout': ['Auszahlen', 'Pay out'],
     'counter.replaceCard': ['Karte ersetzen', 'Replace card'],
     'counter.unlinkCard': ['Karte entfernen', 'Unlink card'],
+    'counter.unlinkConfirm': [
+      'Karte von {username} entfernen?',
+      "Unlink {username}'s card?",
+    ],
     'counter.sale': ['Verkauf', 'Sale'],
     'counter.sellWith': ['Bezahlt mit {method}', 'Paid with {method}'],
     'counter.amount': ['Betrag (€)', 'Amount (€)'],

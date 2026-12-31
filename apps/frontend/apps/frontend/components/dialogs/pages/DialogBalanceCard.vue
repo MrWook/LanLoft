@@ -94,10 +94,11 @@ const userOptions = computed(() =>
   })),
 )
 
-// A card in place of the one the attendee holds
+// A card in place of the one the picked attendee holds
 const hasCard = computed(() =>
   props.accounts.some(
-    (account) => account.userId === props.userId && account.cardUid !== null,
+    (account) =>
+      account.userId === model.value.userId && account.cardUid !== null,
   ),
 )
 

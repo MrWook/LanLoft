@@ -120,6 +120,7 @@
       <AdminOrderCounterSale
         :card-uid="saleCardUid"
         @acted="focusCard"
+        @selling="onSelling"
         @sold="onSold"
       />
     </VCol>
@@ -145,7 +146,7 @@
         :data="confirmDialogData"
         :title="$t('pages.ordersAdmin.counter.unlinkCard')"
         :confirm-text="$t('pages.ordersAdmin.counter.unlinkCard')"
-        :item-name="confirmDialogData?.cardUid ?? undefined"
+        :text="unlinkText"
         @confirm="onConfirmUnlink"
       />
     </template>
@@ -180,6 +181,7 @@ import { normalizeCardUid } from '@repo/shared/src/api/general/orders/orderTypes
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $counter = useOrderCounter()
+const $i18n = useI18n()
 
 // Every account, to pick the attendee by name. Only whoever may look at balances asks for them.
 const { data: accountsData, refresh: refreshAccounts } = await useAsyncData(
@@ -260,6 +262,10 @@ const lookUpCard = async (uid: string) => {
     isUnknownCard.value = true
     return
   }
+  // e.g. an attendee who signed up after the accounts were loaded, whom the name field would show by their id
+  if (!accounts.value.some((entry) => entry.userId === owner.userId)) {
+    void refreshAccounts()
+  }
   await loadAccount(owner.userId, current)
 }
 
@@ -281,8 +287,16 @@ const onPick = async (userId: number | null) => {
   focusCard()
 }
 
+// The lookup a sale started with. A card scanned or an attendee picked while it was on its way is the next customer's.
+let saleLookup: number | null = null
+const onSelling = () => {
+  saleLookup = lookup
+}
 // The next sale is the next customer's, who shows their card again. The account shows what the sale took.
 const onSold = async () => {
+  if (saleLookup !== lookup) {
+    return
+  }
   scannedUid.value = null
   await reloadAccount()
 }
@@ -332,6 +346,12 @@ const onLinked = async () => {
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<BalanceAccountDetails>()
+// Names whose card it is. A card linked again undoes it, so it doesn't warn of a delete that can't be undone.
+const unlinkText = computed(() =>
+  $i18n.t('pages.ordersAdmin.counter.unlinkConfirm', {
+    username: confirmDialogData.value?.username ?? '',
+  }),
+)
 const onConfirmUnlink = async (unlinked: BalanceAccountDetails) => {
   const response = await $counter.apiUnlinkCard(unlinked.userId)
   if (response) {

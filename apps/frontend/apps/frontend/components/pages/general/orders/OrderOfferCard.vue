@@ -57,7 +57,7 @@
         color="primary"
         variant="flat"
         :prepend-icon="mdiCartPlus"
-        :disabled="isSoldOut"
+        :disabled="isSoldOut || disabled"
         data-testid="order-offer-add"
         @click="$emit('add')"
       >
@@ -81,9 +81,13 @@ interface Props {
   kind: OrderLineKind
   // the viewer may put it in the cart
   canOrder: boolean
+  // it can't be added for now, e.g. while the counter sells its cart
+  disabled?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  disabled: false,
+})
 defineEmits<{
   add: []
 }>()

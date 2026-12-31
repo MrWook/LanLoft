@@ -186,6 +186,17 @@ describe('DialogBalanceBooking', () => {
       expect(apiBook).not.toHaveBeenCalled()
     })
 
+    // more than one booking may take
+    it('should start with at most 500 € of a larger balance', async () => {
+      renderDialog({ kind: 'payout', balance: 60000 })
+      await screen.findByLabelText(`${counter}.amount`)
+
+      expect(getAmount()).toHaveValue(500)
+      await submit('payout')
+
+      expect(apiBook).toHaveBeenCalledExactlyOnceWith(5, 'payout', 50000)
+    })
+
     it('should start with the balance it has when the dialog opens', async () => {
       const view = renderDialog({ kind: 'payout', modelValue: false })
 

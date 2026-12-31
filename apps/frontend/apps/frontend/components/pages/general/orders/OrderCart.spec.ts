@@ -28,7 +28,7 @@ const menu: CartRow = {
 
 const renderCart = (
   rows: CartRow[] = [cola, menu],
-  props: { enableCheckout?: boolean } = {},
+  props: { enableCheckout?: boolean; disabled?: boolean } = {},
 ) => {
   return renderComponent(OrderCart, {
     props: { rows, ...props },
@@ -221,6 +221,28 @@ describe('OrderCart', () => {
       await userEvent.click(screen.getByTestId('order-cart-more'))
 
       expect(view.emitted('quantity')).toEqual([[OrderLineKind.ITEM, 1, 3]])
+    })
+  })
+
+  // e.g. while the counter sells it
+  describe('disabled', () => {
+    it('should not let a quantity be changed or a line be taken out', async () => {
+      const view = renderCart([cola], { enableCheckout: false, disabled: true })
+
+      expect(screen.getByTestId('order-cart-less')).toBeDisabled()
+      expect(screen.getByTestId('order-cart-more')).toBeDisabled()
+      expect(screen.getByTestId('button-delete')).toBeDisabled()
+      await userEvent.click(screen.getByTestId('order-cart-more'))
+      expect(view.emitted('quantity')).toBeUndefined()
+    })
+
+    it('should still show the lines and the total', () => {
+      renderCart([cola, menu], { disabled: true })
+
+      expect(screen.getAllByTestId('order-cart-row')).toHaveLength(2)
+      expect(screen.getByTestId('order-cart-total')).toHaveTextContent(
+        'currency 10',
+      )
     })
   })
 })

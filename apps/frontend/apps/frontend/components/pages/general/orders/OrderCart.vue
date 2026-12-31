@@ -27,6 +27,7 @@
             <VBtn
               :icon="mdiMinus"
               :aria-label="$t('pages.orders.cart.less', { name: row.name })"
+              :disabled="disabled"
               density="comfortable"
               variant="text"
               size="small"
@@ -39,7 +40,7 @@
             <VBtn
               :icon="mdiPlus"
               :aria-label="$t('pages.orders.cart.more', { name: row.name })"
-              :disabled="isAtLimit(row)"
+              :disabled="disabled || isAtLimit(row)"
               density="comfortable"
               variant="text"
               size="small"
@@ -50,7 +51,10 @@
           <span class="order-cart__price" data-testid="order-cart-price">
             {{ $n((row.price * row.quantity) / 100, 'currency') }}
           </span>
-          <ButtonDelete @click="$emit('quantity', row.kind, row.id, 0)" />
+          <ButtonDelete
+            :disabled="disabled"
+            @click="$emit('quantity', row.kind, row.id, 0)"
+          />
         </li>
       </ul>
     </template>
@@ -86,10 +90,13 @@ interface Props {
   rows: CartRow[]
   // the counter sells the cart with a button per payment method instead
   enableCheckout?: boolean
+  // no quantity can be changed, e.g. while the counter sells the cart
+  disabled?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   enableCheckout: true,
+  disabled: false,
 })
 defineEmits<{
   // the quantity the line should have, 0 takes it out

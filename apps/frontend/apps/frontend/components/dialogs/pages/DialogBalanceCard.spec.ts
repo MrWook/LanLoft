@@ -87,6 +87,22 @@ describe('DialogBalanceCard', () => {
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
 
+    // the scanned card takes the place of the one the picked attendee holds
+    it('should be titled after the card of the attendee who was picked', async () => {
+      renderDialog({ uid: 'FFFF0000' })
+      await screen.findByLabelText(`${counter}.card`)
+
+      await pickUser('anna')
+      expect(
+        await screen.findByText(`${counter}.replaceCard`, { selector: 'h2' }),
+      ).toBeInTheDocument()
+
+      await pickUser('ben')
+      expect(
+        await screen.findByText(`${counter}.link`, { selector: 'h2' }),
+      ).toBeInTheDocument()
+    })
+
     it('should not send without a user', async () => {
       const view = renderDialog({ uid: 'A1B2C3D4' })
       await screen.findByLabelText(`${counter}.card`)
