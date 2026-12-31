@@ -114,7 +114,7 @@ describe('users page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.users' })
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.system.users' })
   })
 
   it('should show no pagination below the few users of a LAN party', async () => {

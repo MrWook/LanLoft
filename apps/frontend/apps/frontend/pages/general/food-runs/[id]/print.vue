@@ -70,7 +70,7 @@ onMounted(async () => {
 })
 
 useHead({
-  title: computed(() => run.value?.title ?? $i18n.t('menu.general.foodRuns')),
+  title: computed(() => run.value?.title ?? $i18n.t('menu.party.foodRuns')),
 })
 
 // The print dialog opens on a click only: opening it on load would block a phone that only wanted to look.

@@ -352,7 +352,7 @@ onMounted(refresh)
 useLiveUpdates([LiveUpdateTopic.FOOD_RUNS, LiveUpdateTopic.ORDERS], refresh)
 
 useHead({
-  title: computed(() => run.value?.title ?? $i18n.t('menu.general.foodRuns')),
+  title: computed(() => run.value?.title ?? $i18n.t('menu.party.foodRuns')),
 })
 
 // The deadline passes without a push, so the form follows a clock.

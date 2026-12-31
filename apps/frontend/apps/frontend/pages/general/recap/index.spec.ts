@@ -42,7 +42,7 @@ describe('recap page', () => {
     mockApi([])
     renderComponent(RecapPage)
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.recap' })
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.party.recap' })
   })
 
   it('should show the running party so far', async () => {

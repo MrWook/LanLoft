@@ -119,7 +119,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.duty'),
+  title: $i18n.t('menu.party.duty'),
 })
 
 const $duty = useDuty()

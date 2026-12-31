@@ -65,12 +65,12 @@ describe('audit log page', () => {
     vi.restoreAllMocks()
   })
 
-  it('sets the title menu.admin.auditLog', async () => {
+  it('sets the title menu.system.auditLog', async () => {
     mockAuditLog([])
 
     await render()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.auditLog' })
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.system.auditLog' })
   })
 
   it('loads the first page', async () => {

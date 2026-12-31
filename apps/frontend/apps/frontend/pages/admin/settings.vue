@@ -209,7 +209,7 @@ import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiv
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.settings'),
+  title: $i18n.t('menu.system.settings'),
 })
 
 const { settings } = useSettings()

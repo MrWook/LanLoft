@@ -193,11 +193,11 @@ test('a member of a group may do what its permissions allow, and no more', async
 
   await expect(attendee.getByTestId('dialog-open-add')).toBeVisible()
 
-  // listing the groups opens the page from the admin menu, but doesn't allow changing them
+  // listing the groups opens the page from the system menu, but doesn't allow changing them
   const sidebar = attendee.getByTestId('layout-sidebar')
-  await sidebar.getByText(de.menu.admin.title, { exact: true }).click()
+  await sidebar.getByText(de.menu.system.title, { exact: true }).click()
   await sidebar
-    .getByText(de.menu.admin.permissionGroups, { exact: true })
+    .getByText(de.menu.system.permissionGroups, { exact: true })
     .click()
   await expect(attendee).toHaveURL('/admin/permissionGroups')
   await showGroup(attendee, groupName)
@@ -206,7 +206,7 @@ test('a member of a group may do what its permissions allow, and no more', async
   await expect(attendee.getByTestId('button-edit')).toHaveCount(0)
   await expect(attendee.getByTestId('button-delete')).toHaveCount(0)
   await expect(
-    sidebar.getByText(de.menu.admin.users, { exact: true }),
+    sidebar.getByText(de.menu.system.users, { exact: true }),
   ).toBeHidden()
   await context.close()
 

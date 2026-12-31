@@ -246,7 +246,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.board'),
+  title: $i18n.t('menu.party.board'),
 })
 
 const $board = useBoard()

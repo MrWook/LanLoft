@@ -1,10 +1,7 @@
 <template>
   <VRow>
     <VCol cols="12">
-      <LayoutWidgetPageHeader
-        name="orders"
-        :title="$t('menu.general.orders')"
-      />
+      <LayoutWidgetPageHeader name="orders" :title="$t('menu.party.orders')" />
     </VCol>
 
     <VCol v-if="shownBalance" cols="12">
@@ -132,7 +129,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.orders'),
+  title: $i18n.t('menu.party.orders'),
 })
 
 const $orders = useOrders()

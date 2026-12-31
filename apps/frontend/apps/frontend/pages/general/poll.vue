@@ -100,7 +100,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.poll'),
+  title: $i18n.t('menu.party.poll'),
 })
 
 const $polls = usePolls()

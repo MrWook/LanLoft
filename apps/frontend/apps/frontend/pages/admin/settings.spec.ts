@@ -55,7 +55,7 @@ describe('settings page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.settings' })
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.system.settings' })
   })
 
   it('should head the page like the other pages', async () => {

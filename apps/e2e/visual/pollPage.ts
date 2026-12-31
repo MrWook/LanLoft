@@ -51,7 +51,7 @@ export const openPollPage = async (page: Page) => {
     await page.getByTestId('drawer-icon').click()
     await expect(sidebar).toBeInViewport()
   }
-  await sidebar.getByText(de.menu.general.poll, { exact: true }).click()
+  await sidebar.getByText(de.menu.party.poll, { exact: true }).click()
   await expect(page).toHaveURL('/general/poll')
   // the drawer slides shut after the navigation, and would show behind a dialog's corners
   if (isDrawer) {

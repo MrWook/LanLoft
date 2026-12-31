@@ -22,6 +22,7 @@ import {
   mdiGavel,
   mdiHistory,
   mdiInformation,
+  mdiPartyPopper,
   mdiPizza,
   mdiPoll,
   mdiSeat,
@@ -29,6 +30,7 @@ import {
   mdiShieldAccount,
   mdiTournament,
   mdiTrophy,
+  mdiTune,
   mdiTwitch,
 } from '@mdi/js'
 import type { MenuRoutes } from '~/composables/useSettings'
@@ -41,27 +43,9 @@ export default () => {
       props: { prependIcon: mdiInformation },
       children: [
         {
-          id: 2,
-          key: 'rules',
-          props: { to: '/general/rules', prependIcon: mdiGavel },
-        },
-        {
-          id: 3,
-          key: 'faq',
-          props: {
-            to: '/general/faq',
-            prependIcon: mdiFrequentlyAskedQuestions,
-          },
-        },
-        {
-          id: 4,
-          key: 'poll',
-          props: { to: '/general/poll', prependIcon: mdiPoll },
-        },
-        {
-          id: 5,
-          key: 'downloads',
-          props: { to: '/general/downloads', prependIcon: mdiDownload },
+          id: 13,
+          key: 'timetable',
+          props: { to: '/gaming/timetable', prependIcon: mdiClock },
         },
         {
           id: 6,
@@ -79,42 +63,22 @@ export default () => {
           permissionRouteName: 'attendeesList',
         },
         {
-          id: 33,
-          key: 'board',
-          props: { to: '/general/board', prependIcon: mdiBulletinBoard },
-          needPermission: true,
-          permissionRouteName: 'boardList',
+          id: 2,
+          key: 'rules',
+          props: { to: '/general/rules', prependIcon: mdiGavel },
         },
         {
-          id: 34,
-          key: 'duty',
-          props: { to: '/general/duty', prependIcon: mdiCalendarClock },
-          needPermission: true,
-          permissionRouteName: 'dutyList',
+          id: 3,
+          key: 'faq',
+          props: {
+            to: '/general/faq',
+            prependIcon: mdiFrequentlyAskedQuestions,
+          },
         },
         {
-          id: 35,
-          key: 'helpDesk',
-          props: { to: '/general/help-desk', prependIcon: mdiLifebuoy },
-          needPermission: true,
-          permissionRouteName: 'helpDeskCreate',
-        },
-        {
-          id: 39,
-          key: 'foodRuns',
-          props: { to: '/general/food-runs', prependIcon: mdiPizza },
-          needPermission: true,
-          permissionRouteName: 'foodRunsList',
-        },
-        {
-          id: 32,
-          key: 'recap',
-          props: { to: '/general/recap', prependIcon: mdiTrophy },
-        },
-        {
-          id: 7,
-          key: 'orders',
-          props: { to: '/general/orders', prependIcon: mdiCart },
+          id: 5,
+          key: 'downloads',
+          props: { to: '/general/downloads', prependIcon: mdiDownload },
         },
       ],
     },
@@ -123,6 +87,26 @@ export default () => {
       key: 'gaming',
       props: { prependIcon: mdiGamepad },
       children: [
+        {
+          id: 12,
+          key: 'playing',
+          props: { to: '/gaming/playing', prependIcon: mdiAccountGroup },
+        },
+        {
+          id: 11,
+          key: 'gameSearch',
+          props: { to: '/gaming/gameSearch', prependIcon: mdiAccountSearch },
+        },
+        {
+          id: 15,
+          key: 'tournaments',
+          props: { to: '/gaming/tournaments', prependIcon: mdiTournament },
+        },
+        {
+          id: 10,
+          key: 'server',
+          props: { to: '/gaming/server', prependIcon: mdiServer },
+        },
         {
           id: 9,
           key: 'gameInformation',
@@ -133,34 +117,59 @@ export default () => {
           },
         },
         {
-          id: 10,
-          key: 'server',
-          props: { to: '/gaming/server', prependIcon: mdiServer },
-        },
-        {
-          id: 11,
-          key: 'gameSearch',
-          props: { to: '/gaming/gameSearch', prependIcon: mdiAccountSearch },
-        },
-        {
-          id: 12,
-          key: 'playing',
-          props: { to: '/gaming/playing', prependIcon: mdiAccountGroup },
-        },
-        {
-          id: 13,
-          key: 'timetable',
-          props: { to: '/gaming/timetable', prependIcon: mdiClock },
-        },
-        {
           id: 14,
           key: 'livestream',
           props: { to: '/gaming/livestream', prependIcon: mdiTwitch },
         },
+      ],
+    },
+    {
+      id: 40,
+      key: 'party',
+      props: { prependIcon: mdiPartyPopper },
+      children: [
         {
-          id: 15,
-          key: 'tournaments',
-          props: { to: '/gaming/tournaments', prependIcon: mdiTournament },
+          id: 7,
+          key: 'orders',
+          props: { to: '/general/orders', prependIcon: mdiCart },
+        },
+        {
+          id: 39,
+          key: 'foodRuns',
+          props: { to: '/general/food-runs', prependIcon: mdiPizza },
+          needPermission: true,
+          permissionRouteName: 'foodRunsList',
+        },
+        {
+          id: 33,
+          key: 'board',
+          props: { to: '/general/board', prependIcon: mdiBulletinBoard },
+          needPermission: true,
+          permissionRouteName: 'boardList',
+        },
+        {
+          id: 4,
+          key: 'poll',
+          props: { to: '/general/poll', prependIcon: mdiPoll },
+        },
+        {
+          id: 35,
+          key: 'helpDesk',
+          props: { to: '/general/help-desk', prependIcon: mdiLifebuoy },
+          needPermission: true,
+          permissionRouteName: 'helpDeskCreate',
+        },
+        {
+          id: 34,
+          key: 'duty',
+          props: { to: '/general/duty', prependIcon: mdiCalendarClock },
+          needPermission: true,
+          permissionRouteName: 'dutyList',
+        },
+        {
+          id: 32,
+          key: 'recap',
+          props: { to: '/general/recap', prependIcon: mdiTrophy },
         },
       ],
     },
@@ -171,24 +180,18 @@ export default () => {
       needPermission: true,
       children: [
         {
-          id: 19,
-          key: 'users',
-          props: { to: '/admin/users', prependIcon: mdiAccount },
+          id: 30,
+          key: 'checkIn',
+          props: { to: '/admin/check-in', prependIcon: mdiAccountCheck },
           needPermission: true,
+          permissionRouteName: 'attendanceList',
         },
         {
-          id: 20,
-          key: 'feedback',
-          props: { to: '/admin/feedback', prependIcon: mdiComment },
+          id: 28,
+          key: 'announcementsAdmin',
+          props: { to: '/admin/announcements', prependIcon: mdiBullhorn },
           needPermission: true,
-        },
-        {
-          id: 21,
-          key: 'settings',
-          props: { to: '/admin/settings', prependIcon: mdiCog },
-          needPermission: true,
-          // every visitor loads the settings, only editing them is restricted
-          permissionRouteName: 'settingsEdit',
+          permissionRouteName: 'announcementsAdminList',
         },
         {
           id: 23,
@@ -197,9 +200,37 @@ export default () => {
           needPermission: true,
         },
         {
+          id: 29,
+          key: 'seatingAdmin',
+          // the seat is the one of the public page
+          props: { to: '/admin/seating', prependIcon: mdiFloorPlan },
+          needPermission: true,
+          permissionRouteName: 'seatingPlansList',
+        },
+        {
           id: 26,
           key: 'games',
           props: { to: '/admin/games', prependIcon: mdiGamepad },
+          needPermission: true,
+        },
+        {
+          id: 20,
+          key: 'feedback',
+          props: { to: '/admin/feedback', prependIcon: mdiComment },
+          needPermission: true,
+        },
+      ],
+    },
+    {
+      id: 41,
+      key: 'system',
+      props: { prependIcon: mdiTune },
+      needPermission: true,
+      children: [
+        {
+          id: 19,
+          key: 'users',
+          props: { to: '/admin/users', prependIcon: mdiAccount },
           needPermission: true,
         },
         {
@@ -214,26 +245,12 @@ export default () => {
           permissionRouteName: 'permissionGroupsList',
         },
         {
-          id: 28,
-          key: 'announcementsAdmin',
-          props: { to: '/admin/announcements', prependIcon: mdiBullhorn },
+          id: 21,
+          key: 'settings',
+          props: { to: '/admin/settings', prependIcon: mdiCog },
           needPermission: true,
-          permissionRouteName: 'announcementsAdminList',
-        },
-        {
-          id: 29,
-          key: 'seatingAdmin',
-          // the seat is the one of the public page
-          props: { to: '/admin/seating', prependIcon: mdiFloorPlan },
-          needPermission: true,
-          permissionRouteName: 'seatingPlansList',
-        },
-        {
-          id: 30,
-          key: 'checkIn',
-          props: { to: '/admin/check-in', prependIcon: mdiAccountCheck },
-          needPermission: true,
-          permissionRouteName: 'attendanceList',
+          // every visitor loads the settings, only editing them is restricted
+          permissionRouteName: 'settingsEdit',
         },
         {
           id: 38,

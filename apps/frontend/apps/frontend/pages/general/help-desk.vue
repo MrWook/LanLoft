@@ -83,7 +83,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.helpDesk'),
+  title: $i18n.t('menu.party.helpDesk'),
 })
 
 const $helpDesk = useHelpDesk()

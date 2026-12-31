@@ -112,7 +112,7 @@ import debounce from '~/utils/debounce'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.auditLog'),
+  title: $i18n.t('menu.system.auditLog'),
 })
 
 const {

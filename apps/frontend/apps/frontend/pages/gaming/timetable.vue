@@ -3,7 +3,7 @@
     <VCol cols="12">
       <LayoutWidgetPageHeader
         name="timetable"
-        :title="$t('menu.gaming.timetable')"
+        :title="$t('menu.general.timetable')"
         :allowed="$timetable.isAllowedToAdd.value"
         @add="openAdd"
       />
@@ -75,7 +75,7 @@ import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.gaming.timetable'),
+  title: $i18n.t('menu.general.timetable'),
 })
 
 const $timetable = useTimetable()

@@ -94,7 +94,7 @@ const { data, refresh, status } = await useAsyncData(
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.permissionGroups'),
+  title: $i18n.t('menu.system.permissionGroups'),
 })
 
 const headers: DataTableHeader[] = [

@@ -61,6 +61,6 @@ onMounted(async () => {
 })
 
 useHead({
-  title: computed(() => party.value?.name ?? $i18n.t('menu.general.recap')),
+  title: computed(() => party.value?.name ?? $i18n.t('menu.party.recap')),
 })
 </script>

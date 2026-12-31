@@ -144,7 +144,7 @@ describe('permission groups page', () => {
     await renderPage()
 
     expect(useHead).toHaveBeenCalledWith({
-      title: 'menu.admin.permissionGroups',
+      title: 'menu.system.permissionGroups',
     })
   })
 

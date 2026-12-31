@@ -154,7 +154,7 @@ describe('useFoodRuns', () => {
         ...Object.values(BalanceTransactionKind).map(
           (kind) => `pages.orders.balance.kinds.${kind}`,
         ),
-        'menu.general.foodRuns',
+        'menu.party.foodRuns',
       ]
 
       expect(

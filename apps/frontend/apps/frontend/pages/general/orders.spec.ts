@@ -206,14 +206,14 @@ describe('orders page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.orders' })
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.party.orders' })
   })
 
   it('should show the header of the page', async () => {
     await renderPage()
 
     expect(screen.getByTestId('page-header-title')).toHaveTextContent(
-      'menu.general.orders',
+      'menu.party.orders',
     )
   })
 

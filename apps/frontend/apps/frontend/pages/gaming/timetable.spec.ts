@@ -259,7 +259,7 @@ describe('timetable page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.gaming.timetable' })
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.timetable' })
   })
 
   it('should show the entries as calendar events', async () => {

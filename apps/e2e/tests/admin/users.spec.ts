@@ -310,6 +310,11 @@ test.describe('logging in as a created user', () => {
         .getByTestId('layout-sidebar')
         .getByText(de.menu.admin.title, { exact: true }),
     ).toBeHidden()
+    await expect(
+      page
+        .getByTestId('layout-sidebar')
+        .getByText(de.menu.system.title, { exact: true }),
+    ).toBeHidden()
 
     // the settings page loads its data from a public route, every visitor needs the settings
     for (const path of ['/admin/users', '/admin/settings']) {

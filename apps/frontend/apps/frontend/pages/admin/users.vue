@@ -202,7 +202,7 @@ const onApprove = async (ids: number[]) => {
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.users'),
+  title: $i18n.t('menu.system.users'),
 })
 
 const headers: DataTableHeader[] = [

@@ -130,7 +130,7 @@ describe('useSettings', () => {
       ['general', 'menu.general.title'],
       ['rules', 'menu.general.rules'],
       ['downloads', 'menu.general.downloads'],
-      ['settings', 'menu.admin.settings'],
+      ['settings', 'menu.system.settings'],
     ])('should translate the title of %s from %s', async (key, title) => {
       vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
       const { settings, getSettings } = useSettings()

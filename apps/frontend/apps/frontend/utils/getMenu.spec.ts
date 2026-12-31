@@ -50,13 +50,66 @@ describe('getMenu', () => {
     expect(pagesWithoutLink).toEqual([])
   })
 
-  it('should protect every admin page', () => {
-    const admin = getMenu().find((entry) => entry.key === 'admin')
+  it.each(['admin', 'system'])('should protect every %s page', (key) => {
+    const group = getMenu().find((entry) => entry.key === key)
 
-    expect(admin?.needPermission).toBe(true)
-    expect(admin?.children?.filter((entry) => !entry.needPermission)).toEqual(
+    expect(group?.needPermission).toBe(true)
+    expect(group?.children?.filter((entry) => !entry.needPermission)).toEqual(
       [],
     )
+  })
+
+  it('should order the groups and their pages', () => {
+    // the pages used most during the party come first, the ones of the staff last
+    expect(
+      getMenu().map((group) => [
+        group.key,
+        group.children?.map((entry) => entry.key),
+      ]),
+    ).toEqual([
+      [
+        'general',
+        ['timetable', 'seating', 'attendees', 'rules', 'faq', 'downloads'],
+      ],
+      [
+        'gaming',
+        [
+          'playing',
+          'gameSearch',
+          'tournaments',
+          'server',
+          'gameInformation',
+          'livestream',
+        ],
+      ],
+      [
+        'party',
+        ['orders', 'foodRuns', 'board', 'poll', 'helpDesk', 'duty', 'recap'],
+      ],
+      [
+        'admin',
+        [
+          'checkIn',
+          'announcementsAdmin',
+          'ordersAdmin',
+          'seatingAdmin',
+          'games',
+          'feedback',
+        ],
+      ],
+      ['system', ['users', 'permissionGroups', 'settings', 'auditLog']],
+    ])
+  })
+
+  it('should give the groups the ids of their menu rows', () => {
+    // the backend seeds a row per group, a group without its row is never active
+    expect(getMenu().map(({ id, key }) => ({ id, key }))).toEqual([
+      { id: 1, key: 'general' },
+      { id: 8, key: 'gaming' },
+      { id: 40, key: 'party' },
+      { id: 18, key: 'admin' },
+      { id: 41, key: 'system' },
+    ])
   })
 
   it('should show the icon of every entry on the same side', () => {
@@ -124,11 +177,11 @@ describe('getMenu', () => {
     })
   })
 
-  it('the menu has the audit log entry with id 38 under admin and permission auditLogList', () => {
+  it('the menu has the audit log entry with id 38 under system and permission auditLogList', () => {
     // the id of the menu row of the backend
-    const admin = getMenu().find((entry) => entry.id === 18)
+    const system = getMenu().find((entry) => entry.id === 41)
     expect(
-      admin?.children?.find((entry) => entry.key === 'auditLog'),
+      system?.children?.find((entry) => entry.key === 'auditLog'),
     ).toMatchObject({
       id: 38,
       props: { to: '/admin/audit-log' },
@@ -139,14 +192,14 @@ describe('getMenu', () => {
 
   it('the menu has board 33 and duty 34', () => {
     // the ids are the ones of the menu rows, the entries live in the frontend only
-    const general = getMenu().find((entry) => entry.id === 1)
-    expect(general?.children?.find((entry) => entry.id === 33)).toMatchObject({
+    const party = getMenu().find((entry) => entry.id === 40)
+    expect(party?.children?.find((entry) => entry.id === 33)).toMatchObject({
       key: 'board',
       props: { to: '/general/board' },
       needPermission: true,
       permissionRouteName: 'boardList',
     })
-    expect(general?.children?.find((entry) => entry.id === 34)).toMatchObject({
+    expect(party?.children?.find((entry) => entry.id === 34)).toMatchObject({
       key: 'duty',
       props: { to: '/general/duty' },
       needPermission: true,
@@ -155,8 +208,8 @@ describe('getMenu', () => {
   })
 
   it('lists the help desk with helpDeskCreate', () => {
-    const general = getMenu().find((entry) => entry.id === 1)
-    expect(general?.children?.find((entry) => entry.id === 35)).toMatchObject({
+    const party = getMenu().find((entry) => entry.id === 40)
+    expect(party?.children?.find((entry) => entry.id === 35)).toMatchObject({
       key: 'helpDesk',
       props: { to: '/general/help-desk' },
       needPermission: true,
@@ -166,8 +219,8 @@ describe('getMenu', () => {
 
   it('lists the food runs 39 with foodRunsList', () => {
     // The id is the one of the menu row the backend seeds.
-    const general = getMenu().find((entry) => entry.id === 1)
-    expect(general?.children?.find((entry) => entry.id === 39)).toMatchObject({
+    const party = getMenu().find((entry) => entry.id === 40)
+    expect(party?.children?.find((entry) => entry.id === 39)).toMatchObject({
       key: 'foodRuns',
       props: { to: '/general/food-runs' },
       needPermission: true,
@@ -176,9 +229,9 @@ describe('getMenu', () => {
   })
 
   it('should have the public recap entry with id 32', () => {
-    const general = getMenu().find((entry) => entry.key === 'general')
+    const party = getMenu().find((entry) => entry.key === 'party')
 
-    const recap = general?.children?.find((entry) => entry.id === 32)
+    const recap = party?.children?.find((entry) => entry.id === 32)
     expect(recap).toMatchObject({
       key: 'recap',
       props: { to: '/general/recap' },

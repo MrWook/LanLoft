@@ -74,7 +74,7 @@ const RELOAD_DELAY = 1500
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.recap'),
+  title: $i18n.t('menu.party.recap'),
 })
 const { locale } = $i18n
 
