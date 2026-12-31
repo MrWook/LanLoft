@@ -37,6 +37,10 @@ To scope a command to one workspace, either `cd` into it or use Turbo's filter, 
 
 In an agent session (std-env's `isAgent`, e.g. Claude Code) the tests print little: Vitest reports with `minimal` (the failed tests with their console output, then the totals) and coverage as `text-summary`, Playwright with `dot`, and the backend's full-server specs log nothing (`APP_LOG_LEVEL=silent`, set in `tests/setup/setupVitest.ts`). Turbo's strict env mode would hide the agent from the tasks, so `turbo.json` passes the agents' variables through (`globalPassThroughEnv`) and hashes them into `test`, so a cache hit never replays a person's full log to an agent. A new variable std-env detects goes into both lists. For the full output, add `--reporter=default` (Vitest) or `--reporter=list` (Playwright), or set `APP_LOG_LEVEL=info`.
 
+### Code style
+
+Prettier runs inside ESLint (`prettier/prettier` in `packages/eslint-config`), so `yarn lint` formats every file it lints, `.vue` included, while `yarn format` covers only `ts`, `tsx` and `md`. That config switches `no-explicit-any` and the `no-unsafe-*` rules off for now (a TODO), so lint lets an `any` through: type the value anyway. Comments are `//` lines in full sentences that say why (see `services/orders/orderLines.ts`); the code uses no JSDoc.
+
 ### Backend (`apps/backend`)
 
 ```

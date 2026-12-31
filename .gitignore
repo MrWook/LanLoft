@@ -49,7 +49,6 @@ apps/backend/uploads
 # database exports, they hold every password hash
 dump*.sql
 
-.cursor/specs
 
 # playwright
 apps/e2e/.env
