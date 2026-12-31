@@ -40,5 +40,15 @@ export default defineConfig({
       },
       dependencies: ['setup'],
     },
+    {
+      name: 'announcements',
+      testDir: './tests/announcements',
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: ADMIN_STORAGE_STATE,
+      },
+      // its strip covers every open page, so it runs once the other specs are done
+      dependencies: ['public', 'admin'],
+    },
   ],
 })
