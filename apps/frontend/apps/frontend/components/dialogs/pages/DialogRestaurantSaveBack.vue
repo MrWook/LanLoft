@@ -32,7 +32,7 @@
             {{ $t('pages.restaurants.saveBackDialog.added') }}
           </div>
           <ul data-testid="restaurant-save-back-added">
-            <li v-for="dish in diff.added" :key="dish">{{ dish }}</li>
+            <li v-for="(dish, index) in diff.added" :key="index">{{ dish }}</li>
           </ul>
         </template>
         <template v-if="diff.changed.length">
@@ -40,7 +40,7 @@
             {{ $t('pages.restaurants.saveBackDialog.changed') }}
           </div>
           <ul data-testid="restaurant-save-back-changed">
-            <li v-for="change in diff.changed" :key="change.name">
+            <li v-for="(change, index) in diff.changed" :key="index">
               {{ change.name }}: {{ $n(change.from / 100, 'currency') }} &rarr;
               {{ $n(change.to / 100, 'currency') }}
             </li>
@@ -51,7 +51,9 @@
             {{ $t('pages.restaurants.saveBackDialog.removed') }}
           </div>
           <ul data-testid="restaurant-save-back-removed">
-            <li v-for="dish in diff.removed" :key="dish">{{ dish }}</li>
+            <li v-for="(dish, index) in diff.removed" :key="index">
+              {{ dish }}
+            </li>
           </ul>
         </template>
       </template>

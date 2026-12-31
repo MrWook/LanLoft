@@ -151,7 +151,8 @@ class RestaurantRepository {
         const dishes = await this.dishesOfRun(transaction, runId)
 
         // The restaurant's row lock is the one `replace` and `remove` take, so a removal that runs meanwhile can't
-        // leave dishes behind
+        // leave dishes behind. A missing restaurant is a defensive guard: under the run's lock, the SET NULL of a removal
+        // has either already committed, which the link check above catches, or the restaurant still exists.
         const [restaurant] = await transaction
           .select({ id: restaurantsTable.id })
           .from(restaurantsTable)
@@ -182,13 +183,24 @@ class RestaurantRepository {
     )
   }
 
-  // The dishes go with the restaurant, and a food run that came from it stays without one
+  // The dishes go with the restaurant, and a food run that came from it stays without one. The linked runs are locked
+  // first, in id order, as `saveBackFromRun` locks its run before the restaurant: the delete's SET NULL would lock them
+  // after the restaurant otherwise, and the two could deadlock.
   async remove(id: number): Promise<boolean> {
-    const result = await this.db
-      .delete(restaurantsTable)
-      .where(eq(restaurantsTable.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+    return await this.db.transaction(async (transaction) => {
+      await transaction
+        .select({ id: foodRunsTable.id })
+        .from(foodRunsTable)
+        .where(eq(foodRunsTable.restaurantId, id))
+        .orderBy(asc(foodRunsTable.id))
+        .for('update')
+        .execute()
+      const result = await transaction
+        .delete(restaurantsTable)
+        .where(eq(restaurantsTable.id, id))
+        .execute()
+      return result[0].affectedRows > 0
+    })
   }
 
   private async lockRun(transaction: Transaction, runId: number) {

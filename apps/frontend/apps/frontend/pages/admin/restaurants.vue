@@ -58,8 +58,10 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogRestaurant from '~/components/dialogs/pages/DialogRestaurant.vue'
 import useRestaurants from '~/composables/pages/general/useRestaurants'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 import type { DataTableHeader } from '~/types'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
 
 const $i18n = useI18n()
@@ -77,6 +79,8 @@ const { data, refresh } = await useAsyncData(
     },
   },
 )
+
+useLiveUpdates([LiveUpdateTopic.FOOD_RUNS], refresh)
 
 const headers: DataTableHeader[] = [
   { title: $i18n.t('pages.restaurants.name'), key: 'name' },

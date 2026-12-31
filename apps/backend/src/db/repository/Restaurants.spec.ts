@@ -7,7 +7,7 @@ import {
   expect,
   it,
 } from 'vitest'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import RestaurantsTestRepository from '~/tests/db/repositories/RestaurantsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
@@ -240,31 +240,35 @@ describe('RestaurantRepository', () => {
       expect(await repository.remove(id)).toBe(false)
     })
 
-    it('should leave a food run that came from the restaurant without one', async () => {
+    it('should leave every food run that came from the restaurant without one', async () => {
       const id = await repository.seedEntry({ menu: [PIZZA] })
-      const [{ insertId: runId }] = await drizzleSetup.db
-        .insert(foodRunsTable)
-        .values({
-          title: 'Pizza',
-          description: '',
-          restaurantId: id,
-          deadline: NOW,
-          status: FoodRunStatus.OPEN,
-          createdAt: NOW,
-        })
-        .execute()
+      const linkedRunIds: number[] = []
+      for (const title of ['Pizza', 'Pizza again']) {
+        const [{ insertId }] = await drizzleSetup.db
+          .insert(foodRunsTable)
+          .values({
+            title,
+            description: '',
+            restaurantId: id,
+            deadline: NOW,
+            status: FoodRunStatus.OPEN,
+            createdAt: NOW,
+          })
+          .execute()
+        linkedRunIds.push(insertId)
+      }
 
-      await repository.remove(id)
+      expect(await repository.remove(id)).toBe(true)
 
-      const [run] = await drizzleSetup.db
+      const runs = await drizzleSetup.db
         .select({ restaurantId: foodRunsTable.restaurantId })
         .from(foodRunsTable)
-        .where(eq(foodRunsTable.id, runId))
+        .where(inArray(foodRunsTable.id, linkedRunIds))
         .execute()
-      expect(run).toEqual({ restaurantId: null })
+      expect(runs).toEqual([{ restaurantId: null }, { restaurantId: null }])
       await drizzleSetup.db
         .delete(foodRunsTable)
-        .where(eq(foodRunsTable.id, runId))
+        .where(inArray(foodRunsTable.id, linkedRunIds))
         .execute()
     })
   })

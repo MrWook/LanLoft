@@ -4,7 +4,9 @@ import { computed, defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useRestaurants from '~/composables/pages/general/useRestaurants'
 import Restaurants from './restaurants.vue'
 
@@ -130,5 +132,15 @@ describe('restaurants admin page', () => {
 
     expect($restaurants.remove).toHaveBeenCalledExactlyOnceWith(1)
     expect($restaurants.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('should reload on food run updates', async () => {
+    const $restaurants = mockRestaurants()
+    await renderPage()
+    $restaurants.list.mockClear()
+
+    publishLiveUpdate(LiveUpdateTopic.FOOD_RUNS)
+
+    expect($restaurants.list).toHaveBeenCalled()
   })
 })

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -65,6 +65,22 @@ describe('DialogRestaurantSaveBack', () => {
     })
     expect(view.emitted('save')).toHaveLength(1)
     expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('lists a dish that is added twice once per entry', async () => {
+    renderComponent(DialogRestaurantSaveBack, {
+      props: {
+        ...props,
+        runMenu: [
+          ...restaurant.menu,
+          { name: 'Pizza', price: 700 },
+          { name: 'Pizza', price: 700 },
+        ],
+      },
+    })
+
+    const added = await screen.findByTestId('restaurant-save-back-added')
+    expect(within(added).getAllByText('Pizza')).toHaveLength(2)
   })
 
   it('says the restaurant is up to date and offers no save', async () => {

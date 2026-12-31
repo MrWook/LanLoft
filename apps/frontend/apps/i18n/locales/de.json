@@ -1774,7 +1774,7 @@
         "dishCount": "Gerichte",
         "updatedAt": "Zuletzt gespeichert",
         "actions": "Aktionen",
-        "removeText": "Dieses Restaurant entfernen? Essensrunden, die damit gestartet wurden, behalten ihre Gerichte und verlieren die Verknüpfung."
+        "removeText": "{name} entfernen? Essensrunden, die damit gestartet wurden, behalten ihre Gerichte und verlieren die Verknüpfung."
       },
       "messages": {
         "save": {

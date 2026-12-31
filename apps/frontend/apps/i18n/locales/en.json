@@ -1774,7 +1774,7 @@
         "dishCount": "Dishes",
         "updatedAt": "Last saved",
         "actions": "Actions",
-        "removeText": "Remove this restaurant? Food runs started from it keep their dishes and lose the link."
+        "removeText": "Remove {name}? Food runs started from it keep their dishes and lose the link."
       },
       "messages": {
         "save": {
