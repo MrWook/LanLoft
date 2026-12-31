@@ -35,7 +35,7 @@
         <template v-if="openConversation">
           <header class="chat-conversation-header">
             <ChatOnlineDot v-if="isPartnerOnline" />
-            <h2 class="text-h6 chat-conversation-title">{{ openName }}</h2>
+            <h2 class="chat-conversation-title">{{ openName }}</h2>
             <template v-if="isEditableGroup">
               <VBtn
                 v-if="isEditableByViewer"
@@ -92,15 +92,11 @@
             :on-send="onSend"
             @cancel-reply="replyTo = null"
           />
-          <p
-            v-else
-            class="text-medium-emphasis pa-3"
-            data-testid="chat-read-only"
-          >
+          <p v-else class="chat-conversation-note" data-testid="chat-read-only">
             {{ $t('pages.chat.readOnly') }}
           </p>
         </template>
-        <p v-else class="text-medium-emphasis pa-4">
+        <p v-else class="chat-conversation-empty">
           {{ $t('pages.chat.pickConversation') }}
         </p>
       </section>
@@ -399,15 +395,21 @@ const onConfirmLeave = async (group: ChatConversation) => {
   display: flex;
   flex: 1;
   min-height: 0;
-  gap: 16px;
+  gap: 12px;
+}
+
+.chat-aside,
+.chat-conversation {
+  border: var(--arena-seam);
+  border-radius: var(--arena-radius);
+  background: rgb(var(--v-theme-surface));
 }
 
 .chat-aside {
   flex: none;
   width: 280px;
   overflow-y: auto;
-  border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
+  padding-bottom: 8px;
 }
 
 .chat-conversation {
@@ -415,24 +417,44 @@ const onConfirmLeave = async (group: ChatConversation) => {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
+  overflow: hidden;
 }
 
 .chat-conversation-header {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: var(--arena-seam);
 }
 
 .chat-conversation-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-conversation-note {
+  padding: 14px 16px;
+  border-top: var(--arena-seam);
+  color: rgb(var(--v-theme-dim));
+}
+
+.chat-conversation-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 24px;
+  color: rgb(var(--v-theme-dim));
+  text-align: center;
 }
 
 @media (max-width: 599px) {

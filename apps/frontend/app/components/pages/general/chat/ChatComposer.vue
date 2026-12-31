@@ -351,19 +351,21 @@ const onKeydown = (event: KeyboardEvent) => {
 <style scoped>
 .chat-composer {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  gap: 6px;
+  padding: 8px 12px 12px;
+  border-top: var(--arena-seam);
 }
 
 .chat-composer-reply {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px;
-  border-left: 3px solid rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-on-surface), 0.05);
+  padding: 4px 4px 4px 12px;
+  border: var(--arena-seam);
+  border-radius: var(--arena-radius);
+  background: rgb(var(--v-theme-surface-bright));
 }
 
 .chat-composer-reply-text {
@@ -381,6 +383,10 @@ const onKeydown = (event: KeyboardEvent) => {
   gap: 4px;
 }
 
+.chat-composer-toolbar {
+  color: rgb(var(--v-theme-dim));
+}
+
 .chat-composer-footer {
   justify-content: space-between;
 }
@@ -390,32 +396,39 @@ const onKeydown = (event: KeyboardEvent) => {
 }
 
 .chat-composer-input {
+  display: block;
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.3);
-  border-radius: 4px;
-  background: transparent;
+  padding: 10px 12px;
+  border: var(--arena-seam);
+  border-radius: var(--arena-radius);
+  background: rgb(var(--v-theme-background));
   color: inherit;
   font: inherit;
   resize: vertical;
 }
 
+.chat-composer-input:hover {
+  border-color: rgb(var(--v-theme-dim));
+}
+
 .chat-composer-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
+  border-color: rgb(var(--v-theme-primary));
+  outline: 1px solid rgb(var(--v-theme-primary));
   outline-offset: 0;
 }
 
 .chat-composer-suggestions {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% + 4px);
   left: 0;
   z-index: 5;
-  min-width: 200px;
+  min-width: 220px;
   margin: 0;
   padding: 4px 0;
-  border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  border: var(--arena-seam);
+  border-radius: var(--arena-radius);
+  background: rgb(var(--v-theme-surface-bright));
+  box-shadow: 0 16px 48px rgb(0 0 0 / 55%);
   list-style: none;
 }
 
@@ -430,6 +443,7 @@ const onKeydown = (event: KeyboardEvent) => {
 
 .chat-composer-suggestion--active,
 .chat-composer-suggestion:hover {
-  background: rgba(var(--v-theme-primary), 0.15);
+  background: rgba(var(--v-theme-primary), 0.1);
+  color: rgb(var(--v-theme-primary));
 }
 </style>

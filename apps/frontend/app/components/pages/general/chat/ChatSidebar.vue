@@ -6,7 +6,7 @@
       class="chat-sidebar-section"
     >
       <div class="chat-sidebar-heading">
-        <h2 class="text-subtitle-2">{{ $t(section.title) }}</h2>
+        <h2 class="chat-sidebar-title">{{ $t(section.title) }}</h2>
         <VBtn
           v-if="canWrite && section.add"
           icon
@@ -54,7 +54,7 @@
         </li>
       </ul>
     </section>
-    <p v-if="conversations.length === 0" class="text-medium-emphasis pa-2">
+    <p v-if="conversations.length === 0" class="chat-sidebar-empty">
       {{ $t('pages.chat.noConversations') }}
     </p>
   </nav>
@@ -152,7 +152,19 @@ const unreadText = (count: number) =>
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px 0;
+  gap: 8px;
+  padding: 16px 8px 4px 16px;
+}
+
+/* the same quiet label as the group headings of the app's menu */
+.chat-sidebar-title {
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: rgb(var(--v-theme-dim));
 }
 
 .chat-sidebar-list {
@@ -166,13 +178,24 @@ const unreadText = (count: number) =>
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 12px;
+  min-height: 40px;
+  padding: 8px 16px;
   text-align: left;
 }
 
-.chat-sidebar-row:hover,
-.chat-sidebar-row--open {
-  background: rgba(var(--v-theme-primary), 0.12);
+.chat-sidebar-row:hover {
+  background: rgb(var(--v-theme-surface-bright));
+}
+
+/* the open conversation is lit like the active menu entry: amber text and a lamp at the right edge */
+.chat-sidebar-row--open,
+.chat-sidebar-row--open:hover {
+  padding-right: 32px;
+  background:
+    linear-gradient(rgb(var(--v-theme-primary)), rgb(var(--v-theme-primary)))
+      no-repeat right 16px center / 6px 6px,
+    rgba(var(--v-theme-primary), 0.08);
+  color: rgb(var(--v-theme-primary));
 }
 
 .chat-sidebar-name {
@@ -184,17 +207,25 @@ const unreadText = (count: number) =>
 }
 
 .chat-sidebar-badge {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 2px;
   background: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary));
   font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
   text-align: center;
 }
 
 .chat-sidebar-badge--mention {
-  background: rgb(var(--v-theme-error));
-  color: rgb(var(--v-theme-on-error));
+  border: 1px solid rgb(var(--v-theme-error));
+  background: transparent;
+  color: rgb(var(--v-theme-error));
+}
+
+.chat-sidebar-empty {
+  padding: 8px 16px;
+  color: rgb(var(--v-theme-dim));
 }
 </style>

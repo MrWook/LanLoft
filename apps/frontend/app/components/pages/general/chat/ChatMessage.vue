@@ -311,35 +311,50 @@ const saveEdit = () => {
 <style scoped>
 .chat-message {
   position: relative;
-  padding: 2px 12px;
-  border-left: 3px solid transparent;
+  padding: 2px 16px;
 }
 
 .chat-message:hover,
 .chat-message:focus-within {
-  background: rgba(var(--v-theme-on-surface), 0.04);
+  background: rgb(var(--v-theme-surface-bright));
 }
 
-.chat-message--mentioned {
-  border-left-color: rgb(var(--v-theme-warning));
-  background: rgba(var(--v-theme-warning), 0.12);
+.chat-message--mentioned,
+.chat-message--mentioned:hover,
+.chat-message--mentioned:focus-within {
+  background: rgba(var(--v-theme-warning), 0.1);
 }
 
 .chat-message-header {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 12px;
+}
+
+.chat-message-header strong {
+  font-weight: 600;
+}
+
+.chat-message-header time {
+  color: rgb(var(--v-theme-dim));
 }
 
 .chat-message-quote {
   display: flex;
   gap: 8px;
   max-width: 100%;
-  padding-left: 8px;
-  border-left: 2px solid rgba(var(--v-theme-on-surface), 0.3);
-  font-size: 0.85rem;
+  margin-block: 4px 2px;
+  padding: 2px 8px;
+  border: var(--arena-seam);
+  border-radius: 2px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  font-size: 0.8125rem;
   text-align: left;
+}
+
+.chat-message-quote:hover {
+  border-color: rgb(var(--v-theme-dim));
 }
 
 .chat-message-quote span {
@@ -358,13 +373,13 @@ const saveEdit = () => {
 
 .chat-message-body :deep(.chat-mention) {
   padding: 0 2px;
-  border-radius: 3px;
-  background: rgba(var(--v-theme-primary), 0.18);
+  border-radius: 2px;
+  background: rgba(var(--v-theme-primary), 0.16);
   color: rgb(var(--v-theme-primary));
 }
 
 .chat-message-body :deep(.chat-mention--self) {
-  background: rgba(var(--v-theme-warning), 0.35);
+  background: rgba(var(--v-theme-warning), 0.3);
   color: inherit;
 }
 
@@ -377,12 +392,12 @@ const saveEdit = () => {
 /* the toolbar sits at the corner of the hovered or focused message, and stays visible on a touch screen */
 .chat-message-actions {
   position: absolute;
-  top: -12px;
-  right: 8px;
+  top: -14px;
+  right: 12px;
   display: none;
-  border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  border: var(--arena-seam);
+  border-radius: var(--arena-radius);
+  background: rgb(var(--v-theme-surface-bright));
 }
 
 .chat-message:hover .chat-message-actions,
@@ -394,8 +409,9 @@ const saveEdit = () => {
   .chat-message-actions {
     display: flex;
     position: static;
-    box-shadow: none;
     justify-content: flex-end;
+    border: none;
+    background: transparent;
   }
 }
 </style>

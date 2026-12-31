@@ -4,8 +4,9 @@
       v-for="reaction in reactions"
       :key="reaction.emoji"
       size="small"
-      :variant="isReacted(reaction) ? 'flat' : 'outlined'"
+      variant="outlined"
       :color="isReacted(reaction) ? 'primary' : undefined"
+      :class="{ 'chat-reaction--reacted': isReacted(reaction) }"
       :disabled="!canWrite"
       :title="titleOf(reaction)"
       :aria-pressed="isReacted(reaction)"
@@ -52,5 +53,15 @@ const titleOf = (reaction: Reaction) =>
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
+}
+
+.chat-reactions .v-chip {
+  border-color: rgb(var(--v-theme-seam));
+  letter-spacing: 0;
+}
+
+.chat-reactions .chat-reaction--reacted {
+  border-color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.14);
 }
 </style>
