@@ -171,6 +171,20 @@ const placementBracketsFedBy = (
   return bracketOf(match.placeFrom)
 }
 
+// The matches generated from the results of the match: the playoffs behind a group match, the placement brackets
+// behind an elimination round
+const generatedFrom = (
+  match: EngineMatch,
+  matches: EngineMatch[],
+): EngineMatch[] =>
+  match.stage === TournamentMatchStage.GROUP
+    ? matches.filter(
+        (candidate) =>
+          candidate.stage === TournamentMatchStage.PLAYOFFS ||
+          candidate.stage === TournamentMatchStage.THIRD_PLACE,
+      )
+    : placementBracketsFedBy(match, matches)
+
 // Takes back where a done match moved its teams. A bye there is taken back the same way, a match with a result locks.
 const undoMoves = (match: EngineMatch, matches: EngineMatch[]) => {
   const teamIds = match.teams.map((team) => team.teamId)
@@ -211,27 +225,20 @@ export const applyResult = (
     throw new TournamentError(ErrorCodes.notFound)
   }
 
-  if (match.status === PENDING) {
+  // A bye finishes on its own, nobody plays it
+  if (match.status === PENDING || match.isBye) {
     throw new TournamentError(ErrorCodes.tournamentMatchNotReady)
   }
 
+  // A correction draws the generated matches again, as long as none of them has a result
   if (match.status === DONE) {
-    if (
-      match.stage === TournamentMatchStage.GROUP &&
-      matches.some(
-        (candidate) => candidate.stage === TournamentMatchStage.PLAYOFFS,
-      )
-    ) {
+    const generated = generatedFrom(match, matches)
+
+    if (generated.some(hasResult)) {
       throw new TournamentError(ErrorCodes.tournamentResultLocked)
     }
 
-    const placement = placementBracketsFedBy(match, matches)
-
-    if (placement.some(hasResult)) {
-      throw new TournamentError(ErrorCodes.tournamentResultLocked)
-    }
-
-    matches = matches.filter((candidate) => !placement.includes(candidate))
+    matches = matches.filter((candidate) => !generated.includes(candidate))
     undoMoves(match, matches)
   }
 

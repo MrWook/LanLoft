@@ -6,87 +6,19 @@ import {
   TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import {
-  resolveTournamentSettings,
-  type TournamentSettings,
-} from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+  find,
+  play,
+  playBySeed,
+  teamsBySlot,
+  tournamentOf,
+} from '~/tests/tournament/engine'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
-import { generateMatches } from './generateMatches'
-import { newMatchKey } from './matchKey'
 import { applyResult, normalizeResult } from './results'
 import TournamentError from './TournamentError'
-import type { EngineMatch, EngineTournament, ResultInput } from './types'
+import type { EngineTournament, ResultInput } from './types'
 
 const { BRACKET, LOSERS, PLACEMENT, GROUP, PLAYOFFS } = TournamentMatchStage
-const { PENDING, READY, REPORTED, DONE } = TournamentMatchStatus
-
-// Team id = 100 + seed, so seed 1 is id 101
-const tournamentOf = (
-  mode: TournamentMode,
-  teamCount: number,
-  settings: TournamentSettings = {},
-): EngineTournament => {
-  const resolved = resolveTournamentSettings(mode, settings)
-  const teamIds = Array.from({ length: teamCount }, (_, index) => 101 + index)
-
-  return {
-    mode,
-    settings: resolved,
-    teams: teamIds.map((id, index) => ({ id, seed: index + 1 })),
-    matches: generateMatches(mode, resolved, teamIds),
-  }
-}
-
-const find = (
-  tournament: EngineTournament,
-  stage: TournamentMatchStage,
-  round: number,
-  position: number,
-  group: number | null = null,
-): EngineMatch => {
-  const match = tournament.matches.find(
-    (candidate) => candidate.key === newMatchKey(stage, group, round, position),
-  )
-
-  if (!match) {
-    throw new Error(`no match ${stage} ${group} ${round} ${position}`)
-  }
-
-  return match
-}
-
-const teamsBySlot = (match: EngineMatch) =>
-  [...match.teams].sort((a, b) => a.slot - b.slot).map((team) => team.teamId)
-
-// Applies the ranks given in slot order
-const play = (
-  tournament: EngineTournament,
-  match: EngineMatch,
-  ranks: number[],
-): EngineTournament => {
-  const current = tournament.matches.find(
-    (candidate) => candidate.key === match.key,
-  )!
-  const result = [...current.teams]
-    .sort((a, b) => a.slot - b.slot)
-    .map((team, index) => ({
-      teamId: team.teamId,
-      score: null,
-      rank: ranks[index],
-    }))
-
-  return { ...tournament, matches: applyResult(tournament, match.key, result) }
-}
-
-// The better seed (the lower id) wins
-const playBySeed = (tournament: EngineTournament, match: EngineMatch) => {
-  const teams = teamsBySlot(match)
-
-  return play(
-    tournament,
-    match,
-    teams.map((teamId) => teams.filter((other) => other < teamId).length + 1),
-  )
-}
+const { READY, REPORTED, DONE } = TournamentMatchStatus
 
 const errorOf = (action: () => unknown): ErrorCodes | undefined => {
   try {
@@ -314,6 +246,18 @@ describe('applyResult', () => {
     )
   })
 
+  it('refuses a bye', () => {
+    const tournament = tournamentOf(TournamentMode.SINGLE_ELIMINATION, 5)
+    const bye = find(tournament, BRACKET, 1, 0)
+
+    expect(bye.isBye).toBe(true)
+    expect(
+      errorOf(() =>
+        applyResult(tournament, bye.key, [{ teamId: 101, score: 1, rank: 1 }]),
+      ),
+    ).toBe(ErrorCodes.tournamentMatchNotReady)
+  })
+
   it('writes the result and leaves the given tournament untouched', () => {
     const tournament = tournamentOf(TournamentMode.SINGLE_ELIMINATION, 4)
     const before = structuredClone(tournament)
@@ -343,7 +287,7 @@ describe('applyResult', () => {
     it('swaps the team in the next match at the same slot', () => {
       const corrected = play(
         tournament,
-        find(tournament, BRACKET, 1, 0),
+        find(tournament, BRACKET, 1, 0).key,
         [2, 1],
       )
       const final = find(corrected, BRACKET, 2, 0)
@@ -363,7 +307,9 @@ describe('applyResult', () => {
       const finished = playBySeed(tournament, find(tournament, BRACKET, 2, 0))
 
       expect(
-        errorOf(() => play(finished, find(finished, BRACKET, 1, 0), [2, 1])),
+        errorOf(() =>
+          play(finished, find(finished, BRACKET, 1, 0).key, [2, 1]),
+        ),
       ).toBe(ErrorCodes.tournamentResultLocked)
     })
 
@@ -377,13 +323,19 @@ describe('applyResult', () => {
       }
 
       expect(
-        errorOf(() => play(reported, find(reported, BRACKET, 1, 0), [2, 1])),
+        errorOf(() =>
+          play(reported, find(reported, BRACKET, 1, 0).key, [2, 1]),
+        ),
       ).toBe(ErrorCodes.tournamentResultLocked)
     })
 
     it('corrects the final itself', () => {
       const finished = playBySeed(tournament, find(tournament, BRACKET, 2, 0))
-      const corrected = play(finished, find(finished, BRACKET, 2, 0), [2, 1])
+      const corrected = play(
+        finished,
+        find(finished, BRACKET, 2, 0).key,
+        [2, 1],
+      )
       const final = find(corrected, BRACKET, 2, 0)
 
       expect(final.status).toBe(DONE)
@@ -405,7 +357,7 @@ describe('applyResult', () => {
 
       const corrected = play(
         tournament,
-        find(tournament, BRACKET, 1, 1),
+        find(tournament, BRACKET, 1, 1).key,
         [2, 1],
       )
       const losersBye = find(corrected, LOSERS, 1, 0)
@@ -425,7 +377,7 @@ describe('applyResult', () => {
       played = playBySeed(played, find(played, LOSERS, 2, 0))
 
       expect(
-        errorOf(() => play(played, find(played, BRACKET, 1, 1), [2, 1])),
+        errorOf(() => play(played, find(played, BRACKET, 1, 1).key, [2, 1])),
       ).toBe(ErrorCodes.tournamentResultLocked)
     })
   })
@@ -452,7 +404,7 @@ describe('applyResult', () => {
 
       const corrected = play(
         tournament,
-        find(tournament, BRACKET, 1, 0),
+        find(tournament, BRACKET, 1, 0).key,
         [2, 1],
       )
       const placement = corrected.matches.filter(
@@ -471,7 +423,7 @@ describe('applyResult', () => {
       const placed = playBySeed(corrected, find(corrected, PLACEMENT, 1, 0, 5))
 
       expect(
-        errorOf(() => play(placed, find(placed, BRACKET, 1, 0), [1, 2])),
+        errorOf(() => play(placed, find(placed, BRACKET, 1, 0).key, [1, 2])),
       ).toBe(ErrorCodes.tournamentResultLocked)
     })
 
@@ -484,7 +436,7 @@ describe('applyResult', () => {
 
       const corrected = play(
         tournament,
-        find(tournament, BRACKET, 1, 1),
+        find(tournament, BRACKET, 1, 1).key,
         [2, 1],
       )
       const placement = corrected.matches.filter(
@@ -501,41 +453,75 @@ describe('applyResult', () => {
   })
 
   describe('corrections in groupsPlayoffs', () => {
-    it('corrects a group match until the playoffs exist', () => {
-      let tournament = tournamentOf(TournamentMode.GROUPS_PLAYOFFS, 6, {
-        advancePerGroup: 1,
-      })
-      const groupMatches = tournament.matches.filter(
-        (match) => match.stage === GROUP,
-      )
+    // Group 1 holds 101, 104, 105, 108, group 2 102, 103, 106, 107, the better seed won every group match
+    let drawn = tournamentOf(TournamentMode.GROUPS_PLAYOFFS, 8)
 
-      groupMatches.forEach((match) => {
-        tournament = playBySeed(tournament, match)
+    drawn.matches
+      .filter((match) => match.stage === GROUP)
+      .forEach((match) => {
+        drawn = playBySeed(drawn, match)
       })
 
-      expect(tournament.matches.some((match) => match.stage === PLAYOFFS)).toBe(
-        true,
-      )
-      expect(errorOf(() => play(tournament, groupMatches[0], [2, 1]))).toBe(
-        ErrorCodes.tournamentResultLocked,
-      )
+    const playoffs = (tournament: EngineTournament) =>
+      tournament.matches.filter((match) => match.stage === PLAYOFFS)
+    const firstPlayoffRound = (tournament: EngineTournament) =>
+      playoffs(tournament)
+        .filter((match) => match.round === 1)
+        .map(teamsBySlot)
 
-      const open = tournamentOf(TournamentMode.GROUPS_PLAYOFFS, 6, {
-        advancePerGroup: 1,
-      })
-      const first = playBySeed(open, open.matches[0])
-      const corrected = play(first, open.matches[0], [2, 1])
+    it('corrects the last group match right after the playoffs were drawn', () => {
+      const last = find(drawn, GROUP, 3, 1, 2)
 
-      expect(corrected.matches[0]).toMatchObject({
-        status: DONE,
-        teams: [
-          { teamId: 104, slot: 0, score: null, rank: 2 },
-          { teamId: 105, slot: 1, score: null, rank: 1 },
-        ],
-      })
-      expect(corrected.matches.some((match) => match.status === PENDING)).toBe(
-        false,
+      expect(teamsBySlot(last)).toEqual([106, 107])
+      expect(firstPlayoffRound(drawn)).toEqual([
+        [101, 103],
+        [102, 104],
+      ])
+
+      const corrected = play(drawn, last.key, [2, 1], [0, 1])
+
+      expect(find(corrected, GROUP, 3, 1, 2).teams).toEqual([
+        { teamId: 106, slot: 0, score: 0, rank: 2 },
+        { teamId: 107, slot: 1, score: 1, rank: 1 },
+      ])
+      expect(playoffs(corrected)).toHaveLength(3)
+      expect(firstPlayoffRound(corrected)).toEqual([
+        [101, 103],
+        [102, 104],
+      ])
+      expect(
+        playoffs(corrected)
+          .filter((match) => match.round === 1)
+          .every((match) => match.status === READY),
+      ).toBe(true)
+    })
+
+    it('draws the playoffs again with the team the correction sends through', () => {
+      // 105 beats 104 instead and finishes second in group 1
+      const corrected = play(
+        drawn,
+        find(drawn, GROUP, 1, 1, 1).key,
+        [2, 1],
+        [0, 1],
       )
+      const playoffTeams = playoffs(corrected).flatMap(teamsBySlot)
+
+      expect(firstPlayoffRound(corrected)).toEqual([
+        [101, 103],
+        [102, 105],
+      ])
+      expect(playoffTeams).toContain(105)
+      expect(playoffTeams).not.toContain(104)
+    })
+
+    it('refuses a group correction once a playoff match has a result', () => {
+      const played = playBySeed(drawn, find(drawn, PLAYOFFS, 1, 0))
+
+      expect(
+        errorOf(() =>
+          play(played, find(played, GROUP, 1, 1, 1).key, [2, 1], [0, 1]),
+        ),
+      ).toBe(ErrorCodes.tournamentResultLocked)
     })
   })
 })
