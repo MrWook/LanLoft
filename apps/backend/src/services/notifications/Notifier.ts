@@ -1,6 +1,9 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { NOTIFICATION_AREAS } from '@repo/shared/src/api/notificationAreas'
+import {
+  NOTIFICATION_AREAS,
+  NotificationArea,
+} from '@repo/shared/src/api/notificationAreas'
 import type AnnouncementsRepository from '../../db/repository/Announcements'
 import type NotificationPreferencesRepository from '../../db/repository/NotificationPreferences'
 import type SettingsRepository from '../../db/repository/Settings'
@@ -21,6 +24,8 @@ interface NotifierDependencies {
   announcements: Pick<AnnouncementsRepository, 'create'>
   settings: Pick<SettingsRepository, 'findValue'>
   preferences: Pick<NotificationPreferencesRepository, 'findByUserIds'>
+  // The ids of the active users, whom a public announcement is pushed to.
+  activeUserIds: () => Promise<number[]>
   publish: (topics: LiveUpdateTopic[]) => void
   push: PushSender | null
   log: FastifyBaseLogger
@@ -50,34 +55,16 @@ export default class Notifier {
         return true
       }
 
-      const { announcements, settings, publish, push, log } = this.dependencies
+      const { settings } = this.dependencies
       const language = (await settings.findValue('language')) ?? 'en'
       const text = notificationText(language, key, params)
-      const silentUserIds = await this.findSilentUserIds(recipients, key)
-      const created = await announcements.create(
-        { message: text, createdAt: this.now() },
+      await this.deliver(
+        text,
+        NOTIFICATION_AREAS[key],
+        notificationPath(key, params),
         recipients,
-        silentUserIds,
+        recipients,
       )
-      // The recipients were deleted in the meantime, so there is nothing to show or push.
-      if (!created) {
-        return true
-      }
-      publish([LiveUpdateTopic.ANNOUNCEMENTS])
-
-      // A silent notification is stored and shown, but must not wake anybody, so only the loud ones get a push.
-      const loudUserIds = recipients.filter((id) => !silentUserIds.includes(id))
-      if (loudUserIds.length === 0) {
-        return true
-      }
-
-      // Not awaited: a slow push service must not hold up the response of the route.
-      // Wrapped in a promise, so a sender that throws right away fails as a push, not as the announcement.
-      void new Promise<void>((resolve) => {
-        resolve(push?.send(loudUserIds, text, notificationPath(key, params)))
-      }).catch((error: unknown) => {
-        log.warn({ err: error }, 'Sending the push notification failed')
-      })
       return true
     } catch (error) {
       this.dependencies.log.error(
@@ -88,11 +75,77 @@ export default class Notifier {
     }
   }
 
+  // An announcement of the orga: for the given users only, or for everybody when `userIds` is null, which pushes the
+  // active users. An empty list is nobody and never becomes public. Resolves false when it could not be stored, so
+  // the caller tries again later; never rejects.
+  async announce(message: string, userIds: number[] | null): Promise<boolean> {
+    try {
+      const targets = userIds === null ? [] : [...new Set(userIds)]
+      if (userIds !== null && targets.length === 0) {
+        return true
+      }
+
+      const pushUserIds =
+        userIds === null ? await this.dependencies.activeUserIds() : targets
+      await this.deliver(
+        message,
+        NotificationArea.ANNOUNCEMENTS,
+        '/',
+        pushUserIds,
+        targets,
+      )
+      return true
+    } catch (error) {
+      this.dependencies.log.error(
+        { err: error },
+        'Creating the announcement failed',
+      )
+      return false
+    }
+  }
+
+  // Stores the announcement for the `stored` users, or for everybody when that is empty, and pushes the `audience`
+  // except those it is silent for.
+  private async deliver(
+    text: string,
+    area: NotificationArea,
+    path: string,
+    audience: number[],
+    stored: number[],
+  ): Promise<void> {
+    const { announcements, publish, push, log } = this.dependencies
+    const silentUserIds = await this.findSilentUserIds(audience, area)
+    const created = await announcements.create(
+      { message: text, createdAt: this.now() },
+      stored,
+      stored.filter((id) => silentUserIds.includes(id)),
+    )
+    // The recipients were deleted in the meantime, so there is nothing to show or push.
+    if (!created) {
+      return
+    }
+    publish([LiveUpdateTopic.ANNOUNCEMENTS])
+
+    // A silent notification is stored and shown, but must not wake anybody, so only the loud ones get a push.
+    const loudUserIds = audience.filter((id) => !silentUserIds.includes(id))
+    if (loudUserIds.length === 0) {
+      return
+    }
+
+    // Not awaited: a slow push service must not hold up the response of the route.
+    // Wrapped in a promise, so a sender that throws right away fails as a push, not as the announcement.
+    void new Promise<void>((resolve) => {
+      resolve(push?.send(loudUserIds, text, path))
+    }).catch((error: unknown) => {
+      log.warn({ err: error }, 'Sending the push notification failed')
+    })
+  }
+
   // A recipient is silent when they muted the area of the notification or it is night for them; the night counts for
   // every notification, MATCH_READY and ORDER_READY included.
   private async findSilentUserIds(
     recipients: number[],
-    key: NotificationKey,
+    area: NotificationArea,
   ): Promise<number[]> {
     const { settings, preferences } = this.dependencies
     const timeZone = (await settings.findValue('timeZone')) ?? DEFAULT_TIME_ZONE
@@ -106,7 +159,7 @@ export default class Notifier {
       // A recipient that is gone from the table by now has nothing muted and follows the defaults.
       const user = byUser.get(id)
       return (
-        (user?.mutedAreas.includes(NOTIFICATION_AREAS[key]) ?? false) ||
+        (user?.mutedAreas.includes(area) ?? false) ||
         isQuietForUser(now, user, defaults, timeZone)
       )
     })

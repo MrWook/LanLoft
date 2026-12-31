@@ -1430,7 +1430,8 @@
           "helpDesk": "Hilfe-Schalter",
           "foodRuns": "Essenstouren",
           "duty": "Dienstplan",
-          "account": "Konto"
+          "account": "Konto",
+          "announcements": "Ansagen"
         }
       },
       "fields": {

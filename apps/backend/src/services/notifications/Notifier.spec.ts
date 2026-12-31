@@ -22,18 +22,28 @@ const setup = (push: PushSender | null = null, now: Date = NOW) => {
     Promise.resolve(settingValues[name] ?? null),
   )
   const findByUserIds = vi.fn().mockResolvedValue(new Map())
+  const activeUserIds = vi.fn().mockResolvedValue([1, 2, 3])
   const publish = vi.fn()
   const log = { error: vi.fn(), warn: vi.fn() }
   const notifier = new Notifier({
     announcements: { create },
     settings: { findValue },
     preferences: { findByUserIds },
+    activeUserIds,
     publish,
     push,
     log: log as unknown as FastifyBaseLogger,
     now: () => now,
   })
-  return { notifier, create, findValue, findByUserIds, publish, log }
+  return {
+    notifier,
+    create,
+    findValue,
+    findByUserIds,
+    activeUserIds,
+    publish,
+    log,
+  }
 }
 
 describe('Notifier', () => {
@@ -158,6 +168,81 @@ describe('Notifier', () => {
       [3],
       [],
     )
+  })
+
+  describe('announce', () => {
+    const NIGHT = new Date('2026-11-20T02:00:00.000Z')
+    const preferences = (
+      mutedAreas: NotificationArea[],
+      quietHoursMode: QuietHoursMode,
+    ) => ({
+      mutedAreas,
+      quietHoursMode,
+      quietHoursStart: null,
+      quietHoursEnd: null,
+    })
+    const mutedAndNight = new Map([
+      [2, preferences([NotificationArea.ANNOUNCEMENTS], QuietHoursMode.OFF)],
+      [3, preferences([], QuietHoursMode.DEFAULT)],
+      [1, preferences([], QuietHoursMode.OFF)],
+    ])
+
+    it('stores it for the targets, silent for the muted and the night ones, and pushes the rest', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, findByUserIds, publish } = setup(
+        { send },
+        NIGHT,
+      )
+      findByUserIds.mockResolvedValue(mutedAndNight)
+
+      await expect(notifier.announce('Doors close', [1, 2, 3])).resolves.toBe(
+        true,
+      )
+
+      expect(create).toHaveBeenCalledWith(
+        { message: 'Doors close', createdAt: NIGHT },
+        [1, 2, 3],
+        [2, 3],
+      )
+      expect(send).toHaveBeenCalledWith([1], 'Doors close', '/')
+      expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.ANNOUNCEMENTS])
+    })
+
+    it('stores a public one without recipients and pushes the active users who are not silent', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, findByUserIds } = setup({ send }, NIGHT)
+      findByUserIds.mockResolvedValue(mutedAndNight)
+
+      await expect(notifier.announce('Doors close', null)).resolves.toBe(true)
+
+      expect(findByUserIds).toHaveBeenCalledWith([1, 2, 3])
+      expect(create).toHaveBeenCalledWith(
+        { message: 'Doors close', createdAt: NIGHT },
+        [],
+        [],
+      )
+      expect(send).toHaveBeenCalledWith([1], 'Doors close', '/')
+    })
+
+    it('never makes an empty target public', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, publish } = setup({ send })
+
+      await expect(notifier.announce('x', [])).resolves.toBe(true)
+
+      expect(create).not.toHaveBeenCalled()
+      expect(publish).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('resolves false and logs when it cannot be stored', async () => {
+      const { notifier, create, log } = setup()
+      create.mockRejectedValue(new Error('db down'))
+
+      await expect(notifier.announce('x', [1])).resolves.toBe(false)
+
+      expect(log.error).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('loud and silent', () => {

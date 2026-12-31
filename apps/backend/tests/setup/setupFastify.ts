@@ -41,6 +41,7 @@ export default async function setupFastify({
         announcements: { create: async () => ({ id: 1 }) },
         settings: { findValue: async () => null },
         preferences: { findByUserIds: async () => new Map() },
+        activeUserIds: async () => [],
         publish: () => undefined,
         push: null,
         log: fastify.log,

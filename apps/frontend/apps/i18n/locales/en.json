@@ -1430,7 +1430,8 @@
           "helpDesk": "Help desk",
           "foodRuns": "Food runs",
           "duty": "Duty rota",
-          "account": "Account"
+          "account": "Account",
+          "announcements": "Announcements"
         }
       },
       "fields": {
