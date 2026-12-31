@@ -2,6 +2,8 @@ import { addDays } from 'date-fns'
 import useApiCall from '~/composables/utils/useApiCall'
 import getMenu from '~/utils/getMenu'
 import { Language } from '~/types'
+import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import { parseHomeSections } from '@repo/shared/src/homeSections/resolveHomeSections'
 import {
   parseScreenInterval,
   parseScreenPanels,
@@ -25,6 +27,8 @@ export interface Config {
   screenPanels: ScreenPanel[]
   // the seconds a panel of the big screen stays on show
   screenInterval: number
+  // the party's order of the sections of the home page, the order of a player who set none
+  homeSections: HomeSection[]
   // the default night of the push notifications as HH:mm, both empty while there is none
   quietHoursStart: string
   quietHoursEnd: string
@@ -66,6 +70,7 @@ interface SettingsResponse {
     selfRegistrationApproval?: string
     screenPanels?: string
     screenInterval?: string
+    homeSections?: string
     quietHoursStart?: string
     quietHoursEnd?: string
     gameServerPollAgentToken?: string
@@ -89,6 +94,7 @@ export default () => {
         selfRegistrationApproval: true,
         screenPanels: parseScreenPanels(undefined),
         screenInterval: parseScreenInterval(undefined),
+        homeSections: parseHomeSections(undefined),
         quietHoursStart: '',
         quietHoursEnd: '',
         gameServerPollAgentToken: '',
@@ -161,6 +167,9 @@ export default () => {
       )
       settings.value.config.screenInterval = parseScreenInterval(
         response.settings.screenInterval,
+      )
+      settings.value.config.homeSections = parseHomeSections(
+        response.settings.homeSections,
       )
 
       settings.value.config.quietHoursStart =

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -42,6 +43,7 @@ const renderPage = async (
     selfRegistrationApproval: true,
     screenPanels: ['nowNext', 'playing'],
     screenInterval: 20,
+    homeSections: [...HOME_SECTIONS],
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
     gameServerPollAgentToken: '',

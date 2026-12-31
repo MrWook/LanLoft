@@ -1,3 +1,4 @@
+import { resetHomeLayoutState } from '~/utils/homeLayoutState'
 import useApiCall from '~/composables/utils/useApiCall'
 import {
   dropPushSubscription,
@@ -54,6 +55,7 @@ export default () => {
     user.value.mustChangePassword = false
     user.value.isSuper = false
     user.value.permissions = []
+    resetHomeLayoutState()
   }
 
   const checkExpiration = (date?: string | null) => {
