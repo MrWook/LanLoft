@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import {
+  ChatConversationKind,
+  type ChatConversation,
+} from '@repo/shared/src/api/general/chat/chat.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import ChatSidebar from './ChatSidebar.vue'
+
+const conversation = (
+  overrides: Partial<ChatConversation> = {},
+): ChatConversation => ({
+  id: 1,
+  kind: ChatConversationKind.ROOM,
+  name: 'General',
+  partnerId: null,
+  ownerId: null,
+  isFeatureOwned: false,
+  memberIds: [],
+  unreadCount: 0,
+  mentionCount: 0,
+  lastMessageId: null,
+  lastReadMessageId: null,
+  ...overrides,
+})
+
+const renderSidebar = (
+  conversations: ChatConversation[],
+  onlineIds: number[] = [],
+) =>
+  renderComponent(ChatSidebar, {
+    props: {
+      conversations,
+      openId: null,
+      onlineIds: new Set(onlineIds),
+      nicknameOf: (id: number) => (id === 8 ? 'Bert' : undefined),
+      canWrite: true,
+    },
+  })
+
+describe('ChatSidebar', () => {
+  it('shows the unread badge as 99+ above 99 and the mention badge as @2', () => {
+    renderSidebar([
+      conversation({ id: 1, unreadCount: 100 }),
+      conversation({ id: 2, name: 'Crew', unreadCount: 3, mentionCount: 2 }),
+    ])
+
+    expect(
+      within(screen.getByTestId('chat-conversation-1')).getByText('99+'),
+    ).toBeVisible()
+    const crew = within(screen.getByTestId('chat-conversation-2'))
+    expect(crew.getByText('3')).toBeVisible()
+    expect(crew.getByText('@2')).toBeVisible()
+  })
+
+  it('shows no badge without unread messages', () => {
+    renderSidebar([conversation()])
+
+    expect(screen.queryByTestId('chat-unread-badge')).not.toBeInTheDocument()
+  })
+
+  it('shows a green dot for an online direct-message partner', () => {
+    renderSidebar(
+      [
+        conversation({
+          id: 3,
+          kind: ChatConversationKind.DIRECT,
+          name: null,
+          partnerId: 8,
+        }),
+      ],
+      [8],
+    )
+
+    const direct = within(screen.getByTestId('chat-conversation-3'))
+    expect(direct.getByText('Bert')).toBeVisible()
+    expect(direct.getByTestId('chat-online-dot')).toBeVisible()
+  })
+
+  it('shows no dot for an offline partner', () => {
+    renderSidebar([
+      conversation({
+        id: 3,
+        kind: ChatConversationKind.DIRECT,
+        name: null,
+        partnerId: 8,
+      }),
+    ])
+
+    expect(screen.queryByTestId('chat-online-dot')).not.toBeInTheDocument()
+  })
+})

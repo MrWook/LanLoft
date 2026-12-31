@@ -1,10 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  NOTIFICATION_PATHS,
-  NotificationKey,
-} from '@repo/shared/src/api/notificationPaths'
+import { NOTIFICATION_PATHS } from '@repo/shared/src/api/notificationPaths'
 
 const pagesDir = path.join(import.meta.dirname, '../app/pages')
 
@@ -22,12 +19,6 @@ const pageRoutes = fs
     return new RegExp(`^${route || '/'}$`)
   })
 
-// The keys whose page a later task of the chat feature adds, so they leave this list with it.
-const keysWithoutPageYet = new Set<string>([
-  NotificationKey.CHAT_MESSAGE,
-  NotificationKey.CHAT_MENTION,
-])
-
 describe('notification paths', () => {
   it('finds the pages', () => {
     expect(pageRoutes.length).toBeGreaterThan(10)
@@ -35,10 +26,7 @@ describe('notification paths', () => {
 
   it.each(Object.entries(NOTIFICATION_PATHS))(
     'opens a page for %s',
-    (key, notificationPath) => {
-      if (keysWithoutPageYet.has(key)) {
-        return
-      }
+    (_key, notificationPath) => {
       // a query only picks a tab of the page
       const filled = notificationPath
         .replace(/\?.*$/, '')

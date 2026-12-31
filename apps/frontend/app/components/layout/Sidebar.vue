@@ -13,6 +13,15 @@
           inline
           data-testid="sidebar-pending-badge"
         />
+        <VBadge
+          v-if="item.value === 'chat' && chatUnread > 0"
+          :content="
+            chatUnread > CHAT_UNREAD_CAP ? `${CHAT_UNREAD_CAP}+` : chatUnread
+          "
+          color="primary"
+          inline
+          data-testid="sidebar-chat-badge"
+        />
       </template>
     </VList>
     <template #append>
@@ -27,7 +36,9 @@
 import { mdiHome } from '@mdi/js'
 import pkg from '~~/package.json'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import { CHAT_UNREAD_CAP } from '@repo/shared/src/api/general/chat/chat.schema'
 import usePendingSignUps from '~/composables/admin/usePendingSignUps'
+import useChatUnread from '~/composables/useChatUnread'
 import type { MenuRoutes } from '~/composables/useSettings'
 
 interface Props {
@@ -41,6 +52,7 @@ const { author } = pkg
 
 const $i18n = useI18n()
 const { count: pendingCount } = usePendingSignUps()
+const { count: chatUnread } = useChatUnread()
 // Every page in view at once: a group becomes a heading over its pages, instead
 // of a collapsed group that hides them and indents them until their names are cut off
 const items = computed(() => {

@@ -84,7 +84,16 @@ describe('getMenu', () => {
       ],
       [
         'party',
-        ['orders', 'foodRuns', 'board', 'poll', 'helpDesk', 'duty', 'recap'],
+        [
+          'orders',
+          'foodRuns',
+          'board',
+          'chat',
+          'poll',
+          'helpDesk',
+          'duty',
+          'recap',
+        ],
       ],
       [
         'admin',
@@ -265,6 +274,17 @@ describe('getMenu', () => {
     })
     // everyone may browse the Hall of Fame, the recap leaves out the money for them
     expect(recap?.needPermission).toBeUndefined()
+  })
+
+  it('has the chat entry', () => {
+    const party = getMenu().find((entry) => entry.key === 'party')
+
+    expect(party?.children?.find((entry) => entry.id === 45)).toMatchObject({
+      key: 'chat',
+      props: { to: '/general/chat' },
+      needPermission: true,
+      permissionRouteName: 'chatList',
+    })
   })
 
   it('should only name a permission route for protected entries', () => {

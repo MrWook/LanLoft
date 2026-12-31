@@ -8,12 +8,15 @@ import { VLayout } from 'vuetify/components'
 import pkg from '~~/package.json'
 import renderComponent from '~~/tests/utils/renderComponent'
 import type { MenuRoutes } from '~/composables/useSettings'
+import useChatUnread from '~/composables/useChatUnread'
 import usePendingSignUps from '~/composables/admin/usePendingSignUps'
 import Sidebar from './Sidebar.vue'
 
 vi.mock('~/composables/admin/usePendingSignUps', () => ({ default: vi.fn() }))
+vi.mock('~/composables/useChatUnread', () => ({ default: vi.fn() }))
 
 const pending = ref(0)
+const chatUnread = ref(0)
 
 const menu: MenuRoutes[] = [
   {
@@ -62,6 +65,8 @@ describe('Sidebar', () => {
   beforeEach(() => {
     pending.value = 0
     vi.mocked(usePendingSignUps).mockReturnValue({ count: pending })
+    chatUnread.value = 0
+    vi.mocked(useChatUnread).mockReturnValue({ count: chatUnread })
   })
 
   afterEach(() => {
@@ -107,6 +112,37 @@ describe('Sidebar', () => {
     expect(
       screen.queryByTestId('sidebar-pending-badge'),
     ).not.toBeInTheDocument()
+  })
+
+  it('should show the unread chat messages on the chat entry, capped at 99+', async () => {
+    const chatMenu: MenuRoutes[] = [
+      {
+        id: 44,
+        key: 'party',
+        title: 'Party',
+        children: [
+          {
+            id: 45,
+            key: 'chat',
+            title: 'Chat',
+            props: { to: '/general/chat' },
+          },
+        ],
+      },
+    ]
+    chatUnread.value = 5
+
+    renderSidebar({ menu: chatMenu })
+
+    expect(screen.getByTestId('sidebar-chat-badge')).toHaveTextContent('5')
+
+    chatUnread.value = 100
+    await nextTick()
+    expect(screen.getByTestId('sidebar-chat-badge')).toHaveTextContent('99+')
+
+    chatUnread.value = 0
+    await nextTick()
+    expect(screen.queryByTestId('sidebar-chat-badge')).not.toBeInTheDocument()
   })
 
   it('should show every page at once, under the heading of its group', () => {

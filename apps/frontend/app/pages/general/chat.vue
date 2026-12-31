@@ -1,0 +1,420 @@
+<template>
+  <div class="chat-page">
+    <LayoutWidgetPageHeader name="chat" :title="$t('menu.party.chat')">
+      <template v-if="isPhone && selectedId !== null" #prepend>
+        <VBtn
+          icon
+          :aria-label="$t('pages.chat.back')"
+          data-testid="chat-back"
+          @click="closeConversation"
+        >
+          <VIcon :icon="mdiArrowLeft" />
+        </VBtn>
+      </template>
+    </LayoutWidgetPageHeader>
+
+    <div class="chat-layout">
+      <aside v-if="!isPhone || selectedId === null" class="chat-aside">
+        <ChatSidebar
+          :conversations="conversations"
+          :open-id="openId"
+          :online-ids="onlineIds"
+          :nickname-of="nicknameOf"
+          :can-write="canWrite"
+          @select="selectConversation"
+          @new-direct="isDirectDialogOpen = true"
+          @new-group="openGroupDialog(null)"
+        />
+      </aside>
+
+      <section
+        v-if="!isPhone || selectedId !== null"
+        class="chat-conversation"
+        data-testid="chat-conversation"
+      >
+        <template v-if="openConversation">
+          <header class="chat-conversation-header">
+            <ChatOnlineDot v-if="isPartnerOnline" />
+            <h2 class="text-h6 chat-conversation-title">{{ openName }}</h2>
+            <template v-if="isEditableGroup">
+              <VBtn
+                icon
+                size="small"
+                variant="text"
+                :aria-label="$t('pages.chat.editGroup')"
+                data-testid="chat-edit-group"
+                @click="openGroupDialog(openConversation)"
+              >
+                <VIcon :icon="mdiPencil" />
+              </VBtn>
+              <VBtn
+                icon
+                size="small"
+                variant="text"
+                :aria-label="$t('pages.chat.leaveGroup')"
+                data-testid="chat-leave-group"
+                @click="onLeave(openConversation)"
+              >
+                <VIcon :icon="mdiExitToApp" />
+              </VBtn>
+            </template>
+          </header>
+
+          <ChatMessageList
+            ref="list"
+            :conversation-id="openConversation.id"
+            :messages="messages"
+            :has-older="hasOlder"
+            :load-older="loadOlder"
+            :viewer-id="viewerId"
+            :blocked-ids="blockedIds"
+            :can-write="canWrite"
+            :can-moderate="canModerate"
+            :can-block="canBlock"
+            :is-room="isRoom"
+            :nickname-of="nicknameOf"
+            @at-bottom="setAtBottom"
+            @react="toggleReaction"
+            @reply="replyTo = $event"
+            @edit="edit"
+            @remove="onDelete"
+            @block="onBlock"
+            @jump="onJump"
+          />
+
+          <ChatComposer
+            v-if="canWrite"
+            :candidates="mentionCandidates"
+            :online-ids="onlineIds"
+            :reply-to="replyTo"
+            @send="onSend"
+            @cancel-reply="replyTo = null"
+          />
+          <p
+            v-else
+            class="text-medium-emphasis pa-3"
+            data-testid="chat-read-only"
+          >
+            {{ $t('pages.chat.readOnly') }}
+          </p>
+        </template>
+        <p v-else class="text-medium-emphasis pa-4">
+          {{ $t('pages.chat.pickConversation') }}
+        </p>
+      </section>
+    </div>
+
+    <ChatNewConversationDialog
+      v-model="isDirectDialogOpen"
+      :users="users"
+      :online-ids="onlineIds"
+      @pick="openDirect"
+    />
+    <ChatGroupDialog
+      v-model="isGroupDialogOpen"
+      :users="users"
+      :conversation="editedGroup"
+      :submit="submitGroup"
+    />
+    <DialogConfirm
+      v-model="isConfirmDialogOpen"
+      :data="confirmDialogData"
+      :title="$t('pages.chat.delete')"
+      :text="$t('pages.chat.deleteConfirm')"
+      @confirm="onConfirmDelete"
+    />
+    <DialogConfirm
+      v-model="isBlockDialogOpen"
+      :data="blockDialogData"
+      :title="$t('pages.chat.blockAuthor', { name: blockedName })"
+      :text="$t('pages.chat.blockConfirm', { name: blockedName })"
+      :confirm-text="$t('pages.chat.blockAuthor', { name: blockedName })"
+      @confirm="block"
+    />
+    <DialogConfirm
+      v-model="isLeaveDialogOpen"
+      :data="leaveDialogData"
+      :title="$t('pages.chat.leaveGroup')"
+      :text="$t('pages.chat.leaveConfirm', { name: leaveName })"
+      :confirm-text="$t('pages.chat.leaveGroup')"
+      @confirm="onConfirmLeave"
+    />
+  </div>
+</template>
+
+<script lang="ts" setup>
+import { mdiArrowLeft, mdiExitToApp, mdiPencil } from '@mdi/js'
+import { useDisplay } from 'vuetify'
+import {
+  ChatConversationKind,
+  type ChatConversation,
+  type ChatMessage,
+} from '@repo/shared/src/api/general/chat/chat.schema'
+import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import ChatComposer from '~/components/pages/general/chat/ChatComposer.vue'
+import ChatGroupDialog from '~/components/pages/general/chat/ChatGroupDialog.vue'
+import ChatMessageList from '~/components/pages/general/chat/ChatMessageList.vue'
+import ChatNewConversationDialog from '~/components/pages/general/chat/ChatNewConversationDialog.vue'
+import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
+import ChatSidebar from '~/components/pages/general/chat/ChatSidebar.vue'
+import useChat from '~/composables/pages/general/useChat'
+import usePermissions from '~/composables/usePermissions'
+import useUser from '~/composables/useUser'
+import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+
+const $i18n = useI18n()
+useHead({ title: $i18n.t('menu.party.chat') })
+
+const {
+  conversations,
+  openId,
+  messages,
+  hasOlder,
+  onlineIds,
+  users,
+  blockedIds,
+  ready,
+  open,
+  loadOlder,
+  jumpTo,
+  setAtBottom,
+  send,
+  edit,
+  remove,
+  toggleReaction,
+  openDirect,
+  createGroup,
+  editGroup,
+  leave,
+  block,
+} = useChat()
+const { user } = useUser()
+const { checkPermissionByRouteName } = usePermissions()
+const { xs: isPhone } = useDisplay()
+const route = useRoute()
+
+const viewerId = computed(() => user.value.userId)
+const canWrite = computed(() => checkPermissionByRouteName('chatWrite'))
+const canModerate = computed(() => checkPermissionByRouteName('chatModerate'))
+const canBlock = computed(() => checkPermissionByRouteName('chatBlocks'))
+
+const replyTo = ref<ChatMessage | null>(null)
+
+// ?c names the open conversation, so a reload and a link keep it
+const selectedId = computed(() => {
+  const { c } = route.query
+  const raw = Array.isArray(c) ? c.at(0) : c
+  const value = raw ? Number(raw) : Number.NaN
+  return Number.isInteger(value) ? value : null
+})
+
+watch(
+  selectedId,
+  async (id) => {
+    replyTo.value = null
+    if (id !== null) {
+      await open(id)
+    }
+  },
+  { immediate: true },
+)
+
+// A conversation of the link that the viewer can't read (or doesn't have any more) leaves the address clean.
+void ready.then(async () => {
+  const id = selectedId.value
+  if (id !== null && !conversations.value.some((entry) => entry.id === id)) {
+    await navigateTo({ query: {} })
+  }
+})
+
+const selectConversation = async (id: number) => {
+  await navigateTo({ query: { c: String(id) } })
+}
+
+const closeConversation = async () => {
+  await navigateTo({ query: {} })
+}
+
+const openConversation = computed(
+  () => conversations.value.find(({ id }) => id === openId.value) ?? null,
+)
+
+const isRoom = computed(
+  () => openConversation.value?.kind === ChatConversationKind.ROOM,
+)
+
+// a mention names someone who gets the message, so the people of the conversation: everyone for a chat room
+const mentionCandidates = computed(() => {
+  const conversation = openConversation.value
+  if (!conversation || conversation.kind === ChatConversationKind.ROOM) {
+    return users.value
+  }
+  return users.value.filter(({ id }) => conversation.memberIds.includes(id))
+})
+
+// Nicknames of the users list, and of everyone who wrote in the open conversation (the viewer is not in the list)
+const nicknames = computed(() => {
+  const known = new Map<number, string>()
+  messages.value.forEach(({ authorId, authorNickname }) => {
+    known.set(authorId, authorNickname)
+  })
+  users.value.forEach(({ id, nickname }) => {
+    known.set(id, nickname)
+  })
+  return known
+})
+const nicknameOf = (userId: number) => nicknames.value.get(userId)
+
+const openName = computed(() => {
+  const conversation = openConversation.value
+  if (!conversation) {
+    return ''
+  }
+  if (conversation.kind === ChatConversationKind.DIRECT) {
+    const partner =
+      conversation.partnerId === null
+        ? undefined
+        : nicknameOf(conversation.partnerId)
+    return partner ?? $i18n.t('pages.chat.unknownUser')
+  }
+  return conversation.name ?? ''
+})
+
+const isPartnerOnline = computed(() => {
+  const conversation = openConversation.value
+  return (
+    conversation?.kind === ChatConversationKind.DIRECT &&
+    conversation.partnerId !== null &&
+    onlineIds.value.has(conversation.partnerId)
+  )
+})
+
+// Only a chat group is edited or left by hand, a chat room belongs to the admin and a feature's group to the feature
+const isEditableGroup = computed(
+  () =>
+    canWrite.value &&
+    openConversation.value?.kind === ChatConversationKind.GROUP &&
+    !openConversation.value.isFeatureOwned,
+)
+
+const onSend = async (payload: {
+  body: string
+  reply: { messageId: number; ping: boolean } | undefined
+}) => {
+  replyTo.value = null
+  await send(payload.body, payload.reply)
+}
+
+const list = ref<InstanceType<typeof ChatMessageList> | null>(null)
+const onJump = async (messageId: number) => {
+  await jumpTo(messageId)
+  await list.value?.scrollToMessage(messageId)
+}
+
+const isDirectDialogOpen = ref(false)
+const isGroupDialogOpen = ref(false)
+const editedGroup = ref<ChatConversation | null>(null)
+const openGroupDialog = (conversation: ChatConversation | null) => {
+  editedGroup.value = conversation
+  isGroupDialogOpen.value = true
+}
+
+const submitGroup = async (name: string, memberIds: readonly number[]) => {
+  const group = editedGroup.value
+  if (group) {
+    await editGroup(group.id, { name, memberIds })
+  } else {
+    await createGroup(name, memberIds)
+    // the new group is open, so the address follows
+    if (openId.value !== null) {
+      await selectConversation(openId.value)
+    }
+  }
+}
+
+const { isConfirmDialogOpen, confirmDialogData, onDelete } =
+  useConfirmationDialog<ChatMessage>()
+const onConfirmDelete = async (message: ChatMessage) => {
+  await remove(message.id)
+}
+
+const {
+  isConfirmDialogOpen: isBlockDialogOpen,
+  confirmDialogData: blockDialogData,
+  onDelete: onBlock,
+} = useConfirmationDialog<number>()
+const blockedName = computed(() =>
+  blockDialogData.value === undefined
+    ? ''
+    : (nicknameOf(blockDialogData.value) ?? $i18n.t('pages.chat.unknownUser')),
+)
+
+const {
+  isConfirmDialogOpen: isLeaveDialogOpen,
+  confirmDialogData: leaveDialogData,
+  onDelete: onLeave,
+} = useConfirmationDialog<ChatConversation>()
+const leaveName = computed(() => leaveDialogData.value?.name ?? '')
+const onConfirmLeave = async (group: ChatConversation) => {
+  await leave(group.id)
+  if (selectedId.value === group.id) {
+    await closeConversation()
+  }
+}
+</script>
+
+<style scoped>
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  /* the conversation fills the screen below the app bar, and its list scrolls inside */
+  height: calc(100dvh - var(--v-layout-top, 64px) - 32px);
+  min-height: 360px;
+}
+
+.chat-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 16px;
+}
+
+.chat-aside {
+  flex: none;
+  width: 280px;
+  overflow-y: auto;
+  border-radius: 4px;
+  background: rgb(var(--v-theme-surface));
+}
+
+.chat-conversation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 4px;
+  background: rgb(var(--v-theme-surface));
+}
+
+.chat-conversation-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+
+.chat-conversation-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .chat-aside {
+    width: 100%;
+  }
+}
+</style>

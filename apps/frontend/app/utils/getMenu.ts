@@ -11,6 +11,7 @@ import {
   mdiBullhorn,
   mdiCardAccountDetails,
   mdiCart,
+  mdiChat,
   mdiClipboardList,
   mdiClock,
   mdiCog,
@@ -149,6 +150,13 @@ export default () => {
           props: { to: '/general/board', prependIcon: mdiBulletinBoard },
           needPermission: true,
           permissionRouteName: 'boardList',
+        },
+        {
+          id: 45,
+          key: 'chat',
+          props: { to: '/general/chat', prependIcon: mdiChat },
+          needPermission: true,
+          permissionRouteName: 'chatList',
         },
         {
           id: 4,

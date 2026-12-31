@@ -1,0 +1,56 @@
+<template>
+  <div v-if="reactions.length" class="chat-reactions">
+    <VChip
+      v-for="reaction in reactions"
+      :key="reaction.emoji"
+      size="small"
+      :variant="isReacted(reaction) ? 'flat' : 'outlined'"
+      :color="isReacted(reaction) ? 'primary' : undefined"
+      :disabled="!canWrite"
+      :title="titleOf(reaction)"
+      :aria-pressed="isReacted(reaction)"
+      data-testid="chat-reaction"
+      @click="emit('toggle', reaction.emoji)"
+    >
+      <!-- plain text, an emoji and a count -->
+      {{ reaction.emoji }} {{ reaction.userIds.length }}
+    </VChip>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import type { ChatMessage } from '@repo/shared/src/api/general/chat/chat.schema'
+
+type Reaction = ChatMessage['reactions'][number]
+
+interface Props {
+  reactions: readonly Reaction[]
+  viewerId: number | null
+  canWrite: boolean
+  nicknameOf: (userId: number) => string | undefined
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<{ toggle: [emoji: string] }>()
+const $i18n = useI18n()
+
+const isReacted = (reaction: Reaction) =>
+  props.viewerId !== null && reaction.userIds.includes(props.viewerId)
+
+const titleOf = (reaction: Reaction) =>
+  $i18n.t('pages.chat.reactionTitle', {
+    emoji: reaction.emoji,
+    names: reaction.userIds
+      .map((id) => props.nicknameOf(id) ?? $i18n.t('pages.chat.unknownUser'))
+      .join(', '),
+  })
+</script>
+
+<style scoped>
+.chat-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+</style>

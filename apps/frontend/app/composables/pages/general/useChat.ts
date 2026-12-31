@@ -22,6 +22,7 @@ import {
 } from '@repo/shared/src/api/notificationAreas'
 import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
 import useApiCall from '~/composables/utils/useApiCall'
+import { useChatUnreadState } from '~/composables/useChatUnread'
 import useChatSound from '~/composables/utils/useChatSound'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
@@ -83,6 +84,12 @@ export default function useChat() {
   const totalUnread = computed(() =>
     conversations.value.reduce((sum, { unreadCount }) => sum + unreadCount, 0),
   )
+
+  // the badge of the sidebar follows what the page shows, so reading a conversation lowers it at once
+  const sharedUnread = useChatUnreadState()
+  watch(totalUnread, (total) => {
+    sharedUnread.value = total
+  })
 
   const newestSidebar = useNewestRequest()
   const loadConversations = async () => {
