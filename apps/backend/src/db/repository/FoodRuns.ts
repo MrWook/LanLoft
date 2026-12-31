@@ -757,8 +757,8 @@ class FoodRunRepository {
     )
   }
 
-  // Marks a cash share as paid or not. A share booked from the balance is paid already. Locks the run, so it waits for a
-  // send that may book the participant.
+  // Marks a cash share as paid or not. A share booked from the balance is paid already, and a canceled run owes nothing.
+  // Locks the run, so it waits for a send that may book the participant or a cancel.
   async setPaid(
     id: number,
     userId: number,
@@ -767,7 +767,10 @@ class FoodRunRepository {
   ): Promise<void> {
     await this.db.transaction(
       async (transaction) => {
-        await this.lockRun(transaction, id)
+        const run = await this.lockRun(transaction, id)
+        if (run.status === FoodRunStatus.CANCELED) {
+          throw new FoodRunError(ErrorCodes.foodRunStatusInvalid)
+        }
         const participant = and(
           eq(foodRunParticipantsTable.foodRunId, id),
           eq(foodRunParticipantsTable.userId, userId),

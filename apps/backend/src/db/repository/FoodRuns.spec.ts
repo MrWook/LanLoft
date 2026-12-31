@@ -731,6 +731,22 @@ describe('FoodRunRepository', () => {
     )
   })
 
+  it('setPaid refuses a share of a canceled run', async () => {
+    const { id, host, c } = await seedSentScenario()
+    await repository.send(id, host.id, SENT_AT)
+    await repository.cancel(id, host.id, LATER)
+
+    await expectFoodRunError(
+      repository.setPaid(id, c.id, true, LATER),
+      ErrorCodes.foodRunStatusInvalid,
+    )
+    expect(
+      (await repository.findParticipants(id)).find(
+        (participant) => participant.userId === c.id,
+      )?.paidAt,
+    ).toBeNull()
+  })
+
   it('deleting the host keeps the run with a null host', async () => {
     const host = await seedUser()
     const { id } = await seedRun(host.id)
