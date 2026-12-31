@@ -50,6 +50,19 @@ describe('toTicketEntry', () => {
     ).toBe('Nick')
   })
 
+  it('reports no claim time when the claimer is gone', () => {
+    const entry = toTicketEntry(
+      ticketRow({
+        claimedByUserId: null,
+        claimedAt: new Date('2026-11-21T10:05:00.000Z'),
+        claimerUsername: null,
+      }),
+    )
+
+    expect(entry.status).toBe(HelpDeskStatus.OPEN)
+    expect(entry.claimedAt).toBeNull()
+  })
+
   it('treats a claimed ticket without a claimer as open', () => {
     const entry = toTicketEntry(
       ticketRow({ claimedByUserId: 7, claimerUsername: null }),

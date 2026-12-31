@@ -28,7 +28,7 @@ const toTicketEntry = (row: HelpDeskTicketRow): HelpDeskTicketEntry => {
     seat: row.seatLabel,
     status,
     createdAt: row.createdAt.toISOString(),
-    claimedAt: row.claimedAt?.toISOString() ?? null,
+    claimedAt: claimer !== null ? (row.claimedAt?.toISOString() ?? null) : null,
     closedAt: row.closedAt?.toISOString() ?? null,
     asker: {
       id: row.userId,
