@@ -11,4 +11,6 @@ export const updateGamesDataResponseSchema = Type.Object({
   }),
 })
 
-export type UpdateGamesDataResponseSchema = Static<typeof updateGamesDataResponseSchema>
+export type UpdateGamesDataResponseSchema = Static<
+  typeof updateGamesDataResponseSchema
+>

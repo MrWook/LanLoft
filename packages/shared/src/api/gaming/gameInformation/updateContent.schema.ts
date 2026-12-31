@@ -14,4 +14,6 @@ export const updateContentPayloadSchema = Type.Object({
 
 export type UpdateContentParamsSchema = Static<typeof updateContentParamsSchema>
 export type UpdateContentBodySchema = Static<typeof updateContentBodySchema>
-export type UpdateContentPayloadSchema = Static<typeof updateContentPayloadSchema> 
+export type UpdateContentPayloadSchema = Static<
+  typeof updateContentPayloadSchema
+>
