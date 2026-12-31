@@ -1073,7 +1073,8 @@ const exampleVenue: ExampleElement[] = [
   { kind: SeatingElementKind.WALL, x: 450, y: 1420, widthCm: 750, depthCm: 30 },
 ]
 
-// The active plan is the example venue with four attendees seated, next to an empty one; menu 6 shows the public page
+// The active plan is the example venue with four attendees seated, next to an empty one. The public page is menu 6,
+// which the menu seed activates like every entry.
 const seedSeating = async (
   db: MySql2Database,
   userId: (username: string) => number,
@@ -1129,7 +1130,7 @@ const seedSeating = async (
 
 // Three searches before the fixed clock of the screenshots (14:00 Europe/Berlin, the instants are UTC): an open one with
 // a free place, which the home page lists, a full open one and a running one. The visual backend doesn't run the closer,
-// so none of them closes. Menu 11 shows the page.
+// so none of them closes. The page is menu 11, which the menu seed activates like every entry.
 const seedGameSearches = async (
   db: MySql2Database,
   userId: (username: string) => number,
