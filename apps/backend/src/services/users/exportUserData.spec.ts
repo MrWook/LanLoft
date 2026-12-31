@@ -73,7 +73,11 @@ describe('exportUserData', () => {
     })
     await balance.seedTransaction(userId, 500, BalanceTransactionKind.TOP_UP)
     await posts.seedEntry(userId, { title: `${label} post` })
-    await tickets.seedEntry({ userId, text: `${label} ticket` })
+    await tickets.seedEntry({
+      userId,
+      text: `${label} ticket`,
+      answer: `${label} answer`,
+    })
     await audit.seedEntry({
       userId,
       username,
@@ -133,6 +137,9 @@ describe('exportUserData', () => {
     expect(result!.boardPosts.map((post) => post.title)).toEqual(['first post'])
     expect(result!.helpDeskTickets.map((ticket) => ticket.text)).toEqual([
       'first ticket',
+    ])
+    expect(result!.helpDeskTickets.map((ticket) => ticket.answer)).toEqual([
+      'first answer',
     ])
     expect(result!.auditEntries.map((entry) => entry.change)).toEqual([
       'first change',

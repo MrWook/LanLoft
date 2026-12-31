@@ -105,6 +105,8 @@ const exportHelpDeskTicketSchema = Type.Object({
   createdAt: dateString,
   claimedAt: nullableDateString,
   closedAt: nullableDateString,
+  // what the duty answered when they closed the ticket
+  answer: nullableString,
 })
 
 const exportGameSearchSchema = Type.Object({

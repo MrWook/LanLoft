@@ -183,6 +183,7 @@ const exportUserData = async (
       createdAt: helpDeskTicketsTable.createdAt,
       claimedAt: helpDeskTicketsTable.claimedAt,
       closedAt: helpDeskTicketsTable.closedAt,
+      answer: helpDeskTicketsTable.answer,
     })
     .from(helpDeskTicketsTable)
     .where(eq(helpDeskTicketsTable.userId, userId))
