@@ -148,6 +148,52 @@ describe('markdownFactory', () => {
     })
   })
 
+  // content written for showdown has to render the same with any other parser
+  describe('compatibility', () => {
+    it('should accept a heading without a space after the #', () => {
+      expect(render('#FAQ')).toBe('<h1 id="faq">FAQ</h1>')
+    })
+
+    it('should lowercase a custom id', () => {
+      expect(render('# A {MyId}')).toBe('<h1 id="myid">A</h1>')
+    })
+
+    it('should give equal headings numbered ids', () => {
+      expect(render('## Why?\n\n## Why?')).toMatch(
+        /^<h2 id="why-">Why\?<\/h2>\n?<h2 id="why-1">Why\?<\/h2>$/,
+      )
+    })
+
+    it('should keep umlauts and replace quotes in ids', () => {
+      expect(render(`## Ä "quote" it's`)).toMatch(/^<h2 id="ä-quote-it-s">/)
+    })
+
+    it('should not linkify bare urls', () => {
+      expect(render('see https://example.com')).toBe(
+        '<p>see https://example.com</p>',
+      )
+    })
+
+    it('should show task list boxes as text', () => {
+      const html = render('- [ ] task')
+
+      expect(html).toContain('[ ] task')
+      expect(html).not.toMatch(/&lt;input|<input/)
+    })
+
+    it('should show a raw html block as a paragraph of text', () => {
+      expect(render('a\n\n<div>x</div>')).toBe(
+        '<p>a</p>\n<p>&lt;div&gt;x&lt;/div&gt;</p>',
+      )
+    })
+
+    it('should keep the html of headings findable by markdownHeadings', () => {
+      expect(render('## Is **smoking** allowed?')).toBe(
+        '<h2 id="is-smoking-allowed-">Is <strong>smoking</strong> allowed?</h2>',
+      )
+    })
+  })
+
   it('should turn mailto links into a mail link', () => {
     expect(render('[mail us](mailto:info@example.com)')).toContain(
       '<a href="mailto:info@example.com">',
