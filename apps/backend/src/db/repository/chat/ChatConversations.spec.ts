@@ -281,7 +281,7 @@ describe('ChatConversationsRepository', () => {
         memberIds: [],
       })
 
-      await repository.markRead(room.id, user, first.id)
+      await repository.markRead(room, user, first.id)
 
       expect(await find()).toMatchObject({
         unreadCount: 1,
@@ -717,14 +717,42 @@ describe('ChatConversationsRepository', () => {
       const readOf = async () =>
         (await repository.findMembers(group.id)).at(0)?.lastReadMessageId
 
-      await repository.markRead(group.id, user, 10)
+      await repository.markRead(group, user, 10)
       expect(await readOf()).toBe(10)
 
-      await repository.markRead(group.id, user, 4)
+      await repository.markRead(group, user, 4)
       expect(await readOf()).toBe(10)
 
-      await repository.markRead(group.id, user, 12)
+      await repository.markRead(group, user, 12)
       expect(await readOf()).toBe(12)
+    })
+
+    it('should give a reader of a room a row, but bring no removed member of a group or direct message back', async () => {
+      const [user, partner] = [await seedUser(), await seedUser()]
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1010,
+      })
+      const group = await seedConversation()
+      const direct = await repository.seedDirect(partner, await seedUser())
+      conversationIds.push(direct.id)
+
+      await repository.markRead(room, user, 3)
+      await repository.markRead(group, user, 3)
+      await repository.markRead(direct, user, 3)
+
+      expect(
+        (await repository.findMembers(room.id)).map((member) => [
+          member.userId,
+          member.lastReadMessageId,
+        ]),
+      ).toEqual([[user, 3]])
+      expect(await repository.findMembers(group.id)).toEqual([])
+      expect(
+        (await repository.findMembers(direct.id)).map(
+          (member) => member.userId,
+        ),
+      ).not.toContain(user)
     })
   })
 

@@ -60,7 +60,7 @@ const setup = (
   )
   const createMock = vi
     .spyOn(ChatMessagesRepository.prototype, 'create')
-    .mockResolvedValue(9)
+    .mockResolvedValue({ status: 'created', id: 9 })
   const stored = chatMessage({ conversationId: conversation.id })
   vi.spyOn(ChatMessagesRepository.prototype, 'toChatMessage').mockResolvedValue(
     stored,
@@ -114,6 +114,19 @@ describe('POST /general/chat/:id/messages', () => {
       replyToMessageId: null,
       mentionedUserIds: [],
     })
+  })
+
+  it('answers notFound and tells nobody when the viewer was removed after the check', async () => {
+    const { createMock } = setup()
+    createMock.mockResolvedValue({ status: 'notFound' })
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const usersMock = vi.spyOn(liveUpdates, 'sendToUsers')
+
+    const response = await send({ body: 'hello' }, 7, prepare)
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.notFound)
+    expect(usersMock).not.toHaveBeenCalled()
   })
 
   describe('in a read-only room', () => {

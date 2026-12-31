@@ -128,14 +128,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         )
       }
 
-      const messageId = await messages.create({
+      // The repository checks the membership again under the conversation's lock, as the viewer may have been
+      // removed from the chat group since loadReadableConversation.
+      const created = await messages.create({
         conversationId: conversation.id,
         authorId: userId,
         body,
         replyToMessageId: replyToMessageId ?? null,
         mentionedUserIds,
       })
-      const message = await messages.toChatMessage(messageId)
+      if (created.status === 'notFound') {
+        throw fastify.customErrors.notFound({ origin: 'chatWrite' })
+      }
+      const message = await messages.toChatMessage(created.id)
       if (!message) {
         throw fastify.customErrors.notFound({ origin: 'chatWrite' })
       }

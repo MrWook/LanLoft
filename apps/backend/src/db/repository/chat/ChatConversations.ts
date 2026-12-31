@@ -588,13 +588,14 @@ class ChatConversationsRepository {
     return row?.userId ?? null
   }
 
-  // The caller checked that the user may read the conversation, so a non-member never gets a marker here.
+  // The caller checked that the user may read the conversation. A removal that lands after that check leaves the
+  // removed member without a row, and moveReadMarker never brings one back in a chat group or a direct message.
   async markRead(
-    conversationId: number,
+    conversation: ReadMarkerConversation,
     userId: number,
     messageId: number,
   ): Promise<void> {
-    await upsertReadMarker(this.db, conversationId, userId, messageId)
+    await moveReadMarker(this.db, conversation, userId, messageId)
   }
 
   async findRooms(): Promise<ChatConversationsTable[]> {
@@ -796,27 +797,41 @@ class ChatConversationsRepository {
   }
 }
 
+export type ReadMarkerConversation = Pick<ChatConversationsTable, 'id' | 'kind'>
+
 // Shared with the message create, which moves the author's marker in its own transaction. The greater id wins, so a
-// late request never moves the marker backwards.
-export const upsertReadMarker = async (
+// late request never moves the marker backwards. In a chat room the row only holds the marker, so a reader without one
+// gets it. In a chat group or a direct message the row is the membership: a send or a read that passed its check
+// before the member was removed must not insert it again, so only an existing row is moved.
+export const moveReadMarker = async (
   executor: Executor,
-  conversationId: number,
+  conversation: ReadMarkerConversation,
   userId: number,
   messageId: number,
 ): Promise<void> => {
+  const lastReadMessageId = sql`greatest(coalesce(${chatMembersTable.lastReadMessageId}, 0), ${messageId})`
+  if (conversation.kind !== ChatConversationKind.ROOM) {
+    await executor
+      .update(chatMembersTable)
+      .set({ lastReadMessageId })
+      .where(
+        and(
+          eq(chatMembersTable.conversationId, conversation.id),
+          eq(chatMembersTable.userId, userId),
+        ),
+      )
+      .execute()
+    return
+  }
   await executor
     .insert(chatMembersTable)
     .values({
-      conversationId,
+      conversationId: conversation.id,
       userId,
       lastReadMessageId: messageId,
       joinedAt: new Date(),
     })
-    .onDuplicateKeyUpdate({
-      set: {
-        lastReadMessageId: sql`greatest(coalesce(${chatMembersTable.lastReadMessageId}, 0), ${messageId})`,
-      },
-    })
+    .onDuplicateKeyUpdate({ set: { lastReadMessageId } })
     .execute()
 }
 

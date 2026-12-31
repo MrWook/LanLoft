@@ -2,6 +2,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm'
 import {
   CHAT_REACTION_EMOJI_LIMIT,
+  ChatConversationKind,
   type ChatMessage,
   type ChatReaction,
 } from '@repo/shared/src/api/general/chat/chat.schema'
@@ -12,7 +13,8 @@ import chatMessagesTable, {
 import chatMentionsTable from '../../schema/chat/chatMentions'
 import chatReactionsTable from '../../schema/chat/chatReactions'
 import usersTable from '../../schema/users'
-import { upsertReadMarker } from './ChatConversations'
+import chatMembersTable from '../../schema/chat/chatMembers'
+import { moveReadMarker } from './ChatConversations'
 
 export interface ChatPageQuery {
   before?: number
@@ -28,6 +30,9 @@ export interface NewChatMessage {
   replyToMessageId: number | null
   mentionedUserIds: readonly number[]
 }
+
+export type ChatMessageCreateResult =
+  { status: 'created'; id: number } | { status: 'notFound' }
 
 export type ChatReactionResult = 'added' | 'limit'
 
@@ -221,16 +226,45 @@ class ChatMessagesRepository {
     })
   }
 
-  async create(message: NewChatMessage): Promise<number> {
+  async create(message: NewChatMessage): Promise<ChatMessageCreateResult> {
     return await this.db.transaction(async (transaction) => {
       // The insert's foreign key check takes a shared lock on the conversation, which two senders would then both
       // hold while each waits to update it. Taking the exclusive lock first makes the sends run one after the other.
-      await transaction
-        .select({ id: chatConversationsTable.id })
-        .from(chatConversationsTable)
-        .where(eq(chatConversationsTable.id, message.conversationId))
-        .for('update')
-        .execute()
+      const conversation = (
+        await transaction
+          .select({
+            id: chatConversationsTable.id,
+            kind: chatConversationsTable.kind,
+          })
+          .from(chatConversationsTable)
+          .where(eq(chatConversationsTable.id, message.conversationId))
+          .for('update')
+          .execute()
+      ).at(0)
+      if (!conversation) {
+        return { status: 'notFound' }
+      }
+      // The route checked the membership before, but the owner's edit, a feature group's sync or a leave may have
+      // removed the author since. Each of them takes this lock, so the row read now is the current one, and a removed
+      // member's message is refused instead of slipping in.
+      if (conversation.kind !== ChatConversationKind.ROOM) {
+        const membership = (
+          await transaction
+            .select({ userId: chatMembersTable.userId })
+            .from(chatMembersTable)
+            .where(
+              and(
+                eq(chatMembersTable.conversationId, conversation.id),
+                eq(chatMembersTable.userId, message.authorId),
+              ),
+            )
+            .for('update')
+            .execute()
+        ).at(0)
+        if (!membership) {
+          return { status: 'notFound' }
+        }
+      }
       const [{ insertId }] = await transaction
         .insert(chatMessagesTable)
         .values({
@@ -258,13 +292,13 @@ class ChatMessagesRepository {
         .where(eq(chatConversationsTable.id, message.conversationId))
         .execute()
       // One's own message is never unread.
-      await upsertReadMarker(
+      await moveReadMarker(
         transaction,
-        message.conversationId,
+        conversation,
         message.authorId,
         insertId,
       )
-      return insertId
+      return { status: 'created', id: insertId }
     })
   }
 

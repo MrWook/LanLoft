@@ -36,7 +36,7 @@ const setup = async ({
   ])
   const createMock = vi
     .spyOn(ChatMessagesRepository.prototype, 'create')
-    .mockResolvedValue(9)
+    .mockResolvedValue({ status: 'created', id: 9 })
   vi.spyOn(ChatMessagesRepository.prototype, 'toChatMessage').mockResolvedValue(
     chatMessage({ id: 9, conversationId: 3 }),
   )
@@ -110,6 +110,16 @@ describe('postAnnouncementToChat', () => {
     await postAnnouncementToChat(app, { authorId: 5, message: 'Hi' })
 
     expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('publishes nothing when the room was removed before the post', async () => {
+    const { app, sendMock, createMock, pingMock } = await setup()
+    createMock.mockResolvedValue({ status: 'notFound' })
+
+    await postAnnouncementToChat(app, { authorId: 5, message: 'Hi' })
+
+    expect(sendMock).not.toHaveBeenCalled()
+    expect(pingMock).not.toHaveBeenCalled()
   })
 
   it('skips the post when the author is gone and logs a warning', async () => {

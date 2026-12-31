@@ -47,7 +47,14 @@ describe('POST /general/chat/:id/read', () => {
     const response = await read()
 
     expect(response.statusCode).toBe(200)
-    expect(markMock).toHaveBeenCalledWith(7, ATTENDEE.userId, 9)
+    expect(markMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 7,
+        kind: ChatConversationKind.GROUP,
+      }) as unknown,
+      ATTENDEE.userId,
+      9,
+    )
   })
 
   it("tells only the reader's own sockets, so the badge drops on the other devices", async () => {
@@ -87,7 +94,11 @@ describe('POST /general/chat/:id/read', () => {
 
     expect(response.statusCode).toBe(200)
     expect(markMock).toHaveBeenCalledTimes(1)
-    expect(markMock).toHaveBeenCalledWith(7, ATTENDEE.userId, 2)
+    expect(markMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 7 }) as unknown,
+      ATTENDEE.userId,
+      2,
+    )
   })
 
   it('refuses a message of another conversation', async () => {

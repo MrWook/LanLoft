@@ -40,7 +40,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // The repository keeps the greatest id, so a late request of an older message changes nothing
       await new ChatConversationsRepository(fastify.db).markRead(
-        conversation.id,
+        conversation,
         userId,
         message.id,
       )

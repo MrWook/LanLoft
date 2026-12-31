@@ -52,14 +52,18 @@ const postAnnouncementToChat = async (
     }
 
     const messages = new ChatMessagesRepository(fastify.db)
-    const messageId = await messages.create({
+    const created = await messages.create({
       conversationId: room.id,
       authorId: input.authorId,
       body: fitToChat(input.message),
       replyToMessageId: null,
       mentionedUserIds: [],
     })
-    const message = await messages.toChatMessage(messageId)
+    // A room removed since findRooms takes no message.
+    if (created.status === 'notFound') {
+      return
+    }
+    const message = await messages.toChatMessage(created.id)
     if (!message) {
       return
     }
