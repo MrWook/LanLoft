@@ -115,28 +115,40 @@ export const roundLabel = (
   return { key: `${stageKey}.round`, params: { n: round } }
 }
 
+// The places a placement bracket plays for. A bracket stores the first place it decides as the group of its matches
+// and plays for as many places as it has teams.
+export const placementPlaces = (
+  group: number,
+  matches: TournamentDetailsMatch[],
+): { from: number; to: number } => {
+  const teamIds = new Set(
+    matches
+      .filter(
+        (match) =>
+          match.stage === TournamentMatchStage.PLACEMENT &&
+          match.group === group,
+      )
+      .flatMap(({ teams }) => teams.map(({ teamId }) => teamId)),
+  )
+  return { from: group, to: group + teamIds.size - 1 }
+}
+
 // What a match is called among the matches of its tournament: the rounds of its stage tell which one is the final, the
 // teams of a placement bracket which places it plays for
 export const matchLabel = (
   match: TournamentDetailsMatch,
   matches: TournamentDetailsMatch[],
 ): TournamentLabel => {
-  const ofStage = matches.filter(({ stage }) => stage === match.stage)
-  const roundCount = Math.max(match.round, ...ofStage.map(({ round }) => round))
+  const roundCount = Math.max(
+    match.round,
+    ...matches
+      .filter(({ stage }) => stage === match.stage)
+      .map(({ round }) => round),
+  )
 
   if (match.stage === TournamentMatchStage.PLACEMENT && match.group !== null) {
-    const teamIds = new Set(
-      ofStage
-        .filter(({ group }) => group === match.group)
-        .flatMap(({ teams }) => teams.map(({ teamId }) => teamId)),
-    )
-    return roundLabel(
-      match.stage,
-      match.round,
-      roundCount,
-      match.group,
-      match.group + teamIds.size - 1,
-    )
+    const { from, to } = placementPlaces(match.group, matches)
+    return roundLabel(match.stage, match.round, roundCount, from, to)
   }
   return roundLabel(match.stage, match.round, roundCount, match.group)
 }

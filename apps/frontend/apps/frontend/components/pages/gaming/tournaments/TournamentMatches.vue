@@ -59,6 +59,7 @@ import TournamentLeagueTable from '~/components/pages/gaming/tournaments/Tournam
 import TournamentMatchList from '~/components/pages/gaming/tournaments/TournamentMatchList.vue'
 import {
   groupName,
+  placementPlaces,
   roundLabel,
   type TournamentLabel,
 } from '~/components/pages/gaming/tournaments/tournamentLabels'
@@ -184,14 +185,12 @@ const placementBrackets = (): BracketView[] => {
   return [...byFirstPlace.entries()]
     .sort(([first], [second]) => first - second)
     .map(([firstPlace, matches]) => {
-      const teamIds = new Set(
-        matches.flatMap((match) => match.teams.map(({ teamId }) => teamId)),
-      )
+      const { from, to } = placementPlaces(firstPlace, matches)
       return bracketOf(
         `${PLACEMENT}-${firstPlace}`,
         PLACEMENT,
         matches,
-        roundLabel(PLACEMENT, 1, 1, firstPlace, firstPlace + teamIds.size - 1),
+        roundLabel(PLACEMENT, 1, 1, from, to),
       )
     })
 }

@@ -8,6 +8,7 @@ import { createMatch, createMatchTeam } from '~~/tests/utils/tournamentDetails'
 import {
   groupName,
   matchLabel,
+  placementPlaces,
   roundLabel,
   settingsSummary,
   type TournamentLabel,
@@ -121,6 +122,55 @@ describe('roundLabel', () => {
       key: `${stages}.round`,
       params: { n: 4 },
     })
+  })
+})
+
+describe('placementPlaces', () => {
+  const { PLACEMENT, BRACKET } = TournamentMatchStage
+
+  it('should span as many places as the bracket has teams, from its first place', () => {
+    const matches = [
+      createMatch(1, {
+        stage: PLACEMENT,
+        group: 5,
+        teams: [createMatchTeam(1, 0), createMatchTeam(2, 1)],
+      }),
+      // the winners of both matches meet in the final of the bracket, they are not new teams
+      createMatch(2, {
+        stage: PLACEMENT,
+        group: 5,
+        teams: [createMatchTeam(3, 0), createMatchTeam(4, 1)],
+      }),
+      createMatch(3, {
+        stage: PLACEMENT,
+        group: 5,
+        teams: [createMatchTeam(1, 0), createMatchTeam(3, 1)],
+      }),
+    ]
+
+    expect(placementPlaces(5, matches)).toEqual({ from: 5, to: 8 })
+  })
+
+  it('should leave out the matches of other brackets and of other stages', () => {
+    const matches = [
+      createMatch(1, {
+        stage: PLACEMENT,
+        group: 3,
+        teams: [createMatchTeam(1, 0), createMatchTeam(2, 1)],
+      }),
+      createMatch(2, {
+        stage: PLACEMENT,
+        group: 5,
+        teams: [createMatchTeam(3, 0), createMatchTeam(4, 1)],
+      }),
+      createMatch(3, {
+        stage: BRACKET,
+        group: 3,
+        teams: [createMatchTeam(5, 0), createMatchTeam(6, 1)],
+      }),
+    ]
+
+    expect(placementPlaces(3, matches)).toEqual({ from: 3, to: 4 })
   })
 })
 

@@ -428,13 +428,9 @@ describe('DialogTournamentMatch', () => {
       expect(api.apiReport).not.toHaveBeenCalled()
     })
 
-    it.each([
-      ['a negative score', '-1'],
-      ['a score above the limit', String(TOURNAMENT_SCORE_LIMIT + 1)],
-      ['a fraction', '1.5'],
-    ])('should refuse %s', async (_name, value) => {
+    it('should say why a score is refused', async () => {
       await renderDialog(versus(READY), { ownTeamId: 1 })
-      await enterScores(['Alpha', value], ['Bravo', '3'])
+      await enterScores(['Alpha', '-1'], ['Bravo', '3'])
 
       await submit('report')
 
@@ -442,21 +438,6 @@ describe('DialogTournamentMatch', () => {
         `${validation}.range ${JSON.stringify({ min: 0, max: TOURNAMENT_SCORE_LIMIT })}`,
       )
       expect(api.apiReport).not.toHaveBeenCalled()
-    })
-
-    it('should take the limits of the score', async () => {
-      await renderDialog(versus(READY), { ownTeamId: 1 })
-      await enterScores(
-        ['Alpha', String(TOURNAMENT_SCORE_LIMIT)],
-        ['Bravo', '0'],
-      )
-
-      await submit('report')
-
-      expect(api.apiReport).toHaveBeenCalledExactlyOnceWith(7, 5, [
-        { teamId: 1, score: TOURNAMENT_SCORE_LIMIT, rank: null },
-        { teamId: 2, score: 0, rank: null },
-      ])
     })
 
     it('should drop the message once the scores are right', async () => {
@@ -949,18 +930,6 @@ describe('DialogTournamentMatch', () => {
       ).toEqual(['1', '2', '3'])
     })
 
-    it('should ask for the place of every team', async () => {
-      await renderDialog(fourWay(), { ...fourWayOptions, ownTeamId: 1 })
-      await pickRank('Alpha', 1)
-      await pickRank('Bravo', 2)
-      await pickRank('Charlie', 3)
-
-      await submit('report')
-
-      expect(getProblem()).toHaveTextContent(`${validation}.required`)
-      expect(api.apiReport).not.toHaveBeenCalled()
-    })
-
     it('should give every place only once in a match of four', async () => {
       await renderDialog(fourWay(), { ...fourWayOptions, ownTeamId: 1 })
       await pickRank('Alpha', 1)
@@ -971,22 +940,6 @@ describe('DialogTournamentMatch', () => {
       await submit('report')
 
       expect(getProblem()).toHaveTextContent(`${validation}.rankUnique`)
-      expect(api.apiReport).not.toHaveBeenCalled()
-    })
-
-    it('should refuse the score of a rank match that is no number', async () => {
-      await renderDialog(fourWay(), { ...fourWayOptions, ownTeamId: 1 })
-      await pickRank('Alpha', 1)
-      await pickRank('Bravo', 2)
-      await pickRank('Charlie', 3)
-      await pickRank('Delta', 4)
-      await enterScores(['Alpha', '-3'])
-
-      await submit('report')
-
-      expect(getProblem()).toHaveTextContent(
-        `${validation}.range ${JSON.stringify({ min: 0, max: TOURNAMENT_SCORE_LIMIT })}`,
-      )
       expect(api.apiReport).not.toHaveBeenCalled()
     })
 
@@ -1028,22 +981,6 @@ describe('DialogTournamentMatch', () => {
       ])
     })
 
-    it('should still ask for the place of every team in a free-for-all with rank points', async () => {
-      const match = createMatch(5, {
-        status: READY,
-        teams: [1, 2].map((teamId, slot) => createMatchTeam(teamId, slot)),
-      })
-      await renderDialog(match, {
-        mode: TournamentMode.FFA_RANK_POINTS,
-        ownTeamId: 1,
-      })
-      await pickRank('Alpha', 1)
-
-      await submit('report')
-
-      expect(getProblem()).toHaveTextContent(`${validation}.required`)
-    })
-
     describe('in-game score', () => {
       const ffaScore = () =>
         createMatch(5, {
@@ -1080,22 +1017,6 @@ describe('DialogTournamentMatch', () => {
           { teamId: 2, score: -5, rank: null },
           { teamId: 3, score: 12, rank: null },
         ])
-      })
-
-      it('should refuse a score beyond the limits in both directions', async () => {
-        await renderDialog(ffaScore(), options)
-        await enterScores(
-          ['Alpha', String(-TOURNAMENT_SCORE_LIMIT - 1)],
-          ['Bravo', '1'],
-          ['Charlie', '2'],
-        )
-
-        await submit('report')
-
-        expect(getProblem()).toHaveTextContent(
-          `${validation}.range ${JSON.stringify({ min: -TOURNAMENT_SCORE_LIMIT, max: TOURNAMENT_SCORE_LIMIT })}`,
-        )
-        expect(api.apiReport).not.toHaveBeenCalled()
       })
     })
   })

@@ -49,7 +49,7 @@
               class="match-dialog__fields"
             >
               <VSelect
-                v-if="isRankKind"
+                v-if="hasRanks"
                 :model-value="entryOf(team.teamId).rank"
                 :items="rankOptions"
                 :label="
@@ -76,7 +76,7 @@
               />
             </div>
             <VAlert
-              v-if="hasSubmitted && 'problem' in evaluation"
+              v-if="hasSubmitted && evaluation && 'problem' in evaluation"
               type="error"
               variant="tonal"
               density="compact"
@@ -103,7 +103,7 @@
                 }}
               </span>
               <span
-                v-if="isRankKind && team.rank !== null"
+                v-if="hasRanks && team.rank !== null"
                 data-testid="match-dialog-rank"
               >
                 {{ team.rank }}.
@@ -196,9 +196,14 @@ import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import {
+  emptyResultEntry,
+  evaluateResult,
+  isRankKind,
+  type ResultEntry,
+} from '~/components/pages/gaming/tournaments/matchResult'
+import {
   matchLabel,
   matchStatusColors,
-  type TournamentLabel,
 } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
@@ -209,13 +214,9 @@ import {
   type TournamentDetails,
   type TournamentDetailsMatch,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { type ReportResultBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 import { getResultKind } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
-  TOURNAMENT_SCORE_LIMIT,
-  TournamentMatchStage,
   TournamentMatchStatus,
-  TournamentMode,
   TournamentResultKind,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
@@ -226,15 +227,6 @@ interface Props {
   details: TournamentDetails
   match: TournamentDetailsMatch | null
 }
-
-// What the fields of a team hold. The score is the text of the field, an empty one is no score.
-interface Entry {
-  score: string
-  rank: number | null
-}
-
-type Evaluation =
-  { teams: ReportResultBodySchema['teams'] } | { problem: TournamentLabel }
 
 const { PENDING, READY, REPORTED, DISPUTED, DONE } = TournamentMatchStatus
 
@@ -344,11 +336,7 @@ const resultKind = computed(() =>
     props.details.tournament.settings,
   ),
 )
-const isRankKind = computed(
-  () =>
-    resultKind.value === TournamentResultKind.RANK ||
-    resultKind.value === TournamentResultKind.RANK_POINTS,
-)
+const hasRanks = computed(() => isRankKind(resultKind.value))
 const hasResult = computed(() =>
   matchTeams.value.some(({ score, rank }) => score !== null || rank !== null),
 )
@@ -395,9 +383,9 @@ const hints = computed(() => {
 })
 // The form. It is filled when the dialog opens, which keeps a live update from taking the text from under the fingers
 // of whoever types: a match that is new while the dialog is open leaves it alone.
-const entries = ref<Record<number, Entry>>({})
-const emptyEntry: Entry = { score: '', rank: null }
-const entryOf = (teamId: number): Entry => entries.value[teamId] ?? emptyEntry
+const entries = ref<Record<number, ResultEntry>>({})
+const entryOf = (teamId: number): ResultEntry =>
+  entries.value[teamId] ?? emptyResultEntry
 const setScore = (teamId: number, score: string) => {
   entries.value[teamId] = { ...entryOf(teamId), score }
 }
@@ -418,67 +406,17 @@ const fill = () => {
   hasSubmitted.value = false
 }
 
-// null for anything but a whole number
-const parseInteger = (text: string): number | null => {
-  return /^-?\d+$/.test(text.trim()) ? Number(text) : null
-}
-
-// What the backend makes of a result (normalizeResult), so a result it refuses is refused here
-const evaluate = (): Evaluation => {
-  const { match } = props
-  const required = {
-    problem: { key: 'pages.tournaments.match.validation.required' },
-  }
-  const isScoreRequired = !isRankKind.value
-  const min =
-    resultKind.value === TournamentResultKind.IN_GAME_SCORE
-      ? -TOURNAMENT_SCORE_LIMIT
-      : 0
-  const range = {
-    problem: {
-      key: 'pages.tournaments.match.validation.range',
-      params: { min, max: TOURNAMENT_SCORE_LIMIT },
-    },
-  }
-  const teams: ReportResultBodySchema['teams'] = []
-
-  for (const { teamId } of matchTeams.value) {
-    const entry = entryOf(teamId)
-    let score: number | null = null
-    if (entry.score.trim() !== '') {
-      score = parseInteger(entry.score)
-      if (score === null || score < min || score > TOURNAMENT_SCORE_LIMIT) {
-        return range
-      }
-    } else if (isScoreRequired) {
-      return required
-    }
-    if (isRankKind.value && entry.rank === null) {
-      return required
-    }
-    teams.push({ teamId, score, rank: isRankKind.value ? entry.rank : null })
-  }
-
-  if (
-    resultKind.value === TournamentResultKind.RANK &&
-    new Set(teams.map(({ rank }) => rank)).size !== teams.length
-  ) {
-    return { problem: { key: 'pages.tournaments.match.validation.rankUnique' } }
-  }
-
-  if (resultKind.value === TournamentResultKind.SCORE) {
-    const best = Math.max(...teams.map(({ score }) => score!))
-    const isDraw = teams.filter(({ score }) => score === best).length > 1
-    const isDrawAllowed =
-      match?.stage === TournamentMatchStage.GROUP ||
-      props.details.tournament.mode === TournamentMode.ROUND_ROBIN
-    if (isDraw && !isDrawAllowed) {
-      return { problem: { key: 'pages.tournaments.match.validation.noDraw' } }
-    }
-  }
-  return { teams }
-}
-const evaluation = computed(evaluate)
+const evaluation = computed(() =>
+  props.match
+    ? evaluateResult(
+        resultKind.value,
+        props.details.tournament.mode,
+        props.match.stage,
+        matchTeams.value.map(({ teamId }) => teamId),
+        entries.value,
+      )
+    : null,
+)
 
 // The game servers are loaded once an admin opens the dialog, not with every tournament page
 const $gameServers = useGameServers()
@@ -565,7 +503,7 @@ const onSubmit = async () => {
   }
   hasSubmitted.value = true
   const result = evaluation.value
-  if ('problem' in result) {
+  if (!result || 'problem' in result) {
     return
   }
   await run(() =>
