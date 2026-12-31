@@ -102,6 +102,7 @@ test('admin uploads a download that can be fetched and deletes it again', async 
 
 test('admin adds a link download with size and checksum that opens the link', async ({
   page,
+  request,
 }) => {
   const url = `https://example.com/${name}.zip`
   const checksum = 'ab'.repeat(32)
@@ -135,13 +136,19 @@ test('admin adds a link download with size and checksum that opens the link', as
   )
   const download = widgetByTitle(page, name)
   const link = download.getByTestId('download-link')
-  await expect(link).toHaveAttribute('href', url)
+  // the page links through LanLoft, which counts the fetch and redirects to the stored link
+  const goPattern = /\/api\/general\/downloads\/\d+\/go$/
+  await expect(link).toHaveAttribute('href', goPattern)
   await expect(link).not.toHaveAttribute('download')
   await expect(link).toContainText('1,5 GiB')
   await expect(download.getByTestId('download-image-link')).toHaveAttribute(
     'href',
-    url,
+    goPattern,
   )
+  const goUrl = required(await link.getAttribute('href'), 'the link to open')
+  const redirect = await request.get(goUrl, { maxRedirects: 0 })
+  expect(redirect.status()).toBe(302)
+  expect(redirect.headers().location).toBe(url)
   await expect(download.getByTestId('download-checksum')).toContainText(
     checksum,
   )
