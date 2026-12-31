@@ -27,6 +27,7 @@ import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
+import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
 import SponsorClicksRepository from '~/src/db/repository/SponsorClicks'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
@@ -51,6 +52,7 @@ describe('buildRecap', () => {
   let polls: PollTestRepository
   let sponsors: SponsorsTestRepository
   let downloads: DownloadsTestRepository
+  let feedback: FeedbackTestRepository
   let catalog: OrderCatalogTestRepository
   let orders: OrdersTestRepository
   let balances: BalanceTestRepository
@@ -85,6 +87,7 @@ describe('buildRecap', () => {
       'paymentMethods',
       'downloads',
       'sponsorClicks',
+      'feedback',
       'sponsors',
       'users',
     ]) {
@@ -204,6 +207,7 @@ describe('buildRecap', () => {
     polls = new PollTestRepository(db)
     sponsors = new SponsorsTestRepository(db)
     downloads = new DownloadsTestRepository(db)
+    feedback = new FeedbackTestRepository(db)
     catalog = new OrderCatalogTestRepository(db)
     orders = new OrdersTestRepository(db)
     balances = new BalanceTestRepository(db)
@@ -227,6 +231,12 @@ describe('buildRecap', () => {
       sponsors: [],
       sponsorClicks: [],
       downloads: [],
+      ratings: {
+        food: { average: null, count: 0 },
+        network: { average: null, count: 0 },
+        organisation: { average: null, count: 0 },
+        overall: { average: null, count: 0 },
+      },
       orders: { count: 0, topItems: [] },
       money: {
         itemTotals: [],
@@ -596,6 +606,21 @@ describe('buildRecap', () => {
       { name: 'Second', clicks: 2 },
       { name: 'Silent', clicks: 0 },
     ])
+  })
+
+  it('stores the averages and counts', async () => {
+    await feedback.seedEntry({ ratingFood: 4, ratingOverall: 5 })
+    await feedback.seedEntry({ ratingFood: 5, feedback: null })
+    await feedback.seedEntry({ ratingOrganisation: 3 })
+
+    const { ratings } = await buildRecap(isolated.db)
+
+    expect(ratings).toEqual({
+      food: { average: 4.5, count: 2 },
+      network: { average: null, count: 0 },
+      organisation: { average: 3, count: 1 },
+      overall: { average: 5, count: 1 },
+    })
   })
 
   it('lists the top 10 downloads with a count', async () => {

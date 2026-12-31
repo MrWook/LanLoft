@@ -1,5 +1,6 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 import { orderReportPayloadSchema } from '../../admin/orders/orderReport.schema'
+import { feedbackSummaryTypebox } from '../../admin/feedback/listFeedback.schema'
 
 // A recap is stored with its version, so a later shape can be read next to the rows of this one.
 export const PARTY_RECAP_VERSION = 1
@@ -63,6 +64,9 @@ export const partyRecapSchema = Type.Object({
   }),
   // The money is always stored and left out for callers that may not see the orders report.
   money: Type.Optional(orderReportPayloadSchema),
+  // The averages and counts of the feedback's four scales. Only for the holders of the feedback list: the routes leave
+  // it out for everyone else. Optional, since a recap stored before the ratings existed has none.
+  ratings: Type.Optional(feedbackSummaryTypebox),
   attendees: Type.Object({
     registered: Type.Integer(),
     checkedIn: Type.Union([Type.Integer(), Type.Null()]),

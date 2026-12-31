@@ -5,6 +5,8 @@ import canSeeMoney from './helper/canSeeMoney'
 import withoutMoney from './helper/withoutMoney'
 import canSeeSponsorClicks from './helper/canSeeSponsorClicks'
 import withoutSponsorClicks from './helper/withoutSponsorClicks'
+import canSeeRatings from './helper/canSeeRatings'
+import withoutRatings from './helper/withoutRatings'
 import canSeeDownloads from './helper/canSeeDownloads'
 import withoutDownloads from './helper/withoutDownloads'
 
@@ -24,9 +26,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const recap = await buildRecap(fastify.db)
       return {
         recap: withoutDownloads(
-          withoutSponsorClicks(
-            withoutMoney(recap, await canSeeMoney(fastify, request)),
-            await canSeeSponsorClicks(fastify, request),
+          withoutRatings(
+            withoutSponsorClicks(
+              withoutMoney(recap, await canSeeMoney(fastify, request)),
+              await canSeeSponsorClicks(fastify, request),
+            ),
+            await canSeeRatings(fastify, request),
           ),
           await canSeeDownloads(fastify, request),
         ),

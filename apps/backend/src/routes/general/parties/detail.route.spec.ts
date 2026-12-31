@@ -179,6 +179,66 @@ describe('GET /general/parties/:id', () => {
     )
   })
 
+  const recapWithRatings = () => ({
+    ...party(),
+    recap: {
+      ...emptyRecap(),
+      ratings: {
+        food: { average: 4.5, count: 2 },
+        network: { average: null, count: 0 },
+        organisation: { average: 3, count: 1 },
+        overall: { average: 5, count: 1 },
+      },
+    },
+  })
+
+  it('returns the ratings to a feedbackList holder', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(
+      recapWithRatings(),
+    )
+    const app = await setupPartiesApp(detailRoute)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'admin', 'feedbackList'),
+    })
+
+    expect(response.json<PartyDetailPayload>().recap.ratings).toEqual(
+      recapWithRatings().recap.ratings,
+    )
+  })
+
+  it('drops the ratings for a guest', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(
+      recapWithRatings(),
+    )
+    const app = await setupPartiesApp(detailRoute)
+
+    const guest = await app.inject({ method: 'GET', url: '/parties/3' })
+
+    expect(guest.statusCode).toBe(200)
+    expect(guest.json<PartyDetailPayload>().recap).not.toHaveProperty('ratings')
+  })
+
+  it('drops the ratings for an attendee', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(
+      recapWithRatings(),
+    )
+    const app = await setupPartiesApp(detailRoute)
+
+    const attendee = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'attendee', 'feedbackList'),
+    })
+
+    expect(attendee.statusCode).toBe(200)
+    expect(attendee.json<PartyDetailPayload>().recap).not.toHaveProperty(
+      'ratings',
+    )
+  })
+
   const recapWithDownloads = () => ({
     ...party(),
     recap: {

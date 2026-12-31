@@ -40,6 +40,7 @@ import sponsorClicksTable from '../../db/schema/sponsorClicks'
 import usersTable from '../../db/schema/users'
 import OrdersRepository from '../../db/repository/Orders'
 import BalanceRepository from '../../db/repository/Balance'
+import FeedbackRepository from '../../db/repository/Feedback'
 import { computeStandings } from '../tournament/standings'
 import type {
   EngineMatch,
@@ -266,7 +267,7 @@ const countUsers = async (
 }
 
 // It runs one query per section, so the builder is cheap enough for a live preview. It takes a transaction as well, so
-// the archive builds the recap from exactly the data it then wipes. It always returns the money and the sponsor clicks, and the public routes leave them out for whoever may not see the orders report or the sponsors admin list.
+// the archive builds the recap from exactly the data it then wipes. It always returns the money, the sponsor clicks and the ratings, and the public routes leave them out for whoever may not see the orders report, the sponsors admin list or the feedback list.
 const buildRecap = async (
   db: MySql2Database | Transaction,
 ): Promise<PartyRecap & { money: OrderReportPayload }> => {
@@ -298,6 +299,7 @@ const buildRecap = async (
     sponsors: await readSponsors(db),
     sponsorClicks: await readSponsorClicks(db),
     downloads: await readTopDownloads(db),
+    ratings: await new FeedbackRepository(db).summary(),
     orders: { count: doneOrders, topItems },
     money,
     attendees: {
