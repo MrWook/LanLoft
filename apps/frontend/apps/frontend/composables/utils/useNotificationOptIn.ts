@@ -27,6 +27,16 @@ const isSupported = () => {
   return typeof Notification !== 'undefined'
 }
 
+// The registration of the service worker, undefined where there is none. Unlike `ready` it doesn't wait for one
+// to be registered, so a page without a worker (e.g. in dev, where the PWA is off) learns that at once.
+const findRegistration = async () => {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return undefined
+  }
+  // eslint-disable-next-line compat/compat
+  return await navigator.serviceWorker.getRegistration()
+}
+
 // The push manager of the service worker, undefined where there is none
 const findPushManager = async () => {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
@@ -50,17 +60,19 @@ export default function useNotificationOptIn() {
   const enabled = useStorage(STORAGE_KEY, false, findStorage(), {
     initOnMounted: true,
   })
-  // known after enable() asked the server, the key route needs a login the announcement strip may not have
+  // true while the browser holds a push subscription, known after enable() asked the server for the key: the key
+  // route needs a login the announcement strip may not have
   const pushAvailable = ref(false)
   const supported = computed(isSupported)
+  // the user refused the permission, which only the browser's site settings can undo
+  const blocked = ref(isSupported() && Notification.permission === 'denied')
 
   const subscribeToPush = async () => {
-    const key = await useApiCall<PushKeyPayloadSchema>(apiPath, {})
-    pushAvailable.value = Boolean(key?.publicKey)
-    if (!key?.publicKey) {
-      return
-    }
     try {
+      const key = await useApiCall<PushKeyPayloadSchema>(apiPath, {})
+      if (!key?.publicKey) {
+        return
+      }
       const pushManager = await findPushManager()
       if (pushManager === undefined) {
         return
@@ -80,10 +92,28 @@ export default function useNotificationOptIn() {
           keys: { p256dh: keys.p256dh, auth: keys.auth },
         } satisfies PushSubscribeBodySchema,
       })
-    } catch {
-      // The browser can refuse (e.g. no push service reachable). The notifications of the open tab still work.
+      pushAvailable.value = true
+    } catch (error) {
+      // The key route or the browser can fail (e.g. no push service reachable). The notifications of the open tab
+      // still work.
+      console.warn('Subscribing to web push failed', error)
       pushAvailable.value = false
     }
+  }
+
+  // After a reload the browser still holds the subscription
+  const readSubscription = async () => {
+    try {
+      const subscription = await (
+        await findRegistration()
+      )?.pushManager.getSubscription()
+      pushAvailable.value = Boolean(subscription)
+    } catch (error) {
+      console.warn('Reading the web push subscription failed', error)
+    }
+  }
+  if (isSupported()) {
+    void readSubscription()
   }
 
   const enable = async () => {
@@ -91,6 +121,7 @@ export default function useNotificationOptIn() {
       return
     }
     const permission = await Notification.requestPermission()
+    blocked.value = permission === 'denied'
     if (permission !== 'granted') {
       enabled.value = false
       return
@@ -108,12 +139,34 @@ export default function useNotificationOptIn() {
       }
       const { endpoint } = subscription
       await subscription.unsubscribe()
+      pushAvailable.value = false
       await useApiCall<unknown>(apiPath, {
         method: 'delete',
         body: { endpoint } satisfies PushUnsubscribeBodySchema,
       })
-    } catch {
-      // the browser dropped the subscription already, the server drops the expired endpoint on its next push
+    } catch (error) {
+      // the server drops an expired endpoint on its next push anyway
+      console.warn('Removing the web push subscription failed', error)
+    }
+  }
+
+  const show = async (text: string) => {
+    try {
+      const registration = await findRegistration()
+      // The backend sends a web push for it as well, which the service worker shows
+      if (await registration?.pushManager.getSubscription()) {
+        return
+      }
+      const title = settings.value.config.name
+      if (registration) {
+        // Android Chrome has no Notification constructor for pages, only the worker can show one
+        await registration.showNotification(title, { body: text })
+      } else {
+        new Notification(title, { body: text })
+      }
+    } catch (error) {
+      // a failed notification must not break what called it, e.g. the announcement strip
+      console.warn('Showing the notification failed', error)
     }
   }
 
@@ -127,8 +180,16 @@ export default function useNotificationOptIn() {
     ) {
       return
     }
-    new Notification(settings.value.config.name, { body: text })
+    void show(text)
   }
 
-  return { supported, enabled, pushAvailable, enable, disable, notify }
+  return {
+    supported,
+    enabled,
+    pushAvailable,
+    blocked,
+    enable,
+    disable,
+    notify,
+  }
 }

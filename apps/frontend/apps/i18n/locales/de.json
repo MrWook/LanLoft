@@ -1206,7 +1206,8 @@
         "label": "Benachrichtigungen aktivieren",
         "hint": "Neue Ansagen für dich erscheinen als Hinweis, solange dieser Tab im Hintergrund ist.",
         "push": "Du bekommst Hinweise zu deinen Bestellungen, Spielen, Plätzen und Ansagen auch bei geschlossenem Browser.",
-        "unsupported": "Dein Browser unterstützt keine Benachrichtigungen."
+        "unsupported": "Dein Browser unterstützt keine Benachrichtigungen.",
+        "blocked": "Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Seiteneinstellungen des Browsers."
       }
     }
   },

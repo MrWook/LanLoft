@@ -167,6 +167,7 @@ describe('useAnnouncementStrip', () => {
       supported: computed(() => true),
       enabled: ref(true),
       pushAvailable: ref(false),
+      blocked: ref(false),
       enable: vi.fn(),
       disable: vi.fn(),
       notify,

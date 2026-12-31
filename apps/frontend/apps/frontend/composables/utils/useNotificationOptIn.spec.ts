@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, type EffectScope } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import useApiCall from '~/composables/utils/useApiCall'
 import useSettings from '~/composables/useSettings'
 import useNotificationOptIn from './useNotificationOptIn'
@@ -35,12 +36,21 @@ const stubNotification = (permission: NotificationPermission) => {
   )
 }
 
+const showNotification =
+  vi.fn<(title: string, options: NotificationOptions) => Promise<void>>()
+const registration = {
+  pushManager: { subscribe, getSubscription },
+  showNotification,
+}
+
 const stubServiceWorker = () => {
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: {
       // eslint-disable-next-line compat/compat
-      ready: Promise.resolve({ pushManager: { subscribe, getSubscription } }),
+      ready: Promise.resolve(registration),
+      // eslint-disable-next-line compat/compat
+      getRegistration: () => Promise.resolve(registration),
     },
   })
 }
@@ -70,6 +80,8 @@ describe('useNotificationOptIn', () => {
     subscribe.mockResolvedValue(subscription)
     getSubscription.mockResolvedValue(null)
     unsubscribe.mockResolvedValue(true)
+    showNotification.mockResolvedValue(undefined)
+    vi.spyOn(console, 'warn').mockImplementation(vi.fn())
     useSettings().settings.value.config.name = 'Loft Party'
   })
 
@@ -84,38 +96,100 @@ describe('useNotificationOptIn', () => {
   })
 
   describe('notify', () => {
-    it('should show no notification while the tab is visible', () => {
+    it('should show no notification while the tab is visible', async () => {
       localStorage.setItem(STORAGE_KEY, 'true')
       setVisibility('visible')
       const optIn = start()
 
       optIn.notify('Pizza ist da')
+      await flushPromises()
 
       expect(notification).not.toHaveBeenCalled()
     })
 
-    it('should notify with the party name while the tab is hidden', () => {
+    it('should notify with the party name while the tab is hidden', async () => {
       localStorage.setItem(STORAGE_KEY, 'true')
       const optIn = start()
 
       optIn.notify('Pizza ist da')
+      await flushPromises()
 
       expect(notification).toHaveBeenCalledExactlyOnceWith('Loft Party', {
         body: 'Pizza ist da',
       })
     })
 
-    it('should not notify when the attendee did not opt in', () => {
+    // Android Chrome has no Notification constructor for pages
+    it('should show it through the service worker when there is one', async () => {
+      localStorage.setItem(STORAGE_KEY, 'true')
+      stubServiceWorker()
+      getSubscription.mockResolvedValue(null)
+      const optIn = start()
+
+      optIn.notify('Pizza ist da')
+      await flushPromises()
+
+      expect(showNotification).toHaveBeenCalledExactlyOnceWith('Loft Party', {
+        body: 'Pizza ist da',
+      })
+      expect(notification).not.toHaveBeenCalled()
+    })
+
+    // the backend sends a push for it, which the service worker shows
+    it('should not show it a second time when the browser has a push subscription', async () => {
+      localStorage.setItem(STORAGE_KEY, 'true')
+      stubServiceWorker()
+      getSubscription.mockResolvedValue(subscription)
+      const optIn = start()
+
+      optIn.notify('Pizza ist da')
+      await flushPromises()
+
+      expect(showNotification).not.toHaveBeenCalled()
+      expect(notification).not.toHaveBeenCalled()
+    })
+
+    it('should not reject when the constructor throws', async () => {
+      localStorage.setItem(STORAGE_KEY, 'true')
+      // a constructor mock has to be a function
+      notification.mockImplementation(function () {
+        throw new TypeError('Illegal constructor')
+      })
+      const optIn = start()
+
+      expect(() => {
+        optIn.notify('Pizza ist da')
+      }).not.toThrow()
+      await flushPromises()
+
+      expect(console.warn).toHaveBeenCalledOnce()
+    })
+
+    it('should not reject when the service worker fails to show it', async () => {
+      localStorage.setItem(STORAGE_KEY, 'true')
+      stubServiceWorker()
+      showNotification.mockRejectedValue(new Error('no'))
+      const optIn = start()
+
+      optIn.notify('Pizza ist da')
+      await flushPromises()
+
+      expect(console.warn).toHaveBeenCalledOnce()
+    })
+
+    it('should not notify when the attendee did not opt in', async () => {
       start().notify('Pizza ist da')
+      await flushPromises()
 
       expect(notification).not.toHaveBeenCalled()
     })
 
-    it('should not notify without the permission of the browser', () => {
+    it('should not notify without the permission of the browser', async () => {
       localStorage.setItem(STORAGE_KEY, 'true')
       stubNotification('denied')
 
       start().notify('Pizza ist da')
+      await flushPromises()
 
       expect(notification).not.toHaveBeenCalled()
     })
@@ -193,6 +267,28 @@ describe('useNotificationOptIn', () => {
       expect(optIn.enabled.value).toBe(true)
     })
 
+    it('should stay opted in without push when the key request fails', async () => {
+      stubServiceWorker()
+      vi.mocked(useApiCall).mockRejectedValueOnce(new Error('offline'))
+      const optIn = start()
+
+      await optIn.enable()
+
+      expect(optIn.enabled.value).toBe(true)
+      expect(optIn.pushAvailable.value).toBe(false)
+      expect(console.warn).toHaveBeenCalledOnce()
+    })
+
+    it('should log when subscribing fails', async () => {
+      stubServiceWorker()
+      offerKey('AQAB')
+      subscribe.mockRejectedValue(new Error('no push service'))
+
+      await start().enable()
+
+      expect(console.warn).toHaveBeenCalledOnce()
+    })
+
     it('should stay opted in for the open tab when subscribing fails', async () => {
       stubServiceWorker()
       offerKey('AQAB')
@@ -224,6 +320,18 @@ describe('useNotificationOptIn', () => {
       expect(localStorage.getItem(STORAGE_KEY)).toBe('false')
     })
 
+    it('should log when the subscription can not be deleted', async () => {
+      stubServiceWorker()
+      getSubscription.mockResolvedValue(subscription)
+      vi.mocked(useApiCall).mockRejectedValue(new Error('offline'))
+      const optIn = start()
+
+      await optIn.disable()
+
+      expect(optIn.enabled.value).toBe(false)
+      expect(console.warn).toHaveBeenCalledOnce()
+    })
+
     it('should only switch off without a subscription', async () => {
       stubServiceWorker()
       localStorage.setItem(STORAGE_KEY, 'true')
@@ -233,6 +341,35 @@ describe('useNotificationOptIn', () => {
 
       expect(useApiCall).not.toHaveBeenCalled()
       expect(optIn.enabled.value).toBe(false)
+    })
+  })
+
+  describe('state of the browser', () => {
+    it('should know about an existing push subscription after a reload', async () => {
+      stubServiceWorker()
+      getSubscription.mockResolvedValue(subscription)
+
+      const optIn = start()
+      await flushPromises()
+
+      expect(optIn.pushAvailable.value).toBe(true)
+    })
+
+    it('should tell when the browser blocks the notifications', () => {
+      stubNotification('denied')
+
+      expect(start().blocked.value).toBe(true)
+    })
+
+    it('should tell that the browser blocks them once the user refuses', async () => {
+      stubNotification('default')
+      requestPermission.mockResolvedValue('denied')
+      const optIn = start()
+      expect(optIn.blocked.value).toBe(false)
+
+      await optIn.enable()
+
+      expect(optIn.blocked.value).toBe(true)
     })
   })
 

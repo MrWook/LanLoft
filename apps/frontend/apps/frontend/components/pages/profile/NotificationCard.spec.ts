@@ -12,6 +12,7 @@ const optIn = {
   supported: computed(() => supported.value),
   enabled: ref(false),
   pushAvailable: ref(false),
+  blocked: ref(false),
   enable: vi.fn(),
   disable: vi.fn(),
   notify: vi.fn(),
@@ -25,6 +26,7 @@ describe('NotificationCard', () => {
     supported.value = true
     optIn.enabled.value = false
     optIn.pushAvailable.value = false
+    optIn.blocked.value = false
     optIn.enable.mockReset()
     optIn.disable.mockReset()
   })
@@ -65,6 +67,16 @@ describe('NotificationCard', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(
       screen.getByText('pages.profile.notifications.unsupported'),
+    ).toBeInTheDocument()
+  })
+
+  it('should disable the switch and explain when the browser blocks the notifications', () => {
+    optIn.blocked.value = true
+    renderComponent(NotificationCard)
+
+    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(
+      screen.getByText('pages.profile.notifications.blocked'),
     ).toBeInTheDocument()
   })
 

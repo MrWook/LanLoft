@@ -11,17 +11,13 @@
           :model-value="$optIn.enabled.value"
           :label="$t('pages.profile.notifications.label')"
           :loading="isLoading"
-          :disabled="isLoading"
+          :disabled="isLoading || $optIn.blocked.value"
           color="primary"
           hide-details
           @update:model-value="toggle"
         />
         <p class="text-body-2 mt-2">
-          {{
-            $optIn.enabled.value && $optIn.pushAvailable.value
-              ? $t('pages.profile.notifications.push')
-              : $t('pages.profile.notifications.hint')
-          }}
+          {{ hint }}
         </p>
       </template>
       <p v-else>{{ $t('pages.profile.notifications.unsupported') }}</p>
@@ -30,9 +26,20 @@
 </template>
 
 <script lang="ts" setup>
+import { useI18n } from 'vue-i18n'
 import useNotificationOptIn from '~/composables/utils/useNotificationOptIn'
 
+const $i18n = useI18n()
 const $optIn = useNotificationOptIn()
+
+const hint = computed(() => {
+  if ($optIn.blocked.value) {
+    return $i18n.t('pages.profile.notifications.blocked')
+  }
+  return $optIn.enabled.value && $optIn.pushAvailable.value
+    ? $i18n.t('pages.profile.notifications.push')
+    : $i18n.t('pages.profile.notifications.hint')
+})
 
 const isLoading = ref(false)
 const toggle = async (isOn: boolean | null) => {
