@@ -34,7 +34,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       onRequest: checkUploadSpace,
       config: {
         isPermissionNeeded: true,
-        name: 'screenPanelsEdit',
+        name: 'settingsEdit',
         liveUpdateTopics: [LiveUpdateTopic.SCREEN_PANELS],
       },
     },
@@ -45,7 +45,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // would run its script on the origin of the app.
       if (!isMultipartFile(image) || !isCatalogImage(image)) {
         throw fastify.customErrors.screenPanelImageType({
-          origin: 'screenPanelsEdit',
+          origin: 'settingsEdit',
         })
       }
       const repository = new ScreenPanelsRepository(fastify.db)
@@ -54,7 +54,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const current = await repository.findImage(id)
       if (!current) {
         throw fastify.customErrors.screenPanelNotFound({
-          origin: 'screenPanelsEdit',
+          origin: 'settingsEdit',
         })
       }
 
@@ -79,7 +79,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         // the panel was deleted meanwhile
         await discardNewImage()
         throw fastify.customErrors.screenPanelNotFound({
-          origin: 'screenPanelsEdit',
+          origin: 'settingsEdit',
         })
       }
       // the panel let go of its old image, so that can go now

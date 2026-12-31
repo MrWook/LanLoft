@@ -26,7 +26,7 @@ describe('PUT /admin/screen/panels/:id', () => {
       {
         method: 'PUT',
         config: {
-          name: 'screenPanelsEdit',
+          name: 'settingsEdit',
           isPermissionNeeded: true,
           liveUpdateTopics: [LiveUpdateTopic.SCREEN_PANELS],
         },
@@ -67,6 +67,23 @@ describe('PUT /admin/screen/panels/:id', () => {
       ErrorCodes.screenPanelWindowInvalid,
     )
     expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a text over 5000 characters', async () => {
+    const updateMock = vi.spyOn(ScreenPanelsRepository.prototype, 'update')
+
+    const response = await put({ ...body, markup: 'x'.repeat(5001) })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts a text of 5000 characters', async () => {
+    vi.spyOn(ScreenPanelsRepository.prototype, 'update').mockResolvedValue(true)
+
+    const response = await put({ ...body, markup: 'x'.repeat(5000) })
+
+    expect(response.statusCode).toBe(200)
   })
 
   it('answers 404 for an unknown panel', async () => {

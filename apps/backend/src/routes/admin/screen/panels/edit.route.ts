@@ -27,14 +27,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: {
         isPermissionNeeded: true,
-        name: 'screenPanelsEdit',
+        name: 'settingsEdit',
         liveUpdateTopics: [LiveUpdateTopic.SCREEN_PANELS],
       },
     },
     async (request) => {
       if (!isPanelWindowValid(request.body)) {
         throw fastify.customErrors.screenPanelWindowInvalid({
-          origin: 'screenPanelsEdit',
+          origin: 'settingsEdit',
         })
       }
       const isUpdated = await new ScreenPanelsRepository(fastify.db).update(
@@ -43,7 +43,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
       if (!isUpdated) {
         throw fastify.customErrors.screenPanelNotFound({
-          origin: 'screenPanelsEdit',
+          origin: 'settingsEdit',
         })
       }
       return {}

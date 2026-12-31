@@ -27,7 +27,7 @@ describe('DELETE /admin/screen/panels/:id', () => {
       {
         method: 'DELETE',
         config: {
-          name: 'screenPanelsEdit',
+          name: 'settingsEdit',
           isPermissionNeeded: true,
           // the delete drops the panel's entry from the big screen setting
           liveUpdateTopics: [

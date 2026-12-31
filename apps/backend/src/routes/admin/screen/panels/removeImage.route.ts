@@ -23,7 +23,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: {
         isPermissionNeeded: true,
-        name: 'screenPanelsEdit',
+        name: 'settingsEdit',
         liveUpdateTopics: [LiveUpdateTopic.SCREEN_PANELS],
       },
     },
@@ -35,7 +35,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
       if (!replaced) {
         throw fastify.customErrors.screenPanelNotFound({
-          origin: 'screenPanelsEdit',
+          origin: 'settingsEdit',
         })
       }
       await removeScreenPanelImage(fastify, replaced.image)

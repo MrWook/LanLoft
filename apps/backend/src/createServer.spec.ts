@@ -472,7 +472,7 @@ describe('routes', () => {
       })
     })
 
-    it('refuses a guest on the admin routes with 403', async () => {
+    it('refuses a user without settingsEdit with 403 on the screen panels', async () => {
       const admin = await groupIdOf('admin')
       const panel = {
         title: 'Wi-Fi',

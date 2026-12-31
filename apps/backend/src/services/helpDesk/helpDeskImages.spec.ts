@@ -146,4 +146,26 @@ describe('helpDeskImages', () => {
 
     expect(storedFiles()).toEqual(['b.png'])
   })
+
+  // The archive removes the images of the screen's panels with it too, so the log names no help desk.
+  it('logs a file it cannot remove with a neutral message and goes on', async () => {
+    const app = await setupApp()
+    const failure = new Error('EACCES')
+    const removeMock = vi
+      .spyOn(app, 'removeFile')
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce(undefined)
+    const errorMock = vi.spyOn(app.log, 'error')
+
+    await removeHelpDeskImages(app, [
+      '/.private/help-desk/a.png',
+      '/screen-panels/b.png',
+    ])
+
+    expect(removeMock).toHaveBeenCalledTimes(2)
+    expect(errorMock).toHaveBeenCalledExactlyOnceWith(
+      { err: failure },
+      'Could not delete a stored picture',
+    )
+  })
 })

@@ -71,7 +71,7 @@ describe('PUT /admin/screen/panels/:id/image', () => {
       {
         method: 'PUT',
         config: {
-          name: 'screenPanelsEdit',
+          name: 'settingsEdit',
           isPermissionNeeded: true,
           liveUpdateTopics: [LiveUpdateTopic.SCREEN_PANELS],
         },

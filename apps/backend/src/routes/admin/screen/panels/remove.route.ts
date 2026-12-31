@@ -23,7 +23,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: {
         isPermissionNeeded: true,
-        name: 'screenPanelsEdit',
+        name: 'settingsEdit',
         // the setting may have named the panel
         liveUpdateTopics: [
           LiveUpdateTopic.SCREEN_PANELS,
@@ -37,7 +37,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
       if (!removed) {
         throw fastify.customErrors.screenPanelNotFound({
-          origin: 'screenPanelsEdit',
+          origin: 'settingsEdit',
         })
       }
       // the row went first, since it references the file

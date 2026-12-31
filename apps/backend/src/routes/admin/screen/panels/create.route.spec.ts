@@ -30,7 +30,7 @@ describe('POST /admin/screen/panels', () => {
       {
         method: 'POST',
         config: {
-          name: 'screenPanelsEdit',
+          name: 'settingsEdit',
           isPermissionNeeded: true,
           liveUpdateTopics: [LiveUpdateTopic.SCREEN_PANELS],
         },
@@ -80,6 +80,7 @@ describe('POST /admin/screen/panels', () => {
   it.each([
     ['an empty title', { ...body, title: '' }],
     ['a title over 64 characters', { ...body, title: 'x'.repeat(65) }],
+    ['a text over 5000 characters', { ...body, markup: 'x'.repeat(5001) }],
     ['a time that is no date', { ...body, showFrom: 'tomorrow' }],
   ])('refuses %s', async (_name, payload) => {
     const createMock = vi.spyOn(ScreenPanelsRepository.prototype, 'create')

@@ -91,7 +91,8 @@ export const storeHelpDeskImage = async (
 }
 
 // A file that is gone already is no reason to stop, and a failure is logged: the rows are committed, so a file that
-// stays behind is only an orphan.
+// stays behind is only an orphan. The archive removes the images of the screen's panels with it too, so the message
+// names no help desk.
 export const removeHelpDeskImages = async (
   fastify: FastifyInstance,
   paths: readonly string[],
@@ -100,7 +101,7 @@ export const removeHelpDeskImages = async (
     try {
       await fastify.removeFile(storedPath)
     } catch (error) {
-      fastify.log.error({ err: error }, 'Could not delete a help desk picture')
+      fastify.log.error({ err: error }, 'Could not delete a stored picture')
     }
   }
 }

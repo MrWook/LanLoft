@@ -30,7 +30,7 @@ describe('DELETE /admin/screen/panels/:id/image', () => {
       {
         method: 'DELETE',
         config: {
-          name: 'screenPanelsEdit',
+          name: 'settingsEdit',
           isPermissionNeeded: true,
           liveUpdateTopics: [LiveUpdateTopic.SCREEN_PANELS],
         },
