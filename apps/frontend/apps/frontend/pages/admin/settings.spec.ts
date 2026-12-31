@@ -555,8 +555,9 @@ describe('settings page', () => {
 
   it('should download the exported database', async () => {
     const dump = new Blob(['CREATE TABLE users;'])
-    vi.mocked(useApiCall).mockResolvedValue(dump)
     await renderPage()
+    // the dump is mocked after the render, so the settings loaded on mount don't receive it
+    vi.mocked(useApiCall).mockResolvedValue(dump)
 
     await userEvent.click(
       screen.getByRole('button', { name: /pages.settings.exportDatabase/ }),
