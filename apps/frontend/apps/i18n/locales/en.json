@@ -46,7 +46,8 @@
       "dialog": {
         "header": "Add Game",
         "name": "Game name",
-        "content": "Content"
+        "content": "Content",
+        "language": "Language"
       }
     },
     "server": {

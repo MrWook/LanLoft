@@ -9,9 +9,9 @@
       </LayoutWidget>
     </VCol>
     <VCol
-      v-if="$gameInformation.isAllowedToUpdate"
+      v-if="$gameInformation.isAllowedToUpdate.value"
       cols="12"
-      lg="6"
+      :lg="viewSize"
       data-testid="template-markdown-update"
     >
       <LayoutWidgetForm

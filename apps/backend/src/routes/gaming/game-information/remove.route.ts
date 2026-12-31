@@ -1,4 +1,4 @@
-import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import {
   removeGameInformationParamsSchema,
   removeGameInformationPayloadSchema,
@@ -10,6 +10,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     description: 'Remove games entry',
     tags: ['games'],
     params: removeGameInformationParamsSchema,
+    querystring: Type.Object({
+      language: Type.String(),
+    }),
     response: {
       200: removeGameInformationPayloadSchema,
       404: { $ref: 'HttpError' },
@@ -26,7 +29,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.db,
       )
 
-      await gameInformationRepository.remove(request.params.slug, '')
+      await gameInformationRepository.remove(
+        request.params.slug,
+        request.query.language,
+      )
     },
   )
 }

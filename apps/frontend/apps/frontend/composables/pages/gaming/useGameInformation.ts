@@ -3,13 +3,11 @@ import usePermissions from '~/composables/usePermissions'
 import { type ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import { type DetailsGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/detailsGameInformation.schema'
 import { type UpdateContentPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/updateContent.schema'
-import { type CreateGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
-import { type CreateGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
-import { type EditGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/editGameInformation.schema'
-import { type EditGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/editGameInformation.schema'
+import useSettings from '~/composables/useSettings'
 
 export default function useGameInformation() {
   const apiBasePath = '/gaming/game-information'
+  const { settings } = useSettings()
 
   const apiList = async (language: string) => {
     const response = await useApiCall<ListGameInformationPayloadSchema>(
@@ -43,6 +41,29 @@ export default function useGameInformation() {
     )
   }
 
+  const apiCreate = async (body: { name: string; language: string }) => {
+    return await useApiCall<{ id: number }>(apiBasePath, {
+      method: 'post',
+      body,
+    })
+  }
+
+  const apiUpdate = async (id: number, body: { name: string }) => {
+    return await useApiCall<{ id: number }>(`${apiBasePath}/${id}`, {
+      method: 'put',
+      body,
+    })
+  }
+
+  const apiDelete = async (slug: string) => {
+    return await useApiCall<{ id: number }>(
+      `${apiBasePath}/${slug}?language=${settings.value.config.language}`,
+      {
+        method: 'delete',
+      },
+    )
+  }
+
   const $permissions = usePermissions()
   const isAllowedToCreate = computed(() => {
     return $permissions.checkPermissionByRouteName('gameInformationCreate')
@@ -58,6 +79,9 @@ export default function useGameInformation() {
     apiList,
     apiDetail,
     apiUpdateContent,
+    apiCreate,
+    apiUpdate,
+    apiDelete,
     isAllowedToCreate,
     isAllowedToUpdate,
     isAllowedToDelete,

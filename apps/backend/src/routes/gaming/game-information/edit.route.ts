@@ -29,7 +29,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.db,
       )
 
-      // TODO make separated route to edit content
       await gameInformationRepository.updateName(
         request.params.id,
         request.body.name,

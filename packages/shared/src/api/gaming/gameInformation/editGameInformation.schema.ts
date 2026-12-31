@@ -5,9 +5,9 @@ export const editGameInformationParamsSchema = Type.Object({
   id: Type.Number(),
 })
 
-export const editGameInformationBodySchema = Type.Omit(
+export const editGameInformationBodySchema = Type.Pick(
   insertGameInformationSchema,
-  ['id'],
+  ['name'],
 )
 
 export const editGameInformationPayloadSchema = Type.Object({
