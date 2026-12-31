@@ -179,6 +179,10 @@ export enum ErrorCodes {
   gameServerNotFound = 'gameServerNotFound',
   agentTokenInvalid = 'agentTokenInvalid',
   doNotDisturbInPast = 'doNotDisturbInPast',
+  screenPanelNotFound = 'screenPanelNotFound',
+  screenPanelWindowInvalid = 'screenPanelWindowInvalid',
+  screenPanelUnknownInSetting = 'screenPanelUnknownInSetting',
+  screenPanelImageType = 'screenPanelImageType',
 }
 
 interface ErrorDefinition {
@@ -809,6 +813,22 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.doNotDisturbInPast]: {
     message: 'Do not disturb cannot end in the past',
+    httpCode: 400,
+  },
+  [ErrorCodes.screenPanelNotFound]: {
+    message: 'The panel does not exist',
+    httpCode: 404,
+  },
+  [ErrorCodes.screenPanelWindowInvalid]: {
+    message: 'The panel cannot stop showing before it starts',
+    httpCode: 400,
+  },
+  [ErrorCodes.screenPanelUnknownInSetting]: {
+    message: 'The big screen names a panel that does not exist',
+    httpCode: 400,
+  },
+  [ErrorCodes.screenPanelImageType]: {
+    message: 'The image must be a PNG, JPEG or WebP file',
     httpCode: 400,
   },
 }

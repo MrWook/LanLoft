@@ -472,6 +472,63 @@ describe('routes', () => {
       })
     })
 
+    it('refuses a guest on the admin routes with 403', async () => {
+      const admin = await groupIdOf('admin')
+      const panel = {
+        title: 'Wi-Fi',
+        markup: 'SSID LanLoft',
+        showFrom: null,
+        showUntil: null,
+      }
+
+      const created = nextLiveUpdate()
+      const asAttendee = await app.inject({
+        method: 'POST',
+        url: '/api/admin/screen/panels',
+        cookies: await attendeeCookie(2),
+        payload: panel,
+      })
+      const asAdmin = await app.inject({
+        method: 'POST',
+        url: '/api/admin/screen/panels',
+        cookies: await attendeeCookie(admin),
+        payload: panel,
+      })
+
+      expect(asAttendee.statusCode).toBe(403)
+      expect(asAdmin.statusCode).toBe(200)
+      expect(await created).toEqual({
+        type: 'topics',
+        topics: ['screenPanels'],
+      })
+
+      const { id } = asAdmin.json<{ id: number }>()
+      const removed = nextLiveUpdate()
+      const removeAsAttendee = await app.inject({
+        method: 'DELETE',
+        url: `/api/admin/screen/panels/${id}`,
+        cookies: await attendeeCookie(2),
+      })
+      const removeAsAdmin = await app.inject({
+        method: 'DELETE',
+        url: `/api/admin/screen/panels/${id}`,
+        cookies: await attendeeCookie(admin),
+      })
+      const list = await app.inject({
+        method: 'GET',
+        url: '/api/general/screen/panels',
+      })
+
+      expect(removeAsAttendee.statusCode).toBe(403)
+      expect(removeAsAdmin.statusCode).toBe(200)
+      expect(await removed).toEqual({
+        type: 'topics',
+        topics: ['screenPanels', 'settings'],
+      })
+      // the screen reads the list without a session
+      expect(list.statusCode).toBe(200)
+    })
+
     it('refuses a user without downloadsEdit with 403 on the download categories', async () => {
       const content = await groupIdOf('content')
       const url = '/api/admin/download-categories'

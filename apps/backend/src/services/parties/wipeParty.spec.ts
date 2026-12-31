@@ -99,6 +99,8 @@ import DutyShiftsTestRepository from '~/tests/db/repositories/DutyShiftsTest'
 import GameServersTestRepository from '~/tests/db/repositories/GameServersTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
+import ScreenPanelsTestRepository from '~/tests/db/repositories/ScreenPanelsTest'
+import screenPanelsTable from '~/src/db/schema/screenPanels'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -149,6 +151,7 @@ const WIPED: Record<string, MySqlTable> = {
   chatReactions: chatReactionsTable,
   chatMentions: chatMentionsTable,
   gameFollows: gameFollowsTable,
+  screenPanels: screenPanelsTable,
 }
 
 // What outlives the party
@@ -441,6 +444,7 @@ describe('wipeParty', () => {
       .execute()
 
     await seedChat()
+    await new ScreenPanelsTestRepository(db).seedEntry()
 
     await new SettingsTestRepository(db).seedEntry({
       name: 'name',
@@ -628,6 +632,42 @@ describe('wipeParty', () => {
     expect(
       await db.select().from(filesTable).where(eq(filesTable.id, fileId)),
     ).toEqual([])
+  })
+
+  it('deletes the panels and their images on wipe', async () => {
+    const { db } = isolated
+    const [{ insertId: fileId }] = await db
+      .insert(filesTable)
+      .values({ name: 'hall.png', filePath: '/files/hall.png' })
+      .execute()
+    await new ScreenPanelsTestRepository(db).seedEntry({ imageFileId: fileId })
+
+    const paths = await isolated.db.transaction(
+      async (tx) => await wipeParty(tx),
+    )
+
+    expect(paths).toEqual(['/files/hall.png'])
+    expect(await db.select().from(screenPanelsTable)).toEqual([])
+    expect(
+      await db.select().from(filesTable).where(eq(filesTable.id, fileId)),
+    ).toEqual([])
+  })
+
+  it('drops the custom entries from the setting', async () => {
+    const { db } = isolated
+    const panel = await new ScreenPanelsTestRepository(db).seedEntry()
+    const settings = new SettingsTestRepository(db)
+    await settings.deleteEntry('screenPanels')
+    await settings.seedEntry({
+      name: 'screenPanels',
+      value: `nowNext,custom:${panel.id},tournaments`,
+    })
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await settings.findValue('screenPanels')).toBe('nowNext,tournaments')
   })
 
   it('removes a forgotten-password ticket without a user', async () => {

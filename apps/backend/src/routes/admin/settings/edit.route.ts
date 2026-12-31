@@ -4,13 +4,16 @@ import {
   editSettingsPayloadSchema,
 } from '@repo/shared/src/api/admin/settings/editSettings.schema'
 import {
+  customPanelId,
   HOME_SECTIONS,
+  isCustomPanel,
   openingHoursOverlap,
   parseOpeningHours,
 } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import SettingsRepository from '../../../db/repository/Settings'
+import ScreenPanelsRepository from '../../../db/repository/ScreenPanels'
 import saveSettings from '../../../services/settings/saveSettings'
 
 // the zones Intl knows, the frontend formats every date in this one
@@ -133,6 +136,26 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.shopOpeningHoursOverlap({
           origin: 'settingsEdit',
         })
+      }
+
+      // A panel deleted in another tab must not stay named in the setting, where the screen would wait for it. The id is
+      // read as a number, so custom:007 names panel 7, and 0 names no panel.
+      const { screenPanels } = request.body.settings
+      if (screenPanels !== undefined) {
+        const customIds = screenPanels
+          .split(',')
+          .filter(isCustomPanel)
+          .map(customPanelId)
+        if (customIds.length) {
+          const existing = await new ScreenPanelsRepository(
+            fastify.db,
+          ).existingIds(customIds)
+          if (customIds.some((id) => !existing.includes(id))) {
+            throw fastify.customErrors.screenPanelUnknownInSetting({
+              origin: 'settingsEdit',
+            })
+          }
+        }
       }
 
       // The page sends the token with every save, so only another one than stored is news to the poll.

@@ -21,9 +21,9 @@ export const CUSTOM_PANEL_PREFIX = 'custom:'
 
 export type ScreenPanelEntry = ScreenPanel | `custom:${number}`
 
-export const isCustomPanel = (
-  entry: ScreenPanelEntry,
-): entry is `custom:${number}` => entry.startsWith(CUSTOM_PANEL_PREFIX)
+// Takes any text too, so the backend can read the entries of the stored setting without a cast
+export const isCustomPanel = (entry: string): entry is `custom:${number}` =>
+  entry.startsWith(CUSTOM_PANEL_PREFIX)
 
 export const customPanelId = (entry: `custom:${number}`): number =>
   Number(entry.slice(CUSTOM_PANEL_PREFIX.length))

@@ -80,6 +80,7 @@ describe('POST /admin/parties/archive', () => {
             LiveUpdateTopic.SETTINGS,
             LiveUpdateTopic.SPONSORS,
             LiveUpdateTopic.DOWNLOADS,
+            LiveUpdateTopic.SCREEN_PANELS,
           ],
         },
       },

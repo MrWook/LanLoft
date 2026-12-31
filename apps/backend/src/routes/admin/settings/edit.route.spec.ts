@@ -9,6 +9,7 @@ import ChatConversationsRepository from '../../../db/repository/chat/ChatConvers
 import { conversationRow } from '../../../../tests/chat/chatRoutes'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
+import ScreenPanelsRepository from '../../../db/repository/ScreenPanels'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import type GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
@@ -615,6 +616,63 @@ describe('PUT /admin/settings/edit', () => {
       'screenPanels',
       'nowNext,tournaments',
     )
+  })
+
+  it('accepts an existing custom id', async () => {
+    const existingIdsMock = vi
+      .spyOn(ScreenPanelsRepository.prototype, 'existingIds')
+      .mockResolvedValue([3, 7])
+    const updateSettingMock = vi
+      .spyOn(SettingsRepository.prototype, 'update')
+      .mockResolvedValue(undefined)
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({
+      screenPanels: 'custom:3,nowNext,custom:007',
+    })
+
+    expect(response.statusCode).toBe(200)
+    // the id is read as a number, so a leading zero names the same panel
+    expect(existingIdsMock).toHaveBeenCalledExactlyOnceWith([3, 7])
+    expect(updateSettingMock).toHaveBeenCalledExactlyOnceWith(
+      'screenPanels',
+      'custom:3,nowNext,custom:007',
+    )
+  })
+
+  it('looks up no panel for a setting of fixed panels only', async () => {
+    const existingIdsMock = vi.spyOn(
+      ScreenPanelsRepository.prototype,
+      'existingIds',
+    )
+    vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+      undefined,
+    )
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({ screenPanels: 'nowNext,tournaments' })
+
+    expect(response.statusCode).toBe(200)
+    expect(existingIdsMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a custom id that does not exist', 'nowNext,custom:3,custom:8'],
+    ['the id 0', 'custom:0,nowNext'],
+  ])('refuses %s', async (_name, screenPanels) => {
+    vi.spyOn(ScreenPanelsRepository.prototype, 'existingIds').mockResolvedValue(
+      [3],
+    )
+    const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+    const response = await edit({ screenPanels })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.screenPanelUnknownInSetting,
+    )
+    expect(updateSettingMock).not.toHaveBeenCalled()
+    expect(transaction).not.toHaveBeenCalled()
   })
 
   it.each(['', 'https://stream.lan/live.flv', 'wss://stream.lan/live.flv'])(

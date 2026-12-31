@@ -121,6 +121,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
 export const ADMIN_ONLY_PERMISSIONS: string[] = [
   'viewAsGroup',
   'settingsEdit',
+  'screenPanelsEdit',
   'settingsExportDatabase',
   'settingsVersion',
   'settingsBackup',

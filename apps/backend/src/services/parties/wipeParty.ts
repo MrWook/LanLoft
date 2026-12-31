@@ -2,6 +2,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { gt, inArray, isNotNull, or } from 'drizzle-orm'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import HelpDeskTicketsRepository from '../../db/repository/HelpDeskTickets'
+import ScreenPanelsRepository from '../../db/repository/ScreenPanels'
 import itemsTable from '../../db/schema/orders/items'
 import usersTable from '../../db/schema/users'
 import downloadsTable from '../../db/schema/independent/downloads'
@@ -99,14 +100,16 @@ const WIPED_TABLES = [
 ]
 
 // Empties what belongs to one party and keeps what the next one reuses: users and groups, games, seating plans, the
-// catalog, the cards and the settings. A card's balance is the sum of its user's transactions, so it is 0 afterwards. It resolves with
-// the stored paths of the help desk pictures
+// catalog, the cards and the settings. A card's balance is the sum of its user's transactions, so it is 0 afterwards. The custom
+// panels of the big screen belong to the party, so they go and the screenPanels setting loses their entries. It resolves
+// with the stored paths of the help desk pictures and the panels' images
 const wipeParty = async (tx: Transaction): Promise<string[]> => {
   // The pictures first: their file rows go with the rows that point at them, and the caller removes the files once the
   // transaction committed.
   const imagePaths = await new HelpDeskTicketsRepository(
     tx,
   ).removeAllImageFiles(tx)
+  const panelImagePaths = await new ScreenPanelsRepository(tx).removeAll()
   // The matches point at each other; cut those links first, so the delete never depends on the order InnoDB visits
   // the rows in
   await tx
@@ -161,7 +164,7 @@ const wipeParty = async (tx: Transaction): Promise<string[]> => {
       ),
     )
     .execute()
-  return imagePaths
+  return [...imagePaths, ...panelImagePaths]
 }
 
 export default wipeParty

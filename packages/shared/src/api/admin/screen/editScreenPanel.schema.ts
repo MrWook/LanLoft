@@ -1,4 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import { nullableString } from '../../nullableString.schema'
 
 // the length of the title column of the screenPanels table
 export const SCREEN_PANEL_TITLE_MAX_LENGTH = 64
@@ -10,9 +11,9 @@ export const editScreenPanelBodySchema = Type.Object(
       minLength: 1,
       maxLength: SCREEN_PANEL_TITLE_MAX_LENGTH,
     }),
-    markup: Type.Union([Type.String(), Type.Null()]),
-    showFrom: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    showUntil: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    markup: nullableString(),
+    showFrom: nullableString({ format: 'date-time' }),
+    showUntil: nullableString({ format: 'date-time' }),
   },
   { additionalProperties: false },
 )
@@ -21,3 +22,18 @@ export type EditScreenPanelBody = Static<typeof editScreenPanelBodySchema>
 export const screenPanelParamsSchema = Type.Object({
   id: Type.Integer({ minimum: 1 }),
 })
+
+// PNG, JPEG or WebP, as the sponsors' logos
+export const screenPanelImageBodySchema = Type.Object({
+  image: Type.Ref('#multipartSharedSchema', {
+    isFile: true,
+  }),
+})
+
+// the stored path of the new image, null once it is removed
+export const screenPanelImagePayloadSchema = Type.Object({
+  imageUrl: Type.Union([Type.String(), Type.Null()]),
+})
+export type ScreenPanelImagePayload = Static<
+  typeof screenPanelImagePayloadSchema
+>

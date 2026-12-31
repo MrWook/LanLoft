@@ -51,6 +51,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           LiveUpdateTopic.SETTINGS,
           LiveUpdateTopic.SPONSORS,
           LiveUpdateTopic.DOWNLOADS,
+          LiveUpdateTopic.SCREEN_PANELS,
         ],
       },
     },
@@ -79,7 +80,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const result = fastify.lanServerSync
           ? await fastify.lanServerSync.pause(run)
           : await run()
-        // The pictures of the help requests went with the rows, so their files go once the commit holds.
+        // The pictures of the help requests and the images of the screen's panels went with the rows, so their files
+        // go once the commit holds.
         await removeHelpDeskImages(fastify, imagePaths)
         // The wipe ended every do not disturb in the column, so the copy for the presence follows.
         fastify.liveUpdates.clearDoNotDisturb()
