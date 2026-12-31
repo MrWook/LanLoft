@@ -5,6 +5,8 @@ import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2'
 import { migrate } from 'drizzle-orm/mysql2/migrator'
 
 export interface IsolatedDatabase {
+  // the name of the database, for a spec that boots the full server on it (APP_MYSQL_DATABASE)
+  name: string
   db: MySql2Database
   // Another connection to the same database, for a spec that runs two transactions at once; stop closes it
   connect: () => Promise<MySql2Database>
@@ -54,6 +56,7 @@ export default async function createIsolatedDatabase(): Promise<IsolatedDatabase
   const others: mysql.Connection[] = []
 
   return {
+    name,
     db,
     connect: async () => {
       const other = await mysql.createConnection({ ...options, database: name })

@@ -1,0 +1,129 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { count, eq } from 'drizzle-orm'
+import type { FastifyInstance } from 'fastify'
+import buildBaseSet from './buildBaseSet'
+import SimulationClient from './SimulationClient'
+import createServer from '~/src/createServer'
+import SettingsRepository from '~/src/db/repository/Settings'
+import SeatingRepository from '~/src/db/repository/Seating'
+import usersTable from '~/src/db/schema/users'
+import permissionGroupsTable from '~/src/db/schema/permissionGroups'
+import itemsTable from '~/src/db/schema/orders/items'
+import seatingPlansTable from '~/src/db/schema/seating/seatingPlans'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+
+const todayIn = (timeZone: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date())
+
+// The server runs on a database of its own, since the spec counts whole tables.
+describe('buildBaseSet', () => {
+  let isolated: IsolatedDatabase
+  let fastify: FastifyInstance
+  let settings: SettingsRepository
+
+  const countRows = async (
+    table: typeof usersTable | typeof itemsTable | typeof seatingPlansTable,
+  ) => {
+    const [{ total }] = await isolated.db
+      .select({ total: count() })
+      .from(table)
+      .execute()
+    return total
+  }
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    vi.stubEnv('APP_MYSQL_DATABASE', isolated.name)
+    fastify = await createServer()
+    settings = new SettingsRepository(fastify.db)
+  }, ISOLATED_DATABASE_TIMEOUT)
+
+  afterAll(async () => {
+    await fastify.close()
+    vi.unstubAllEnvs()
+    await isolated.stop()
+  })
+
+  it('creates 40 attendees and 4 staff users, all isSimulated, none super or admin', async () => {
+    const users = await buildBaseSet(fastify, new SimulationClient(fastify))
+
+    expect(users.filter((user) => user.role === 'attendee')).toHaveLength(40)
+    expect(users.filter((user) => user.role !== 'attendee')).toHaveLength(4)
+    const simulated = await isolated.db
+      .select({
+        isSuper: usersTable.isSuper,
+        isSimulated: usersTable.isSimulated,
+        groupName: permissionGroupsTable.name,
+      })
+      .from(usersTable)
+      .innerJoin(
+        permissionGroupsTable,
+        eq(permissionGroupsTable.id, usersTable.permissionGroupId),
+      )
+      .where(eq(usersTable.isSimulated, true))
+      .execute()
+    expect(simulated).toHaveLength(44)
+    expect(simulated.every((user) => user.isSimulated && !user.isSuper)).toBe(
+      true,
+    )
+    expect(simulated.map((user) => user.groupName)).not.toContain('admin')
+    expect(users.map((user) => user.username)).toContain('sim-orga')
+  })
+
+  it('activates a seating plan with at least 40 seats when none is active', async () => {
+    const plan = await new SeatingRepository(fastify.db).findActivePlan()
+
+    expect(plan?.name).toBe('Simulation')
+    const seats = plan?.elements.flatMap((element) => element.seats) ?? []
+    expect(seats.length).toBeGreaterThanOrEqual(40)
+  })
+
+  it('creates catalog items when the catalog is empty', async () => {
+    expect(await countRows(itemsTable)).toBeGreaterThanOrEqual(4)
+  })
+
+  it('moves the party dates to today when today is outside them', async () => {
+    const timeZone = (await settings.findValue('timeZone')) ?? 'Europe/Berlin'
+    const today = todayIn(timeZone)
+
+    const start = await settings.findValue('lanPartyStart')
+    const end = await settings.findValue('lanPartyEnd')
+
+    expect(start).toBe(today)
+    expect(end! > today).toBe(true)
+  })
+
+  it('a second call creates nothing new', async () => {
+    const before = {
+      users: await countRows(usersTable),
+      plans: await countRows(seatingPlansTable),
+      items: await countRows(itemsTable),
+    }
+
+    const users = await buildBaseSet(fastify, new SimulationClient(fastify))
+
+    expect(users).toHaveLength(44)
+    expect({
+      users: await countRows(usersTable),
+      plans: await countRows(seatingPlansTable),
+      items: await countRows(itemsTable),
+    }).toEqual(before)
+  })
+
+  it('SimulationClient sends as the user', async () => {
+    const client = new SimulationClient(fastify)
+    const users = await buildBaseSet(fastify, client)
+    const user = users.find((candidate) => candidate.username === 'sim-07')!
+
+    const response = await client.request(user, {
+      method: 'GET',
+      url: '/api/profile',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json).toMatchObject({ username: 'sim-07' })
+  })
+})
