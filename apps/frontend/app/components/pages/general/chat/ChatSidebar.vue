@@ -173,6 +173,7 @@ const unreadText = (count: number) =>
   list-style: none;
 }
 
+/* a plain button, so the browser's grey button face and border have to go */
 .chat-sidebar-row {
   display: flex;
   align-items: center;
@@ -180,6 +181,8 @@ const unreadText = (count: number) =>
   width: 100%;
   min-height: 40px;
   padding: 8px 16px;
+  border: 0;
+  background: none;
   text-align: left;
 }
 

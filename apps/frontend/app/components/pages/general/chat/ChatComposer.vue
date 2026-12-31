@@ -438,6 +438,8 @@ const onKeydown = (event: KeyboardEvent) => {
   gap: 8px;
   width: 100%;
   padding: 6px 12px;
+  border: 0;
+  background: none;
   text-align: left;
 }
 
