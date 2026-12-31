@@ -6,10 +6,7 @@ import { ErrorCodes, errors } from './customErrors'
 const readLocale = (locale: string): { fetch: { errors: object } } =>
   JSON.parse(
     readFileSync(
-      path.join(
-        __dirname,
-        `../../../../frontend/apps/i18n/locales/${locale}.json`,
-      ),
+      path.join(__dirname, `../../../../frontend/i18n/locales/${locale}.json`),
       'utf8',
     ),
   )

@@ -4,7 +4,7 @@ paths:
   - "**/{live-updates,liveUpdates}/**"
   - "apps/backend/src/routes/**/*.route.ts"
   - "apps/backend/src/createServer.ts"
-  - "apps/frontend/apps/frontend/{pages,components/pages}/**"
+  - "apps/frontend/app/{pages,components/pages}/**"
 ---
 
 # Live updates

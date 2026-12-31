@@ -29,7 +29,7 @@ plan, polls, orders (food/drinks), downloads, a livestream, and an admin area fo
 - Must work without internet at the party: no hosted fonts or CDN assets at runtime, everything ships with the app.
 - German by default, English available; German labels run long.
 - Party name, dates, rules and content are set per party by the organisers; the app has no fixed brand beyond the
-  name LanLoft and the logo in `apps/public/logo.png` (a rock-hand on a cable forming "WF").
+  name LanLoft and the logo in `public/logo.png` (a rock-hand on a cable forming "WF").
 - Every page and dialog is covered by visual-regression baselines (`apps/e2e/visual`), which are re-shot after
   intended UI changes.
 

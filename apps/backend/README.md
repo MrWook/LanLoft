@@ -22,4 +22,4 @@ http://localhost:3000/documentation/, only with `APP_ENV=local`.
 
 - add it to `src/db/seeds/seedMenu.ts` and, for the databases that are seeded already, insert it
   in a migration;
-- add its route and icon to `apps/frontend/apps/frontend/utils/getMenu.ts`.
+- add its route and icon to `apps/frontend/app/utils/getMenu.ts`.

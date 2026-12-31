@@ -22,7 +22,7 @@ export const countTones = async (context: BrowserContext) => {
   })
 }
 
-// The chime of apps/frontend/utils/playChime.ts is two tones
+// The chime of apps/frontend/app/utils/playChime.ts is two tones
 export const chimesOf = async (page: Page) => {
   const tones = await page.evaluate(
     () => (globalThis as unknown as ToneWindow).startedTones,

@@ -3,8 +3,8 @@ import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { PlaceOrderBody } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
-import de from '~~/apps/i18n/locales/de.json'
-import en from '~~/apps/i18n/locales/en.json'
+import de from '~~/i18n/locales/de.json'
+import en from '~~/i18n/locales/en.json'
 import useOrders from './useOrders'
 
 vi.mock('~/composables/utils/useApiCall')

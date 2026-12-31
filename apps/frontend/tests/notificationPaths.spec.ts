@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NOTIFICATION_PATHS } from '@repo/shared/src/api/notificationPaths'
 
-const pagesDir = path.join(import.meta.dirname, '../apps/frontend/pages')
+const pagesDir = path.join(import.meta.dirname, '../app/pages')
 
 // The routes Nuxt builds from the page files, as patterns: an index file is the route of its folder and a [param]
 // segment takes any one segment.

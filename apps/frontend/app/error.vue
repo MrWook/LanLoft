@@ -42,7 +42,7 @@
 
 <script lang="ts" setup>
 import { mdiHome, mdiRefresh } from '@mdi/js'
-import type { LooseObject } from '~~/apps/frontend/types'
+import type { LooseObject } from '~/types'
 
 interface Props {
   error: LooseObject

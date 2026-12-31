@@ -7,10 +7,10 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [vue(), vuetify({ autoImport: true })],
   resolve: {
-    // Same aliases Nuxt sets up, see srcDir in nuxt.config.ts
+    // Same aliases Nuxt sets up, Nuxt 4's srcDir is app/
     alias: {
       '~~': import.meta.dirname,
-      '~': path.join(import.meta.dirname, 'apps/frontend'),
+      '~': path.join(import.meta.dirname, 'app'),
     },
   },
   test: {
@@ -26,7 +26,7 @@ export default defineConfig({
       // An agent (Claude Code, Cursor, …) reads the totals only, the table of every file is in the html report
       reporter: [isAgent ? 'text-summary' : 'text', 'json', 'html'],
       reportsDirectory: './tests/coverage',
-      include: ['apps/**/*.ts', 'apps/**/*.vue'],
+      include: ['{app,server}/**/*.ts', 'app/**/*.vue'],
     },
     // An agent reads the failed tests and the totals, without the console output of the tests that passed
     reporters: [isAgent ? 'minimal' : 'default', 'junit'],

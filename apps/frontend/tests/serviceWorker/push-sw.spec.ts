@@ -30,7 +30,7 @@ interface TestClient {
 type Listener = (event: TestEvent) => void
 
 const SCRIPT = fs.readFileSync(
-  path.join(import.meta.dirname, '../../apps/public/push-sw.js'),
+  path.join(import.meta.dirname, '../../public/push-sw.js'),
   'utf8',
 )
 

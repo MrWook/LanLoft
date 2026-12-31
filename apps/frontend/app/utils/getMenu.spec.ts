@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MenuRoutes } from '~/composables/useSettings'
-import de from '~~/apps/i18n/locales/de.json'
-import en from '~~/apps/i18n/locales/en.json'
+import de from '~~/i18n/locales/de.json'
+import en from '~~/i18n/locales/en.json'
 import getMenu from './getMenu'
 
 const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>

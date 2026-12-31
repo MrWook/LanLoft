@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { itemsPerPage } from '@lan-loft/frontend/apps/frontend/utils/fitsOnFirstPage'
+import { itemsPerPage } from '@lan-loft/frontend/app/utils/fitsOnFirstPage'
 import { de as vuetifyDe } from 'vuetify/locale'
 
 // Cards (LayoutWidget) are identified by their header title, e.g. a download or a game on the playing page

@@ -3,8 +3,8 @@ import type { SellBody } from '@repo/shared/src/api/admin/orders/adminBalance.sc
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
-import de from '~~/apps/i18n/locales/de.json'
-import en from '~~/apps/i18n/locales/en.json'
+import de from '~~/i18n/locales/de.json'
+import en from '~~/i18n/locales/en.json'
 import useOrderCounter from './useOrderCounter'
 
 vi.mock('~/composables/utils/useApiCall')

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
-import de from '~~/apps/i18n/locales/de.json'
-import en from '~~/apps/i18n/locales/en.json'
+import de from '~~/i18n/locales/de.json'
+import en from '~~/i18n/locales/en.json'
 import useRestaurants from './useRestaurants'
 
 vi.mock('~/composables/utils/useApiCall')

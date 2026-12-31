@@ -14,16 +14,11 @@ yarn test / yarn test:coverage
 yarn lint / yarn typecheck   # typecheck runs `nuxi typecheck`
 ```
 
-Run a single frontend test file: `yarn test apps/frontend/composables/useUser.spec.ts` (from `apps/frontend`), not `yarn vitest`: Yarn 1 starts the root `node_modules/.bin/vitest`, which links to the backend's copy, so the specs' `vitest` (the frontend's copy) finds no runner and every jsdom spec fails with "Vitest failed to find the runner" in `tests/setup/nuxt.ts`. Both apps run Vitest 5. Yarn keeps a copy of Vitest in each app (its `magic-string` differs from the root's), while `@testing-library/jest-dom` sits in the root, so its own Vitest types would extend the root copy: `apps/frontend/@types/jestDom.d.ts` adds the matchers to the frontend's copy.
+Run a single frontend test file: `yarn test app/composables/useUser.spec.ts` (from `apps/frontend`), not `yarn vitest`: Yarn 1 starts the root `node_modules/.bin/vitest`, which links to the backend's copy, so the specs' `vitest` (the frontend's copy) finds no runner and every jsdom spec fails with "Vitest failed to find the runner" in `tests/setup/nuxt.ts`. Both apps run Vitest 5. Yarn keeps a copy of Vitest in each app (its `magic-string` differs from the root's), while `@testing-library/jest-dom` sits in the root, so its own Vitest types would extend the root copy: `apps/frontend/@types/jestDom.d.ts` adds the matchers to the frontend's copy.
 
 ## Nuxt layout and conventions
 
-The Nuxt app deliberately does not use Nuxt's default root-level dirs; `nuxt.config.ts` remaps everything one level deeper:
-
-- `srcDir: 'apps/frontend/'` — pages/components/composables/layouts/middleware/plugins live under `apps/frontend/apps/frontend/...`
-- `serverDir: 'apps/server'` — Nitro server routes/plugins
-- `dir.public: 'apps/public'`
-- i18n uses `restructureDir: 'apps/i18n'`, with locale files at `apps/frontend/apps/i18n/locales/{de,en}.json` and `de` as the default locale.
+The Nuxt app uses Nuxt 4's default directories, so `nuxt.config.ts` sets none of them: the pages, components, composables, layouts, middleware and plugins live in `app/` (the `~` alias, `~~` is `apps/frontend`), the Nitro routes and plugins in `server/`, the static files in `public/`, and the i18n locale files in `i18n/locales/{de,en}.json`, with `de` as the default locale.
 
 All backend calls go through `composables/utils/useApiCall.ts` rather than raw `$fetch`/`useFetch`: it prefixes the runtime-configured API URL with `/api`, forwards the request's `cookie` header when running on the server (SSR), and drives toast notifications from i18n keys — either `messagePath.success`/`messagePath.error` when a message path is passed, or the generic `server.API_<METHOD>_SUCCEED` keys. A message path without a `.success` key shows no success toast (the check-in switches show the saved state themselves, and `useUsers.approve` toasts the count it approved). Without a message path, an error shows `fetch.errors.<code>`, where `code` is the backend's `ErrorCodes` value sent in the error body (`fastify.customErrors.*` sets it), falling back to `server.API_FAILED` when no such key exists. A new `ErrorCodes` entry therefore needs a matching `fetch.errors.<code>` key in both `de.json` and `en.json`. The optional fourth parameter `onError(code)` also receives that code when a call fails, so a form can mark the field the error belongs to; it returns true when the field shows the error, which leaves out the toast (`useProfile` does so for `nicknameTaken`).
 

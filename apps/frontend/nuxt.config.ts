@@ -30,18 +30,10 @@ export default defineNuxtConfig({
     },
   },
 
-  // buildDir: 'nuxt',
-  srcDir: 'apps/frontend/',
-  serverDir: 'apps/server',
-  dir: {
-    public: 'apps/public',
-  },
-
   modules: ['@vueuse/nuxt', '@nuxtjs/i18n', '@vite-pwa/nuxt'],
 
   // A top-level key rather than the module's inline options, which would win over the `$env` override below
   i18n: {
-    restructureDir: 'apps/i18n',
     // this is needed for the server side for some reason
     locales: [
       { code: 'de', iso: 'de-DE', file: './de.json' },
@@ -50,7 +42,7 @@ export default defineNuxtConfig({
     defaultLocale: 'de',
   },
 
-  // set from the LAN_LOFT_* variables by apps/server/plugins/config.ts
+  // set from the LAN_LOFT_* variables by server/plugins/config.ts
   runtimeConfig: {
     apiUrl: '',
     publicUrl: '',
@@ -104,7 +96,7 @@ export default defineNuxtConfig({
     // browsers fetch the manifest without credentials, so a proxy with basic auth in front of the app answers 401
     useCredentials: true,
     workbox: {
-      // shows the notifications of the web push, see apps/public/push-sw.js
+      // shows the notifications of the web push, see public/push-sw.js
       importScripts: ['/push-sw.js'],
       // The server renders every page for its user, so there is no app shell to answer navigations with. A fallback
       // would also have to be precached: with '/' Workbox threw `non-precached-url` and the worker never installed,

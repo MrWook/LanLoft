@@ -563,7 +563,7 @@ describe('routes', () => {
           fs.readFileSync(
             path.join(
               __dirname,
-              `../../frontend/apps/i18n/locales/${language}.json`,
+              `../../frontend/i18n/locales/${language}.json`,
             ),
             'utf8',
           ),
