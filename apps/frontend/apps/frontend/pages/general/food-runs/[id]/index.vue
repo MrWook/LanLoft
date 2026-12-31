@@ -62,7 +62,7 @@
 
     <template v-if="run">
       <VCol cols="12" md="5">
-        <LayoutWidget :enable-header="false">
+        <LayoutWidget :enable-header="false" class="food-run-stacked">
           <template #widget-content>
             <dl class="food-run-facts">
               <dt>{{ $t('pages.foodRuns.detail.status') }}</dt>
@@ -108,7 +108,7 @@
         <LayoutWidget
           v-if="isJoinShown"
           :title="$t('pages.foodRuns.join.title')"
-          class="mt-4"
+          class="food-run-stacked mt-4"
           data-testid="food-run-join"
         >
           <template #widget-content>
@@ -641,6 +641,12 @@ const isCancelOpen = ref(false)
 </script>
 
 <style lang="scss" scoped>
+// The facts and the join form share a column, so each is as tall as its content: the height of 100% that
+// LayoutWidget gives every widget made both as tall as the column and pushed the join form past the page's end
+.food-run-stacked {
+  height: auto;
+}
+
 .food-run-facts {
   display: grid;
   grid-template-columns: auto 1fr;
