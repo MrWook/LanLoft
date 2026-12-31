@@ -102,15 +102,20 @@ const swapUploads = async (uploadDir: string, restoreDir: string) => {
   }
 }
 
+// A manifest holds a few short fields. One of a crafted archive could be gigabytes, which reading it whole would hold in
+// the heap until the process dies, so a larger one is refused before it is read.
+export const MANIFEST_MAX_BYTES = 1024 ** 2
+
 const readManifest = async (restoreDir: string, version: string) => {
+  const manifestPath = path.join(restoreDir, 'manifest.json')
   let raw: unknown
   try {
-    raw = JSON.parse(
-      await fs.promises.readFile(
-        path.join(restoreDir, 'manifest.json'),
-        'utf8',
-      ),
-    )
+    const stats = await fs.promises.stat(manifestPath)
+    if (!stats.isFile() || stats.size > MANIFEST_MAX_BYTES) {
+      throw new BackupRefusedError('backupInvalid')
+    }
+    const content = await fs.promises.readFile(manifestPath, 'utf8')
+    raw = JSON.parse(content)
   } catch {
     throw new BackupRefusedError('backupInvalid')
   }

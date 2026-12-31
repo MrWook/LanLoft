@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { GAME_SERVER_PLAYERS_MAX_ITEMS } from '../api/gaming/gameServer/listGameServer.schema'
 import { offlineResult, queryGameServer } from './queryGameServer'
 
 const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }))
@@ -84,5 +85,25 @@ describe('queryGameServer', () => {
 
     expect(Array.from(result.name).length).toBe(191)
     expect(result.name.endsWith('😀')).toBe(true)
+  })
+
+  it('keeps at most 256 players and bots of a server that lists more', async () => {
+    const many = Array.from({ length: 1000 }, (_, index) => ({
+      name: `P${index}`,
+    }))
+    queryMock.mockResolvedValue({
+      name: 'LAN',
+      map: 'm',
+      maxplayers: 1000,
+      players: many,
+      bots: many,
+    })
+
+    const result = await queryGameServer(server)
+
+    expect(GAME_SERVER_PLAYERS_MAX_ITEMS).toBe(256)
+    expect(result.players).toHaveLength(256)
+    expect(result.players.at(0)).toEqual({ name: 'P0' })
+    expect(result.bots).toHaveLength(256)
   })
 })

@@ -379,6 +379,34 @@ describe('food run page', () => {
     ).toBeInTheDocument()
   })
 
+  it('hides a shown balance once ordersList went away', async () => {
+    setLiveUpdatesConnected(true)
+    await renderPage()
+    expect(screen.getByTestId('food-run-own-balance')).toBeInTheDocument()
+    canList.value = false
+
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('food-run-own-balance')).toBeNull()
+    })
+  })
+
+  it('keeps the shown balance when its reload fails', async () => {
+    setLiveUpdatesConnected(true)
+    await renderPage()
+    apiBalance.mockClear().mockResolvedValue(null)
+    get.mockResolvedValue(createRun({ title: 'Pizza Night' }))
+
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+
+    expect(await screen.findByText('Pizza Night')).toBeInTheDocument()
+    expect(apiBalance).toHaveBeenCalled()
+    expect(screen.getByTestId('food-run-own-balance')).toHaveTextContent(
+      'currency 5',
+    )
+  })
+
   it('drops a line when its quantity goes back to zero', async () => {
     await renderPage()
 

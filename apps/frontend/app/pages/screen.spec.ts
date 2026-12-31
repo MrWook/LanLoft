@@ -237,6 +237,61 @@ describe('screen page', () => {
     expect(screen.getByTestId('screen-clock-time')).toBeInTheDocument()
   })
 
+  describe('with a screen clock that is off', () => {
+    it('should show the clock of the server', async () => {
+      configure(['nowNext'])
+      // the kiosk runs two hours behind
+      serverClockOffset = 2 * 60 * 60_000
+
+      await renderPage()
+
+      expect(screen.getByTestId('screen-clock-time')).toHaveTextContent('16:00')
+    })
+
+    it('should pick now and next by the server clock', async () => {
+      configure(['nowNext'])
+      data.timetable = [running, upcoming]
+      // for the server the running entry ended an hour ago
+      serverClockOffset = 3 * 60 * 60_000
+
+      await renderPage()
+
+      expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
+      expect(screen.getByTestId('screen-next')).toHaveTextContent('Quake Duel')
+    })
+
+    it('should tell the age of an announcement by the server clock', async () => {
+      configure(['announcement'])
+      data.announcements = [announcement(1, 'Welcome')]
+      // the announcement of an hour ago is seven hours old for the server
+      serverClockOffset = 6 * 60 * 60_000
+
+      await renderPage()
+
+      expect(screen.queryByText('Welcome')).not.toBeInTheDocument()
+    })
+
+    it('should show a custom panel by the server clock', async () => {
+      data.screenPanels = [
+        {
+          id: 3,
+          title: 'Wi-Fi',
+          markup: 'Network LanLoft',
+          imageUrl: null,
+          showFrom: '2019-11-22T13:30:00.000Z',
+          showUntil: null,
+        },
+      ]
+      configure(['custom:3'])
+      // for the server the window began ten minutes ago
+      serverClockOffset = 40 * 60_000
+
+      await renderPage()
+
+      expect(screen.getByTestId('screen-custom-panel')).toBeInTheDocument()
+    })
+  })
+
   it('should show every entry that is running', async () => {
     configure(['nowNext'])
     data.timetable = [

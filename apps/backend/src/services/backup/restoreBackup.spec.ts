@@ -13,7 +13,11 @@ import {
   importDatabase,
   toDatabaseConnection,
 } from './databaseClient'
-import { RestoreIncompleteError, restoreBackup } from './restoreBackup'
+import {
+  MANIFEST_MAX_BYTES,
+  RestoreIncompleteError,
+  restoreBackup,
+} from './restoreBackup'
 
 vi.mock('./databaseClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./databaseClient')>()),
@@ -211,6 +215,28 @@ describe('restoreBackup', () => {
       code: 'backupInvalid',
     })
 
+    expect(importDatabase).not.toHaveBeenCalled()
+    await expectUnchanged()
+  })
+
+  it('refuses a manifest larger than 1 MiB without reading it', async () => {
+    const readFile = vi.spyOn(fs.promises, 'readFile')
+    await buildArchive({
+      'manifest.json': manifest() + ' '.repeat(MANIFEST_MAX_BYTES),
+      'lanloft.sql': 'x',
+      'uploads/c.txt': 'c',
+    })
+
+    await expect(restoreBackup(options())).rejects.toMatchObject({
+      code: 'backupInvalid',
+    })
+
+    expect(
+      readFile.mock.calls.some(
+        ([file]) => typeof file === 'string' && file.endsWith('manifest.json'),
+      ),
+    ).toBe(false)
+    readFile.mockRestore()
     expect(importDatabase).not.toHaveBeenCalled()
     await expectUnchanged()
   })

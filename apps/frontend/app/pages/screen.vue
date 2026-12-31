@@ -9,18 +9,18 @@
       >
         <template v-if="current === null">
           <h1 class="screen-page__name">{{ settings.config.name }}</h1>
-          <ScreenClock :now="now" large />
+          <ScreenClock :now="serverNow" large />
         </template>
         <ScreenNowNext
           v-else-if="current === 'nowNext'"
           :running="running"
           :next="next"
-          :now="now"
+          :now="serverNow"
         />
         <ScreenAnnouncement
           v-else-if="current === 'announcement'"
           :announcement="announcement"
-          :now="now"
+          :now="serverNow"
         />
         <ScreenTournaments
           v-else-if="current === 'tournaments'"
@@ -32,7 +32,7 @@
           :running="dutyRunning"
           :next="dutyNext"
           :open-tickets="duty?.openTickets ?? 0"
-          :now="now"
+          :now="serverNow"
         />
         <ScreenPoll
           v-else-if="current === 'poll' && shownPoll"
@@ -79,8 +79,7 @@
         v-if="takeover && isHeld"
         :key="takeover.id"
         :announcement="takeover"
-        :now="now"
-        :clock-offset="clockOffset"
+        :now="serverNow"
       />
     </v-fade-transition>
     <div class="screen-page__corner">
@@ -109,7 +108,7 @@
       <!-- the idle screen shows the large clock, and the corner one would cover the stream -->
       <ScreenClock
         v-if="current !== null && current !== 'livestream'"
-        :now="now"
+        :now="serverNow"
       />
     </div>
   </div>
@@ -163,8 +162,8 @@ import useTimeZone from '~/composables/useTimeZone'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useOfflineSince from '~/composables/utils/useOfflineSince'
+import useServerClock from '~/composables/utils/useServerClock'
 import pickScreenPoll from '~/utils/pickScreenPoll'
-import pollInterval from '~/utils/pollInterval'
 import { getTimetableNowNext } from '~/utils/timetableNowNext'
 
 definePageMeta({ layout: 'screen' })
@@ -237,10 +236,17 @@ useLiveUpdates(LiveUpdateTopic.SEATING, seatingList.refresh)
 const offlineSince = useOfflineSince(timetable.data)
 const { inTimeZone } = useTimeZone()
 
-// a clock, not a refetch: what is running changes without any data changing
-const now = useNow({
-  scheduler: (callback) => useIntervalFn(callback, pollInterval),
-})
+// A clock, not a refetch: what is running changes without any data changing. The beamer PC's own clock may be minutes
+// or, without NTP on the LAN, hours off, so everything compared with a time of the server (the timetable, the duty
+// shifts, the polls, the custom panels' windows, an announcement's age, the takeover) and the clock on show use the
+// server's time, which every announcement list carries. The livestream's retry only counts from now and keeps the
+// screen's own clock, so a new offset does not move it.
+const {
+  now: serverNow,
+  deviceNow,
+  offset: clockOffset,
+  sync: syncClock,
+} = useServerClock()
 
 // The server works out which shift runs and which is next when the route is called, so no DUTY push arrives when one
 // ends. The clock therefore refetches once the end of a running shift or the start of the next one has passed.
@@ -256,7 +262,7 @@ const dutyChangeAt = computed(() => {
 })
 let dutyRefreshedFor: number | null = null
 let dutyRefreshedAt = 0
-watch(now, (current) => {
+watch(serverNow, (current) => {
   const changeAt = dutyChangeAt.value
   if (changeAt === null || current.getTime() < changeAt) {
     return
@@ -273,7 +279,9 @@ watch(now, (current) => {
 })
 
 // the entries and the starts of the tournaments, several of which may run side by side
-const nowNext = computed(() => getTimetableNowNext(entries.value, now.value))
+const nowNext = computed(() =>
+  getTimetableNowNext(entries.value, serverNow.value),
+)
 const running = computed(() => nowNext.value.running)
 const next = computed(() => nowNext.value.next)
 
@@ -284,17 +292,17 @@ const announcement = computed(() => {
   const newest = announcementList.value?.announcements[0] ?? null
   if (
     !newest ||
-    now.value.getTime() - new Date(newest.createdAt).getTime() >
+    serverNow.value.getTime() - new Date(newest.createdAt).getTime() >
       SCREEN_ANNOUNCEMENT_MAX_AGE
   ) {
     return null
   }
   return newest
 })
-// picked with the screen's clock, so a result turns empty at the hour and an open poll turns into its result when it
+// picked with the server's clock, so a result turns empty at the hour and an open poll turns into its result when it
 // ends, without a reload
 const shownPoll = computed(() =>
-  pickScreenPoll(polls.value?.polls ?? [], now.value),
+  pickScreenPoll(polls.value?.polls ?? [], serverNow.value),
 )
 // An open poll arrives without counts, and nothing is pushed when it expires, so the clock refetches once the shown
 // poll is closed but still lacks them. Should the answer still lack them, it tries again after a while.
@@ -305,7 +313,7 @@ watch(shownPoll, (picked) => {
   if (!lacksCounts) {
     return
   }
-  const current = now.value.getTime()
+  const current = serverNow.value.getTime()
   if (pollRefreshedAt !== null && current - pollRefreshedAt < dutyRetryDelay) {
     return
   }
@@ -332,7 +340,8 @@ const liveMatches = computed(() =>
 const livestreamRetryDelay = 2 * 60_000
 const livestreamOfflineUntil = ref<number | null>(null)
 const onLivestreamOffline = () => {
-  livestreamOfflineUntil.value = now.value.getTime() + livestreamRetryDelay
+  livestreamOfflineUntil.value =
+    deviceNow.value.getTime() + livestreamRetryDelay
 }
 // a new url may well be online
 watch(
@@ -344,7 +353,7 @@ watch(
 const isLivestreamOffline = computed(
   () =>
     livestreamOfflineUntil.value !== null &&
-    now.value.getTime() < livestreamOfflineUntil.value,
+    deviceNow.value.getTime() < livestreamOfflineUntil.value,
 )
 const isLivestreamKept = computed(
   () =>
@@ -368,7 +377,7 @@ const isEmpty = (panel: ScreenPanelEntry) => {
   if (isCustomPanel(panel)) {
     return isCustomPanelEmpty(
       customPanelsById.value.get(customPanelId(panel)),
-      now.value,
+      serverNow.value,
     )
   }
   switch (panel) {
@@ -430,8 +439,6 @@ const onUnlock = () => {
 
 type RunningTakeover = AnnouncementEntry & { takeoverUntil: string }
 
-// server time minus the clock of the screen, whose own may be minutes off; the takeover's times are the server's
-const clockOffset = ref(0)
 const takeover = ref<RunningTakeover | null>(null)
 // The newest announcement whose takeover has not ended holds the screen, also one that began before this load, which
 // then holds for the remaining time only. A newer one replaces a running one at once. When the held one runs out,
@@ -495,7 +502,7 @@ watch(
     if (!list) {
       return
     }
-    clockOffset.value = Date.parse(list.serverTime) - Date.now()
+    syncClock(list.serverTime)
     lowerChimedMark(list)
     selectTakeover(list)
   },

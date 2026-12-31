@@ -455,11 +455,20 @@ const routeId = String(useRoute().params.id)
 // An id that is no number names no run, so the page says so without asking the server for /food-runs/NaN.
 const runId = /^[1-9]\d*$/.test(routeId) ? Number(routeId) : null
 
-const loadBalance = async () => {
+// Tells a balance the viewer may no longer see from a load that failed: the first hides the shown balance, the second
+// keeps it until the next reload.
+const loadBalance = async (): Promise<
+  | { status: 'notAllowed' }
+  | { status: 'failed' }
+  | { status: 'loaded'; balance: number }
+> => {
   if (!$orders.isAllowedToListOwn.value) {
-    return null
+    return { status: 'notAllowed' }
   }
-  return await $orders.apiBalance()
+  const ownBalance = await $orders.apiBalance()
+  return ownBalance
+    ? { status: 'loaded', balance: ownBalance.balance }
+    : { status: 'failed' }
 }
 
 // A change of the page and the live updates reload at once, so only the answers of the newest reload are shown.
@@ -486,8 +495,20 @@ const refresh = async () => {
     return
   }
   const [loaded, ownBalance] = answers
-  if (ownBalance) {
-    balance.value = ownBalance.balance
+  switch (ownBalance.status) {
+    case 'loaded':
+      balance.value = ownBalance.balance
+      break
+    case 'notAllowed':
+      // The permission went away while the page was open, or another user logged in without a remount.
+      balance.value = null
+      break
+    case 'failed':
+      break
+    default: {
+      const unknownStatus: never = ownBalance
+      return unknownStatus
+    }
   }
   if (loaded) {
     run.value = loaded

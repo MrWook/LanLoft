@@ -155,6 +155,35 @@ describe('StorageWatcher', () => {
     expect(saveAlerted).toHaveBeenCalledExactlyOnceWith(true)
   })
 
+  it('saves an alert again at the next tick when its save failed, without alerting again', async () => {
+    readDisk.mockResolvedValue(low)
+    const failure = new Error('database gone')
+    saveAlerted.mockRejectedValueOnce(failure)
+    const watcher = createWatcher()
+
+    await watcher.checkNow()
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure)
+    await watcher.checkNow()
+    await watcher.checkNow()
+
+    expect(notifyLow).toHaveBeenCalledTimes(1)
+    expect(saveAlerted.mock.calls).toEqual([[true], [true]])
+  })
+
+  it('saves a recovery again at the next tick when its save failed', async () => {
+    loadAlerted.mockResolvedValue(true)
+    saveAlerted.mockRejectedValueOnce(new Error('database gone'))
+    const watcher = createWatcher()
+
+    await watcher.checkNow()
+    await watcher.checkNow()
+    readDisk.mockResolvedValue(low)
+    await watcher.checkNow()
+
+    expect(saveAlerted.mock.calls).toEqual([[false], [false], [true]])
+    expect(notifyLow).toHaveBeenCalledExactlyOnceWith(low)
+  })
+
   it('reports a failing read without throwing', async () => {
     const failure = new Error('statfs failed')
     readDisk.mockRejectedValue(failure)

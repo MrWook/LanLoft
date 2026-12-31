@@ -34,9 +34,8 @@ import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announceme
 
 interface Props {
   announcement: AnnouncementEntry
+  // the server's time, as the takeover's times are the server's
   now: Date
-  // server time minus the clock of the screen, as the takeover's times are the server's
-  clockOffset: number
 }
 
 const props = defineProps<Props>()
@@ -53,7 +52,7 @@ const share = computed(() => {
   }
   const until = Date.parse(props.announcement.takeoverUntil)
   const total = until - Date.parse(props.announcement.createdAt)
-  const remaining = until - (props.now.getTime() + props.clockOffset)
+  const remaining = until - props.now.getTime()
   if (total <= 0) {
     return 0
   }

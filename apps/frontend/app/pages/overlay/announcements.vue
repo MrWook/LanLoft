@@ -10,7 +10,7 @@ import OverlayTicker from '~/components/pages/overlay/OverlayTicker.vue'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import pollInterval from '~/utils/pollInterval'
+import useServerClock from '~/composables/utils/useServerClock'
 
 definePageMeta({ layout: 'overlay' })
 
@@ -24,8 +24,16 @@ useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, loading.refresh)
 
 const announcements = computed(() => list.value?.announcements ?? [])
 
-// a clock, so an announcement leaves the ticker when it gets old
-const now = useNow({
-  scheduler: (callback) => useIntervalFn(callback, pollInterval),
-})
+// A clock, so an announcement leaves the ticker when it gets old. The stream PC's own clock may be off, so it counts
+// with the server's time that every list carries, as the big screen does.
+const { now, sync } = useServerClock()
+watch(
+  list,
+  (loaded) => {
+    if (loaded) {
+      sync(loaded.serverTime)
+    }
+  },
+  { immediate: true },
+)
 </script>

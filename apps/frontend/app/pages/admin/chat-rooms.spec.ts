@@ -4,6 +4,7 @@ import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import type { ChatRoom } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
+import { CHAT_NAME_MAX_LENGTH } from '@repo/shared/src/api/general/chat/chat.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -109,6 +110,44 @@ describe('chat rooms admin page', () => {
     expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms/1', {
       method: 'delete',
     })
+  })
+
+  it('should stop the name at the length the backend takes', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+    const nameField = await screen.findByLabelText(
+      'pages.chatRooms.dialog.name',
+    )
+    await userEvent.type(nameField, 'a'.repeat(CHAT_NAME_MAX_LENGTH + 6))
+    expect(nameField).toHaveValue('a'.repeat(CHAT_NAME_MAX_LENGTH))
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await flushPromises()
+
+    expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms', {
+      method: 'post',
+      body: { name: 'a'.repeat(CHAT_NAME_MAX_LENGTH), isReadOnly: false },
+    })
+  })
+
+  it('should not save a name of spaces alone', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+    await userEvent.type(
+      await screen.findByLabelText('pages.chatRooms.dialog.name'),
+      '   ',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await flushPromises()
+
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalledWith(
+      '/admin/chat-rooms',
+      expect.objectContaining({ method: 'post' }) as unknown,
+    )
   })
 
   it('should not move the first room up or the last one down', async () => {

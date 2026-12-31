@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import AttendeesRepository from '../../../db/repository/Attendees'
 import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
-import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import ChatConversationsRepository, {
+  ChatMemberGone,
+} from '../../../db/repository/chat/ChatConversations'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import {
@@ -217,6 +219,15 @@ describe('PATCH /general/chat/groups/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(editMock).not.toHaveBeenCalled()
+  })
+
+  it('answers notFound for a member removed after the check', async () => {
+    const { editMock } = setup()
+    editMock.mockRejectedValue(new ChatMemberGone())
+
+    const response = await edit({ memberIds: [6, 7] })
+
+    expect(response.statusCode).toBe(404)
   })
 
   it('answers notFound while the chat menu entry is inactive', async () => {

@@ -72,7 +72,8 @@
         name="name"
         :label="$t('pages.chatRooms.dialog.name')"
         :counter="CHAT_NAME_MAX_LENGTH"
-        :rules="[ruleName]"
+        :maxlength="CHAT_NAME_MAX_LENGTH"
+        :rules="[ruleFilled, ruleNameLength]"
       />
       <VSwitch
         v-model="isReadOnly"
@@ -111,6 +112,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import usePermissions from '~/composables/usePermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useFormRules from '~/composables/utils/useFormRules'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import type { DataTableHeader } from '~/types'
@@ -195,12 +197,14 @@ const onEdit = (target: ChatRoom) => {
   isDialogOpen.value = true
 }
 // the backend refuses a name of only spaces as well
-const ruleName = (value: string) =>
-  value.trim() === '' ? $i18n.t('form.validation.required') : true
+// The backend refuses a name of spaces alone or one longer than its column. The dialog saves without validating
+// the form, so the save checks both again.
+const { ruleFilled, ruleMaxLength } = useFormRules()
+const ruleNameLength = ruleMaxLength(CHAT_NAME_MAX_LENGTH)
 
 const onSubmit = async () => {
   const trimmed = name.value.trim()
-  if (trimmed === '') {
+  if (trimmed === '' || trimmed.length > CHAT_NAME_MAX_LENGTH) {
     return
   }
   const body: ChatRoomBody = { name: trimmed, isReadOnly: isReadOnly.value }

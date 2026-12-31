@@ -33,6 +33,11 @@ export default class StorageWatcher {
   // null until the first tick reads it from the database
   private isAlerted: boolean | null = null
 
+  // False while the database holds another state than isAlerted, after a save that failed. The memory keeps what really
+  // happened (an alert went out, or the disk recovered), so a failing database never repeats the alert at every tick,
+  // and the next tick saves it again, so a restart neither repeats the alert nor swallows the next one.
+  private isSaved = true
+
   constructor(private readonly options: StorageWatcherOptions) {}
 
   private async readAlerted(): Promise<boolean> {
@@ -44,22 +49,31 @@ export default class StorageWatcher {
     return isAlerted
   }
 
+  private async changeAlerted(isAlerted: boolean) {
+    this.isAlerted = isAlerted
+    this.isSaved = false
+    await this.options.saveAlerted(isAlerted)
+    this.isSaved = true
+  }
+
   private async check() {
     try {
+      if (!this.isSaved && this.isAlerted !== null) {
+        await this.options.saveAlerted(this.isAlerted)
+        this.isSaved = true
+      }
       const disk = await this.options.readDisk()
       const isAlerted = await this.readAlerted()
       if (!isAlerted && isStorageLow(disk.free, disk.total)) {
         const isNotified = await this.options.notifyLow(disk)
         // stays "not alerted" after a lost notification, so the next tick tries again
         if (isNotified) {
-          this.isAlerted = true
-          await this.options.saveAlerted(true)
+          await this.changeAlerted(true)
         }
         return
       }
       if (isAlerted && isStorageRecovered(disk)) {
-        this.isAlerted = false
-        await this.options.saveAlerted(false)
+        await this.changeAlerted(false)
       }
     } catch (error) {
       this.options.onError(error)

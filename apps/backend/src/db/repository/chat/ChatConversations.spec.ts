@@ -14,7 +14,9 @@ import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import UsersRepository from '../Users'
-import ChatConversationsRepository from './ChatConversations'
+import ChatConversationsRepository, {
+  ChatMemberGone,
+} from './ChatConversations'
 
 describe('ChatConversationsRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -634,6 +636,97 @@ describe('ChatConversationsRepository', () => {
 
       await repository.editGroup(group.id, { name: 'renamed' })
 
+      expect(await repository.findMemberIds(group.id)).toEqual([owner])
+    })
+  })
+
+  describe('while a member is being removed', () => {
+    // the removal and the write each need a connection of their own
+    let pool: Pool
+    let poolDb: ReturnType<typeof drizzle>
+
+    beforeAll(() => {
+      pool = mysql.createPool({
+        host: process.env.TEST_DB_HOST!,
+        port: Number(process.env.TEST_DB_PORT),
+        user: process.env.TEST_DB_USER!,
+        password: process.env.TEST_DB_PASSWORD!,
+        database: process.env.TEST_DB_NAME!,
+        connectionLimit: 2,
+      })
+      poolDb = drizzle({ client: pool })
+    })
+
+    afterAll(async () => {
+      await pool.end()
+    })
+
+    // Starts the write while the removal holds the removed user's row and lets the removal commit afterwards.
+    const writeDuringRemoval = async (
+      removedId: number,
+      write: (poolRepository: ChatConversationsRepository) => Promise<unknown>,
+    ) => {
+      const writing: { result?: Promise<unknown> } = {}
+      const removal = new UsersRepository(poolDb).remove(
+        removedId,
+        async () => {
+          writing.result = write(new ChatConversationsRepository(poolDb)).catch(
+            (error: unknown) => error,
+          )
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        },
+        async (transaction) => {
+          await new ChatConversationsRepository(poolDb).removeOfUser(
+            removedId,
+            transaction,
+          )
+        },
+      )
+      expect(await removal).toBe('removed')
+      return await writing.result
+    }
+
+    it('should refuse a direct message with the removed partner', async () => {
+      const [opener, partner] = [await seedUser(), await seedUser()]
+
+      const result = await writeDuringRemoval(partner, (poolRepository) =>
+        poolRepository.findOrCreateDirect(opener, partner),
+      )
+
+      expect(result).toBeInstanceOf(ChatMemberGone)
+      expect(
+        await repository.findByDirectKeyForTest(
+          `${Math.min(opener, partner)}:${Math.max(opener, partner)}`,
+        ),
+      ).toEqual([])
+    })
+
+    it('should refuse a group with the removed member and create nothing', async () => {
+      const [owner, member] = [await seedUser(), await seedUser()]
+      const before = await repository.findForUser(owner)
+
+      const result = await writeDuringRemoval(member, (poolRepository) =>
+        poolRepository.createGroup(owner, 'someName', [member]),
+      )
+
+      expect(result).toBeInstanceOf(ChatMemberGone)
+      expect(await repository.findForUser(owner)).toEqual(before)
+    })
+
+    it('should refuse to add the removed member to a group without deadlocking', async () => {
+      const [owner, added] = [await seedUser(), await seedUser()]
+      const group = await seedConversation({ ownerId: owner, name: 'before' })
+      await repository.seedMember(group.id, owner)
+
+      const result = await writeDuringRemoval(added, (poolRepository) =>
+        poolRepository.editGroup(group.id, {
+          name: 'renamed',
+          memberIds: [added],
+        }),
+      )
+
+      expect(result).toBeInstanceOf(ChatMemberGone)
+      expect((await repository.findEntry(group.id))?.name).toBe('before')
       expect(await repository.findMemberIds(group.id)).toEqual([owner])
     })
   })

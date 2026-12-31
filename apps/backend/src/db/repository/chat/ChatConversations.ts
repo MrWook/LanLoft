@@ -39,6 +39,22 @@ const MEMBER_CONVERSATION_FOREIGN_KEY =
   'chatMembers_conversationId_chatConversations_id_fkey'
 const MEMBER_USER_FOREIGN_KEY = 'chatMembers_userId_users_id_fkey'
 
+// A member a chat write names was removed after the route checked it. The write locks the users' rows before it
+// inserts their member rows (see `lockUsersForShare`), so it waits for a removal in progress and then finds the user
+// gone; the route answers as for a user it never found.
+export class ChatMemberGone extends Error {}
+
+// Locks the users a chat write adds, in the order of a user's removal, and refuses the write when one is gone.
+const lockChatMembers = async (
+  transaction: Parameters<typeof lockUsersForShare>[0],
+  userIds: readonly number[],
+): Promise<void> => {
+  const existingIds = await lockUsersForShare(transaction, userIds)
+  if (!userIds.every((userId) => existingIds.has(userId))) {
+    throw new ChatMemberGone()
+  }
+}
+
 export type ChatLeaveResult =
   | { outcome: 'left'; ownerId: number | null }
   | { outcome: 'deleted' }
@@ -353,6 +369,7 @@ class ChatConversationsRepository {
     }
     try {
       await this.db.transaction(async (transaction) => {
+        await lockChatMembers(transaction, [userId, partnerId])
         const now = new Date()
         const [{ insertId }] = await transaction
           .insert(chatConversationsTable)
@@ -428,7 +445,10 @@ class ChatConversationsRepository {
     name: string,
     memberIds: readonly number[],
   ): Promise<number> {
+    // The owner joins first, so a hand-over on a tie of the seconds still finds the oldest member.
+    const ids = [ownerId, ...memberIds.filter((id) => id !== ownerId)]
     return await this.db.transaction(async (transaction) => {
+      await lockChatMembers(transaction, ids)
       const now = new Date()
       const [{ insertId }] = await transaction
         .insert(chatConversationsTable)
@@ -439,8 +459,6 @@ class ChatConversationsRepository {
           createdAt: now,
         })
         .execute()
-      // The owner joins first, so a hand-over on a tie of the seconds still finds the oldest member.
-      const ids = [ownerId, ...memberIds.filter((id) => id !== ownerId)]
       await transaction
         .insert(chatMembersTable)
         .values(
@@ -457,6 +475,11 @@ class ChatConversationsRepository {
 
   async editGroup(id: number, change: ChatGroupChange): Promise<void> {
     await this.db.transaction(async (transaction) => {
+      // The users are locked before the conversation, as a user's removal locks them in that order. A wanted member
+      // who is gone is refused, also one who was a member already, since the removal deleted their row.
+      if (change.memberIds !== undefined) {
+        await lockChatMembers(transaction, change.memberIds)
+      }
       const conversation = (
         await transaction
           .select({ ownerId: chatConversationsTable.ownerId })

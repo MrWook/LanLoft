@@ -4,7 +4,9 @@ import {
   openDirectBody,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
-import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import ChatConversationsRepository, {
+  ChatMemberGone,
+} from '../../../db/repository/chat/ChatConversations'
 import isChatActive from '../../../services/chat/isChatActive'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 import assertChatMembers from './helper/assertChatMembers'
@@ -50,9 +52,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: 'chatWrite' })
       }
 
-      const conversation = await new ChatConversationsRepository(
-        fastify.db,
-      ).findOrCreateDirect(userId, partnerId)
+      const conversation = await new ChatConversationsRepository(fastify.db)
+        .findOrCreateDirect(userId, partnerId)
+        .catch((error: unknown) => {
+          // The partner was removed after the check above
+          throw error instanceof ChatMemberGone
+            ? fastify.customErrors.notFound({ origin: 'chatWrite' })
+            : error
+        })
       // Only the opener's other sockets learn of it: the partner learns of the direct message with its first chat
       // message, so opening one and writing nothing tells them nothing
       fastify.liveUpdates.sendToUsers([userId], {
