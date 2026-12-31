@@ -1,6 +1,7 @@
-import type {
-  TournamentMatchStage,
-  TournamentMode,
+import {
+  TournamentMatchStatus,
+  type TournamentMatchStage,
+  type TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import {
   resolveTournamentSettings,
@@ -88,4 +89,30 @@ export const playBySeed = (
     ranks,
     teams.length === 2 ? ranks.map((rank) => (rank === 1 ? 1 : 0)) : [],
   )
+}
+
+// Plays the ready matches until none is left, which ends a tournament that can be played to the end. playMatch picks
+// one of the ready matches and plays it, by default the first one by seed.
+export const playOut = (
+  tournament: EngineTournament,
+  playMatch: (
+    current: EngineTournament,
+    ready: EngineMatch[],
+  ) => EngineTournament = (current, ready) => playBySeed(current, ready[0]),
+): EngineTournament => {
+  let current = tournament
+
+  for (let step = 0; step < 10_000; step += 1) {
+    const ready = current.matches.filter(
+      (match) => match.status === TournamentMatchStatus.READY,
+    )
+
+    if (ready.length === 0) {
+      return current
+    }
+
+    current = playMatch(current, ready)
+  }
+
+  throw new Error('the tournament does not end')
 }
