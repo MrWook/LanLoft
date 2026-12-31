@@ -18,7 +18,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/game-information',
     {
       schema,
-      config: { isPermissionNeeded: true, name: 'gameInformationList' },
+      config: { isPermissionNeeded: false, name: 'gameInformationList' },
     },
     async (request) => {
       const gameInformationRepository = new GameInformationRepository(

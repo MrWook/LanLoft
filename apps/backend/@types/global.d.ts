@@ -4,6 +4,7 @@ import type { CustomErrors } from '../src/plugins/customErrors'
 import type { Config } from '../src/plugins/env'
 import type { JsonSchema } from '../src/types'
 import PlayingService from '../src/services/Playing'
+import { CreateFile } from '../src/plugins/createFile'
 
 declare module 'fastify' {
   export interface FastifyInstance {
@@ -11,6 +12,7 @@ declare module 'fastify' {
     db: MySql2Database
     customErrors: CustomErrors
     playingService: PlayingService
+    createFile: CreateFile
   }
   export interface FastifyRequestContext {
     schema: JsonSchema

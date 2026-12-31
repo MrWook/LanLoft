@@ -17,6 +17,7 @@ import pluginCustomErrors from './customErrors'
 import pluginEnv from './env'
 import pluginDrizzle from './drizzle'
 import pluginAuthentication from './authenticate/authentication'
+import pluginCreateFile from './createFile'
 
 // Register plugins
 const pluginRegister: FastifyPluginAsync = async (fastify) => {
@@ -50,7 +51,22 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
   // fastify.register(pluginCsrfProtection, { sessionPlugin: '@fastify/cookie' })
   await fastify.register(pluginWebsocket)
   await fastify.register(pluginRoutes)
-  await fastify.register(pluginSwagger)
+  await fastify.register(pluginSwagger, {
+    openapi: {
+      openapi: '3.1.0',
+      info: {
+        title: 'LanLoft API',
+        description: 'LanLoft API Documentation',
+        version: '1.0.0',
+      },
+      servers: [
+        {
+          url: 'http://localhost:3000',
+          description: 'Development server',
+        },
+      ],
+    },
+  })
   await fastify.register(pluginSwaggerUi)
   await fastify.register(pluginMultipart, {
     // attachFieldsToBody: true,
@@ -61,6 +77,7 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
   })
 
   await fastify.register(pluginDrizzle)
+  await fastify.register(pluginCreateFile)
 }
 
 export default fastifyPlugin(pluginRegister)

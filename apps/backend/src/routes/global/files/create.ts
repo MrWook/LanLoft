@@ -36,25 +36,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/files',
     { config: { isPermissionNeeded: false, name: 'filesCreate' } },
     async (request) => {
-      const filesRepository = new FilesRepository(fastify.db)
       const files = request.files()
       const fileIds = []
       // eslint-disable-next-line no-restricted-syntax
       for await (const part of files) {
-        const { filesPath } = fastify.config.APP_STATIC.publicPaths
-        const filePath = path.join(filesPath, part.filename)
-        const fileAlreadyExists = fs.existsSync(filePath)
-        if (fileAlreadyExists) {
-          throw fastify.customErrors.fileAlreadyExists({
-            origin: 'files: filesCreate',
-          })
-        }
-        const result = await filesRepository.create({
-          name: part.filename,
-          filePath,
-        })
-        fileIds.push(result.id)
-        await pipeline(part.file, fs.createWriteStream(filePath))
+        const fileId = await fastify.createFile(part)
+        fileIds.push(fileId)
       }
       return fileIds
     },

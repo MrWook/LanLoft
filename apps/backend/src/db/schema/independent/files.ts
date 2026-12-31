@@ -2,7 +2,6 @@ import { mysqlTable, varchar, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
-// a file can have an image but an image can be alone too
 export const filesTable = mysqlTable('files', {
   id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 191 }).notNull().unique(),

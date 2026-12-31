@@ -1,6 +1,8 @@
 import Fastify from 'fastify'
 import { ajvFilePlugin } from '@fastify/multipart'
 import { stdTimeFunctions, stdSerializers } from 'pino'
+import path from 'node:path'
+import pluginAutoload from '@fastify/autoload'
 import pluginRegister from './plugins'
 import routeRegister from './routes'
 import PlayingService from './services/Playing'
@@ -36,6 +38,12 @@ const createServer = async () => {
     'playingService',
     new PlayingService(new PlayingRepository(fastify.db)),
   )
+
+  // fastify.register(pluginAutoload, {
+  //   dir: path.join(__dirname, 'routes'),
+  //   matchFilter: /.*.route.ts/,
+  //   prefix: '/api',
+  // })
   await fastify.register(routeRegister, { prefix: 'api' })
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function

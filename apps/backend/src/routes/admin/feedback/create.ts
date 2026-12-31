@@ -6,7 +6,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Creates a feedback',
     tags: ['feedback'],
-    body: Type.Omit(insertFeedbackSchema, ['id']),
+    body: Type.Pick(insertFeedbackSchema, ['feedback', 'username']),
     response: {
       200: insertFeedbackSchema,
       404: { $ref: 'HttpError' },
@@ -19,8 +19,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const feedbackRepository = new FeedbackRepository(fastify.db)
       const result = await feedbackRepository.create({
-        ...request.body,
-        createdAt: new Date(request.body.createdAt),
+        ip: request.ip,
+        feedback: request.body.feedback,
+        username: request.body.username,
+        createdAt: new Date(),
       })
       return {
         ...result,
