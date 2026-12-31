@@ -61,6 +61,24 @@ describe('ChatSidebar', () => {
     expect(crew.getByText('@2')).toBeVisible()
   })
 
+  it('shows a megaphone for a read-only room', () => {
+    renderSidebar([
+      conversation({ id: 1, isReadOnly: true }),
+      conversation({ id: 2, name: 'Lan' }),
+    ])
+
+    expect(
+      within(screen.getByTestId('chat-conversation-1')).getByTestId(
+        'chat-read-only-icon',
+      ),
+    ).toBeVisible()
+    expect(
+      within(screen.getByTestId('chat-conversation-2')).queryByTestId(
+        'chat-read-only-icon',
+      ),
+    ).toBeNull()
+  })
+
   it("shows the tournament icon for a team's group", () => {
     renderSidebar([
       conversation({

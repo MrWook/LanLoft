@@ -31,6 +31,8 @@ const renderMessage = (
     viewerId?: number
     canPin?: boolean
     isPinned?: boolean
+    isReadOnly?: boolean
+    canModerate?: boolean
   } = {},
 ) =>
   renderComponent(ChatMessage, {
@@ -51,6 +53,18 @@ const renderMessage = (
   })
 
 describe('ChatMessage', () => {
+  it('hides Reply in a read-only room for a non-moderator', () => {
+    renderMessage({ isReadOnly: true })
+
+    expect(screen.queryByTestId('chat-message-reply')).toBeNull()
+  })
+
+  it('keeps Reply in a read-only room for a moderator', () => {
+    renderMessage({ isReadOnly: true, canModerate: true })
+
+    expect(screen.getByTestId('chat-message-reply')).toBeInTheDocument()
+  })
+
   it('shows (edited)', () => {
     renderMessage({
       message: message({ editedAt: '2026-12-22T10:01:00.000Z' }),

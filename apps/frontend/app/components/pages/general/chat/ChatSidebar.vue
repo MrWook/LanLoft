@@ -47,6 +47,13 @@
               class="chat-sidebar-feature-icon"
               data-testid="chat-feature-icon"
             />
+            <VIcon
+              v-if="conversation.isReadOnly"
+              :icon="mdiBullhornOutline"
+              size="small"
+              class="chat-sidebar-feature-icon"
+              data-testid="chat-read-only-icon"
+            />
             <span class="chat-sidebar-name">{{ nameOf(conversation) }}</span>
             <span
               v-if="conversation.mentionCount > 0"
@@ -93,7 +100,12 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiAccountSearch, mdiPlus, mdiTournament } from '@mdi/js'
+import {
+  mdiAccountSearch,
+  mdiBullhornOutline,
+  mdiPlus,
+  mdiTournament,
+} from '@mdi/js'
 import {
   CHAT_UNREAD_CAP,
   ChatConversationKind,

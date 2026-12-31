@@ -68,7 +68,7 @@ describe('chat rooms admin page', () => {
     await flushPromises()
     expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms', {
       method: 'post',
-      body: { name: 'Lounge' },
+      body: { name: 'Lounge', isReadOnly: false },
     })
 
     await userEvent.click(
@@ -84,7 +84,7 @@ describe('chat rooms admin page', () => {
     await flushPromises()
     expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms/2', {
       method: 'put',
-      body: { name: 'Bar' },
+      body: { name: 'Bar', isReadOnly: false },
     })
 
     // the room of a feature is left out of the order, the backend refuses a list that names it

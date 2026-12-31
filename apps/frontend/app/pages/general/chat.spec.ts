@@ -119,6 +119,33 @@ describe('chat page', () => {
     expect(screen.getByText('pages.chat.readOnly')).toBeVisible()
   })
 
+  it('replaces the composer with the read-only line for a non-moderator', async () => {
+    vi.mocked(useChat).mockReturnValue({
+      ...vi.mocked(useChat)(),
+      conversations: ref([{ ...room, isReadOnly: true }]),
+    })
+    useRoute().query.c = '7'
+
+    await renderAsyncComponent(ChatPage)
+
+    expect(screen.queryByTestId('chat-composer')).not.toBeInTheDocument()
+    expect(screen.getByText('pages.chat.roomReadOnly')).toBeVisible()
+  })
+
+  it('keeps the composer for a moderator', async () => {
+    grantPermissions('chatList', 'chatWrite', 'chatModerate')
+    vi.mocked(useChat).mockReturnValue({
+      ...vi.mocked(useChat)(),
+      conversations: ref([{ ...room, isReadOnly: true }]),
+    })
+    useRoute().query.c = '7'
+
+    await renderAsyncComponent(ChatPage)
+
+    expect(screen.getByTestId('chat-composer')).toBeVisible()
+    expect(screen.queryByText('pages.chat.roomReadOnly')).toBeNull()
+  })
+
   it('follows a new direct message with ?c', async () => {
     await renderAsyncComponent(ChatPage)
 

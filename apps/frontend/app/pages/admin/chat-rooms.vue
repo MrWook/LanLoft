@@ -18,6 +18,18 @@
         :items-per-page="-1"
         hide-default-footer
       >
+        <template #[`item.name`]="{ item }">
+          {{ item.name }}
+          <VChip
+            v-if="item.isReadOnly"
+            :prepend-icon="mdiBullhornOutline"
+            size="small"
+            class="ml-2"
+            data-testid="chat-room-read-only-chip"
+          >
+            {{ $t('pages.chatRooms.readOnlyChip') }}
+          </VChip>
+        </template>
         <template #[`item.actions`]="{ item }">
           <div v-if="isAllowed" class="d-flex justify-end ga-1">
             <VBtn
@@ -62,6 +74,14 @@
         :counter="CHAT_NAME_MAX_LENGTH"
         :rules="[ruleName]"
       />
+      <VSwitch
+        v-model="isReadOnly"
+        name="isReadOnly"
+        color="primary"
+        :label="$t('pages.chatRooms.dialog.readOnly')"
+        :hint="$t('pages.chatRooms.dialog.readOnlyHint')"
+        persistent-hint
+      />
     </DialogEditAdd>
     <DialogConfirm
       v-model="isConfirmDialogOpen"
@@ -73,7 +93,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiArrowDown, mdiArrowUp } from '@mdi/js'
+import { mdiArrowDown, mdiArrowUp, mdiBullhornOutline } from '@mdi/js'
 import type { ChatRoom } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import type { ChatRoomsPayload } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import {
@@ -135,14 +155,17 @@ const isDialogOpen = ref(false)
 // null adds a room
 const editing = ref<ChatRoom | null>(null)
 const name = ref('')
+const isReadOnly = ref(false)
 const onAdd = () => {
   editing.value = null
   name.value = ''
+  isReadOnly.value = false
   isDialogOpen.value = true
 }
 const onEdit = (target: ChatRoom) => {
   editing.value = target
   name.value = target.name ?? ''
+  isReadOnly.value = target.isReadOnly
   isDialogOpen.value = true
 }
 // the backend refuses a name of only spaces as well
@@ -154,7 +177,7 @@ const onSubmit = async () => {
   if (trimmed === '') {
     return
   }
-  const body: ChatRoomBody = { name: trimmed }
+  const body: ChatRoomBody = { name: trimmed, isReadOnly: isReadOnly.value }
   const target = editing.value
   const response = await useApiCall<unknown>(
     target ? `${API_PATH}/${target.id}` : API_PATH,

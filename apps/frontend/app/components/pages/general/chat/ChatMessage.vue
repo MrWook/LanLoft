@@ -146,7 +146,7 @@
         <ChatEmojiPicker v-if="isPickerOpen" @pick="pickEmoji" />
       </VMenu>
       <VBtn
-        v-if="canWrite"
+        v-if="canWrite && (!isReadOnly || canModerate)"
         size="x-small"
         variant="text"
         icon
@@ -243,6 +243,8 @@ interface Props {
   isHighlighted?: boolean
   // moderators delete in chat rooms only, so the page says whether this conversation is one
   isRoom?: boolean
+  // only moderators write into a read-only room, so a reply is theirs as well
+  isReadOnly?: boolean
   nicknameOf: (userId: number) => string | undefined
 }
 
@@ -252,6 +254,7 @@ const props = withDefaults(defineProps<Props>(), {
   isPinned: false,
   isHighlighted: false,
   isRoom: true,
+  isReadOnly: false,
 })
 
 interface Emits {

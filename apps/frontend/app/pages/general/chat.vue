@@ -104,6 +104,7 @@
             :pinned-ids="pinnedIds"
             :focus-id="focusId"
             :is-room="isRoom"
+            :is-read-only="isReadOnlyHere"
             :nickname-of="nicknameOf"
             @at-bottom="setAtBottom"
             @react="toggleReaction"
@@ -117,7 +118,7 @@
           />
 
           <ChatComposer
-            v-if="canWrite"
+            v-if="canSendHere"
             :candidates="mentionCandidates"
             :online-ids="onlineIds"
             :reply-to="replyTo"
@@ -126,7 +127,11 @@
             @cancel-reply="replyTo = null"
           />
           <p v-else class="chat-conversation-note" data-testid="chat-read-only">
-            {{ $t('pages.chat.readOnly') }}
+            {{
+              canWrite
+                ? $t('pages.chat.roomReadOnly')
+                : $t('pages.chat.readOnly')
+            }}
           </p>
         </template>
         <p v-else class="chat-conversation-empty">
@@ -288,6 +293,14 @@ const pinnedIds = computed(
 
 const isRoom = computed(
   () => openConversation.value?.kind === ChatConversationKind.ROOM,
+)
+
+// Only moderators write into a read-only room, like the send route checks it.
+const isReadOnlyHere = computed(
+  () => openConversation.value?.isReadOnly === true,
+)
+const canSendHere = computed(
+  () => canWrite.value && (!isReadOnlyHere.value || canModerate.value),
 )
 
 // a mention names someone who gets the message, so the people of the conversation: everyone for a chat room

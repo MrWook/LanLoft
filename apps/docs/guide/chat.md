@@ -18,6 +18,16 @@ and writes in every chat room.
 **Organisation → Chat rooms** creates, renames, reorders and deletes them. Deleting a chat room deletes its chat messages.
 The chat rooms stay for the next party, empty.
 
+### Read-only rooms
+
+Switch on **Read-only room** in the dialog of a chat room and only the orga (everybody who may delete its chat messages)
+writes there. Everyone else still reads and reacts to chat messages, the composer gives way to the line "Only the orga
+writes here", and **Reply** is left out. A read-only room shows a megaphone in front of its name in the list and a
+**Read-only** chip on the page **Organisation → Chat rooms**. An attendee who wrote in the room before it became
+read-only may still edit and delete their own older chat messages.
+
+One read-only room can be the **announcement room**: see [Announcements](./announcements-screen#announcement-room).
+
 ## Chat groups and direct messages
 
 - An attendee starts a **direct message** with another attendee, or makes a **chat group** and picks its members. The

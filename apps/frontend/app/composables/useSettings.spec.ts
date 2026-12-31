@@ -80,6 +80,7 @@ describe('useSettings', () => {
         screenInterval: 45,
         screenQrCorner: true,
         chatFeatureGroups: true,
+        announcementsChatRoomId: '',
         // the sections the setting lacks follow the one before them in the default order
         homeSections: [
           'faq',

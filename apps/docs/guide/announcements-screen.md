@@ -5,6 +5,14 @@ a page for a TV or projector in the hall that shows what is going on.
 
 **Who can do it:** the `orga` group (and `admin`). The big screen's settings need the `admin`.
 
+## Announcement room
+
+An announcement to everyone can also land in the chat. Pick a read-only [chat room](./chat#read-only-rooms) as
+**Announcement room** in **System → Settings** (group Chat), and every announcement to everyone is posted into it as a
+chat message from whoever sent it, scheduled and repeating ones included. Announcements to picked recipients are not
+posted. Leave the field on **None** to post nothing. A chat room that becomes writable again or is deleted is dropped
+from the setting. The field shows for everyone who may manage the chat rooms.
+
 ## Send an announcement
 
 1. Open **Organisation → Announcements** and click **Add**. The dialog **Send announcement** opens.

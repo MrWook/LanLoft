@@ -271,12 +271,15 @@
         "name": "Name",
         "actions": "Actions"
       },
+      "readOnlyChip": "Read-only",
       "moveUp": "Move up",
       "moveDown": "Move down",
       "dialog": {
         "header": "Add chat room",
         "editHeader": "Edit chat room",
-        "name": "Name"
+        "name": "Name",
+        "readOnly": "Read-only room",
+        "readOnlyHint": "Only the orga writes here. Everyone else reads and reacts."
       }
     },
     "sponsorsAdmin": {
@@ -990,6 +993,9 @@
       "screenQrCornerHint": "Shows a small QR code of LanLoft in the bottom right corner of every panel. While self registration is on, it leads to the sign-up.",
       "chatFeatureGroups": "Chat groups for teams and game searches",
       "chatFeatureGroupsHint": "Opens a chat group for every team of a tournament and every game search as soon as it has a second member. Its members are the team's or the search's, nobody edits them by hand. Teams and searches that exist when you switch this on get their chat group at their next change.",
+      "announcementsChatRoom": "Announcement room",
+      "announcementsChatRoomHint": "Announcements to everyone are also posted into this read-only chat room, as their author. Empty posts none.",
+      "announcementsChatRoomNone": "None",
       "screenPanel": {
         "nowNext": "Now and next",
         "announcement": "Announcement",
@@ -2291,6 +2297,7 @@
       "blockedMessage": "Chat message of a blocked user",
       "show": "Show",
       "readOnly": "You are not allowed to write chat messages.",
+      "roomReadOnly": "Only the orga writes here.",
       "composerLabel": "Chat message",
       "composerPlaceholder": "Write a chat message",
       "send": "Send",

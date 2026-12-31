@@ -34,6 +34,8 @@ export interface Config {
   screenQrCorner: boolean
   // the teams of a tournament and the searches of a game open a chat group of their own
   chatFeatureGroups: boolean
+  // the id of the read-only chat room that announcements to everyone are posted into, empty for none
+  announcementsChatRoomId: string
   // the party's order of the sections of the home page, the order of a player who set none
   homeSections: HomeSection[]
   // the default night of the push notifications as HH:mm, both empty while there is none
@@ -89,6 +91,7 @@ interface SettingsResponse {
     screenInterval?: string
     screenQrCorner?: string
     chatFeatureGroups?: string
+    announcementsChatRoomId?: string
     homeSections?: string
     quietHoursStart?: string
     quietHoursEnd?: string
@@ -121,6 +124,7 @@ export default () => {
         screenInterval: parseScreenInterval(undefined),
         screenQrCorner: false,
         chatFeatureGroups: false,
+        announcementsChatRoomId: '',
         homeSections: parseHomeSections(undefined),
         quietHoursStart: '',
         quietHoursEnd: '',
@@ -205,6 +209,8 @@ export default () => {
         response.settings.screenQrCorner === 'true'
       settings.value.config.chatFeatureGroups =
         response.settings.chatFeatureGroups === 'true'
+      settings.value.config.announcementsChatRoomId =
+        response.settings.announcementsChatRoomId ?? ''
       settings.value.config.homeSections = parseHomeSections(
         response.settings.homeSections,
       )

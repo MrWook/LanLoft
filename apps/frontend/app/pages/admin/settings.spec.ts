@@ -45,6 +45,7 @@ const renderPage = async (
     screenInterval: 20,
     screenQrCorner: false,
     chatFeatureGroups: false,
+    announcementsChatRoomId: '',
     homeSections: [...HOME_SECTIONS],
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
@@ -220,6 +221,7 @@ describe('settings page', () => {
           screenInterval: '20',
           screenQrCorner: 'false',
           chatFeatureGroups: 'false',
+          announcementsChatRoomId: '',
           homeSections: HOME_SECTIONS.join(','),
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
@@ -254,6 +256,7 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings).toEqual({
+      announcementsChatRoomId: '',
       lanPartyStart: '2026-10-20',
       lanPartyEnd: '2026-10-22',
       language: Language.EN,
@@ -643,6 +646,37 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings.chatFeatureGroups).toBe('true')
+  })
+
+  it('should list only read-only rooms for the announcement room', async () => {
+    grantPermissions('chatRoomsManage')
+    const chatRoom = (id: number, name: string, isReadOnly: boolean) => ({
+      id,
+      name,
+      position: id,
+      ownerFeature: null,
+      ownerFeatureId: null,
+      lastMessageId: null,
+      isReadOnly,
+      createdAt: '2026-12-22T10:00:00.000Z',
+    })
+    vi.mocked(useApiCall).mockImplementation((url) =>
+      Promise.resolve(
+        url === '/admin/chat-rooms'
+          ? {
+              rooms: [chatRoom(1, 'Hall', false), chatRoom(2, 'News', true)],
+            }
+          : null,
+      ),
+    )
+    await renderPage()
+
+    await userEvent.click(
+      await screen.findByLabelText('pages.settings.announcementsChatRoom'),
+    )
+
+    expect(await screen.findByRole('option', { name: 'News' })).toBeVisible()
+    expect(screen.queryByRole('option', { name: 'Hall' })).toBeNull()
   })
 
   it('should save the screen panels in the order they were selected', async () => {

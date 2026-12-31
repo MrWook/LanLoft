@@ -271,12 +271,15 @@
         "name": "Name",
         "actions": "Aktionen"
       },
+      "readOnlyChip": "Nur lesen",
       "moveUp": "Nach oben",
       "moveDown": "Nach unten",
       "dialog": {
         "header": "Chatraum hinzufügen",
         "editHeader": "Chatraum bearbeiten",
-        "name": "Name"
+        "name": "Name",
+        "readOnly": "Schreibgeschützter Raum",
+        "readOnlyHint": "Nur die Orga schreibt hier. Alle anderen lesen und reagieren."
       }
     },
     "sponsorsAdmin": {
@@ -922,6 +925,9 @@
       "screenQrCornerHint": "Zeigt auf jedem Panel unten rechts einen kleinen QR-Code von LanLoft. Solange die Selbstregistrierung an ist, führt er zur Registrierung.",
       "chatFeatureGroups": "Chatgruppen für Teams und Spielsuchen",
       "chatFeatureGroupsHint": "Öffnet für jedes Team eines Turniers und jede Spielsuche eine Chatgruppe, sobald sie ein zweites Mitglied haben. Die Mitglieder sind die des Teams oder der Suche, niemand ändert sie von Hand. Teams und Suchen, die es beim Einschalten schon gibt, bekommen ihre Chatgruppe erst bei ihrer nächsten Änderung.",
+      "announcementsChatRoom": "Ansageraum",
+      "announcementsChatRoomHint": "Ansagen an alle werden zusätzlich in diesen schreibgeschützten Chatraum gepostet, im Namen ihres Autors. Leer postet nichts.",
+      "announcementsChatRoomNone": "Keiner",
       "screenPanel": {
         "nowNext": "Jetzt und als Nächstes",
         "announcement": "Ansage",
@@ -2291,6 +2297,7 @@
       "blockedMessage": "Chat-Nachricht eines blockierten Nutzers",
       "show": "Anzeigen",
       "readOnly": "Du darfst keine Chat-Nachrichten schreiben.",
+      "roomReadOnly": "Hier schreibt nur die Orga.",
       "composerLabel": "Chat-Nachricht",
       "composerPlaceholder": "Chat-Nachricht schreiben",
       "send": "Senden",
@@ -2935,7 +2942,7 @@
       "shopClosed": "Der Shop ist geschlossen.",
       "shopReopensInPast": "Die Wiedereröffnung liegt in der Vergangenheit.",
       "settingsHomeSectionsInvalid": "Die Standardreihenfolge muss jeden Bereich der Startseite genau einmal enthalten.",
-      "settingsAnnouncementsRoomInvalid": "Die Ankündigungen können nur in einen schreibgeschützten Chatraum gepostet werden.",
+      "settingsAnnouncementsRoomInvalid": "Die Ansagen können nur in einen schreibgeschützten Chatraum gepostet werden.",
       "orderItemUnavailable": "Etwas in deinem Warenkorb gibt es nicht mehr.",
       "orderOutOfStock": "Nicht mehr genug auf Lager.",
       "orderStockTooHigh": "Der Bestand würde sein Maximum von 100.000 überschreiten.",

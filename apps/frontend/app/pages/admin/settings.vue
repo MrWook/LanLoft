@@ -386,6 +386,16 @@
               persistent-hint
             />
           </VCol>
+          <VCol v-if="canManageChatRooms" cols="12" md="8">
+            <VSelect
+              v-model="form.announcementsChatRoomId"
+              name="announcementsChatRoom"
+              :items="announcementRoomItems"
+              :label="$t('pages.settings.announcementsChatRoom')"
+              :hint="$t('pages.settings.announcementsChatRoomHint')"
+              persistent-hint
+            />
+          </VCol>
           <VCol cols="12">
             <h2
               class="settings-group"
@@ -582,6 +592,10 @@ import {
   mergeMenuSelection,
 } from '~/utils/menuSelection'
 import { loadSimulationStatus } from '~/composables/pages/admin/usePartySimulation'
+import type {
+  ChatRoom,
+  ChatRoomsPayload,
+} from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import {
@@ -642,6 +656,9 @@ const loadedSimulationStatus = computed(() =>
   simulation.value.state === 'loaded' ? simulation.value.status : null,
 )
 onMounted(async () => {
+  if (canManageChatRooms.value) {
+    void loadChatRooms()
+  }
   if (!canSimulate.value) {
     return
   }
@@ -651,6 +668,26 @@ onMounted(async () => {
 const isSimulationShown = computed(
   () => canSimulate.value && wasSimulationShown.value,
 )
+
+// The rooms come from the room admin's list, so the select shows only for whoever may manage rooms. A room that a
+// feature owns is never read-only.
+const canManageChatRooms = computed(() =>
+  checkPermissionByRouteName('chatRoomsManage'),
+)
+const readOnlyRooms = shallowRef<ChatRoom[]>([])
+const announcementRoomItems = computed(() => [
+  { title: $i18n.t('pages.settings.announcementsChatRoomNone'), value: '' },
+  ...readOnlyRooms.value.map((room) => ({
+    title: room.name ?? '',
+    value: String(room.id),
+  })),
+])
+const loadChatRooms = async () => {
+  const response = await useApiCall<ChatRoomsPayload>('/admin/chat-rooms', {})
+  readOnlyRooms.value = (response?.rooms ?? []).filter(
+    (room) => room.isReadOnly && room.ownerFeature === null,
+  )
+}
 
 // The tabs, each shown with the permission its card needs. The general settings and the menu come with the page.
 const tabNames = [
@@ -1086,6 +1123,7 @@ const save = async () => {
         screenInterval: String(form.value.screenInterval),
         screenQrCorner: String(form.value.screenQrCorner),
         chatFeatureGroups: String(form.value.chatFeatureGroups),
+        announcementsChatRoomId: form.value.announcementsChatRoomId,
         homeSections: form.value.homeSections.join(','),
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,

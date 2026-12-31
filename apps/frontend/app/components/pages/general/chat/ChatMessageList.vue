@@ -39,6 +39,7 @@
         :is-pinned="pinnedIds.has(message.id)"
         :is-highlighted="message.id === focusId"
         :is-room="isRoom"
+        :is-read-only="isReadOnly"
         :nickname-of="nicknameOf"
         @react="(emoji) => emit('react', message.id, emoji)"
         @reply="(entry) => emit('reply', entry)"
@@ -80,6 +81,7 @@ interface Props {
   // the message that a pin or a search hit jumped to: the list scrolls to it once it is loaded and marks it
   focusId: number | null
   isRoom: boolean
+  isReadOnly?: boolean
   nicknameOf: (userId: number) => string | undefined
 }
 
