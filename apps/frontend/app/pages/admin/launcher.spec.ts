@@ -152,6 +152,60 @@ describe('launcher settings page', () => {
     expect(apiEdit).not.toHaveBeenCalled()
   })
 
+  it('omits a removed custom row from the save', async () => {
+    await renderPage()
+
+    await userEvent.click(rowOf('my_key').getByTestId('launcher-remove'))
+    await save()
+
+    expect(apiEdit).toHaveBeenCalledWith([
+      { key: 'lan_title', value: 'My LAN' },
+      { key: 'motd', value: 'Hello' },
+    ])
+  })
+
+  it('accepts an empty value and saves it as an empty string', async () => {
+    await renderPage()
+
+    await userEvent.clear(within(rows()[1]).getAllByRole('textbox')[1])
+    await save()
+
+    expect(apiEdit).toHaveBeenCalledWith([
+      { key: 'lan_title', value: 'My LAN' },
+      { key: 'motd', value: '' },
+      { key: 'my_key', value: 'mine' },
+    ])
+  })
+
+  it('keeps the edited rows when the save fails', async () => {
+    apiEdit.mockResolvedValue(null)
+    await renderPage()
+
+    const field = within(rows()[1]).getAllByRole('textbox')[1]
+    await userEvent.clear(field)
+    await userEvent.type(field, 'Changed')
+    await save()
+
+    expect(rowOf('lan_title')).toBeDefined()
+    expect(screen.getByDisplayValue('Changed')).toBeVisible()
+    expect(apiList).toHaveBeenCalledOnce()
+  })
+
+  it('takes the rows from the saved list when the reload fails', async () => {
+    apiEdit.mockResolvedValue([
+      { key: 'lan_title', value: 'My LAN' },
+      { key: 'motd', value: 'Saved' },
+      { key: 'my_key', value: 'mine' },
+    ])
+    await renderPage()
+    apiList.mockResolvedValue(null)
+
+    await save()
+
+    expect(screen.getByDisplayValue('Saved')).toBeVisible()
+    expect(screen.queryByDisplayValue('Hello')).toBeNull()
+  })
+
   it('reloads after a save', async () => {
     await renderPage()
 

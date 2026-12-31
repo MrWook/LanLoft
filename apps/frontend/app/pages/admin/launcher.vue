@@ -1,13 +1,11 @@
 <template>
   <VRow>
     <VCol cols="12">
-      <LayoutWidgetPageHeader
-        name="launcher"
-        :title="$t('pages.launcher.title')"
-      />
+      <LayoutWidgetPageHeader name="launcher" />
     </VCol>
     <VCol cols="12">
       <LayoutWidgetForm
+        :title="$t('pages.launcher.entries')"
         :btn-secondary-show="false"
         :btn-primary-show="isAllowedToEdit"
         :enable-content-actions="true"
@@ -81,7 +79,7 @@
                   variant="plain"
                   @click="move(index, 1)"
                 />
-                <!-- a base key stays, the launcher needs it -->
+                <!-- The launcher needs the base keys, so they offer no delete. -->
                 <VBtn
                   v-if="row.isNew || !LAUNCHER_BASE_KEYS.includes(row.key)"
                   :icon="mdiDelete"
@@ -120,6 +118,7 @@ import {
   mdiPlus,
 } from '@mdi/js'
 import {
+  type LauncherSetting,
   LAUNCHER_BASE_KEYS,
   LAUNCHER_KEY_MAX_LENGTH,
   LAUNCHER_KEY_PATTERN,
@@ -134,7 +133,7 @@ import useCopy from '~/composables/utils/useCopy'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 
 interface Row {
-  // a new row has no stored key to identify it by, and the key of a loaded row is read-only
+  // A new row has no stored key to identify it by, and the key of a loaded row is read-only, so v-for needs an id of its own.
   id: number
   key: string
   value: string
@@ -159,19 +158,19 @@ const { data: loaded, refresh } = await useAsyncData(
     return await $launcher.apiList()
   },
 )
-// a failed reload keeps the list shown
+// A failed reload keeps the list shown, so a hiccup of the network does not empty the form.
 const stored = useLastLoaded(loaded, [])
 
 let nextId = 0
-const toRows = (): Row[] =>
-  stored.value.map(({ key, value }) => ({
+const toRows = (list: readonly LauncherSetting[]): Row[] =>
+  list.map(({ key, value }) => ({
     id: nextId++,
     key,
     value,
     isNew: false,
   }))
 // The form edits a copy, so an unsaved or refused change never shows as stored.
-const rows = ref<Row[]>(toRows())
+const rows = ref<Row[]>(toRows(stored.value))
 
 // The origin is known in the browser only, so the server renders no address that the hydrated page would replace.
 const address = ref('')
@@ -224,8 +223,9 @@ const save = async () => {
       })),
     )
     if (response) {
+      // The rows come from the answer, as a failed refresh keeps the old list and would revert the form.
+      rows.value = toRows(response)
       await refresh()
-      rows.value = toRows()
     }
   } finally {
     isLoading.value = false
@@ -248,7 +248,7 @@ const save = async () => {
 .launcher-actions {
   display: flex;
   align-items: center;
-  // level with the fields, not with their hints
+  // Level with the fields, not with their hints, which sit below the input.
   padding-top: 8px;
 }
 </style>

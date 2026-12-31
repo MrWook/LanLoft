@@ -655,7 +655,8 @@
       "header": "Wer spielt was"
     },
     "launcher": {
-      "title": "Launcher (launcher.ini)",
+      "header": "Launcher (launcher.ini)",
+      "entries": "Einträge",
       "address": "Adresse der launcher.ini",
       "copyAddress": "Adresse kopieren",
       "add": "Eintrag hinzufügen",
