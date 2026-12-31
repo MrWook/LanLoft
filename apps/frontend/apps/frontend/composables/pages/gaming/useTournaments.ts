@@ -1,0 +1,378 @@
+import useApiCall from '~/composables/utils/useApiCall'
+import usePermissions from '~/composables/usePermissions'
+import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import { type ListTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
+import { type CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
+import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import {
+  type CreateTournamentBodySchema,
+  type CreateTournamentPayloadSchema,
+} from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
+import {
+  type EditTournamentBodySchema,
+  type EditTournamentPayloadSchema,
+} from '@repo/shared/src/api/gaming/tournaments/editTournament.schema'
+import { type TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
+import {
+  type AdminAddMemberBodySchema,
+  type AdminAddTeamBodySchema,
+  type AdminEditTeamBodySchema,
+  type CreatedTeamPayloadSchema,
+} from '@repo/shared/src/api/gaming/tournaments/teams.schema'
+import {
+  type MatchServerBodySchema,
+  type ReportResultBodySchema,
+} from '@repo/shared/src/api/gaming/tournaments/matches.schema'
+
+type EmptyPayload = typeof emptyResponseTypebox
+
+export default function useTournaments() {
+  const apiBasePath = '/gaming/tournaments'
+  const messagePath = 'pages.tournaments.messages'
+
+  const apiList = async () => {
+    return await useApiCall<ListTournamentsPayloadSchema>(apiBasePath, {})
+  }
+
+  const apiCurrent = async () => {
+    return await useApiCall<CurrentTournamentsPayloadSchema>(
+      `${apiBasePath}/current`,
+      {},
+    )
+  }
+
+  const apiDetails = async (id: number) => {
+    return await useApiCall<TournamentDetails>(`${apiBasePath}/${id}`, {})
+  }
+
+  const apiCreate = async (body: CreateTournamentBodySchema) => {
+    return await useApiCall<CreateTournamentPayloadSchema>(apiBasePath, {
+      method: 'post',
+      body,
+    })
+  }
+
+  const apiUpdate = async (id: number, body: EditTournamentBodySchema) => {
+    return await useApiCall<EditTournamentPayloadSchema>(
+      `${apiBasePath}/${id}`,
+      { method: 'put', body },
+    )
+  }
+
+  const apiDelete = async (id: number) => {
+    return await useApiCall<EmptyPayload>(`${apiBasePath}/${id}`, {
+      method: 'delete',
+    })
+  }
+
+  // From here on every action has its own success text (a team joined, a result reported), the generic ones only talk
+  // about adding, editing and deleting. The admin's team and member routes are exactly that and keep the generic ones.
+  const apiSetStatus = async (
+    id: number,
+    status: TournamentStatusBodySchema['status'],
+  ) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/status`,
+      { method: 'put', body: { status } },
+      `${messagePath}.setStatus`,
+    )
+  }
+
+  const apiStart = async (id: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/start`,
+      { method: 'post' },
+      `${messagePath}.start`,
+    )
+  }
+
+  const apiReset = async (id: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/reset`,
+      { method: 'post' },
+      `${messagePath}.reset`,
+    )
+  }
+
+  // A tournament of single players signs up without a team name, the player's name is the team's
+  const apiSignUp = async (id: number, name?: string) => {
+    return await useApiCall<CreatedTeamPayloadSchema>(
+      `${apiBasePath}/${id}/teams`,
+      { method: 'post', body: name === undefined ? {} : { name } },
+      `${messagePath}.signUp`,
+    )
+  }
+
+  const apiJoinTeam = async (id: number, teamId: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/teams/${teamId}/join`,
+      { method: 'post' },
+      `${messagePath}.joinTeam`,
+    )
+  }
+
+  const apiLeave = async (id: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/leave`,
+      { method: 'post' },
+      `${messagePath}.leave`,
+    )
+  }
+
+  const apiCheckIn = async (id: number, checkedIn: boolean) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/check-in`,
+      { method: 'put', body: { checkedIn } },
+      `${messagePath}.checkIn`,
+    )
+  }
+
+  const apiRenameTeam = async (id: number, teamId: number, name: string) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/teams/${teamId}`,
+      { method: 'put', body: { name } },
+      `${messagePath}.renameTeam`,
+    )
+  }
+
+  const apiKickMember = async (
+    id: number,
+    teamId: number,
+    memberId: number,
+  ) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/teams/${teamId}/members/${memberId}`,
+      { method: 'delete' },
+      `${messagePath}.kickMember`,
+    )
+  }
+
+  const apiAdminAddTeam = async (id: number, body: AdminAddTeamBodySchema) => {
+    return await useApiCall<CreatedTeamPayloadSchema>(
+      `${apiBasePath}/${id}/admin/teams`,
+      { method: 'post', body },
+    )
+  }
+
+  const apiAdminEditTeam = async (
+    id: number,
+    teamId: number,
+    body: AdminEditTeamBodySchema,
+  ) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/admin/teams/${teamId}`,
+      { method: 'put', body },
+    )
+  }
+
+  const apiAdminRemoveTeam = async (id: number, teamId: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/admin/teams/${teamId}`,
+      { method: 'delete' },
+    )
+  }
+
+  const apiAdminAddMember = async (
+    id: number,
+    teamId: number,
+    body: AdminAddMemberBodySchema,
+  ) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/admin/teams/${teamId}/members`,
+      { method: 'post', body },
+    )
+  }
+
+  const apiAdminRemoveMember = async (id: number, memberId: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/admin/members/${memberId}`,
+      { method: 'delete' },
+    )
+  }
+
+  // The teams in the order of their seeds
+  const apiSetSeeds = async (id: number, teamIds: number[]) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/admin/seeds`,
+      { method: 'put', body: { teamIds } },
+      `${messagePath}.setSeeds`,
+    )
+  }
+
+  const apiReport = async (
+    id: number,
+    matchId: number,
+    teams: ReportResultBodySchema['teams'],
+  ) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/matches/${matchId}/report`,
+      { method: 'post', body: { teams } },
+      `${messagePath}.report`,
+    )
+  }
+
+  const apiConfirm = async (id: number, matchId: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/matches/${matchId}/confirm`,
+      { method: 'post' },
+      `${messagePath}.confirm`,
+    )
+  }
+
+  const apiDispute = async (id: number, matchId: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/matches/${matchId}/dispute`,
+      { method: 'post' },
+      `${messagePath}.dispute`,
+    )
+  }
+
+  const apiSetResult = async (
+    id: number,
+    matchId: number,
+    teams: ReportResultBodySchema['teams'],
+  ) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/matches/${matchId}/result`,
+      { method: 'put', body: { teams } },
+      `${messagePath}.setResult`,
+    )
+  }
+
+  // null takes the match off its server
+  const apiSetServer = async (
+    id: number,
+    matchId: number,
+    gameServerId: MatchServerBodySchema['gameServerId'],
+  ) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/matches/${matchId}/server`,
+      { method: 'put', body: { gameServerId } },
+      `${messagePath}.setServer`,
+    )
+  }
+
+  // Every button follows the permission of its own route
+  const $permissions = usePermissions()
+  const isAllowedToAdd = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentCreate')
+  })
+  const isAllowedToEdit = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentEdit')
+  })
+  const isAllowedToDelete = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentDelete')
+  })
+  const isAllowedToChangeStatus = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentStatus')
+  })
+  const isAllowedToStart = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentStart')
+  })
+  const isAllowedToReset = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentReset')
+  })
+  const isAllowedToManageTeams = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTeamAdd')
+  })
+  const isAllowedToSetResult = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentSetResult')
+  })
+  const isAllowedToSetServer = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentMatchServer')
+  })
+  const isAllowedToSignUp = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentJoin')
+  })
+  const isAllowedToJoinTeam = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTeamJoin')
+  })
+  const isAllowedToLeave = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentLeave')
+  })
+  const isAllowedToCheckIn = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentCheckIn')
+  })
+  const isAllowedToReport = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentUpdateWinner')
+  })
+  const isAllowedToConfirm = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentConfirmResult')
+  })
+  const isAllowedToDispute = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentDisputeResult')
+  })
+  const isAllowedToRenameTeam = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTeamRename')
+  })
+  const isAllowedToKick = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTeamKick')
+  })
+  const isAllowedToRemoveTeam = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTeamRemove')
+  })
+  const isAllowedToAddMember = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentMemberAdd')
+  })
+  const isAllowedToRemoveMember = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentMemberRemove')
+  })
+  const isAllowedToEditSeeds = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentSeedsEdit')
+  })
+  const isAllowedToEditTeam = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTeamEdit')
+  })
+
+  return {
+    apiList,
+    apiCurrent,
+    apiDetails,
+    apiCreate,
+    apiUpdate,
+    apiDelete,
+    apiSetStatus,
+    apiStart,
+    apiReset,
+    apiSignUp,
+    apiJoinTeam,
+    apiLeave,
+    apiCheckIn,
+    apiRenameTeam,
+    apiKickMember,
+    apiAdminAddTeam,
+    apiAdminEditTeam,
+    apiAdminRemoveTeam,
+    apiAdminAddMember,
+    apiAdminRemoveMember,
+    apiSetSeeds,
+    apiReport,
+    apiConfirm,
+    apiDispute,
+    apiSetResult,
+    apiSetServer,
+    isAllowedToAdd,
+    isAllowedToEdit,
+    isAllowedToDelete,
+    isAllowedToChangeStatus,
+    isAllowedToStart,
+    isAllowedToReset,
+    isAllowedToManageTeams,
+    isAllowedToSetResult,
+    isAllowedToSetServer,
+    isAllowedToSignUp,
+    isAllowedToJoinTeam,
+    isAllowedToLeave,
+    isAllowedToCheckIn,
+    isAllowedToReport,
+    isAllowedToConfirm,
+    isAllowedToDispute,
+    isAllowedToRenameTeam,
+    isAllowedToKick,
+    isAllowedToRemoveTeam,
+    isAllowedToAddMember,
+    isAllowedToRemoveMember,
+    isAllowedToEditSeeds,
+    isAllowedToEditTeam,
+  }
+}

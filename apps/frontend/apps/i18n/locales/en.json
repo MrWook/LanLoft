@@ -180,6 +180,316 @@
         "removeItem": "Remove option"
       }
     },
+    "tournaments": {
+      "header": "Tournaments",
+      "noTournaments": "There are no tournaments yet.",
+      "noTournamentsHint": "Add the first tournament with “Add”.",
+      "sections": {
+        "running": "Running tournaments",
+        "open": "Sign-up open",
+        "drafts": "Drafts",
+        "done": "Finished tournaments"
+      },
+      "startsAt": "Starts",
+      "game": "Game",
+      "mode": "Mode",
+      "teamCount": "No teams yet | One team | {n} teams",
+      "teamCountMax": "{n}/{max} teams",
+      "teamSize": "{size}v{size}",
+      "modes": {
+        "singleElimination": "Single elimination",
+        "placementElimination": "Elimination with placement matches",
+        "doubleElimination": "Double elimination",
+        "groupsPlayoffs": "Groups and playoffs",
+        "ffaRankPoints": "Free-for-all with rank points",
+        "ffaScore": "Free-for-all by score",
+        "roundRobin": "Round robin"
+      },
+      "modeDescriptions": {
+        "singleElimination": "Whoever loses is out. The final decides the tournament.",
+        "placementElimination": "Teams that drop out play on in brackets of their own for the remaining places, until every place is decided.",
+        "doubleElimination": "You are only out after your second defeat: whoever loses drops into the losers bracket.",
+        "groupsPlayoffs": "Every group plays round robin, then the best of each group play on in a knockout bracket.",
+        "ffaRankPoints": "Everyone plays against everyone, every rank earns points and whoever collects the most over several rounds wins.",
+        "ffaScore": "Everyone plays against everyone, and the score from the game counts over several rounds.",
+        "roundRobin": "Every team plays every other team once, the table decides in the end."
+      },
+      "statuses": {
+        "draft": "Draft",
+        "registration": "Sign-up open",
+        "checkIn": "Check-in",
+        "running": "Running",
+        "done": "Finished"
+      },
+      "teamStatuses": {
+        "registered": "Signed up",
+        "checkedIn": "Checked in",
+        "playing": "Playing",
+        "notStarted": "Not started"
+      },
+      "matchStatuses": {
+        "pending": "Waiting",
+        "ready": "Ready",
+        "reported": "Reported",
+        "disputed": "Disputed",
+        "done": "Finished"
+      },
+      "stages": {
+        "final": "Final",
+        "semiFinal": "Semi-final",
+        "quarterFinal": "Quarter-final",
+        "round": "Round {n}",
+        "losersRound": "Losers round {n}",
+        "grandFinal": "Grand final",
+        "thirdPlace": "Third place match",
+        "places": "Places {from}–{to}",
+        "place": "Place {from}",
+        "group": "Group {name}",
+        "playoffs": "Playoffs",
+        "ffaRound": "Race/Round {n}"
+      },
+      "brackets": {
+        "main": "Bracket",
+        "winners": "Winners bracket",
+        "losers": "Losers bracket"
+      },
+      "tabs": {
+        "overview": "Overview",
+        "teams": "Teams",
+        "matches": "Matches",
+        "standings": "Standings"
+      },
+      "overview": {
+        "description": "Description",
+        "rules": "Rules",
+        "settings": "Settings",
+        "noRules": "There are no rules yet."
+      },
+      "settings": {
+        "teamSize": "{n} players per team",
+        "minTeamSize": "A team plays with {n} players or more",
+        "maxTeams": "At most {n} teams",
+        "unlimitedTeams": "Any number of teams",
+        "matchSize": "{size} teams per match, the best {advance} move on",
+        "matchSizeOneAdvances": "{size} teams per match, the best one moves on",
+        "everyoneInOneMatch": "All teams play in one match",
+        "bestOf": "Best of {n}",
+        "thirdPlaceMatch": "With third place match",
+        "groupCount": "{n} group | {n} groups",
+        "advancePerGroup": "The best team of every group moves on | The best {n} teams of every group move on",
+        "points": "Points: win {win}, draw {draw}, loss {loss}",
+        "rounds": "{n} round | {n} rounds",
+        "pointsPerRank": "Points per rank: {points}",
+        "inGameScore": "The score from the game counts"
+      },
+      "teams": {
+        "header": "Teams",
+        "noTeams": "No teams have signed up yet.",
+        "signUp": "Sign up",
+        "createTeam": "Create team",
+        "join": "Join",
+        "leave": "Leave",
+        "checkIn": "Check in",
+        "checkOut": "Check out",
+        "captain": "Captain",
+        "guest": "Guest",
+        "seed": "Seed {n}",
+        "incomplete": "Incomplete",
+        "incompleteHint": "A team with fewer than {min} players does not play.",
+        "notStarted": "Not started",
+        "notStartedHint": "These teams were incomplete or not checked in at the start and do not play.",
+        "members": "{n}/{size} players",
+        "ownTeam": "Your team",
+        "rename": "Rename",
+        "kick": "Remove from team",
+        "teamFull": "Team full",
+        "tournamentFull": "The tournament is full.",
+        "registrationClosed": "Sign-up is not open.",
+        "loginToSignUp": "Log in to take part.",
+        "noSignUpPermission": "You are not allowed to sign up for tournaments.",
+        "dialog": {
+          "signUpHeader": "Sign up",
+          "createHeader": "Create team",
+          "addHeader": "Add team",
+          "editHeader": "Edit team",
+          "renameHeader": "Rename team",
+          "addMemberHeader": "Add member",
+          "name": "Team name",
+          "soloHint": "Everyone plays alone in this tournament, your name is the team name.",
+          "members": "Members",
+          "member": "Member {n}",
+          "username": "Username",
+          "guestName": "Name of the guest",
+          "isGuest": "Guest without an account",
+          "checkedIn": "Checked in"
+        }
+      },
+      "admin": {
+        "menu": "Manage",
+        "openRegistration": "Open sign-up",
+        "openCheckIn": "Open check-in",
+        "backToDraft": "Back to draft",
+        "start": "Start tournament",
+        "reset": "Reset",
+        "addTeam": "Add team",
+        "editTeam": "Edit team",
+        "removeTeam": "Remove team",
+        "addMember": "Add member",
+        "removeMember": "Remove member",
+        "seeds": "Seeding",
+        "seedsHint": "The strongest team is on top. Teams without a place in the list are added in random order at the start.",
+        "shuffle": "Shuffle",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "startDialog": {
+          "header": "Start tournament",
+          "text": "Start “{name}” now? The complete teams play, after a check-in only the checked in ones. Mode, settings and team sizes can no longer be changed afterwards.",
+          "confirm": "Start"
+        },
+        "resetDialog": {
+          "header": "Reset tournament",
+          "text": "Reset “{name}”? All matches and results are deleted and the tournament goes back to the check-in.",
+          "confirm": "Reset"
+        },
+        "deleteDialog": {
+          "header": "Delete tournament",
+          "text": "Really delete “{name}”? Its teams, matches and results are lost.",
+          "confirm": "Delete"
+        },
+        "leaveDialog": {
+          "header": "Leave tournament",
+          "text": "Do you want to leave “{name}”? Your place in the team becomes free. If you are alone in the team, the team is deleted.",
+          "confirm": "Leave"
+        }
+      },
+      "match": {
+        "header": "Match",
+        "teams": "Teams",
+        "result": "Result",
+        "report": "Report result",
+        "correctReport": "Correct report",
+        "confirm": "Confirm",
+        "dispute": "Dispute",
+        "setResult": "Enter result",
+        "server": "Server",
+        "noServer": "No server",
+        "score": "Score",
+        "scoreOf": "Score of {name}",
+        "rank": "Place",
+        "rankOf": "Place of {name}",
+        "bye": "Bye",
+        "winner": "Winner",
+        "pendingHint": "The match starts as soon as the teams are known.",
+        "scoreHint": "Enter the points each team scored.",
+        "rankHint": "Pick the place each team took in the match.",
+        "rankPointsHint": "Several teams may share a place.",
+        "reportedBy": "Reported by {name}",
+        "waitingForConfirmation": "Waiting for another team to confirm.",
+        "disputedHint": "The result is disputed, an admin decides.",
+        "decideHint": "The result is disputed, enter the correct result.",
+        "guestsHint": "An admin confirms the result",
+        "validation": {
+          "required": "Enter a value for every team.",
+          "range": "The value must be a whole number between {min} and {max}.",
+          "rankUnique": "Every place can only be given once.",
+          "noDraw": "A draw is not possible in this match."
+        }
+      },
+      "dialog": {
+        "header": "Add tournament",
+        "editHeader": "Edit tournament",
+        "name": "Name",
+        "game": "Game",
+        "mode": "Mode",
+        "startsAt": "Starts",
+        "teamSize": "Players per team",
+        "minTeamSize": "Minimum players per team",
+        "maxTeams": "Maximum teams",
+        "maxTeamsHint": "Leave empty for any number of teams",
+        "description": "Description",
+        "rules": "Rules",
+        "markdownHint": "Markdown",
+        "settings": "Settings",
+        "settingsLocked": "Mode, settings and team sizes can no longer be changed because the tournament has started.",
+        "matchSize": "Teams per match",
+        "matchSizeHint": "Leave empty to let all teams play in one match",
+        "advancePerMatch": "Teams moving on per match",
+        "thirdPlaceMatch": "Third place match",
+        "bestOf": "Best of",
+        "groupCount": "Number of groups",
+        "advancePerGroup": "Teams moving on per group",
+        "pointsWin": "Points for a win",
+        "pointsDraw": "Points for a draw",
+        "pointsLoss": "Points for a loss",
+        "rounds": "Rounds",
+        "pointsPerRank": "Points per rank",
+        "pointsPerRankHint": "Separated by commas, the best rank first, e.g. 10, 8, 6",
+        "validation": {
+          "required": "This field is required.",
+          "range": "The value must be between {min} and {max}.",
+          "minTeamSize": "The minimum cannot be larger than the team size.",
+          "advanceInvalid": "Fewer teams must move on than play in the match, and the number of teams per match must be divisible by the number moving on.",
+          "thirdPlaceInvalid": "The third place match only exists in single elimination with 1v1 matches and in groups with playoffs.",
+          "groupsInvalid": "The number of groups times the teams moving on per group must be at least 2.",
+          "pointsPerRankInvalid": "Enter numbers from 0 to 1000, separated by commas."
+        }
+      },
+      "messages": {
+        "setStatus": {
+          "success": "The status of the tournament is changed."
+        },
+        "start": {
+          "success": "The tournament is running."
+        },
+        "reset": {
+          "success": "The tournament is reset."
+        },
+        "signUp": {
+          "success": "You are signed up."
+        },
+        "joinTeam": {
+          "success": "You joined the team."
+        },
+        "leave": {
+          "success": "You left the tournament."
+        },
+        "checkIn": {
+          "success": "The check-in is saved."
+        },
+        "renameTeam": {
+          "success": "The team is renamed."
+        },
+        "kickMember": {
+          "success": "The member is removed from the team."
+        },
+        "setSeeds": {
+          "success": "The seeding is saved."
+        },
+        "report": {
+          "success": "The result is reported."
+        },
+        "confirm": {
+          "success": "The result is confirmed."
+        },
+        "dispute": {
+          "success": "The result is disputed."
+        },
+        "setResult": {
+          "success": "The result is entered."
+        },
+        "setServer": {
+          "success": "The server of the match is saved."
+        }
+      },
+      "home": {
+        "header": "Tournaments",
+        "ownMatches": "Your next match",
+        "liveMatches": "Playing now",
+        "against": "against {names}",
+        "server": "Server: {address}",
+        "toTournament": "To the tournament"
+      }
+    },
     "playing": {
       "header": "Now playing",
       "list": "Player:"
@@ -362,7 +672,23 @@
       "fileAlreadyExists": "A file with this name already exists.",
       "gamesNotMergeable": "Games can only be merged if one has only a GameDig ID and the other only an ETI ID.",
       "markupAlreadyExists": "Content with this name and language already exists.",
-      "gameInformationAlreadyExists": "A game with this name already exists in this language."
+      "gameInformationAlreadyExists": "A game with this name already exists in this language.",
+      "tournamentNotOpen": "The tournament is not open for that right now.",
+      "tournamentNotRunning": "The tournament is not running.",
+      "tournamentFull": "The tournament is already full.",
+      "tournamentTeamFull": "The team is already full.",
+      "tournamentAlreadySignedUp": "The user is already signed up for this tournament.",
+      "tournamentNotSignedUp": "The user is not signed up for this tournament.",
+      "tournamentTeamNameTaken": "A team with this name already exists in this tournament.",
+      "tournamentTeamIncomplete": "The team does not have enough members.",
+      "tournamentNotParticipant": "You do not take part in this match.",
+      "tournamentOwnReport": "A team cannot confirm its own result.",
+      "tournamentMatchNotReady": "The match is not ready yet.",
+      "tournamentResultInvalid": "The result does not fit this match.",
+      "tournamentResultLocked": "The result can no longer be changed, the next match has already been played.",
+      "tournamentNotEnoughTeams": "There are not enough teams to start the tournament.",
+      "tournamentSettingsInvalid": "The settings do not fit the mode of the tournament.",
+      "tournamentSettingsLocked": "The settings can no longer be changed because the tournament has started."
     }
   },
   "server": {
