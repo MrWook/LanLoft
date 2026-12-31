@@ -96,36 +96,58 @@ describe('TournamentNextMatch', () => {
   it("should show the opponent captain's seat as a link", () => {
     renderBanner(
       detailsOf({
-        teams: [teams[0], createTeam(2, { captainSeatLabel: 'A1' })],
+        teams: [
+          teams[0],
+          createTeam(2, { captainSeat: { id: 42, label: '7' } }),
+        ],
         matches: [ownMatch(READY)],
       }),
     )
 
     expect(
       within(banner()!).getByRole('link', {
-        name: `${n}.captainAt {"seat":"A1"}`,
+        name: `${n}.captainAt {"seat":"7"}`,
       }),
-    ).toHaveAttribute('href', '/general/seating?seat=A1')
+    ).toHaveAttribute('href', '/general/seating?seat=42')
+  })
+
+  it('should name the team on each seat line when several teams are opposed', () => {
+    renderBanner(
+      detailsOf({
+        teams: [
+          teams[0],
+          createTeam(2, { name: 'Bravo', captainSeat: { id: 42, label: '7' } }),
+          createTeam(3, {
+            name: 'Charlie',
+            captainSeat: { id: 43, label: '8' },
+          }),
+        ],
+        matches: [
+          ownMatch(READY, {
+            teams: [
+              createMatchTeam(1, 0),
+              createMatchTeam(2, 1),
+              createMatchTeam(3, 2),
+            ],
+          }),
+        ],
+      }),
+    )
+
+    expect(
+      within(banner()!)
+        .getAllByTestId('tournament-next-match-seat')
+        .map((line) => line.textContent.trim()),
+    ).toEqual([
+      `${n}.teamCaptainAt {"team":"Bravo","seat":"7"}`,
+      `${n}.teamCaptainAt {"team":"Charlie","seat":"8"}`,
+    ])
   })
 
   it('should show no seat line without a label', () => {
     renderBanner(detailsOf({ matches: [ownMatch(READY)] }))
 
     expect(within(banner()!).queryByRole('link')).not.toBeInTheDocument()
-  })
-
-  it('should encode the seat label in the link', () => {
-    renderBanner(
-      detailsOf({
-        teams: [teams[0], createTeam(2, { captainSeatLabel: 'Row 1 #2' })],
-        matches: [ownMatch(READY)],
-      }),
-    )
-
-    expect(within(banner()!).getByRole('link')).toHaveAttribute(
-      'href',
-      '/general/seating?seat=Row%201%20%232',
-    )
   })
 
   it('should leave the confirmation of guests to an admin', () => {

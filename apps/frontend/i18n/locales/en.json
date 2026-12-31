@@ -690,6 +690,7 @@
         "header": "Your next match",
         "against": "against {teams}",
         "captainAt": "Captain at {seat}",
+        "teamCaptainAt": "{team}: captain at {seat}",
         "noOpponent": "The opponents are not known yet.",
         "open": "Open match",
         "pending": "The match waits for the earlier matches.",

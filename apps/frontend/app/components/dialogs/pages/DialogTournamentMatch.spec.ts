@@ -292,7 +292,10 @@ describe('DialogTournamentMatch', () => {
       })
       await renderDialog(match, {
         teams: [
-          createTeam(1, { name: 'Alpha', captainSeatLabel: 'A1' }),
+          createTeam(1, {
+            name: 'Alpha',
+            captainSeat: { id: 42, label: 'A1' },
+          }),
           createTeam(2, { name: 'Bravo' }),
         ],
       })
@@ -300,7 +303,10 @@ describe('DialogTournamentMatch', () => {
       const [first, second] = screen.getAllByTestId('match-dialog-team')
       expect(within(first).getByRole('link')).toHaveAttribute(
         'href',
-        '/general/seating?seat=A1',
+        '/general/seating?seat=42',
+      )
+      expect(within(first).getByRole('link')).toHaveTextContent(
+        `${t}.captainAt {"seat":"A1"}`,
       )
       expect(within(second).queryByRole('link')).not.toBeInTheDocument()
     })

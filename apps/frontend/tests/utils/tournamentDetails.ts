@@ -39,7 +39,7 @@ export const createTeam = (
   seed: null,
   status: TournamentTeamStatus.REGISTERED,
   members: [createMember(id * 10, { isCaptain: true })],
-  captainSeatLabel: null,
+  captainSeat: null,
   ...overrides,
 })
 

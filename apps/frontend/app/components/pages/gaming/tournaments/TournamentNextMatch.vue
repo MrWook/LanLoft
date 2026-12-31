@@ -29,12 +29,21 @@
           }}
         </div>
         <div
-          v-for="seat in opponentSeats"
-          :key="seat"
+          v-for="opponent in opponentSeats"
+          :key="opponent.teamId"
           data-testid="tournament-next-match-seat"
         >
-          <NuxtLink :to="seatLink(seat)">
-            {{ $t('pages.tournaments.nextMatch.captainAt', { seat }) }}
+          <NuxtLink :to="seatLink(opponent.seat.id)">
+            {{
+              opponentTeams.length > 1
+                ? $t('pages.tournaments.nextMatch.teamCaptainAt', {
+                    team: opponent.name,
+                    seat: opponent.seat.label,
+                  })
+                : $t('pages.tournaments.nextMatch.captainAt', {
+                    seat: opponent.seat.label,
+                  })
+            }}
           </NuxtLink>
         </div>
         <div
@@ -160,28 +169,28 @@ const label = computed(() =>
     : { key: '' },
 )
 
-const opponents = computed(() =>
+const opponentTeams = computed(() =>
   (nextMatch.value?.teams ?? [])
     .filter(({ teamId }) => teamId !== props.details.ownTeamId)
     .sort((first, second) => first.slot - second.slot)
-    .map(
-      ({ teamId }) =>
-        props.details.teams.find((team) => team.id === teamId)?.name ??
-        $i18n.t('pages.tournaments.match.unknownTeam'),
-    )
-    .join(', '),
+    .map(({ teamId }) => {
+      const team = props.details.teams.find(({ id }) => id === teamId)
+      return {
+        teamId,
+        name: team?.name ?? $i18n.t('pages.tournaments.match.unknownTeam'),
+        seat: team?.captainSeat ?? null,
+      }
+    }),
+)
+
+const opponents = computed(() =>
+  opponentTeams.value.map(({ name }) => name).join(', '),
 )
 
 const opponentSeats = computed(() =>
-  (nextMatch.value?.teams ?? [])
-    .filter(({ teamId }) => teamId !== props.details.ownTeamId)
-    .sort((first, second) => first.slot - second.slot)
-    .flatMap(({ teamId }) => {
-      const seat = props.details.teams.find(
-        (team) => team.id === teamId,
-      )?.captainSeatLabel
-      return seat ? [seat] : []
-    }),
+  opponentTeams.value.flatMap(({ teamId, name, seat }) =>
+    seat ? [{ teamId, name, seat }] : [],
+  ),
 )
 
 const teamName = (teamId: number) =>

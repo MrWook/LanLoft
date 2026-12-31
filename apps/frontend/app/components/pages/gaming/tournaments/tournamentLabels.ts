@@ -347,6 +347,5 @@ export const settingsSummary = (
   return labels
 }
 
-// The seating plan opens on the seat; the label can hold a space or a #, so it is encoded
-export const seatLink = (label: string) =>
-  `/general/seating?seat=${encodeURIComponent(label)}`
+// The seating plan reads ?seat= as the id of the seat, not its label
+export const seatLink = (seatId: number) => `/general/seating?seat=${seatId}`

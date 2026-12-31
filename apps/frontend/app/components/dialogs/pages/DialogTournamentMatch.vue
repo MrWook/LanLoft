@@ -153,14 +153,14 @@
                 {{ teamName(team.teamId) }}
               </span>
               <NuxtLink
-                v-if="seatOf(team.teamId)"
-                :to="seatLink(seatOf(team.teamId) ?? '')"
+                v-if="team.seat"
+                :to="seatLink(team.seat.id)"
                 class="text-caption"
                 data-testid="match-dialog-seat"
               >
                 {{
                   $t('pages.tournaments.match.captainAt', {
-                    seat: seatOf(team.teamId),
+                    seat: team.seat.label,
                   })
                 }}
               </NuxtLink>
@@ -284,15 +284,19 @@ const $tournaments = useTournaments()
 
 const tournamentId = computed(() => props.details.tournament.id)
 const matchTeams = computed(() =>
-  [...(props.match?.teams ?? [])].sort((a, b) => a.slot - b.slot),
+  [...(props.match?.teams ?? [])]
+    .sort((a, b) => a.slot - b.slot)
+    .map((team) => ({
+      ...team,
+      seat:
+        props.details.teams.find(({ id }) => id === team.teamId)?.captainSeat ??
+        null,
+    })),
 )
 // A team the list doesn't know has no name to show, which the text for an unknown team stands in for
 const teamName = (teamId: number) =>
   props.details.teams.find((team) => team.id === teamId)?.name ??
   $i18n.t('pages.tournaments.match.unknownTeam')
-const seatOf = (teamId: number) =>
-  props.details.teams.find((team) => team.id === teamId)?.captainSeatLabel ??
-  null
 const isGuestTeam = (teamId: number) =>
   props.details.teams
     .find((team) => team.id === teamId)
