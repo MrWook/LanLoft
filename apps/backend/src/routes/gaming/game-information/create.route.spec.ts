@@ -30,7 +30,7 @@ describe('POST /gaming/game-information', () => {
     expect(createMock).toHaveBeenCalledWith({
       name: 'Age of Empires II',
       language: 'en',
-      slug: 'Age-of-Empires-II',
+      slug: 'age-of-empires-ii',
       content: '# Age of Empires II',
     })
   })
@@ -110,6 +110,7 @@ describe('POST /gaming/game-information', () => {
       },
     ],
     ['an unknown language', { name: 'Age of Empires II', language: 'fr' }],
+    ['an empty name', { name: '', language: 'en' }],
   ])('should refuse %s', async (_, payload) => {
     const createMock = vi.spyOn(GameInformationRepository.prototype, 'create')
 
@@ -122,6 +123,22 @@ describe('POST /gaming/game-information', () => {
     })
 
     expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a name that gives an empty slug', async () => {
+    const createMock = vi.spyOn(GameInformationRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createGameInformationRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-information',
+      payload: { name: '日本語ゲーム', language: 'en' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('gameInformationNameInvalid')
     expect(createMock).not.toHaveBeenCalled()
   })
 })

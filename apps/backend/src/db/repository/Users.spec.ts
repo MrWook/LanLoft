@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/mysql2'
 import UsersRepository from './Users'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
+import HelpDeskTicketsTestRepository from '~/tests/db/repositories/HelpDeskTicketsTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
@@ -166,6 +167,44 @@ describe('UsersRepository', () => {
     await usersRepository.update(seeded.id, { username: newUsername })
     const user = await usersRepository.findById(seeded.id)
     expect(user?.username).toBe(newUsername)
+  })
+
+  it('should hand the open tickets of a blocked user back to the queue', async () => {
+    const helpDeskTickets = new HelpDeskTicketsTestRepository(drizzleSetup.db)
+    const asker = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const orga = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const claimedAt = new Date('2031-06-15T10:05:00.000Z')
+    const closedAt = new Date('2031-06-15T10:10:00.000Z')
+    const open = await helpDeskTickets.seedEntry({
+      userId: asker.id,
+      claimedByUserId: orga.id,
+      claimedAt,
+    })
+    const closed = await helpDeskTickets.seedEntry({
+      userId: asker.id,
+      claimedByUserId: orga.id,
+      claimedAt,
+      closedAt,
+    })
+
+    try {
+      await usersRepository.update(orga.id, { status: UserStatus.BLOCKED })
+
+      expect(await helpDeskTickets.findById(open.id)).toMatchObject({
+        claimedByUserId: null,
+        claimedAt: null,
+      })
+      expect(await helpDeskTickets.findById(closed.id)).toMatchObject({
+        claimedByUserId: orga.id,
+        closedAt,
+      })
+    } finally {
+      await helpDeskTickets.deleteEntries([open.id, closed.id])
+    }
   })
 
   it('should clear the flag together with the password', async () => {

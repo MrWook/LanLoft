@@ -24,7 +24,7 @@ describe('PUT /gaming/game-information/:id', () => {
     expect(response.json()).toEqual({ id: 5 })
     expect(updateMock).toHaveBeenCalledExactlyOnceWith(5, {
       name: 'Age of Empires IV',
-      slug: 'Age-of-Empires-IV',
+      slug: 'age-of-empires-iv',
       etiId: null,
     })
   })
@@ -42,7 +42,7 @@ describe('PUT /gaming/game-information/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(updateMock).toHaveBeenCalledExactlyOnceWith(5, {
       name: 'Age of Empires IV',
-      slug: 'Age-of-Empires-IV',
+      slug: 'age-of-empires-iv',
       etiId: 'aoe4',
     })
   })
@@ -63,6 +63,16 @@ describe('PUT /gaming/game-information/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('gameInformationAlreadyExists')
+  })
+
+  it('should refuse a name that gives an empty slug', async () => {
+    const updateMock = vi.spyOn(GameInformationRepository.prototype, 'update')
+
+    const response = await renameGame('/game-information/5', { name: '???' })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('gameInformationNameInvalid')
+    expect(updateMock).not.toHaveBeenCalled()
   })
 
   it('should return 404 for an unknown id', async () => {

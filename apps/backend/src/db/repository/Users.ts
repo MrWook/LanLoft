@@ -1,5 +1,15 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { type SQL, and, count, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import {
+  type SQL,
+  and,
+  count,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 import type { UsersTable, UsersTableNew } from '../schema/users'
@@ -7,6 +17,7 @@ import usersTable from '../schema/users'
 import permissionGroupsTable from '../schema/permissionGroups'
 import locksTable, { USER_NAMES_LOCK } from '../schema/independent/locks'
 import seatingOccupantsTable from '../schema/seating/seatingOccupants'
+import helpDeskTicketsTable from '../schema/helpDeskTickets'
 import BalanceRepository from './Balance'
 import TournamentTeamsRepository from './TournamentTeams'
 
@@ -73,8 +84,9 @@ class UsersRepository {
     }
   }
 
-  // A user who is no longer active loses their seat in the same step: they could not use it, and the plan would still
-  // show them. The user row is locked before the seat, in the order the seating takes them.
+  // A user who is no longer active loses their seat and hands their open help desk tickets back to the queue in the
+  // same step: they could not use the seat or answer the tickets, and the plan and the queue would still show them.
+  // The user row is locked before the seat, in the order the seating takes them.
   async update(
     id: number,
     data: Partial<UsersTableNew>,
@@ -95,6 +107,16 @@ class UsersRepository {
         await transaction
           .delete(seatingOccupantsTable)
           .where(eq(seatingOccupantsTable.userId, id))
+          .execute()
+        await transaction
+          .update(helpDeskTicketsTable)
+          .set({ claimedByUserId: null, claimedAt: null })
+          .where(
+            and(
+              eq(helpDeskTicketsTable.claimedByUserId, id),
+              isNull(helpDeskTicketsTable.closedAt),
+            ),
+          )
           .execute()
       })
     }

@@ -64,7 +64,9 @@ const toNameKey = (name: string) =>
 // first ETI game that has the same name or id, games with a known id are
 // skipped. Ids are compared lower cased, like the database compares them.
 // A game whose name is taken, by a known game or one inserted before it, is
-// skipped as well, since a single clash would fail the whole insert.
+// skipped as well, since a single clash would fail the whole insert. An ETI id
+// goes into one game only, since the playing and server lists join the games
+// by their ids and would show a row once for every game holding it.
 export const matchGames = (
   gamedigGames: GamedigGames,
   etiGames: EtiGame[],
@@ -99,7 +101,8 @@ export const matchGames = (
   }
 
   const gamesToInsert: GamesTableNew[] = []
-  const mergedEtiIds = new Set<string>()
+  const takenEtiIds = new Set(existingEtiIds)
+  const mergedEtiGames = new Set<EtiGame>()
   let skipped = 0
   let mergedEntries = 0
 
@@ -109,11 +112,8 @@ export const matchGames = (
       return
     }
 
-    const matchingEtiGame = findMatchingEtiGame(gamedigId, gameData.name)
-    if (
-      matchingEtiGame &&
-      existingEtiIds.has(matchingEtiGame.gameId.toLowerCase())
-    ) {
+    const foundEtiGame = findMatchingEtiGame(gamedigId, gameData.name)
+    if (foundEtiGame && existingEtiIds.has(foundEtiGame.gameId.toLowerCase())) {
       skipped += 1
       return
     }
@@ -122,9 +122,16 @@ export const matchGames = (
       skipped += 1
       return
     }
+    // A second gamedig game matching the same ETI game, one by its name and
+    // one by its id, comes in without it, so the ETI id stays with one game.
+    const matchingEtiGame =
+      foundEtiGame && !takenEtiIds.has(foundEtiGame.gameId.toLowerCase())
+        ? foundEtiGame
+        : undefined
     if (matchingEtiGame) {
       mergedEntries += 1
-      mergedEtiIds.add(matchingEtiGame.gameId)
+      mergedEtiGames.add(matchingEtiGame)
+      takenEtiIds.add(matchingEtiGame.gameId.toLowerCase())
     }
 
     takenNames.add(toNameKey(gameData.name))
@@ -136,16 +143,17 @@ export const matchGames = (
   })
 
   etiGames.forEach((etiGame) => {
-    if (mergedEtiIds.has(etiGame.gameId)) return
+    if (mergedEtiGames.has(etiGame)) return
 
     if (
-      existingEtiIds.has(etiGame.gameId.toLowerCase()) ||
+      takenEtiIds.has(etiGame.gameId.toLowerCase()) ||
       takenNames.has(toNameKey(etiGame.gameName))
     ) {
       skipped += 1
       return
     }
 
+    takenEtiIds.add(etiGame.gameId.toLowerCase())
     takenNames.add(toNameKey(etiGame.gameName))
     gamesToInsert.push({
       name: etiGame.gameName,

@@ -157,7 +157,7 @@ describe('help desk page', () => {
       ]
     })
 
-    it('offers it only on a ticket the user claimed', async () => {
+    it('offers it on the own claim and on the claim of somebody else', async () => {
       await renderAsyncComponent(HelpDeskPage)
       const queue = await screen.findByTestId('help-desk-queue')
       await within(queue).findByText('Problem 3')
@@ -167,8 +167,8 @@ describe('help desk page', () => {
         within(cards[0]).getByTestId('help-desk-release'),
       ).toBeInTheDocument()
       expect(
-        within(cards[1]).queryByTestId('help-desk-release'),
-      ).not.toBeInTheDocument()
+        within(cards[1]).getByTestId('help-desk-release'),
+      ).toBeInTheDocument()
     })
 
     it('does not offer it without the claim permission', async () => {
@@ -187,7 +187,8 @@ describe('help desk page', () => {
       const queue = await screen.findByTestId('help-desk-queue')
       await within(queue).findByText('Problem 3')
 
-      await userEvent.click(within(queue).getByTestId('help-desk-release'))
+      const cards = within(queue).getAllByTestId('help-desk-ticket')
+      await userEvent.click(within(cards[0]).getByTestId('help-desk-release'))
 
       await waitFor(() => {
         expect(useApiCall).toHaveBeenCalledWith(

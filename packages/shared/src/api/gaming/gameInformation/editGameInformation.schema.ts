@@ -9,7 +9,10 @@ export const editGameInformationParamsSchema = Type.Object({
 })
 
 export const editGameInformationBodySchema = Type.Object({
-  name: Type.String({ maxLength: GAME_INFORMATION_NAME_MAX_LENGTH }),
+  name: Type.String({
+    minLength: 1,
+    maxLength: GAME_INFORMATION_NAME_MAX_LENGTH,
+  }),
   // the eti id of the game, for its box art, null or left out to unlink it
   etiId: Type.Optional(
     Type.Union([

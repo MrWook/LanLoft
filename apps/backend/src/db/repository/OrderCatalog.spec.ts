@@ -480,6 +480,22 @@ describe('OrderCatalogRepository', () => {
       expect(bundles.map((bundle) => bundle.name)).not.toContain(body.name)
     })
 
+    it('should refuse contents of the same item that add up to more than one content allows and store nothing', async () => {
+      const itemId = await seedItem()
+      const body = bundleBody([
+        { itemId, quantity: 15 },
+        { itemId, quantity: 10 },
+      ])
+
+      await expectOrderError(
+        repository.createBundle(body),
+        ErrorCodes.orderBundleContentTooLarge,
+      )
+
+      const { bundles } = await repository.findAll()
+      expect(bundles.map((bundle) => bundle.name)).not.toContain(body.name)
+    })
+
     it('should change every field of the bundle and replace its contents', async () => {
       const oldItemId = await seedItem()
       const newItemName = uniqueName('Pizza')

@@ -20,6 +20,7 @@ import type {
   OrderItemBody,
   PaymentMethodBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import { ORDER_LINE_MAX_QUANTITY } from '@repo/shared/src/api/general/orders/orderTypes'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
@@ -429,7 +430,8 @@ class OrderCatalogRepository {
 
   // Merges the contents of the same item by adding up their quantities, and locks the items' rows in ascending id, the
   // order every transaction locks items in, so an item can't be deleted before the bundle holds it. Refuses an item
-  // that doesn't exist.
+  // that doesn't exist, and a merged quantity over the limit of one content, since the bundle is read back with one
+  // content per item and saving it again would then fail the schema.
   private async lockContents(
     transaction: Transaction,
     contents: OrderBundleBody['contents'],
@@ -437,6 +439,12 @@ class OrderCatalogRepository {
     const quantities = new Map<number, number>()
     for (const { itemId, quantity } of contents) {
       quantities.set(itemId, (quantities.get(itemId) ?? 0) + quantity)
+    }
+    const isTooLarge = [...quantities.values()].some(
+      (quantity) => quantity > ORDER_LINE_MAX_QUANTITY,
+    )
+    if (isTooLarge) {
+      throw new OrderError(ErrorCodes.orderBundleContentTooLarge)
     }
     const itemIds = [...quantities.keys()].sort((a, b) => a - b)
 

@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { randomUUID } from 'node:crypto'
 import AnnouncementsTestRepository from '~/tests/db/repositories/AnnouncementsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
@@ -176,6 +184,42 @@ describe('AnnouncementsRepository', () => {
       const recipient = await seedUser()
       const deleted = await seedUser()
       await usersRepository.deleteEntry(deleted.id)
+
+      const created = await repository.create(
+        { message: 'targeted', createdAt: new Date() },
+        [recipient.id, deleted.id],
+      )
+
+      expect(created).toBeNull()
+      expect(await repository.findNewestWithRecipients(10)).toEqual([])
+    })
+    it('should create nothing when a recipient is deleted after the read', async () => {
+      const recipient = await seedUser()
+      const deleted = await seedUser()
+      await usersRepository.deleteEntry(deleted.id)
+      // The read of the recipients still finds the deleted user, as it would if the delete came right after it
+      const transaction = drizzleSetup.db.transaction.bind(drizzleSetup.db)
+      vi.spyOn(drizzleSetup.db, 'transaction').mockImplementationOnce(
+        (run, config) =>
+          transaction(
+            (tx) =>
+              run(
+                Object.assign(Object.create(tx), {
+                  select: () => ({
+                    from: () => ({
+                      where: () => ({
+                        execute: async () => [
+                          { id: recipient.id },
+                          { id: deleted.id },
+                        ],
+                      }),
+                    }),
+                  }),
+                }),
+              ),
+            config,
+          ),
+      )
 
       const created = await repository.create(
         { message: 'targeted', createdAt: new Date() },

@@ -10,7 +10,10 @@ export const GAME_INFORMATION_ETI_ID_MAX_LENGTH = 191
 // no other column
 export const createGameInformationBodySchema = Type.Object(
   {
-    name: Type.String({ maxLength: GAME_INFORMATION_NAME_MAX_LENGTH }),
+    name: Type.String({
+      minLength: 1,
+      maxLength: GAME_INFORMATION_NAME_MAX_LENGTH,
+    }),
     language: languageTypebox,
     // the eti id of the game, for its box art
     etiId: Type.Optional(

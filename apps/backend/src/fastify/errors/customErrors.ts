@@ -28,6 +28,7 @@ export enum ErrorCodes {
   gamesNotMergeable = 'gamesNotMergeable',
   markupAlreadyExists = 'markupAlreadyExists',
   gameInformationAlreadyExists = 'gameInformationAlreadyExists',
+  gameInformationNameInvalid = 'gameInformationNameInvalid',
   tournamentNotOpen = 'tournamentNotOpen',
   tournamentNotRunning = 'tournamentNotRunning',
   tournamentFull = 'tournamentFull',
@@ -65,6 +66,7 @@ export enum ErrorCodes {
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
   orderLineTooLarge = 'orderLineTooLarge',
+  orderBundleContentTooLarge = 'orderBundleContentTooLarge',
   orderPaymentMethodUnavailable = 'orderPaymentMethodUnavailable',
   orderNotCancelable = 'orderNotCancelable',
   orderStatusInvalid = 'orderStatusInvalid',
@@ -92,7 +94,7 @@ export enum ErrorCodes {
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
-  helpDeskNotClaimer = 'helpDeskNotClaimer',
+  helpDeskNotClaimed = 'helpDeskNotClaimed',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
   foodRunNotOpen = 'foodRunNotOpen',
@@ -196,6 +198,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.gameInformationAlreadyExists]: {
     message: 'Game information with this name and language already exists',
+  },
+  [ErrorCodes.gameInformationNameInvalid]: {
+    message:
+      'The name of the game needs a Latin letter or a digit for the address of its page',
   },
   [ErrorCodes.tournamentNotOpen]: {
     message: 'The tournament is not open for sign-ups',
@@ -313,6 +319,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.orderLineTooLarge]: {
     message: 'An item or bundle is ordered more often than one line allows',
   },
+  [ErrorCodes.orderBundleContentTooLarge]: {
+    message:
+      'A bundle holds an item more often than one line allows, counting every content of the item',
+  },
   [ErrorCodes.orderPaymentMethodUnavailable]: {
     message: "The payment method isn't available",
   },
@@ -396,9 +406,8 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.helpDeskTicketClosed]: {
     message: 'The help desk ticket is already closed',
   },
-  [ErrorCodes.helpDeskNotClaimer]: {
-    message:
-      'Only the orga member who claimed the help desk ticket can hand it back',
+  [ErrorCodes.helpDeskNotClaimed]: {
+    message: 'Nobody holds the help desk ticket',
   },
   [ErrorCodes.partyJustArchived]: {
     message: 'A party was archived less than a minute ago',

@@ -3,6 +3,8 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { helpDeskTicketParamsSchema } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
+import UsersRepository from '../../../db/repository/Users'
+import { NotificationKey } from '../../../services/notifications/messages'
 import { HELP_DESK_HANDLE_PERMISSION } from './helper/canHandleTickets'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -22,7 +24,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: {
         isPermissionNeeded: true,
-        // The permission of the claim, so whoever may claim may also hand back their own claim.
+        // The permission of the claim, so whoever may claim may also hand any claim back, like any handler may close a
+        // ticket, e.g. one held by an orga who went home.
         name: HELP_DESK_HANDLE_PERMISSION,
         liveUpdateTopics: [LiveUpdateTopic.HELP_DESK],
       },
@@ -39,15 +42,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'helpDeskRelease',
         })
       }
-      if (ticket.claimedByUserId !== userId) {
-        throw fastify.customErrors.helpDeskNotClaimer({
+      const claimerId = ticket.claimedByUserId
+      if (claimerId === null) {
+        throw fastify.customErrors.helpDeskNotClaimed({
           origin: 'helpDeskRelease',
         })
       }
 
-      // The conditional update decides a race with a close or another release, so the checks above only name the
-      // common cases.
-      const isReleased = await tickets.release(ticket.id, userId)
+      // The conditional update on the claimer read above decides a race with a close, a release or a new claim, so the
+      // checks above only name the common cases.
+      const isReleased = await tickets.release(ticket.id, claimerId)
       if (!isReleased) {
         const current = await tickets.findById(ticket.id)
         if (current !== null && current.closedAt !== null) {
@@ -55,9 +59,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             origin: 'helpDeskRelease',
           })
         }
-        throw fastify.customErrors.helpDeskNotClaimer({
+        throw fastify.customErrors.helpDeskNotClaimed({
           origin: 'helpDeskRelease',
         })
+      }
+
+      if (claimerId !== userId) {
+        const releaser = await new UsersRepository(fastify.db).findById(userId)
+        await fastify.notifier.notify(
+          [claimerId],
+          NotificationKey.HELP_DESK_HANDED_BACK,
+          { displayName: releaser?.nickname ?? releaser?.username ?? '' },
+          userId,
+        )
       }
     },
   )

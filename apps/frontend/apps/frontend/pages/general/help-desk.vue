@@ -49,10 +49,7 @@
           :key="ticket.id"
           :ticket="ticket"
           :can-claim="$helpDesk.isAllowedToClaim.value"
-          :can-release="
-            $helpDesk.isAllowedToClaim.value &&
-            ticket.claimer?.id === $user.user.value.userId
-          "
+          :can-release="$helpDesk.isAllowedToClaim.value"
           :can-close="
             $helpDesk.isAllowedToClose.value &&
             ($helpDesk.isAllowedToClaim.value ||

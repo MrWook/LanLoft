@@ -14,6 +14,7 @@ import {
 import announcementsTable from '../schema/independent/announcements'
 import announcementUsersTable from '../schema/announcementUsers'
 import usersTable from '../schema/users'
+import isMissingReference from '../isMissingReference'
 
 export interface AnnouncementRow {
   id: number
@@ -30,6 +31,8 @@ export interface AnnouncementWithRecipients extends AnnouncementRow {
   isTargeted: boolean
   recipients: { id: number; username: string }[]
 }
+
+const RECIPIENT_FOREIGN_KEY = 'announcementUsers_userId_users_id_fkey'
 
 class AnnouncementsRepository {
   constructor(protected db: MySql2Database) {
@@ -132,42 +135,50 @@ class AnnouncementsRepository {
   }
 
   // Creates an announcement for everyone, or for the given users only. Resolves null and creates nothing when one of
-  // the users doesn't exist.
+  // the users doesn't exist, also one deleted between the read and the insert, whose foreign key error would else
+  // answer with a 500.
   async create(
     entry: { message: string; createdAt: Date },
     userIds: number[] = [],
   ): Promise<{ id: number } | null> {
     const recipientIds = [...new Set(userIds)]
 
-    return await this.db.transaction(async (transaction) => {
-      if (recipientIds.length > 0) {
-        const users = await transaction
-          .select({ id: usersTable.id })
-          .from(usersTable)
-          .where(inArray(usersTable.id, recipientIds))
-          .execute()
-        if (users.length !== recipientIds.length) {
-          return null
+    try {
+      return await this.db.transaction(async (transaction) => {
+        if (recipientIds.length > 0) {
+          const users = await transaction
+            .select({ id: usersTable.id })
+            .from(usersTable)
+            .where(inArray(usersTable.id, recipientIds))
+            .execute()
+          if (users.length !== recipientIds.length) {
+            return null
+          }
         }
-      }
 
-      const [created] = await transaction
-        .insert(announcementsTable)
-        .values({ ...entry, isTargeted: recipientIds.length > 0 })
-        .$returningId()
-      if (recipientIds.length > 0) {
-        await transaction
-          .insert(announcementUsersTable)
-          .values(
-            recipientIds.map((userId) => ({
-              announcementId: created.id,
-              userId,
-            })),
-          )
-          .execute()
+        const [created] = await transaction
+          .insert(announcementsTable)
+          .values({ ...entry, isTargeted: recipientIds.length > 0 })
+          .$returningId()
+        if (recipientIds.length > 0) {
+          await transaction
+            .insert(announcementUsersTable)
+            .values(
+              recipientIds.map((userId) => ({
+                announcementId: created.id,
+                userId,
+              })),
+            )
+            .execute()
+        }
+        return created
+      })
+    } catch (error) {
+      if (isMissingReference(error, RECIPIENT_FOREIGN_KEY)) {
+        return null
       }
-      return created
-    })
+      throw error
+    }
   }
 
   async remove(id: number): Promise<boolean> {

@@ -84,6 +84,7 @@ describe('notificationText', () => {
       'Anna kümmert sich um deine Anfrage.',
       'Deine Anfrage an den Helpdesk wurde geschlossen.',
       'Anna hat die Anfrage zurückgezogen.',
+      'Anna hat eine Anfrage, um die du dich gekümmert hast, zurück in die Warteschlange gegeben.',
     ],
     [
       'en',
@@ -92,10 +93,11 @@ describe('notificationText', () => {
       'Anna is taking care of your request.',
       'Your help desk request was closed.',
       'Anna withdrew their request.',
+      'Anna put a request you were taking care of back in the queue.',
     ],
   ])(
     'fills the help desk texts in %s',
-    (language, request, noSeat, claimed, closed, withdrawn) => {
+    (language, request, noSeat, claimed, closed, withdrawn, handedBack) => {
       const params = { displayName: 'Anna', seat: 'A3', text: 'Kabel' }
 
       expect(
@@ -117,6 +119,13 @@ describe('notificationText', () => {
       expect(
         notificationText(language, NotificationKey.HELP_DESK_WITHDRAWN, params),
       ).toBe(withdrawn)
+      expect(
+        notificationText(
+          language,
+          NotificationKey.HELP_DESK_HANDED_BACK,
+          params,
+        ),
+      ).toBe(handedBack)
     },
   )
 

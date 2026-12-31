@@ -17,6 +17,7 @@ export enum NotificationKey {
   HELP_DESK_CLAIMED = 'helpDeskClaimed',
   HELP_DESK_CLOSED = 'helpDeskClosed',
   HELP_DESK_WITHDRAWN = 'helpDeskWithdrawn',
+  HELP_DESK_HANDED_BACK = 'helpDeskHandedBack',
   FOOD_RUN_ARRIVED = 'foodRunArrived',
   FOOD_RUN_CANCELED = 'foodRunCanceled',
   FOOD_RUN_PAY_CASH = 'foodRunPayCash',
@@ -55,6 +56,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Deine Anfrage an den Helpdesk wurde geschlossen.',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} hat die Anfrage zurückgezogen.',
+    [NotificationKey.HELP_DESK_HANDED_BACK]:
+      '{displayName} hat eine Anfrage, um die du dich gekümmert hast, zurück in die Warteschlange gegeben.',
     [NotificationKey.FOOD_RUN_ARRIVED]: 'Das Essen von "{title}" ist da!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" wurde abgesagt. Bezahltes Guthaben ist zurückgebucht.',
@@ -88,6 +91,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.HELP_DESK_CLOSED]: 'Your help desk request was closed.',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} withdrew their request.',
+    [NotificationKey.HELP_DESK_HANDED_BACK]:
+      '{displayName} put a request you were taking care of back in the queue.',
     [NotificationKey.FOOD_RUN_ARRIVED]: 'The food of "{title}" is here!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" was canceled. Balance payments have been refunded.',

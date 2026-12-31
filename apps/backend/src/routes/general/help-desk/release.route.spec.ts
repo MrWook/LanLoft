@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
+import UsersRepository from '../../../db/repository/Users'
+import { NotificationKey } from '../../../services/notifications/messages'
 import Notifier from '../../../services/notifications/Notifier'
 import {
   ATTENDEE,
   injectAs,
   routeConfigsOf,
+  storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import { ticketRow } from '../../../../tests/helpDesk/fixtures'
 import releaseRoute from './release.route'
@@ -57,14 +60,22 @@ describe('POST /general/help-desk/:id/release', () => {
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
-  it('refuses the claim of somebody else', async () => {
+  it("hands back somebody else's claim and notifies them", async () => {
     findByIdMock.mockResolvedValue(ticketRow({ claimedByUserId: 7 }))
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 6, username: 'orga', nickname: 'Orga Olli' }),
+    )
 
     const response = await send()
 
-    expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskNotClaimer)
-    expect(releaseMock).not.toHaveBeenCalled()
+    expect(response.statusCode).toBe(200)
+    expect(releaseMock).toHaveBeenCalledExactlyOnceWith(9, 7)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [7],
+      NotificationKey.HELP_DESK_HANDED_BACK,
+      { displayName: 'Orga Olli' },
+      6,
+    )
   })
 
   it('refuses a ticket nobody holds', async () => {
@@ -73,7 +84,7 @@ describe('POST /general/help-desk/:id/release', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskNotClaimer)
+    expect(response.json().code).toBe(ErrorCodes.helpDeskNotClaimed)
     expect(releaseMock).not.toHaveBeenCalled()
   })
 
@@ -103,7 +114,7 @@ describe('POST /general/help-desk/:id/release', () => {
     expect(response.json().code).toBe(ErrorCodes.helpDeskTicketClosed)
   })
 
-  it('reports a claim lost in between as not the claimer', async () => {
+  it('reports a claim lost in between as not claimed', async () => {
     findByIdMock
       .mockResolvedValueOnce(ticketRow({ claimedByUserId: 6 }))
       .mockResolvedValueOnce(ticketRow({ claimedByUserId: null }))
@@ -112,7 +123,7 @@ describe('POST /general/help-desk/:id/release', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskNotClaimer)
+    expect(response.json().code).toBe(ErrorCodes.helpDeskNotClaimed)
   })
 
   it('404 for a missing ticket', async () => {

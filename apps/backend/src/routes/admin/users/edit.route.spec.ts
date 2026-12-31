@@ -101,6 +101,7 @@ describe('PUT /admin/users/edit/:id', () => {
           LiveUpdateTopic.ATTENDEES,
           LiveUpdateTopic.USERS,
           LiveUpdateTopic.SEATING,
+          LiveUpdateTopic.HELP_DESK,
         ],
       },
     ])

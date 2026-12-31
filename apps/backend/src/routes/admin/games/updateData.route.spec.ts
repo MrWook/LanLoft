@@ -312,6 +312,44 @@ describe('matchGames', () => {
     })
   })
 
+  it('should give the ETI id to one gamedig game only when two match the same ETI game', () => {
+    const result = matchGames(
+      {
+        cs2: gamedigGame('Counter-Strike Two'),
+        cs2ds: gamedigGame('Counter-Strike 2'),
+      },
+      [{ gameId: 'CS2', gameName: 'Counter-Strike 2' }],
+      [],
+    )
+
+    expect(result).toEqual({
+      // the first matches by id, the second by name and comes in without it
+      gamesToInsert: [
+        { name: 'Counter-Strike Two', gamedigId: 'cs2', etiId: 'CS2' },
+        { name: 'Counter-Strike 2', gamedigId: 'cs2ds', etiId: null },
+      ],
+      skipped: 0,
+      mergedEntries: 1,
+    })
+  })
+
+  it('should insert an ETI id listed twice once', () => {
+    const result = matchGames(
+      {},
+      [
+        { gameId: 'mc', gameName: 'Minecraft' },
+        { gameId: 'MC', gameName: 'Minecraft Java Edition' },
+      ],
+      [],
+    )
+
+    expect(result).toEqual({
+      gamesToInsert: [{ name: 'Minecraft', gamedigId: null, etiId: 'mc' }],
+      skipped: 1,
+      mergedEntries: 0,
+    })
+  })
+
   it('should skip a gamedig game named like a known game and leave its ETI match to the ETI games', () => {
     const result = matchGames(
       { cs2: gamedigGame('Counter-Strike 2') },
