@@ -6,7 +6,7 @@ import { visual } from './env'
 import { pollCard } from '../support/poll'
 import { openPollPage, unvotedPoll, votedPoll } from './pollPage'
 import { tournamentMatch } from '../support/tournaments'
-import { offerCard, queueOrder } from '../support/orders'
+import { offerCard, queueOrder, scanCard } from '../support/orders'
 
 // Every dialog as the admin sees it, opened on its page. The content is the seed plus
 // apps/backend/tests/visual/seedExampleData.ts. Only the dialog is compared, so a change of
@@ -40,6 +40,9 @@ const openTournamentName = 'Unreal Tournament 2004 – Capture the Flag 2on2'
 const orderItem = 'Club-Mate'
 const orderBundle = 'Pizza-Menü'
 const rejectedOrderNote = 'Ohne Basilikum'
+// the payment method of seedExampleData.ts that pays from the balance, and a card nobody holds
+const balanceMethod = 'Guthaben'
+const unknownCardUid = '04B33C2D'
 
 const rowWithCell = (page: Page, cell: string) =>
   page
@@ -355,12 +358,22 @@ const dialogs: Dialog[] = [
     },
   },
   {
-    // the cart holds an item, the only active payment method is chosen
+    // the cart holds an item, paid from the admin's balance, which the dialog shows
     name: 'order-checkout',
     path: '/general/orders',
     open: async (page) => {
       await offerCard(page, orderItem).getByTestId('order-offer-add').click()
-      return openDialog(page, page.getByTestId('order-cart-checkout'))
+      const dialog = await openDialog(
+        page,
+        page.getByTestId('order-cart-checkout'),
+      )
+      await dialog
+        .getByRole('radio', { name: balanceMethod, exact: true })
+        .check()
+      await expect(dialog.getByTestId('order-checkout-balance')).toBeVisible()
+      // the radio would show as hovered
+      await page.mouse.move(0, 0)
+      return dialog
     },
   },
   {
@@ -408,6 +421,30 @@ const dialogs: Dialog[] = [
           exact: true,
         }),
       ),
+  },
+  {
+    // the counter shows the account of the admin's card, which it tops up
+    name: 'order-top-up',
+    path: '/admin/orders?tab=counter',
+    open: async (page) => {
+      await scanCard(page, visual.adminCardUid)
+      return openDialog(page, page.getByTestId('counter-top-up'))
+    },
+  },
+  {
+    // a card nobody holds, which the counter links to an attendee picked in the dialog
+    name: 'order-link-card',
+    path: '/admin/orders?tab=counter',
+    open: async (page) => {
+      await scanCard(page, unknownCardUid)
+      const dialog = await openDialog(page, page.getByTestId('counter-link'))
+      // whether the field has the focus once the dialog is open depends on the load, so it gets the focus here, as
+      // for the reader's next scan
+      await dialog
+        .getByLabel(de.pages.ordersAdmin.counter.card, { exact: true })
+        .focus()
+      return dialog
+    },
   },
   {
     name: 'user-add',

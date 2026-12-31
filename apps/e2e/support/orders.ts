@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   type APIRequestContext,
   type APIResponse,
@@ -5,12 +6,18 @@ import {
   type Page,
 } from '@playwright/test'
 import type {
+  BalanceAccount,
+  BalanceAccountDetails,
+  BookBalanceBody,
+} from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import type {
   AdminOrderCatalogPayload,
   OrderBundleBody,
   OrderItemBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
+  BALANCE_AMOUNT_MAX,
   OrderScope,
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
@@ -20,6 +27,7 @@ import { apiUrl, removeLeftovers } from './api'
 export const ordersPath = '/general/orders'
 export const ordersAdminPath = '/admin/orders'
 const catalogPath = '/admin/orders/catalog'
+const balancePath = '/admin/orders/balance'
 
 interface CatalogEntry {
   id: number
@@ -66,14 +74,16 @@ export const createOrderBundle = async (
   )
 }
 
-// An active payment method. Needs the admin session.
+// An active payment method, paid by hand at the counter, or from the balance with `PaymentMethodKind.BALANCE`. Needs
+// the admin session.
 export const createPaymentMethod = async (
   request: APIRequestContext,
   name: string,
+  kind = PaymentMethodKind.MANUAL,
 ) =>
   await idOf(
     await request.post(apiUrl(`${catalogPath}/payment-methods`), {
-      data: { name, isActive: true, kind: PaymentMethodKind.MANUAL },
+      data: { name, isActive: true, kind },
     }),
   )
 
@@ -83,11 +93,14 @@ export const placeOrder = async (
   body: PlaceOrderBody,
 ) => await idOf(await request.post(apiUrl(ordersPath), { data: body }))
 
-// Deletes the orders whose note starts with `note`, open and closed ones, even when their user is deleted already.
-// Comes before removeCatalogLeftovers: a payment method that orders use can't be deleted. Needs the admin session.
+// Deletes the orders whose note starts with `note`, open and closed ones, even when their user is deleted already, and
+// the ones paid with a payment method of `paymentMethodNames`: the counter's sales have no note. Deleting an order
+// paid from the balance gives the money back. Comes before removeCatalogLeftovers: a payment method that orders use
+// can't be deleted. Needs the admin session.
 export const removeOrderLeftovers = async (
   request: APIRequestContext,
   note: string,
+  paymentMethodNames: string[] = [],
 ) => {
   // every note starts with an empty one, so this would delete the orders of every test
   if (!note) {
@@ -97,7 +110,9 @@ export const removeOrderLeftovers = async (
     await removeLeftovers<OrderEntry>(
       request,
       `${ordersAdminPath}?scope=${scope}`,
-      (order) => order.note.startsWith(note),
+      (order) =>
+        order.note.startsWith(note) ||
+        paymentMethodNames.includes(order.paymentMethodName),
       (order) => `${ordersAdminPath}/${order.id}`,
     )
   }
@@ -134,6 +149,82 @@ export const removeCatalogLeftovers = async (
       (body) => entriesOf(body as AdminOrderCatalogPayload),
     )
   }
+}
+
+// A card of the test's own, as a reader types its uid: hex from a name the test took from uniqueName(), so tests running
+// at once never share a card
+export const cardUid = (name: string) =>
+  createHash('sha1').update(name).digest('hex').slice(0, 14).toUpperCase()
+
+// An amount in cents as the frontend shows it, `$n(cents / 100, 'currency')` in the de locale
+export const euros = (cents: number) =>
+  new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(
+    cents / 100,
+  )
+
+// Every user with their card and balance, e.g. to find a user's id by their username. Needs the admin session.
+export const balanceAccounts = async (request: APIRequestContext) => {
+  const response = await request.get(apiUrl(balancePath))
+  expect(response.status()).toBe(200)
+  return (await response.json()) as BalanceAccount[]
+}
+
+// Gives the user the card in place of the one they had. Needs the admin session.
+export const linkCard = async (
+  request: APIRequestContext,
+  userId: number,
+  uid: string,
+) => {
+  const response = await request.put(apiUrl(`${balancePath}/${userId}/card`), {
+    data: { uid },
+  })
+  expect(response.status()).toBe(200)
+}
+
+// A top-up or a payout at the counter, resolves the balance after it
+const book = async (
+  request: APIRequestContext,
+  userId: number,
+  body: BookBalanceBody,
+) => {
+  const response = await request.post(
+    apiUrl(`${balancePath}/${userId}/transactions`),
+    { data: body },
+  )
+  expect(response.status()).toBe(200)
+  return ((await response.json()) as { balance: number }).balance
+}
+
+// Puts `amount` cents on the user's balance. Needs the admin session.
+export const topUp = async (
+  request: APIRequestContext,
+  userId: number,
+  amount: number,
+) => {
+  await book(request, userId, { kind: 'topUp', amount })
+}
+
+// Pays out what is left on the user's balance: a user with money on it can't be deleted. Comes after
+// removeOrderLeftovers, since deleting an order paid from the balance gives the money back. Needs the admin session.
+export const payOut = async (request: APIRequestContext, userId: number) => {
+  const response = await request.get(apiUrl(`${balancePath}/${userId}`))
+  expect(response.status()).toBe(200)
+  let { balance } = (await response.json()) as BalanceAccountDetails
+  // one payout hands back at most BALANCE_AMOUNT_MAX
+  while (balance > 0) {
+    balance = await book(request, userId, {
+      kind: 'payout',
+      amount: Math.min(balance, BALANCE_AMOUNT_MAX),
+    })
+  }
+}
+
+// The reader at the counter types the card's uid and Enter into the card field
+export const scanCard = async (page: Page, uid: string) => {
+  // the test id is on the field's root, the reader types into its input
+  const field = page.getByTestId('counter-card').locator('input')
+  await field.fill(uid)
+  await field.press('Enter')
 }
 
 // An item or a bundle of the shop by its name

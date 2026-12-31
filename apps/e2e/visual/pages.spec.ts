@@ -1,10 +1,17 @@
 import { expect, type Page, test } from '@playwright/test'
 import { waitForHydration } from '../support/nuxt'
+import { offerCard, scanCard } from '../support/orders'
 import { visual } from './env'
 
 // Every page as the admin sees it, i.e. with all add/edit/delete controls.
 // The content is the seed plus apps/backend/tests/visual/seedExampleData.ts.
-const pages: { name: string; path: string; readyTestId?: string }[] = [
+const pages: {
+  name: string
+  path: string
+  readyTestId?: string
+  // what the admin does on the page before the screenshot
+  prepare?: (page: Page) => Promise<void>
+}[] = [
   { name: 'home', path: '/' },
   { name: 'game-information', path: '/gaming/gameInformation' },
   {
@@ -44,6 +51,22 @@ const pages: { name: string; path: string; readyTestId?: string }[] = [
   { name: 'admin-seating', path: '/admin/seating' },
   // the counter's queue: the open orders of seedExampleData.ts, one of them locked
   { name: 'admin-orders', path: '/admin/orders' },
+  // the counter after the admin's card was scanned, with a Club-Mate in the sale's cart, which shows a button per
+  // payment method
+  {
+    name: 'admin-orders-counter',
+    path: '/admin/orders?tab=counter',
+    prepare: async (page) => {
+      await scanCard(page, visual.adminCardUid)
+      await expect(page.getByTestId('counter-account')).toBeVisible()
+      await offerCard(page, 'Club-Mate').getByTestId('order-offer-add').click()
+      await expect(
+        page.getByTestId('counter-sale').getByTestId('order-cart-row'),
+      ).toHaveCount(1)
+      // the add button would show as hovered
+      await page.mouse.move(0, 0)
+    },
+  },
   { name: 'admin-orders-items', path: '/admin/orders?tab=items' },
   { name: 'admin-orders-bundles', path: '/admin/orders?tab=bundles' },
   {
@@ -105,13 +128,14 @@ test('the whole sidebar fits into the viewport', async ({ page }) => {
   ).toBeLessThanOrEqual(clientHeight)
 })
 
-for (const { name, path, readyTestId } of pages) {
+for (const { name, path, readyTestId, prepare } of pages) {
   test(`the ${name} page looks as before`, async ({ page }) => {
     await page.goto(path)
     await waitForHydration(page)
     if (readyTestId) {
       await expect(page.getByTestId(readyTestId)).toBeVisible()
     }
+    await prepare?.(page)
     await loadLazyImages(page)
 
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true })

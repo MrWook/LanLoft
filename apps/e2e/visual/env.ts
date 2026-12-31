@@ -10,6 +10,8 @@ export const visual = {
   adminUsername: 'admin',
   // set on the seeded admin of the throwaway database, see apps/backend/tests/visual/seedExampleData.ts
   adminPassword: 'visual-admin',
+  // the admin's card in apps/backend/tests/visual/seedExampleData.ts, which the counter's screenshots scan
+  adminCardUid: '04A22B1C',
   // the clock of browser and frontend server, during the seeded LAN party (2019-11-21 to 2019-11-24)
   fixedTime: '2019-11-22T14:00:00+01:00',
   timezone: 'Europe/Berlin',

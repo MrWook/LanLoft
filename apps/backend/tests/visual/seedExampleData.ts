@@ -24,6 +24,8 @@ import tournamentsTable, {
 import tournamentTeamsTable from '../../src/db/schema/tournament/tournamentTeams'
 import tournamentTeamMembersTable from '../../src/db/schema/tournament/tournamentTeamMembers'
 import TournamentMatchesRepository from '../../src/db/repository/TournamentMatches'
+import BalanceRepository from '../../src/db/repository/Balance'
+import OrdersRepository from '../../src/db/repository/Orders'
 import menuTable from '../../src/db/schema/independent/menu'
 import gameSearchTable from '../../src/db/schema/gameSearch'
 import gameSearchUsersTable from '../../src/db/schema/gameSearchUsers'
@@ -37,6 +39,7 @@ import itemGroupsTable from '../../src/db/schema/orders/itemGroups'
 import itemGroupAssociationsTable from '../../src/db/schema/orders/itemGroupAssociations'
 import ordersTable from '../../src/db/schema/orders/orders'
 import orderItemsTable from '../../src/db/schema/orders/orderItems'
+import balanceTransactionsTable from '../../src/db/schema/orders/balanceTransactions'
 import {
   disputeResult,
   reportResult,
@@ -53,7 +56,12 @@ import {
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
-import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  BalanceTransactionKind,
+  OrderLineKind,
+  OrderStatus,
+  PaymentMethodKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 import type { OrderLineContent } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   SeatingElementKind,
@@ -469,6 +477,7 @@ export default async function seedExampleData(
   await seedSeating(db, userId)
   await seedGameSearches(db, userId)
   await seedOrders(db, userId)
+  await seedBalance(db, userId)
 }
 
 // A member of an example team: a guest by name or a user by username
@@ -1164,10 +1173,10 @@ const snackPackContents: OrderLineContent[] = [
 ]
 
 // The shop with a sold out item (Cola, which also sells out the Pizza-Menü), a few left (Chips) and unlimited ones, a
-// payment method switched off since it was used, and orders of the admin and the attendees in every status before the
-// fixed clock of the screenshots (14:00 Europe/Berlin, the instants are UTC): three open ones for the counter's queue,
-// one of them locked, and the admin's own on the shop page. The stock is what is left after the orders. Menus 7 and 23
-// show the pages.
+// payment method switched off since it was used, one paid from the balance (see seedBalance), and orders of the admin
+// and the attendees in every status before the fixed clock of the screenshots (14:00 Europe/Berlin, the instants are
+// UTC): three open ones for the counter's queue, one of them locked, and the admin's own on the shop page. The stock is
+// what is left after the orders. Menus 7 and 23 show the pages.
 const seedOrders = async (
   db: MySql2Database,
   userId: (username: string) => number,
@@ -1177,6 +1186,12 @@ const seedOrders = async (
     .values([
       { id: 1, name: 'Bar', isActive: true },
       { id: 2, name: 'PayPal', isActive: false },
+      {
+        id: 3,
+        name: 'Guthaben',
+        isActive: true,
+        kind: PaymentMethodKind.BALANCE,
+      },
     ])
     .execute()
 
@@ -1366,12 +1381,13 @@ const seedOrders = async (
       lines: [{ itemId: 5, name: 'Pizza Margherita', price: 700, quantity: 2 }],
     },
     {
+      // paid from the admin's balance when it was placed, see seedBalance
       id: 8,
       username: 'admin',
-      paymentMethodId: 1,
+      paymentMethodId: 3,
       status: OrderStatus.ORDERED,
       isLocked: false,
-      isPaid: false,
+      isPaid: true,
       note: 'Hole ich an der Theke ab',
       createdAt: new Date('2019-11-22T12:55:00Z'),
       statusChangedAt: new Date('2019-11-22T12:55:00Z'),
@@ -1416,4 +1432,66 @@ const seedOrders = async (
     .set({ isActive: true })
     .where(inArray(menuTable.id, [7, 23]))
     .execute()
+}
+
+// The admin's card, which the counter's screenshots scan
+const exampleCardUid = '04A22B1C'
+
+// The admin's balance, which pays for the orders of Guthaben: their card, a top-up of 20 € at the counter, #8 paid from
+// it when it was placed, #9 paid and canceled, which refunded it, and #10, a sale of the counter to the card. The
+// repositories book them as the routes do, at fixed times before the clock of the screenshots, with items of unlimited
+// stock; #8 is inserted with the other orders, so its payment is inserted as place books it. 15,50 € are left.
+const seedBalance = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  const admin = userId('admin')
+  // the counter's staff
+  const orga = userId('orga')
+  const balances = new BalanceRepository(db)
+  const orders = new OrdersRepository(db)
+
+  const toppedUpAt = new Date('2019-11-22T11:30:00Z')
+  await balances.linkCard(admin, exampleCardUid, toppedUpAt)
+  await balances.book(
+    admin,
+    BalanceTransactionKind.TOP_UP,
+    2000,
+    orga,
+    toppedUpAt,
+  )
+  await db
+    .insert(balanceTransactionsTable)
+    .values({
+      userId: admin,
+      // the total of #8, a Wasser and a Chips
+      amount: -250,
+      kind: BalanceTransactionKind.PAYMENT,
+      orderId: 8,
+      createdByUserId: admin,
+      createdAt: new Date('2019-11-22T12:55:00Z'),
+    })
+    .execute()
+
+  // #9, a Pizza Salami
+  const { id: canceledId } = await orders.place(
+    admin,
+    {
+      paymentMethodId: 3,
+      note: '',
+      lines: [{ kind: OrderLineKind.ITEM, id: 6, quantity: 1 }],
+    },
+    new Date('2019-11-22T12:15:00Z'),
+  )
+  await orders.cancel(canceledId, admin, new Date('2019-11-22T12:18:00Z'))
+  // #10, two Wasser
+  await orders.sell(
+    orga,
+    {
+      paymentMethodId: 3,
+      lines: [{ kind: OrderLineKind.ITEM, id: 3, quantity: 2 }],
+      cardUid: exampleCardUid,
+    },
+    new Date('2019-11-22T12:35:00Z'),
+  )
 }
