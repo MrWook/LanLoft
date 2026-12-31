@@ -7,7 +7,7 @@ import TournamentError from '../../../services/tournament/TournamentError'
 import {
   injectAs,
   routeConfigsOf,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import renameTeamRoute from './renameTeam.route'
 
 const rename = async (payload: object, url = '/tournaments/3/teams/7') =>

@@ -7,7 +7,7 @@ import TournamentError from '../../../services/tournament/TournamentError'
 import {
   injectAs,
   routeConfigsOf,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import adminSeedsRoute from './adminSeeds.route'
 
 const setSeeds = async (payload: object, url = '/tournaments/3/admin/seeds') =>

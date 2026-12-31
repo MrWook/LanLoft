@@ -7,7 +7,7 @@ import TournamentError from '../../../services/tournament/TournamentError'
 import {
   injectAs,
   routeConfigsOf,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import checkInRoute from './checkIn.route'
 
 const checkIn = async (payload: object, url = '/tournaments/3/check-in') =>

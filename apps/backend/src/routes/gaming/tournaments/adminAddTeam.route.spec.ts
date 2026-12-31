@@ -12,7 +12,7 @@ import {
   injectAs,
   routeConfigsOf,
   storedUser,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import adminAddTeamRoute from './adminAddTeam.route'
 
 const ADMIN_OPEN = [

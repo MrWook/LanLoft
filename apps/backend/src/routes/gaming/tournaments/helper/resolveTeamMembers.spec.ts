@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import UsersRepository from '../../../../db/repository/Users'
 import setupFastify from '../../../../../tests/setup/setupFastify'
-import { storedUser } from '../../../../../tests/tournament/teamRoutes'
+import { storedUser } from '../../../../../tests/tournament/routeHarness'
 import resolveTeamMembers from './resolveTeamMembers'
 
 const resolve = async (members: Parameters<typeof resolveTeamMembers>[1]) => {

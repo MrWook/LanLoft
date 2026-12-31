@@ -7,7 +7,7 @@ import TournamentError from '../../../services/tournament/TournamentError'
 import {
   injectAs,
   routeConfigsOf,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import adminRemoveMemberRoute from './adminRemoveMember.route'
 
 const removeMember = async (url = '/tournaments/3/admin/members/12') =>

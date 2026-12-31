@@ -7,7 +7,7 @@ import TournamentError from '../../../services/tournament/TournamentError'
 import {
   injectAs,
   routeConfigsOf,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import adminEditTeamRoute from './adminEditTeam.route'
 
 const ANY_STATUS = [

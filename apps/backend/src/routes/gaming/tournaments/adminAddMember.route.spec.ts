@@ -9,7 +9,7 @@ import {
   injectAs,
   routeConfigsOf,
   storedUser,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import adminAddMemberRoute from './adminAddMember.route'
 
 const ADMIN_OPEN = [

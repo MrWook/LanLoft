@@ -13,7 +13,7 @@ import {
   ATTENDEE,
   injectAs,
   routeConfigsOf,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import signUpRoute from './signUp.route'
 
 const OPEN = [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN]

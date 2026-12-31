@@ -1,0 +1,191 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  TournamentMatchStatus,
+  TournamentMode,
+  TournamentStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
+import {
+  injectAs,
+  routeConfigsOf,
+} from '../../../../tests/tournament/routeHarness'
+import {
+  MATCH_ID,
+  TEAM_OF_USER_5,
+  TEAM_OF_USER_6,
+  WIN_FOR_USER_5,
+  finalState,
+  reportedFinalState,
+  runChangeOn,
+} from '../../../../tests/tournament/matchState'
+import setResultRoute from './setResult.route'
+
+// The admin route needs no user of the match: the permission hook lets an admin through
+const setResult = async (
+  payload: object,
+  url = `/tournaments/3/matches/${MATCH_ID}/result`,
+) => await injectAs(setResultRoute, { method: 'PUT', url, payload }, null)
+
+const resultOfUser5 = { teams: WIN_FOR_USER_5 }
+
+describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2019-11-22T13:00:00.000Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should need a permission and publish the tournaments topic', async () => {
+    expect(await routeConfigsOf(setResultRoute)).toEqual([
+      {
+        method: 'PUT',
+        config: {
+          name: 'tournamentSetResult',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+        },
+      },
+    ])
+  })
+
+  it('should set the result of a disputed match, which finishes the final and the tournament', async () => {
+    const { applyChangeMock, changes } = runChangeOn(
+      reportedFinalState({
+        match: { status: TournamentMatchStatus.DISPUTED },
+      }),
+    )
+
+    const response = await setResult({
+      teams: [
+        { teamId: TEAM_OF_USER_5, score: 0, rank: null },
+        { teamId: TEAM_OF_USER_6, score: 2, rank: null },
+      ],
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(applyChangeMock).toHaveBeenCalledWith(
+      3,
+      expect.any(Function),
+      new Date('2019-11-22T13:00:00.000Z'),
+    )
+    expect(changes).toHaveLength(1)
+    expect(changes[0].status).toBe(TournamentStatus.DONE)
+    expect(changes[0].matches).toEqual([
+      expect.objectContaining({
+        status: TournamentMatchStatus.DONE,
+        teams: [
+          { teamId: TEAM_OF_USER_5, slot: 0, score: 0, rank: 2 },
+          { teamId: TEAM_OF_USER_6, slot: 1, score: 2, rank: 1 },
+        ],
+      }),
+    ])
+  })
+
+  it('should set the result of a match that is only ready', async () => {
+    const { changes } = runChangeOn(finalState())
+
+    const response = await setResult(resultOfUser5)
+
+    expect(response.statusCode).toBe(200)
+    expect(changes[0].matches![0].status).toBe(TournamentMatchStatus.DONE)
+  })
+
+  it('should keep the score null of a rank result', async () => {
+    const { changes } = runChangeOn(
+      finalState({ mode: TournamentMode.FFA_RANK_POINTS }),
+    )
+
+    const response = await setResult({
+      teams: [
+        { teamId: TEAM_OF_USER_5, score: null, rank: 1 },
+        { teamId: TEAM_OF_USER_6, score: null, rank: 2 },
+      ],
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(changes[0].matches![0].teams).toEqual([
+      { teamId: TEAM_OF_USER_5, slot: 0, score: null, rank: 1 },
+      { teamId: TEAM_OF_USER_6, slot: 1, score: null, rank: 2 },
+    ])
+  })
+
+  it('should refuse a match that is still pending', async () => {
+    runChangeOn(
+      finalState({ match: { status: TournamentMatchStatus.PENDING } }),
+    )
+
+    const response = await setResult(resultOfUser5)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('tournamentMatchNotReady')
+  })
+
+  it('should refuse a result that does not fit the match', async () => {
+    runChangeOn(finalState())
+
+    const response = await setResult({
+      teams: [
+        { teamId: TEAM_OF_USER_5, score: 1, rank: null },
+        { teamId: TEAM_OF_USER_6, score: 1, rank: null },
+      ],
+    })
+
+    // A final has no draw
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('tournamentResultInvalid')
+  })
+
+  it('should refuse a tournament that has not started', async () => {
+    runChangeOn(finalState({ status: TournamentStatus.CHECK_IN }))
+
+    const response = await setResult(resultOfUser5)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('tournamentNotRunning')
+  })
+
+  it('should answer 404 for a match that is not in the tournament', async () => {
+    runChangeOn(finalState())
+
+    const response = await setResult(
+      resultOfUser5,
+      '/tournaments/3/matches/77/result',
+    )
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it.each([
+    ['no teams', {}],
+    ['an empty list of teams', { teams: [] }],
+  ])('should reject %s', async (_name, payload) => {
+    const applyChangeMock = vi.spyOn(
+      TournamentMatchesRepository.prototype,
+      'applyChange',
+    )
+
+    const response = await setResult(payload)
+
+    expect(response.statusCode).toBe(400)
+    expect(applyChangeMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a non-numeric match id', async () => {
+    const applyChangeMock = vi.spyOn(
+      TournamentMatchesRepository.prototype,
+      'applyChange',
+    )
+
+    const response = await setResult(
+      resultOfUser5,
+      '/tournaments/3/matches/abc/result',
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(applyChangeMock).not.toHaveBeenCalled()
+  })
+})

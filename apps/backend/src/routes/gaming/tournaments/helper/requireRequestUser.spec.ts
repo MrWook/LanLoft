@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import setupFastify from '../../../../../tests/setup/setupFastify'
-import { ATTENDEE } from '../../../../../tests/tournament/teamRoutes'
+import { ATTENDEE } from '../../../../../tests/tournament/routeHarness'
 import requireRequestUser from './requireRequestUser'
 
 describe('requireRequestUser', () => {

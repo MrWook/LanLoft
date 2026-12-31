@@ -12,7 +12,7 @@ import TournamentError from '../../../services/tournament/TournamentError'
 import {
   injectAs,
   routeConfigsOf,
-} from '../../../../tests/tournament/teamRoutes'
+} from '../../../../tests/tournament/routeHarness'
 import kickMemberRoute from './kickMember.route'
 
 const kick = async (url = '/tournaments/3/teams/7/members/12') =>
