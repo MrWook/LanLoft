@@ -1,5 +1,5 @@
 <template>
-  <div class="header-search" data-testid="header-search">
+  <div ref="root" class="header-search" data-testid="header-search">
     <VBtn
       v-if="isCollapsed"
       icon
@@ -25,6 +25,10 @@
       :placeholder="$t('layout.search.placeholder')"
       :aria-label="$t('layout.search.label')"
       :loading="isLoading"
+      aria-autocomplete="list"
+      :aria-expanded="isListShown"
+      :aria-controls="listId"
+      :aria-activedescendant="activeHit ? optionId(activeHit) : undefined"
       class="header-search-field"
       @focus="isOpen = true"
       @keydown="onKeydown"
@@ -42,32 +46,43 @@
         min-width="100%"
         max-height="70vh"
       >
+        <div
+          v-if="groups.length === 0"
+          role="status"
+          class="header-search-empty px-4 py-3"
+        >
+          {{ $t('layout.search.nothingFound') }}
+        </div>
         <VList
+          v-else
+          :id="listId"
           role="listbox"
           density="compact"
           :aria-label="$t('layout.search.label')"
           data-testid="header-search-list"
         >
-          <VListItem
-            v-if="groups.length === 0"
-            :title="$t('layout.search.nothingFound')"
-            disabled
-          />
-          <template v-for="group in groups" :key="group.kind">
-            <VListSubheader>
+          <div
+            v-for="group in groups"
+            :key="group.kind"
+            role="group"
+            :aria-labelledby="`${listId}-${group.kind}`"
+          >
+            <VListSubheader :id="`${listId}-${group.kind}`">
               {{ $t(`layout.search.kinds.${group.kind}`) }}
             </VListSubheader>
             <VListItem
               v-for="hit in group.hits"
+              :id="optionId(hit)"
               :key="`${hit.kind}-${hit.id}`"
               role="option"
+              :aria-selected="hit === activeHit"
               :active="hit === activeHit"
               :title="hit.title"
               :subtitle="hit.excerpt ?? undefined"
               @mousedown.prevent
               @click="open(hit)"
             />
-          </template>
+          </div>
         </VList>
       </VMenu>
     </VTextField>
@@ -76,6 +91,7 @@
 
 <script lang="ts" setup>
 import { mdiMagnify } from '@mdi/js'
+import { useId } from 'vue'
 import { useDisplay } from 'vuetify'
 import type { SearchHit } from '@repo/shared/src/api/search/search.schema'
 import useGlobalSearch from '~/composables/useGlobalSearch'
@@ -83,6 +99,9 @@ import useGlobalSearch from '~/composables/useGlobalSearch'
 const { text, groups, isLoading } = useGlobalSearch()
 const { xs } = useDisplay()
 
+const listId = `header-search-${useId()}`
+const optionId = (hit: SearchHit) => `${listId}-${hit.kind}-${hit.id}`
+const root = ref<HTMLElement | null>(null)
 const field = ref<{ focus: () => void } | null>(null)
 const isOpen = ref(false)
 const activeIndex = ref(-1)
@@ -101,9 +120,17 @@ const isListShown = computed(
 const hits = computed(() => groups.value.flatMap((group) => group.hits))
 const activeHit = computed(() => hits.value[activeIndex.value])
 
+// VTextField puts a `role` prop on its field wrapper as well as on the input, which would announce two comboboxes, so
+// the role goes onto the input alone.
+const setInputRole = () => {
+  root.value?.querySelector('input')?.setAttribute('role', 'combobox')
+}
+onMounted(setInputRole)
+
 const expand = async () => {
   isExpanded.value = true
   await nextTick()
+  setInputRole()
   field.value?.focus()
 }
 

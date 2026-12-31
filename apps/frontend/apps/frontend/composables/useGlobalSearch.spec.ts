@@ -116,6 +116,20 @@ describe('useGlobalSearch', () => {
     expect(search.isLoading.value).toBe(false)
   })
 
+  it('should empty the groups when the field is cleared to null', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload('wifi'))
+    const { search } = setup()
+    search.text.value = 'wifi'
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
+
+    search.text.value = null
+    await nextTick()
+
+    expect(search.groups.value).toEqual([])
+    expect(search.isLoading.value).toBe(false)
+  })
+
   it('should keep the groups when a request fails', async () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(payload('wifi'))
     const { search } = setup()

@@ -42,7 +42,7 @@ const payload: SearchPayload = {
 
 const search = async (text: string) => {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  const field = screen.getByRole('searchbox')
+  const field = screen.getByRole('combobox')
   await user.type(field, text)
   await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
   await flushPromises()
@@ -79,6 +79,44 @@ describe('HeaderSearch', () => {
     await user.keyboard('{ArrowDown}{Enter}')
 
     expect(navigateTo).toHaveBeenCalledWith('/general/faq?highlight=1')
+  })
+
+  it('should follow the combobox pattern', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+    renderComponent(HeaderSearch)
+    const field = screen.getByRole('combobox')
+    expect(field).toHaveAttribute('aria-expanded', 'false')
+
+    const user = await search('wifi')
+
+    expect(field).toHaveAttribute('aria-expanded', 'true')
+    const listbox = screen.getByRole('listbox')
+    expect(field).toHaveAttribute('aria-controls', listbox.id)
+    expect(screen.getAllByRole('group')).toHaveLength(2)
+    expect(
+      screen.getByRole('group', { name: 'layout.search.kinds.faq' }),
+    ).toBeVisible()
+    const options = screen.getAllByRole('option')
+    expect(options).toHaveLength(2)
+    expect(field).not.toHaveAttribute('aria-activedescendant')
+
+    await user.keyboard('{ArrowDown}')
+
+    expect(field).toHaveAttribute('aria-activedescendant', options[0].id)
+    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+    expect(options[1]).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('should show the nothing found message outside the options', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ groups: [] })
+    renderComponent(HeaderSearch)
+
+    await search('zzzz')
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'layout.search.nothingFound',
+    )
+    expect(screen.queryByRole('option')).toBeNull()
   })
 
   it('should close the list with Escape', async () => {

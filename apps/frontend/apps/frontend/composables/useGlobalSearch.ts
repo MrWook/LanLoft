@@ -13,7 +13,8 @@ const MIN_LENGTH = 2
 // the debounce time, and only the answer for the latest text is kept.
 const useGlobalSearch = () => {
   const { locale } = useI18n()
-  const text = ref('')
+  // the field's clear button sets null
+  const text = ref<string | null>('')
   const groups = ref<SearchPayload['groups']>([])
   const isLoading = ref(false)
   const newestRequest = useNewestRequest()
@@ -30,7 +31,7 @@ const useGlobalSearch = () => {
         await useApiCall<SearchPayload>('/search', { query: querystring }),
     )
     // an older request, or a text that changed while the request was on its way
-    if (payload === undefined || query !== text.value.trim()) {
+    if (payload === undefined || query !== (text.value ?? '').trim()) {
       return
     }
     isLoading.value = false
@@ -42,7 +43,7 @@ const useGlobalSearch = () => {
 
   watch(text, (value) => {
     clearTimeout(timer)
-    const query = value.trim()
+    const query = (value ?? '').trim()
     if (query.length < MIN_LENGTH) {
       groups.value = []
       isLoading.value = false
