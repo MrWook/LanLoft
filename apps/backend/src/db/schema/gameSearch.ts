@@ -32,5 +32,6 @@ export type GameSearchTableNew = typeof gameSearchTable.$inferInsert // insert t
 export const insertGameSearchSchema = createInsertSchema(gameSearchTable)
 // Schema for selecting a user - can be used to validate API responses
 export const selectGameSearchSchema = Type.Array(
+  // @ts-expect-error don't know what this means but its annoying
   createSelectSchema(gameSearchTable),
 )

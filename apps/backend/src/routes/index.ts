@@ -14,6 +14,7 @@ const routesRegister: FastifyPluginAsync = async (fastify) => {
   await fastify.register(routeSettingsList)
   await fastify.register(routeGaming)
 
+  // eslint-disable-next-line @typescript-eslint/no-empty-function
   fastify.get('/.well-known/server-health', async () => {})
 }
 

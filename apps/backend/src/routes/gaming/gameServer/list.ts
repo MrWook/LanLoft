@@ -53,8 +53,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               serverName: entry.serverName,
               map: entry.map,
               maxPlayers: entry.maxPlayers,
-              players: JSON.parse(entry.players) as Player[],
-              bots: JSON.parse(entry.bots) as Player[],
+              players: entry.players
+                ? (JSON.parse(entry.players) as Player[])
+                : [],
+              bots: entry.bots ? (JSON.parse(entry.bots) as Player[]) : [],
               socketAddress: entry.port
                 ? `${entry.ip}:${entry.port}`
                 : entry.ip,

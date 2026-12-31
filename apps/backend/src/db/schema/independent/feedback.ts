@@ -27,7 +27,6 @@ export const insertFeedbackSchema = createInsertSchema(feedbackTable, {
 })
 // Schema for selecting a user - can be used to validate API responses
 export const selectFeedbackSchema = Type.Array(
-  // @ts-expect-error don't know what this means but its annoying
   createSelectSchema(feedbackTable, {
     createdAt: Type.String({ format: 'date-time' }),
   }),

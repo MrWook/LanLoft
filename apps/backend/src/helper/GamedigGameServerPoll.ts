@@ -1,5 +1,4 @@
 import { GameDig, QueryOptions } from 'gamedig'
-import type { MySql2Database } from 'drizzle-orm/mysql2'
 import GameServersRepository, {
   GameServerInfo,
 } from '../db/repository/GameServers'
