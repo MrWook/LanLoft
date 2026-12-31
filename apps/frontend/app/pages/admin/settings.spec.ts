@@ -12,6 +12,7 @@ import useToast, { ToastType } from '~/composables/utils/useToast'
 import download from '~/utils/download'
 import { Language } from '~/types'
 import type { VersionPayloadSchema } from '@repo/shared/src/api/admin/settings/version.schema'
+import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import Settings from './settings.vue'
 import setMenu from '~~/tests/utils/setMenu'
@@ -70,6 +71,28 @@ const openTab = async (key: string) => {
   await userEvent.click(
     screen.getByRole('tab', { name: `pages.settings.tabs.${key}` }),
   )
+}
+
+const simulationStatus = (
+  status: Partial<SimulationStatusPayload>,
+): SimulationStatusPayload => ({
+  available: false,
+  running: false,
+  startedAt: null,
+  counts: {},
+  refused: 0,
+  errors: 0,
+  ...status,
+})
+
+// Answers the status of the simulation and nothing else, and collects the urls asked for.
+const answerSimulation = (status: SimulationStatusPayload) => {
+  const urls: string[] = []
+  vi.mocked(useApiCall).mockImplementation((url) => {
+    urls.push(url)
+    return Promise.resolve(url === '/admin/simulation/' ? status : null)
+  })
+  return urls
 }
 
 const tabNames = () =>
@@ -571,8 +594,9 @@ describe('settings page', () => {
       'partiesArchive',
       'simulationStatus',
     )
-    vi.mocked(useApiCall).mockResolvedValue(null)
+    answerSimulation(simulationStatus({ available: true }))
     await renderPage()
+    await screen.findByRole('tab', { name: 'pages.settings.tabs.simulation' })
 
     expect(tabNames()).toEqual([
       'pages.settings.tabs.general',
@@ -582,6 +606,79 @@ describe('settings page', () => {
       'pages.settings.tabs.archive',
       'pages.settings.tabs.simulation',
     ])
+  })
+
+  describe('simulation tab', () => {
+    it('should hide the tab while the simulation is switched off', async () => {
+      grantPermissions('settingsEdit', 'simulationStatus')
+      const urls = answerSimulation(simulationStatus({}))
+      await renderPage()
+
+      await waitFor(() => {
+        expect(urls).toContain('/admin/simulation/')
+      })
+      expect(tabNames()).not.toContain('pages.settings.tabs.simulation')
+    })
+
+    it('should show the tab while the simulation is available', async () => {
+      grantPermissions('settingsEdit', 'simulationStatus')
+      answerSimulation(simulationStatus({ available: true }))
+      await renderPage()
+
+      expect(
+        await screen.findByRole('tab', {
+          name: 'pages.settings.tabs.simulation',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('should show the tab while a simulation still runs', async () => {
+      grantPermissions('settingsEdit', 'simulationStatus')
+      answerSimulation(simulationStatus({ running: true }))
+      await renderPage()
+
+      expect(
+        await screen.findByRole('tab', {
+          name: 'pages.settings.tabs.simulation',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('should not ask for the status without the permission', async () => {
+      grantPermissions('settingsEdit')
+      const urls = answerSimulation(simulationStatus({ available: true }))
+      await renderPage()
+
+      expect(urls).not.toContain('/admin/simulation/')
+      expect(tabNames()).not.toContain('pages.settings.tabs.simulation')
+    })
+
+    it('should open the tab of the address once the status says available', async () => {
+      useRoute().query.tab = 'simulation'
+      grantPermissions('settingsEdit', 'simulationStatus')
+      answerSimulation(simulationStatus({ available: true }))
+      await renderPage()
+
+      expect(await screen.findByTestId('settings-simulation')).toBeVisible()
+      expect(
+        screen.getByRole('tab', { name: 'pages.settings.tabs.simulation' }),
+      ).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('should open the general settings from the address while the simulation is off', async () => {
+      useRoute().query.tab = 'simulation'
+      grantPermissions('settingsEdit', 'simulationStatus')
+      const urls = answerSimulation(simulationStatus({}))
+      await renderPage()
+
+      await waitFor(() => {
+        expect(urls).toContain('/admin/simulation/')
+      })
+      expect(
+        screen.getByRole('tab', { name: 'pages.settings.tabs.general' }),
+      ).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByLabelText('pages.settings.name')).toBeVisible()
+    })
   })
 
   describe('update notice', () => {

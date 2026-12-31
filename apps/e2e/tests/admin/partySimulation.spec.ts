@@ -32,7 +32,7 @@ test('the simulation refuses to start while it is off', async ({ request }) => {
   )
 })
 
-test('the settings page shows no simulation card while it is off', async ({
+test('the settings page shows no simulation tab while it is off', async ({
   page,
 }) => {
   const status = page.waitForResponse(
@@ -42,8 +42,10 @@ test('the settings page shows no simulation card while it is off', async ({
   )
   await page.goto('/admin/settings')
   await waitForHydration(page)
+  // the page asks for the status once and shows the tab only when the simulation is available or running
   await status
 
+  await expect(page.getByTestId('settings-tab-simulation')).toHaveCount(0)
   await expect(page.getByTestId('settings-simulation')).toHaveCount(0)
   await expect(page.getByText(de.pages.settings.simulation.header)).toHaveCount(
     0,

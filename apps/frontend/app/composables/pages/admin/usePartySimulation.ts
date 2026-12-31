@@ -15,6 +15,10 @@ const initial: SimulationStatusPayload = {
   errors: 0,
 }
 
+// One ask for the status without the poll of the card, for a page that only needs to know whether there is a card.
+export const loadSimulationStatus = () =>
+  useApiCall<SimulationStatusPayload>(`${apiBasePath}/`, {})
+
 export default function usePartySimulation() {
   const loaded = ref<SimulationStatusPayload | null>(null)
   // a failed reload keeps the last status instead of claiming the simulation is off

@@ -336,6 +336,8 @@ import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
 import { activeMenuIds, menuIdsToSave } from '~/utils/menuSelection'
+import { loadSimulationStatus } from '~/composables/pages/admin/usePartySimulation'
+import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import {
   AGENT_TOKEN_MIN_LENGTH,
@@ -355,7 +357,8 @@ const { settings, menu, getSettings } = useSettings()
 const { checkPermissionByRouteName } = usePermissions()
 const { user } = useUser()
 const canArchive = computed(() => checkPermissionByRouteName('partiesArchive'))
-// the card asks for the version and offers the backup, each behind its own permission, the restore for super users
+// The maintenance tab shows with any of the three rights: the version and the backup each have their own permission,
+// the restore is for super users.
 const canMaintain = computed(
   () =>
     checkPermissionByRouteName('settingsVersion') ||
@@ -364,9 +367,25 @@ const canMaintain = computed(
 )
 // one request for the card of the maintenance tab and the notice of the general tab
 const { version } = useLanLoftVersion()
-// the card asks for the status, which the backend refuses without the permission
+// the page asks for the status, which the backend refuses without the permission
 const canSimulate = computed(() =>
   checkPermissionByRouteName('simulationStatus'),
+)
+// The card shows nothing while the simulation is switched off and not running, which is the default, so the tab only
+// shows once the status says otherwise. The card polls the status itself, so the page asks only once, in the browser
+// like the card.
+const simulationStatus = ref<SimulationStatusPayload | null>(null)
+onMounted(async () => {
+  if (!canSimulate.value) {
+    return
+  }
+  simulationStatus.value = await loadSimulationStatus()
+})
+const isSimulationShown = computed(
+  () =>
+    canSimulate.value &&
+    (simulationStatus.value?.available === true ||
+      simulationStatus.value?.running === true),
 )
 
 // The tabs, each shown with the permission its card needs. The general settings, the menu and the export come with the
@@ -392,7 +411,7 @@ const isAllowed = (tab: TabName) => {
     case 'archive':
       return canArchive.value
     case 'simulation':
-      return canSimulate.value
+      return isSimulationShown.value
     default: {
       const unknownTab: never = tab
       return unknownTab
