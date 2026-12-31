@@ -1227,7 +1227,6 @@
     "admin": {
       "title": "Admin",
       "users": "Users",
-      "logs": "Logs",
       "settings": "Settings",
       "feedback": "Feedback",
       "ordersAdmin": "Orders",

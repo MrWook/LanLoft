@@ -38,10 +38,10 @@ const menu: MenuRoutes[] = [
       },
       {
         id: 7,
-        key: 'logs',
+        key: 'feedback',
         isActive: false,
         needPermission: true,
-        props: { to: '/admin/logs' },
+        props: { to: '/admin/feedback' },
       },
     ],
   },
@@ -97,7 +97,7 @@ describe('usePermissions', () => {
     })
 
     it('should hide inactive pages even with permission', () => {
-      allowRoute('GET', '/api/admin/logs')
+      allowRoute('GET', '/api/admin/feedback')
 
       const { userMenu } = usePermissions()
 
