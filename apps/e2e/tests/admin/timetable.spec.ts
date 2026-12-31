@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test'
 import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
+import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
 import { selectOption, typeOption, widgetByTitle } from '../../support/vuetify'
@@ -23,6 +24,13 @@ test.afterEach(async ({ request }) => {
     '/gaming/timetable',
     (event) => event.title.startsWith(title),
     (event) => `/gaming/timetable/${event.id}`,
+  )
+  // the attendee of the reminder test, whose reminders go with them
+  await removeLeftovers<{ id: number; username: string }>(
+    request,
+    '/admin/users',
+    (user) => user.username.startsWith(title),
+    (user) => `/admin/users/${user.id}`,
   )
 })
 
@@ -135,6 +143,41 @@ test.describe('reminders', () => {
       await bell.click()
       await expect(bell).toHaveAttribute('aria-pressed', 'false')
       expect(await reminders(request)).not.toContain(id)
+    })
+
+    // the admin passes every permission check, so the attendee shows that the user group holds timetableRemind
+    test('an attendee sets and clears the reminder of an upcoming event with the bell', async ({
+      browser,
+      request,
+    }) => {
+      await addEvent(request, `${title}-up`, 2 * hour, 3 * hour)
+      const { context, attendee } = await loginAsAttendee(
+        browser,
+        request,
+        '/gaming/timetable',
+        `${title}-attendee`,
+      )
+      try {
+        // the context of the attendee is not the one of the test, so it gets the phone here
+        await attendee.setViewportSize({ width: 390, height: 844 })
+        await attendee.reload()
+        await waitForHydration(attendee)
+        const bell = attendee
+          .getByTestId('timetable-agenda-entry')
+          .filter({ hasText: `${title}-up` })
+          .getByTestId('timetable-remind')
+        await bell.click()
+        await expect(bell).toHaveAttribute('aria-pressed', 'true')
+
+        await attendee.reload()
+        await waitForHydration(attendee)
+        await expect(bell).toHaveAttribute('aria-pressed', 'true')
+
+        await bell.click()
+        await expect(bell).toHaveAttribute('aria-pressed', 'false')
+      } finally {
+        await context.close()
+      }
     })
   })
 })

@@ -112,15 +112,16 @@ const shownEvents = computed(() => {
     const withStatus = withTimetableEventStatus(event, now.value)
     return {
       ...withStatus,
-      // a reminder is for what is still to come, so a finished event gets no bell
+      // a reminder is sent before the start, so only an event that has not started gets a bell
       remindable:
-        $timetable.isAllowedToRemind.value && withStatus.status !== 'past',
+        $timetable.isAllowedToRemind.value && withStatus.status === 'upcoming',
       reminded: $timetable.reminders.value.has(event.id),
     }
   })
 })
 
-// in the browser only, the server renders no bells; the permission may also arrive after the page is mounted
+// the reminders load in the browser only: with the permission known during SSR the bells render unreminded and flip once
+// they are loaded; the permission may also arrive after the page is mounted
 onMounted($timetable.loadReminders)
 watch($timetable.isAllowedToRemind, () => $timetable.loadReminders())
 const onRemind = async (event: TimetableEvent) => {

@@ -616,15 +616,15 @@ describe('timetable page', () => {
       expect($timetable.loadReminders).toHaveBeenCalledOnce()
     })
 
-    it('should show a bell on the entries that are not over yet', async () => {
+    it('should show a bell on the entries that have not started yet', async () => {
       mockTimetable({ isAllowedToRemind: true })
 
       await renderPage()
 
-      // the Opening ended at 11:00, before now
+      // the Opening ended at 11:00 and the CS2 Tournament runs from 13:00, before now
       expect(shownEvents().map((event) => event.remindable)).toEqual([
         false,
-        true,
+        false,
         true,
       ])
       expect(
@@ -640,9 +640,10 @@ describe('timetable page', () => {
       expect(
         screen.getByRole('button', { name: 'bell Quake Duel' }),
       ).toHaveAttribute('aria-pressed', 'true')
+      // the CS2 Tournament is running, so it has no bell
       expect(
-        screen.getByRole('button', { name: 'bell CS2 Tournament' }),
-      ).toHaveAttribute('aria-pressed', 'false')
+        screen.queryByRole('button', { name: 'bell CS2 Tournament' }),
+      ).not.toBeInTheDocument()
     })
 
     it.each([['bell'], ['agenda bell']])(
@@ -659,7 +660,7 @@ describe('timetable page', () => {
       },
     )
 
-    it('should take the bell away once the entry is over', async () => {
+    it('should take the bell away once the entry has started', async () => {
       vi.useFakeTimers({
         now,
         toFake: [
@@ -672,12 +673,12 @@ describe('timetable page', () => {
       })
       mockTimetable({ isAllowedToRemind: true })
       await renderPage()
-      expect(shownEvent(2)?.remindable).toBe(true)
+      expect(shownEvent(3)?.remindable).toBe(true)
 
-      vi.setSystemTime(new Date('2026-10-16T16:30:00.000Z'))
+      vi.setSystemTime(new Date('2026-10-16T18:30:00.000Z'))
       await vi.advanceTimersByTimeAsync(pollInterval)
 
-      expect(shownEvent(2)?.remindable).toBe(false)
+      expect(shownEvent(3)?.remindable).toBe(false)
     })
   })
 })
