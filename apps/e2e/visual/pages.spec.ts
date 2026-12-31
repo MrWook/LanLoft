@@ -5,6 +5,7 @@ import { visual } from './env'
 import en from './i18n'
 import { loadLazyImages } from './lazyImages'
 import { routeServerHistory } from './serverHistory'
+import { routeServerTime } from './serverTime'
 import { required } from '../support/required'
 
 // the strips of the polled game servers 1 to 3, which load in the browser
@@ -329,8 +330,10 @@ test('the screen page looks as before', async ({ page, isMobile }) => {
   if (!isMobile) {
     await page.setViewportSize({ width: 1920, height: 1080 })
   }
+  const { synced } = await routeServerTime(page)
   await page.goto('/screen')
   await waitForHydration(page)
+  await synced
   await expect(page.getByTestId('screen-now').first()).toBeVisible()
 
   await expect(page).toHaveScreenshot(['pages', 'screen.png'])
