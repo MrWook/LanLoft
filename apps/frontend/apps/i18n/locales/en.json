@@ -905,7 +905,7 @@
         "paid": "Paid",
         "unpaid": "Unpaid",
         "locked": "Being prepared, can't be canceled anymore",
-        "cancel": "Cancel",
+        "cancel": "Cancel order",
         "confirmCancel": "Cancel the order?"
       },
       "status": {

@@ -13,6 +13,7 @@ import {
   OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useUser from '~/composables/useUser'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
@@ -610,6 +611,114 @@ describe('orders page', () => {
 
       expect(screen.queryByTestId('order-cancel')).not.toBeInTheDocument()
       expect(screen.getByTestId('order-locked')).toBeInTheDocument()
+    })
+  })
+
+  // Login and logout happen on the page itself, without a reload or a navigation
+  describe('following the logged in user', () => {
+    const logIn = (userId: number, ...routeNames: string[]) => {
+      grantPermissions(...routeNames)
+      useUser().user.value.userId = userId
+    }
+    const logOut = () => {
+      const { user } = useUser()
+      user.value.userId = null
+      user.value.isLoggedIn = false
+      user.value.permissions = []
+    }
+    const ordersOfBen = [createOrder(30, { userId: 4, username: 'ben' })]
+
+    it('should load and show the orders once the viewer logs in', async () => {
+      await renderPage()
+      expect(apiOwnOrders).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('orders-own')).not.toBeInTheDocument()
+
+      logIn(3, 'ordersList')
+      await flushPromises()
+
+      expect(apiOwnOrders).toHaveBeenCalledOnce()
+      expect(orderNumbers()).toEqual(['#9', '#7'])
+    })
+
+    it('should drop the orders once the viewer logs out', async () => {
+      logIn(3, 'ordersList', 'ordersUpdate')
+      await renderPage()
+      expect(orderNumbers()).toEqual(['#9', '#7'])
+
+      logOut()
+      await flushPromises()
+
+      expect(screen.queryByTestId('orders-own')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('order-card')).not.toBeInTheDocument()
+      // there is nothing to ask for without the permission
+      expect(apiOwnOrders).toHaveBeenCalledOnce()
+    })
+
+    it('should show the orders of the next viewer only', async () => {
+      logIn(3, 'ordersList', 'ordersUpdate')
+      await renderPage()
+      logOut()
+      await flushPromises()
+      apiOwnOrders.mockResolvedValue(ordersOfBen)
+
+      logIn(4, 'ordersList', 'ordersUpdate')
+      await flushPromises()
+
+      expect(apiOwnOrders).toHaveBeenCalledTimes(2)
+      expect(orderNumbers()).toEqual(['#30'])
+    })
+
+    it('should load the orders of another viewer who is logged in without a logout between', async () => {
+      logIn(3, 'ordersList')
+      await renderPage()
+      apiOwnOrders.mockResolvedValue(ordersOfBen)
+
+      useUser().user.value.userId = 4
+      await flushPromises()
+
+      expect(apiOwnOrders).toHaveBeenCalledTimes(2)
+      expect(orderNumbers()).toEqual(['#30'])
+    })
+
+    it('should not keep the orders of the one viewer when those of the next fail to load', async () => {
+      logIn(3, 'ordersList')
+      await renderPage()
+      apiOwnOrders.mockResolvedValue(null)
+
+      useUser().user.value.userId = 4
+      await flushPromises()
+
+      expect(apiOwnOrders).toHaveBeenCalledTimes(2)
+      expect(screen.queryByTestId('order-card')).not.toBeInTheDocument()
+    })
+
+    it('should not carry the cart over to the next viewer', async () => {
+      logIn(3, 'ordersCreate')
+      await renderPage()
+      await addToCart('Cola')
+      expect(screen.getByTestId('order-cart')).toBeInTheDocument()
+
+      logOut()
+      await flushPromises()
+      logIn(4, 'ordersCreate')
+      await flushPromises()
+
+      expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+      // the next viewer starts with an empty cart
+      await addToCart('Chips')
+      expect(screen.getAllByTestId('order-cart-row')).toHaveLength(1)
+    })
+
+    it('should keep the cart when only the permissions change', async () => {
+      logIn(3, 'ordersCreate')
+      await renderPage()
+      await addToCart('Cola')
+
+      grantPermissions('ordersCreate', 'ordersList')
+      await flushPromises()
+
+      expect(screen.getAllByTestId('order-cart-row')).toHaveLength(1)
+      expect(orderNumbers()).toEqual(['#9', '#7'])
     })
   })
 

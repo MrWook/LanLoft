@@ -101,6 +101,7 @@ import useOrders from '~/composables/pages/general/useOrders'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useUser from '~/composables/useUser'
 import {
   addToCart,
   type CartLine,
@@ -125,6 +126,7 @@ useHead({
 })
 
 const $orders = useOrders()
+const { user } = useUser()
 const canOrder = computed(() => $orders.isAllowedToOrder.value)
 
 // Both requests start at once and the page waits for both. Only whoever may list their orders asks for them.
@@ -169,6 +171,20 @@ const onAdd = (kind: OrderLineKind, entry: OfferItem | OfferBundle) => {
 const onQuantity = (kind: OrderLineKind, id: number, quantity: number) => {
   cart.value = setCartQuantity(cart.value, kind, id, quantity)
 }
+
+// Logging in and out happens on the page, without a reload. The own orders and the cart belong to the viewer, so
+// whoever comes next starts without them: the orders are dropped at once, in case loading the next viewer's fails, and
+// loaded again if the viewer may list them. A change of the permissions alone keeps the cart.
+watch(
+  [() => user.value.userId, () => $orders.isAllowedToListOwn.value],
+  ([userId], [previousUserId]) => {
+    if (userId !== previousUserId) {
+      cart.value = []
+    }
+    ownData.value = []
+    void refreshOwn()
+  },
+)
 
 const isCheckoutOpen = ref(false)
 // The new order and the stock it took show up at once, without waiting for the live update
