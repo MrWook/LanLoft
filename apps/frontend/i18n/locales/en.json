@@ -1048,9 +1048,12 @@
         "party": "Party",
         "accounts": "Accounts",
         "screen": "Big screen",
+        "home": "Home page",
         "notifications": "Notifications",
         "integrations": "Integrations"
       },
+      "homeSectionsIntro": "The order of the sections on the home page for everyone who has not chosen their own yet. Players can change it in their profile. The section of a page that is switched off is hidden for everyone.",
+      "homeSectionsReset": "Reset to the shipped order",
       "lanPartyEndBeforeStart": "The end must not be before the start.",
       "menuReset": "Discard changes",
       "gameServerPollAgentTokenReplaceTitle": "Replace the token?",

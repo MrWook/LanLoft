@@ -210,6 +210,7 @@ describe('settings page', () => {
           selfRegistrationApproval: 'true',
           screenPanels: 'nowNext,playing',
           screenInterval: '20',
+          homeSections: HOME_SECTIONS.join(','),
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
           gameServerPollAgentToken: '',
@@ -250,6 +251,7 @@ describe('settings page', () => {
       selfRegistrationApproval: 'true',
       screenPanels: 'nowNext,playing',
       screenInterval: '20',
+      homeSections: HOME_SECTIONS.join(','),
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
       gameServerPollAgentToken: '',
@@ -564,9 +566,32 @@ describe('settings page', () => {
       'settings-group-party',
       'settings-group-accounts',
       'settings-group-screen',
+      'settings-group-home',
       'settings-group-notifications',
       'settings-group-integrations',
     ])
+  })
+
+  it('should save the default order of the home sections as moved', async () => {
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('home-section-weekend-up'))
+    await save()
+
+    expect(sentBody().settings.homeSections).toBe(
+      ['weekend', 'nowNext', ...HOME_SECTIONS.slice(2)].join(','),
+    )
+  })
+
+  it('should reset the default order to the shipped one', async () => {
+    await renderPage([], { homeSections: [...HOME_SECTIONS].reverse() })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.settings.homeSectionsReset' }),
+    )
+    await save()
+
+    expect(sentBody().settings.homeSections).toBe(HOME_SECTIONS.join(','))
   })
 
   it('should not save without a start of the party', async () => {

@@ -980,9 +980,12 @@
         "party": "Party",
         "accounts": "Konten",
         "screen": "Großbildschirm",
+        "home": "Startseite",
         "notifications": "Benachrichtigungen",
         "integrations": "Integrationen"
       },
+      "homeSectionsIntro": "Die Reihenfolge der Bereiche auf der Startseite für alle, die ihre eigene noch nicht gewählt haben. Spieler können sie in ihrem Profil ändern. Der Bereich einer abgeschalteten Seite fehlt für alle.",
+      "homeSectionsReset": "Auf die ausgelieferte Reihenfolge zurücksetzen",
       "lanPartyEndBeforeStart": "Das Ende darf nicht vor dem Beginn liegen.",
       "menuReset": "Änderungen verwerfen",
       "gameServerPollAgentTokenReplaceTitle": "Token ersetzen?",
