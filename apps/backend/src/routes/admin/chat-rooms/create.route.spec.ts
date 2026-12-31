@@ -69,12 +69,21 @@ describe('POST /admin/chat-rooms', () => {
       id: 8,
       name: 'hall',
     })
-    expect(createMock).toHaveBeenCalledWith('hall')
+    expect(createMock).toHaveBeenCalledWith('hall', false)
     expect(holdersMock).toHaveBeenCalledWith('chatList', {
       kind: 'conversation.changed',
       conversationId: 8,
     })
     expect(audits[0]).toMatchObject({ targetId: 8 })
+  })
+
+  it('stores isReadOnly', async () => {
+    const createMock = setup()
+
+    const response = await create({ name: 'news', isReadOnly: true })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith('news', true)
   })
 
   it('refuses a room name over 64 characters', async () => {
@@ -93,7 +102,7 @@ describe('POST /admin/chat-rooms', () => {
     const response = await create({ name: ` ${'a'.repeat(64)} ` })
 
     expect(response.statusCode).toBe(200)
-    expect(createMock).toHaveBeenCalledWith('a'.repeat(64))
+    expect(createMock).toHaveBeenCalledWith('a'.repeat(64), false)
   })
 
   it('refuses a name of only whitespace', async () => {

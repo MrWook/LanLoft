@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
+import { eq } from 'drizzle-orm'
+import settingsTable from '~/src/db/schema/independent/settings'
 import {
   CHAT_UNREAD_CAP,
   ChatConversationKind,
@@ -728,8 +730,8 @@ describe('ChatConversationsRepository', () => {
 
   describe('rooms', () => {
     it('should create a room at the end, rename, reorder and remove it', async () => {
-      const first = await repository.createRoom('first')
-      const second = await repository.createRoom('second')
+      const first = await repository.createRoom('first', false)
+      const second = await repository.createRoom('second', true)
       conversationIds.push(first, second)
       const own = async () =>
         (await repository.findRooms())
@@ -744,7 +746,7 @@ describe('ChatConversationsRepository', () => {
       await repository.reorderRooms([second, first])
       expect(await own()).toEqual([second, first])
 
-      await repository.renameRoom(first, 'renamed')
+      await repository.editRoom(first, { name: 'renamed', isReadOnly: false })
       expect((await repository.findEntry(first))?.name).toBe('renamed')
 
       expect(await repository.removeRoom(first)).toBe(true)
@@ -754,10 +756,80 @@ describe('ChatConversationsRepository', () => {
     it('should not rename or remove a group as a room', async () => {
       const group = await seedConversation({ name: 'someGroup' })
 
-      await repository.renameRoom(group.id, 'renamed')
+      await repository.editRoom(group.id, { name: 'renamed', isReadOnly: true })
 
       expect((await repository.findEntry(group.id))?.name).toBe('someGroup')
       expect(await repository.removeRoom(group.id)).toBe(false)
+    })
+
+    it('should store and list isReadOnly of a room', async () => {
+      const room = await repository.createRoom('news', true)
+      conversationIds.push(room)
+      const user = await seedUser()
+
+      expect((await repository.findEntry(room))?.isReadOnly).toBe(true)
+      const listed = (await repository.findForUser(user)).find(
+        (entry) => entry.id === room,
+      )
+      expect(listed?.isReadOnly).toBe(true)
+
+      await repository.editRoom(room, { name: 'news', isReadOnly: false })
+      expect((await repository.findEntry(room))?.isReadOnly).toBe(false)
+    })
+
+    describe('announcementsChatRoomId', () => {
+      const SETTING = 'announcementsChatRoomId'
+      const setSetting = async (value: string) => {
+        await drizzleSetup.db
+          .insert(settingsTable)
+          .values({ name: SETTING, value })
+          .execute()
+      }
+      const readSetting = async () =>
+        (
+          await drizzleSetup.db
+            .select()
+            .from(settingsTable)
+            .where(eq(settingsTable.name, SETTING))
+            .execute()
+        ).at(0)?.value
+      afterEach(async () => {
+        await drizzleSetup.db
+          .delete(settingsTable)
+          .where(eq(settingsTable.name, SETTING))
+          .execute()
+      })
+
+      it('should clear announcementsChatRoomId when its room becomes writable', async () => {
+        const room = await repository.createRoom('news', true)
+        conversationIds.push(room)
+        await setSetting(String(room))
+
+        await repository.editRoom(room, { name: 'news', isReadOnly: true })
+        expect(await readSetting()).toBe(String(room))
+
+        await repository.editRoom(room, { name: 'news', isReadOnly: false })
+        expect(await readSetting()).toBe('')
+      })
+
+      it('should keep announcementsChatRoomId of another room', async () => {
+        const room = await repository.createRoom('news', true)
+        conversationIds.push(room)
+        await setSetting(String(room + 1000))
+
+        await repository.editRoom(room, { name: 'news', isReadOnly: false })
+
+        expect(await readSetting()).toBe(String(room + 1000))
+      })
+
+      it('should clear announcementsChatRoomId of the removed room', async () => {
+        const room = await repository.createRoom('news', true)
+        await setSetting(String(room))
+
+        expect(await repository.removeRoom(room)).toBe(true)
+
+        expect(await readSetting()).toBe('')
+      })
     })
   })
 

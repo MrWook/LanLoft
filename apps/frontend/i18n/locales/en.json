@@ -2994,6 +2994,7 @@
       "timetableEntryChanged": "The entry changed meanwhile, please check it again.",
       "chatReactionLimit": "You can't add another emoji: this message already has the most different reactions.",
       "chatFeatureGroup": "This chat group follows its team or search, so you can only leave it.",
+      "chatRoomReadOnly": "Only moderators can write in this read-only chat room.",
       "chatPinLimit": "This conversation already has 5 pinned messages. Unpin one before you pin another.",
       "helpDeskTooManyOpen": "You already have too many open help requests. Wait until one is closed.",
       "helpDeskTicketTaken": "Another orga member already takes care of this request.",

@@ -89,6 +89,19 @@ describe('PUT /general/chat/:id/messages/:messageId/reactions/:emoji', () => {
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.chatReactionLimit)
   })
 
+  it('lets a non-moderator react in a read-only room', async () => {
+    const { addMock } = setup()
+    mockReadable({
+      ...conversationRow(ChatConversationKind.ROOM, 7),
+      isReadOnly: true,
+    })
+
+    const response = await react(addReactionRoute, 'PUT')
+
+    expect(response.statusCode).toBe(200)
+    expect(addMock).toHaveBeenCalledWith(9, ATTENDEE.userId, '👍')
+  })
+
   it('sends reactions.changed with the whole set', async () => {
     const { addMock } = setup()
     const { liveUpdates, prepare } = chatLiveUpdates()

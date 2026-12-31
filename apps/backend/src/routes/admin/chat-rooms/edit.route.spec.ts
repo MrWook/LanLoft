@@ -19,7 +19,7 @@ const setup = (rooms = [conversationRow(ChatConversationKind.ROOM, 8)]) => {
     'findRooms',
   ).mockResolvedValue(rooms)
   return vi
-    .spyOn(ChatConversationsRepository.prototype, 'renameRoom')
+    .spyOn(ChatConversationsRepository.prototype, 'editRoom')
     .mockResolvedValue()
 }
 
@@ -59,12 +59,34 @@ describe('PUT /admin/chat-rooms/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(renameMock).toHaveBeenCalledWith(8, 'new')
+    expect(renameMock).toHaveBeenCalledWith(8, {
+      name: 'new',
+      isReadOnly: false,
+    })
     expect(holdersMock).toHaveBeenCalledWith('chatList', {
       kind: 'conversation.changed',
       conversationId: 8,
     })
     expect(audits[0]).toMatchObject({ targetId: 8 })
+  })
+
+  it('stores isReadOnly', async () => {
+    const editMock = setup()
+
+    const response = await edit({ name: 'new', isReadOnly: true })
+
+    expect(response.statusCode).toBe(200)
+    expect(editMock).toHaveBeenCalledWith(8, { name: 'new', isReadOnly: true })
+  })
+
+  it('keeps the flag of the room when the body has none', async () => {
+    const editMock = setup([
+      { ...conversationRow(ChatConversationKind.ROOM, 8), isReadOnly: true },
+    ])
+
+    await edit({ name: 'new' })
+
+    expect(editMock).toHaveBeenCalledWith(8, { name: 'new', isReadOnly: true })
   })
 
   it('refuses a name over 64 characters', async () => {

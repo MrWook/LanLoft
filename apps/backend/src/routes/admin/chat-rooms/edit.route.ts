@@ -15,7 +15,8 @@ const ROUTE_NAME = 'chatRoomsManage'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
-    description: 'Rename a chat room that no feature owns',
+    description:
+      'Rename a chat room that no feature owns and set whether it is read-only. A body without the flag keeps it',
     tags: ['chat'],
     params: chatRoomParamsTypebox,
     body: chatRoomBody,
@@ -33,11 +34,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { id } = request.params
       const name = parseRoomName(fastify, request.body.name, ROUTE_NAME)
       const rooms = await findManagedRooms(fastify)
-      if (!rooms.some((room) => room.id === id)) {
+      const room = rooms.find((candidate) => candidate.id === id)
+      if (!room) {
         throw fastify.customErrors.notFound({ origin: ROUTE_NAME })
       }
 
-      await new ChatConversationsRepository(fastify.db).renameRoom(id, name)
+      await new ChatConversationsRepository(fastify.db).editRoom(id, {
+        name,
+        isReadOnly: request.body.isReadOnly ?? room.isReadOnly,
+      })
       auditRequest(request, { targetId: id })
       await publishChatEvent(
         fastify,

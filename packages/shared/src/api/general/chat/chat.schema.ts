@@ -85,6 +85,8 @@ export const chatConversationTypebox = Type.Object({
   ownerId: Type.Union([Type.Number(), Type.Null()]),
   // a chat room that a feature owns (e.g. a tournament) can't be renamed or removed by hand
   isFeatureOwned: Type.Boolean(),
+  // only the holders of chatModerate write into a read-only chat room
+  isReadOnly: Type.Boolean(),
   // the feature that owns the conversation, for the page to tell a team's or a search's chat group apart
   ownerFeature: Type.Union([Type.String(), Type.Null()]),
   memberIds: Type.Array(Type.Number()),
@@ -202,6 +204,7 @@ export const chatRoomBody = Type.Object(
       minLength: 1,
       maxLength: CHAT_ROOM_NAME_BODY_MAX_LENGTH,
     }),
+    isReadOnly: Type.Optional(Type.Boolean()),
   },
   { additionalProperties: false },
 )

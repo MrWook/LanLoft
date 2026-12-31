@@ -12,6 +12,7 @@ export const chatRoomTypebox = Type.Object({
   ownerFeature: Type.Union([Type.String(), Type.Null()]),
   ownerFeatureId: Type.Union([Type.Number(), Type.Null()]),
   lastMessageId: Type.Union([Type.Number(), Type.Null()]),
+  isReadOnly: Type.Boolean(),
   createdAt: Type.String({ format: 'date-time' }),
 })
 export type ChatRoom = Static<typeof chatRoomTypebox>

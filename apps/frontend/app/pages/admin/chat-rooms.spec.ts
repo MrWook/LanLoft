@@ -18,6 +18,7 @@ const room = (id: number, name: string | null, owner?: string): ChatRoom => ({
   ownerFeature: owner ?? null,
   ownerFeatureId: owner ? 1 : null,
   lastMessageId: null,
+  isReadOnly: false,
   createdAt: '2026-12-22T10:00:00.000Z',
 })
 

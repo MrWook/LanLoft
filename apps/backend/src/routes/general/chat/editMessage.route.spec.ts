@@ -136,6 +136,19 @@ describe('PATCH /general/chat/:id/messages/:messageId', () => {
     expect(editMock).not.toHaveBeenCalled()
   })
 
+  it('lets a non-moderator edit an older message', async () => {
+    const { editMock } = setup()
+    mockReadable({
+      ...conversationRow(ChatConversationKind.ROOM, 7),
+      isReadOnly: true,
+    })
+
+    const response = await edit()
+
+    expect(response.statusCode).toBe(200)
+    expect(editMock).toHaveBeenCalledWith(9, 'new')
+  })
+
   it('sends message.edited and keeps the stored mentions', async () => {
     const { editMock, edited } = setup()
     const createMock = vi.spyOn(ChatMessagesRepository.prototype, 'create')

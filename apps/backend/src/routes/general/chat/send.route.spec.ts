@@ -90,6 +90,7 @@ describe('POST /general/chat/:id/messages', () => {
           name: 'chatWrite',
           isPermissionNeeded: true,
           audit: false,
+          checkedPermissions: ['chatModerate'],
           rateLimit: expect.objectContaining({
             max: 20,
             timeWindow: 10_000,
@@ -112,6 +113,59 @@ describe('POST /general/chat/:id/messages', () => {
       body: 'hello',
       replyToMessageId: null,
       mentionedUserIds: [],
+    })
+  })
+
+  describe('in a read-only room', () => {
+    const readOnly = () => {
+      const result = setup(ChatConversationKind.ROOM, [])
+      mockReadable({ ...result.conversation, isReadOnly: true })
+      return result
+    }
+    const allowModeration = (isAllowed: boolean) =>
+      vi
+        .spyOn(PermissionsRepository.prototype, 'findRoutePermission')
+        .mockResolvedValue(
+          isAllowed
+            ? { id: 1, routeName: 'chatModerate', permissionGroupId: 2 }
+            : null,
+        )
+
+    it('refuses a non-moderator in a read-only room with 403 chatRoomReadOnly', async () => {
+      const { createMock } = readOnly()
+      allowModeration(false)
+
+      const response = await send({ body: 'hello' }, 3)
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json<ErrorBody>().code).toBe(ErrorCodes.chatRoomReadOnly)
+      expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it('refuses a reply of a non-moderator', async () => {
+      const { createMock } = readOnly()
+      allowModeration(false)
+      vi.spyOn(ChatMessagesRepository.prototype, 'findById').mockResolvedValue(
+        messageRow({ id: 4, conversationId: 3 }),
+      )
+
+      const response = await send({ body: 'hello', replyToMessageId: 4 }, 3)
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json<ErrorBody>().code).toBe(ErrorCodes.chatRoomReadOnly)
+      expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it('lets a moderator send in a read-only room', async () => {
+      const { createMock } = readOnly()
+      allowModeration(true)
+
+      const response = await send({ body: 'hello' }, 3)
+
+      expect(response.statusCode).toBe(200)
+      expect(createMock).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: 3, body: 'hello' }),
+      )
     })
   })
 

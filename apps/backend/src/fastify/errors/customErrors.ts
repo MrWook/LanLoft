@@ -133,6 +133,7 @@ export enum ErrorCodes {
   chatReactionLimit = 'chatReactionLimit',
   chatFeatureGroup = 'chatFeatureGroup',
   chatPinLimit = 'chatPinLimit',
+  chatRoomReadOnly = 'chatRoomReadOnly',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
   helpDeskNotClaimed = 'helpDeskNotClaimed',
@@ -610,6 +611,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.chatPinLimit]: {
     message: 'This conversation has too many pinned messages already',
     httpCode: 409,
+  },
+  [ErrorCodes.chatRoomReadOnly]: {
+    message: 'Only moderators write into this read-only chat room',
+    httpCode: 403,
   },
   [ErrorCodes.chatFeatureGroup]: {
     message:

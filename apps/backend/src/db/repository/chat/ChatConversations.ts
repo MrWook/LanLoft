@@ -30,6 +30,9 @@ import chatMembersTable from '../../schema/chat/chatMembers'
 import chatMessagesTable from '../../schema/chat/chatMessages'
 import chatMentionsTable from '../../schema/chat/chatMentions'
 import chatBlocksTable from '../../schema/chat/chatBlocks'
+import settingsTable from '../../schema/independent/settings'
+
+const ANNOUNCEMENTS_CHAT_ROOM_SETTING = 'announcementsChatRoomId'
 
 export type ChatLeaveResult =
   { outcome: 'left'; ownerId: number | null } | { outcome: 'deleted' }
@@ -160,6 +163,7 @@ class ChatConversationsRepository {
         partnerId,
         ownerId: conversation.ownerId,
         isFeatureOwned: conversation.ownerFeature !== null,
+        isReadOnly: conversation.isReadOnly,
         ownerFeature: conversation.ownerFeature,
         memberIds,
         unreadCount,
@@ -605,7 +609,7 @@ class ChatConversationsRepository {
       .execute()
   }
 
-  async createRoom(name: string): Promise<number> {
+  async createRoom(name: string, isReadOnly: boolean): Promise<number> {
     return await this.db.transaction(async (transaction) => {
       const [{ last }] = await transaction
         .select({ last: max(chatConversationsTable.position) })
@@ -618,6 +622,7 @@ class ChatConversationsRepository {
         .values({
           kind: ChatConversationKind.ROOM,
           name,
+          isReadOnly,
           position: (last ?? -1) + 1,
           createdAt: new Date(),
         })
@@ -626,30 +631,63 @@ class ChatConversationsRepository {
     })
   }
 
-  async renameRoom(id: number, name: string): Promise<void> {
-    await this.db
-      .update(chatConversationsTable)
-      .set({ name })
+  // The announcements room must stay read-only, so a room that becomes writable stops being it, in the same
+  // transaction as the change.
+  async editRoom(
+    id: number,
+    change: { name: string; isReadOnly: boolean },
+  ): Promise<void> {
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(chatConversationsTable)
+        .set({ name: change.name, isReadOnly: change.isReadOnly })
+        .where(
+          and(
+            eq(chatConversationsTable.id, id),
+            eq(chatConversationsTable.kind, ChatConversationKind.ROOM),
+          ),
+        )
+        .execute()
+      if (!change.isReadOnly) {
+        await this.clearAnnouncementsRoom(transaction, id)
+      }
+    })
+  }
+
+  // The setting row exists once the announcements feature is migrated, until then the update matches nothing.
+  private async clearAnnouncementsRoom(
+    executor: Executor,
+    id: number,
+  ): Promise<void> {
+    await executor
+      .update(settingsTable)
+      .set({ value: '' })
       .where(
         and(
-          eq(chatConversationsTable.id, id),
-          eq(chatConversationsTable.kind, ChatConversationKind.ROOM),
+          eq(settingsTable.name, ANNOUNCEMENTS_CHAT_ROOM_SETTING),
+          eq(settingsTable.value, String(id)),
         ),
       )
       .execute()
   }
 
   async removeRoom(id: number): Promise<boolean> {
-    const [result] = await this.db
-      .delete(chatConversationsTable)
-      .where(
-        and(
-          eq(chatConversationsTable.id, id),
-          eq(chatConversationsTable.kind, ChatConversationKind.ROOM),
-        ),
-      )
-      .execute()
-    return result.affectedRows > 0
+    return await this.db.transaction(async (transaction) => {
+      const [result] = await transaction
+        .delete(chatConversationsTable)
+        .where(
+          and(
+            eq(chatConversationsTable.id, id),
+            eq(chatConversationsTable.kind, ChatConversationKind.ROOM),
+          ),
+        )
+        .execute()
+      if (result.affectedRows === 0) {
+        return false
+      }
+      await this.clearAnnouncementsRoom(transaction, id)
+      return true
+    })
   }
 
   async reorderRooms(ids: readonly number[]): Promise<void> {

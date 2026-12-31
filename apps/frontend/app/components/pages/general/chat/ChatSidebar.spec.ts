@@ -18,6 +18,7 @@ const conversation = (
   partnerId: null,
   ownerId: null,
   isFeatureOwned: false,
+  isReadOnly: false,
   ownerFeature: null,
   memberIds: [],
   unreadCount: 0,
