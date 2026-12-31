@@ -185,6 +185,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           throw error
         }
       }
+      // The push names the must-have downloads, so a new user knows what to fetch before the party. The count is read
+      // before the update, so a failing read fails the request while the user is still registered and the push is not
+      // lost with an activation that is already saved. The locked row equals what the form loaded, or the update fails.
+      const isActivation =
+        loaded.status === UserStatus.REGISTERED &&
+        request.body.status === UserStatus.ACTIVE
+      let mustHaveCount = 0
+      if (isActivation) {
+        mustHaveCount = await new DownloadsRepository(
+          fastify.db,
+        ).countMustHaves()
+      }
       // a user deleted since the read is neither updated nor told about an approval
       const updatedUser = await updateUser()
       if (!updatedUser) {
@@ -205,10 +217,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         previousStatus === UserStatus.REGISTERED &&
         request.body.status === UserStatus.ACTIVE
       ) {
-        // The push names the must-have downloads, so a new user knows what to fetch before the party.
-        const mustHaveCount = await new DownloadsRepository(
-          fastify.db,
-        ).countMustHaves()
         await fastify.notifier.notify(
           [userData.id],
           NotificationKey.SIGN_UP_APPROVED,

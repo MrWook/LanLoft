@@ -72,6 +72,31 @@ describe('POST /admin/users/approve', () => {
     expect(approveMock).toHaveBeenCalledWith([2, 3], expect.any(Function))
   })
 
+  it('should approve nobody when the must-haves cannot be counted', async () => {
+    const approveMock = vi
+      .spyOn(UsersRepository.prototype, 'approve')
+      .mockResolvedValue([2])
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockRejectedValue(
+      new Error('count failed'),
+    )
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue(true)
+
+    const app = await setupFastify()
+    app.register(approveRoute)
+    const response = await app.inject({
+      method: 'POST',
+      url: '/approve',
+      payload: { userIds: [2] },
+    })
+
+    // The users stay registered, so the approval can be repeated.
+    expect(response.statusCode).toBe(500)
+    expect(approveMock).not.toHaveBeenCalled()
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
   // group 3 holds a permission group 1 doesn't; the mock runs the check on the locked rows like the repository
   it.each([
     [false, 403],

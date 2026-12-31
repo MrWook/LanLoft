@@ -36,6 +36,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const usersRepository = new UsersRepository(fastify.db)
 
+      // The push names the must-have downloads, so a new user knows what to fetch before the party. The count is read
+      // before the approval, so a failing read fails the request while the users are still registered and the push
+      // is not lost with an approval that is already saved.
+      const mustHaveCount = await new DownloadsRepository(
+        fastify.db,
+      ).countMustHaves()
+
       // an approval lets the user into their group, so as on the edit no one approves a user whose group holds more
       // permissions than their own; checked on the locked rows, so a user moved meanwhile is checked in their new group
       const approved = await usersRepository.approve(
@@ -49,10 +56,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           )
         },
       )
-      // The push names the must-have downloads, so a new user knows what to fetch before the party.
-      const mustHaveCount = await new DownloadsRepository(
-        fastify.db,
-      ).countMustHaves()
       // Only the users this request approved, so a second click or another desk tells nobody twice.
       await fastify.notifier.notify(
         approved,

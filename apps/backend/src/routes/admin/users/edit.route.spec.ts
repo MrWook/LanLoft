@@ -312,6 +312,9 @@ describe('PUT /admin/users/edit/:id', () => {
 
   it('should answer userNotFound and tell nobody when the user was deleted since the read', async () => {
     mockUser({ ...existingUser, status: UserStatus.REGISTERED }, null)
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockResolvedValue(
+      0,
+    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -389,6 +392,31 @@ describe('PUT /admin/users/edit/:id', () => {
       { mustHaveCount: 0 },
       1,
     )
+  })
+
+  it('should store nothing when the must-haves cannot be counted', async () => {
+    const storeMock = mockUser({
+      ...existingUser,
+      status: UserStatus.REGISTERED,
+    })
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockRejectedValue(
+      new Error('count failed'),
+    )
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue(true)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: body,
+    })
+
+    // The user stays registered, so the edit can be repeated.
+    expect(response.statusCode).toBe(500)
+    expect(storeMock).not.toHaveBeenCalled()
+    expect(notifyMock).not.toHaveBeenCalled()
   })
 
   it.each([
