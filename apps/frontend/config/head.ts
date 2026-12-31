@@ -37,9 +37,9 @@ export default {
   link: [
     {
       rel: 'apple-touch-icon',
-      type: 'image/x-icon',
+      type: 'image/png',
       sizes: '180x180',
-      href: '/apple-touch-icon.png',
+      href: '/apple-touch-icon-180x180.png',
     },
     {
       rel: 'icon',
@@ -53,12 +53,6 @@ export default {
       sizes: '16x16',
       href: '/favicon-16x16.png',
     },
-    {
-      rel: 'mask-icon',
-      href: '/safari-pinned-tab.svg',
-      color: '#000f14',
-    },
-
     {
       rel: 'icon',
       type: 'image/x-icon',
