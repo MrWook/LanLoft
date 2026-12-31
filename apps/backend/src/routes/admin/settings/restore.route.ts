@@ -17,6 +17,7 @@ import {
   restoreBackup,
 } from '../../../services/backup/restoreBackup'
 import { auditRequest } from '../../../services/auditLog/auditContext'
+import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -28,6 +29,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: restorePayloadSchema,
       400: { $ref: 'HttpError' },
       409: { $ref: 'HttpError' },
+      507: { $ref: 'HttpError' },
       500: { $ref: 'HttpError' },
     },
     consumes: ['multipart/form-data'],
@@ -36,6 +38,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/restore',
     {
       schema,
+      // The extraction needs room for the whole archive while the old uploads are still there, so the length of the
+      // request is a lower bound of what the restore needs
+      onRequest: checkUploadSpace,
       config: {
         isPermissionNeeded: true,
         // The restore replaces everything, including the users and their groups, so no group is granted it

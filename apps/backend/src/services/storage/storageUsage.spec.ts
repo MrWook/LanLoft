@@ -14,6 +14,8 @@ import {
 } from 'vitest'
 import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
 import FilesTestRepository from '~/tests/db/repositories/FilesTest'
+import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
+import GameInformationTestRepository from '~/tests/db/repositories/GameInformationTest'
 import MarkupContentTestRepository from '~/tests/db/repositories/MarkupContentTest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
@@ -83,6 +85,19 @@ describe('storageUsage', () => {
       size: 120,
     })
     expect(walk.largest.at(-1)).toEqual({ path: '/files/file-3.bin', size: 30 })
+  })
+
+  it('should leave out the folders of a running upload and a restore', async () => {
+    writeFile('files/kept.bin', 10)
+    writeFile('.incoming/partial.bin', 500)
+    writeFile('.restore-abc/uploads/big.bin', 700)
+
+    const walk = await walkUploads(uploadDir)
+
+    expect(walk).toEqual({
+      total: 10,
+      largest: [{ path: '/files/kept.bin', size: 10 }],
+    })
   })
 
   it('should answer 0 for an empty uploads folder', async () => {
@@ -198,6 +213,8 @@ describe('storageUsage', () => {
     let downloads: DownloadsTestRepository
     let sponsors: SponsorsTestRepository
     let markup: MarkupContentTestRepository
+    let gameTexts: GameInformationTestRepository
+    let feedback: FeedbackTestRepository
 
     beforeAll(async () => {
       drizzleSetup = await getDrizzleClient()
@@ -205,6 +222,8 @@ describe('storageUsage', () => {
       downloads = new DownloadsTestRepository(drizzleSetup.db)
       sponsors = new SponsorsTestRepository(drizzleSetup.db)
       markup = new MarkupContentTestRepository(drizzleSetup.db)
+      gameTexts = new GameInformationTestRepository(drizzleSetup.db)
+      feedback = new FeedbackTestRepository(drizzleSetup.db)
     })
 
     afterAll(async () => {
@@ -219,6 +238,34 @@ describe('storageUsage', () => {
       expect(database.total).toBeGreaterThan(0)
       expect(database.largestTables.length).toBeGreaterThan(0)
       expect(database.largestTables.length).toBeLessThanOrEqual(10)
+    })
+
+    it('should find an image in a game text and in a feedback', async () => {
+      const unique = randomUUID()
+      const gamePath = `/images/${unique}-game.png`
+      const feedbackPath = `/images/${unique}-feedback.png`
+      const gameText = await gameTexts.seedEntry({
+        content: `![x](/public${gamePath})`,
+      })
+      const entry = await feedback.seedEntry({
+        feedback: `see ![x](/public${feedbackPath})`,
+      })
+
+      try {
+        const uses = await createFileUseFinder(drizzleSetup.db)([
+          gamePath,
+          feedbackPath,
+        ])
+
+        expect(uses.get(gamePath)).toEqual({ usedBy: 'markup', link: null })
+        expect(uses.get(feedbackPath)).toEqual({
+          usedBy: 'feedback',
+          link: '/admin/feedback',
+        })
+      } finally {
+        await gameTexts.deleteEntry(gameText.id)
+        await feedback.deleteEntry(entry.id)
+      }
     })
 
     it('should name where a large file is used', async () => {

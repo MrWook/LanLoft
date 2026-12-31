@@ -6,6 +6,8 @@ import { eq, inArray, like, or, sql } from 'drizzle-orm'
 import type { StorageUsage } from '@repo/shared/src/api/admin/settings/storage.schema'
 import downloadsTable from '../../db/schema/independent/downloads'
 import filesTable from '../../db/schema/independent/files'
+import feedbackTable from '../../db/schema/independent/feedback'
+import gameInformationTable from '../../db/schema/independent/gameInformation'
 import markupContentTable from '../../db/schema/independent/markupContent'
 import sponsorsTable from '../../db/schema/independent/sponsors'
 import itemsTable from '../../db/schema/orders/items'
@@ -79,6 +81,9 @@ export const readDiskSpace = async (
 const toStoredPath = (uploadDir: string, filePath: string): string =>
   `/${path.relative(uploadDir, filePath).split(path.sep).join('/')}`
 
+const isTemporaryEntry = (isRoot: boolean, name: string): boolean =>
+  isRoot && (name === '.incoming' || name.startsWith('.restore-'))
+
 // A missing folder (or one that vanishes while it is walked, like .incoming) counts 0 instead of failing
 export const walkUploads: WalkUploads = async (uploadDir) => {
   const largest: UploadsWalk['largest'] = []
@@ -96,6 +101,10 @@ export const walkUploads: WalkUploads = async (uploadDir) => {
     }
     for (const entry of entries) {
       const entryPath = path.join(dir, entry.name)
+      // The folders of a running upload and of a restore are no uploads, and a backup leaves them out as well
+      if (isTemporaryEntry(dir === uploadDir, entry.name)) {
+        continue
+      }
       if (entry.isDirectory()) {
         pending.push(entryPath)
       } else if (entry.isFile()) {
@@ -243,7 +252,30 @@ const findUse = async (
       )
       .limit(1),
   )
-  return isMarkup ? { usedBy: 'markup', link: null } : UNUSED
+  if (isMarkup) {
+    return { usedBy: 'markup', link: null }
+  }
+  // The texts of the games take pasted images like the markup pages do
+  const isGameText = await hasRow(
+    db
+      .select({ id: gameInformationTable.id })
+      .from(gameInformationTable)
+      .where(
+        like(gameInformationTable.content, `%/public${escapeLike(filePath)}%`),
+      )
+      .limit(1),
+  )
+  if (isGameText) {
+    return { usedBy: 'markup', link: null }
+  }
+  const isFeedback = await hasRow(
+    db
+      .select({ id: feedbackTable.id })
+      .from(feedbackTable)
+      .where(like(feedbackTable.feedback, `%/public${escapeLike(filePath)}%`))
+      .limit(1),
+  )
+  return isFeedback ? { usedBy: 'feedback', link: '/admin/feedback' } : UNUSED
 }
 
 export const createFileUseFinder =

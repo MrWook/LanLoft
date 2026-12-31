@@ -1031,7 +1031,7 @@
       "storage": {
         "header": "Speicherplatz",
         "failed": "Die Speichernutzung konnte nicht geladen werden.",
-        "low": "Der freie Speicherplatz wird knapp. Uploads und Backups werden abgelehnt, sobald er aufgebraucht ist. Lösche Dateien, die du nicht mehr brauchst, oder schaffe Platz auf der Festplatte.",
+        "low": "Der freie Speicherplatz wird knapp. Uploads und Backups werden abgelehnt, sobald nur noch die Reserve frei ist. Lösche Dateien, die du nicht mehr brauchst, oder schaffe Platz auf der Festplatte.",
         "disk": "Festplatte",
         "free": "{free} frei von {total}",
         "uploads": "Uploads",
@@ -1044,6 +1044,7 @@
           "sponsorLogo": "Sponsorenlogo",
           "itemImage": "Artikelbild",
           "markup": "Seitentext",
+          "feedback": "Text einer Rückmeldung",
           "other": "Bild der Hilfe-Anfrage",
           "unused": "Nirgends verwendet"
         }

@@ -117,6 +117,20 @@ describe('POST /admin/settings/restore', () => {
     })
   })
 
+  it('should refuse an archive that does not fit before storing it', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/restore',
+      payload: form(),
+      headers: { 'content-length': '1000000000000000' },
+    })
+
+    expect(response.statusCode).toBe(507)
+    expect(response.json<ErrorBody>().code).toBe('storageFull')
+    expect(restoreBackup).not.toHaveBeenCalled()
+    expect(isRestoreRunning()).toBe(false)
+  })
+
   it('should restore, tell the clients and restart', async () => {
     vi.mocked(restoreBackup).mockResolvedValue(manifest)
 

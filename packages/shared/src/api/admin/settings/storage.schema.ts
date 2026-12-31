@@ -5,6 +5,7 @@ export const storageFileUseSchema = Type.Union([
   Type.Literal('sponsorLogo'),
   Type.Literal('itemImage'),
   Type.Literal('markup'),
+  Type.Literal('feedback'),
   Type.Literal('other'),
   Type.Literal('unused'),
 ])
