@@ -1,8 +1,6 @@
 <template>
   <VNavigationDrawer
     v-model="isDrawerOpen"
-    fixed
-    app
     class="layout-sidebar"
     data-testid="layout-sidebar"
   >

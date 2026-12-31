@@ -1,3 +1,5 @@
+import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   ssr: true,
@@ -8,6 +10,14 @@ export default defineNuxtConfig({
     transpile: [
       'vuetify', // We need to import some components directly for dynamic components, those have to be transpiled when importing them like that
     ],
+  },
+  vite: {
+    plugins: [vuetify({ autoImport: true })],
+    vue: {
+      template: {
+        transformAssetUrls,
+      },
+    },
   },
 
   // buildDir: 'nuxt',
@@ -34,7 +44,6 @@ export default defineNuxtConfig({
         defaultLocale: 'de',
       },
     ],
-    '~/modules/vuetify.ts',
   ],
 
   runtimeConfig: {

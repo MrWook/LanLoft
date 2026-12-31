@@ -1,5 +1,5 @@
 <template>
-  <VApp dark>
+  <VApp>
     <LayoutSidebar v-model="isDrawerOpen" :menu="userMenu" />
     <LayoutHeader
       :title="settings.config.name"
