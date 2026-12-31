@@ -3,6 +3,8 @@ import { nullableString } from '../../nullableString.schema'
 
 // the length of the title column of the screenPanels table
 export const SCREEN_PANEL_TITLE_MAX_LENGTH = 64
+// the longest text of a panel, as long as a tournament's description
+export const SCREEN_PANEL_MARKUP_MAX_LENGTH = 5000
 
 // The image goes through its own upload route, so the body leaves it out.
 export const editScreenPanelBodySchema = Type.Object(
@@ -11,7 +13,7 @@ export const editScreenPanelBodySchema = Type.Object(
       minLength: 1,
       maxLength: SCREEN_PANEL_TITLE_MAX_LENGTH,
     }),
-    markup: nullableString(),
+    markup: nullableString({ maxLength: SCREEN_PANEL_MARKUP_MAX_LENGTH }),
     showFrom: nullableString({ format: 'date-time' }),
     showUntil: nullableString({ format: 'date-time' }),
   },
