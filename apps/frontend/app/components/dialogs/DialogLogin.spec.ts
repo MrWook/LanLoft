@@ -59,6 +59,40 @@ describe('DialogLogin', () => {
     expect(await screen.findByText('login.title')).toBeInTheDocument()
   })
 
+  it('should open the sign-up on signUp=1 and drop the query', async () => {
+    useSettings().settings.value.config.selfRegistration = true
+    useRoute().query = { signUp: '1', tab: 'rules' }
+
+    renderComponent(DialogLogin)
+
+    expect(await screen.findByText('register.title')).toBeVisible()
+    expect(navigateTo).toHaveBeenCalledWith(
+      { query: { tab: 'rules' } },
+      { replace: true },
+    )
+  })
+
+  it('should ignore signUp while the sign-up is closed', async () => {
+    useRoute().query = { signUp: '1' }
+
+    renderComponent(DialogLogin)
+
+    await waitFor(() => {
+      expect(navigateTo).toHaveBeenCalledWith({ query: {} }, { replace: true })
+    })
+    expect(screen.queryByText('register.title')).not.toBeInTheDocument()
+    expect(screen.queryByText('login.title')).not.toBeInTheDocument()
+  })
+
+  it('should leave the address alone without signUp', () => {
+    useSettings().settings.value.config.selfRegistration = true
+
+    renderComponent(DialogLogin)
+
+    expect(navigateTo).not.toHaveBeenCalled()
+    expect(screen.queryByText('register.title')).not.toBeInTheDocument()
+  })
+
   it('should offer no sign-up while it is off', async () => {
     renderComponent(DialogLogin)
     await openDialog()

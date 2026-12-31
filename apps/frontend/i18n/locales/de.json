@@ -832,6 +832,8 @@
       "screenInterval": "Sekunden je Panel",
       "screenIntervalHint": "Wie lange ein Panel zu sehen ist (5 bis 300).",
       "screenIntervalRange": "Bitte eine ganze Zahl von 5 bis 300 angeben.",
+      "screenQrCorner": "QR-Code in der Ecke",
+      "screenQrCornerHint": "Zeigt auf jedem Panel unten rechts einen kleinen QR-Code von LanLoft. Solange die Registrierung offen ist, führt er zur Registrierung.",
       "screenPanel": {
         "nowNext": "Jetzt und als Nächstes",
         "announcement": "Ansage",
@@ -841,7 +843,8 @@
         "duty": "Dienstplan",
         "poll": "Abstimmung",
         "seating": "Sitzplan",
-        "sponsors": "Sponsoren"
+        "sponsors": "Sponsoren",
+        "qrCode": "QR-Code"
       },
       "menuSelectionHint": "Nur angehakte Seiten erscheinen im Menü und auf der Startseite, und eine nicht angehakte Seite lässt sich auch über ihren Link nicht öffnen. Eine angehakte Seite, die eine Berechtigung braucht, sieht trotzdem nur, wer sie hat, wie die Seiten unter Orga und System.",
       "changedMeanwhile": "Die Einstellungen wurden inzwischen geändert. Die Felder, die du nicht bearbeitet hast, zeigen jetzt die gespeicherten Werte, und Speichern übernimmt deine Änderungen.",
@@ -1989,6 +1992,8 @@
       "offline": "Offline seit {time}",
       "enableSound": "Klicken, um den Ton zu aktivieren",
       "pollWhere": "Abstimmen unter {address}",
+      "qrSignUp": "Für die Party registrieren",
+      "qrOpenLanLoft": "Öffne LanLoft auf deinem Handy",
       "poll": "Abstimmung",
       "pollResult": "Ergebnis der Abstimmung",
       "pollWinner": "Gewinner",

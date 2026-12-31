@@ -98,6 +98,27 @@ const openRegister = () => {
   dialogClose()
   isRegisterOpen.value = true
 }
+
+// The QR code of the big screen leads to /?signUp=1 while signing up is open. The query is dropped either way, so a
+// reload or a shared link doesn't open the dialog again, and it opens nothing once signing up is closed or the
+// visitor is logged in.
+const route = useRoute()
+const openSignUpOfQuery = () => {
+  if (!('signUp' in route.query)) {
+    return
+  }
+  if (isSignUpAllowed.value && !user.value.isLoggedIn) {
+    isRegisterOpen.value = true
+  }
+  const query = Object.fromEntries(
+    Object.entries(route.query).filter(([key]) => key !== 'signUp'),
+  )
+  void navigateTo({ query }, { replace: true })
+}
+// in the browser only, the server has no dialog to open
+onMounted(openSignUpOfQuery)
+watch(() => route.query.signUp, openSignUpOfQuery)
+
 const save = async () => {
   const success = await login(model.value)
   if (success) {

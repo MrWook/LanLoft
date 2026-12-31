@@ -25,6 +25,8 @@ export interface Config {
   screenPanels: ScreenPanel[]
   // the seconds a panel of the big screen stays on show
   screenInterval: number
+  // every panel of the big screen carries a small QR code of LanLoft in its corner
+  screenQrCorner: boolean
   // the default night of the push notifications as HH:mm, both empty while there is none
   quietHoursStart: string
   quietHoursEnd: string
@@ -66,6 +68,7 @@ interface SettingsResponse {
     selfRegistrationApproval?: string
     screenPanels?: string
     screenInterval?: string
+    screenQrCorner?: string
     quietHoursStart?: string
     quietHoursEnd?: string
     gameServerPollAgentToken?: string
@@ -89,6 +92,7 @@ export default () => {
         selfRegistrationApproval: true,
         screenPanels: parseScreenPanels(undefined),
         screenInterval: parseScreenInterval(undefined),
+        screenQrCorner: false,
         quietHoursStart: '',
         quietHoursEnd: '',
         gameServerPollAgentToken: '',
@@ -162,6 +166,8 @@ export default () => {
       settings.value.config.screenInterval = parseScreenInterval(
         response.settings.screenInterval,
       )
+      settings.value.config.screenQrCorner =
+        response.settings.screenQrCorner === 'true'
 
       settings.value.config.quietHoursStart =
         response.settings.quietHoursStart ?? ''

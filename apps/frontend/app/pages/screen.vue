@@ -2,7 +2,11 @@
   <!-- a click anywhere unlocks the sound, a browser plays none before -->
   <div class="screen-page" @click="onUnlock">
     <v-fade-transition mode="out-in">
-      <div :key="current ?? 'idle'" class="screen-page__panel">
+      <div
+        :key="current ?? 'idle'"
+        class="screen-page__panel"
+        :class="{ 'screen-page__panel--corner': isCornerShown }"
+      >
         <template v-if="current === null">
           <h1 class="screen-page__name">{{ settings.config.name }}</h1>
           <ScreenClock :now="now" large />
@@ -46,6 +50,7 @@
           :screen-interval="settings.config.screenInterval"
           @shown="sponsorIndex = $event"
         />
+        <ScreenQrCode v-else-if="current === 'qrCode'" size="panel" />
         <!-- the livestream's slot stays empty, the player below is kept between its slots -->
       </div>
     </v-fade-transition>
@@ -61,6 +66,13 @@
         @offline="onLivestreamOffline"
       />
     </v-fade-transition>
+    <!-- on its own layer above the panels and below a takeover -->
+    <ScreenQrCode
+      v-if="isCornerShown"
+      class="screen-page__qr"
+      size="corner"
+      data-testid="screen-qr-corner"
+    />
     <v-fade-transition>
       <ScreenAnnouncementTakeover
         v-if="takeover && isHeld"
@@ -118,6 +130,7 @@ import ScreenDuty from '~/components/pages/screen/ScreenDuty.vue'
 import ScreenLivestream from '~/components/pages/screen/ScreenLivestream.vue'
 import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
 import ScreenPlaying from '~/components/pages/screen/ScreenPlaying.vue'
+import ScreenQrCode from '~/components/pages/screen/ScreenQrCode.vue'
 import ScreenPoll from '~/components/pages/screen/ScreenPoll.vue'
 import ScreenSeating from '~/components/pages/screen/ScreenSeating.vue'
 import ScreenSponsors from '~/components/pages/screen/ScreenSponsors.vue'
@@ -375,6 +388,11 @@ const { current, isHeld, show, hold, release } = useScreenRotation(
   isEmpty,
 )
 
+// The qrCode panel shows the same code large, so the corner leaves it out.
+const isCornerShown = computed(
+  () => settings.value.config.screenQrCorner && current.value !== 'qrCode',
+)
+
 const { isUnlocked, unlock, play: playChime } = useScreenChime()
 const onUnlock = () => {
   if (!isUnlocked.value) {
@@ -479,6 +497,18 @@ watch(
   // label at the top, the panels count what they leave out to fit.
   justify-content: safe center;
   height: 100%;
+}
+
+// The corner code sits on its own layer, so the panel leaves its room at the right and the content is not hidden by it.
+.screen-page__panel--corner {
+  padding-right: calc(20vh + 2vw);
+}
+
+.screen-page__qr {
+  position: absolute;
+  right: 3vw;
+  bottom: 3vh;
+  z-index: 5;
 }
 
 .screen-page__name {

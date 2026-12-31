@@ -42,6 +42,7 @@ const renderPage = async (
     selfRegistrationApproval: true,
     screenPanels: ['nowNext', 'playing'],
     screenInterval: 20,
+    screenQrCorner: false,
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
     gameServerPollAgentToken: '',
@@ -208,6 +209,7 @@ describe('settings page', () => {
           selfRegistrationApproval: 'true',
           screenPanels: 'nowNext,playing',
           screenInterval: '20',
+          screenQrCorner: 'false',
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
           gameServerPollAgentToken: '',
@@ -248,6 +250,7 @@ describe('settings page', () => {
       selfRegistrationApproval: 'true',
       screenPanels: 'nowNext,playing',
       screenInterval: '20',
+      screenQrCorner: 'false',
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
       gameServerPollAgentToken: '',
@@ -443,6 +446,17 @@ describe('settings page', () => {
       selfRegistration: 'true',
       selfRegistrationApproval: 'false',
     })
+  })
+
+  it('should save the QR code in the corner of the big screen', async () => {
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.screenQrCorner'),
+    )
+    await save()
+
+    expect(sentBody().settings.screenQrCorner).toBe('true')
   })
 
   it('should save the screen panels in the order they were selected', async () => {
@@ -882,6 +896,7 @@ describe('settings page', () => {
         selfRegistrationApproval: 'true',
         screenPanels: 'nowNext,playing',
         screenInterval: '20',
+        screenQrCorner: 'false',
         quietHoursStart: '01:00',
         quietHoursEnd: '09:00',
         gameServerPollAgentToken: '',

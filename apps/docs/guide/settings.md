@@ -44,7 +44,7 @@ from the saved one, **Discard changes** next to the save button brings the saved
 
 ## Big screen
 
-**Big screen panels** and **Seconds per panel** decide what the TV in the hall shows. See
+**Big screen panels**, **Seconds per panel** and **QR code in the corner** decide what the TV in the hall shows. See
 [The big screen](./announcements-screen#the-big-screen).
 
 ## Notifications

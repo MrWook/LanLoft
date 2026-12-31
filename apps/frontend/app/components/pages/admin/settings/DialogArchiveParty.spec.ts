@@ -102,6 +102,7 @@ const renderDialog = async ({ withDates = true } = {}) => {
     selfRegistrationApproval: true,
     screenPanels: ['nowNext'],
     screenInterval: 20,
+    screenQrCorner: false,
     quietHoursStart: '',
     quietHoursEnd: '',
     gameServerPollAgentToken: '',

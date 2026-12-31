@@ -211,6 +211,16 @@
               persistent-hint
             />
           </VCol>
+          <VCol cols="12" md="8">
+            <VSwitch
+              v-model="form.screenQrCorner"
+              name="screenQrCorner"
+              color="primary"
+              :label="$t('pages.settings.screenQrCorner')"
+              :hint="$t('pages.settings.screenQrCornerHint')"
+              persistent-hint
+            />
+          </VCol>
           <VCol cols="12">
             <!-- a plain link: the page is public and uses its own layout, so a full page load is right -->
             <VBtn
@@ -850,6 +860,7 @@ const save = async () => {
         selfRegistrationApproval: String(form.value.selfRegistrationApproval),
         screenPanels: form.value.screenPanels.join(','),
         screenInterval: String(form.value.screenInterval),
+        screenQrCorner: String(form.value.screenQrCorner),
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
         gameServerPollAgentToken: form.value.gameServerPollAgentToken.trim(),

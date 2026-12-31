@@ -63,9 +63,14 @@ the other.
 
 1. Open **System → Settings** and scroll to the big screen.
 2. Pick the **Big screen panels** in the order they should show: Now and next, Announcement, Tournaments, Who plays what,
-   Livestream, Duty rota, Poll, Seating plan, Sponsors. A panel without content is skipped.
+   Livestream, Duty rota, Poll, Seating plan, Sponsors, QR code. A panel without content is skipped, the QR code
+   panel never is.
 3. Set the **Seconds per panel** (5 to 300).
-4. Save, then click **Open big screen** on the PC connected to the TV and switch the browser to full screen (F11).
+4. Switch on **QR code in the corner** to show a small QR code at the bottom right of every panel, or add the QR
+   code panel, or both. Guests scan it with their phone to open LanLoft. While sign-up is open (see
+   [Accounts](./accounts#let-attendees-sign-up)), the code leads to the sign-up dialog (`/?signUp=1`) and the text says
+   "Sign up for the party".
+5. Save, then click **Open big screen** on the PC connected to the TV and switch the browser to full screen (F11).
 
 ![The big screen](../../e2e/visual/__screenshots__/darwin/pages/screen.png)
 

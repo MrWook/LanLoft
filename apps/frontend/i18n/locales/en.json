@@ -900,6 +900,8 @@
       "screenInterval": "Seconds per panel",
       "screenIntervalHint": "How long a panel stays on show (5 to 300).",
       "screenIntervalRange": "Enter a whole number from 5 to 300.",
+      "screenQrCorner": "QR code in the corner",
+      "screenQrCornerHint": "Shows a small QR code of LanLoft in the bottom right corner of every panel. While signing up is on, it leads to the sign-up.",
       "screenPanel": {
         "nowNext": "Now and next",
         "announcement": "Announcement",
@@ -909,7 +911,8 @@
         "duty": "Duty rota",
         "poll": "Poll",
         "seating": "Seating plan",
-        "sponsors": "Sponsors"
+        "sponsors": "Sponsors",
+        "qrCode": "QR code"
       },
       "menuSelectionHint": "Only the ticked pages appear in the menu and on the home page, and an unticked page can't be opened by its link either. A ticked page that needs a permission still shows only to those who hold it, like the pages under Organisation and System.",
       "changedMeanwhile": "The settings were changed meanwhile. The fields you did not edit now show the stored values, and a save keeps your edits.",
@@ -1989,6 +1992,8 @@
       "offline": "Offline since {time}",
       "enableSound": "Click to enable sound",
       "pollWhere": "Vote at {address}",
+      "qrSignUp": "Sign up for the party",
+      "qrOpenLanLoft": "Open LanLoft on your phone",
       "poll": "Poll",
       "pollResult": "Poll result",
       "pollWinner": "Winner",

@@ -179,6 +179,7 @@ const configure = (
     | 'poll'
     | 'seating'
     | 'sponsors'
+    | 'qrCode'
   )[],
   livestreamUrl = '',
 ) => {
@@ -429,6 +430,46 @@ describe('screen page', () => {
     await waitFor(() => {
       expect(screen.getByTestId('screen-now')).toBeInTheDocument()
     })
+  })
+
+  it('should show the QR code as a panel', async () => {
+    configure(['qrCode'])
+
+    await renderPage()
+
+    expect(await screen.findByTestId('screen-qr-code')).toBeInTheDocument()
+    expect(screen.queryByTestId('screen-qr-corner')).not.toBeInTheDocument()
+  })
+
+  it('should show the corner when screenQrCorner is on', async () => {
+    configure(['nowNext'])
+    data.timetable = [running]
+    useSettings().settings.value.config.screenQrCorner = true
+
+    await renderPage()
+
+    expect(await screen.findByTestId('screen-qr-corner')).toBeInTheDocument()
+    expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+  })
+
+  it('should hide the corner by default', async () => {
+    configure(['nowNext'])
+    data.timetable = [running]
+
+    await renderPage()
+
+    expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+    expect(screen.queryByTestId('screen-qr-corner')).not.toBeInTheDocument()
+  })
+
+  it('should leave out the corner on the QR code panel, which shows the same code', async () => {
+    configure(['qrCode'])
+    useSettings().settings.value.config.screenQrCorner = true
+
+    await renderPage()
+
+    expect(await screen.findByTestId('screen-qr-code')).toBeInTheDocument()
+    expect(screen.queryByTestId('screen-qr-corner')).not.toBeInTheDocument()
   })
 
   // plugins/settingsAndPermissions refetches the settings on SETTINGS for the whole app

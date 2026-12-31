@@ -17,6 +17,7 @@ const settingsResponse = {
     selfRegistrationApproval: 'false',
     screenPanels: 'livestream,nowNext',
     screenInterval: '45',
+    screenQrCorner: 'true',
   },
   menu: ['general', 'rules', 'downloads', 'admin', 'settings'],
 }
@@ -47,6 +48,7 @@ describe('useSettings', () => {
       selfRegistrationApproval: true,
       screenPanels: ['nowNext', 'announcement', 'tournaments', 'playing'],
       screenInterval: 20,
+      screenQrCorner: false,
     })
     expect(menu.value).toEqual([])
   })
@@ -72,6 +74,7 @@ describe('useSettings', () => {
         selfRegistrationApproval: false,
         screenPanels: ['livestream', 'nowNext'],
         screenInterval: 45,
+        screenQrCorner: true,
         // the default night is no public setting, so a visitor's response has none
         quietHoursStart: '',
         quietHoursEnd: '',
@@ -86,6 +89,7 @@ describe('useSettings', () => {
       } = structuredClone(settingsResponse)
       delete response.settings.screenPanels
       delete response.settings.screenInterval
+      delete response.settings.screenQrCorner
       vi.mocked(useApiCall).mockResolvedValue(response)
       const { settings: state, getSettings } = useSettings()
 
@@ -94,6 +98,7 @@ describe('useSettings', () => {
       expect(state.value.config).toMatchObject({
         screenPanels: ['nowNext', 'announcement', 'tournaments', 'playing'],
         screenInterval: 20,
+        screenQrCorner: false,
       })
     })
 
