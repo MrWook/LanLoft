@@ -13,7 +13,7 @@ import {
   or,
   type SQL,
 } from 'drizzle-orm'
-import type { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import helpDeskTicketsTable, {
   type HelpDeskTicketsTable,
 } from '../schema/helpDeskTickets'
@@ -35,6 +35,15 @@ export interface HelpDeskTicketFields {
   imageFileId: number | null
 }
 
+export interface PasswordRequestFields {
+  // the name that was typed in, whether or not a user has it
+  claimedName: string
+  // the user that name belongs to, null when it matches nobody
+  userId: number | null
+  seatLabel: string | null
+  text: string
+}
+
 // The claimer columns are null for a ticket nobody holds, also after the claimer was deleted
 export interface HelpDeskTicketRow extends HelpDeskTicketBaseRow {
   // The seat the asker has now on the active plan, null without one. It can differ from seatLabel, which is the seat
@@ -45,7 +54,9 @@ export interface HelpDeskTicketRow extends HelpDeskTicketBaseRow {
 
 interface HelpDeskTicketBaseRow {
   id: number
-  userId: number
+  // null for a forgotten-password request that no user matched
+  userId: number | null
+  claimedName: string | null
   category: HelpDeskCategory
   text: string
   seatLabel: string | null
@@ -57,7 +68,8 @@ interface HelpDeskTicketBaseRow {
   closedAt: Date | null
   answer: string | null
   imageFileId: number | null
-  askerUsername: string
+  // null without a user
+  askerUsername: string | null
   askerNickname: string | null
   claimerUsername: string | null
   claimerNickname: string | null
@@ -68,6 +80,7 @@ const claimerAlias = aliasedTable(usersTable, 'claimer')
 const rowColumns = {
   id: helpDeskTicketsTable.id,
   userId: helpDeskTicketsTable.userId,
+  claimedName: helpDeskTicketsTable.claimedName,
   category: helpDeskTicketsTable.category,
   text: helpDeskTicketsTable.text,
   seatLabel: helpDeskTicketsTable.seatLabel,
@@ -87,7 +100,7 @@ const rowColumns = {
 
 export interface DueHelpDeskReminder {
   id: number
-  userId: number
+  userId: number | null
   text: string
   seatLabel: string | null
   reminderStage: number
@@ -103,8 +116,16 @@ class HelpDeskTicketsRepository {
   private async withCurrentSeats(
     rows: readonly HelpDeskTicketBaseRow[],
   ): Promise<HelpDeskTicketRow[]> {
-    if (rows.length === 0) {
-      return []
+    const userIds = new Set(
+      rows.flatMap((row) => (row.userId === null ? [] : [row.userId])),
+    )
+    // A request without a user has no seat either, so a queue of those asks nothing.
+    if (userIds.size === 0) {
+      return rows.map((row) => ({
+        ...row,
+        currentSeatId: null,
+        currentSeatLabel: null,
+      }))
     }
     const seats = await this.db
       .select({
@@ -128,15 +149,13 @@ class HelpDeskTicketsRepository {
       .where(
         and(
           eq(seatingPlansTable.isActive, true),
-          inArray(seatingOccupantsTable.userId, [
-            ...new Set(rows.map((row) => row.userId)),
-          ]),
+          inArray(seatingOccupantsTable.userId, [...userIds]),
         ),
       )
       .execute()
     const seatByUser = new Map(seats.map((seat) => [seat.userId, seat]))
     return rows.map((row) => {
-      const seat = seatByUser.get(row.userId)
+      const seat = row.userId === null ? undefined : seatByUser.get(row.userId)
       return {
         ...row,
         currentSeatId: seat?.id ?? null,
@@ -149,7 +168,7 @@ class HelpDeskTicketsRepository {
     return this.db
       .select(rowColumns)
       .from(helpDeskTicketsTable)
-      .innerJoin(usersTable, eq(helpDeskTicketsTable.userId, usersTable.id))
+      .leftJoin(usersTable, eq(helpDeskTicketsTable.userId, usersTable.id))
       .leftJoin(
         claimerAlias,
         eq(helpDeskTicketsTable.claimedByUserId, claimerAlias.id),
@@ -160,6 +179,21 @@ class HelpDeskTicketsRepository {
     const result = await this.db
       .insert(helpDeskTicketsTable)
       .values({ ...fields, queuedAt: fields.createdAt })
+      .execute()
+    return result[0].insertId
+  }
+
+  // The ticket of someone who can't log in, so the user may be missing. It never has a picture.
+  async createPasswordRequest(fields: PasswordRequestFields): Promise<number> {
+    const now = new Date()
+    const result = await this.db
+      .insert(helpDeskTicketsTable)
+      .values({
+        ...fields,
+        category: HelpDeskCategory.PASSWORD,
+        createdAt: now,
+        queuedAt: now,
+      })
       .execute()
     return result[0].insertId
   }
@@ -266,6 +300,21 @@ class HelpDeskTicketsRepository {
       .where(
         and(
           eq(helpDeskTicketsTable.userId, userId),
+          isNull(helpDeskTicketsTable.closedAt),
+        ),
+      )
+      .execute()
+    return result[0].total
+  }
+
+  // The forgotten-password requests nobody solved yet, claimed or not
+  async countOpenPasswordRequests(): Promise<number> {
+    const result = await this.db
+      .select({ total: count() })
+      .from(helpDeskTicketsTable)
+      .where(
+        and(
+          eq(helpDeskTicketsTable.category, HelpDeskCategory.PASSWORD),
           isNull(helpDeskTicketsTable.closedAt),
         ),
       )

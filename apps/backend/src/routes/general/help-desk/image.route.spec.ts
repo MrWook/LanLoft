@@ -27,6 +27,7 @@ describe('GET /general/help-desk/:id/image', () => {
       {
         id: 9,
         userId: 5,
+        claimedName: null,
         category: HelpDeskCategory.NETWORK,
         text: 'help',
         seatLabel: null,

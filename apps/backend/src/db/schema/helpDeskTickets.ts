@@ -17,17 +17,18 @@ import filesTable from './independent/files'
 
 // The help requests of the attendees. A ticket is open until an orga claims it and closed once it is solved; its status
 // follows from claimedByUserId and closedAt. The ticket of a deleted asker goes with them, while one whose claimer was
-// deleted is open again.
+// deleted is open again. A forgotten-password request may have no asker at all.
 const helpDeskTicketsTable = mysqlTable(
   'helpDeskTickets',
   {
     id: int('id').autoincrement().primaryKey(),
-    userId: int('userId')
-      .notNull()
-      .references(() => usersTable.id, {
-        onDelete: 'cascade',
-        onUpdate: 'restrict',
-      }),
+    // null for a forgotten-password request, whose asker can't log in
+    userId: int('userId').references(() => usersTable.id, {
+      onDelete: 'cascade',
+      onUpdate: 'restrict',
+    }),
+    // The name typed into a forgotten-password request, which may match no user. Null for every other ticket.
+    claimedName: varchar('claimedName', { length: 64 }),
     category: mysqlEnum('category', HelpDeskCategory).notNull(),
     text: varchar('text', { length: HELP_DESK_TEXT_MAX_LENGTH }).notNull(),
     // the seat of the asker when they filed the ticket, null without one

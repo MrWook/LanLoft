@@ -6,6 +6,8 @@ export enum HelpDeskCategory {
   NETWORK = 'network',
   SUPPLIES = 'supplies',
   OTHER = 'other',
+  // Only the forgot-password route files one, for someone who can't log in, so the normal create refuses it.
+  PASSWORD = 'password',
 }
 
 export enum HelpDeskStatus {
@@ -47,6 +49,13 @@ const helpDeskPerson = Type.Object({
   displayName: Type.String(),
 })
 
+// A forgotten-password request comes from someone who can't log in, so the ticket may have no user.
+const helpDeskAsker = Type.Object({
+  id: Type.Union([Type.Number(), Type.Null()]),
+  // the nickname or the username, else the name that was typed in
+  displayName: Type.String(),
+})
+
 export const helpDeskTicketEntry = Type.Object({
   id: Type.Number(),
   category: Type.Enum(HelpDeskCategory),
@@ -61,7 +70,11 @@ export const helpDeskTicketEntry = Type.Object({
   answer: Type.Union([Type.String(), Type.Null()]),
   // where the picture of the ticket is served, null without one; only the asker and the orga on duty may open it
   imageUrl: Type.Union([Type.String(), Type.Null()]),
-  asker: helpDeskPerson,
+  // null for a forgotten-password request that no user matched
+  userId: Type.Union([Type.Number(), Type.Null()]),
+  // the name typed into a forgotten-password request, null for every other ticket
+  claimedName: Type.Union([Type.String(), Type.Null()]),
+  asker: helpDeskAsker,
   // null while nobody holds the ticket, also after the claimer was deleted
   claimer: Type.Union([helpDeskPerson, Type.Null()]),
   // the seat the asker has now on the active plan, null without one; it can differ from `seat`, the one of the filing

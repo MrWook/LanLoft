@@ -98,10 +98,12 @@ import type { SubmitEventPromise } from 'vuetify'
 import {
   HELP_DESK_IMAGE_MAX_BYTES,
   HELP_DESK_TEXT_MAX_LENGTH,
-  type HelpDeskCategory,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
-import { HELP_DESK_CATEGORY_LIST } from '~/utils/helpDeskCategories'
+import {
+  HELP_DESK_CATEGORY_LIST,
+  type CreatableHelpDeskCategory,
+} from '~/utils/helpDeskCategories'
 import useMarkup from '~/composables/pages/general/useMarkup'
 import markdownFactory from '~/utils/markdownFactory'
 import {
@@ -124,7 +126,7 @@ const props = defineProps<Props>()
 const $i18n = useI18n()
 
 // No category is picked at first: a preset one went along unchanged with every request about something else.
-const category = ref<HelpDeskCategory | null>(null)
+const category = ref<CreatableHelpDeskCategory | null>(null)
 const text = ref('')
 
 const image = ref<File | null>(null)
@@ -207,7 +209,7 @@ const categoryItems = computed(() =>
   })),
 )
 
-const ruleCategory = (value: HelpDeskCategory | null) =>
+const ruleCategory = (value: CreatableHelpDeskCategory | null) =>
   value !== null || $i18n.t('pages.helpDesk.form.categoryRequired')
 
 // The backend refuses a text of whitespace only, so the form says so before it asks.

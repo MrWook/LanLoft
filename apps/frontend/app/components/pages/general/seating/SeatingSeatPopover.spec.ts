@@ -62,6 +62,8 @@ const request = (id: number, status: HelpDeskStatus): HelpDeskTicketEntry => ({
   claimedAt: null,
   closedAt: null,
   answer: null,
+  userId: 4,
+  claimedName: null,
   asker: { id: 4, displayName: 'anna' },
   claimer: null,
   imageUrl: null,

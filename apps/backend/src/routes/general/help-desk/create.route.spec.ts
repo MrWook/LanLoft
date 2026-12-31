@@ -170,6 +170,13 @@ describe('POST /general/help-desk', () => {
     ])
   })
 
+  it('refuses the category password', async () => {
+    const response = await send(form({ category: 'password' }))
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
   it('stores one without', async () => {
     const response = await send(form({ text: '  need a cable ' }))
 

@@ -17,7 +17,7 @@ interface HelpDeskReminderOptions {
   settings: Pick<SettingsRepository, 'findValue'>
   notifier: Pick<Notifier, 'notify'>
   // The users of the running shifts, except the asker
-  findDutyUserIds: (now: Date, askerId: number) => Promise<number[]>
+  findDutyUserIds: (now: Date, askerId: number | null) => Promise<number[]>
   // The active users of the orga group
   findOrgaUserIds: () => Promise<number[]>
   now?: () => Date
@@ -60,7 +60,8 @@ export default class HelpDeskReminder {
         ? NotificationKey.HELP_DESK_REMINDER_NO_SEAT
         : NotificationKey.HELP_DESK_REMINDER,
       { seat: seatLabel ?? '', text },
-      ticket.userId,
+      // The notifier takes no null, and a request without a user has nobody to leave out.
+      ticket.userId ?? undefined,
     )
   }
 

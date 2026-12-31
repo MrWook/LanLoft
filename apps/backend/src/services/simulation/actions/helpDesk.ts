@@ -54,7 +54,7 @@ const handle = async (context: ActionContext): Promise<ActionResult> => {
   // a real attendee's ticket is left to the real orga
   const ids = simUserIds(context)
   const tickets = (queue.data as ListHelpDeskPayloadSchema).tickets.filter(
-    (ticket) => ids.has(ticket.asker.id),
+    (ticket) => ticket.userId !== null && ids.has(ticket.userId),
   )
   const ticket = pick(
     context.random,

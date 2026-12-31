@@ -364,6 +364,98 @@ describe('HelpDeskTicketsRepository', () => {
     })
   })
 
+  describe('password requests', () => {
+    it('stores a request without a user', async () => {
+      const id = await repository.createPasswordRequest({
+        claimedName: 'Forgetful',
+        userId: null,
+        seatLabel: 'B2',
+        text: 'At the corner table',
+      })
+      created.push(id)
+
+      expect(await repository.findById(id)).toMatchObject({
+        userId: null,
+        claimedName: 'Forgetful',
+        category: HelpDeskCategory.PASSWORD,
+        seatLabel: 'B2',
+        text: 'At the corner table',
+        imageFileId: null,
+        closedAt: null,
+        claimedByUserId: null,
+      })
+    })
+
+    it('stores a request with the user whose name was typed', async () => {
+      const a = await seedUser()
+
+      const id = await repository.createPasswordRequest({
+        claimedName: a.username,
+        userId: a.id,
+        seatLabel: null,
+        text: '',
+      })
+      created.push(id)
+
+      expect(await repository.findById(id)).toMatchObject({
+        userId: a.id,
+        claimedName: a.username,
+      })
+    })
+
+    it('lists a ticket without a user in the queue', async () => {
+      const id = await repository.createPasswordRequest({
+        claimedName: 'Forgetful',
+        userId: null,
+        seatLabel: null,
+        text: 'Somewhere',
+      })
+      created.push(id)
+
+      const row = (await repository.findUnclosed()).find(
+        (entry) => entry.id === id,
+      )
+
+      expect(row).toMatchObject({
+        userId: null,
+        claimedName: 'Forgetful',
+        askerUsername: null,
+        askerNickname: null,
+        currentSeatId: null,
+        currentSeatLabel: null,
+      })
+    })
+
+    it('counts the open password requests', async () => {
+      const a = await seedUser()
+      const before = await repository.countOpenPasswordRequests()
+      const open = await repository.createPasswordRequest({
+        claimedName: 'One',
+        userId: null,
+        seatLabel: null,
+        text: '',
+      })
+      const claimed = await repository.createPasswordRequest({
+        claimedName: 'Two',
+        userId: null,
+        seatLabel: null,
+        text: '',
+      })
+      const closed = await repository.createPasswordRequest({
+        claimedName: 'Three',
+        userId: null,
+        seatLabel: null,
+        text: '',
+      })
+      created.push(open, claimed, closed)
+      await repository.claim(claimed, a.id, at('10:30'))
+      await repository.close(closed, at('11:00'), null)
+      await seed(a.id)
+
+      expect(await repository.countOpenPasswordRequests()).toBe(before + 2)
+    })
+  })
+
   describe('pictures', () => {
     const seedPicture = async (userId: number, filePath: string) => {
       const [{ insertId }] = await drizzleSetup.db
