@@ -1,4 +1,5 @@
 import useApiCall from '~/composables/utils/useApiCall'
+import { forgetNotifications } from '~/composables/utils/useNotificationOptIn'
 import {
   type LoginBodySchema,
   type LoginPayloadSchema,
@@ -63,6 +64,11 @@ export default () => {
       method: 'post' as const,
     }
 
+    // the push subscription is deleted while the session still exists; a session that is already gone or expired (the
+    // one of checkUser and of the auth middleware, which does not wait for the logout) has nothing to delete it with
+    if (user.value.isLoggedIn && !checkExpiration(user.value.exp)) {
+      await forgetNotifications()
+    }
     const response = await useApiCall<LogoutPayloadSchema>(
       apiConfig.route,
       {

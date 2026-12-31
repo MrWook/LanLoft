@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MeStatus } from '@repo/shared/src/api/authenticate/me.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import useApiCall from '~/composables/utils/useApiCall'
+import { forgetNotifications } from '~/composables/utils/useNotificationOptIn'
 import useUser from './useUser'
 
 vi.mock('~/composables/utils/useApiCall')
+vi.mock('~/composables/utils/useNotificationOptIn', () => ({
+  forgetNotifications: vi.fn(),
+}))
 
 const permissions = [
   {
@@ -165,6 +169,38 @@ describe('useUser', () => {
         'logout',
       )
       expect(user.value).toEqual(loggedOutUser)
+    })
+
+    it('should forget the notifications before the logout request, while the session still exists', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+
+      await logout()
+
+      expect(forgetNotifications).toHaveBeenCalledOnce()
+      expect(
+        vi.mocked(forgetNotifications).mock.invocationCallOrder[0],
+      ).toBeLessThan(vi.mocked(useApiCall).mock.invocationCallOrder[0])
+    })
+
+    it('should not forget the notifications of an expired session', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser, exp: '2026-10-15T11:00:00.000Z' }
+
+      await logout()
+
+      expect(forgetNotifications).not.toHaveBeenCalled()
+    })
+
+    it('should not forget the notifications when nobody is logged in', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      const { logout } = useUser()
+
+      await logout()
+
+      expect(forgetNotifications).not.toHaveBeenCalled()
     })
 
     it('should stay logged in when the logout failed', async () => {
