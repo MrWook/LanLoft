@@ -44,6 +44,7 @@ describe('runRound', () => {
       'https://lan.example/api/gaming/game-server/agent/servers',
       {
         headers: { Authorization: 'Bearer secret-token' },
+        signal: expect.any(AbortSignal),
       },
     )
     expect(fetchMock).toHaveBeenNthCalledWith(
@@ -56,9 +57,53 @@ describe('runRound', () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ results: [onlineResult, offlineResult(2)] }),
+        signal: expect.any(AbortSignal),
       },
     )
     expect(log).toHaveBeenCalledWith('1/2 servers answer')
+  })
+
+  it('gives up on a request after 20 seconds, so a hung LanLoft cannot stop the agent', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, servers))
+      .mockResolvedValueOnce(answer(204))
+
+    await runRound(config, { fetch: fetchMock, query, log: vi.fn() })
+
+    expect(timeout).toHaveBeenCalledTimes(2)
+    expect(timeout).toHaveBeenCalledWith(20_000)
+    timeout.mockRestore()
+  })
+
+  it('logs a request that fails and does not throw', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(
+        new TypeError('fetch failed', { cause: new Error('ECONNREFUSED') }),
+      )
+    const log = vi.fn()
+
+    await runRound(config, { fetch: fetchMock, query, log })
+
+    expect(log).toHaveBeenCalledWith(
+      'The round failed: fetch failed (ECONNREFUSED)',
+    )
+  })
+
+  it('logs a servers answer that is no JSON and does not throw', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('<html>proxy error</html>'))
+    const log = vi.fn()
+
+    await runRound(config, { fetch: fetchMock, query, log })
+
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('The round failed:'),
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('logs a refused token and does not throw', async () => {
