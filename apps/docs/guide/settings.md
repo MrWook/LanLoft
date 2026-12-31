@@ -7,7 +7,7 @@ shows and what the big screen in the hall shows.
 
 ![The settings page](../../e2e/visual/__screenshots__/darwin/pages/admin-settings.png)
 
-The page has the tabs **General**, **Menu**, **Maintenance**, **Saved answers**, **Archive party** and **Simulation**. On a phone, the
+The page has the tabs **General**, **Menu**, **Maintenance**, **Archive party** and **Simulation**. On a phone, the
 arrows next to the tabs reach the ones that don't fit. **General** groups its fields under the headings of the sections
 below, from **The party** to **Integrations**. **General** and **Menu** each save with their own button, which stays
 disabled until something changed, and a dot on either tab marks changes not yet saved there. Leaving the page with

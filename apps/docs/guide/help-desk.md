@@ -35,10 +35,10 @@ request.
 
 ## Saved answers
 
-Answers you give again and again, such as "Please check that the cable is plugged in", can be saved once. Open
-**System → Settings**, the tab **Saved answers**, and add a title and a text per answer. There is a list per language,
-and the close dialog offers the list of the party's language. The arrows next to an answer move it up or down; the
-order is the one of the select. The tab shows for `orga` and `admin`, since they hold the permission to manage saved
+Answers you give again and again, such as "Please check that the cable is plugged in", can be saved once. Click
+**Saved answers** at the top of this page and add a title and a text per answer. There is a list per language, and the
+close dialog offers the list of the party's language. The arrows next to an answer move it up or down; the order is the
+one of the select. The button shows for `orga` and `admin`, since they hold the permission to manage saved
 answers. Changing a saved answer doesn't change the requests that were closed with it.
 
 ![The help desk](../../e2e/visual/__screenshots__/darwin/pages/help-desk.png)
