@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import { ADMIN_ANNOUNCEMENTS_LIMIT } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
 import listAdminAnnouncementsRoute from './list.route'
 
 describe('GET /admin/announcements', () => {
@@ -22,26 +23,25 @@ describe('GET /admin/announcements', () => {
     })
   })
 
-  it('should list every announcement with its recipients', async () => {
-    vi.spyOn(
-      AnnouncementsRepository.prototype,
-      'findAllWithRecipients',
-    ).mockResolvedValue([
-      {
-        id: 2,
-        message: 'Deine Pizza ist fertig',
-        createdAt: new Date('2019-11-22T12:00:00.000Z'),
-        isTargeted: true,
-        recipients: [{ id: 5, username: 'anna' }],
-      },
-      {
-        id: 1,
-        message: 'Pizza ist da',
-        createdAt: new Date('2019-11-21T12:00:00.000Z'),
-        isTargeted: false,
-        recipients: [],
-      },
-    ])
+  it('should list the newest announcements with their recipients', async () => {
+    const findMock = vi
+      .spyOn(AnnouncementsRepository.prototype, 'findNewestWithRecipients')
+      .mockResolvedValue([
+        {
+          id: 2,
+          message: 'Deine Pizza ist fertig',
+          createdAt: new Date('2019-11-22T12:00:00.000Z'),
+          isTargeted: true,
+          recipients: [{ id: 5, username: 'anna' }],
+        },
+        {
+          id: 1,
+          message: 'Pizza ist da',
+          createdAt: new Date('2019-11-21T12:00:00.000Z'),
+          isTargeted: false,
+          recipients: [],
+        },
+      ])
 
     const app = await setupFastify()
     app.register(listAdminAnnouncementsRoute, { prefix: '/announcements' })
@@ -51,6 +51,7 @@ describe('GET /admin/announcements', () => {
     })
 
     expect(response.statusCode).toBe(200)
+    expect(findMock).toHaveBeenCalledExactlyOnceWith(ADMIN_ANNOUNCEMENTS_LIMIT)
     expect(response.json()).toEqual([
       {
         id: 2,

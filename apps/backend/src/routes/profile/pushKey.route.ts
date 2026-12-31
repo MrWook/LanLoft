@@ -1,6 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { pushKeyPayloadSchema } from '@repo/shared/src/api/profile/push.schema'
-import getVapidConfig from '../../services/notifications/getVapidConfig'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -18,9 +17,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: { isPermissionNeeded: false, name: 'profilePushKey' },
     },
-    async () => ({
-      publicKey: getVapidConfig(fastify.config)?.publicKey ?? null,
-    }),
+    // Read from the notifications plugin, which leaves it null for keys that are missing or that web-push refused
+    async () => ({ publicKey: fastify.pushPublicKey }),
   )
 }
 

@@ -52,6 +52,7 @@ describe('notifications plugin', () => {
       'private',
     )
     expect(pushOf(app.notifier)).toBeInstanceOf(WebPushSender)
+    expect(app.pushPublicKey).toBe('public')
   })
 
   it.each(Object.keys(keys))(
@@ -61,6 +62,7 @@ describe('notifications plugin', () => {
 
       expect(setVapidDetails).not.toHaveBeenCalled()
       expect(pushOf(app.notifier)).toBeNull()
+      expect(app.pushPublicKey).toBeNull()
     },
   )
 
@@ -72,5 +74,6 @@ describe('notifications plugin', () => {
     const app = await setupApp(keys)
 
     expect(pushOf(app.notifier)).toBeNull()
+    expect(app.pushPublicKey).toBeNull()
   })
 })

@@ -130,6 +130,21 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
       expect(notifyMock).not.toHaveBeenCalled()
     })
 
+    it('should tell nobody when the user already sat there', async () => {
+      // The repository resolves null when the seat already held that user
+      vi.spyOn(SeatingRepository.prototype, 'assignSeat').mockResolvedValue(
+        null,
+      )
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue()
+
+      const response = await putOccupant(5, { userId: 3 })
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
     it('should tell nobody when the seat is refused', async () => {
       vi.spyOn(SeatingRepository.prototype, 'assignSeat').mockRejectedValue(
         new SeatingError(ErrorCodes.seatingSeatTaken),

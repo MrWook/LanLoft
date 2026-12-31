@@ -82,42 +82,53 @@ class AnnouncementsRepository {
       .execute()
   }
 
-  // Every announcement, newest first, with the recipients that are left by username
-  async findAllWithRecipients(): Promise<AnnouncementWithRecipients[]> {
-    const rows = await this.db
+  // The newest announcements, newest first, with the recipients that are left by username. Every notification is a
+  // row, so the admin list only gets the newest `limit` instead of all of them.
+  async findNewestWithRecipients(
+    limit: number,
+  ): Promise<AnnouncementWithRecipients[]> {
+    const announcements = await this.db
       .select({
         id: announcementsTable.id,
         message: announcementsTable.message,
         createdAt: announcementsTable.createdAt,
         isTargeted: announcementsTable.isTargeted,
-        recipientId: usersTable.id,
-        recipientName: usersTable.username,
       })
       .from(announcementsTable)
-      .leftJoin(
-        announcementUsersTable,
-        eq(announcementUsersTable.announcementId, announcementsTable.id),
+      .orderBy(desc(announcementsTable.createdAt), desc(announcementsTable.id))
+      .limit(limit)
+      .execute()
+    if (announcements.length === 0) {
+      return []
+    }
+
+    const recipients = await this.db
+      .select({
+        announcementId: announcementUsersTable.announcementId,
+        id: usersTable.id,
+        username: usersTable.username,
+      })
+      .from(announcementUsersTable)
+      .innerJoin(usersTable, eq(usersTable.id, announcementUsersTable.userId))
+      .where(
+        inArray(
+          announcementUsersTable.announcementId,
+          announcements.map(({ id }) => id),
+        ),
       )
-      .leftJoin(usersTable, eq(usersTable.id, announcementUsersTable.userId))
-      .orderBy(
-        desc(announcementsTable.createdAt),
-        desc(announcementsTable.id),
-        asc(usersTable.username),
-      )
+      .orderBy(asc(usersTable.username))
       .execute()
 
-    const announcements = new Map<number, AnnouncementWithRecipients>()
-    for (const { recipientId, recipientName, ...announcement } of rows) {
-      const entry = announcements.get(announcement.id) ?? {
-        ...announcement,
-        recipients: [],
-      }
-      announcements.set(announcement.id, entry)
-      if (recipientId !== null && recipientName !== null) {
-        entry.recipients.push({ id: recipientId, username: recipientName })
-      }
+    const byAnnouncement = new Map<number, { id: number; username: string }[]>()
+    for (const { announcementId, ...recipient } of recipients) {
+      const list = byAnnouncement.get(announcementId) ?? []
+      list.push(recipient)
+      byAnnouncement.set(announcementId, list)
     }
-    return [...announcements.values()]
+    return announcements.map((announcement) => ({
+      ...announcement,
+      recipients: byAnnouncement.get(announcement.id) ?? [],
+    }))
   }
 
   // Creates an announcement for everyone, or for the given users only. Resolves null and creates nothing when one of

@@ -1,14 +1,30 @@
 import { describe, expect, it } from 'vitest'
+import { generateVAPIDKeys } from 'web-push'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
+import type { Config } from '../../fastify/plugins/env'
+import pluginLiveUpdates from '../../fastify/plugins/liveUpdates'
+import pluginNotifications from '../../fastify/plugins/notifications'
 import pushKeyRoute from './pushKey.route'
 
-const setupApp = async (config = createTestConfig()) => {
-  const app = await setupFastify()
-  app.decorate('config', config)
+// The real notifications plugin, so the route answers what the plugin made of the keys
+const setupApp = async (overrides: Partial<Config> = {}) => {
+  const app = await setupFastify({ hasNotifier: false })
+  app.decorate('config', { ...createTestConfig(), ...overrides })
+  await app.register(pluginLiveUpdates)
+  await app.register(pluginNotifications)
   app.register(pushKeyRoute)
   await app.ready()
   return app
+}
+
+const validKeys = () => {
+  const { publicKey, privateKey } = generateVAPIDKeys()
+  return {
+    APP_VAPID_PUBLIC_KEY: publicKey,
+    APP_VAPID_PRIVATE_KEY: privateKey,
+    APP_VAPID_SUBJECT: 'mailto:orga@example.com',
+  }
 }
 
 describe('GET /profile/push', () => {
@@ -23,8 +39,7 @@ describe('GET /profile/push', () => {
 
   it('should answer null while a key is missing', async () => {
     const app = await setupApp({
-      ...createTestConfig(),
-      APP_VAPID_PUBLIC_KEY: 'public',
+      APP_VAPID_PUBLIC_KEY: validKeys().APP_VAPID_PUBLIC_KEY,
     })
 
     const response = await app.inject({ method: 'GET', url: '/push' })
@@ -33,8 +48,16 @@ describe('GET /profile/push', () => {
   })
 
   it('should answer the public key once all keys are set', async () => {
+    const keys = validKeys()
+    const app = await setupApp(keys)
+
+    const response = await app.inject({ method: 'GET', url: '/push' })
+
+    expect(response.json()).toEqual({ publicKey: keys.APP_VAPID_PUBLIC_KEY })
+  })
+
+  it('should answer null when the keys are malformed, since the plugin turned push off', async () => {
     const app = await setupApp({
-      ...createTestConfig(),
       APP_VAPID_PUBLIC_KEY: 'public',
       APP_VAPID_PRIVATE_KEY: 'private',
       APP_VAPID_SUBJECT: 'mailto:orga@example.com',
@@ -42,6 +65,7 @@ describe('GET /profile/push', () => {
 
     const response = await app.inject({ method: 'GET', url: '/push' })
 
-    expect(response.json()).toEqual({ publicKey: 'public' })
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ publicKey: null })
   })
 })

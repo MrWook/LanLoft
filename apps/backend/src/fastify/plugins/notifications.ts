@@ -9,7 +9,9 @@ import WebPushSender from '../../services/notifications/WebPushSender'
 import getVapidConfig from '../../services/notifications/getVapidConfig'
 
 // Routes call `fastify.notifier.notify(...)` to tell users about something that concerns them. Needs the
-// `db` and `liveUpdates` decorators, so it is registered after them.
+// `db` and `liveUpdates` decorators, so it is registered after them. Also decorates `pushPublicKey`, the key the
+// browsers subscribe with, which stays null whenever the notifier has no push: a browser subscribed to a push that
+// never comes would also suppress the notifications of its own tab.
 const notificationsPlugin: FastifyPluginAsync = async (fastify) => {
   const settings = new SettingsRepository(fastify.db)
   let vapid = getVapidConfig(fastify.config)
@@ -23,6 +25,7 @@ const notificationsPlugin: FastifyPluginAsync = async (fastify) => {
     }
   }
 
+  fastify.decorate('pushPublicKey', vapid?.publicKey ?? null)
   fastify.decorate(
     'notifier',
     new Notifier({

@@ -688,6 +688,14 @@ describe('SeatingRepository', () => {
           expect(await repository.assignSeat(s2, null)).toBeNull()
         })
 
+        it('should resolve null and keep the seat when the user already sits there', async () => {
+          const u = await seedUser()
+          await repository.assignSeat(s2, u.id)
+
+          expect(await repository.assignSeat(s2, u.id)).toBeNull()
+          expect(await occupants()).toEqual({ [s2]: u.id })
+        })
+
         it('should refuse a seat someone else holds', async () => {
           const u = await seedUser()
           const v = await seedUser()

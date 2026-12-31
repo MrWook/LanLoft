@@ -22,6 +22,8 @@ declare module 'fastify' {
     playingService: PlayingService
     liveUpdates: LiveUpdatesService
     notifier: Notifier
+    // the public VAPID key of a working push setup, null while push is off, see plugins/notifications.ts
+    pushPublicKey: string | null
     createFile: CreateFile
     receiveUpload: ReceiveUpload
     resolvePublicFile: ResolvePublicFile

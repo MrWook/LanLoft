@@ -168,7 +168,7 @@ describe('AnnouncementsRepository', () => {
 
       expect(await repository.findNewest(null, 10, someoneElse.id)).toEqual([])
       expect(await repository.findNewest(null, 10, null)).toEqual([])
-      const [entry] = await repository.findAllWithRecipients()
+      const [entry] = await repository.findNewestWithRecipients(10)
       expect(entry).toMatchObject({ id, isTargeted: true, recipients: [] })
     })
 
@@ -183,11 +183,11 @@ describe('AnnouncementsRepository', () => {
       )
 
       expect(created).toBeNull()
-      expect(await repository.findAllWithRecipients()).toEqual([])
+      expect(await repository.findNewestWithRecipients(10)).toEqual([])
     })
   })
 
-  describe('findAllWithRecipients', () => {
+  describe('findNewestWithRecipients', () => {
     it('should list every announcement newest first with its recipients by username', async () => {
       const bert = await seedUser(`bert-${randomUUID()}`)
       const anna = await seedUser(`anna-${randomUUID()}`)
@@ -200,7 +200,7 @@ describe('AnnouncementsRepository', () => {
         [bert.id, anna.id],
       ))!
 
-      const entries = await repository.findAllWithRecipients()
+      const entries = await repository.findNewestWithRecipients(10)
 
       expect(entries).toEqual([
         {
@@ -221,6 +221,19 @@ describe('AnnouncementsRepository', () => {
           recipients: [],
         },
       ])
+    })
+
+    it('should list only the newest up to the limit', async () => {
+      for (const hour of [10, 11, 12]) {
+        await repository.seedEntry({
+          message: `${hour}`,
+          createdAt: new Date(`2025-10-10T${hour}:00:00Z`),
+        })
+      }
+
+      const entries = await repository.findNewestWithRecipients(2)
+
+      expect(entries.map(({ message }) => message)).toEqual(['12', '11'])
     })
   })
 
@@ -262,6 +275,6 @@ describe('AnnouncementsRepository', () => {
     ))!
 
     expect(await repository.remove(id)).toBe(true)
-    expect(await repository.findAllWithRecipients()).toEqual([])
+    expect(await repository.findNewestWithRecipients(10)).toEqual([])
   })
 })

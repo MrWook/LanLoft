@@ -336,7 +336,8 @@ class SeatingRepository {
 
   // The desk: sits the user on a free seat of the active plan, moving them from their seat, or clears the seat
   // (`userId` null). Refuses a seat someone else holds rather than replacing them, since the desk's view may be stale.
-  // Resolves the label of the seat the user got, null when the seat was cleared.
+  // Resolves the label of the seat the user got, null when the seat was cleared or the user already sat there, so a
+  // repeated assignment tells nobody about a seat they had.
   async assignSeat(
     seatId: number,
     userId: number | null,
@@ -358,6 +359,14 @@ class SeatingRepository {
         .execute()
       if (!users.length) {
         throw new SeatingError(ErrorCodes.userNotFound)
+      }
+      const current = await transaction
+        .select({ userId: seatingOccupantsTable.userId })
+        .from(seatingOccupantsTable)
+        .where(eq(seatingOccupantsTable.seatId, seatId))
+        .execute()
+      if (current[0]?.userId === userId) {
+        return null
       }
       await this.seat(transaction, seatId, userId)
       return label
