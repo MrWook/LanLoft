@@ -20,7 +20,10 @@ const notificationsPlugin: FastifyPluginAsync = async (fastify) => {
       setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey)
     } catch (error) {
       // a typo in the keys must not keep the whole party app from starting, only the push goes without
-      fastify.log.warn({ error }, 'The VAPID keys are invalid, push is off')
+      fastify.log.warn(
+        { err: error },
+        'The VAPID keys are invalid, push is off',
+      )
       vapid = null
     }
   }
