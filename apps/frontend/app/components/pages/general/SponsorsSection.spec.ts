@@ -64,7 +64,7 @@ describe('sponsors section', () => {
 
     expect(screen.getByRole('link', { name: 'ACME' })).toHaveAttribute(
       'href',
-      'http://localhost:3000/general/sponsors/7/go',
+      'http://localhost:3000/api/general/sponsors/7/go',
     )
   })
 
@@ -88,7 +88,7 @@ describe('sponsors section', () => {
     const link = screen.getByRole('link', { name: 'ACME' })
     expect(link).toHaveAttribute(
       'href',
-      'http://localhost:3000/general/sponsors/1/go',
+      'http://localhost:3000/api/general/sponsors/1/go',
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener')

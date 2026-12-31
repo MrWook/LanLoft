@@ -42,7 +42,7 @@ const { sponsors } = await useSponsors()
 // The click goes through the backend, which counts it and redirects to the sponsor's link.
 const $config = useRuntimeConfig()
 const clickUrl = (id: number): string => {
-  return `${$config.public.apiUrl}/general/sponsors/${id}/go`
+  return `${$config.public.apiUrl}/api/general/sponsors/${id}/go`
 }
 </script>
 
