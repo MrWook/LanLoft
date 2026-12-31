@@ -1,6 +1,9 @@
 import fs from 'fs'
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { listDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
+import {
+  listDownloadsPayloadSchema,
+  listDownloadsQuerySchema,
+} from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
 import agentFetchName from './helper/agentFetchName'
 import holdsPermission from '../../../fastify/plugins/authenticate/holdsPermission'
@@ -24,6 +27,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'List downloads',
     tags: ['downloads'],
+    querystring: listDownloadsQuerySchema,
     response: {
       200: listDownloadsPayloadSchema,
       404: { $ref: 'HttpError' },
@@ -110,7 +114,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         request,
         'downloadsEdit',
       )
-      const downloads = await downloadsRepository.findAll()
+      const downloads = await downloadsRepository.findAll(
+        request.query.gameName,
+      )
       return await Promise.all(
         downloads.map(async (download) => {
           // a download of the agent itself has no upload, its size is the one the agent reported

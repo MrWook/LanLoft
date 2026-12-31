@@ -14,6 +14,10 @@ import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
+import {
+  findMissingPlacement,
+  readDownloadPlacement,
+} from './helper/readDownloadPlacement'
 import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
 
 const NAME_INDEX = 'downloads_name_unique'
@@ -71,6 +75,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
+      const placement = readDownloadPlacement(request.body)
+      const missingPlacement = await findMissingPlacement(fastify.db, placement)
+      if (missingPlacement === 'category') {
+        throw fastify.customErrors.downloadCategoryInvalid({
+          origin: 'downloadsEdit',
+        })
+      }
+      if (missingPlacement === 'game') {
+        throw fastify.customErrors.downloadGameInvalid({
+          origin: 'downloadsEdit',
+        })
+      }
+
       // Only spares storing files for an unknown download, the files to delete are the ones the edit replaces
       const current = await downloadsRepository.findById(id)
       if (!current) {
@@ -105,7 +122,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       let replaced: DownloadFiles | null
-      const data: Partial<DownloadsTableNew> = { name }
+      const data: Partial<DownloadsTableNew> = { name, ...placement }
       try {
         // the size and checksum of a file are computed while storing it
         const storedFile = file ? await fastify.createFile(file) : null

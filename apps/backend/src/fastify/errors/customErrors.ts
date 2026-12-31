@@ -117,6 +117,9 @@ export enum ErrorCodes {
   registrationClosed = 'registrationClosed',
   downloadNameTaken = 'downloadNameTaken',
   downloadSourceInvalid = 'downloadSourceInvalid',
+  downloadCategoryOrderMismatch = 'downloadCategoryOrderMismatch',
+  downloadCategoryInvalid = 'downloadCategoryInvalid',
+  downloadGameInvalid = 'downloadGameInvalid',
   downloadAgentFileMissing = 'downloadAgentFileMissing',
   permissionNotHeld = 'permissionNotHeld',
   boardLendInvalid = 'boardLendInvalid',
@@ -562,6 +565,16 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.downloadSourceInvalid]: {
     message:
       'A download needs either a file or a valid link, a size and a checksum must be valid too',
+  },
+  [ErrorCodes.downloadCategoryOrderMismatch]: {
+    message: 'The order must list every download category exactly once',
+    httpCode: 409,
+  },
+  [ErrorCodes.downloadCategoryInvalid]: {
+    message: 'The download category does not exist',
+  },
+  [ErrorCodes.downloadGameInvalid]: {
+    message: 'The game of the download does not exist',
   },
   [ErrorCodes.downloadAgentFileMissing]: {
     message: 'The download agent does not report this file',

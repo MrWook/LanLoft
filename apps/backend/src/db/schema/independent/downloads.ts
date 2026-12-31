@@ -6,10 +6,13 @@ import {
   text,
   bigint,
   char,
+  boolean,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
 import filesTable from './files'
+import downloadCategoriesTable from './downloadCategories'
+import gamesTable from './games'
 
 export const downloadsTable = mysqlTable(
   'downloads',
@@ -39,10 +42,24 @@ export const downloadsTable = mysqlTable(
       }),
     // how often the file or link was fetched since the party began, reset by the archive
     fetchCount: int('fetchCount').notNull().default(0),
+    // null for a download without a category, which is also what a deleted category leaves behind
+    categoryId: int('categoryId').references(() => downloadCategoriesTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
+    // The game the download belongs to, by its name, which a renamed game carries along; null when it is deleted.
+    gameName: varchar('gameName', { length: 191 }).references(
+      () => gamesTable.name,
+      { onDelete: 'set null', onUpdate: 'cascade' },
+    ),
+    // shown to everyone who signs up, so they do not miss it
+    isMustHave: boolean('isMustHave').notNull().default(false),
   },
   (table) => [
     index('fileId').on(table.fileId),
     index('imageId').on(table.imageId),
+    index('categoryId').on(table.categoryId),
+    index('gameName').on(table.gameName),
   ],
 )
 

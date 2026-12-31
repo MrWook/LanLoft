@@ -472,6 +472,25 @@ describe('routes', () => {
       })
     })
 
+    it('refuses a user without downloadsEdit with 403 on the download categories', async () => {
+      const content = await groupIdOf('content')
+      const url = '/api/admin/download-categories'
+
+      const asAttendee = await app.inject({
+        method: 'GET',
+        url,
+        cookies: await attendeeCookie(2),
+      })
+      const asContent = await app.inject({
+        method: 'GET',
+        url,
+        cookies: await attendeeCookie(content),
+      })
+
+      expect(asAttendee.statusCode).toBe(403)
+      expect(asContent.statusCode).toBe(200)
+    })
+
     it('should let a tournaments member create a tournament and keep the attendee permissions', async () => {
       const gameName = `Game ${Date.now()}`
       await app.db.insert(gamesTable).values({ name: gameName }).execute()

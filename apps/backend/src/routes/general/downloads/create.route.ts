@@ -10,6 +10,10 @@ import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
+import {
+  findMissingPlacement,
+  readDownloadPlacement,
+} from './helper/readDownloadPlacement'
 import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
 
 const NAME_INDEX = 'downloads_name_unique'
@@ -81,6 +85,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
+      // checked before the files are stored
+      const placement = readDownloadPlacement(request.body)
+      const missingPlacement = await findMissingPlacement(fastify.db, placement)
+      if (missingPlacement === 'category') {
+        throw fastify.customErrors.downloadCategoryInvalid({
+          origin: 'downloadsCreate',
+        })
+      }
+      if (missingPlacement === 'game') {
+        throw fastify.customErrors.downloadGameInvalid({
+          origin: 'downloadsCreate',
+        })
+      }
+
       // before the files are stored, the insert below still catches a download of the same name created meanwhile
       const existing = await downloadsRepository.findByName(name)
       if (existing) {
@@ -124,6 +142,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             : source.checksum,
           agentFileName: agentFile?.name ?? null,
           agentFileSize: agentFile?.size ?? null,
+          ...placement,
         })
         return {
           ...result,

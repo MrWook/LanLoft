@@ -30,6 +30,10 @@ const createDownload = (id: number, filename: string) => ({
   fetchCount: 7,
   agentFileName: null,
   agentFileSize: null,
+  categoryId: null,
+  categoryName: null,
+  gameName: null,
+  isMustHave: false,
 })
 
 describe('GET /general/downloads/list', () => {
@@ -95,9 +99,51 @@ describe('GET /general/downloads/list', () => {
         isAgentFile: false,
         lanUrl: null,
         lanStatus: null,
+        categoryId: null,
+        categoryName: null,
+        gameName: null,
+        isMustHave: false,
       },
     ])
-    expect(findAllMock).toHaveBeenCalledTimes(1)
+    expect(findAllMock).toHaveBeenCalledExactlyOnceWith(undefined)
+  })
+
+  it('returns the category name', async () => {
+    vi.spyOn(DownloadsRepository.prototype, 'findAll').mockResolvedValue([
+      {
+        ...createDownload(1, 'file.zip'),
+        categoryId: 4,
+        categoryName: 'Patch',
+        gameName: 'Quake',
+        isMustHave: true,
+      },
+    ])
+
+    const app = await createApp()
+    const response = await app.inject({ method: 'GET', url: '/list' })
+
+    const [entry] = response.json<ListDownloadsPayloadSchema>()
+    expect(entry).toMatchObject({
+      categoryId: 4,
+      categoryName: 'Patch',
+      gameName: 'Quake',
+      isMustHave: true,
+    })
+  })
+
+  it('filters by gameName', async () => {
+    const findAllMock = vi
+      .spyOn(DownloadsRepository.prototype, 'findAll')
+      .mockResolvedValue([])
+
+    const app = await createApp()
+    const response = await app.inject({
+      method: 'GET',
+      url: '/list?gameName=Quake',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(findAllMock).toHaveBeenCalledExactlyOnceWith('Quake')
   })
 
   it('should return no size for a file that is missing on the disk', async () => {

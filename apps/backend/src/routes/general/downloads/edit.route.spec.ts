@@ -10,6 +10,8 @@ import {
 } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
+import DownloadCategoriesRepository from '../../../db/repository/DownloadCategories'
+import GamesRepository from '../../../db/repository/Games'
 import FilesRepository from '../../../db/repository/Files'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -77,6 +79,10 @@ const fileDownload = {
   fetchCount: 0,
   agentFileName: null,
   agentFileSize: null,
+  categoryId: null,
+  categoryName: null,
+  gameName: null,
+  isMustHave: false,
   filename: 'game.zip',
   imageName: 'cover.png',
   filePath: '/files/old.zip',
@@ -172,6 +178,9 @@ describe('PUT /general/downloads/:id', () => {
     expect(editMock).toHaveBeenCalledExactlyOnceWith(3, {
       name: 'New Name',
       description: 'Patch 2',
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
     })
     expect(createFile).not.toHaveBeenCalled()
     expect(removeFile).not.toHaveBeenCalled()
@@ -194,6 +203,9 @@ describe('PUT /general/downloads/:id', () => {
     expect(editMock).toHaveBeenCalledExactlyOnceWith(3, {
       name: 'Renamed',
       description: null,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
     })
   })
 
@@ -218,6 +230,69 @@ describe('PUT /general/downloads/:id', () => {
       3,
       expect.objectContaining({ description: null }),
     )
+  })
+
+  it('stores category, game and must-have, and clears them when left out', async () => {
+    vi.spyOn(
+      DownloadCategoriesRepository.prototype,
+      'exists',
+    ).mockResolvedValue(true)
+    vi.spyOn(GamesRepository.prototype, 'findByName').mockResolvedValue({
+      name: 'Quake',
+      gamedigId: null,
+      etiId: null,
+    })
+    const editMock = vi
+      .spyOn(DownloadsRepository.prototype, 'edit')
+      .mockResolvedValue(heldFiles)
+    const form = editForm()
+    form.append('categoryId', '4')
+    form.append('gameName', 'Quake')
+    form.append('isMustHave', 'true')
+
+    await put(form)
+    await put(editForm())
+
+    expect(editMock).toHaveBeenNthCalledWith(
+      1,
+      3,
+      expect.objectContaining({
+        categoryId: 4,
+        gameName: 'Quake',
+        isMustHave: true,
+      }),
+    )
+    expect(editMock).toHaveBeenNthCalledWith(
+      2,
+      3,
+      expect.objectContaining({
+        categoryId: null,
+        gameName: null,
+        isMustHave: false,
+      }),
+    )
+  })
+
+  it('refuses an unknown category and an unknown game with 400', async () => {
+    vi.spyOn(
+      DownloadCategoriesRepository.prototype,
+      'exists',
+    ).mockResolvedValue(false)
+    vi.spyOn(GamesRepository.prototype, 'findByName').mockResolvedValue(null)
+    const editMock = vi.spyOn(DownloadsRepository.prototype, 'edit')
+    const withCategory = editForm()
+    withCategory.append('categoryId', '99')
+    const withGame = editForm()
+    withGame.append('gameName', 'Nope')
+
+    const category = await put(withCategory)
+    const game = await put(withGame)
+
+    expect(category.json<ErrorBody>().code).toBe(
+      ErrorCodes.downloadCategoryInvalid,
+    )
+    expect(game.json<ErrorBody>().code).toBe(ErrorCodes.downloadGameInvalid)
+    expect(editMock).not.toHaveBeenCalled()
   })
 
   it('should replace the file and image and delete the old ones', async () => {
@@ -253,6 +328,9 @@ describe('PUT /general/downloads/:id', () => {
       name: 'Cool Game',
       description: null,
       fileId: 21,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
       imageId: 22,
       url: null,
       size: 9,

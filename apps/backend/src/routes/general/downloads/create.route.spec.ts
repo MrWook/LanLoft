@@ -10,6 +10,8 @@ import {
   vi,
 } from 'vitest'
 import DownloadsRepository from '../../../db/repository/Downloads'
+import DownloadCategoriesRepository from '../../../db/repository/DownloadCategories'
+import GamesRepository from '../../../db/repository/Games'
 import FilesRepository from '../../../db/repository/Files'
 import DownloadAgentState from '../../../helper/DownloadAgentState'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
@@ -33,6 +35,9 @@ function createForm({
   checksum,
   agentFileName,
   agentFileSize,
+  categoryId,
+  gameName,
+  isMustHave,
 }: {
   withFile?: boolean
   withImage?: boolean
@@ -44,6 +49,9 @@ function createForm({
   checksum?: string
   agentFileName?: string
   agentFileSize?: string
+  categoryId?: string
+  gameName?: string
+  isMustHave?: string
 } = {}) {
   const form = new FormData()
   if (withFile) {
@@ -63,6 +71,15 @@ function createForm({
   }
   if (agentFileSize !== undefined) {
     form.append('agentFileSize', agentFileSize)
+  }
+  if (categoryId !== undefined) {
+    form.append('categoryId', categoryId)
+  }
+  if (gameName !== undefined) {
+    form.append('gameName', gameName)
+  }
+  if (isMustHave !== undefined) {
+    form.append('isMustHave', isMustHave)
   }
   if (withImage) {
     form.append(
@@ -92,6 +109,9 @@ const createdDownload = {
   fetchCount: 0,
   agentFileName: null,
   agentFileSize: null,
+  categoryId: null,
+  gameName: null,
+  isMustHave: false,
 }
 
 describe('POST /general/downloads', () => {
@@ -196,7 +216,82 @@ describe('POST /general/downloads', () => {
       checksum: CHECKSUM,
       agentFileName: null,
       agentFileSize: null,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
     })
+  })
+
+  it('stores category, game and must-have', async () => {
+    mockStoredFiles()
+    vi.spyOn(
+      DownloadCategoriesRepository.prototype,
+      'exists',
+    ).mockResolvedValue(true)
+    vi.spyOn(GamesRepository.prototype, 'findByName').mockResolvedValue({
+      name: 'Quake',
+      gamedigId: null,
+      etiId: null,
+    })
+    const createMock = vi
+      .spyOn(DownloadsRepository.prototype, 'create')
+      .mockResolvedValue(createdDownload)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({
+        categoryId: '4',
+        gameName: 'Quake',
+        isMustHave: 'true',
+      }),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categoryId: 4,
+        gameName: 'Quake',
+        isMustHave: true,
+      }),
+    )
+  })
+
+  it('refuses an unknown category with 400 downloadCategoryInvalid', async () => {
+    vi.spyOn(
+      DownloadCategoriesRepository.prototype,
+      'exists',
+    ).mockResolvedValue(false)
+    const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({ categoryId: '99' }),
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.downloadCategoryInvalid,
+    )
+    expect(createFile).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses an unknown game with 400 downloadGameInvalid', async () => {
+    vi.spyOn(GamesRepository.prototype, 'findByName').mockResolvedValue(null)
+    const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({ gameName: 'Nope' }),
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.downloadGameInvalid)
+    expect(createFile).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   it('should create a link download with the typed size', async () => {
@@ -233,6 +328,9 @@ describe('POST /general/downloads', () => {
       checksum: CHECKSUM,
       agentFileName: null,
       agentFileSize: null,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
     })
   })
 
@@ -281,6 +379,9 @@ describe('POST /general/downloads', () => {
         checksum: null,
         agentFileName: 'extra.iso',
         agentFileSize: 99,
+        categoryId: null,
+        gameName: null,
+        isMustHave: false,
       })
     })
 
