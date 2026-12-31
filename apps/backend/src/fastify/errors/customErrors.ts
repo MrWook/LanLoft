@@ -40,6 +40,7 @@ export enum ErrorCodes {
   tournamentNotEnoughTeams = 'tournamentNotEnoughTeams',
   tournamentSettingsInvalid = 'tournamentSettingsInvalid',
   tournamentSettingsLocked = 'tournamentSettingsLocked',
+  tournamentLimitBelowSignUps = 'tournamentLimitBelowSignUps',
 }
 
 interface ErrorDefinition {
@@ -170,6 +171,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.tournamentSettingsLocked]: {
     message:
       'The settings can no longer be changed once the tournament has started',
+  },
+  [ErrorCodes.tournamentLimitBelowSignUps]: {
+    message:
+      'More teams have signed up, or a team has more members, than the limits allow',
   },
 }
 

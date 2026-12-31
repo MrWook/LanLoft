@@ -7,6 +7,8 @@ import {
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import GamesRepository from '../../../db/repository/Games'
 import TournamentRepository from '../../../db/repository/Tournament'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import TournamentError from '../../../services/tournament/TournamentError'
 import type {
   TournamentsTable,
   TournamentsTableNew,
@@ -116,6 +118,29 @@ describe('PUT /gaming/tournaments/:id', () => {
         settings: { bestOf: 3 },
       },
     ])
+  })
+
+  it('should answer limits below the sign-ups with the code the repository refuses them with', async () => {
+    mockGame()
+    vi.spyOn(TournamentRepository.prototype, 'update').mockRejectedValue(
+      new TournamentError(ErrorCodes.tournamentLimitBelowSignUps),
+    )
+
+    const response = await inject({ ...body, maxTeams: 2 })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('tournamentLimitBelowSignUps')
+  })
+
+  it('should not hide an error that is not a tournament error', async () => {
+    mockGame()
+    vi.spyOn(TournamentRepository.prototype, 'update').mockRejectedValue(
+      new Error('connection lost'),
+    )
+
+    const response = await inject(body)
+
+    expect(response.statusCode).toBe(500)
   })
 
   it('should answer 404 for an unknown tournament', async () => {

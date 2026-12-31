@@ -7,6 +7,8 @@ import {
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { ErrorCodes } from '~/src/fastify/errors/customErrors'
+import TournamentError from '~/src/services/tournament/TournamentError'
 
 describe('TournamentRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -239,6 +241,64 @@ describe('TournamentRepository', () => {
       await repository.deleteEntry(tournament.id)
 
       expect(await repository.update(tournament.id, () => ({}))).toBe(false)
+    })
+
+    describe('of a tournament with sign-ups', () => {
+      // Three teams, the largest of them with three members
+      const seedSignedUp = async () => {
+        const tournament = await seedTournament({ teamSize: 4, maxTeams: 8 })
+        await repository.seedTeam(tournament.id, { name: 'a' }, [
+          { guestName: 'a1' },
+          { guestName: 'a2' },
+          { guestName: 'a3' },
+        ])
+        await repository.seedTeam(tournament.id, { name: 'b' }, [
+          { guestName: 'b1' },
+        ])
+        await repository.seedTeam(tournament.id, { name: 'c' })
+        return tournament
+      }
+
+      const refusalOf = async (promise: Promise<unknown>) => {
+        const error = await promise.then(
+          () => null,
+          (reason: unknown) => reason,
+        )
+        expect(error).toBeInstanceOf(TournamentError)
+        return (error as TournamentError).code
+      }
+
+      it.each([
+        ['fewer teams than have signed up', { maxTeams: 2 }],
+        ['smaller teams than the largest one', { teamSize: 2 }],
+      ])('should refuse %s and change nothing', async (_name, changes) => {
+        const tournament = await seedSignedUp()
+
+        expect(
+          await refusalOf(
+            repository.update(tournament.id, () => ({
+              name: 'renamed',
+              ...changes,
+            })),
+          ),
+        ).toBe(ErrorCodes.tournamentLimitBelowSignUps)
+        expect(await repository.findById(tournament.id)).toMatchObject({
+          name: 'someTournament',
+          teamSize: 4,
+          maxTeams: 8,
+        })
+      })
+
+      it.each([
+        ['as many teams as have signed up', { maxTeams: 3 }],
+        ['no limit of teams', { maxTeams: null }],
+        ['teams as large as the largest one', { teamSize: 3 }],
+      ])('should allow %s', async (_name, changes) => {
+        const tournament = await seedSignedUp()
+
+        expect(await repository.update(tournament.id, () => changes)).toBe(true)
+        expect(await repository.findById(tournament.id)).toMatchObject(changes)
+      })
     })
   })
 

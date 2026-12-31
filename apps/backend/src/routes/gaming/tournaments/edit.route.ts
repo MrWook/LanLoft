@@ -13,6 +13,7 @@ import type { TournamentsTable } from '../../../db/schema/tournament/tournaments
 import prepareTournamentFields, {
   type TournamentFields,
 } from './helper/prepareTournamentFields'
+import rethrowTournamentError from './helper/rethrowTournamentError'
 
 // What the matches and the standings of a started tournament are built on. It is compared by value and by what the
 // settings resolve to, since the edit form sends the whole tournament again.
@@ -59,22 +60,27 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         'tournamentEdit',
       )
 
-      const updated = await tournamentRepository.update(
-        request.params.id,
-        (current) => {
-          const hasStarted =
-            current.status === TournamentStatus.RUNNING ||
-            current.status === TournamentStatus.DONE
+      let updated = false
+      try {
+        updated = await tournamentRepository.update(
+          request.params.id,
+          (current) => {
+            const hasStarted =
+              current.status === TournamentStatus.RUNNING ||
+              current.status === TournamentStatus.DONE
 
-          if (hasStarted && isPlayRuleChanged(current, fields)) {
-            throw fastify.customErrors.tournamentSettingsLocked({
-              origin: 'tournamentEdit',
-            })
-          }
+            if (hasStarted && isPlayRuleChanged(current, fields)) {
+              throw fastify.customErrors.tournamentSettingsLocked({
+                origin: 'tournamentEdit',
+              })
+            }
 
-          return fields
-        },
-      )
+            return fields
+          },
+        )
+      } catch (error) {
+        rethrowTournamentError(fastify, error, 'tournamentEdit')
+      }
       if (!updated) {
         throw fastify.customErrors.notFound({ origin: 'tournamentEdit' })
       }

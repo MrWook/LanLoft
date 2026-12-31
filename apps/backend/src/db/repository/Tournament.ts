@@ -5,8 +5,43 @@ import tournamentsTable, {
   TournamentsTableNew,
 } from '../schema/tournament/tournaments'
 import tournamentTeamsTable from '../schema/tournament/tournamentTeams'
+import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembers'
 import gamesTable from '../schema/independent/games'
+import TournamentError from '../../services/tournament/TournamentError'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+
+type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+// The teams that signed up must still fit: no fewer teams than have signed up, no smaller teams than the largest one
+const refuseLimitsBelowSignUps = async (
+  transaction: Transaction,
+  id: number,
+  { maxTeams, teamSize }: Partial<TournamentsTableNew>,
+) => {
+  if (typeof maxTeams === 'number') {
+    const [{ teams }] = await transaction
+      .select({ teams: count() })
+      .from(tournamentTeamsTable)
+      .where(eq(tournamentTeamsTable.tournamentId, id))
+      .execute()
+    if (teams > maxTeams) {
+      throw new TournamentError(ErrorCodes.tournamentLimitBelowSignUps)
+    }
+  }
+
+  if (typeof teamSize === 'number') {
+    const teams = await transaction
+      .select({ members: count() })
+      .from(tournamentTeamMembersTable)
+      .where(eq(tournamentTeamMembersTable.tournamentId, id))
+      .groupBy(tournamentTeamMembersTable.teamId)
+      .execute()
+    if (teams.some(({ members }) => members > teamSize)) {
+      throw new TournamentError(ErrorCodes.tournamentLimitBelowSignUps)
+    }
+  }
+}
 
 export interface TournamentListRow extends TournamentsTable {
   // the ETI id of the tournament's game, which the playing list is keyed by
@@ -67,8 +102,9 @@ class TournamentRepository {
   }
 
   // The tournament stays locked from reading it until the changes are stored, so two edits at the same time
-  // can't overwrite each other. compute gets the current tournament and may throw to refuse the change, false
-  // when the tournament does not exist.
+  // can't overwrite each other, nor can a team sign up in between. compute gets the current tournament and may throw
+  // to refuse the change, false when the tournament does not exist. A limit below the teams that signed up throws
+  // tournamentLimitBelowSignUps.
   async update(
     id: number,
     compute: (current: TournamentsTable) => Partial<TournamentsTableNew>,
@@ -86,6 +122,7 @@ class TournamentRepository {
         }
 
         const changes = compute(result[0])
+        await refuseLimitsBelowSignUps(transaction, id, changes)
         // Drizzle leaves the undefined values out and refuses to update with nothing to set
         if (Object.values(changes).some((value) => value !== undefined)) {
           await transaction

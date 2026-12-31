@@ -353,6 +353,7 @@ const tournamentErrorCodes = [
   'tournamentNotEnoughTeams',
   'tournamentSettingsInvalid',
   'tournamentSettingsLocked',
+  'tournamentLimitBelowSignUps',
 ]
 
 describe('the tournament texts', () => {

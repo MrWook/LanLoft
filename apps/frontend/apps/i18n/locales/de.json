@@ -800,7 +800,8 @@
       "tournamentResultLocked": "Das Ergebnis lässt sich nicht mehr ändern, das nächste Match wurde schon gespielt.",
       "tournamentNotEnoughTeams": "Es gibt nicht genug Teams, um das Turnier zu starten.",
       "tournamentSettingsInvalid": "Die Einstellungen passen nicht zum Modus des Turniers.",
-      "tournamentSettingsLocked": "Die Einstellungen lassen sich nicht mehr ändern, weil das Turnier schon gestartet ist."
+      "tournamentSettingsLocked": "Die Einstellungen lassen sich nicht mehr ändern, weil das Turnier schon gestartet ist.",
+      "tournamentLimitBelowSignUps": "Es nehmen schon mehr Teams teil oder ein Team hat mehr Mitglieder, als die neuen Grenzen zulassen."
     }
   },
   "server": {
