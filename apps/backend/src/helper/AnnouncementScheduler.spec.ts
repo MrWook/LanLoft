@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import sendAnnouncement from '../services/announcements/sendAnnouncement'
 import type { DueScheduledAnnouncement } from '../db/repository/ScheduledAnnouncements'
 import AnnouncementScheduler from './AnnouncementScheduler'
 
@@ -78,6 +79,39 @@ describe('AnnouncementScheduler', () => {
       scheduledId: 2,
       dueBy: now,
     })
+  })
+
+  it('should resolve a seating table target when the entry is due', async () => {
+    const targets = [{ kind: AnnouncementTargetKind.SEATING_TABLE, id: 5 }]
+    const resolveRecipients = vi
+      .fn<(targets: DueScheduledAnnouncement['targets']) => Promise<number[]>>()
+      .mockResolvedValue([7])
+    const announceWithId = vi.fn().mockResolvedValue({ outcome: 'sent', id: 1 })
+    // The seats can change until the entry is due, so the table is read at the run and not before.
+    send.mockImplementation(async (entry) => {
+      const result = await sendAnnouncement(
+        {
+          notifier: { announceWithId },
+          scheduled: { resolveRecipients, settleUnchanged: vi.fn() },
+          settings: { findAll: vi.fn() },
+          publish: vi.fn(),
+          log: { warn: vi.fn() },
+        },
+        entry,
+      )
+      return result.outcome === 'sent'
+    })
+    findDue.mockResolvedValue([due({ id: 1, message: 'Tisch', targets })])
+    expect(resolveRecipients).not.toHaveBeenCalled()
+
+    await createScheduler().runNow()
+
+    expect(resolveRecipients).toHaveBeenCalledExactlyOnceWith(targets)
+    expect(announceWithId).toHaveBeenCalledExactlyOnceWith(
+      'Tisch',
+      [7],
+      expect.objectContaining({ id: 1 }),
+    )
   })
 
   it('should hand the repeat of a due entry on to the send', async () => {

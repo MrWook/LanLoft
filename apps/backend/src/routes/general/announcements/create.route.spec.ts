@@ -188,6 +188,41 @@ describe('POST /general/announcements', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith('Finale', [4], undefined)
   })
 
+  it('should accept the targets of a table, an area and a game', async () => {
+    const targets = [
+      { kind: AnnouncementTargetKind.SEATING_TABLE, id: 5 },
+      { kind: AnnouncementTargetKind.SEATING_AREA, id: 6 },
+      { kind: AnnouncementTargetKind.GAME, id: 7 },
+    ]
+    mockMissing()
+    const resolve = mockResolve([8])
+    const send = mockSend(9)
+
+    const response = await post({ message: 'Aufbau', targets })
+
+    expect(response.statusCode).toBe(200)
+    expect(resolve).toHaveBeenCalledExactlyOnceWith(targets)
+    expect(send).toHaveBeenCalledExactlyOnceWith('Aufbau', [8], undefined)
+  })
+
+  it('should refuse a game that is gone', async () => {
+    mockMissing([{ kind: AnnouncementTargetKind.GAME, id: 404 }])
+    const send = mockSend()
+    const store = mockStore()
+
+    const response = await post({
+      message: 'Spiel',
+      targets: [{ kind: AnnouncementTargetKind.GAME, id: 404 }],
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({
+      code: 'announcementRecipientNotFound',
+    })
+    expect(send).not.toHaveBeenCalled()
+    expect(store).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['in the past', '2019-11-22T12:00:00.000Z'],
     ['in the current minute', '2019-11-22T13:00:59.000Z'],
