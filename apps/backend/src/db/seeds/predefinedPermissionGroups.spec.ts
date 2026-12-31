@@ -43,9 +43,14 @@ describe('predefined permission groups', () => {
       path.join(migrations, folder!, 'migration.sql'),
       'utf8',
     )
-    const pairs = [...sql.matchAll(/'([A-Za-z]+)', '([A-Za-z]+)'/g)].map(
-      (match) => `${match[1]}:${match[2]}`,
-    )
+    // the first row of the union names its columns with an alias
+    const pairs = [
+      ...sql.matchAll(
+        /'([A-Za-z]+)'(?: AS `\w+`)?, '([A-Za-z]+)'(?: AS `\w+`)?/g,
+      ),
+    ].map((match) => `${match[1]}:${match[2]}`)
+    // every row of the grants table starts with SELECT and a quoted group name; the outer select names columns
+    const rows = sql.match(/SELECT '[A-Za-z]+'(?: AS `\w+`)?, '/g) ?? []
     const known = new Set(
       predefinedGrants().map(
         (grant) => `${grant.groupName}:${grant.routeName}`,
@@ -53,6 +58,7 @@ describe('predefined permission groups', () => {
     )
 
     expect(pairs.length).toBeGreaterThan(0)
+    expect(pairs).toHaveLength(rows.length)
     expect(pairs.filter((pair) => !known.has(pair))).toEqual([])
   })
 })
