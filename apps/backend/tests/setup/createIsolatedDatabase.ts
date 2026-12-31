@@ -6,6 +6,8 @@ import { migrate } from 'drizzle-orm/mysql2/migrator'
 
 export interface IsolatedDatabase {
   db: MySql2Database
+  // Another connection to the same database, for a spec that runs two transactions at once; stop closes it
+  connect: () => Promise<MySql2Database>
   stop: () => Promise<void>
 }
 
@@ -32,10 +34,21 @@ export default async function createIsolatedDatabase(): Promise<IsolatedDatabase
     migrationsFolder: path.join(__dirname, '../../src/db/migrations'),
   })
 
+  const others: mysql.Connection[] = []
+
   return {
     db,
+    connect: async () => {
+      const other = await mysql.createConnection({ ...options, database: name })
+      others.push(other)
+      return drizzle({ client: other })
+    },
     stop: async () => {
-      await connection.end()
+      await Promise.all(
+        [connection, ...others].map(async (open) => {
+          await open.end()
+        }),
+      )
       const cleanup = await mysql.createConnection(options)
       await cleanup.query(`DROP DATABASE \`${name}\``)
       await cleanup.end()

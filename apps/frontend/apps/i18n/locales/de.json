@@ -681,6 +681,7 @@
         "adminOrders": "Bestellungen verwalten",
         "adminOrdersBalance": "Guthaben",
         "adminOrdersCatalog": "Bestellangebot",
+        "adminParties": "Partys",
         "adminPermissionGroups": "Berechtigungsgruppen",
         "adminSeating": "Sitzpläne",
         "adminSettings": "Einstellungen",
@@ -817,7 +818,8 @@
         "dutyList": "Den Dienstplan ansehen",
         "dutyCreate": "Eine Schicht einplanen",
         "dutyEdit": "Eine Schicht bearbeiten",
-        "dutyDelete": "Eine Schicht löschen"
+        "dutyDelete": "Eine Schicht löschen",
+        "partiesArchive": "Eine Party archivieren und die nächste anlegen"
       }
     },
     "ordersAdmin": {
@@ -1548,7 +1550,9 @@
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
       "currentPasswordInvalid": "Das aktuelle Passwort ist falsch.",
       "passwordUnchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
-      "registrationClosed": "Die Registrierung ist ausgeschaltet."
+      "registrationClosed": "Die Registrierung ist ausgeschaltet.",
+      "partyJustArchived": "Eine Party wurde vor weniger als einer Minute archiviert.",
+      "partyOpenMoney": "Es sind noch Guthaben oder unbezahlte Bestellungen offen, das Archivieren würde sie löschen."
     }
   },
   "server": {

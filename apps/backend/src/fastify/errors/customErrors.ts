@@ -83,6 +83,8 @@ export enum ErrorCodes {
   permissionNotHeld = 'permissionNotHeld',
   boardLendInvalid = 'boardLendInvalid',
   dutyShiftInvalid = 'dutyShiftInvalid',
+  partyJustArchived = 'partyJustArchived',
+  partyOpenMoney = 'partyOpenMoney',
 }
 
 interface ErrorDefinition {
@@ -346,6 +348,13 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.dutyShiftInvalid]: {
     message: 'A duty shift must end after it starts',
+  },
+  [ErrorCodes.partyJustArchived]: {
+    message: 'A party was archived less than a minute ago',
+  },
+  [ErrorCodes.partyOpenMoney]: {
+    message:
+      'Balances or unpaid orders are still open, the archive would delete them',
   },
   [ErrorCodes.permissionNotHeld]: {
     message:

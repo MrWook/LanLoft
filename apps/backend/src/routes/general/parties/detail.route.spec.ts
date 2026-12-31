@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from 'vitest'
+import PartiesRepository from '../../../db/repository/Parties'
+import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
+import {
+  sessionCookies,
+  setupPartiesApp,
+} from '../../../../tests/parties/partiesApp'
+import { emptyRecap } from '../../../../tests/db/repositories/PartiesTest'
+import detailRoute from './detail.route'
+
+const party = () => ({
+  id: 3,
+  name: 'LanLoft 2026',
+  start: new Date('2026-11-20T00:00:00.000Z'),
+  end: new Date('2026-11-22T00:00:00.000Z'),
+  createdAt: new Date('2026-11-23T10:00:00.000Z'),
+  recap: emptyRecap(),
+})
+
+describe('GET /general/parties/:id', () => {
+  it('is public', async () => {
+    // Fastify adds a HEAD next to every GET
+    const routes = await routeConfigsOf(detailRoute)
+    expect(routes.filter(({ method }) => method === 'GET')).toEqual([
+      {
+        method: 'GET',
+        config: { name: 'partyDetail', isPermissionNeeded: false },
+      },
+    ])
+  })
+
+  it('detail of an unknown id is 404', async () => {
+    const findByIdMock = vi
+      .spyOn(PartiesRepository.prototype, 'findById')
+      .mockResolvedValue(null)
+    const app = await setupPartiesApp(detailRoute)
+
+    const response = await app.inject({ method: 'GET', url: '/parties/99' })
+
+    expect(response.statusCode).toBe(404)
+    expect(findByIdMock).toHaveBeenCalledWith(99)
+  })
+
+  it('leaves money out for guests', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(party())
+    const app = await setupPartiesApp(detailRoute)
+
+    const guest = await app.inject({ method: 'GET', url: '/parties/3' })
+    const invalid = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: { authorization: 'not-a-token' },
+    })
+    const attendee = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'attendee'),
+    })
+
+    for (const response of [guest, invalid, attendee]) {
+      expect(response.statusCode).toBe(200)
+      expect(response.json().recap).not.toHaveProperty('money')
+    }
+    expect(guest.json()).toMatchObject({
+      id: 3,
+      name: 'LanLoft 2026',
+      start: '2026-11-20T00:00:00.000Z',
+      end: '2026-11-22T00:00:00.000Z',
+      createdAt: '2026-11-23T10:00:00.000Z',
+    })
+  })
+
+  it('shows the money to whoever may see the orders report', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(party())
+    const app = await setupPartiesApp(detailRoute)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'admin'),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().recap.money).toEqual(emptyRecap().money)
+  })
+})

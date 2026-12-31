@@ -738,6 +738,7 @@
         "adminOrders": "Manage orders",
         "adminOrdersBalance": "Balances",
         "adminOrdersCatalog": "Order catalog",
+        "adminParties": "Parties",
         "adminPermissionGroups": "Permission groups",
         "adminSeating": "Seating plans",
         "adminSettings": "Settings",
@@ -874,7 +875,8 @@
         "dutyList": "View the duty rota",
         "dutyCreate": "Plan a duty shift",
         "dutyEdit": "Edit a duty shift",
-        "dutyDelete": "Delete a duty shift"
+        "dutyDelete": "Delete a duty shift",
+        "partiesArchive": "Archive a party and set up the next one"
       }
     },
     "ordersAdmin": {
@@ -1548,7 +1550,9 @@
       "passwordChangeRequired": "Choose a new password first.",
       "currentPasswordInvalid": "The current password is wrong.",
       "passwordUnchanged": "The new password has to differ from the current one.",
-      "registrationClosed": "Signing up is turned off."
+      "registrationClosed": "Signing up is turned off.",
+      "partyJustArchived": "A party was archived less than a minute ago.",
+      "partyOpenMoney": "Balances or unpaid orders are still open, archiving would delete them."
     }
   },
   "server": {

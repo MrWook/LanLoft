@@ -1,0 +1,206 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import { count, eq, sql } from 'drizzle-orm'
+import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
+import archiveParty from './archiveParty'
+import PartyArchiveError from './PartyArchiveError'
+import SettingsRepository from '~/src/db/repository/Settings'
+import PartiesRepository from '~/src/db/repository/Parties'
+import playingTable from '~/src/db/schema/independent/playing'
+import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
+import partiesTable from '~/src/db/schema/independent/parties'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
+import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
+import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
+import createIsolatedDatabase, {
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+
+const NEXT_PARTY = {
+  name: 'LanLoft 2027',
+  start: '2027-03-12',
+  end: '2027-03-14',
+  acceptOpenMoney: false,
+}
+
+// A database of its own: the archive empties whole tables, which the specs on the shared one would lose
+describe('archiveParty', () => {
+  let isolated: IsolatedDatabase
+  let userId: number
+  let settings: SettingsTestRepository
+  let balances: BalanceTestRepository
+
+  const countRows = async (
+    table:
+      | typeof playingTable
+      | typeof partiesTable
+      | typeof balanceTransactionsTable,
+  ) => {
+    const [{ total }] = await isolated.db
+      .select({ total: count() })
+      .from(table)
+      .execute()
+    return total
+  }
+
+  const expectRefusal = async (promise: Promise<unknown>, code: ErrorCodes) => {
+    const error: unknown = await promise.catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(PartyArchiveError)
+    expect((error as PartyArchiveError).code).toBe(code)
+  }
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    settings = new SettingsTestRepository(isolated.db)
+    balances = new BalanceTestRepository(isolated.db)
+    const permissionGroupId = (
+      await new PermissionGroupsTestRepository(isolated.db).seedEntry()
+    ).id
+    userId = (
+      await new UsersTestRepository(isolated.db).seedEntry({
+        permissionGroupId,
+      })
+    ).id
+  })
+
+  // The party that is running: its settings and a game someone plays
+  beforeEach(async () => {
+    for (const table of ['parties', 'playing', 'balanceTransactions']) {
+      await isolated.db.execute(sql.raw(`DELETE FROM \`${table}\``))
+    }
+    await settings.deleteAll()
+    for (const [name, value] of [
+      ['name', 'LanLoft 2026'],
+      ['lanPartyStart', '2026-11-20'],
+      ['lanPartyEnd', '2026-11-22'],
+      ['language', 'de'],
+    ]) {
+      await settings.seedEntry({ name, value })
+    }
+    await new PlayingTestRepository(isolated.db).seedEntry()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  afterAll(async () => {
+    await isolated.stop()
+  })
+
+  it('stores the recap of the running party and wipes it', async () => {
+    const id = await archiveParty(isolated.db, NEXT_PARTY)
+
+    const party = await new PartiesRepository(isolated.db).findById(id)
+    expect(party).toMatchObject({
+      name: 'LanLoft 2026',
+      start: new Date('2026-11-20T00:00:00.000Z'),
+      end: new Date('2026-11-22T00:00:00.000Z'),
+    })
+    expect(party!.recap.attendees.registered).toBe(1)
+    expect(party!.recap.money).toBeDefined()
+    expect(await countRows(playingTable)).toBe(0)
+  })
+
+  it('sets name, lanPartyStart and lanPartyEnd for the next party', async () => {
+    await archiveParty(isolated.db, NEXT_PARTY)
+
+    expect(await settings.findValue('name')).toBe('LanLoft 2027')
+    expect(await settings.findValue('lanPartyStart')).toBe('2027-03-12')
+    expect(await settings.findValue('lanPartyEnd')).toBe('2027-03-14')
+    expect(await settings.findValue('language')).toBe('de')
+  })
+
+  it('refuses a second archive within a minute', async () => {
+    await archiveParty(isolated.db, NEXT_PARTY)
+
+    await expectRefusal(
+      archiveParty(isolated.db, { ...NEXT_PARTY, name: 'Twice' }),
+      ErrorCodes.partyJustArchived,
+    )
+    expect(await countRows(partiesTable)).toBe(1)
+    expect(await settings.findValue('name')).toBe('LanLoft 2027')
+  })
+
+  // Two connections like two requests of the pool: the second waits for the lock of the first and then sees its row
+  it('refuses one of two archives sent at once', async () => {
+    const other = await isolated.connect()
+
+    const results = await Promise.allSettled([
+      archiveParty(isolated.db, NEXT_PARTY),
+      archiveParty(other, NEXT_PARTY),
+    ])
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ])
+    const refused = results.find((result) => result.status === 'rejected')
+    expect(refused?.reason).toEqual(
+      new PartyArchiveError(ErrorCodes.partyJustArchived),
+    )
+    expect(await countRows(partiesTable)).toBe(1)
+  })
+
+  it('archives again once the last archive is a minute old', async () => {
+    const id = await archiveParty(isolated.db, NEXT_PARTY)
+    // The database's clock wrote createdAt, so the spec ages the row with it too
+    await isolated.db
+      .update(partiesTable)
+      .set({ createdAt: sql`NOW() - INTERVAL 61 SECOND` })
+      .where(eq(partiesTable.id, id))
+      .execute()
+
+    await archiveParty(isolated.db, { ...NEXT_PARTY, name: 'LanLoft 2028' })
+
+    expect(await countRows(partiesTable)).toBe(2)
+  })
+
+  it('refuses open money without acceptOpenMoney', async () => {
+    await balances.seedTransaction(userId, 500, BalanceTransactionKind.TOP_UP)
+
+    await expectRefusal(
+      archiveParty(isolated.db, NEXT_PARTY),
+      ErrorCodes.partyOpenMoney,
+    )
+    expect(await countRows(partiesTable)).toBe(0)
+    expect(await countRows(balanceTransactionsTable)).toBe(1)
+
+    const id = await archiveParty(isolated.db, {
+      ...NEXT_PARTY,
+      acceptOpenMoney: true,
+    })
+
+    const party = await new PartiesRepository(isolated.db).findById(id)
+    expect(party!.recap.money!.balance.outstanding).toBe(500)
+    expect(await countRows(balanceTransactionsTable)).toBe(0)
+  })
+
+  it('rolls back everything on failure', async () => {
+    await balances.seedTransaction(userId, 500, BalanceTransactionKind.TOP_UP)
+    // The settings come last, after the parties row and the wipe
+    vi.spyOn(SettingsRepository.prototype, 'update').mockRejectedValue(
+      new Error('lost the connection'),
+    )
+
+    await expect(
+      archiveParty(isolated.db, { ...NEXT_PARTY, acceptOpenMoney: true }),
+    ).rejects.toThrow('lost the connection')
+
+    expect(await countRows(partiesTable)).toBe(0)
+    expect(await countRows(playingTable)).toBe(1)
+    expect(await countRows(balanceTransactionsTable)).toBe(1)
+    expect(await settings.findValue('name')).toBe('LanLoft 2026')
+  })
+})

@@ -1,0 +1,82 @@
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { isNotNull, or } from 'drizzle-orm'
+import usersTable from '../../db/schema/users'
+import playingTable from '../../db/schema/independent/playing'
+import ordersTable from '../../db/schema/orders/orders'
+import orderItemsTable from '../../db/schema/orders/orderItems'
+import balanceTransactionsTable from '../../db/schema/orders/balanceTransactions'
+import seatingOccupantsTable from '../../db/schema/seating/seatingOccupants'
+import tournamentsTable from '../../db/schema/tournament/tournaments'
+import tournamentTeamsTable from '../../db/schema/tournament/tournamentTeams'
+import tournamentTeamMembersTable from '../../db/schema/tournament/tournamentTeamMembers'
+import tournamentMatchesTable from '../../db/schema/tournament/tournamentMatches'
+import tournamentMatchTeamsTable from '../../db/schema/tournament/tournamentMatchTeams'
+import announcementsTable from '../../db/schema/independent/announcements'
+import announcementUsersTable from '../../db/schema/announcementUsers'
+import pollTable from '../../db/schema/poll/poll'
+import pollItemsTable from '../../db/schema/poll/pollItems'
+import pollVotesTable from '../../db/schema/poll/pollVotes'
+import gameSearchTable from '../../db/schema/gameSearch'
+import gameSearchUsersTable from '../../db/schema/gameSearchUsers'
+import timetableTable from '../../db/schema/independent/timetable'
+import feedbackTable from '../../db/schema/independent/feedback'
+import boardPostsTable from '../../db/schema/boardPosts'
+import dutyShiftsTable from '../../db/schema/dutyShifts'
+import gameServerStatusEventsTable from '../../db/schema/gameServerStatusEvents'
+
+export type Transaction = Parameters<
+  Parameters<MySql2Database['transaction']>[0]
+>[0]
+
+// The children of each group come before their parents, so no delete waits on a cascade or trips a restrict
+const WIPED_TABLES = [
+  tournamentMatchTeamsTable,
+  tournamentTeamMembersTable,
+  tournamentMatchesTable,
+  tournamentTeamsTable,
+  tournamentsTable,
+  balanceTransactionsTable,
+  orderItemsTable,
+  ordersTable,
+  pollVotesTable,
+  pollItemsTable,
+  pollTable,
+  announcementUsersTable,
+  announcementsTable,
+  gameSearchUsersTable,
+  gameSearchTable,
+  seatingOccupantsTable,
+  playingTable,
+  timetableTable,
+  feedbackTable,
+  boardPostsTable,
+  dutyShiftsTable,
+  gameServerStatusEventsTable,
+]
+
+// Empties what belongs to one party and keeps what the next one reuses: users and groups, games, seating plans, the
+// catalog, the cards and the settings. A card's balance is the sum of its user's transactions, so it is 0 afterwards
+const wipeParty = async (tx: Transaction): Promise<void> => {
+  // The matches point at each other; cut those links first, so the delete never depends on the order InnoDB visits
+  // the rows in
+  await tx
+    .update(tournamentMatchesTable)
+    .set({ nextMatchId: null, loserNextMatchId: null })
+    .where(
+      or(
+        isNotNull(tournamentMatchesTable.nextMatchId),
+        isNotNull(tournamentMatchesTable.loserNextMatchId),
+      ),
+    )
+    .execute()
+  for (const table of WIPED_TABLES) {
+    await tx.delete(table).execute()
+  }
+  await tx
+    .update(usersTable)
+    .set({ paidAt: null, checkedInAt: null })
+    .where(or(isNotNull(usersTable.paidAt), isNotNull(usersTable.checkedInAt)))
+    .execute()
+}
+
+export default wipeParty

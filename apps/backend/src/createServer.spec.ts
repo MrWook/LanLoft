@@ -46,6 +46,32 @@ describe('routes', () => {
     await app.close()
   })
 
+  // a user of the seeded user group, which the status check of the authentication hook finds in the database
+  const attendeeCookie = async () => {
+    const username = `attendee-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+    const result = await app.db
+      .insert(usersTable)
+      .values({
+        username,
+        password: 'somePassword',
+        status: UserStatus.ACTIVE,
+        isSuper: false,
+        permissionGroupId: 2,
+      })
+      .execute()
+    return {
+      [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
+        {
+          userId: result[0].insertId,
+          username,
+          permissionGroupId: 2,
+          isSuper: false,
+        },
+        { expiresIn: '1h' },
+      ),
+    }
+  }
+
   // the frontend calls these urls, see composables/pages/gaming/usePlaying.ts
   it.each([
     ['GET', '/api/gaming/playing/games'],
@@ -141,32 +167,6 @@ describe('routes', () => {
   })
 
   describe('duty rota', () => {
-    // a user of the seeded user group, which the status check of the authentication hook finds in the database
-    const attendeeCookie = async () => {
-      const username = `duty-${Date.now()}`
-      const result = await app.db
-        .insert(usersTable)
-        .values({
-          username,
-          password: 'somePassword',
-          status: UserStatus.ACTIVE,
-          isSuper: false,
-          permissionGroupId: 2,
-        })
-        .execute()
-      return {
-        [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
-          {
-            userId: result[0].insertId,
-            username,
-            permissionGroupId: 2,
-            isSuper: false,
-          },
-          { expiresIn: '1h' },
-        ),
-      }
-    }
-
     const shift = {
       title: 'Entrance desk',
       userId: null,
@@ -219,6 +219,34 @@ describe('routes', () => {
 
       expect(response.statusCode).toBe(200)
       expect(Object.keys(response.json())).toEqual(['running', 'next'])
+    })
+  })
+
+  describe('parties', () => {
+    it('archive needs the permission (403 for group 2)', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/admin/parties/archive',
+        cookies: await attendeeCookie(),
+        payload: {
+          name: 'LanLoft 2027',
+          start: '2027-03-12',
+          end: '2027-03-14',
+          acceptOpenMoney: false,
+        },
+      })
+
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('serves the recap of the running party without login', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/general/parties/live',
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.json().recap).not.toHaveProperty('money')
     })
   })
 

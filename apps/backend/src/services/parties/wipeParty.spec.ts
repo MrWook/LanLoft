@@ -1,0 +1,262 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { count, eq } from 'drizzle-orm'
+import type { MySqlTable } from 'drizzle-orm/mysql-core'
+import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
+import wipeParty from './wipeParty'
+import usersTable from '~/src/db/schema/users'
+import gamesTable from '~/src/db/schema/independent/games'
+import settingsTable from '~/src/db/schema/independent/settings'
+import seatingPlansTable from '~/src/db/schema/seating/seatingPlans'
+import seatingSeatsTable from '~/src/db/schema/seating/seatingSeats'
+import gameServersTable from '~/src/db/schema/gameServers'
+import itemsTable from '~/src/db/schema/orders/items'
+import paymentMethodsTable from '~/src/db/schema/orders/paymentMethods'
+import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
+import playingTable from '~/src/db/schema/independent/playing'
+import ordersTable from '~/src/db/schema/orders/orders'
+import orderItemsTable from '~/src/db/schema/orders/orderItems'
+import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
+import seatingOccupantsTable from '~/src/db/schema/seating/seatingOccupants'
+import tournamentsTable from '~/src/db/schema/tournament/tournaments'
+import tournamentTeamsTable from '~/src/db/schema/tournament/tournamentTeams'
+import tournamentTeamMembersTable from '~/src/db/schema/tournament/tournamentTeamMembers'
+import tournamentMatchesTable from '~/src/db/schema/tournament/tournamentMatches'
+import tournamentMatchTeamsTable from '~/src/db/schema/tournament/tournamentMatchTeams'
+import announcementsTable from '~/src/db/schema/independent/announcements'
+import announcementUsersTable from '~/src/db/schema/announcementUsers'
+import pollTable from '~/src/db/schema/poll/poll'
+import pollItemsTable from '~/src/db/schema/poll/pollItems'
+import pollVotesTable from '~/src/db/schema/poll/pollVotes'
+import gameSearchTable from '~/src/db/schema/gameSearch'
+import gameSearchUsersTable from '~/src/db/schema/gameSearchUsers'
+import timetableTable from '~/src/db/schema/independent/timetable'
+import feedbackTable from '~/src/db/schema/independent/feedback'
+import boardPostsTable from '~/src/db/schema/boardPosts'
+import dutyShiftsTable from '~/src/db/schema/dutyShifts'
+import gameServerStatusEventsTable from '~/src/db/schema/gameServerStatusEvents'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import GamesTestRepository from '~/tests/db/repositories/GamesTest'
+import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
+import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import PollTestRepository from '~/tests/db/repositories/PollTest'
+import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
+import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
+import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
+import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
+import AnnouncementsTestRepository from '~/tests/db/repositories/AnnouncementsTest'
+import GameSearchTestRepository from '~/tests/db/repositories/GameSearchTest'
+import TimetableTestRepository from '~/tests/db/repositories/TimetableTest'
+import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
+import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
+import DutyShiftsTestRepository from '~/tests/db/repositories/DutyShiftsTest'
+import GameServersTestRepository from '~/tests/db/repositories/GameServersTest'
+import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
+import createIsolatedDatabase, {
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+
+const NOW = new Date('2026-11-21T12:00:00.000Z')
+const CARD_UID = '04A1B2C3'
+
+// The tables of the party, each of which the seed fills
+const WIPED: Record<string, MySqlTable> = {
+  playing: playingTable,
+  orders: ordersTable,
+  orderItems: orderItemsTable,
+  balanceTransactions: balanceTransactionsTable,
+  seatingOccupants: seatingOccupantsTable,
+  tournaments: tournamentsTable,
+  tournamentTeams: tournamentTeamsTable,
+  tournamentTeamMembers: tournamentTeamMembersTable,
+  tournamentMatches: tournamentMatchesTable,
+  tournamentMatchTeams: tournamentMatchTeamsTable,
+  announcements: announcementsTable,
+  announcementUsers: announcementUsersTable,
+  poll: pollTable,
+  pollItems: pollItemsTable,
+  pollVotes: pollVotesTable,
+  gameSearch: gameSearchTable,
+  gameSearchUsers: gameSearchUsersTable,
+  timetable: timetableTable,
+  feedback: feedbackTable,
+  boardPosts: boardPostsTable,
+  dutyShifts: dutyShiftsTable,
+  gameServerStatusEvents: gameServerStatusEventsTable,
+}
+
+// What outlives the party
+const KEPT: Record<string, MySqlTable> = {
+  users: usersTable,
+  games: gamesTable,
+  settings: settingsTable,
+  seatingPlans: seatingPlansTable,
+  seatingSeats: seatingSeatsTable,
+  gameServers: gameServersTable,
+  items: itemsTable,
+  paymentMethods: paymentMethodsTable,
+  balanceCards: balanceCardsTable,
+}
+
+// A database of its own: the wipe empties whole tables, which the specs on the shared one would lose
+describe('wipeParty', () => {
+  let isolated: IsolatedDatabase
+  let userId: number
+  let otherUserId: number
+
+  const countRows = async (table: MySqlTable) => {
+    const [{ total }] = await isolated.db
+      .select({ total: count() })
+      .from(table)
+      .execute()
+    return total
+  }
+
+  const countAll = async (tables: Record<string, MySqlTable>) =>
+    Object.fromEntries(
+      await Promise.all(
+        Object.entries(tables).map(
+          async ([name, table]) => [name, await countRows(table)] as const,
+        ),
+      ),
+    )
+
+  // One row or more in every table of the party, linked the way the app links them
+  const seedParty = async () => {
+    const { db } = isolated
+    await new PlayingTestRepository(db).seedEntry()
+
+    const catalog = new OrderCatalogTestRepository(db)
+    const itemId = await catalog.seedItem()
+    const paymentMethodId = await catalog.seedPaymentMethod()
+    const { id: orderId } = await new OrdersTestRepository(db).place(
+      userId,
+      {
+        paymentMethodId,
+        note: '',
+        lines: [{ kind: OrderLineKind.ITEM, id: itemId, quantity: 1 }],
+      },
+      NOW,
+    )
+    const balances = new BalanceTestRepository(db)
+    await balances.linkCard(userId, CARD_UID, NOW)
+    await balances.seedTransaction(userId, 500)
+
+    const seating = new SeatingTestRepository(db)
+    const plan = await seating.seedPlan({ isActive: true })
+    const { seatIds } = await seating.seedTable(plan.id, {
+      seats: [{ side: SeatingSide.TOP, position: 0, label: 'A1' }],
+    })
+    await seating.seatUser(seatIds[0], userId)
+
+    const tournaments = new TournamentTestRepository(db)
+    const tournament = await tournaments.seedEntry()
+    const team = await tournaments.seedTeam(tournament.id, {}, [{ userId }])
+    await tournaments.seedMatch(tournament.id, {}, [{ teamId: team.id }])
+
+    const announcement = await new AnnouncementsTestRepository(db).seedEntry()
+    await db
+      .insert(announcementUsersTable)
+      .values({ announcementId: announcement.id, userId })
+      .execute()
+
+    const poll = await new PollTestRepository(db).seedEntry()
+    await db
+      .insert(pollVotesTable)
+      .values({ pollId: poll.id, itemId: poll.items[0].id, userId })
+      .execute()
+
+    const game = await new GamesTestRepository(db).seedEntry()
+    await new GameSearchTestRepository(db).seedSearch(
+      userId,
+      { gameName: game.name },
+      [otherUserId],
+    )
+    await new TimetableTestRepository(db).seedEntry()
+    await new FeedbackTestRepository(db).seedEntry()
+    await new BoardPostsTestRepository(db).seedEntry(userId)
+    await new DutyShiftsTestRepository(db).seedEntry({ userId })
+    const server = await new GameServersTestRepository(db).seedEntry()
+    await db
+      .insert(gameServerStatusEventsTable)
+      .values({ gameServerId: server.id, online: true, at: NOW })
+      .execute()
+
+    await new SettingsTestRepository(db).seedEntry({
+      name: 'name',
+      value: 'LanLoft',
+    })
+    await db
+      .update(usersTable)
+      .set({ paidAt: NOW, checkedInAt: NOW })
+      .where(eq(usersTable.id, userId))
+      .execute()
+
+    return { orderId }
+  }
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    const permissionGroupId = (
+      await new PermissionGroupsTestRepository(isolated.db).seedEntry()
+    ).id
+    const users = new UsersTestRepository(isolated.db)
+    userId = (await users.seedEntry({ permissionGroupId })).id
+    otherUserId = (await users.seedEntry({ permissionGroupId })).id
+    await seedParty()
+  })
+
+  afterAll(async () => {
+    await isolated.stop()
+  })
+
+  it('wipes the party tables and keeps users, games, seating plans and settings', async () => {
+    const seeded = await countAll(WIPED)
+    expect(Object.entries(seeded).filter(([, total]) => total === 0)).toEqual(
+      [],
+    )
+    const kept = await countAll(KEPT)
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await countAll(WIPED)).toEqual(
+      Object.fromEntries(Object.keys(WIPED).map((name) => [name, 0])),
+    )
+    expect(await countAll(KEPT)).toEqual(kept)
+    const users = await isolated.db
+      .select({
+        paidAt: usersTable.paidAt,
+        checkedInAt: usersTable.checkedInAt,
+      })
+      .from(usersTable)
+      .execute()
+    expect(users).toEqual([
+      { paidAt: null, checkedInAt: null },
+      { paidAt: null, checkedInAt: null },
+    ])
+  })
+
+  it('resets balance cards to 0', async () => {
+    const balances = new BalanceTestRepository(isolated.db)
+    await balances.seedTransaction(userId, 700)
+    await balances.seedTransaction(otherUserId, 300)
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    // The card stays linked, its balance is the sum of the transactions the wipe deleted
+    expect(await balances.findUserIdByCard(CARD_UID)).toBe(userId)
+    expect(await balances.balanceOf(userId)).toBe(0)
+    expect(await balances.balanceOf(otherUserId)).toBe(0)
+    expect(await balances.totals()).toEqual({
+      topUps: 0,
+      payouts: 0,
+      spent: 0,
+      outstanding: 0,
+    })
+  })
+})

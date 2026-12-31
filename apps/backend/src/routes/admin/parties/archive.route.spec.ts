@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import archiveParty from '../../../services/parties/archiveParty'
+import PartyArchiveError from '../../../services/parties/PartyArchiveError'
+import setupFastify from '../../../../tests/setup/setupFastify'
+import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
+import archiveRoute from './archive.route'
+
+vi.mock('../../../services/parties/archiveParty', () => ({ default: vi.fn() }))
+
+const NEXT_PARTY = {
+  name: 'LanLoft 2027',
+  start: '2027-03-12',
+  end: '2027-03-14',
+  acceptOpenMoney: false,
+}
+
+const archive = async (payload: object) => {
+  const app = await setupFastify()
+  app.register(archiveRoute, { prefix: '/parties' })
+  return await app.inject({ method: 'POST', url: '/parties/archive', payload })
+}
+
+describe('POST /admin/parties/archive', () => {
+  it('needs a permission and publishes every topic the wipe touches', async () => {
+    expect(await routeConfigsOf(archiveRoute)).toEqual([
+      {
+        method: 'POST',
+        config: {
+          name: 'partiesArchive',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [
+            LiveUpdateTopic.PLAYING,
+            LiveUpdateTopic.ORDERS,
+            LiveUpdateTopic.SEATING,
+            LiveUpdateTopic.TOURNAMENTS,
+            LiveUpdateTopic.ANNOUNCEMENTS,
+            LiveUpdateTopic.POLLS,
+            LiveUpdateTopic.GAME_SEARCH,
+            LiveUpdateTopic.TIMETABLE,
+            LiveUpdateTopic.FEEDBACK,
+            LiveUpdateTopic.BOARD,
+            LiveUpdateTopic.DUTY,
+            LiveUpdateTopic.GAME_SERVERS,
+            LiveUpdateTopic.USERS,
+            LiveUpdateTopic.ATTENDEES,
+            LiveUpdateTopic.SETTINGS,
+          ],
+        },
+      },
+    ])
+  })
+
+  it('archives and answers with the id of the stored party', async () => {
+    vi.mocked(archiveParty).mockResolvedValue(4)
+
+    const response = await archive(NEXT_PARTY)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 4 })
+    expect(archiveParty).toHaveBeenCalledWith(expect.anything(), NEXT_PARTY)
+  })
+
+  it.each([
+    ['rejects start after end', '2027-03-20'],
+    ['rejects a party that starts the day it ends', '2027-03-14'],
+  ])('%s', async (_, start) => {
+    vi.mocked(archiveParty).mockClear()
+
+    const response = await archive({ ...NEXT_PARTY, start })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.paramsInvalid)
+    expect(archiveParty).not.toHaveBeenCalled()
+  })
+
+  it.each([ErrorCodes.partyJustArchived, ErrorCodes.partyOpenMoney])(
+    'answers a refusal with %s',
+    async (code) => {
+      vi.mocked(archiveParty).mockRejectedValue(new PartyArchiveError(code))
+
+      const response = await archive(NEXT_PARTY)
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe(code)
+    },
+  )
+
+  it('answers another failure with 500', async () => {
+    vi.mocked(archiveParty).mockRejectedValue(new Error('lost the connection'))
+
+    const response = await archive(NEXT_PARTY)
+
+    expect(response.statusCode).toBe(500)
+  })
+})

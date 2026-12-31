@@ -21,6 +21,16 @@ class SettingsRepository {
     return result.length ? result[0].value : null
   }
 
+  // Holds the row until the transaction ends, so a second transaction that locks it waits for the first
+  async lock(name: string): Promise<void> {
+    await this.db
+      .select({ name: settingsTable.name })
+      .from(settingsTable)
+      .where(eq(settingsTable.name, name))
+      .for('update')
+      .execute()
+  }
+
   async update(name: string, value: string) {
     await this.db
       .update(settingsTable)

@@ -20,6 +20,7 @@ import {
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
+import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import playingTable from '../../db/schema/independent/playing'
 import gamesTable from '../../db/schema/independent/games'
@@ -201,9 +202,10 @@ const countUsers = async (
 
 // One query per section, so the builder is cheap enough for a live preview. It takes a transaction as well, so the
 // archive builds the recap from exactly the data it then wipes.
+// Always with the money; the public routes leave it out for whoever may not see the orders report
 const buildRecap = async (
   db: MySql2Database | Transaction,
-): Promise<PartyRecap> => {
+): Promise<PartyRecap & { money: OrderReportPayload }> => {
   const money = {
     ...(await new OrdersRepository(db).report()),
     balance: await new BalanceRepository(db).totals(),
