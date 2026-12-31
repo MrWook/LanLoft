@@ -890,12 +890,11 @@ describe('OrdersRepository', () => {
     })
 
     it('should resolve null for an order of nobody', async () => {
-      const { id, user } = await placeOpenOrder()
+      const { id } = await placeOpenOrder()
       await drizzleSetup.db
         .update(ordersTable)
         .set({ userId: null })
         .where(eq(ordersTable.id, id))
-      expect(user.id).toBeGreaterThan(0)
 
       expect(await repository.findOwner(id)).toBeNull()
     })

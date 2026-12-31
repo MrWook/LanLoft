@@ -171,6 +171,18 @@ describe('PUT /admin/orders/:id/status', () => {
       expect(notifyMock).not.toHaveBeenCalled()
     })
 
+    it('should still answer 200 when the owner lookup fails', async () => {
+      const notifyMock = mockOrder()
+      vi.spyOn(OrdersRepository.prototype, 'findOwner').mockRejectedValue(
+        new Error('database gone'),
+      )
+
+      const response = await setStatus(OrderStatus.READY)
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
     it('should reach nobody for an order without an owner', async () => {
       const notifyMock = mockOrder()
       vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(null)

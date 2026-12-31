@@ -38,12 +38,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           (state) => startTournament(state, Math.random),
           new Date(),
         )
-        await notifyMatchPlayers(
-          fastify,
-          request.params.id,
-          readyIds,
-          NotificationKey.MATCH_READY,
-        )
+        await notifyMatchPlayers(fastify, request.params.id, [
+          { matchIds: readyIds, key: NotificationKey.MATCH_READY },
+        ])
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentStart')
       }

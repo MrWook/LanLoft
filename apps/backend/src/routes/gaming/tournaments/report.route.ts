@@ -52,13 +52,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             ),
           new Date(),
         )
-        await notifyMatchPlayers(
-          fastify,
-          request.params.id,
-          [request.params.matchId],
-          NotificationKey.RESULT_REPORTED,
-          user.userId,
-        )
+        await notifyMatchPlayers(fastify, request.params.id, [
+          {
+            matchIds: [request.params.matchId],
+            key: NotificationKey.RESULT_REPORTED,
+            exceptUserId: user.userId,
+          },
+        ])
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentUpdateWinner')
       }

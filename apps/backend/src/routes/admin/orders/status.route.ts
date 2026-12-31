@@ -59,13 +59,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (key === undefined) {
         return
       }
-      const ownerId = await ordersRepository.findOwner(request.params.id)
-      await fastify.notifier.notify(
-        [ownerId],
-        key,
-        { order: String(request.params.id) },
-        user.userId,
-      )
+      // the status is stored already, so a failing lookup must not turn the answer into an error
+      try {
+        const ownerId = await ordersRepository.findOwner(request.params.id)
+        await fastify.notifier.notify(
+          [ownerId],
+          key,
+          { order: String(request.params.id) },
+          user.userId,
+        )
+      } catch (error) {
+        fastify.log.error({ err: error }, 'Notifying the order owner failed')
+      }
     },
   )
 }

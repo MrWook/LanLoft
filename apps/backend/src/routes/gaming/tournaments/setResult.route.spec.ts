@@ -8,6 +8,7 @@ import {
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import {
   injectAs,
+  ATTENDEE,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import {
@@ -206,6 +207,41 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
         .mockResolvedValue(userIds)
       return { notifyMock, playersMock }
     }
+
+    it('should leave out the acting user for the result only', async () => {
+      const { notifyMock } = mockPlayers([5, 6])
+      vi.spyOn(
+        TournamentMatchesRepository.prototype,
+        'applyChange',
+      ).mockResolvedValue([MATCH_ID + 1])
+      const admin = { ...ATTENDEE, userId: 42 }
+
+      const response = await injectAs(
+        setResultRoute,
+        {
+          method: 'PUT',
+          url: `/tournaments/3/matches/${MATCH_ID}/result`,
+          payload: resultOfUser5,
+        },
+        admin,
+      )
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).toHaveBeenNthCalledWith(
+        1,
+        [5, 6],
+        NotificationKey.RESULT_SETTLED,
+        { tournament: 'Spring Cup' },
+        42,
+      )
+      expect(notifyMock).toHaveBeenNthCalledWith(
+        2,
+        [5, 6],
+        NotificationKey.MATCH_READY,
+        { tournament: 'Spring Cup' },
+        undefined,
+      )
+    })
 
     it('should tell the players the result is settled, except the acting user', async () => {
       const { notifyMock, playersMock } = mockPlayers([5, 6])

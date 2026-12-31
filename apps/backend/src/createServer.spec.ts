@@ -8,6 +8,8 @@ import usersTable from './db/schema/users'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
+import Notifier from './services/notifications/Notifier'
+import { NotificationKey } from './services/notifications/messages'
 
 describe('server health', () => {
   // boots the whole server with every migration, which takes its time while the other specs run
@@ -306,6 +308,38 @@ describe('closing stale game searches', () => {
       await app.listen({ port: 0 })
 
       expect(await nextMessage).toEqual({ topics: ['gameSearch'] })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('should tell the members of each closed search about it', async () => {
+    vi.spyOn(GameSearchRepository.prototype, 'closeStale').mockResolvedValue([
+      { id: 1, game: 'Quake', userIds: [3, 4] },
+      { id: 2, game: 'Doom', userIds: [5] },
+    ])
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue()
+    const app = await createServer({ closeStaleGameSearches: true })
+    try {
+      await app.listen({ port: 0 })
+
+      await vi.waitFor(() => {
+        expect(notifyMock).toHaveBeenCalledTimes(2)
+      })
+      expect(notifyMock).toHaveBeenNthCalledWith(
+        1,
+        [3, 4],
+        NotificationKey.GAME_SEARCH_CLOSED,
+        { game: 'Quake' },
+      )
+      expect(notifyMock).toHaveBeenNthCalledWith(
+        2,
+        [5],
+        NotificationKey.GAME_SEARCH_CLOSED,
+        { game: 'Doom' },
+      )
     } finally {
       await app.close()
     }

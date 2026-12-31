@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import GameSearchCloser, { type ClosedSearch } from './GameSearchCloser'
+import GameSearchCloser from './GameSearchCloser'
+import type { ClosedGameSearch } from '../db/repository/GameSearch'
 
-const closedSearch: ClosedSearch = { id: 4, game: 'Quake', userIds: [5, 6] }
+const closedSearch: ClosedGameSearch = { id: 4, game: 'Quake', userIds: [5, 6] }
 
-const closeStaleMock = vi.fn<(now: Date) => Promise<ClosedSearch[]>>()
-const onClosed = vi.fn<(closed: ClosedSearch[]) => void | Promise<void>>()
+const closeStaleMock = vi.fn<(now: Date) => Promise<ClosedGameSearch[]>>()
+const onClosed = vi.fn<(closed: ClosedGameSearch[]) => void | Promise<void>>()
 const onError = vi.fn<(error: unknown) => void>()
 
 const createCloser = (now?: () => Date) =>
@@ -101,9 +102,9 @@ describe('GameSearchCloser', () => {
     })
 
     it('should not close twice at once', async () => {
-      let resolveClose: (closed: ClosedSearch[]) => void = () => undefined
+      let resolveClose: (closed: ClosedGameSearch[]) => void = () => undefined
       closeStaleMock.mockReturnValue(
-        new Promise<ClosedSearch[]>((resolve) => {
+        new Promise<ClosedGameSearch[]>((resolve) => {
           resolveClose = resolve
         }),
       )
@@ -189,9 +190,9 @@ describe('GameSearchCloser', () => {
     })
 
     it('should wait for a running close', async () => {
-      let resolveClose: (closed: ClosedSearch[]) => void = () => undefined
+      let resolveClose: (closed: ClosedGameSearch[]) => void = () => undefined
       closeStaleMock.mockReturnValue(
-        new Promise<ClosedSearch[]>((resolve) => {
+        new Promise<ClosedGameSearch[]>((resolve) => {
           resolveClose = resolve
         }),
       )
@@ -213,9 +214,9 @@ describe('GameSearchCloser', () => {
     })
 
     it('should wait for a close started by closeNow', async () => {
-      let resolveClose: (closed: ClosedSearch[]) => void = () => undefined
+      let resolveClose: (closed: ClosedGameSearch[]) => void = () => undefined
       closeStaleMock.mockReturnValue(
-        new Promise<ClosedSearch[]>((resolve) => {
+        new Promise<ClosedGameSearch[]>((resolve) => {
           resolveClose = resolve
         }),
       )
