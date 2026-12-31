@@ -75,9 +75,22 @@ const createServer = async ({
     'playingService',
     new PlayingService(new PlayingRepository(fastify.db)),
   )
-  fastify.playingService.onUpdate(async () => {
+  fastify.playingService.onUpdate(() => {
     fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
   })
+
+  // The one poll of the servers, which the routes ask to run now after a change, so a click never queries every
+  // server on its own. Without it (the tests) a change leaves the stored info as it is.
+  const gamedigGameServerPoll = pollGameServers
+    ? new GamedigGameServerPoll(new GameServersRepository(fastify.db), {
+        log: fastify.log,
+        ...gameServerStatusOptions(fastify),
+        onPolled: () => {
+          fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
+        },
+      })
+    : null
+  fastify.decorate('gameServerPoll', gamedigGameServerPoll)
 
   await fastify.register(pluginAutoload, {
     dir: path.join(__dirname, 'routes'),
@@ -95,17 +108,7 @@ const createServer = async ({
     await fastify.db.execute(sql`select 1`)
   })
 
-  if (pollGameServers) {
-    const gamedigGameServerPoll = new GamedigGameServerPoll(
-      new GameServersRepository(fastify.db),
-      {
-        log: fastify.log,
-        ...gameServerStatusOptions(fastify),
-        onPolled: () => {
-          fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
-        },
-      },
-    )
+  if (gamedigGameServerPoll) {
     let firstPoll: Promise<void> | undefined
     fastify.addHook('onListen', async () => {
       // the stored info is from before the start, not awaited as unreachable servers take a while

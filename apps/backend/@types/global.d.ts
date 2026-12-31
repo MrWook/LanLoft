@@ -4,6 +4,7 @@ import type { CustomErrors } from '../src/fastify/plugins/customErrors'
 import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
 import PlayingService from '../src/services/Playing'
+import type GamedigGameServerPoll from '../src/helper/GamedigGameServerPoll'
 import LiveUpdatesService from '../src/services/LiveUpdates'
 import Notifier from '../src/services/notifications/Notifier'
 import type { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -20,6 +21,8 @@ declare module 'fastify' {
     db: MySql2Database
     customErrors: CustomErrors
     playingService: PlayingService
+    // the poll of the game servers, null where createServer does not poll them (the tests)
+    gameServerPoll: GamedigGameServerPoll | null
     liveUpdates: LiveUpdatesService
     notifier: Notifier
     // the public VAPID key of a working push setup, null while push is off, see plugins/notifications.ts

@@ -1,20 +1,25 @@
 import { describe, expect, it, vi } from 'vitest'
 import GameServersRepository from '../../../db/repository/GameServers'
-import GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
+import type GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createGameServerRoute from './create.route'
 
+// the shared poll of createServer, which the route only asks to run
+const setupApp = async (pollNow = vi.fn().mockResolvedValue(undefined)) => {
+  const app = await setupFastify()
+  app.decorate('gameServerPoll', {
+    pollNow,
+  } as unknown as GamedigGameServerPoll)
+  app.register(createGameServerRoute, { prefix: '/game-server' })
+  return { app, pollNow }
+}
+
 describe('POST /gaming/game-server', () => {
-  it('should create a gamedig server and trigger a background poll', async () => {
+  it('should create a gamedig server and ask the shared poll to run', async () => {
     const createMock = vi
       .spyOn(GameServersRepository.prototype, 'create')
       .mockResolvedValue({ id: 2 })
-    const handlePollingMock = vi
-      .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
-      .mockResolvedValue(undefined)
-
-    const app = await setupFastify()
-    app.register(createGameServerRoute, { prefix: '/game-server' })
+    const { app, pollNow } = await setupApp()
     const response = await app.inject({
       method: 'POST',
       url: '/game-server',
@@ -35,19 +40,14 @@ describe('POST /gaming/game-server', () => {
       port: '27015',
       customServer: false,
     })
-    expect(handlePollingMock).toHaveBeenCalledOnce()
+    expect(pollNow).toHaveBeenCalledOnce()
   })
 
   it('should create a custom server with an empty port without polling', async () => {
     const createMock = vi
       .spyOn(GameServersRepository.prototype, 'create')
       .mockResolvedValue({ id: 3 })
-    const handlePollingMock = vi
-      .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
-      .mockResolvedValue(undefined)
-
-    const app = await setupFastify()
-    app.register(createGameServerRoute, { prefix: '/game-server' })
+    const { app, pollNow } = await setupApp()
     const response = await app.inject({
       method: 'POST',
       url: '/game-server',
@@ -67,17 +67,12 @@ describe('POST /gaming/game-server', () => {
       port: '',
       customServer: true,
     })
-    expect(handlePollingMock).not.toHaveBeenCalled()
+    expect(pollNow).not.toHaveBeenCalled()
   })
 
   it('should reject a body without a gamedigId', async () => {
     const createMock = vi.spyOn(GameServersRepository.prototype, 'create')
-    const handlePollingMock = vi
-      .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
-      .mockResolvedValue(undefined)
-
-    const app = await setupFastify()
-    app.register(createGameServerRoute, { prefix: '/game-server' })
+    const { app, pollNow } = await setupApp()
     const response = await app.inject({
       method: 'POST',
       url: '/game-server',
@@ -90,19 +85,61 @@ describe('POST /gaming/game-server', () => {
 
     expect(response.statusCode).toBe(400)
     expect(createMock).not.toHaveBeenCalled()
-    expect(handlePollingMock).not.toHaveBeenCalled()
+    expect(pollNow).not.toHaveBeenCalled()
+  })
+
+  it.each(['abc', '0', '65536', '27015abc', '-1'])(
+    'should reject the port %s',
+    async (port) => {
+      const createMock = vi.spyOn(GameServersRepository.prototype, 'create')
+      const { app } = await setupApp()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/game-server',
+        payload: {
+          gamedigId: 'counterstrike2',
+          ip: '192.168.1.10',
+          port,
+          customServer: false,
+        },
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(createMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should take a port the form sends as a number', async () => {
+    const createMock = vi
+      .spyOn(GameServersRepository.prototype, 'create')
+      .mockResolvedValue({ id: 2 })
+    const { app } = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-server',
+      payload: {
+        gamedigId: 'counterstrike2',
+        ip: '192.168.1.10',
+        port: 65535,
+        customServer: false,
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ port: '65535' }),
+    )
   })
 
   it('should still answer when the background poll fails', async () => {
     vi.spyOn(GameServersRepository.prototype, 'create').mockResolvedValue({
       id: 2,
     })
-    const handlePollingMock = vi
-      .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
-      .mockRejectedValue(new Error('Database error'))
-
-    const app = await setupFastify()
-    app.register(createGameServerRoute, { prefix: '/game-server' })
+    const { app, pollNow } = await setupApp(
+      vi.fn().mockRejectedValue(new Error('Database error')),
+    )
     const response = await app.inject({
       method: 'POST',
       url: '/game-server',
@@ -115,6 +152,28 @@ describe('POST /gaming/game-server', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(handlePollingMock).toHaveBeenCalledOnce()
+    expect(pollNow).toHaveBeenCalledOnce()
+  })
+
+  it('should answer without a poll where the server polls nothing', async () => {
+    vi.spyOn(GameServersRepository.prototype, 'create').mockResolvedValue({
+      id: 2,
+    })
+    const app = await setupFastify()
+    app.decorate('gameServerPoll', null)
+    app.register(createGameServerRoute, { prefix: '/game-server' })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-server',
+      payload: {
+        gamedigId: 'counterstrike2',
+        ip: '192.168.1.10',
+        port: '27015',
+        customServer: false,
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
   })
 })

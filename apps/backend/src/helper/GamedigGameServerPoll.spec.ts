@@ -106,6 +106,29 @@ describe('GamedigGameServerPoll', () => {
     expect(updateMock).toHaveBeenCalledWith(1, queriedInfo(1))
   })
 
+  it('should leave a server without a port to the default port of the game', async () => {
+    const row = createServerRow(1)
+    vi.spyOn(
+      GameServersRepository.prototype,
+      'findAllWithInfo',
+    ).mockResolvedValue([
+      { ...row, gameServers: { ...row.gameServers, port: '' } },
+    ])
+    vi.spyOn(
+      GameServersRepository.prototype,
+      'updateGameServerInfos',
+    ).mockResolvedValue(undefined)
+    queryMock.mockResolvedValue(queryResult)
+
+    await createPoll().handlePolling()
+
+    expect(queryMock).toHaveBeenCalledWith({
+      type: 'counterstrike2',
+      host: '10.0.0.1',
+      port: undefined,
+    })
+  })
+
   it('should store empty info for custom servers without querying them', async () => {
     vi.spyOn(
       GameServersRepository.prototype,
@@ -184,6 +207,41 @@ describe('GamedigGameServerPoll', () => {
 
     await poll.handlePolling()
     expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
+  })
+
+  describe('pollNow', () => {
+    it('should poll right away when no poll is running', async () => {
+      const findAllWithInfoMock = vi
+        .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
+        .mockResolvedValue([createServerRow(1)])
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'updateGameServerInfos',
+      ).mockResolvedValue(undefined)
+      queryMock.mockResolvedValue(queryResult)
+
+      await createPoll().pollNow()
+
+      expect(findAllWithInfoMock).toHaveBeenCalledOnce()
+    })
+
+    it('should poll once more after a running poll, however often it was asked meanwhile', async () => {
+      const findAllWithInfoMock = vi
+        .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
+        .mockResolvedValue([createServerRow(1)])
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'updateGameServerInfos',
+      ).mockResolvedValue(undefined)
+      queryMock.mockResolvedValue(queryResult)
+      const poll = createPoll()
+
+      const running = poll.handlePolling()
+      await Promise.all([poll.pollNow(), poll.pollNow(), poll.pollNow()])
+      await running
+
+      expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('should poll again after a failed poll', async () => {

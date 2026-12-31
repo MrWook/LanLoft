@@ -5,7 +5,6 @@ import {
   createGameServerPayloadSchema,
 } from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
 import GameServersRepository from '../../../db/repository/GameServers'
-import GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -31,25 +30,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
 
-      const result = await gameServersRepository.create({
-        ...request.body,
-        port: request.body.port ?? '',
-      })
+      const result = await gameServersRepository.create(request.body)
 
       if (!request.body.customServer) {
-        // the route's own live update goes out before the info of the server is in
-        const gamedigGameServerPoll = new GamedigGameServerPoll(
-          gameServersRepository,
-          {
-            log: fastify.log,
-            onPolled: () => {
-              fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
-            },
-          },
-        )
-
-        // not awaited, the server info is updated in the background
-        gamedigGameServerPoll.handlePolling().catch((error: unknown) => {
+        // not awaited, the server info is updated in the background; the route's own live update goes out before
+        // it is in, the poll publishes another once it changed
+        fastify.gameServerPoll?.pollNow().catch((error: unknown) => {
           fastify.log.error({ err: error }, 'Polling the game servers failed')
         })
       }

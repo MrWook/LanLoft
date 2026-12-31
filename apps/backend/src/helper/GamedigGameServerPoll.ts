@@ -41,6 +41,8 @@ export interface GamedigGameServerPollOptions {
 export default class GamedigGameServerPoll {
   private isPolling = false
 
+  private isPollRequested = false
+
   private intervalId: NodeJS.Timeout | null = null
 
   private intervalPromise?: Promise<void>
@@ -110,7 +112,8 @@ export default class GamedigGameServerPoll {
       const queryOptions: QueryOptions = {
         type: gameServer.gamedigId,
         host: gameServer.ip,
-        port: parseInt(gameServer.port, 10),
+        // without a port GameDig queries the default port of the game
+        port: gameServer.port ? parseInt(gameServer.port, 10) : undefined,
       }
       try {
         const result = await GameDig.query(queryOptions)
@@ -142,42 +145,59 @@ export default class GamedigGameServerPoll {
     return info
   }
 
+  private async pollServers() {
+    const gameServers = await this.fetchServersToPoll()
+    const changed = await Promise.all(
+      gameServers.map(async (gameServer) => {
+        const info = await this.fetchGameServerData(
+          gameServer.gameServers,
+          gameServer.gameServerInfo,
+        )
+        await this.gameServersRepository.updateGameServerInfos(
+          gameServer.gameServers.id,
+          info,
+        )
+        // a custom server is not queried, so it has no status
+        if (!gameServer.gameServers.customServer) {
+          await this.recordStatus(
+            {
+              id: gameServer.gameServers.id,
+              name: `${gameServer.games.name} (${gameServer.gameServers.ip}:${gameServer.gameServers.port})`,
+            },
+            Boolean(info.name),
+          )
+        }
+        return !isSameInfo(info, gameServer.gameServerInfo)
+      }),
+    )
+    if (changed.includes(true)) {
+      this.options.onPolled?.()
+    }
+  }
+
   public async handlePolling() {
     if (!this.isPolling) {
       this.isPolling = true
       try {
-        const gameServers = await this.fetchServersToPoll()
-        const changed = await Promise.all(
-          gameServers.map(async (gameServer) => {
-            const info = await this.fetchGameServerData(
-              gameServer.gameServers,
-              gameServer.gameServerInfo,
-            )
-            await this.gameServersRepository.updateGameServerInfos(
-              gameServer.gameServers.id,
-              info,
-            )
-            // a custom server is not queried, so it has no status
-            if (!gameServer.gameServers.customServer) {
-              await this.recordStatus(
-                {
-                  id: gameServer.gameServers.id,
-                  name: `${gameServer.games.name} (${gameServer.gameServers.ip}:${gameServer.gameServers.port})`,
-                },
-                Boolean(info.name),
-              )
-            }
-            return !isSameInfo(info, gameServer.gameServerInfo)
-          }),
-        )
-        if (changed.includes(true)) {
-          this.options.onPolled?.()
-        }
+        do {
+          this.isPollRequested = false
+          await this.pollServers()
+        } while (this.isPollRequested)
       } finally {
         // a failed poll must not block all following ones
         this.isPolling = false
       }
     }
+  }
+
+  // Asked for by a server that was just created or edited. A running poll may have read the servers before the
+  // change, so it polls once more when done; the asks in the meantime share that one poll, so clicks never stack.
+  public async pollNow() {
+    if (this.isPolling) {
+      this.isPollRequested = true
+      return
+    }
+    await this.handlePolling()
   }
 
   public async startPoll() {
