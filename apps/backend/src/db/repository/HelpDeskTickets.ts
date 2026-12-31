@@ -10,6 +10,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   or,
   type SQL,
 } from 'drizzle-orm'
@@ -293,6 +294,8 @@ class HelpDeskTicketsRepository {
     return await this.withCurrentSeats(rows)
   }
 
+  // The forgotten-password requests that name the user stay out, since anyone can file them without a login and they
+  // would keep the user from asking for help themselves.
   async countUnclosedByUser(userId: number): Promise<number> {
     const result = await this.db
       .select({ total: count() })
@@ -300,6 +303,7 @@ class HelpDeskTicketsRepository {
       .where(
         and(
           eq(helpDeskTicketsTable.userId, userId),
+          ne(helpDeskTicketsTable.category, HelpDeskCategory.PASSWORD),
           isNull(helpDeskTicketsTable.closedAt),
         ),
       )

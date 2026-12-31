@@ -71,11 +71,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // helper could climb to a group above their own.
       const callerPermissions = await effectivePermissions(fastify.db, caller)
       if (callerPermissions !== 'all') {
-        const targetPermissions = target.isSuper
-          ? null
-          : await new PermissionsRepository(fastify.db).findHeldRouteNames(
-              target.permissionGroupId,
-            )
+        // A super account holds everything, so no list of names can cover it.
+        let targetPermissions: readonly string[] | null = null
+        if (!target.isSuper) {
+          targetPermissions = await new PermissionsRepository(
+            fastify.db,
+          ).findHeldRouteNames(target.permissionGroupId)
+        }
         const isSubset =
           targetPermissions?.every((name) => callerPermissions.has(name)) ===
           true
@@ -92,11 +94,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const password = generatePassword()
+      const hash = await bcrypt.hash(
+        password,
+        fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
+      )
       await users.update(target.id, {
-        password: await bcrypt.hash(
-          password,
-          fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
-        ),
+        password: hash,
         mustChangePassword: true,
         // Ends the sessions of the user, who is logged in on a device they may have lost.
         passwordChangedAt: passwordChangedNow(target.passwordChangedAt),

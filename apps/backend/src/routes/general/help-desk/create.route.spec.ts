@@ -35,6 +35,12 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import registerRateLimit from '../../../../tests/setup/registerRateLimit'
 import * as findHelpDeskRecipients from './helper/findHelpDeskRecipients'
 import createRoute from './create.route'
+import HelpDeskTicketsTestRepository from '~/tests/db/repositories/HelpDeskTicketsTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import getDrizzleClient, {
+  type DrizzleSetup,
+} from '~/tests/setup/getDrizzleClient'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
@@ -356,5 +362,71 @@ describe('POST /general/help-desk', () => {
     const sixth = await ask()
     expect(sixth.statusCode).toBe(429)
     expect(sixth.json<ErrorBody>().code).toBe(ErrorCodes.tooManyRequests)
+  })
+})
+
+describe('POST /general/help-desk against the database', () => {
+  let drizzleSetup: DrizzleSetup
+  let app: FastifyInstance
+  let userId: number
+  const createdTicketIds: number[] = []
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    const group = await new PermissionGroupsTestRepository(
+      drizzleSetup.db,
+    ).seedEntry()
+    const user = await new UsersTestRepository(drizzleSetup.db).seedEntry({
+      permissionGroupId: group.id,
+    })
+    userId = user.id
+    app = await setupFastify({ db: drizzleSetup.db })
+    await app.register(pluginMultipart, {
+      attachFieldsToBody: true,
+      sharedSchemaId: '#multipartSharedSchema',
+      onFile(part) {
+        return app.receiveUpload(this, part)
+      },
+    })
+    app.addHook('onRequest', async (request) => {
+      request.user = { ...ATTENDEE, userId }
+    })
+    app.register(createRoute, { prefix: '/help-desk' })
+    await app.ready()
+  })
+
+  afterAll(async () => {
+    const tickets = new HelpDeskTicketsTestRepository(drizzleSetup.db)
+    await tickets.deleteEntries(createdTicketIds)
+    await new UsersTestRepository(drizzleSetup.db).deleteEntry(userId)
+    await app.close()
+    await drizzleSetup.stop()
+  })
+
+  it('lets a user with three password requests naming them create a ticket', async () => {
+    vi.spyOn(findHelpDeskRecipients, 'default').mockResolvedValue([])
+    const tickets = new HelpDeskTicketsRepository(drizzleSetup.db)
+    for (let i = 0; i < 3; i++) {
+      createdTicketIds.push(
+        await tickets.createPasswordRequest({
+          claimedName: 'someone',
+          userId,
+          seatLabel: null,
+          text: '',
+        }),
+      )
+    }
+    const body = new FormData()
+    body.append('category', 'network')
+    body.append('text', 'need a cable')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/help-desk',
+      payload: body,
+    })
+
+    expect(response.statusCode).toBe(200)
+    createdTicketIds.push(response.json<{ id: number }>().id)
   })
 })

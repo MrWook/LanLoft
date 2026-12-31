@@ -324,6 +324,16 @@ describe('HelpDeskTicketsRepository', () => {
     expect(await repository.countUnclosedByUser(a.id)).toBe(2)
   })
 
+  it('leaves the password requests naming a user out of their count', async () => {
+    const a = await seedUser()
+    await seed(a.id)
+    await seed(a.id, { category: HelpDeskCategory.PASSWORD })
+    await seed(a.id, { category: HelpDeskCategory.PASSWORD })
+    await seed(a.id, { category: HelpDeskCategory.PASSWORD })
+
+    expect(await repository.countUnclosedByUser(a.id)).toBe(1)
+  })
+
   it('sets queuedAt at the create', async () => {
     const a = await seedUser()
 
