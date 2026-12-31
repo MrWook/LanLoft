@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/general/orders/itemTags'
 
 type ItemTag = (typeof ITEM_TAGS)[number]
+export type DietTagKey = Extract<ItemTag, { kind: ItemTagKind.DIET }>['key']
 
 // The order the kinds show in: what a person looks for first (the diet) comes before the allergens
 export const ITEM_TAG_KIND_ORDER: readonly ItemTagKind[] = [
@@ -24,6 +25,22 @@ export const shownTags = (tagIds: readonly number[]): ItemTag[] =>
 
 export const tagsOfKind = (kind: ItemTagKind): ItemTag[] =>
   ITEM_TAGS.filter((tag) => tag.kind === kind)
+
+// The tags of the given kinds for a select, each kind under its own subheader
+export const tagSelectItems = (
+  kinds: readonly ItemTagKind[],
+  t: (key: string) => string,
+) =>
+  kinds.flatMap((kind) => [
+    {
+      type: 'subheader' as const,
+      title: t(`pages.orders.tagKinds.${kind}`),
+    },
+    ...tagsOfKind(kind).map((tag) => ({
+      title: t(`pages.orders.tags.${tag.key}`),
+      value: tag.id,
+    })),
+  ])
 
 export interface TagFilter {
   readonly diets: readonly number[]

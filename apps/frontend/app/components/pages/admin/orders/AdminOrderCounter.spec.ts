@@ -628,6 +628,18 @@ describe('AdminOrderCounter', () => {
         expect(screen.getAllByTestId('order-offer-card')).toHaveLength(2)
       })
 
+      it('should show no tags on the cards of the counter', async () => {
+        apiCatalog.mockResolvedValue({
+          ...offer,
+          items: offer.items.map((item) => ({ ...item, tagIds: [2, 11] })),
+        })
+
+        await renderCounter()
+
+        expect(screen.getAllByTestId('order-offer-card')).toHaveLength(2)
+        expect(screen.queryByTestId('order-offer-tag')).not.toBeInTheDocument()
+      })
+
       // the shop shows a placeholder, the counter's cards stay compact
       it('should keep no room for the image of an offer without one', async () => {
         await renderCounter()

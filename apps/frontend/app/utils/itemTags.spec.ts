@@ -5,6 +5,7 @@ import {
   ITEM_TAG_KIND_ORDER,
   matchesTagFilter,
   shownTags,
+  tagSelectItems,
   tagsOfKind,
 } from './itemTags'
 
@@ -29,6 +30,29 @@ describe('itemTags', () => {
         'vegetarian',
         'vegan',
       ])
+    })
+  })
+
+  describe('tagSelectItems', () => {
+    it('should put each kind under its own subheader, in the given order', () => {
+      const items = tagSelectItems(
+        [ItemTagKind.CONTENT, ItemTagKind.DIET],
+        (key) => key,
+      )
+
+      expect(items.slice(0, 3)).toEqual([
+        { type: 'subheader', title: 'pages.orders.tagKinds.content' },
+        { title: 'pages.orders.tags.caffeine', value: 3 },
+        { title: 'pages.orders.tags.alcohol', value: 4 },
+      ])
+      expect(items.at(-3)).toEqual({
+        type: 'subheader',
+        title: 'pages.orders.tagKinds.diet',
+      })
+      expect(items.at(-1)).toEqual({
+        title: 'pages.orders.tags.vegan',
+        value: 2,
+      })
     })
   })
 

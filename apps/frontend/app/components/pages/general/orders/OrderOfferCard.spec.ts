@@ -48,6 +48,7 @@ const renderCard = (
     canOrder?: boolean
     disabled?: boolean
     showImagePlaceholder?: boolean
+    showTags?: boolean
   } = {},
 ) => {
   return renderComponent(OrderOfferCard, {
@@ -193,6 +194,14 @@ describe('OrderOfferCard', () => {
   })
 
   describe('tags', () => {
+    // e.g. the counter, whose cards stay compact
+    it('should show no tags when told so', () => {
+      renderCard({ ...cola, tagIds: [11, 2] }, { showTags: false })
+
+      expect(screen.queryByTestId('order-offer-tag')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('order-offer-tags')).not.toBeInTheDocument()
+    })
+
     it('should show the tags, diets first', () => {
       renderCard({ ...cola, tagIds: [11, 2] })
 

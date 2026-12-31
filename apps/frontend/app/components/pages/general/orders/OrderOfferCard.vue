@@ -25,7 +25,7 @@
         {{ entry.description }}
       </p>
       <div
-        v-if="tags.length"
+        v-if="showTags && tags.length"
         class="order-offer-card__tags"
         data-testid="order-offer-tags"
       >
@@ -95,7 +95,7 @@ import type {
   OfferItem,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import { ItemTagKind } from '@repo/shared/src/api/general/orders/itemTags'
-import { shownTags } from '~/utils/itemTags'
+import { type DietTagKey, shownTags } from '~/utils/itemTags'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 
 interface Props {
@@ -107,11 +107,14 @@ interface Props {
   disabled?: boolean
   // An entry without an image shows the placeholder. The counter turns it off, so its cards stay compact.
   showImagePlaceholder?: boolean
+  // The tags show on the card. The counter turns them off: the staff knows the offer, and its cards stay compact.
+  showTags?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   showImagePlaceholder: true,
+  showTags: true,
 })
 defineEmits<{
   add: []
@@ -137,8 +140,11 @@ const isSoldOut = computed(() => available.value === 0)
 const tags = computed(() => shownTags(props.entry.tagIds))
 
 // Only the diets have an icon, so the vegan tag doesn't pass for the vegetarian one by its colour alone
-const dietIcon = (key: (typeof tags.value)[number]['key']): string =>
-  key === 'vegan' ? mdiSprout : mdiLeaf
+const DIET_ICONS: Record<DietTagKey, string> = {
+  vegetarian: mdiLeaf,
+  vegan: mdiSprout,
+}
+const dietIcon = (key: DietTagKey): string => DIET_ICONS[key]
 
 const contents = computed(() =>
   props.kind === OrderLineKind.BUNDLE && 'contents' in props.entry
