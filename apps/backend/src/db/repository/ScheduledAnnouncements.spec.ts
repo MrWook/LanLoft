@@ -1,0 +1,292 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
+import ScheduledAnnouncementsTestRepository from '~/tests/db/repositories/ScheduledAnnouncementsTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import seatingOccupantsTable from '~/src/db/schema/seating/seatingOccupants'
+
+const { USER, TOURNAMENT, PERMISSION_GROUP, SEATING_PLAN } =
+  AnnouncementTargetKind
+
+describe('ScheduledAnnouncementsRepository', () => {
+  let drizzleSetup: DrizzleSetup
+  let repository: ScheduledAnnouncementsTestRepository
+  let users: UsersTestRepository
+  let tournaments: TournamentTestRepository
+  let seating: SeatingTestRepository
+  let permissionGroups: PermissionGroupsTestRepository
+  let groupId: number
+
+  const seedUser = async (overwrite: { status?: UserStatus } = {}) =>
+    (await users.seedEntry({ permissionGroupId: groupId, ...overwrite })).id
+
+  const seedSeatedPlan = async (occupantIds: number[]) => {
+    const plan = await seating.seedPlan()
+    const { seatIds } = await seating.seedTable(plan.id, {
+      seats: occupantIds.map((_, position) => ({
+        side: SeatingSide.TOP,
+        position,
+        label: `S${position}`,
+      })),
+    })
+    for (const [index, userId] of occupantIds.entries()) {
+      await seating.seatUser(seatIds[index], userId)
+    }
+    return { planId: plan.id, seatIds }
+  }
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    const { db } = drizzleSetup
+    repository = new ScheduledAnnouncementsTestRepository(db)
+    users = new UsersTestRepository(db)
+    tournaments = new TournamentTestRepository(db)
+    seating = new SeatingTestRepository(db)
+    permissionGroups = new PermissionGroupsTestRepository(db)
+    groupId = (await permissionGroups.seedEntry()).id
+  })
+
+  afterAll(async () => {
+    await drizzleSetup.stop()
+  })
+
+  // The tables are shared with the other specs, which fill them too, so every assertion looks at the own ids only.
+  const own = <T extends { id: number }>(rows: T[], ids: number[]) =>
+    rows.filter(({ id }) => ids.includes(id))
+
+  describe('create', () => {
+    it('should store the entry with its targets', async () => {
+      const creatorId = await seedUser()
+      const userId = await seedUser()
+
+      const { id } = await repository.create(
+        {
+          message: 'Doors open',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: creatorId,
+        },
+        [
+          { kind: USER, id: userId },
+          { kind: TOURNAMENT, id: 99999 },
+        ],
+      )
+
+      const pending = own(await repository.findPending(), [id])
+      expect(pending).toHaveLength(1)
+      expect(pending[0]).toMatchObject({ id, message: 'Doors open' })
+      const due = own(
+        await repository.findDue(new Date('2025-10-10T12:00:00.000Z')),
+        [id],
+      )
+      expect(due[0].targets).toEqual([
+        { kind: USER, id: userId },
+        { kind: TOURNAMENT, id: 99999 },
+      ])
+    })
+
+    it('should delete its targets with the entry', async () => {
+      const { id } = await repository.create(
+        {
+          message: 'x',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: await seedUser(),
+        },
+        [{ kind: USER, id: await seedUser() }],
+      )
+
+      await expect(repository.remove(id)).resolves.toBe(true)
+      await expect(repository.remove(id)).resolves.toBe(false)
+      expect(await repository.countTargetsOf(id)).toBe(0)
+    })
+  })
+
+  describe('findDue', () => {
+    it('should list the entries at or before now, the oldest first', async () => {
+      const now = new Date('2025-10-10T12:00:00.000Z')
+      const atNow = await repository.seedEntry({ sendAt: now })
+      const earlier = await repository.seedEntry({
+        sendAt: new Date('2025-10-10T11:00:00.000Z'),
+      })
+      const later = await repository.seedEntry({
+        sendAt: new Date('2025-10-10T12:00:01.000Z'),
+      })
+
+      const due = own(await repository.findDue(now), [
+        earlier.id,
+        atNow.id,
+        later.id,
+      ])
+
+      expect(due.map(({ id }) => id)).toEqual([earlier.id, atNow.id])
+    })
+  })
+
+  describe('findPending', () => {
+    it('should list the soonest first with the names of the targets and leave out a target that is gone', async () => {
+      const creator = await users.seedEntry({
+        permissionGroupId: groupId,
+        username: 'creator',
+      })
+      const picked = await users.seedEntry({
+        permissionGroupId: groupId,
+        username: 'picked',
+      })
+      const tournament = await tournaments.seedEntry({ name: 'Cup' })
+      const plan = await seating.seedPlan({ name: 'Hall' })
+      const group = await permissionGroups.seedEntry({ name: 'Crew' })
+      const later = await repository.seedEntry({
+        sendAt: new Date('2025-10-11T12:00:00.000Z'),
+      })
+      const soon = await repository.create(
+        {
+          message: 'soon',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: creator.id,
+        },
+        [
+          { kind: USER, id: picked.id },
+          { kind: TOURNAMENT, id: tournament.id },
+          { kind: SEATING_PLAN, id: plan.id },
+          { kind: PERMISSION_GROUP, id: group.id },
+          { kind: TOURNAMENT, id: 99999 },
+        ],
+      )
+
+      const pending = own(await repository.findPending(), [soon.id, later.id])
+
+      expect(pending.map(({ id }) => id)).toEqual([soon.id, later.id])
+      expect(pending[0].createdBy).toBe('creator')
+      expect(pending[1].createdBy).toBeNull()
+      expect(pending[0].targets).toHaveLength(4)
+      expect(pending[0].targets).toEqual(
+        expect.arrayContaining([
+          { kind: USER, id: picked.id, name: 'picked' },
+          { kind: TOURNAMENT, id: tournament.id, name: 'Cup' },
+          { kind: SEATING_PLAN, id: plan.id, name: 'Hall' },
+          { kind: PERMISSION_GROUP, id: group.id, name: 'Crew' },
+        ]),
+      )
+    })
+  })
+
+  describe('resolveRecipients', () => {
+    it('should resolve the union of every kind, each user once', async () => {
+      const member = await seedUser()
+      const picked = await seedUser()
+      const group = await permissionGroups.seedEntry()
+      const groupUser = (await users.seedEntry({ permissionGroupId: group.id }))
+        .id
+      await users.seedEntry({
+        permissionGroupId: group.id,
+        status: UserStatus.BLOCKED,
+      })
+      const seatA1 = await seedUser()
+      const seatA2 = await seedUser()
+      const seatB = await seedUser()
+      const planA = await seedSeatedPlan([seatA1, seatA2])
+      const planB = await seedSeatedPlan([seatB])
+      const tournament = await tournaments.seedEntry()
+      await tournaments.seedTeam(tournament.id, { name: 'one' }, [
+        { userId: member },
+        { guestName: 'Guest' },
+      ])
+      await tournaments.seedTeam(tournament.id, { name: 'two' }, [
+        { userId: picked },
+      ])
+
+      const recipients = await repository.resolveRecipients([
+        { kind: TOURNAMENT, id: tournament.id },
+        { kind: PERMISSION_GROUP, id: group.id },
+        { kind: SEATING_PLAN, id: planA.planId },
+        { kind: USER, id: picked },
+      ])
+
+      expect(recipients).toEqual(
+        [member, picked, groupUser, seatA1, seatA2].sort((a, b) => a - b),
+      )
+      expect(recipients).not.toContain(seatB)
+      expect(planB.planId).not.toBe(planA.planId)
+    })
+
+    it('should add nobody for a target that is gone', async () => {
+      const tournament = await tournaments.seedEntry()
+      const member = await seedUser()
+      await tournaments.seedTeam(tournament.id, {}, [{ userId: member }])
+      await tournaments.deleteEntry(tournament.id)
+
+      await expect(
+        repository.resolveRecipients([
+          { kind: TOURNAMENT, id: tournament.id },
+          { kind: USER, id: 99999 },
+          { kind: PERMISSION_GROUP, id: 99999 },
+          { kind: SEATING_PLAN, id: 99999 },
+        ]),
+      ).resolves.toEqual([])
+    })
+
+    it('should follow an occupant who moves to another plan', async () => {
+      const occupant = await seedUser()
+      const planA = await seedSeatedPlan([occupant])
+      const planB = await seedSeatedPlan([])
+      const { seatIds } = await seating.seedTable(planB.planId, {
+        seats: [{ side: SeatingSide.TOP, position: 0, label: 'B1' }],
+      })
+      await repository.create(
+        {
+          message: 'x',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: occupant,
+        },
+        [{ kind: SEATING_PLAN, id: planA.planId }],
+      )
+      const target = [{ kind: SEATING_PLAN, id: planA.planId }]
+      await expect(repository.resolveRecipients(target)).resolves.toEqual([
+        occupant,
+      ])
+
+      await drizzleSetup.db
+        .update(seatingOccupantsTable)
+        .set({ seatId: seatIds[0] })
+        .where(eq(seatingOccupantsTable.userId, occupant))
+        .execute()
+
+      await expect(repository.resolveRecipients(target)).resolves.toEqual([])
+      await expect(
+        repository.resolveRecipients([
+          { kind: SEATING_PLAN, id: planB.planId },
+        ]),
+      ).resolves.toEqual([occupant])
+    })
+  })
+
+  describe('findMissingTargets', () => {
+    it('should return the targets whose row does not exist', async () => {
+      const userId = await seedUser()
+      const tournament = await tournaments.seedEntry()
+
+      const missing = await repository.findMissingTargets([
+        { kind: USER, id: userId },
+        { kind: TOURNAMENT, id: tournament.id },
+        { kind: USER, id: 99999 },
+        { kind: PERMISSION_GROUP, id: 99999 },
+        { kind: SEATING_PLAN, id: 99999 },
+      ])
+
+      expect(missing).toEqual([
+        { kind: USER, id: 99999 },
+        { kind: PERMISSION_GROUP, id: 99999 },
+        { kind: SEATING_PLAN, id: 99999 },
+      ])
+    })
+  })
+})

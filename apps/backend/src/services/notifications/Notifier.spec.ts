@@ -250,6 +250,25 @@ describe('Notifier', () => {
       expect(send).not.toHaveBeenCalled()
     })
 
+    it('passes the scheduled id on to create', async () => {
+      const { notifier, create } = setup()
+
+      await notifier.announce('x', [1], 7)
+
+      expect(create).toHaveBeenCalledWith(expect.anything(), [1], [], 7)
+    })
+
+    it('resolves true when a scheduled announcement was sent by another run or its recipients are gone', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, publish } = setup({ send })
+      create.mockResolvedValue(null)
+
+      await expect(notifier.announce('x', [1], 7)).resolves.toBe(true)
+
+      expect(publish).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    })
+
     it('resolves false and logs when it cannot be stored', async () => {
       const { notifier, create, log } = setup()
       create.mockRejectedValue(new Error('db down'))

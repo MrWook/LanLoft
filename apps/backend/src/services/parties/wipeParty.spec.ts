@@ -3,6 +3,7 @@ import { count, eq } from 'drizzle-orm'
 import type { MySqlTable } from 'drizzle-orm/mysql-core'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import wipeParty from './wipeParty'
 import usersTable from '~/src/db/schema/users'
 import gamesTable from '~/src/db/schema/independent/games'
@@ -27,6 +28,10 @@ import tournamentMatchesTable from '~/src/db/schema/tournament/tournamentMatches
 import tournamentMatchTeamsTable from '~/src/db/schema/tournament/tournamentMatchTeams'
 import announcementsTable from '~/src/db/schema/independent/announcements'
 import announcementUsersTable from '~/src/db/schema/announcementUsers'
+import scheduledAnnouncementsTable, {
+  scheduledAnnouncementTargetsTable,
+} from '~/src/db/schema/scheduledAnnouncements'
+import ScheduledAnnouncementsTestRepository from '~/tests/db/repositories/ScheduledAnnouncementsTest'
 import pollTable from '~/src/db/schema/poll/poll'
 import pollItemsTable from '~/src/db/schema/poll/pollItems'
 import pollVotesTable from '~/src/db/schema/poll/pollVotes'
@@ -91,6 +96,8 @@ const WIPED: Record<string, MySqlTable> = {
   tournamentMatchTeams: tournamentMatchTeamsTable,
   announcements: announcementsTable,
   announcementUsers: announcementUsersTable,
+  scheduledAnnouncements: scheduledAnnouncementsTable,
+  scheduledAnnouncementTargets: scheduledAnnouncementTargetsTable,
   poll: pollTable,
   pollItems: pollItemsTable,
   pollVotes: pollVotesTable,
@@ -192,6 +199,16 @@ describe('wipeParty', () => {
       .insert(announcementUsersTable)
       .values({ announcementId: announcement.id, userId })
       .execute()
+
+    await new ScheduledAnnouncementsTestRepository(db).create(
+      {
+        message: 'pending',
+        sendAt: NOW,
+        createdAt: NOW,
+        createdBy: userId,
+      },
+      [{ kind: AnnouncementTargetKind.USER, id: userId }],
+    )
 
     const poll = await new PollTestRepository(db).seedEntry()
     await db

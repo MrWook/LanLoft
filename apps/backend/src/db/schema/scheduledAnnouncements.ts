@@ -1,0 +1,57 @@
+import {
+  mysqlTable,
+  varchar,
+  datetime,
+  int,
+  mysqlEnum,
+  index,
+  primaryKey,
+} from 'drizzle-orm/mysql-core'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import usersTable from './users'
+
+// An announcement of the orga that waits for its time. Sending deletes the row in the transaction that creates the
+// announcement, so two runs never send one twice.
+export const scheduledAnnouncementsTable = mysqlTable(
+  'scheduledAnnouncements',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    message: varchar('message', { length: 280 }).notNull(),
+    sendAt: datetime('sendAt', { mode: 'date' }).notNull(),
+    createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+    // the entry outlives the user who scheduled it
+    createdBy: int('createdBy').references(() => usersTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
+  },
+  (table) => [index('scheduledAnnouncements_sendAt_idx').on(table.sendAt)],
+)
+
+// The recipients are resolved at sending, so a target is only the kind and the id of what it names. There is no
+// foreign key to the named row: one that is gone is skipped when sending.
+export const scheduledAnnouncementTargetsTable = mysqlTable(
+  'scheduledAnnouncementTargets',
+  {
+    scheduledAnnouncementId: int('scheduledAnnouncementId')
+      .notNull()
+      .references(() => scheduledAnnouncementsTable.id, {
+        onDelete: 'cascade',
+        onUpdate: 'restrict',
+      }),
+    kind: mysqlEnum('kind', AnnouncementTargetKind).notNull(),
+    targetId: int('targetId').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.scheduledAnnouncementId, table.kind, table.targetId],
+    }),
+  ],
+)
+
+export default scheduledAnnouncementsTable
+
+export type ScheduledAnnouncementsTable =
+  typeof scheduledAnnouncementsTable.$inferSelect // return type when queried
+export type ScheduledAnnouncementsTableNew =
+  typeof scheduledAnnouncementsTable.$inferInsert // insert type

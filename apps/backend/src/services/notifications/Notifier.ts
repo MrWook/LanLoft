@@ -77,8 +77,14 @@ export default class Notifier {
 
   // An announcement of the orga: for the given users only, or for everybody when `userIds` is null, which pushes the
   // active users. An empty list is nobody and never becomes public. Resolves false when it could not be stored, so
-  // the caller tries again later; never rejects.
-  async announce(message: string, userIds: number[] | null): Promise<boolean> {
+  // the caller tries again later; never rejects. A `scheduledId` names the pending entry this announcement comes
+  // from, which `create` deletes with it: nothing stored then means another run sent it or a recipient is gone, and
+  // the entry that is left tells which, so that is no failure.
+  async announce(
+    message: string,
+    userIds: number[] | null,
+    scheduledId?: number,
+  ): Promise<boolean> {
     try {
       const targets = userIds === null ? [] : [...new Set(userIds)]
       if (userIds !== null && targets.length === 0) {
@@ -93,6 +99,7 @@ export default class Notifier {
         '/',
         pushUserIds,
         targets,
+        scheduledId,
       )
     } catch (error) {
       this.dependencies.log.error(
@@ -111,6 +118,7 @@ export default class Notifier {
     path: string,
     audience: number[],
     stored: number[],
+    scheduledId?: number,
   ): Promise<boolean> {
     const { announcements, publish, push, log } = this.dependencies
     const silentUserIds = await this.findSilentUserIds(audience, area)
@@ -118,10 +126,13 @@ export default class Notifier {
       { message: text, createdAt: this.now() },
       stored,
       stored.filter((id) => silentUserIds.includes(id)),
+      // no trailing undefined, so a call without a scheduled entry stays what it was
+      ...(scheduledId === undefined ? [] : [scheduledId]),
     )
-    // The recipients were deleted in the meantime, so there is nothing to show or push.
+    // The recipients were deleted in the meantime, or another run sent the scheduled one, so there is nothing to
+    // show or push.
     if (!created) {
-      return false
+      return scheduledId !== undefined
     }
     publish([LiveUpdateTopic.ANNOUNCEMENTS])
 

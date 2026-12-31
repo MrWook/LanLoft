@@ -10,9 +10,11 @@ import {
   or,
   SQL,
   sql,
+  TransactionRollbackError,
 } from 'drizzle-orm'
 import announcementsTable from '../schema/independent/announcements'
 import announcementUsersTable from '../schema/announcementUsers'
+import scheduledAnnouncementsTable from '../schema/scheduledAnnouncements'
 import usersTable from '../schema/users'
 import isMissingReference from '../isMissingReference'
 
@@ -145,17 +147,30 @@ class AnnouncementsRepository {
 
   // Creates an announcement for everyone, or for the given users only. Resolves null and creates nothing when one of
   // the users doesn't exist, also one deleted between the read and the insert, whose foreign key error would else
-  // answer with a 500. The silent users are the recipients who get it without a push notification.
+  // answer with a 500. The silent users are the recipients who get it without a push notification. With a
+  // `scheduledId`, the transaction first deletes that pending entry and creates nothing when it was gone, so two
+  // runs that find the same entry send it once; a missing recipient rolls the delete back, and the entry stays.
   async create(
     entry: { message: string; createdAt: Date },
     userIds: number[] = [],
     silentUserIds: number[] = [],
+    scheduledId?: number,
   ): Promise<{ id: number } | null> {
     const recipientIds = [...new Set(userIds)]
     const silentIds = new Set(silentUserIds)
 
     try {
       return await this.db.transaction(async (transaction) => {
+        if (scheduledId !== undefined) {
+          const deleted = await transaction
+            .delete(scheduledAnnouncementsTable)
+            .where(eq(scheduledAnnouncementsTable.id, scheduledId))
+            .execute()
+          if (deleted[0].affectedRows === 0) {
+            return null
+          }
+        }
+
         if (recipientIds.length > 0) {
           const users = await transaction
             .select({ id: usersTable.id })
@@ -163,7 +178,7 @@ class AnnouncementsRepository {
             .where(inArray(usersTable.id, recipientIds))
             .execute()
           if (users.length !== recipientIds.length) {
-            return null
+            return transaction.rollback()
           }
         }
 
@@ -186,7 +201,10 @@ class AnnouncementsRepository {
         return created
       })
     } catch (error) {
-      if (isMissingReference(error, RECIPIENT_FOREIGN_KEY)) {
+      if (
+        error instanceof TransactionRollbackError ||
+        isMissingReference(error, RECIPIENT_FOREIGN_KEY)
+      ) {
         return null
       }
       throw error
