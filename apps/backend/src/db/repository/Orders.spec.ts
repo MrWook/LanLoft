@@ -15,6 +15,7 @@ import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 import {
   OrderLineKind,
+  OrderScope,
   OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
@@ -40,6 +41,12 @@ const bundle = (id: number, quantity: number): RequestedOrderLine => ({
 // The code of an OrderError, the message of anything else, so a failed expectation shows what went wrong
 const reasonOf = (reason: unknown) =>
   reason instanceof OrderError ? reason.code : String(reason)
+
+// What a call at once came to: the value it resolved, or why it was refused
+const outcomeOf = (result: PromiseSettledResult<unknown>) =>
+  result.status === 'fulfilled'
+    ? { value: result.value }
+    : { refused: reasonOf(result.reason) }
 
 describe('OrdersRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -109,6 +116,19 @@ describe('OrdersRepository', () => {
       .set(values)
       .where(eq(ordersTable.id, id))
       .execute()
+  }
+
+  // An open order of 2 colas, which leaves 3 of the 5 in stock
+  const placeOpenOrder = async (createdAt = nowInSeconds()) => {
+    const user = await seedUser()
+    const paymentMethodId = await seedPaymentMethod()
+    const colaId = await seedItem({ stock: 5 })
+    const { id } = await place(
+      user.id,
+      { paymentMethodId, note: '', lines: [item(colaId, 2)] },
+      createdAt,
+    )
+    return { id, user, colaId }
   }
 
   const expectOrderError = async (
@@ -514,19 +534,6 @@ describe('OrdersRepository', () => {
     })
 
     describe('refusals', () => {
-      // An open order of 2 colas, which leaves 3 of the 5 in stock
-      const placeOpenOrder = async () => {
-        const user = await seedUser()
-        const paymentMethodId = await seedPaymentMethod()
-        const colaId = await seedItem({ stock: 5 })
-        const { id } = await place(
-          user.id,
-          { paymentMethodId, note: '', lines: [item(colaId, 2)] },
-          nowInSeconds(),
-        )
-        return { id, user, colaId }
-      }
-
       it('should refuse a locked order', async () => {
         const { id, user, colaId } = await placeOpenOrder()
         await updateOrder(id, { isLocked: true })
@@ -590,6 +597,388 @@ describe('OrdersRepository', () => {
           ErrorCodes.notFound,
         )
       })
+    })
+  })
+
+  describe('findByScope', () => {
+    // The given orders that the scope lists, in its order: the scope lists every order in the database
+    const listed = async (scope: OrderScope, ids: number[]) =>
+      (await repository.findByScope(scope))
+        .filter((order) => ids.includes(order.id))
+        .map(({ id, status }) => ({ id, status }))
+
+    const placeAt = async (createdAt: Date) => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem()
+      return await place(
+        user.id,
+        { paymentMethodId, note: '', lines: [item(colaId, 1)] },
+        createdAt,
+      )
+    }
+
+    it('should list the ordered and ready orders as open, oldest first', async () => {
+      const now = nowInSeconds()
+      const done = await placeAt(secondsBefore(now, 180))
+      const ready = await placeAt(secondsBefore(now, 120))
+      const first = await placeAt(secondsBefore(now, 60))
+      const second = await placeAt(secondsBefore(now, 60))
+      await updateOrder(done.id, { status: OrderStatus.DONE })
+      await updateOrder(ready.id, { status: OrderStatus.READY })
+
+      expect(
+        await listed(OrderScope.OPEN, [done.id, ready.id, first.id, second.id]),
+      ).toEqual([
+        { id: ready.id, status: OrderStatus.READY },
+        { id: first.id, status: OrderStatus.ORDERED },
+        { id: second.id, status: OrderStatus.ORDERED },
+      ])
+    })
+
+    it('should list the done, rejected and canceled orders as closed, newest status change first', async () => {
+      const now = nowInSeconds()
+      const ordered = await placeAt(secondsBefore(now, 300))
+      const done = await placeAt(secondsBefore(now, 300))
+      const rejected = await placeAt(secondsBefore(now, 300))
+      const canceled = await placeAt(secondsBefore(now, 300))
+      const canceledToo = await placeAt(secondsBefore(now, 300))
+      await updateOrder(done.id, {
+        status: OrderStatus.DONE,
+        statusChangedAt: now,
+      })
+      await updateOrder(rejected.id, {
+        status: OrderStatus.REJECTED,
+        statusChangedAt: secondsBefore(now, 120),
+      })
+      await updateOrder(canceled.id, {
+        status: OrderStatus.CANCELED,
+        statusChangedAt: secondsBefore(now, 60),
+      })
+      await updateOrder(canceledToo.id, {
+        status: OrderStatus.CANCELED,
+        statusChangedAt: secondsBefore(now, 60),
+      })
+
+      expect(
+        await listed(OrderScope.CLOSED, [
+          ordered.id,
+          done.id,
+          rejected.id,
+          canceled.id,
+          canceledToo.id,
+        ]),
+      ).toEqual([
+        { id: done.id, status: OrderStatus.DONE },
+        { id: canceledToo.id, status: OrderStatus.CANCELED },
+        { id: canceled.id, status: OrderStatus.CANCELED },
+        { id: rejected.id, status: OrderStatus.REJECTED },
+      ])
+    })
+  })
+
+  describe('updateStatus', () => {
+    it('should store the status and when it changed, from ordered to ready to done and back to ready', async () => {
+      const now = nowInSeconds()
+      const orderedAt = secondsBefore(now, 180)
+      const { id } = await placeOpenOrder(orderedAt)
+
+      const changes: [OrderStatus, Date][] = [
+        [OrderStatus.READY, secondsBefore(now, 120)],
+        [OrderStatus.DONE, secondsBefore(now, 60)],
+        [OrderStatus.READY, now],
+      ]
+      for (const [status, changedAt] of changes) {
+        await repository.updateStatus(id, status, changedAt)
+
+        expect(await repository.findOrder(id)).toMatchObject({
+          status,
+          createdAt: orderedAt,
+          statusChangedAt: changedAt,
+        })
+      }
+    })
+
+    it('should give the stock back once when a ready order is rejected', async () => {
+      const { id, colaId } = await placeOpenOrder()
+      await updateOrder(id, { status: OrderStatus.READY })
+
+      await repository.updateStatus(id, OrderStatus.REJECTED, nowInSeconds())
+
+      expect((await repository.findOrder(id))?.status).toBe(
+        OrderStatus.REJECTED,
+      )
+      expect(await catalog.findItemStock(colaId)).toBe(5)
+
+      await expectOrderError(
+        repository.updateStatus(id, OrderStatus.REJECTED, nowInSeconds()),
+        ErrorCodes.orderStatusInvalid,
+      )
+      expect(await catalog.findItemStock(colaId)).toBe(5)
+    })
+
+    it('should leave the stock when an ordered order is done', async () => {
+      const { id, colaId } = await placeOpenOrder()
+
+      await repository.updateStatus(id, OrderStatus.DONE, nowInSeconds())
+
+      expect((await repository.findOrder(id))?.status).toBe(OrderStatus.DONE)
+      expect(await catalog.findItemStock(colaId)).toBe(3)
+    })
+
+    // the attendee's cancel is not among the counter's changes
+    it.each([
+      [OrderStatus.REJECTED, OrderStatus.ORDERED],
+      [OrderStatus.ORDERED, OrderStatus.CANCELED],
+    ])(
+      'should refuse a change from %s to %s and change nothing',
+      async (from, to) => {
+        const { id, colaId } = await placeOpenOrder()
+        await updateOrder(id, { status: from })
+
+        await expectOrderError(
+          repository.updateStatus(id, to, nowInSeconds()),
+          ErrorCodes.orderStatusInvalid,
+        )
+
+        expect((await repository.findOrder(id))?.status).toBe(from)
+        expect(await catalog.findItemStock(colaId)).toBe(3)
+      },
+    )
+
+    it('should refuse an order that does not exist as not found', async () => {
+      await expectOrderError(
+        repository.updateStatus(999999, OrderStatus.READY, nowInSeconds()),
+        ErrorCodes.notFound,
+      )
+    })
+  })
+
+  describe.each([
+    ['setPaid', 'isPaid'],
+    ['setLocked', 'isLocked'],
+  ] as const)('%s', (method, flag) => {
+    it(`should set and clear ${flag}`, async () => {
+      const { id } = await placeOpenOrder()
+
+      expect(await repository[method](id, true)).toBe(true)
+      expect((await repository.findOrder(id))?.[flag]).toBe(true)
+      // setting it again changes no row and still finds the order, so a second click isn't answered as not found
+      expect(await repository[method](id, true)).toBe(true)
+      expect(await repository[method](id, false)).toBe(true)
+      expect((await repository.findOrder(id))?.[flag]).toBe(false)
+    })
+
+    it('should resolve false for an order that does not exist', async () => {
+      expect(await repository[method](999999, true)).toBe(false)
+    })
+  })
+
+  describe('lockOpen', () => {
+    it('should lock the ordered orders that are not locked yet and count them', async () => {
+      const { id: first } = await placeOpenOrder()
+      const { id: second } = await placeOpenOrder()
+      const { id: ready } = await placeOpenOrder()
+      await updateOrder(ready, { status: OrderStatus.READY })
+
+      // it locks every ordered order in the database, not only this test's
+      expect(await repository.lockOpen()).toBeGreaterThanOrEqual(2)
+
+      const flags = await Promise.all(
+        [first, second, ready].map(
+          async (id) => (await repository.findOrder(id))?.isLocked,
+        ),
+      )
+      expect(flags).toEqual([true, true, false])
+    })
+  })
+
+  describe('remove', () => {
+    it.each([OrderStatus.ORDERED, OrderStatus.READY])(
+      'should delete an order that is %s with its lines and give its stock back',
+      async (status) => {
+        const { id, colaId } = await placeOpenOrder()
+        await updateOrder(id, { status })
+
+        expect(await repository.remove(id)).toBe(true)
+
+        expect(await repository.findOrder(id)).toBeNull()
+        expect(await repository.findLines(id)).toEqual([])
+        expect(await catalog.findItemStock(colaId)).toBe(5)
+      },
+    )
+
+    // a done order was handed out, a rejected or canceled one gave its stock back when it got its status
+    it.each([OrderStatus.DONE, OrderStatus.REJECTED, OrderStatus.CANCELED])(
+      'should delete an order that is %s and leave the stock',
+      async (status) => {
+        const { id, colaId } = await placeOpenOrder()
+        await updateOrder(id, { status })
+
+        expect(await repository.remove(id)).toBe(true)
+
+        expect(await repository.findOrder(id)).toBeNull()
+        expect(await catalog.findItemStock(colaId)).toBe(3)
+      },
+    )
+
+    it('should resolve false for an order that does not exist', async () => {
+      expect(await repository.remove(999999)).toBe(false)
+    })
+  })
+
+  describe('report', () => {
+    // The report counts every order in the database
+    const totalsNamed = async (names: string[]) =>
+      (await repository.report()).itemTotals.filter((total) =>
+        names.includes(total.name),
+      )
+
+    it('should count the items of the ordered and ready orders, a bundle as its items, and not those of a canceled one', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaName = uniqueName('Cola')
+      const colaId = await seedItem({ name: colaName })
+      const pizzaName = uniqueName('Pizza')
+      const pizzaId = await seedItem({ name: pizzaName })
+      const menuId = await seedBundle([
+        { itemId: colaId, quantity: 2 },
+        { itemId: pizzaId, quantity: 1 },
+      ])
+      const order = async (
+        lines: RequestedOrderLine[],
+        status: OrderStatus,
+      ) => {
+        const { id } = await place(
+          user.id,
+          { paymentMethodId, note: '', lines },
+          nowInSeconds(),
+        )
+        await updateOrder(id, { status })
+      }
+      await order([item(colaId, 2)], OrderStatus.ORDERED)
+      await order([bundle(menuId, 1)], OrderStatus.READY)
+      await order([item(colaId, 5)], OrderStatus.CANCELED)
+
+      expect(await totalsNamed([colaName, pizzaName])).toEqual([
+        { itemId: colaId, name: colaName, ordered: 2, ready: 2, done: 0 },
+        { itemId: pizzaId, name: pizzaName, ordered: 0, ready: 1, done: 0 },
+      ])
+    })
+
+    // Review Focus 3, Ruling R13: the item's own lines lost its id when it was deleted, the bundle's contents still
+    // hold it
+    it('should count a deleted item under its name in one row, its own lines and those of bundles', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const mateName = uniqueName('Mate')
+      const mateId = await seedItem({ name: mateName })
+      const menuId = await seedBundle([{ itemId: mateId, quantity: 2 }])
+      const { id } = await place(
+        user.id,
+        {
+          paymentMethodId,
+          note: '',
+          lines: [item(mateId, 1), bundle(menuId, 1)],
+        },
+        nowInSeconds(),
+      )
+      await updateOrder(id, { status: OrderStatus.DONE })
+
+      await catalog.deleteBundles([menuId])
+      await catalog.deleteItems([mateId])
+
+      expect(await totalsNamed([mateName])).toEqual([
+        { itemId: null, name: mateName, ordered: 0, ready: 0, done: 3 },
+      ])
+    })
+
+    // Ruling R13
+    it("should name a renamed item's row after its newest order", async () => {
+      const now = nowInSeconds()
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem({ name: uniqueName('Cola') })
+      await place(
+        user.id,
+        { paymentMethodId, note: '', lines: [item(colaId, 1)] },
+        secondsBefore(now, 60),
+      )
+      const newName = uniqueName('Cola Zero')
+      await updateItem(colaId, { name: newName })
+      await place(
+        user.id,
+        { paymentMethodId, note: '', lines: [item(colaId, 2)] },
+        now,
+      )
+
+      const { itemTotals } = await repository.report()
+
+      expect(itemTotals.filter((total) => total.itemId === colaId)).toEqual([
+        { itemId: colaId, name: newName, ordered: 3, ready: 0, done: 0 },
+      ])
+    })
+
+    it('should sum the done orders per payment method, by its name', async () => {
+      const user = await seedUser()
+      const cashName = uniqueName('Bar')
+      const cashId = await seedPaymentMethod({ name: cashName })
+      const cardName = uniqueName('Karte')
+      const cardId = await seedPaymentMethod({ name: cardName })
+      const voucherId = await seedPaymentMethod()
+      const colaId = await seedItem({ price: 250 })
+      const menuId = await seedBundle([{ itemId: colaId, quantity: 2 }], {
+        price: 400,
+      })
+      const order = async (
+        paymentMethodId: number,
+        lines: RequestedOrderLine[],
+        values: Partial<OrdersTableNew>,
+      ) => {
+        const { id } = await place(
+          user.id,
+          { paymentMethodId, note: '', lines },
+          nowInSeconds(),
+        )
+        await updateOrder(id, values)
+      }
+      await order(cashId, [item(colaId, 2)], {
+        status: OrderStatus.DONE,
+        isPaid: true,
+      })
+      await order(cashId, [item(colaId, 1), bundle(menuId, 2)], {
+        status: OrderStatus.DONE,
+      })
+      await order(cashId, [item(colaId, 4)], { status: OrderStatus.READY })
+      await order(cashId, [item(colaId, 3)], { status: OrderStatus.REJECTED })
+      await order(cardId, [bundle(menuId, 1)], {
+        status: OrderStatus.DONE,
+        isPaid: true,
+      })
+      await order(voucherId, [item(colaId, 1)], { status: OrderStatus.READY })
+
+      const { revenue } = await repository.report()
+
+      expect(
+        revenue.filter((row) =>
+          [cashId, cardId, voucherId].includes(row.paymentMethodId),
+        ),
+      ).toEqual([
+        {
+          paymentMethodId: cashId,
+          name: cashName,
+          orders: 2,
+          total: 2 * 250 + 250 + 2 * 400,
+          unpaidTotal: 250 + 2 * 400,
+        },
+        {
+          paymentMethodId: cardId,
+          name: cardName,
+          orders: 1,
+          total: 400,
+          unpaidTotal: 0,
+        },
+      ])
     })
   })
 
@@ -715,6 +1104,76 @@ describe('OrdersRepository', () => {
 
       expect(await catalog.findItemStock(firstId)).toBe(80)
       expect(await catalog.findItemStock(secondId)).toBe(80)
+    })
+
+    // Both lock the order's row, so one goes after the other. Which goes first depends on the timing; that exactly one
+    // of them wins and the stock matches it doesn't.
+    it("should let either the attendee's cancel or the counter's ready win, ten times", async () => {
+      for (let round = 0; round < 10; round++) {
+        const { id, user, colaId } = await placeOpenOrder()
+
+        const [cancel, ready] = await Promise.allSettled([
+          poolRepository.cancel(id, user.id, nowInSeconds()),
+          poolRepository.updateStatus(id, OrderStatus.READY, nowInSeconds()),
+        ])
+
+        expect([
+          {
+            cancel: { value: undefined },
+            ready: { refused: ErrorCodes.orderStatusInvalid },
+            status: OrderStatus.CANCELED,
+            stock: 5,
+          },
+          {
+            cancel: { refused: ErrorCodes.orderNotCancelable },
+            ready: { value: undefined },
+            status: OrderStatus.READY,
+            stock: 3,
+          },
+        ]).toContainEqual({
+          cancel: outcomeOf(cancel),
+          ready: outcomeOf(ready),
+          status: (await repository.findOrder(id))?.status,
+          stock: await catalog.findItemStock(colaId),
+        })
+      }
+    })
+
+    // A lock that lands first refuses the cancel; a cancel that lands first is followed by the lock, which changes
+    // nothing else
+    it("should let either the attendee's cancel or the counter's lock win, ten times", async () => {
+      for (let round = 0; round < 10; round++) {
+        const { id, user, colaId } = await placeOpenOrder()
+
+        const [cancel, lock] = await Promise.allSettled([
+          poolRepository.cancel(id, user.id, nowInSeconds()),
+          poolRepository.setLocked(id, true),
+        ])
+
+        const order = await repository.findOrder(id)
+        expect([
+          {
+            cancel: { value: undefined },
+            lock: { value: true },
+            status: OrderStatus.CANCELED,
+            isLocked: true,
+            stock: 5,
+          },
+          {
+            cancel: { refused: ErrorCodes.orderNotCancelable },
+            lock: { value: true },
+            status: OrderStatus.ORDERED,
+            isLocked: true,
+            stock: 3,
+          },
+        ]).toContainEqual({
+          cancel: outcomeOf(cancel),
+          lock: outcomeOf(lock),
+          status: order?.status,
+          isLocked: order?.isLocked,
+          stock: await catalog.findItemStock(colaId),
+        })
+      }
     })
   })
 })
