@@ -40,6 +40,9 @@ describe('DELETE /profile/push', () => {
   })
 
   it('should answer 401 without a login', async () => {
+    const removeMock = vi
+      .spyOn(PushSubscriptionsRepository.prototype, 'removeByEndpoint')
+      .mockResolvedValue()
     const app = await setupApp({ isLoggedIn: false })
 
     const response = await app.inject({
@@ -49,5 +52,22 @@ describe('DELETE /profile/push', () => {
     })
 
     expect(response.statusCode).toBe(401)
+    expect(removeMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse an empty endpoint', async () => {
+    const removeMock = vi
+      .spyOn(PushSubscriptionsRepository.prototype, 'removeByEndpoint')
+      .mockResolvedValue()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/push',
+      payload: { endpoint: '' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(removeMock).not.toHaveBeenCalled()
   })
 })

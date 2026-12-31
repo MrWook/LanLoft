@@ -74,4 +74,26 @@ describe('POST /profile/push', () => {
       expect(upsertMock).not.toHaveBeenCalled()
     },
   )
+
+  it.each([
+    [
+      'an endpoint over 512 characters',
+      { endpoint: `https://push/${'a'.repeat(500)}` },
+    ],
+    ['an empty key', { keys: { p256dh: '', auth: 'secret' } }],
+  ])('should refuse %s', async (_name, change) => {
+    const upsertMock = vi
+      .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
+      .mockResolvedValue()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/push',
+      payload: { ...payload, ...change },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(upsertMock).not.toHaveBeenCalled()
+  })
 })
