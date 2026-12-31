@@ -10,7 +10,10 @@ interface PushPayload {
 }
 
 interface TestEvent {
-  data?: { json: () => PushPayload | null; text: () => string }
+  data?: {
+    json: () => PushPayload | string | number | null
+    text: () => string
+  }
   notification?: { close: () => void; data: { url: string } }
   waitUntil: (promise: Promise<unknown>) => void
 }
@@ -121,6 +124,26 @@ describe('push-sw', () => {
     expect(showNotification).toHaveBeenCalledWith(
       'LanLoft',
       expect.objectContaining({ data: { url: '/' } }),
+    )
+  })
+
+  it('shows a JSON string as the body', async () => {
+    await dispatch('push', {
+      data: { json: () => 'Hello there', text: () => '"Hello there"' },
+    })
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'LanLoft',
+      expect.objectContaining({ body: 'Hello there', data: { url: '/' } }),
+    )
+  })
+
+  it('shows the defaults for a JSON number', async () => {
+    await dispatch('push', { data: { json: () => 42, text: () => '42' } })
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'LanLoft',
+      expect.objectContaining({ body: undefined, data: { url: '/' } }),
     )
   })
 

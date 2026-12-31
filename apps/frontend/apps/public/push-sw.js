@@ -9,6 +9,8 @@ self.addEventListener('push', (event) => {
       const parsed = event.data.json()
       if (parsed && typeof parsed === 'object') {
         payload = parsed
+      } else if (typeof parsed === 'string') {
+        text = parsed
       }
     } catch {
       text = event.data.text()
