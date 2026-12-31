@@ -1869,6 +1869,7 @@
       "foodRunStatusInvalid": "Die Sammelbestellung kann nicht in diesen Status wechseln.",
       "foodRunMenuItemInUse": "Teilnehmende haben das Gericht bestellt, es bleibt auf der Karte.",
       "foodRunMenuItemUnknown": "Das Gericht gehört nicht zu dieser Sammelbestellung.",
+      "foodRunMenuFull": "Die Speisekarte des Essensgangs ist voll.",
       "foodRunDeadlinePast": "Die Frist liegt in der Vergangenheit.",
       "foodRunEmpty": "Es hat noch niemand etwas bestellt.",
       "foodRunChanged": "Die Teilnehmenden haben sich laufend geändert, bitte versuche es noch einmal.",

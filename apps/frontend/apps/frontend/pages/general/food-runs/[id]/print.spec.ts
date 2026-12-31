@@ -27,7 +27,7 @@ const run: GetFoodRunResponse = {
   orderedAt: '2026-11-24T19:05:00.000Z',
   deliveredAt: null,
   canManage: true,
-  menu: [{ id: 11, name: 'Margherita', price: 950 }],
+  menu: [{ id: 11, name: 'Margherita', price: 950, addedByUserId: null }],
   people: [
     {
       userId: 4,

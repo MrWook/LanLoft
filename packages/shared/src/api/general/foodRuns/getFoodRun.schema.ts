@@ -9,6 +9,7 @@ export const foodRunMenuItemTypebox = Type.Object({
   id: Type.Integer(),
   name: Type.String(),
   price: Type.Integer(),
+  addedByUserId: Type.Union([Type.Integer(), Type.Null()]),
 })
 
 export const foodRunLineTypebox = Type.Object({

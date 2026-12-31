@@ -178,6 +178,7 @@ class FoodRunRepository {
         id: foodRunMenuItemsTable.id,
         name: foodRunMenuItemsTable.name,
         price: foodRunMenuItemsTable.price,
+        addedByUserId: foodRunMenuItemsTable.addedByUserId,
       })
       .from(foodRunMenuItemsTable)
       .where(eq(foodRunMenuItemsTable.foodRunId, id))

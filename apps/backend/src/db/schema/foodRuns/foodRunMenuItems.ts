@@ -1,7 +1,10 @@
 import { mysqlTable, int, varchar, index } from 'drizzle-orm/mysql-core'
 import foodRunsTable from './foodRuns'
+import usersTable from '../users'
 
-// The dishes of a run, with their price in cents. Only the host edits them, and only while the run is open.
+// The dishes of a run, with their price in cents. The host edits them and the participants add dishes too, only while
+// the run is open. addedByUserId records who added a dish (null for the host's dishes from create and edit, and when
+// the user is deleted).
 const foodRunMenuItemsTable = mysqlTable(
   'foodRunMenuItems',
   {
@@ -14,6 +17,10 @@ const foodRunMenuItemsTable = mysqlTable(
       }),
     name: varchar('name', { length: 191 }).notNull(),
     price: int('price').notNull(),
+    addedByUserId: int('addedByUserId').references(() => usersTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
   },
   (table) => [index('foodRunMenuItems_foodRunId_idx').on(table.foodRunId)],
 )

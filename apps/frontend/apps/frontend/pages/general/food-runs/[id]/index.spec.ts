@@ -101,8 +101,8 @@ const createRun = (
   deliveredAt: null,
   canManage: false,
   menu: [
-    { id: 11, name: 'Margherita', price: 950 },
-    { id: 12, name: 'Salami', price: 1100 },
+    { id: 11, name: 'Margherita', price: 950, addedByUserId: null },
+    { id: 12, name: 'Salami', price: 1100, addedByUserId: null },
   ],
   people: [bob, own],
   itemTotals: [

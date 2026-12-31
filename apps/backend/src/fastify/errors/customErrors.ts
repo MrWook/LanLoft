@@ -103,6 +103,7 @@ export enum ErrorCodes {
   foodRunStatusInvalid = 'foodRunStatusInvalid',
   foodRunMenuItemInUse = 'foodRunMenuItemInUse',
   foodRunMenuItemUnknown = 'foodRunMenuItemUnknown',
+  foodRunMenuFull = 'foodRunMenuFull',
   foodRunDeadlinePast = 'foodRunDeadlinePast',
   foodRunEmpty = 'foodRunEmpty',
   foodRunChanged = 'foodRunChanged',
@@ -442,6 +443,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.foodRunMenuItemUnknown]: {
     message: "The menu item isn't part of the food run",
+  },
+  [ErrorCodes.foodRunMenuFull]: {
+    message: 'The menu of the food run is full',
+    httpCode: 409,
   },
   [ErrorCodes.foodRunDeadlinePast]: {
     message: 'The deadline is in the past',

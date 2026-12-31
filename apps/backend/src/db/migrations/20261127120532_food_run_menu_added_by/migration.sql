@@ -1,0 +1,2 @@
+ALTER TABLE `foodRunMenuItems` ADD `addedByUserId` int;--> statement-breakpoint
+ALTER TABLE `foodRunMenuItems` ADD CONSTRAINT `foodRunMenuItems_addedByUserId_users_id_fkey` FOREIGN KEY (`addedByUserId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE RESTRICT;

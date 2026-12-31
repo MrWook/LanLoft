@@ -17,7 +17,7 @@ export const foodRun = (overrides: Partial<FoodRun> = {}): FoodRun => ({
   host: { id: ATTENDEE.userId, displayName: 'user1' },
   orderedAt: null,
   deliveredAt: null,
-  menu: [{ id: 1, name: 'Margherita', price: 800 }],
+  menu: [{ id: 1, name: 'Margherita', price: 800, addedByUserId: null }],
   people: [
     {
       userId: ATTENDEE.userId,

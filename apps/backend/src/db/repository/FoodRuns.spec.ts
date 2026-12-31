@@ -198,11 +198,37 @@ describe('FoodRunRepository', () => {
         id: itemId,
         name,
         price,
+        addedByUserId: null,
       })),
       people: [],
       itemTotals: [],
       total: 0,
     })
+  })
+
+  it('should return the menu with addedByUserId null for the dishes of the host', async () => {
+    const host = await seedUser('Hosty')
+    const { id } = await seedRun(host.id, [
+      { name: 'Margherita', price: 750 },
+      { name: 'Salami', price: 900 },
+    ])
+
+    const run = await repository.get(id)
+
+    expect(run?.menu).toEqual([
+      {
+        id: expect.any(Number),
+        name: 'Margherita',
+        price: 750,
+        addedByUserId: null,
+      },
+      {
+        id: expect.any(Number),
+        name: 'Salami',
+        price: 900,
+        addedByUserId: null,
+      },
+    ])
   })
 
   it('ignores an id sent along with a menu item or a line', async () => {
@@ -236,7 +262,12 @@ describe('FoodRunRepository', () => {
       NOW,
     )
 
-    expect(cola).toEqual({ ...COLA, id: expect.any(Number), foodRunId: run.id })
+    expect(cola).toEqual({
+      ...COLA,
+      id: expect.any(Number),
+      foodRunId: run.id,
+      addedByUserId: null,
+    })
     expect(cola.id).not.toBe(pizza.id)
     const [line] = await repository.findLines(run.id)
     expect(line.id).not.toBe(taken.id)

@@ -1869,6 +1869,7 @@
       "foodRunStatusInvalid": "The food run can't change to this status.",
       "foodRunMenuItemInUse": "Participants ordered this menu item, so it stays on the menu.",
       "foodRunMenuItemUnknown": "The menu item isn't part of this food run.",
+      "foodRunMenuFull": "The menu of the food run is full.",
       "foodRunDeadlinePast": "The deadline is in the past.",
       "foodRunEmpty": "Nobody ordered anything yet.",
       "foodRunChanged": "The participants kept changing, please try again.",
