@@ -68,10 +68,21 @@ import { useI18n } from 'vue-i18n'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import usePartySimulation from '~/composables/pages/admin/usePartySimulation'
 import useUser from '~/composables/useUser'
+import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
+
+const $emit = defineEmits<{
+  status: [status: SimulationStatusPayload]
+}>()
 
 const $i18n = useI18n()
 const { status, isPending, start, stop } = usePartySimulation()
 const { user } = useUser()
+
+// The page shows the tab of the card only while there is something to show, so it follows every status the card gets,
+// e.g. a run that ended after the simulation was switched off.
+watch(status, (current) => {
+  $emit('status', current)
+})
 
 const countEntries = computed(() => Object.entries(status.value.counts))
 

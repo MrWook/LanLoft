@@ -71,6 +71,22 @@ describe('SimulationCard', () => {
     ).toBeInTheDocument()
   })
 
+  it('passes every status it gets on to the page', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(running)
+    const view = renderComponent(SimulationCard)
+    const stop = await screen.findByRole('button', {
+      name: 'pages.settings.simulation.stop',
+    })
+
+    const ended = { ...stopped, available: false }
+    vi.mocked(useApiCall).mockResolvedValueOnce(ended)
+    await userEvent.click(stop)
+
+    await vi.waitFor(() => {
+      expect(view.emitted('status')).toEqual([[running], [ended]])
+    })
+  })
+
   it('shows Start when stopped and calls the start route', async () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
     renderComponent(SimulationCard)

@@ -3,6 +3,9 @@ import { computed, shallowRef, watch, type ComputedRef } from 'vue'
 export default function useQueryTab<TabName extends string>(
   tabNames: readonly TabName[],
   isAllowed: (tab: TabName) => boolean,
+  // A tab whose permission is still being worked out: asked for in the address, it opens no tab yet instead of the
+  // first one, so the page doesn't show another tab for a moment.
+  isPending: (tab: TabName) => boolean = () => false,
 ): {
   tabs: ComputedRef<TabName[]>
   activeTab: ComputedRef<TabName | null>
@@ -27,6 +30,9 @@ export default function useQueryTab<TabName extends string>(
   )
   const activeTab = computed<TabName | null>(() => {
     const requested = toTabName(requestedTab.value)
+    if (requested && isPending(requested)) {
+      return null
+    }
     if (requested && isAllowed(requested)) {
       return requested
     }

@@ -4,8 +4,10 @@
       <LayoutWidgetPageHeader name="settings" />
     </VCol>
     <VCol cols="12">
+      <!-- while a link's tab waits for its status, the tabs must not pick their first one, which would replace the link -->
       <VTabs
         :model-value="activeTab"
+        :mandatory="activeTab === null ? false : 'force'"
         data-testid="settings-tabs"
         @update:model-value="selectTab"
       >
@@ -308,7 +310,7 @@
     </VCol>
     <!-- it changes party data, so its tab sits next to the archive that removes it -->
     <VCol v-if="activeTab === 'simulation'" cols="12">
-      <SimulationCard />
+      <SimulationCard @status="setSimulationStatus" />
     </VCol>
     <DialogArchiveParty v-if="canArchive" v-model="isArchiveDialogOpen" />
   </VRow>
@@ -388,20 +390,28 @@ const canSimulate = computed(() =>
   checkPermissionByRouteName('simulationStatus'),
 )
 // The card shows nothing while the simulation is switched off and not running, which is the default, so the tab only
-// shows once the status says otherwise. The card polls the status itself, so the page asks only once, in the browser
-// like the card.
-const simulationStatus = ref<SimulationStatusPayload | null>(null)
+// shows once the status says otherwise. The page asks once, in the browser like the card; while the card is open, it
+// follows the card's poll. A failed ask counts as loaded, so the tab stays hidden instead of pending.
+const simulation = shallowRef<
+  | { state: 'loading' }
+  | { state: 'loaded'; status: SimulationStatusPayload | null }
+>({ state: 'loading' })
+const setSimulationStatus = (status: SimulationStatusPayload | null) => {
+  simulation.value = { state: 'loaded', status }
+}
 onMounted(async () => {
   if (!canSimulate.value) {
     return
   }
-  simulationStatus.value = await loadSimulationStatus()
+  const status = await loadSimulationStatus()
+  setSimulationStatus(status)
 })
 const isSimulationShown = computed(
   () =>
     canSimulate.value &&
-    (simulationStatus.value?.available === true ||
-      simulationStatus.value?.running === true),
+    simulation.value.state === 'loaded' &&
+    (simulation.value.status?.available === true ||
+      simulation.value.status?.running === true),
 )
 
 // The tabs, each shown with the permission its card needs. The general settings, the menu and the export come with the
@@ -434,7 +444,16 @@ const isAllowed = (tab: TabName) => {
     }
   }
 }
-const { tabs, activeTab, selectTab } = useQueryTab(tabNames, isAllowed)
+// a link to the simulation tab waits for the status instead of showing the general tab for a moment
+const isPending = (tab: TabName) =>
+  tab === 'simulation' &&
+  canSimulate.value &&
+  simulation.value.state === 'loading'
+const { tabs, activeTab, selectTab } = useQueryTab(
+  tabNames,
+  isAllowed,
+  isPending,
+)
 
 // every language in its own name, as language pickers usually show them
 const languages = Object.values(Language).map((language) => ({

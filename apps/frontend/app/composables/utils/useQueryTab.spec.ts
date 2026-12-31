@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import useQueryTab from './useQueryTab'
 
 const tabNames = ['a', 'b', 'c'] as const
@@ -57,6 +57,35 @@ describe('useQueryTab', () => {
       { query: { tab: 'b' } },
       { replace: true },
     )
+  })
+
+  it('should open no tab while the tab of the address is pending', async () => {
+    useRoute().query.tab = 'c'
+    const isLoading = ref(true)
+
+    const { activeTab } = useQueryTab(
+      tabNames,
+      (tab) => tab !== 'c' || !isLoading.value,
+      (tab) => tab === 'c' && isLoading.value,
+    )
+    expect(activeTab.value).toBeNull()
+
+    isLoading.value = false
+    await nextTick()
+
+    expect(activeTab.value).toBe('c')
+  })
+
+  it('should open the first tab when no pending tab is asked for', () => {
+    useRoute().query.tab = 'b'
+
+    const { activeTab } = useQueryTab(
+      tabNames,
+      () => true,
+      (tab) => tab === 'c',
+    )
+
+    expect(activeTab.value).toBe('b')
   })
 
   it('should follow a change of the address', async () => {

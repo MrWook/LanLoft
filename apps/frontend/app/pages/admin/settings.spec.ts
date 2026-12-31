@@ -14,6 +14,7 @@ import { Language } from '~/types'
 import type { VersionPayloadSchema } from '@repo/shared/src/api/admin/settings/version.schema'
 import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import useUser from '~/composables/useUser'
 import Settings from './settings.vue'
 import setMenu from '~~/tests/utils/setMenu'
 
@@ -690,6 +691,62 @@ describe('settings page', () => {
       ).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByLabelText('pages.settings.name')).toBeVisible()
     })
+
+    it('should open no tab from the address while the status loads', async () => {
+      useRoute().query.tab = 'simulation'
+      grantPermissions('settingsEdit', 'simulationStatus')
+      let answer: (status: SimulationStatusPayload) => void = () => undefined
+      vi.mocked(useApiCall).mockImplementation((url) =>
+        url === '/admin/simulation/'
+          ? new Promise<SimulationStatusPayload>((resolve) => {
+              answer = resolve
+            })
+          : Promise.resolve(null),
+      )
+      await renderPage()
+
+      expect(
+        screen
+          .getAllByRole('tab')
+          .filter((tab) => tab.getAttribute('aria-selected') === 'true'),
+      ).toEqual([])
+      expect(screen.getByLabelText('pages.settings.name')).not.toBeVisible()
+
+      // the card asks again once it shows
+      answerSimulation(simulationStatus({ available: true }))
+      answer(simulationStatus({ available: true }))
+
+      expect(await screen.findByTestId('settings-simulation')).toBeVisible()
+      expect(
+        screen.getByRole('tab', { name: 'pages.settings.tabs.simulation' }),
+      ).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('should hide the tab once a run of a switched off simulation is stopped', async () => {
+      useRoute().query.tab = 'simulation'
+      useUser().user.value.isSuper = true
+      grantPermissions('settingsEdit', 'simulationStatus')
+      answerSimulation(simulationStatus({ running: true }))
+      await renderPage()
+      const stop = await screen.findByRole('button', {
+        name: 'pages.settings.simulation.stop',
+      })
+
+      // the stop answers with the new status
+      vi.mocked(useApiCall).mockImplementation((url) =>
+        Promise.resolve(
+          url.startsWith('/admin/simulation/') ? simulationStatus({}) : null,
+        ),
+      )
+      await userEvent.click(stop)
+
+      await waitFor(() => {
+        expect(tabNames()).not.toContain('pages.settings.tabs.simulation')
+      })
+      expect(
+        screen.getByRole('tab', { name: 'pages.settings.tabs.general' }),
+      ).toHaveAttribute('aria-selected', 'true')
+    })
   })
 
   describe('unsaved marker', () => {
@@ -825,6 +882,30 @@ describe('settings page', () => {
           screen.queryByTestId('settings-tab-unsaved-menu'),
         ).not.toBeInTheDocument()
       })
+    })
+
+    it('should keep the general tab marked after a save of the menu', async () => {
+      await renderPage(menu)
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce({
+          ...storedSettings('LanLoft'),
+          menu: ['home', 'faq'],
+        })
+
+      await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+      await openTab('menu')
+      await toggleMenuEntry('menu.faq')
+      await save()
+
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId('settings-tab-unsaved-menu'),
+        ).not.toBeInTheDocument()
+      })
+      expect(
+        screen.getByTestId('settings-tab-unsaved-general'),
+      ).toBeInTheDocument()
     })
   })
 
