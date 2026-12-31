@@ -1,11 +1,11 @@
 ---
 paths:
-  - "/docker-compose.yml"
-  - "/.env.example"
-  - "/.dockerignore"
-  - "/README.md"
-  - "**/Dockerfile"
-  - ".github/workflows/**"
+  - '/docker-compose.yml'
+  - '/.env.example'
+  - '/.dockerignore'
+  - '/README.md'
+  - '**/Dockerfile'
+  - '.github/workflows/**'
 ---
 
 # Deployment
