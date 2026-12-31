@@ -119,6 +119,13 @@ export default async function seedExampleData(
     .where(eq(settingsTable.name, 'selfRegistration'))
     .execute()
 
+  // the settings page shows the party simulation card only while it is available, it stays stopped
+  await db
+    .update(settingsTable)
+    .set({ value: 'true' })
+    .where(eq(settingsTable.name, 'simulationAvailable'))
+    .execute()
+
   await db
     .insert(usersTable)
     .values([
