@@ -1,12 +1,24 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import UsersRepository, { DELETED_USERNAME } from './Users'
+import TournamentTeamsRepository from './TournamentTeams'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import HelpDeskTicketsTestRepository from '~/tests/db/repositories/HelpDeskTicketsTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
-import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import {
+  TournamentStatus,
+  TournamentTeamStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
@@ -615,6 +627,118 @@ describe('UsersRepository', () => {
       await balanceRepository.deleteTransactionsOf([user.id])
       await tournamentRepository.deleteEntry(tournament.id)
       await usersRepository.deleteEntry(user.id)
+    })
+    it('should check a checked-in team that drops below the minimum team size out again', async () => {
+      const tournament = await tournamentRepository.seedEntry({
+        status: TournamentStatus.CHECK_IN,
+        teamSize: 2,
+        minTeamSize: 2,
+      })
+      const [user, other] = [await seedUser(), await seedUser()]
+      const team = await tournamentRepository.seedTeam(
+        tournament.id,
+        { status: TournamentTeamStatus.CHECKED_IN },
+        [{ userId: user.id }, { userId: other.id }],
+      )
+
+      expect(await usersRepository.remove(user.id)).toBe('removed')
+
+      const teams = await tournamentRepository.findTeamRows(tournament.id)
+      expect(teams.map(({ id, status }) => ({ id, status }))).toEqual([
+        { id: team.id, status: TournamentTeamStatus.REGISTERED },
+      ])
+      await tournamentRepository.deleteEntry(tournament.id)
+      await usersRepository.deleteEntry(other.id)
+    })
+
+    describe('while the user signs up', () => {
+      // a connection of its own, the shared client is busy with the deletion's transaction
+      let pool: Pool
+
+      beforeAll(() => {
+        pool = mysql.createPool({
+          host: process.env.TEST_DB_HOST!,
+          port: Number(process.env.TEST_DB_PORT),
+          user: process.env.TEST_DB_USER!,
+          password: process.env.TEST_DB_PASSWORD!,
+          database: process.env.TEST_DB_NAME!,
+          connectionLimit: 2,
+        })
+      })
+
+      afterEach(() => {
+        vi.restoreAllMocks()
+      })
+
+      afterAll(async () => {
+        await pool.end()
+      })
+
+      // Whether another transaction could take the tournament's lock right now
+      const isLockable = async (tournamentId: number) => {
+        const connection = await pool.getConnection()
+        try {
+          await connection.query('START TRANSACTION')
+          await connection.query(
+            'SELECT `id` FROM `tournaments` WHERE `id` = ? FOR UPDATE NOWAIT',
+            [tournamentId],
+          )
+          return true
+        } catch {
+          return false
+        } finally {
+          await connection.query('ROLLBACK')
+          connection.release()
+        }
+      }
+
+      it('should lock the tournament of a sign-up that came in after the tournaments were locked', async () => {
+        const first = await tournamentRepository.seedEntry()
+        const late = await tournamentRepository.seedEntry()
+        const [user, other] = [await seedUser(), await seedUser()]
+        await tournamentRepository.seedTeam(first.id, {}, [{ userId: user.id }])
+        const lateTeam = await tournamentRepository.seedTeam(late.id, {}, [
+          { userId: other.id },
+        ])
+
+        // The real methods, taken before the spies replace them
+        const teams = new TournamentTeamsRepository(drizzleSetup.db)
+        const lockTournamentsOf = teams.lockTournamentsOf.bind(teams)
+        const removeUserFromTeams = teams.removeUserFromTeams.bind(teams)
+        // The sign-up commits right after the deletion locked the tournaments it knew of
+        vi.spyOn(
+          TournamentTeamsRepository.prototype,
+          'lockTournamentsOf',
+        ).mockImplementationOnce(async (...args) => {
+          const locked = await lockTournamentsOf(...args)
+          await pool.query(
+            'INSERT INTO `tournamentTeamMembers` (`tournamentId`, `teamId`, `userId`, `isCaptain`, `joinedAt`) VALUES (?, ?, ?, false, NOW())',
+            [late.id, lateTeam.id, user.id],
+          )
+          return locked
+        })
+        const lockedAtRemoval: boolean[] = []
+        vi.spyOn(
+          TournamentTeamsRepository.prototype,
+          'removeUserFromTeams',
+        ).mockImplementation(async (...args) => {
+          const isLocked = !(await isLockable(late.id))
+          lockedAtRemoval.push(isLocked)
+          await removeUserFromTeams(...args)
+        })
+
+        expect(await usersRepository.remove(user.id)).toBe('removed')
+
+        // the removal that took the user out of the late team held that team's tournament
+        expect(lockedAtRemoval.at(-1)).toBe(true)
+        const members = await tournamentRepository.findMemberRows(late.id)
+        expect(
+          members.map(({ userId, isCaptain }) => ({ userId, isCaptain })),
+        ).toEqual([{ userId: other.id, isCaptain: true }])
+        await tournamentRepository.deleteEntry(first.id)
+        await tournamentRepository.deleteEntry(late.id)
+        await usersRepository.deleteEntry(other.id)
+      })
     })
   })
 

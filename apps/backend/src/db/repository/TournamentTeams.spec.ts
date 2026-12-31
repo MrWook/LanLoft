@@ -412,6 +412,23 @@ describe('TournamentTeamsRepository', () => {
         ErrorCodes.notFound,
       )
     })
+    // A sign-up that waited on the row of a user being deleted finds the user gone once the deletion commits
+    it('should refuse a user who no longer exists', async () => {
+      const tournament = await seedTournament()
+      const user = await seedUser()
+      await usersRepository.deleteEntry(user.id)
+
+      await expectTournamentError(
+        repository.createTeam(
+          tournament.id,
+          newTeam('someTeam', [{ userId: user.id }]),
+          OPEN,
+        ),
+        ErrorCodes.userNotFound,
+      )
+
+      expect(await repository.findByTournament(tournament.id)).toEqual([])
+    })
   })
 
   describe('addMember', () => {
@@ -558,6 +575,23 @@ describe('TournamentTeamsRepository', () => {
         ErrorCodes.tournamentNotOpen,
       )
     })
+
+    it('should refuse a user who no longer exists', async () => {
+      const tournament = await seedTournament()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { guestName: 'captain' },
+      ])
+      const user = await seedUser()
+      await usersRepository.deleteEntry(user.id)
+
+      await expectTournamentError(
+        repository.addMember(tournament.id, team.id, { userId: user.id }, OPEN),
+        ErrorCodes.userNotFound,
+      )
+
+      const [found] = await repository.findByTournament(tournament.id)
+      expect(found.members).toHaveLength(1)
+    })
   })
 
   describe('removeMember', () => {
@@ -664,6 +698,56 @@ describe('TournamentTeamsRepository', () => {
       const teams = await repository.findByTournament(tournament.id)
       expect(teams.map((team) => team.name)).toEqual(['b'])
       expect(await repository.findMembership(tournament.id, user.id)).toBeNull()
+    })
+
+    it('should check a checked-in team that drops below the minimum team size out again', async () => {
+      const tournament = await seedTournament({
+        status: TournamentStatus.CHECK_IN,
+        teamSize: 3,
+        minTeamSize: 2,
+      })
+      const [captain, second] = [await seedUser(), await seedUser()]
+      await tournamentRepository.seedTeam(
+        tournament.id,
+        { status: TournamentTeamStatus.CHECKED_IN },
+        [{ userId: captain.id }, { userId: second.id }],
+      )
+
+      await repository.removeMember(
+        tournament.id,
+        await memberIdOf(tournament.id, second.id),
+        OPEN,
+      )
+
+      const [found] = await repository.findByTournament(tournament.id)
+      expect(found.status).toBe(TournamentTeamStatus.REGISTERED)
+    })
+
+    it('should keep a team checked in that still has the minimum team size', async () => {
+      const tournament = await seedTournament({
+        status: TournamentStatus.CHECK_IN,
+        teamSize: 3,
+        minTeamSize: 2,
+      })
+      const [captain, second, third] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      await tournamentRepository.seedTeam(
+        tournament.id,
+        { status: TournamentTeamStatus.CHECKED_IN },
+        [{ userId: captain.id }, { userId: second.id }, { userId: third.id }],
+      )
+
+      await repository.removeMember(
+        tournament.id,
+        await memberIdOf(tournament.id, third.id),
+        OPEN,
+      )
+
+      const [found] = await repository.findByTournament(tournament.id)
+      expect(found.status).toBe(TournamentTeamStatus.CHECKED_IN)
     })
 
     it('should let the user sign up again after leaving', async () => {

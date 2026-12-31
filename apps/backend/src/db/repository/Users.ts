@@ -23,7 +23,9 @@ import foodRunsTable from '../schema/foodRuns/foodRuns'
 import foodRunParticipantsTable from '../schema/foodRuns/foodRunParticipants'
 import boardPostsTable from '../schema/boardPosts'
 import BalanceRepository from './Balance'
-import TournamentTeamsRepository from './TournamentTeams'
+import TournamentTeamsRepository, {
+  UnlockedTournaments,
+} from './TournamentTeams'
 import auditLogTable from '../schema/auditLog'
 import feedbackTable from '../schema/independent/feedback'
 
@@ -37,6 +39,9 @@ export type UserRemoveResult =
 
 // What the audit log and the feedback of a deleted user show instead of their name
 export const DELETED_USERNAME = 'deleted user'
+
+// A deletion starts over when a sign-up slipped in, which a user can only repeat so often
+const MAX_REMOVE_ATTEMPTS = 3
 
 // A blank value is no value
 const toNullable = (value: string | null): string | null => {
@@ -358,9 +363,34 @@ class UsersRepository {
     check?: (current: { permissionGroupId: number }) => Promise<void>,
   ): Promise<UserRemoveResult> {
     const teams = new TournamentTeamsRepository(this.db)
+    // A sign-up that commits between locking the tournaments and locking the user's row brings a tournament the
+    // deletion doesn't hold, so it starts over and locks that one too. Locking it later would take it after the user's
+    // row, against the order of every team change.
+    for (let attempt = 1; attempt <= MAX_REMOVE_ATTEMPTS; attempt++) {
+      try {
+        return await this.removeOnce(teams, id, check)
+      } catch (error) {
+        if (!(error instanceof UnlockedTournaments)) {
+          throw error
+        }
+      }
+    }
+    throw new Error(
+      `The user ${id} kept signing up for tournaments while being deleted`,
+    )
+  }
+
+  private async removeOnce(
+    teams: TournamentTeamsRepository,
+    id: number,
+    check?: (current: { permissionGroupId: number }) => Promise<void>,
+  ): Promise<UserRemoveResult> {
     return await this.db.transaction(
       async (transaction) => {
-        await teams.lockTournamentsOf(transaction, id)
+        const lockedTournamentIds = await teams.lockTournamentsOf(
+          transaction,
+          id,
+        )
         const users = await transaction
           .select({
             isSuper: usersTable.isSuper,
@@ -451,7 +481,7 @@ class UsersRepository {
           .where(eq(feedbackTable.userId, id))
           .execute()
 
-        await teams.removeUserFromTeams(transaction, id)
+        await teams.removeUserFromTeams(transaction, id, lockedTournamentIds)
         await transaction
           .delete(usersTable)
           .where(eq(usersTable.id, id))

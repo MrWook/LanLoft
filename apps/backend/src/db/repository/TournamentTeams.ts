@@ -9,6 +9,7 @@ import usersTable from '../schema/users'
 import TournamentError from '../../services/tournament/TournamentError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import isDuplicateEntry from '../isDuplicateEntry'
+import isMissingReference from '../isMissingReference'
 import {
   TournamentStatus,
   TournamentTeamStatus,
@@ -40,6 +41,7 @@ interface LockedTournament {
 
 const TEAM_NAME_INDEX = 'tournamentTeams_tournamentId_name_unique'
 const MEMBER_USER_INDEX = 'tournamentTeamMembers_tournamentId_userId_unique'
+const MEMBER_USER_FOREIGN_KEY = 'tournamentTeamMembers_userId_users_id_fkey'
 // Until a tournament runs no match refers to its teams, so an emptied team can go
 const TEAMS_REMOVABLE_STATUSES = [
   TournamentStatus.DRAFT,
@@ -47,7 +49,12 @@ const TEAMS_REMOVABLE_STATUSES = [
   TournamentStatus.CHECK_IN,
 ]
 
-// Runs the action and turns a duplicate entry of one of the unique indexes into the error of its code
+// Rolls a user's deletion back when the user is a member in a tournament it did not lock, see removeUserFromTeams
+export class UnlockedTournaments extends Error {}
+
+// Runs the action and turns a duplicate entry of one of the unique indexes into the error of its code. A member whose
+// user is gone is refused as userNotFound: a sign-up that waited on the row of a user being deleted finds no user once
+// the deletion commits.
 const refuseDuplicates = async <T>(
   action: () => Promise<T>,
   codes: Record<string, ErrorCodes>,
@@ -59,6 +66,9 @@ const refuseDuplicates = async <T>(
       if (isDuplicateEntry(error, indexName)) {
         throw new TournamentError(code)
       }
+    }
+    if (isMissingReference(error, MEMBER_USER_FOREIGN_KEY)) {
+      throw new TournamentError(ErrorCodes.userNotFound)
     }
     throw error
   }
@@ -262,7 +272,7 @@ class TournamentTeamsRepository {
     await this.withLockedTournament(
       tournamentId,
       allowedStatuses,
-      async (transaction) => {
+      async (transaction, tournament) => {
         if (captainUserId !== undefined && ofTeamId !== undefined) {
           await this.requireCaptain(
             transaction,
@@ -292,15 +302,23 @@ class TournamentTeamsRepository {
           .delete(tournamentTeamMembersTable)
           .where(eq(tournamentTeamMembersTable.id, memberId))
           .execute()
-        await this.afterMemberLeft(transaction, members[0], true)
+        await this.afterMemberLeft(
+          transaction,
+          members[0],
+          tournament.minTeamSize,
+          true,
+        )
       },
     )
   }
 
   // Locks the tournaments the user plays in, in the order of their ids, so a user's deletion takes them before the
-  // user's row as every team change does, and the two can't wait for each other
-  async lockTournamentsOf(transaction: Transaction, userId: number) {
-    await transaction
+  // user's row as every team change does, and the two can't wait for each other. Returns the ids it locked.
+  async lockTournamentsOf(
+    transaction: Transaction,
+    userId: number,
+  ): Promise<number[]> {
+    const locked = await transaction
       .select({ id: tournamentsTable.id })
       .from(tournamentsTable)
       .where(
@@ -315,17 +333,28 @@ class TournamentTeamsRepository {
       .orderBy(asc(tournamentsTable.id))
       .for('update')
       .execute()
+    return locked.map(({ id }) => id)
   }
 
   // Takes a user who is about to be deleted out of their teams, which the cascade would do without handing on the
   // captain. A team left empty goes only until the tournament starts: from then on its matches need it.
-  async removeUserFromTeams(transaction: Transaction, userId: number) {
+  // It runs once the user's row is locked, so no further sign-up of the user can commit, but one may have committed
+  // between lockTournamentsOf and that lock. Its team must not change without its tournament's lock, which can't be
+  // taken after the user's row without risking a deadlock with a sign-up, so the deletion starts over instead
+  // (UnlockedTournaments) and then locks that tournament too.
+  async removeUserFromTeams(
+    transaction: Transaction,
+    userId: number,
+    lockedTournamentIds: readonly number[],
+  ): Promise<void> {
     const memberships = await transaction
       .select({
         id: tournamentTeamMembersTable.id,
         teamId: tournamentTeamMembersTable.teamId,
         isCaptain: tournamentTeamMembersTable.isCaptain,
+        tournamentId: tournamentTeamMembersTable.tournamentId,
         status: tournamentsTable.status,
+        minTeamSize: tournamentsTable.minTeamSize,
       })
       .from(tournamentTeamMembersTable)
       .innerJoin(
@@ -334,6 +363,13 @@ class TournamentTeamsRepository {
       )
       .where(eq(tournamentTeamMembersTable.userId, userId))
       .execute()
+    if (
+      memberships.some(
+        ({ tournamentId }) => !lockedTournamentIds.includes(tournamentId),
+      )
+    ) {
+      throw new UnlockedTournaments()
+    }
     for (const membership of memberships) {
       await transaction
         .delete(tournamentTeamMembersTable)
@@ -342,6 +378,7 @@ class TournamentTeamsRepository {
       await this.afterMemberLeft(
         transaction,
         membership,
+        membership.minTeamSize,
         TEAMS_REMOVABLE_STATUSES.includes(membership.status),
       )
     }
@@ -513,10 +550,13 @@ class TournamentTeamsRepository {
   }
 
   // The member who joined first after the captain takes over when the captain leaves, a user before any guest, since a
-  // guest can't act for the team. The team goes with its last member, unless it has to stay.
+  // guest can't act for the team. The team goes with its last member, unless it has to stay. A checked-in team that
+  // drops below the minimum team size is only registered again, as the check-in refuses such a team and the start
+  // would drop it without anyone being told to check in again.
   private async afterMemberLeft(
     transaction: Transaction,
     member: { teamId: number; isCaptain: boolean },
+    minTeamSize: number,
     isEmptyTeamRemoved: boolean,
   ): Promise<void> {
     const remaining = await transaction
@@ -528,20 +568,33 @@ class TournamentTeamsRepository {
         asc(tournamentTeamMembersTable.joinedAt),
         asc(tournamentTeamMembersTable.id),
       )
-      .limit(1)
       .execute()
-    if (!remaining.length) {
+    const successor = remaining.at(0)
+    if (!successor) {
       if (isEmptyTeamRemoved) {
         await transaction
           .delete(tournamentTeamsTable)
           .where(eq(tournamentTeamsTable.id, member.teamId))
           .execute()
+        return
       }
     } else if (member.isCaptain) {
       await transaction
         .update(tournamentTeamMembersTable)
         .set({ isCaptain: true })
-        .where(eq(tournamentTeamMembersTable.id, remaining[0].id))
+        .where(eq(tournamentTeamMembersTable.id, successor.id))
+        .execute()
+    }
+    if (remaining.length < minTeamSize) {
+      await transaction
+        .update(tournamentTeamsTable)
+        .set({ status: TournamentTeamStatus.REGISTERED })
+        .where(
+          and(
+            eq(tournamentTeamsTable.id, member.teamId),
+            eq(tournamentTeamsTable.status, TournamentTeamStatus.CHECKED_IN),
+          ),
+        )
         .execute()
     }
   }
