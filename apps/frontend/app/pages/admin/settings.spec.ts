@@ -492,6 +492,7 @@ describe('settings page', () => {
         {
           id: 1,
           key: 'general',
+          isActive: true,
           children: [
             { id: 2, key: 'rules', isActive: false },
             { id: 3, key: 'faq', isActive: true },
@@ -517,11 +518,13 @@ describe('settings page', () => {
         {
           id: 1,
           key: 'admin',
+          isActive: true,
           children: [
             { id: 2, key: 'users', isActive: false },
             {
               id: 3,
               key: 'settings',
+              isActive: true,
               children: [{ id: 4, key: 'menu', isActive: true }],
             },
           ],
@@ -529,6 +532,18 @@ describe('settings page', () => {
         { id: 5, key: 'home', isActive: true },
       ],
       [1, 3, 4, 5],
+    ],
+    [
+      'a group stored active without an active child',
+      [
+        {
+          id: 1,
+          key: 'general',
+          isActive: true,
+          children: [{ id: 2, key: 'rules', isActive: false }],
+        },
+      ],
+      [1],
     ],
   ])('should save the menu with %s', async (_, menu, menuIds) => {
     await renderPage(menu)

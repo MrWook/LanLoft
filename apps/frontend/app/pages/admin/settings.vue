@@ -335,7 +335,7 @@ import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.v
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
-import { activeMenuKeys, menuIdsToSave } from '~/utils/menuSelection'
+import { activeMenuIds, menuIdsToSave } from '~/utils/menuSelection'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import {
   AGENT_TOKEN_MIN_LENGTH,
@@ -532,8 +532,9 @@ const save = async () => {
         quietHoursEnd: form.value.quietHoursEnd,
         gameServerPollAgentToken: form.value.gameServerPollAgentToken.trim(),
       },
-      // The menu has its own tab and save, so this one keeps the stored menu rather than an unsaved selection there.
-      menu: menuIdsToSave(activeMenuKeys(menu.value), menu.value),
+      // The menu has its own tab and save, so this one sends the stored menu as it is rather than an unsaved selection
+      // there.
+      menu: activeMenuIds(menu.value),
     },
   })
   // the stored settings, menu activations included, so the next save starts from them

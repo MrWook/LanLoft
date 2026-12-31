@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MenuRoutes } from '~/composables/useSettings'
-import { activeMenuKeys, menuIdsToSave } from './menuSelection'
+import { activeMenuIds, activeMenuKeys, menuIdsToSave } from './menuSelection'
 
 const menu: MenuRoutes[] = [
   {
@@ -37,5 +37,28 @@ describe('menuIdsToSave', () => {
 
   it('returns nothing for an empty selection', () => {
     expect(menuIdsToSave([], menu)).toEqual([])
+  })
+})
+
+describe('activeMenuIds', () => {
+  it('returns the stored active entries, parents included', () => {
+    expect(activeMenuIds(menu)).toEqual([1, 2, 6])
+  })
+
+  it('keeps a parent stored active without an active child', () => {
+    expect(
+      activeMenuIds([
+        {
+          id: 1,
+          key: 'general',
+          isActive: true,
+          children: [{ id: 2, key: 'faq', isActive: false }],
+        },
+      ]),
+    ).toEqual([1])
+  })
+
+  it('returns nothing for an empty tree', () => {
+    expect(activeMenuIds([])).toEqual([])
   })
 })

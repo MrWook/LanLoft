@@ -13,6 +13,14 @@ export const activeMenuKeys = (routes: readonly MenuRoutes[]): string[] =>
     })
     .filter(isString)
 
+// The ids of every stored active entry, parents included, as they are stored. A save that keeps the menu sends them,
+// so a parent stored active without an active child stays active.
+export const activeMenuIds = (routes: readonly MenuRoutes[]): number[] =>
+  routes.flatMap((route) => [
+    ...(route.isActive ? [route.id] : []),
+    ...activeMenuIds(route.children ?? []),
+  ])
+
 const hasSelectedChild = (
   selectedKeys: readonly string[],
   routes: readonly MenuRoutes[],
