@@ -1,6 +1,6 @@
 import type { RestorePayloadSchema } from '@repo/shared/src/api/admin/settings/restore.schema'
 import useApiCall from '~/composables/utils/useApiCall'
-import download from '~/utils/download'
+import downloadUrl from '~/utils/downloadUrl'
 import reloadWhenServerIsBack from '~/utils/reloadWhenServerIsBack'
 
 // The full backup of the database and the uploads, and its restore
@@ -11,22 +11,12 @@ export default function useBackup() {
   // the date the restored backup was made, not the date of the restore
   const backupCreatedAt = ref<string | null>(null)
 
-  // false when the download failed, then nothing was saved
-  const downloadBackup = async () => {
-    isLoading.value = true
-    const file = await useApiCall<Blob>('/admin/settings/backup', {
-      method: 'get',
-      responseType: 'blob',
-    })
-    isLoading.value = false
-    if (!file) {
-      return false
-    }
-    // the same name as the backend's backupFileName: the day and the minute in UTC
-    const iso = new Date().toISOString()
-    const time = iso.slice(11, 16).replace(':', '')
-    download(file, `lanloft-backup-${iso.slice(0, 10)}-${time}.tar.gz`)
-    return true
+  // A plain link instead of a fetch: a backup holds every upload and can be GBs, which a Blob would keep in the page's
+  // memory until the last byte. The session cookie goes along, as the api answers on the same site. A refused
+  // download shows as a failed one in the browser's downloads instead of a toast.
+  const downloadBackup = () => {
+    const { apiUrl } = useRuntimeConfig().public
+    downloadUrl(`${apiUrl}/api/admin/settings/backup`)
   }
 
   // false when the backend refused the file, then nothing changed and the page keeps running

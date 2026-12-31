@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import useApiCall from '~/composables/utils/useApiCall'
-import download from '~/utils/download'
+import downloadUrl from '~/utils/downloadUrl'
 import useBackup from './useBackup'
 
 vi.mock('~/composables/utils/useApiCall')
-vi.mock('~/utils/download')
+vi.mock('~/utils/downloadUrl')
 
 describe('useBackup', () => {
   const reload = vi.fn()
@@ -20,29 +20,15 @@ describe('useBackup', () => {
     vi.unstubAllGlobals()
   })
 
-  it('downloads the backup as a file', async () => {
-    vi.setSystemTime(new Date('2026-12-08T09:05:30.000Z'))
-    const blob = new Blob(['gz'])
-    vi.mocked(useApiCall).mockResolvedValue(blob)
+  it('lets the browser download the backup from the api', () => {
     const { downloadBackup } = useBackup()
 
-    expect(await downloadBackup()).toBe(true)
-    expect(useApiCall).toHaveBeenCalledWith('/admin/settings/backup', {
-      method: 'get',
-      responseType: 'blob',
-    })
-    expect(download).toHaveBeenCalledWith(
-      blob,
-      'lanloft-backup-2026-12-08-0905.tar.gz',
+    downloadBackup()
+
+    expect(downloadUrl).toHaveBeenCalledExactlyOnceWith(
+      'http://localhost:3000/api/admin/settings/backup',
     )
-  })
-
-  it('saves nothing when the download failed', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(null)
-    const { downloadBackup } = useBackup()
-
-    expect(await downloadBackup()).toBe(false)
-    expect(download).not.toHaveBeenCalled()
+    expect(useApiCall).not.toHaveBeenCalled()
   })
 
   it('posts the file as the part backup, then waits for the server and reloads', async () => {

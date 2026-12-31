@@ -65,7 +65,6 @@
         <VBtn
           v-if="canBackup"
           :prepend-icon="mdiDownload"
-          :loading="isLoading"
           data-testid="maintenance-backup"
           @click="downloadBackup"
         >
@@ -102,7 +101,7 @@ const toast = useToast()
 const { user } = useUser()
 const { checkPermissionByRouteName } = usePermissions()
 const { version } = useLanLoftVersion()
-const { downloadBackup, isLoading } = useBackup()
+const { downloadBackup } = useBackup()
 
 const canBackup = computed(() => checkPermissionByRouteName('settingsBackup'))
 const isRestoreOpen = ref(false)
