@@ -317,6 +317,47 @@ describe('ChatConversationsRepository', () => {
         mentionCount: CHAT_UNREAD_CAP + 1,
       })
     })
+    // The count stops one above the cap per conversation, which must not lose a mention older than the newest unread
+    // messages, nor count a deleted one.
+    it('should count a mention behind more unread messages than the cap and leave out the deleted ones', async () => {
+      const [user, author] = [await seedUser(), await seedUser()]
+      const group = await seedConversation()
+      const other = await seedConversation()
+      await repository.seedMember(group.id, user)
+      await repository.seedMember(other.id, user)
+      const seed = async (
+        conversationId: number,
+        options: { isMention?: boolean; isDeleted?: boolean } = {},
+      ) => {
+        const message = await messagesRepository.seedEntry({
+          conversationId,
+          authorId: author,
+          ...(options.isDeleted
+            ? { body: '', deletedAt: new Date('2025-10-10T11:00:00.000Z') }
+            : {}),
+        })
+        if (options.isMention) {
+          await messagesRepository.seedMention(message.id, user)
+        }
+      }
+      await seed(group.id, { isMention: true })
+      await seed(group.id, { isMention: true, isDeleted: true })
+      for (let index = 0; index < CHAT_UNREAD_CAP + 20; index++) {
+        await seed(group.id, { isDeleted: index % 10 === 0 })
+      }
+      await seed(other.id, { isMention: true, isDeleted: true })
+      await seed(other.id)
+      await seed(other.id, { isDeleted: true })
+
+      const list = await repository.findForUser(user)
+      const counts = (id: number) => {
+        const entry = list.find((candidate) => candidate.id === id)
+        return [entry?.unreadCount, entry?.mentionCount]
+      }
+
+      expect(counts(group.id)).toEqual([CHAT_UNREAD_CAP + 1, 1])
+      expect(counts(other.id)).toEqual([1, 0])
+    })
   })
 
   describe('findReadable', () => {
