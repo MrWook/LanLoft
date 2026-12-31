@@ -1,0 +1,1 @@
+ALTER TABLE `gameServers` ADD `isSimulated` boolean DEFAULT false NOT NULL;

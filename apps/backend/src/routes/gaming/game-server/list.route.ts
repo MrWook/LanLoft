@@ -39,9 +39,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             customServer: entry.gameServers.customServer,
             info: {
               // unknown until its first poll, always for a custom server, which is never polled, and for every server
-              // while the agent does not report, since the stored state is stale then
+              // while the agent does not report, since the stored state is stale then; a simulated server is fed by
+              // the simulation, so its stored state stays current
               online:
-                entry.gameServers.customServer || isAgentOffline
+                entry.gameServers.customServer ||
+                (isAgentOffline && !entry.gameServers.isSimulated)
                   ? null
                   : (entry.gameServerInfo?.online ?? null),
               serverName: entry.gameServerInfo?.name ?? null,

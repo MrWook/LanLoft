@@ -6,13 +6,14 @@ import serversRoute from './servers.route'
 
 const TOKEN = 'x'.repeat(32)
 
-const row = (id: number, customServer: boolean) => ({
+const row = (id: number, customServer: boolean, isSimulated = false) => ({
   gameServers: {
     id,
     gamedigId: 'counterstrike2',
     ip: `10.0.0.${id}`,
     port: '27015',
     customServer,
+    isSimulated,
   },
   games: { id: 1, name: 'Counter-Strike 2', gamedigId: 'counterstrike2' },
   gameServerInfo: null,
@@ -28,7 +29,11 @@ describe('GET /gaming/game-server/agent/servers', () => {
     vi.spyOn(
       GameServersRepository.prototype,
       'findAllWithInfo',
-    ).mockResolvedValue([row(1, false), row(2, true)] as never)
+    ).mockResolvedValue([
+      row(1, false),
+      row(2, true),
+      row(3, false, true),
+    ] as never)
     const app = await setupFastify()
     app.register(serversRoute, { prefix: '/agent' })
     return app
@@ -40,6 +45,20 @@ describe('GET /gaming/game-server/agent/servers', () => {
     const response = await app.inject({ method: 'GET', url: '/agent/servers' })
 
     expect(response.statusCode).toBe(401)
+  })
+
+  it('leaves out simulated servers', async () => {
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/agent/servers',
+      headers: { authorization: `Bearer ${TOKEN}` },
+    })
+
+    expect(response.json<{ id: number }[]>().map((entry) => entry.id)).toEqual([
+      1,
+    ])
   })
 
   it('should list the servers to query without the custom ones', async () => {

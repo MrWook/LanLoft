@@ -5,6 +5,7 @@ import GameServersRepository from '../db/repository/GameServers'
 import GamedigGameServerPoll, {
   type GamedigGameServerPollOptions,
   AGENT_OFFLINE_AFTER_MS,
+  DOWN_CONFIRMATION_MIN_AGE_MS,
   DOWN_NOTIFICATION_MAX_AGE_MS,
 } from './GamedigGameServerPoll'
 import { GAME_SERVER_POLL_INTERVAL_MS } from '@repo/shared/src/gameServers/queryGameServer'
@@ -18,6 +19,7 @@ const createServerRow = (
   id: number,
   customServer = false,
   gameServerInfo: ReturnType<typeof emptyInfo> | null = null,
+  isSimulated = false,
 ) => ({
   gameServers: {
     id,
@@ -25,6 +27,7 @@ const createServerRow = (
     ip: `10.0.0.${id}`,
     port: '27015',
     customServer,
+    isSimulated,
   },
   gameServerInfo,
   games: {
@@ -899,6 +902,157 @@ describe('GamedigGameServerPoll', () => {
 
       expect(updateMock).toHaveBeenCalledWith(1, queriedInfo(1))
       expect(log.error).toHaveBeenCalled()
+    })
+  })
+
+  describe('simulated servers', () => {
+    const simulated = () => createServerRow(5, false, null, true)
+
+    const setupSimulated = (rows = [createServerRow(1), simulated()]) => {
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'findAllWithInfo',
+      ).mockResolvedValue(rows)
+      return vi
+        .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
+        .mockResolvedValue(undefined)
+    }
+
+    const insertEvent = () => vi.fn(() => Promise.resolve())
+
+    it('never queries a simulated server', async () => {
+      const updateMock = setupSimulated()
+      queryMock.mockResolvedValue(queryResult)
+
+      await createPoll().handlePolling()
+
+      expect(queryMock).toHaveBeenCalledOnce()
+      expect(queryMock).toHaveBeenCalledWith(
+        expect.objectContaining({ host: '10.0.0.1' }),
+      )
+      expect(updateMock).toHaveBeenCalledOnce()
+      expect(updateMock).toHaveBeenCalledWith(1, queriedInfo(1))
+    })
+
+    it('stores the results of simulated servers with receiveSimulated', async () => {
+      const updateMock = setupSimulated()
+      const onPolled = vi.fn()
+      const insert = insertEvent()
+      const poll = createPoll(onPolled, {
+        statusEvents: {
+          findLast: vi.fn(() => Promise.resolve(null)),
+          insert,
+          claimNotification: vi.fn(() => Promise.resolve(false)),
+        },
+      })
+
+      await poll.receiveSimulated([
+        { server: simulated(), info: { ...queriedInfo(5), online: false } },
+      ])
+
+      expect(updateMock).toHaveBeenCalledWith(5, {
+        ...queriedInfo(5),
+        online: false,
+      })
+      expect(insert).toHaveBeenCalledOnce()
+      expect(onPolled).toHaveBeenCalledOnce()
+    })
+
+    it('drops a result of a server that is not simulated in receiveSimulated', async () => {
+      const updateMock = setupSimulated()
+      const insert = insertEvent()
+      const poll = createPoll(undefined, {
+        statusEvents: {
+          findLast: vi.fn(() => Promise.resolve(null)),
+          insert,
+          claimNotification: vi.fn(() => Promise.resolve(false)),
+        },
+      })
+
+      await poll.receiveSimulated([
+        { server: createServerRow(1), info: queriedInfo(1) },
+      ])
+
+      expect(updateMock).not.toHaveBeenCalled()
+      expect(insert).not.toHaveBeenCalled()
+    })
+
+    it('drops a result of a server whose flag changed in between', async () => {
+      const updateMock = setupSimulated([createServerRow(5)])
+      const poll = createPoll()
+
+      await poll.receiveSimulated([
+        { server: simulated(), info: queriedInfo(5) },
+      ])
+
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    describe('outages', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] })
+      })
+
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it('sends SERVER_DOWN for a simulated outage confirmed after the minimum age', async () => {
+        setupSimulated()
+        const events: {
+          id: number
+          online: boolean
+          at: Date
+          notifyPending: boolean
+        }[] = []
+        const onDown = vi.fn(() => Promise.resolve())
+        const poll = createPoll(undefined, {
+          onDown,
+          statusEvents: {
+            findLast: vi.fn(() =>
+              Promise.resolve(
+                events.length ? { ...events[events.length - 1] } : null,
+              ),
+            ),
+            insert: vi.fn(
+              (
+                _id: number,
+                online: boolean,
+                at: Date,
+                notifyPending?: boolean,
+              ) => {
+                events.push({
+                  id: events.length + 1,
+                  online,
+                  at,
+                  notifyPending: notifyPending ?? false,
+                })
+                return Promise.resolve()
+              },
+            ),
+            claimNotification: vi.fn((id: number) => {
+              const event = events.find((entry) => entry.id === id)
+              const claimed = event?.notifyPending === true
+              if (event) {
+                event.notifyPending = false
+              }
+              return Promise.resolve(claimed)
+            }),
+          },
+        })
+        const send = (online: boolean) =>
+          poll.receiveSimulated([
+            { server: simulated(), info: { ...queriedInfo(5), online } },
+          ])
+
+        await send(true)
+        await send(false)
+        expect(onDown).not.toHaveBeenCalled()
+        vi.setSystemTime(Date.now() + DOWN_CONFIRMATION_MIN_AGE_MS)
+        await send(false)
+
+        expect(onDown).toHaveBeenCalledOnce()
+      })
     })
   })
 

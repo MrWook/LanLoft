@@ -6,13 +6,14 @@ import reportRoute from './report.route'
 
 const TOKEN = 'x'.repeat(32)
 
-const row = (id: number, customServer: boolean) => ({
+const row = (id: number, customServer: boolean, isSimulated = false) => ({
   gameServers: {
     id,
     gamedigId: 'counterstrike2',
     ip: `10.0.0.${id}`,
     port: '27015',
     customServer,
+    isSimulated,
   },
   games: { id: 1, name: 'Counter-Strike 2', gamedigId: 'counterstrike2' },
   gameServerInfo: null,
@@ -41,7 +42,11 @@ describe('POST /gaming/game-server/agent/report', () => {
     vi.spyOn(
       GameServersRepository.prototype,
       'findAllWithInfo',
-    ).mockResolvedValue([row(1, false), row(2, true)] as never)
+    ).mockResolvedValue([
+      row(1, false),
+      row(2, true),
+      row(3, false, true),
+    ] as never)
     const receiveReport = vi.fn().mockResolvedValue(true)
     const app = await setupFastify()
     app.decorate('gameServerPoll', { receiveReport } as never)
@@ -120,6 +125,14 @@ describe('POST /gaming/game-server/agent/report', () => {
       info: { serverId: number }
     }[]
     expect(passed.map((entry) => entry.info.serverId)).toEqual([1])
+  })
+
+  it('skips a result for a simulated server', async () => {
+    const { app, receiveReport } = await setupApp()
+
+    await post(app, [result(3)])
+
+    expect(receiveReport).toHaveBeenCalledWith([], TOKEN)
   })
 
   it.each([

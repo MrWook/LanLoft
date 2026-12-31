@@ -149,8 +149,10 @@ export default class GamedigGameServerPoll {
     }
   }
 
-  private fetchServersToPoll() {
-    return this.gameServersRepository.findAllWithInfo()
+  // A simulated server is fed by the simulation, so the poll never queries it.
+  private async fetchServersToPoll() {
+    const servers = await this.gameServersRepository.findAllWithInfo()
+    return servers.filter((entry) => !entry.gameServers.isSimulated)
   }
 
   private async fetchGameServerData(
@@ -229,7 +231,8 @@ export default class GamedigGameServerPoll {
   // live update work alike for both. Only call it inside storeSerially.
   // The rows were read before the servers were queried or the report waited for its turn, so a store before this one
   // may have changed the info, and an admin may have deleted or moved the server. The rows are read again here, and
-  // a result is dropped when its server is gone, became custom or points at another address now.
+  // a result is dropped when its server is gone, became custom, was made simulated or real or points at another
+  // address now.
   private async storeResults(results: ServerResult[], isNews: boolean) {
     const rows = await this.gameServersRepository.findAllWithInfo()
     const rowsById = new Map(rows.map((row) => [row.gameServers.id, row]))
@@ -237,6 +240,7 @@ export default class GamedigGameServerPoll {
       const row = rowsById.get(server.gameServers.id)
       if (
         row?.gameServers.customServer !== server.gameServers.customServer ||
+        row.gameServers.isSimulated !== server.gameServers.isSimulated ||
         !isSameAddress(row.gameServers, server.gameServers)
       ) {
         return []
@@ -267,6 +271,26 @@ export default class GamedigGameServerPoll {
       await this.storeResults(results, wasOffline)
     })
     return isStored
+  }
+
+  // The party simulation feeds its servers here, never the real ones: the rows are read again in the server's turn and
+  // a result of a server that is not simulated is dropped, so the simulation can't write a real server's status. It
+  // touches neither the agent's heartbeat nor the own poll.
+  public async receiveSimulated(results: readonly ServerResult[]) {
+    await this.storeSerially(async () => {
+      const rows = await this.gameServersRepository.findAllWithInfo()
+      const simulatedIds = new Set(
+        rows
+          .filter((row) => row.gameServers.isSimulated)
+          .map((row) => row.gameServers.id),
+      )
+      const kept = results.filter(
+        ({ server }) =>
+          server.gameServers.isSimulated &&
+          simulatedIds.has(server.gameServers.id),
+      )
+      await this.storeResults(kept, false)
+    })
   }
 
   private async checkHeartbeat() {

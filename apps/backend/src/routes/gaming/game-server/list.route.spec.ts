@@ -58,6 +58,7 @@ describe('GET /gaming/game-server/list', () => {
         ip: `10.0.0.${id}`,
         port,
         customServer: false,
+        isSimulated: false,
       },
       games: {
         id: 1,
@@ -150,6 +151,21 @@ describe('GET /gaming/game-server/list', () => {
       expect(payload.map((entry) => entry.info.agentOffline)).toEqual([
         true,
         true,
+      ])
+    })
+
+    it('keeps the stored status of a simulated server while the agent is offline', async () => {
+      const simulated = server(1, '27015', { name: 'Sim', playerCount: 1 })
+      simulated.gameServers.isSimulated = true
+
+      const payload = await listServers(
+        [simulated, server(2, '27016', { name: 'Real', playerCount: 0 })],
+        true,
+      )
+
+      expect(payload.map((entry) => [entry.id, entry.info.online])).toEqual([
+        [1, true],
+        [2, null],
       ])
     })
 

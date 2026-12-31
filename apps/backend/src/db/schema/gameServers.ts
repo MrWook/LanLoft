@@ -7,6 +7,8 @@ const gameServersTable = mysqlTable('gameServers', {
   ip: varchar('ip', { length: 191 }).notNull(),
   port: varchar('port', { length: 5 }).notNull(),
   customServer: boolean('customServer').default(false).notNull(),
+  // a server the party simulation feeds, which the poll and the poll agent leave alone
+  isSimulated: boolean('isSimulated').default(false).notNull(),
 })
 
 export default gameServersTable

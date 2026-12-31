@@ -29,9 +29,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.db,
       ).findAllWithInfo()
 
-      // a custom server is never polled
+      // a custom server is never polled, and a simulated one is fed by the simulation
       return servers
-        .filter((entry) => !entry.gameServers.customServer)
+        .filter(
+          (entry) =>
+            !entry.gameServers.customServer && !entry.gameServers.isSimulated,
+        )
         .map((entry) => ({
           id: entry.gameServers.id,
           gamedigId: entry.gameServers.gamedigId,

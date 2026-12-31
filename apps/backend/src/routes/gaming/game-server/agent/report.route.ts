@@ -43,7 +43,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         request.body.results.map((result) => [result.serverId, result]),
       )
 
-      // A server deleted since the agent fetched its list has no row to store into, and a custom one is never polled.
+      // A server deleted since the agent fetched its list has no row to store into, and a custom or simulated one is never polled.
       // One edited since then was queried at its old address, which says nothing about the new one, so its result
       // waits for the next round.
       const skippedIds: number[] = []
@@ -52,6 +52,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         if (
           !server ||
           server.gameServers.customServer ||
+          server.gameServers.isSimulated ||
           !isSameAddress(server.gameServers, result)
         ) {
           skippedIds.push(result.serverId)

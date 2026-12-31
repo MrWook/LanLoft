@@ -16,6 +16,7 @@ const gameServer: GameServersTable = {
   ip: '10.0.0.5',
   port: '27960',
   customServer: false,
+  isSimulated: false,
 }
 
 const setServer = async (
