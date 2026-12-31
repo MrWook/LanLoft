@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
@@ -9,6 +9,10 @@ describe('SettingsRepository', () => {
   beforeAll(async () => {
     drizzleSetup = await getDrizzleClient()
     repository = new SettingsTestRepository(drizzleSetup.db)
+  })
+
+  beforeEach(async () => {
+    await repository.deleteAll()
   })
 
   afterAll(async () => {

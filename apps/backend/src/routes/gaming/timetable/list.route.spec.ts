@@ -9,14 +9,15 @@ describe('GET /gaming/timetable/list', () => {
       {
         id: 1,
         title: 'Event 1',
-        startTime: new Date(),
-        endTime: new Date(),
+        details: 'Details 1',
+        start: new Date(),
+        end: new Date(),
       },
     ]
 
     const findAllMock = vi
       .spyOn(TimetableRepository.prototype, 'findAll')
-      .mockResolvedValue(mockTimetable as any)
+      .mockResolvedValue(mockTimetable)
 
     const app = await setupFastify()
     app.register(listTimetableRoute, { prefix: '/list' })

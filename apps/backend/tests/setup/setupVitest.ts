@@ -21,12 +21,27 @@ export default async function setup() {
 
   await connection.end()
 
+  // The full server (createServer) migrates and seeds fixed-id rows on boot,
+  // so it gets its own database instead of racing the repository specs.
+  const serverDatabase = 'server_test'
+  const rootConnection = await mysql.createConnection({
+    host: container.getHost(),
+    port: container.getPort(),
+    user: 'root',
+    password: container.getRootPassword(),
+  })
+  await rootConnection.query(`CREATE DATABASE ${serverDatabase}`)
+  await rootConnection.query(
+    `GRANT ALL PRIVILEGES ON ${serverDatabase}.* TO '${container.getUsername()}'@'%'`,
+  )
+  await rootConnection.end()
+
   process.env.TEST_DB_HOST = container.getHost()
   process.env.TEST_DB_PORT = String(container.getPort())
   process.env.TEST_DB_NAME = container.getDatabase()
   process.env.TEST_DB_USER = container.getUsername()
   process.env.TEST_DB_PASSWORD = container.getUserPassword()
-  process.env.APP_MYSQL_DATABASE = process.env.TEST_DB_NAME
+  process.env.APP_MYSQL_DATABASE = serverDatabase
   process.env.APP_MYSQL_HOST = process.env.TEST_DB_HOST
   process.env.APP_MYSQL_USER = process.env.TEST_DB_USER
   process.env.APP_MYSQL_PASSWORD = process.env.TEST_DB_PASSWORD

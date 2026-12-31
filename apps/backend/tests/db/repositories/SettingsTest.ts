@@ -23,6 +23,11 @@ class SettingsTestRepository extends SettingsRepository {
       .where(eq(settingsTable.name, name))
       .execute()
   }
+
+  async deleteAll() {
+    // eslint-disable-next-line drizzle/enforce-delete-with-where
+    await this.db.delete(settingsTable).execute()
+  }
 }
 
 export default SettingsTestRepository
