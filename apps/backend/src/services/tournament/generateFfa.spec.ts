@@ -19,6 +19,13 @@ const round = (matches: EngineMatch[], number: number) =>
 const teamsBySlot = (match: EngineMatch) =>
   [...match.teams].sort((a, b) => a.slot - b.slot).map((team) => team.teamId)
 
+// The round as a string that is the same for the same split of the teams into heats
+const partitionOf = (matches: EngineMatch[], number: number) =>
+  round(matches, number)
+    .map((match) => teamsBySlot(match).join(','))
+    .sort()
+    .join('|')
+
 describe('generateFfa', () => {
   describe('6 teams, 3 rounds, everyone in one match', () => {
     const matches = generateFfa(seeds(6), 3, null)
@@ -76,6 +83,13 @@ describe('generateFfa', () => {
       ])
     })
 
+    it('recomposes the heats again in the third round', () => {
+      expect(round(matches, 3).map(teamsBySlot)).toEqual([
+        [101, 103, 106, 108],
+        [102, 104, 105, 107],
+      ])
+    })
+
     it('numbers the heats of a round from 0', () => {
       expect(round(matches, 1).map((match) => match.position)).toEqual([0, 1])
     })
@@ -87,6 +101,12 @@ describe('generateFfa', () => {
         expect(teamIds.sort()).toEqual(seeds(8))
       }
     })
+  })
+
+  it('creates no match for fewer than 2 teams', () => {
+    expect(generateFfa([], 3, null)).toEqual([])
+    expect(generateFfa([101], 3, null)).toEqual([])
+    expect(generateFfa([101], 3, 2)).toEqual([])
   })
 
   it('plays one heat of 3 for 3 teams with matches of 2', () => {
@@ -110,6 +130,49 @@ describe('generateFfa', () => {
           const teamIds = heats.flatMap(teamsBySlot)
 
           expect(teamIds.sort()).toEqual(seeds(teamCount))
+
+          for (const heat of heats) {
+            expect(heat.teams.length).toBeGreaterThanOrEqual(2)
+          }
+        }
+      }
+    }
+  })
+
+  it('lets no pair of teams share a heat in every round', () => {
+    // 12 teams in matches of 4
+    const matches = generateFfa(seeds(12), 3, 4)
+    const heatsOf = [1, 2, 3].map((number) =>
+      round(matches, number).map(teamsBySlot),
+    )
+    const together = (a: number, b: number, number: number) =>
+      heatsOf[number].some((heat) => heat.includes(a) && heat.includes(b))
+
+    for (const a of seeds(12)) {
+      for (const b of seeds(12)) {
+        if (a < b) {
+          expect([0, 1, 2].every((number) => together(a, b, number))).toBe(
+            false,
+          )
+        }
+      }
+    }
+  })
+
+  it('splits the teams differently in every round', () => {
+    for (let teamCount = 8; teamCount <= 20; teamCount += 1) {
+      for (const matchSize of [2, 3, 4, 5]) {
+        const matches = generateFfa(seeds(teamCount), 3, matchSize)
+        const partitions = [1, 2, 3].map((number) =>
+          partitionOf(matches, number),
+        )
+
+        expect(new Set(partitions).size).toBe(3)
+
+        for (const number of [1, 2, 3]) {
+          const heats = round(matches, number)
+
+          expect(heats.flatMap(teamsBySlot).sort()).toEqual(seeds(teamCount))
 
           for (const heat of heats) {
             expect(heat.teams.length).toBeGreaterThanOrEqual(2)
