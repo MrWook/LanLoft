@@ -659,6 +659,7 @@
       "entries": "Entries",
       "address": "Address of the launcher.ini",
       "copyAddress": "Copy the address",
+      "copyIni": "Copy the launcher.ini",
       "add": "Add entry",
       "key": "Key",
       "value": "Value",

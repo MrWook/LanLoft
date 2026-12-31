@@ -93,14 +93,23 @@
               </div>
             </div>
           </VCol>
-          <VCol v-if="isAllowedToEdit" cols="12">
+          <VCol cols="12" class="d-flex flex-wrap ga-2">
             <VBtn
+              v-if="isAllowedToEdit"
               :prepend-icon="mdiPlus"
               variant="tonal"
               data-testid="launcher-add"
               @click="add"
             >
               {{ $t('pages.launcher.add') }}
+            </VBtn>
+            <VBtn
+              :prepend-icon="mdiContentCopy"
+              variant="tonal"
+              data-testid="launcher-copy-ini"
+              @click="copy(formatLauncherIni(stored))"
+            >
+              {{ $t('pages.launcher.copyIni') }}
             </VBtn>
           </VCol>
         </VRow>
@@ -125,6 +134,7 @@ import {
   LAUNCHER_VALUE_MAX_LENGTH,
   LAUNCHER_VALUE_PATTERN,
 } from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
+import { formatLauncherIni } from '@repo/shared/src/api/admin/launcherSettings/launcherIni'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import useLauncherSettings from '~/composables/pages/admin/useLauncherSettings'
@@ -159,6 +169,7 @@ const { data: loaded, refresh } = await useAsyncData(
   },
 )
 // A failed reload keeps the list shown, so a hiccup of the network does not empty the form.
+// The copy of the launcher.ini reads it too, so it holds what the file serves and no unsaved change.
 const stored = useLastLoaded(loaded, [])
 
 let nextId = 0

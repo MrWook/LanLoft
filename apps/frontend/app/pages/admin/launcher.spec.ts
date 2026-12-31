@@ -7,9 +7,11 @@ import type { LauncherSetting } from '@repo/shared/src/api/admin/launcherSetting
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useLauncherSettings from '~/composables/pages/admin/useLauncherSettings'
+import useCopy from '~/composables/utils/useCopy'
 import LauncherPage from './launcher.vue'
 
 vi.mock('~/composables/pages/admin/useLauncherSettings')
+vi.mock('~/composables/utils/useCopy')
 
 const settings: LauncherSetting[] = [
   { key: 'lan_title', value: 'My LAN' },
@@ -22,6 +24,7 @@ const apiEdit =
   vi.fn<
     (list: readonly LauncherSetting[]) => Promise<LauncherSetting[] | null>
   >()
+const copy = vi.fn<(text: string) => Promise<boolean>>()
 
 const renderPage = () => renderAsyncComponent(LauncherPage)
 const rows = () => screen.getAllByTestId('launcher-row')
@@ -44,6 +47,8 @@ describe('launcher settings page', () => {
     apiList.mockReset().mockResolvedValue(settings)
     apiEdit.mockReset().mockResolvedValue(settings)
     vi.mocked(useLauncherSettings).mockReturnValue({ apiList, apiEdit })
+    copy.mockReset().mockResolvedValue(true)
+    vi.mocked(useCopy).mockReturnValue({ copy })
     vi.spyOn(useI18n(), 'te').mockImplementation((key) =>
       key.startsWith('pages.launcher.keys.'),
     )
@@ -76,6 +81,31 @@ describe('launcher settings page', () => {
     expect(rowOf('lan_title').getByDisplayValue('lan_title')).toBeDisabled()
     expect(rowOf('lan_title').getByDisplayValue('My LAN')).toBeEnabled()
     expect(rowOf('my_key').getByDisplayValue('my_key')).toBeEnabled()
+  })
+
+  it('copies the launcher.ini for a viewer without the edit permission', async () => {
+    grantPermissions('launcherSettingsList')
+    await renderPage()
+
+    expect(screen.queryByTestId('launcher-add')).toBeNull()
+    await userEvent.click(screen.getByTestId('launcher-copy-ini'))
+
+    expect(copy).toHaveBeenCalledWith(
+      'lan_title { My LAN }\nmotd { Hello }\nmy_key { mine }\n',
+    )
+  })
+
+  it('copies the stored launcher.ini, not the unsaved edits', async () => {
+    await renderPage()
+
+    const field = within(rows()[1]).getAllByRole('textbox')[1]
+    await userEvent.clear(field)
+    await userEvent.type(field, 'Changed')
+    await userEvent.click(screen.getByTestId('launcher-copy-ini'))
+
+    expect(copy).toHaveBeenLastCalledWith(
+      'lan_title { My LAN }\nmotd { Hello }\nmy_key { mine }\n',
+    )
   })
 
   it('moves an entry down', async () => {

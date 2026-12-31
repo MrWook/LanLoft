@@ -31,6 +31,8 @@ serves that file, so you change it in LanLoft and not in the lan-server.
 2. Open **System → Launcher**. The page lists the entries of the file, with the address the clients read it from, so
    you can check it. Change a value, add an entry of your own with **Add entry**, remove one with the bin, move one with
    the arrows, and click **Save**.
+3. To use the file somewhere else, for example on a lan-server that serves it itself, click **Copy the launcher.ini**.
+   It copies the saved file, so save your changes first.
 
 Two entries need your attention:
 
@@ -41,6 +43,107 @@ Two entries need your attention:
 The nine entries that the page starts with (`lan_title`, `lan_id`, `lan_url`, `force_lan_mode`, `force_http_only`,
 `primary_color`, `motd`, `lan_server` and `stats_url`) can't be deleted, only changed. A value can't hold a brace or a
 line break.
+
+## LanLoft on a server on the internet
+
+LanLoft and the lan-server can run on one server on the internet, for example under `intranet.mylanparty.com`, with
+nginx in front of them. The launchers still ask for `http://launcher.lan`, so nginx answers that name too, over plain
+HTTP: `.lan` is no public name and gets no certificate.
+
+1. Let LanLoft's proxy listen on another port, so nginx can take 80 and 443. In the `.env`:
+
+   ```sh
+   LANLOFT_PORT=127.0.0.1:8080
+   LANLOFT_URL=https://intranet.mylanparty.com
+   ```
+
+   With `127.0.0.1` the port is reachable from the server itself only, so nobody gets past nginx. The address the setup
+   script prints doesn't apply then: open the party's site under its domain.
+
+2. Add the two sites to nginx, e.g. in `/etc/nginx/conf.d/lanloft.conf`. The lan-server listens on port 8081 here;
+   take the port yours uses.
+
+   ```nginx
+   # The live updates are a websocket, which needs the upgrade headers.
+   map $http_upgrade $connection_upgrade {
+     default upgrade;
+     ''      close;
+   }
+
+   # The party's site, over HTTPS.
+   server {
+     listen 443 ssl;
+     http2 on;
+     server_name intranet.mylanparty.com;
+
+     ssl_certificate     /etc/letsencrypt/live/intranet.mylanparty.com/fullchain.pem;
+     ssl_certificate_key /etc/letsencrypt/live/intranet.mylanparty.com/privkey.pem;
+
+     # LanLoft checks the size of an upload itself, and a backup to restore can be large.
+     client_max_body_size 0;
+
+     location / {
+       proxy_pass http://127.0.0.1:8080;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_set_header Upgrade $http_upgrade;
+       proxy_set_header Connection $connection_upgrade;
+       proxy_read_timeout 1h;
+     }
+   }
+
+   server {
+     listen 80;
+     server_name intranet.mylanparty.com;
+     return 301 https://$host$request_uri;
+   }
+
+   # The launchers, over plain HTTP.
+   server {
+     listen 80;
+     server_name launcher.lan;
+
+     proxy_http_version 1.1;
+     proxy_set_header Host $host;
+     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+     # The launcher.ini and the reports of the old ETI client go to LanLoft.
+     location = /launcher.ini {
+       proxy_pass http://127.0.0.1:8080;
+     }
+     location = /api/gaming/playing/eti {
+       proxy_pass http://127.0.0.1:8080;
+     }
+     # Everything else goes to the lan-server.
+     location / {
+       proxy_pass http://127.0.0.1:8081;
+       proxy_set_header Upgrade $http_upgrade;
+       proxy_set_header Connection $connection_upgrade;
+     }
+   }
+   ```
+
+   Get the certificate with certbot (`certbot --nginx -d intranet.mylanparty.com`), then run `nginx -t` and
+   `systemctl reload nginx`.
+
+3. Tell LanLoft to trust nginx, or every request seems to come from nginx and ten wrong passwords lock a name for
+   everyone. nginx reaches LanLoft through Docker, so the address LanLoft sees is the gateway of its network,
+   `172.31.250.1`. Add it as described in [A login is locked for everyone](./troubleshooting#a-login-is-locked-for-everyone).
+
+4. In the hall, point `launcher.lan` at the public IP of the server: a DNS entry on the router, or
+   `address=/launcher.lan/<public IP>` in dnsmasq.
+
+5. On **System → Launcher**, set `lan_url` to `https://intranet.mylanparty.com`. `stats_url` stays
+   `http://launcher.lan/api/gaming/playing/eti`.
+
+Keep in mind:
+
+- To the server, every attendee comes from the hall's one public IP.
+- Downloads and the livestream go through the hall's internet line, so offer large files on a machine in the hall too.
+- LanLoft can't reach the game servers in the hall. Run the [poll agent](./game-servers#a-lanloft-hosted-online) there.
+- The lan-server's own ports beyond its web address (e.g. the chat) need their own rules in the server's firewall.
 
 ## During the party
 
