@@ -47,6 +47,8 @@ import timetableRemindersTable from '~/src/db/schema/timetableReminders'
 import feedbackTable from '~/src/db/schema/independent/feedback'
 import boardPostsTable from '~/src/db/schema/boardPosts'
 import dutyShiftsTable from '~/src/db/schema/dutyShifts'
+import dutyAvailabilitiesTable from '~/src/db/schema/dutyAvailabilities'
+import dutyPreferencesTable from '~/src/db/schema/dutyPreferences'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import helpDeskTicketsTable from '~/src/db/schema/helpDeskTickets'
 import filesTable from '~/src/db/schema/independent/files'
@@ -131,6 +133,8 @@ const WIPED: Record<string, MySqlTable> = {
   feedback: feedbackTable,
   boardPosts: boardPostsTable,
   dutyShifts: dutyShiftsTable,
+  dutyAvailabilities: dutyAvailabilitiesTable,
+  dutyPreferences: dutyPreferencesTable,
   helpDeskTickets: helpDeskTicketsTable,
   sponsorClicks: sponsorClicksTable,
   foodRuns: foodRunsTable,
@@ -263,6 +267,19 @@ describe('wipeParty', () => {
     await db
       .insert(chatBlocksTable)
       .values({ blockerId: userId, blockedId: otherUserId, createdAt: NOW })
+      .execute()
+    await db
+      .insert(dutyAvailabilitiesTable)
+      .values({
+        userId,
+        start: NOW,
+        end: new Date('2026-11-21T14:00:00.000Z'),
+        note: null,
+      })
+      .execute()
+    await db
+      .insert(dutyPreferencesTable)
+      .values({ userId, text: 'Bar' })
       .execute()
     const followedGame = await new GamesTestRepository(db).seedEntry()
     await db
@@ -478,6 +495,11 @@ describe('wipeParty', () => {
       { paidAt: null, checkedInAt: null },
       { paidAt: null, checkedInAt: null },
     ])
+  })
+
+  it('deletes the availabilities and preferences', async () => {
+    expect(await countRows(dutyAvailabilitiesTable)).toBe(0)
+    expect(await countRows(dutyPreferencesTable)).toBe(0)
   })
 
   // The templates are what the admins carry over from one party to the next, though the wipe deletes every tournament

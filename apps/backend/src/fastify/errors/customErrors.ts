@@ -123,6 +123,7 @@ export enum ErrorCodes {
   dutyShiftNotHeld = 'dutyShiftNotHeld',
   dutyShiftTaken = 'dutyShiftTaken',
   dutyShiftHolderChanged = 'dutyShiftHolderChanged',
+  dutyAvailabilityInvalid = 'dutyAvailabilityInvalid',
   timetableEntryInvalid = 'timetableEntryInvalid',
   timetableEntryChanged = 'timetableEntryChanged',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
@@ -575,6 +576,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.dutyShiftHolderChanged]: {
     message: 'The shift changed hands since the form was opened',
     httpCode: 409,
+  },
+  [ErrorCodes.dutyAvailabilityInvalid]: {
+    message:
+      'The availability ranges must be sorted, not overlap, start and end on the half hour with the end after the start, and lie inside the party',
   },
   [ErrorCodes.timetableEntryInvalid]: {
     message: 'A timetable entry must end after it starts',
