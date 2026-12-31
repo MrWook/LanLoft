@@ -163,11 +163,11 @@ export default async function seedExampleData(
     ])
     .execute()
 
-  // A group of its own next to the seeded admin and user groups, without users, so the users page stays as it is.
+  // A group of its own after the eight predefined groups of the seed, without users, so the users page stays as it is.
   // It holds the whole first area of its dialog and part of the second, shown checked and partly checked.
   await db
     .insert(permissionGroupsTable)
-    .values({ id: 3, name: 'Helfer' })
+    .values({ id: 9, name: 'Helfer' })
     .execute()
   await db
     .insert(permissionsTable)
@@ -179,7 +179,7 @@ export default async function seedExampleData(
         'pollDelete',
         'pollVote',
         'announcementsCreate',
-      ].map((routeName) => ({ routeName, permissionGroupId: 3 })),
+      ].map((routeName) => ({ routeName, permissionGroupId: 9 })),
     )
     .execute()
 
