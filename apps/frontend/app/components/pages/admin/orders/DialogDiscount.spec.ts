@@ -221,4 +221,53 @@ describe('DialogDiscount', () => {
       5,
     )
   })
+
+  it('should check the value again when the kind changes', async () => {
+    renderDialog()
+    await screen.findByText(`${labels}.header`)
+
+    await pick('kind', `${labels}.kinds.fixedPrice`)
+    await type('value', '6,50')
+    expect(
+      screen.queryByText('pages.ordersAdmin.validation.priceInvalid'),
+    ).not.toBeInTheDocument()
+
+    // A price with cents is no whole percentage
+    await pick('kind', `${labels}.kinds.percent`)
+
+    expect(
+      await screen.findByText(`${labels}.validation.percentInvalid`),
+    ).toBeInTheDocument()
+  })
+
+  it('should leave out the targets that no longer exist when it saves', async () => {
+    renderDialog({
+      ...happyHour,
+      targets: [
+        { kind: DiscountTargetKind.ITEM, targetId: 1 },
+        { kind: DiscountTargetKind.ITEM, targetId: 99 },
+        { kind: DiscountTargetKind.ITEM_GROUP, targetId: 7 },
+        { kind: DiscountTargetKind.ITEM_GROUP, targetId: 70 },
+        { kind: DiscountTargetKind.ITEM_TAG, targetId: 3 },
+        { kind: DiscountTargetKind.ITEM_TAG, targetId: 999 },
+      ],
+    })
+    await screen.findByText(`${labels}.editHeader`)
+
+    // A deleted item would show as a chip of its bare id
+    expect(screen.queryByText('99')).not.toBeInTheDocument()
+
+    await userEvent.click(getSubmit('form.edit'))
+
+    expect(apiSaveDiscount).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        targets: [
+          { kind: DiscountTargetKind.ITEM, targetId: 1 },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: 7 },
+          { kind: DiscountTargetKind.ITEM_TAG, targetId: 3 },
+        ],
+      }) as unknown,
+      5,
+    )
+  })
 })

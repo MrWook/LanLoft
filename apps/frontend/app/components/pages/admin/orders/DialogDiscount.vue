@@ -32,6 +32,7 @@
         <VCol cols="12" sm="6">
           <!-- a text field, so a German keyboard's comma counts as the decimal separator of a price -->
           <VTextField
+            ref="valueField"
             v-model="model.value"
             name="value"
             inputmode="decimal"
@@ -139,6 +140,7 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useTimeZone from '~/composables/useTimeZone'
 import { formatPriceInput, parseTypedPrice } from '~/utils/orderPrice'
 import { ITEM_TAG_KIND_ORDER, tagSelectItems } from '~/utils/itemTags'
+import { ITEM_TAGS } from '@repo/shared/src/api/general/orders/itemTags'
 import { fromWallClock, toWallClock } from '~/utils/wallClock'
 import type { AdminOrderCatalogPayload } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import {
@@ -198,13 +200,31 @@ const isEdit = computed(() => Boolean(props.data))
 
 const toField = (iso: string) =>
   toWallClock(new Date(iso), timeZone.value).replace(' ', 'T')
+// A target has no foreign key, so a deleted item or bundle stays among the discount's targets. The form leaves out the
+// ids the catalog no longer knows, so they show no chip of a bare id and the save drops them.
+const knownIds = (kind: DiscountTargetKind): readonly number[] => {
+  switch (kind) {
+    case DiscountTargetKind.ITEM:
+      return props.catalog.items.map(({ id }) => id)
+    case DiscountTargetKind.ITEM_GROUP:
+      return props.catalog.bundles.map(({ id }) => id)
+    case DiscountTargetKind.ITEM_TAG:
+      return ITEM_TAGS.map(({ id }) => id)
+    default: {
+      const unknownKind: never = kind
+      return unknownKind
+    }
+  }
+}
 const targetIds = (
   targets: readonly DiscountTarget[],
   kind: DiscountTargetKind,
-) =>
-  targets
-    .filter((target) => target.kind === kind)
+) => {
+  const known = knownIds(kind)
+  return targets
+    .filter((target) => target.kind === kind && known.includes(target.targetId))
     .map((target) => target.targetId)
+}
 const formatValue = (discount: Discount) =>
   discount.kind === DiscountKind.FIXED_PRICE
     ? formatPriceInput(discount.value)
@@ -351,9 +371,18 @@ const ruleTargets = () =>
     : $i18n.t('pages.ordersAdmin.discounts.validation.targetsRequired')
 
 // A rule that reads another field is checked again when that field changes, so its message doesn't outlast the cause
+const valueField = ref<ValidatedField | null>(null)
 const endsAtField = ref<ValidatedField | null>(null)
 const dailyUntilField = ref<ValidatedField | null>(null)
 const tagsField = ref<ValidatedField | null>(null)
+watch(
+  () => model.value.kind,
+  () => {
+    if (model.value.value !== '') {
+      void valueField.value?.validate()
+    }
+  },
+)
 watch(
   () => model.value.startsAt,
   () => {
