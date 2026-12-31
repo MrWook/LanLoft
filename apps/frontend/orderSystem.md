@@ -1,5 +1,7 @@
 # OrderSystem
+
 ## frontend
+
 - Push notification when food is ready; it must be checked during the order whether it is desired.
 - Push notification when a new order is placed; it will be asked during login if the browser has not already asked, otherwise in the user profile.
 - The order page works similarly to other TemplateCard pages, similar to the old merchandise page.
@@ -19,9 +21,10 @@
 - On the settings page, you can set whether the orders are open.
 - Write to the user what table number they have and whether they have notifications on.
 
-
 ## Database
+
 Order
+
 - id
 - userId
 - totalPrice
@@ -29,6 +32,7 @@ Order
 - isLocked
 
 orderItem
+
 - id
 - description
 - orderId
@@ -37,12 +41,14 @@ orderItem
 - price
 
 itemGroup
+
 - id
 - name
 - image
 - price
 
 item
+
 - id
 - name
 - image

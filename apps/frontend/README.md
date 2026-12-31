@@ -28,12 +28,15 @@ All markdown pages are using [showdownjs](http://demo.showdownjs.com/). Addition
 images with copy/paste into the textarea
 
 ## Demo
+
 WIP
 
 ## Contribution
+
 WIP
 
 ## TODO bzw ausgelassen
+
 - Spiel informations seite kann nicht tiefer gehen, weegen berechtigungen
 - data polling mit dem default template und useAsyncData
-- upscale static images for eti images  https://create.pixelcut.ai/upscaler
+- upscale static images for eti images https://create.pixelcut.ai/upscaler
