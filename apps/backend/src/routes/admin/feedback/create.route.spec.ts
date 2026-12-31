@@ -30,6 +30,10 @@ const storedFeedback = {
   id: 1,
   ip: '127.0.0.1',
   feedback: 'Great!',
+  ratingFood: null,
+  ratingNetwork: null,
+  ratingOrganisation: null,
+  ratingOverall: null,
   username: 'user1',
   userId: null,
   createdAt: new Date('2024-01-01T00:00:00.000Z'),
@@ -43,6 +47,10 @@ describe('POST /admin/feedback/create', () => {
       id: 1,
       ip: '127.0.0.1',
       feedback: 'Great!',
+      ratingFood: null,
+      ratingNetwork: null,
+      ratingOrganisation: null,
+      ratingOverall: null,
       username: 'user1',
       userId: null,
       createdAt: mockDate,
@@ -129,6 +137,10 @@ describe('POST /admin/feedback/create', () => {
 
   it.each([
     ['an empty feedback', { feedback: '', username: '' }],
+    ['a rating of 6', { ratings: { food: 6 }, username: '' }],
+    ['a rating of 0', { ratings: { food: 0 }, username: '' }],
+    ['a fractional rating', { ratings: { food: 3.5 }, username: '' }],
+    ['an unknown scale', { ratings: { music: 3 }, username: '' }],
     [
       'a feedback above its limit',
       { feedback: 'a'.repeat(5001), username: '' },
@@ -148,6 +160,95 @@ describe('POST /admin/feedback/create', () => {
     })
 
     expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should store a feedback with only ratings', async () => {
+    const createMock = vi
+      .spyOn(FeedbackRepository.prototype, 'create')
+      .mockResolvedValue({
+        ...storedFeedback,
+        feedback: null,
+        ratingFood: 5,
+        ratingOverall: 3,
+      })
+    const app = await setupAppWithJwt()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { ratings: { food: 5, overall: 3 }, username: '' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        feedback: null,
+        ratingFood: 5,
+        ratingNetwork: null,
+        ratingOrganisation: null,
+        ratingOverall: 3,
+      }),
+    )
+    expect(response.json<CreateFeedbackPayloadSchema>().ratings).toEqual({
+      food: 5,
+      network: null,
+      organisation: null,
+      overall: 3,
+    })
+  })
+
+  it('should store a text-only feedback', async () => {
+    const createMock = vi
+      .spyOn(FeedbackRepository.prototype, 'create')
+      .mockResolvedValue(storedFeedback)
+    const app = await setupAppWithJwt()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { feedback: 'Great!', username: 'user1' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ feedback: 'Great!', ratingFood: null }),
+    )
+  })
+
+  it('should store a whitespace-only text next to a rating as no text', async () => {
+    const createMock = vi
+      .spyOn(FeedbackRepository.prototype, 'create')
+      .mockResolvedValue(storedFeedback)
+    const app = await setupAppWithJwt()
+
+    await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { feedback: '   ', ratings: { food: 2 }, username: '' },
+    })
+
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ feedback: null, ratingFood: 2 }),
+    )
+  })
+
+  it.each([
+    ['neither text nor ratings', { username: '' }],
+    ['empty ratings', { ratings: {}, username: '' }],
+    ['whitespace without a rating', { feedback: '   ', username: '' }],
+  ])('should refuse %s with feedbackEmpty', async (_, payload) => {
+    const createMock = vi.spyOn(FeedbackRepository.prototype, 'create')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe('feedbackEmpty')
     expect(createMock).not.toHaveBeenCalled()
   })
 

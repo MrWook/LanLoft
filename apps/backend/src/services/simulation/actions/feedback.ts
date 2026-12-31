@@ -32,8 +32,8 @@ const feedback: SimulationAction = {
     if ('result' in list) {
       return list.result
     }
-    const sentCount = (list.data as ListFeedbackPayloadSchema).filter((row) =>
-      SIM_FEEDBACK.includes(row.feedback),
+    const sentCount = (list.data as ListFeedbackPayloadSchema).entries.filter(
+      (row) => row.feedback !== null && SIM_FEEDBACK.includes(row.feedback),
     ).length
     if (sentCount >= MAX_SIMULATED_FEEDBACK) {
       return 'skipped'

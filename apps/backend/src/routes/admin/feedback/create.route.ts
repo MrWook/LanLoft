@@ -1,10 +1,12 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
+  FEEDBACK_SCALES,
   createFeedbackBodySchema,
   createFeedbackPayloadSchema,
 } from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
 import FeedbackRepository from '../../../db/repository/Feedback'
+import { toRatings } from '../../../services/feedback/feedbackRatings'
 import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -14,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createFeedbackBodySchema,
     response: {
       200: createFeedbackPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
       429: { $ref: 'HttpError' },
     },
@@ -35,18 +38,36 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
+      // A whitespace-only text counts as no text, so it is stored as null when a rating comes with it
+      const trimmed = request.body.feedback?.trim()
+      const text = trimmed === undefined || trimmed === '' ? null : trimmed
+      const ratings = request.body.ratings ?? {}
+      const isRated = FEEDBACK_SCALES.some(
+        (scale) => ratings[scale] !== undefined,
+      )
+      if (text === null && !isRated) {
+        throw fastify.customErrors.feedbackEmpty({ origin: 'feedbackCreate' })
+      }
       const feedbackRepository = new FeedbackRepository(fastify.db)
       // the sender of a logged in attendee, so that deleting the account finds the feedback
       const user = await findRequestUser(fastify.db, request)
       const result = await feedbackRepository.create({
         ip: request.ip,
-        feedback: request.body.feedback,
+        feedback: text,
+        ratingFood: ratings.food ?? null,
+        ratingNetwork: ratings.network ?? null,
+        ratingOrganisation: ratings.organisation ?? null,
+        ratingOverall: ratings.overall ?? null,
         username: request.body.username,
         userId: user?.userId ?? null,
         createdAt: new Date(),
       })
       return {
-        ...result,
+        id: result.id,
+        ip: result.ip,
+        username: result.username,
+        feedback: result.feedback,
+        ratings: toRatings(result),
         createdAt: result.createdAt.toISOString(),
       }
     },

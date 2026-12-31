@@ -13,13 +13,31 @@ import Feedback from './feedback.vue'
 
 vi.mock('~/composables/utils/useApiCall')
 
-const feedback: ListFeedbackPayloadSchema = [
+const noRatings = {
+  food: null,
+  network: null,
+  organisation: null,
+  overall: null,
+}
+const noSummary = {
+  food: { average: null, count: 0 },
+  network: { average: null, count: 0 },
+  organisation: { average: null, count: 0 },
+  overall: { average: null, count: 0 },
+}
+// The list route answers the entries with the summary of the ratings
+const asList = (
+  entries: ListFeedbackPayloadSchema['entries'],
+): ListFeedbackPayloadSchema => ({ entries, summary: noSummary })
+
+const feedback: ListFeedbackPayloadSchema['entries'] = [
   {
     id: 1,
     ip: '10.0.0.5',
     username: 'Gordon',
     feedback: 'More pizza please',
     createdAt: '2026-10-14T18:00:00.000Z',
+    ratings: noRatings,
     handledAt: null,
   },
   {
@@ -28,6 +46,7 @@ const feedback: ListFeedbackPayloadSchema = [
     username: 'Alyx',
     feedback: 'Louder music',
     createdAt: '2026-10-14T19:00:00.000Z',
+    ratings: noRatings,
     handledAt: null,
   },
 ]
@@ -37,6 +56,7 @@ const handled = {
   username: 'Barney',
   feedback: 'Fix the door',
   createdAt: '2026-10-14T17:00:00.000Z',
+  ratings: noRatings,
   handledAt: '2026-10-14T20:00:00.000Z',
 }
 
@@ -49,7 +69,7 @@ describe('feedback page', () => {
   })
 
   it('should set the page title', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
 
     await renderAsyncComponent(Feedback)
 
@@ -57,7 +77,7 @@ describe('feedback page', () => {
   })
 
   it('should load the feedback from the api', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
 
     await renderAsyncComponent(Feedback)
 
@@ -77,7 +97,7 @@ describe('feedback page', () => {
       true,
     ],
   ])('should show the feedback %s', async (_, list, hasPagination) => {
-    vi.mocked(useApiCall).mockResolvedValue(list)
+    vi.mocked(useApiCall).mockResolvedValue(asList(list))
 
     await renderAsyncComponent(Feedback)
 
@@ -87,7 +107,7 @@ describe('feedback page', () => {
   })
 
   it('should label the columns, with the message last', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
 
     await renderAsyncComponent(Feedback)
 
@@ -105,7 +125,7 @@ describe('feedback page', () => {
   })
 
   it('should show the feedback in a table, newest first', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
 
     await renderAsyncComponent(Feedback)
 
@@ -133,7 +153,7 @@ describe('feedback page', () => {
   })
 
   it('should give the message column the remaining width', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
 
     await renderAsyncComponent(Feedback)
 
@@ -145,7 +165,7 @@ describe('feedback page', () => {
   })
 
   it('should show an empty table without feedback', async () => {
-    vi.mocked(useApiCall).mockResolvedValue([])
+    vi.mocked(useApiCall).mockResolvedValue(asList([]))
 
     await renderAsyncComponent(Feedback)
 
@@ -156,9 +176,9 @@ describe('feedback page', () => {
 
   it('should reload the feedback every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
     await renderAsyncComponent(Feedback)
-    vi.mocked(useApiCall).mockResolvedValue([feedback[1]])
+    vi.mocked(useApiCall).mockResolvedValue(asList([feedback[1]]))
 
     await vi.advanceTimersByTimeAsync(pollInterval)
 
@@ -168,9 +188,9 @@ describe('feedback page', () => {
   })
 
   it('should reload the feedback on a live update', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
     await renderAsyncComponent(Feedback)
-    vi.mocked(useApiCall).mockResolvedValue([feedback[1]])
+    vi.mocked(useApiCall).mockResolvedValue(asList([feedback[1]]))
 
     publishLiveUpdate(LiveUpdateTopic.FEEDBACK)
     await flushPromises()
@@ -181,7 +201,7 @@ describe('feedback page', () => {
   })
 
   it('should hide the handled feedback until the switch shows it', async () => {
-    vi.mocked(useApiCall).mockResolvedValue([...feedback, handled])
+    vi.mocked(useApiCall).mockResolvedValue(asList([...feedback, handled]))
     await renderAsyncComponent(Feedback)
 
     expect(table().queryByText('Fix the door')).not.toBeInTheDocument()
@@ -195,7 +215,7 @@ describe('feedback page', () => {
   })
 
   it('should offer no box without the permission', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
 
     await renderAsyncComponent(Feedback)
 
@@ -204,17 +224,19 @@ describe('feedback page', () => {
 
   it('should mark a feedback as handled and reload', async () => {
     grantPermissions('feedbackList', 'feedbackHandle')
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
     await renderAsyncComponent(Feedback)
     vi.mocked(useApiCall).mockClear()
     vi.mocked(useApiCall).mockResolvedValueOnce({
       id: 2,
       handledAt: '2026-10-14T20:00:00.000Z',
     })
-    vi.mocked(useApiCall).mockResolvedValueOnce([
-      feedback[0],
-      { ...feedback[1], handledAt: '2026-10-14T20:00:00.000Z' },
-    ])
+    vi.mocked(useApiCall).mockResolvedValueOnce(
+      asList([
+        feedback[0],
+        { ...feedback[1], handledAt: '2026-10-14T20:00:00.000Z' },
+      ]),
+    )
 
     await fireEvent.click(
       table().getAllByLabelText('pages.feedback.markHandledOf')[0],
@@ -235,7 +257,7 @@ describe('feedback page', () => {
 
   it('should open a handled feedback again', async () => {
     grantPermissions('feedbackList', 'feedbackHandle')
-    vi.mocked(useApiCall).mockResolvedValue([handled])
+    vi.mocked(useApiCall).mockResolvedValue(asList([handled]))
     await renderAsyncComponent(Feedback)
     await fireEvent.click(
       within(screen.getByTestId('feedback-show-handled')).getByRole('checkbox'),
@@ -260,23 +282,25 @@ describe('feedback page', () => {
 
   it('should undo marking a feedback as handled while the handled ones are hidden', async () => {
     grantPermissions('feedbackList', 'feedbackHandle')
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
     await renderAsyncComponent(Feedback)
     vi.mocked(useApiCall).mockResolvedValueOnce({
       id: 2,
       handledAt: '2026-10-14T20:00:00.000Z',
     })
-    vi.mocked(useApiCall).mockResolvedValueOnce([
-      feedback[0],
-      { ...feedback[1], handledAt: '2026-10-14T20:00:00.000Z' },
-    ])
+    vi.mocked(useApiCall).mockResolvedValueOnce(
+      asList([
+        feedback[0],
+        { ...feedback[1], handledAt: '2026-10-14T20:00:00.000Z' },
+      ]),
+    )
     await fireEvent.click(
       table().getAllByLabelText('pages.feedback.markHandledOf')[0],
     )
     await flushPromises()
     vi.mocked(useApiCall).mockClear()
     vi.mocked(useApiCall).mockResolvedValueOnce({ id: 2, handledAt: null })
-    vi.mocked(useApiCall).mockResolvedValueOnce(feedback)
+    vi.mocked(useApiCall).mockResolvedValueOnce(asList(feedback))
 
     await fireEvent.click(await screen.findByTestId('feedback-handled-undo'))
     await flushPromises()
@@ -294,7 +318,7 @@ describe('feedback page', () => {
 
   it('should offer no undo when marking it failed', async () => {
     grantPermissions('feedbackList', 'feedbackHandle')
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
     await renderAsyncComponent(Feedback)
     vi.mocked(useApiCall).mockResolvedValueOnce(null)
 
@@ -311,7 +335,7 @@ describe('feedback page', () => {
   it('should name the author and the start of the message on every box', async () => {
     grantPermissions('feedbackList', 'feedbackHandle')
     const long = { ...feedback[0], feedback: 'x'.repeat(50) }
-    vi.mocked(useApiCall).mockResolvedValue([long, feedback[1]])
+    vi.mocked(useApiCall).mockResolvedValue(asList([long, feedback[1]]))
 
     await renderAsyncComponent(Feedback)
 
@@ -327,7 +351,7 @@ describe('feedback page', () => {
   })
 
   it('should put the message at the top of a phone card', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
 
     await renderAsyncComponent(Feedback)
 
@@ -339,7 +363,7 @@ describe('feedback page', () => {
 
   it('should offer a retry when the feedback fails to load', async () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(null)
-    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
     await renderAsyncComponent(Feedback)
 
     await fireEvent.click(screen.getByTestId('load-failed-retry'))

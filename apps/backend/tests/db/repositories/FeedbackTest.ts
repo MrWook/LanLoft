@@ -2,7 +2,7 @@ import FeedbackRepository from '../../../src/db/repository/Feedback'
 import feedbackTable, {
   FeedbackTable,
 } from '../../../src/db/schema/independent/feedback'
-import { eq } from 'drizzle-orm'
+import { eq, gt } from 'drizzle-orm'
 
 class FeedbackTestRepository extends FeedbackRepository {
   async seedEntry(overwriteEntry?: Partial<FeedbackTable>) {
@@ -16,6 +16,11 @@ class FeedbackTestRepository extends FeedbackRepository {
     const result = await this.db.insert(feedbackTable).values(values).execute()
 
     return { ...values, id: result[0].insertId }
+  }
+
+  // The summary reads every row, so a spec of it starts from an empty table
+  async clear() {
+    await this.db.delete(feedbackTable).where(gt(feedbackTable.id, 0)).execute()
   }
 
   async deleteEntry(id: number) {

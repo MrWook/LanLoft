@@ -48,6 +48,35 @@ describe('FeedbackRepository', () => {
     expect(entry?.feedback).toBe('new')
   })
 
+  it('should average per scale and skip the nulls', async () => {
+    await repository.clear()
+    await repository.seedEntry({ ratingFood: 5, ratingOverall: 4 })
+    await repository.seedEntry({ ratingFood: 2, ratingNetwork: 3 })
+    await repository.seedEntry({ feedback: null })
+
+    const summary = await repository.summary()
+
+    expect(summary).toEqual({
+      food: { average: 3.5, count: 2 },
+      network: { average: 3, count: 1 },
+      organisation: { average: null, count: 0 },
+      overall: { average: 4, count: 1 },
+    })
+  })
+
+  it('should store a feedback with ratings only', async () => {
+    const entry = await repository.create({
+      ip: '1.1.1.1',
+      username: randomUUID(),
+      ratingFood: 4,
+      createdAt: new Date(),
+    })
+
+    expect(entry.feedback).toBeNull()
+    expect(entry.ratingFood).toBe(4)
+    expect(entry.ratingOverall).toBeNull()
+  })
+
   it('should remove feedback', async () => {
     const seeded = await repository.seedEntry()
     const removed = await repository.remove(seeded.id)

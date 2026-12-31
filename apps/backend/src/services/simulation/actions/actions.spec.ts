@@ -346,7 +346,9 @@ describe('simulation actions', () => {
     // The test of 30 runs used up the limit of 30 a minute for the one inject IP, so this one sends nothing more.
     const rows = await new FeedbackRepository(fastify.db).findAll()
 
-    const simulated = rows.filter((row) => SIM_FEEDBACK.includes(row.feedback))
+    const simulated = rows.filter(
+      (row) => row.feedback !== null && SIM_FEEDBACK.includes(row.feedback),
+    )
     expect(simulated.length).toBeGreaterThan(0)
     expect(simulated.some((row) => row.username === '')).toBe(true)
     expect(simulated.some((row) => row.username !== '')).toBe(true)

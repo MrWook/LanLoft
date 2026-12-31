@@ -4,6 +4,7 @@ import {
   datetime,
   mediumtext,
   int,
+  tinyint,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { Type } from '@fastify/type-provider-typebox'
@@ -19,7 +20,13 @@ const feedbackTable = mysqlTable('feedback', {
     onDelete: 'set null',
     onUpdate: 'restrict',
   }),
-  feedback: mediumtext('feedback').notNull(),
+  // null for a feedback that only rates the party
+  feedback: mediumtext('feedback'),
+  // 1 to 5, null for a scale the sender did not rate
+  ratingFood: tinyint('ratingFood'),
+  ratingNetwork: tinyint('ratingNetwork'),
+  ratingOrganisation: tinyint('ratingOrganisation'),
+  ratingOverall: tinyint('ratingOverall'),
   createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
   // set once staff dealt with it, so the page can hide what needs nothing more
   handledAt: datetime('handledAt', { mode: 'date' }),

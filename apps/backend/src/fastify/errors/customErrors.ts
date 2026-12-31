@@ -58,6 +58,7 @@ export enum ErrorCodes {
   permissionGroupProtected = 'permissionGroupProtected',
   permissionGroupChanged = 'permissionGroupChanged',
   announcementRecipientNotFound = 'announcementRecipientNotFound',
+  feedbackEmpty = 'feedbackEmpty',
   announcementTakeoverTargeted = 'announcementTakeoverTargeted',
   scheduledAnnouncementNoEnd = 'scheduledAnnouncementNoEnd',
   seatingSeatTaken = 'seatingSeatTaken',
@@ -357,6 +358,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.announcementRecipientNotFound]: {
     message: 'One of the recipients of the announcement does not exist',
+  },
+  [ErrorCodes.feedbackEmpty]: {
+    message: 'A feedback needs a text or at least one rating',
   },
   [ErrorCodes.announcementTakeoverTargeted]: {
     message: 'Only a public announcement can take over the big screen',

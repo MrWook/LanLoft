@@ -106,7 +106,17 @@ const { data: loaded, refresh } = await useAsyncData(
   },
 )
 // a failed reload keeps the list shown
-const data = useLastLoaded(loaded, [])
+const noAverage = { average: null, count: 0 }
+const list = useLastLoaded<ListFeedbackPayloadSchema>(loaded, {
+  entries: [],
+  summary: {
+    food: noAverage,
+    network: noAverage,
+    organisation: noAverage,
+    overall: noAverage,
+  },
+})
+const data = computed(() => list.value.entries)
 const isLoadFailed = useLoadFailed(loaded)
 useLiveUpdates(LiveUpdateTopic.FEEDBACK, refresh)
 
@@ -124,11 +134,13 @@ const isAllowedToHandle = computed(() =>
 )
 // Every box names its entry, so a screen reader tells the rows apart; the start of the message is enough for that
 const LABEL_MESSAGE_LENGTH = 40
-const handleLabel = (entry: ListFeedbackPayloadSchema[number]) => {
+const handleLabel = (entry: ListFeedbackPayloadSchema['entries'][number]) => {
+  // a feedback with ratings only has no text
+  const text = entry.feedback ?? ''
   const message =
-    entry.feedback.length > LABEL_MESSAGE_LENGTH
-      ? `${entry.feedback.slice(0, LABEL_MESSAGE_LENGTH)}…`
-      : entry.feedback
+    text.length > LABEL_MESSAGE_LENGTH
+      ? `${text.slice(0, LABEL_MESSAGE_LENGTH)}…`
+      : text
   return $i18n.t('pages.feedback.markHandledOf', {
     username: entry.username,
     message,

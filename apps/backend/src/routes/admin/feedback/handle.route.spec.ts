@@ -13,6 +13,10 @@ const entry = {
   username: 'Gordon',
   userId: null,
   feedback: 'More pizza please',
+  ratingFood: null,
+  ratingNetwork: null,
+  ratingOrganisation: null,
+  ratingOverall: null,
   createdAt: new Date('2026-10-14T18:00:00.000Z'),
   handledAt: null,
 }
