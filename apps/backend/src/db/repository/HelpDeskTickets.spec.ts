@@ -225,6 +225,26 @@ describe('HelpDeskTicketsRepository', () => {
     expect((await repository.findById(ticket.id))?.claimedByUserId).toBe(u1.id)
   })
 
+  it('leaves queuedAt and the stage at a release by another claimer', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser()
+    const u2 = await seedUser()
+    const ticket = await seed(asker.id, {
+      queuedAt: at('10:00'),
+      reminderStage: 2,
+    })
+    await repository.claim(ticket.id, u1.id, at('11:00'))
+
+    const before = await repository.findById(ticket.id)
+
+    await repository.release(ticket.id, u2.id, at('12:00'))
+
+    expect(await repository.findById(ticket.id)).toMatchObject({
+      queuedAt: before?.queuedAt,
+      reminderStage: 2,
+    })
+  })
+
   it('does not release an unclaimed ticket', async () => {
     const asker = await seedUser()
     const u1 = await seedUser()
@@ -388,6 +408,7 @@ describe('HelpDeskTicketsRepository', () => {
       expect((await repository.findById(ticket.id))?.imageFileId).toBeNull()
     })
   })
+
   describe('reminders', () => {
     const DELAY = 10
 

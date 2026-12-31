@@ -462,6 +462,40 @@ describe('settings page', () => {
     ).toBeInTheDocument()
   })
 
+  it('should refuse a negative help desk reminder delay', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.helpDeskReminderMinutes'),
+      '-1',
+    )
+
+    expect(
+      await screen.findByText('pages.settings.helpDeskReminderMinutesRange'),
+    ).toBeInTheDocument()
+  })
+
+  it('should refuse a fractional help desk reminder delay', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.helpDeskReminderMinutes'),
+      '2.5',
+    )
+
+    expect(
+      await screen.findByText('pages.settings.helpDeskReminderMinutesRange'),
+    ).toBeInTheDocument()
+  })
+
+  it('should show the stored help desk reminder delay in the field', async () => {
+    await renderPage(undefined, { helpDeskReminderMinutes: 25 })
+
+    expect(
+      screen.getByLabelText('pages.settings.helpDeskReminderMinutes'),
+    ).toHaveValue(25)
+  })
+
   it('should save no default night with both fields empty', async () => {
     await renderPage(undefined, { quietHoursStart: '', quietHoursEnd: '' })
 

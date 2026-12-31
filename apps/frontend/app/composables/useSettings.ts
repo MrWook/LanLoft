@@ -8,6 +8,9 @@ import {
   type ScreenPanel,
 } from '~/composables/pages/general/useScreenRotation'
 
+// The delay of the help desk reminder in minutes while the backend sends none, as its own default
+const DEFAULT_HELP_DESK_REMINDER_MINUTES = 10
+
 export interface Config {
   lanPartyStart: Date
   lanPartyEnd: Date
@@ -111,7 +114,7 @@ export default () => {
         screenQrCorner: false,
         quietHoursStart: '',
         quietHoursEnd: '',
-        helpDeskReminderMinutes: 10,
+        helpDeskReminderMinutes: DEFAULT_HELP_DESK_REMINDER_MINUTES,
         dutyReminderMinutes: 15,
         gameServerPollAgentToken: '',
         shopClosed: false,
@@ -197,13 +200,14 @@ export default () => {
         response.settings.quietHoursEnd ?? ''
       // only a holder of settingsEdit gets it, the default is the backend's
       const reminderMinutes = Number(
-        response.settings.helpDeskReminderMinutes ?? '10',
+        response.settings.helpDeskReminderMinutes ??
+          String(DEFAULT_HELP_DESK_REMINDER_MINUTES),
       )
       settings.value.config.helpDeskReminderMinutes = Number.isInteger(
         reminderMinutes,
       )
         ? reminderMinutes
-        : 10
+        : DEFAULT_HELP_DESK_REMINDER_MINUTES
       const dutyMinutes = Number(response.settings.dutyReminderMinutes ?? '15')
       settings.value.config.dutyReminderMinutes = Number.isInteger(dutyMinutes)
         ? dutyMinutes

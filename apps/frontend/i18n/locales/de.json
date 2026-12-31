@@ -1015,10 +1015,10 @@
       "quietHoursInvalid": "Gib eine Uhrzeit als HH:mm ein oder lass das Feld leer.",
       "quietHoursPair": "Gib beide Zeiten der Ruhezeit an oder lass beide leer.",
       "helpDeskReminderMinutes": "Erinnerung an Hilfe-Anfragen nach (Minuten)",
-      "helpDeskReminderMinutesHint": "Wie lange eine offene Hilfe-Anfrage wartet, bis sie den Dienst erinnert; die Orga folgt nach der doppelten Zeit. 0 schaltet sie aus.",
+      "helpDeskReminderMinutesHint": "Wie lange eine offene Hilfe-Anfrage wartet, bis sie den Dienst erinnert; die Orga folgt nach der doppelten Zeit. 0 schaltet die Erinnerung aus.",
       "helpDeskReminderMinutesRange": "Bitte eine ganze Zahl von 0 bis 120 angeben.",
       "dutyReminderMinutes": "Erinnerung an Dienste vor dem Beginn (Minuten)",
-      "dutyReminderMinutesHint": "Wie lange vor dem Beginn eines Dienstes sein Inhaber erinnert wird, auch in den Ruhezeiten. 0 schaltet sie aus.",
+      "dutyReminderMinutesHint": "Wie lange vor dem Beginn eines Dienstes sein Inhaber erinnert wird, auch in den Ruhezeiten. 0 schaltet die Erinnerung aus.",
       "dutyReminderMinutesRange": "Bitte eine ganze Zahl von 0 bis 240 angeben.",
       "groups": {
         "party": "Party",
