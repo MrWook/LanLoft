@@ -3,7 +3,7 @@ import { eq, and, isNull, isNotNull } from 'drizzle-orm'
 import gamesTable, {
   GamesTable,
   GamesTableNew,
-} from '@repo/shared/src/db/schema/independent/games'
+} from '../schema/independent/games'
 
 class GamesRepository {
   constructor(private db: MySql2Database) {

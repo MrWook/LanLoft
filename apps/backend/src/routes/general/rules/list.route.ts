@@ -1,10 +1,10 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { ListTypes } from '@repo/shared/src/db/schema/independent/list'
 import {
   listRulesPayloadSchema,
   listRulesQuerystringSchema,
 } from '@repo/shared/src/api/general/rules/listRules.schema'
 import ListsRepository from '../../../db/repository/List'
+import { ListTypes } from '../../../db/schema/independent/list'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {

@@ -33,7 +33,7 @@
             accept="image/png,image/jpeg,image/bmp,image/webp"
           />
         </VCol>
-        <VCol lg="4" sm="6" cols="12" align-self="center">
+        <VCol lg="4" sm="6" cols="12" class="align-self-center">
           <VImg
             v-if="imagePreview && model.image"
             :key="model.image.name"

@@ -33,7 +33,7 @@ const useApiCall = async <Response>(
 
   let { apiUrl } = $config.public
   if (import.meta.server) {
-    headers = useRequestHeaders(['cookie']) as string
+    headers = useRequestHeaders(['cookie'])
     // eslint-disable-next-line prefer-destructuring
     apiUrl = $config.apiUrl
   }

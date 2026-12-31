@@ -1,6 +1,6 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { updateGamesDataResponseSchema } from '@repo/shared/src/api/admin/games/updateGamesData.schema'
-import type { GamesTableNew } from '@repo/shared/src/db/schema/independent/games'
+import type { GamesTableNew } from '../../../db/schema/independent/games'
 import sqlite3 from 'sqlite3'
 import { writeFileSync, rmSync } from 'fs'
 import ensureError from '../../../helper/ensureError'

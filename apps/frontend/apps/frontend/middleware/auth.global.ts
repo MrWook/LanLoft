@@ -1,7 +1,6 @@
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 
-// eslint-disable-next-line consistent-return
 export default defineNuxtRouteMiddleware((to, from) => {
   const { checkIfRouteIsAllowed } = usePermissions()
   const { isExpired, logout } = useUser()

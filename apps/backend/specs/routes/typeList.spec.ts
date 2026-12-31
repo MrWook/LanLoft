@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FastifyInstance } from 'fastify'
-import { PermissionGroupsTable } from '@repo/shared/src/db/schema/permissionGroups'
+import { PermissionGroupsTable } from '../../src/db/schema/permissionGroups'
 import createServer from '../../src/server'
 import PermissionGroupsRepository from '../../src/db/repository/PermissionGroups.js'
 
@@ -12,8 +12,6 @@ vi.mock('../../src/db/repository/PermissionGroups.js', () => {
 })
 
 describe('GET /types', () => {
-  let app: FastifyInstance
-
   it('should return permission groups successfully', async () => {
     const mockPermissionGroups: PermissionGroupsTable[] = [
       {
@@ -32,7 +30,7 @@ describe('GET /types', () => {
       findAll: mockFindAll,
     } as any)
 
-    app = await createServer()
+    const app = await createServer()
 
     const response = await app.inject({
       method: 'GET',
@@ -52,7 +50,7 @@ describe('GET /types', () => {
       findAll: mockFindAll,
     } as any)
 
-    app = await createServer()
+    const app = await createServer()
 
     const response = await app.inject({
       method: 'GET',

@@ -11,7 +11,7 @@ const run = async () => {
     password: process.env.APP_MYSQL_PASSWORD,
     port: parseInt(process.env.APP_MYSQL_PORT, 10),
   })
-  const db = drizzle(poolConnection)
+  const db = drizzle({ client: poolConnection })
 
   await seedDb(db)
 

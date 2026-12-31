@@ -11,15 +11,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fastify/type-provider-typebox": "5.1.0",
-    "@sinclair/typebox": "0.34.47",
-    "drizzle-orm": "0.45.1",
-    "drizzle-typebox": "0.3.3",
-    "typescript": "5.9.3"
+    "@fastify/type-provider-typebox": "6.1.0",
+    "drizzle-orm": "1.0.0-beta.22",
+    "typescript": "6.0.3",
+    "typebox": "1.1.34"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
-    "eslint-plugin-drizzle": "0.2.3"
+    "eslint-plugin-drizzle": "1.0.0-beta.22"
   }
 }

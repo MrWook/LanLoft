@@ -1,7 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import listTable, {
-  ListTypes,
-} from '@repo/shared/src/db/schema/independent/list'
+import listTable, { ListTypes } from '../schema/independent/list'
 
 export default async function seedMenu(db: MySql2Database) {
   await db

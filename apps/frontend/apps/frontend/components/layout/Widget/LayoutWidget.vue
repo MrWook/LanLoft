@@ -15,7 +15,7 @@
     >
       <slot name="widget-header-text">
         <VToolbarTitle data-testid="widget-header-text">
-          <h4>{{ title }}</h4>
+          <!--          <h4>{{ title }}</h4>-->
         </VToolbarTitle>
       </slot>
       <slot name="widget-header-action" />
@@ -64,6 +64,9 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <style lang="scss">
+h1 {
+  margin-top: 0;
+}
 .widget {
   height: 100%;
 

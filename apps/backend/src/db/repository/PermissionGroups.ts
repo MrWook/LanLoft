@@ -1,7 +1,7 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import permissionGroupsTable, {
   PermissionGroupsTable,
-} from '@repo/shared/src/db/schema/permissionGroups'
+} from '../schema/permissionGroups'
 
 class PermissionGroupsRepository {
   constructor(private db: MySql2Database) {

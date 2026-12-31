@@ -1,6 +1,6 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { and, eq } from 'drizzle-orm'
-import permissionsTable from '@repo/shared/src/db/schema/permissions'
+import permissionsTable from '../schema/permissions'
 
 class PermissionsRepository {
   constructor(private db: MySql2Database) {

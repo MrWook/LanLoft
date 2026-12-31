@@ -1,4 +1,3 @@
-// eslint-disable-next-line import/no-relative-packages
 import pkg from '../../../package.json'
 
 export default {

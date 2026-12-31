@@ -20,7 +20,7 @@ const drizzlePlugin: FastifyPluginAsync = async (fastify) => {
     multipleStatements: fastify.config.APP_STATIC.mysql.multipleStatements,
   })
 
-  const db = drizzle(poolConnection)
+  const db = drizzle({ client: poolConnection })
 
   fastify.decorate('db', db)
 
@@ -30,6 +30,7 @@ const drizzlePlugin: FastifyPluginAsync = async (fastify) => {
 
   fastify.log.info('Drizzle start migration')
   const migrationsFolder = path.join(__dirname, '../../db/migrations')
+  // TODO make this a single client that is closed afterwards
   await migrate(db, { migrationsFolder })
   fastify.log.info('Drizzle finished migration')
   const settingsRepository = new SettingsRepository(db)

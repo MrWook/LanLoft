@@ -17,7 +17,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     const settings = await settingsRepository.findAll()
 
     return settings.reduce<Record<string, string>>((newObject, setting) => {
-      // eslint-disable-next-line no-param-reassign
       newObject[setting.name] = setting.value
 
       return newObject

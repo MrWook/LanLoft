@@ -1,6 +1,6 @@
 import { GameDig, QueryOptions } from 'gamedig'
-import { GameServersTable } from '@repo/shared/src/db/schema/gameServers'
-import { GameServersInfoTable } from '@repo/shared/src/db/schema/gameServersInfo'
+import { GameServersTable } from '../db/schema/gameServers'
+import { GameServersInfoTable } from '../db/schema/gameServersInfo'
 import GameServersRepository from '../db/repository/GameServers'
 import ensureError from './ensureError'
 
@@ -17,7 +17,6 @@ export default class GamedigGameServerPoll {
     return this.gameServersRepository.findAllWithInfo()
   }
 
-  // eslint-disable-next-line class-methods-use-this
   private async fetchGameServerData(gameServer: GameServersTable) {
     let info: GameServersInfoTable = {
       serverId: gameServer.id,

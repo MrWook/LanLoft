@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import menuTable from '@repo/shared/src/db/schema/independent/menu'
+import menuTable from '../schema/independent/menu'
 
 export default async function seedMenu(db: MySql2Database) {
   await db

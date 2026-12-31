@@ -10,15 +10,15 @@
 - [ ] Seating
 - [ ] Poll
 - [x] File Download
-- [ ] FAQ for games
+- [x] FAQ for games
 - [ ] Player Search for games
-- [ ] Overview of games currently played with eti
+- [x] Overview of games currently played with eti
 - [x] server list
 - [x] i18n
 - [ ] tournament system
 - [ ] ordering system => can be used for a merchandise page too
-- [ ] admin settings
-- [ ] user page
+- [x] admin settings
+- [x] user page
 - [x] different simple pages as markdown or lists => rules, faq
 - [ ] adding simple pages dynamically
 

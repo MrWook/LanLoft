@@ -1,3 +1,5 @@
+import '@mdi/font/css/materialdesignicons.css'
+import 'vuetify/styles'
 import { createVuetify } from 'vuetify'
 
 export default defineNuxtPlugin((nuxtApp) => {
@@ -27,7 +29,7 @@ export default defineNuxtPlugin((nuxtApp) => {
         variant: 'underlined',
       },
       VRow: {
-        dense: 'true',
+        density: 'comfortable',
       },
     },
   })

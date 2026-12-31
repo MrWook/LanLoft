@@ -32,15 +32,15 @@ const usePasteFile = () => {
     const textBefore = model.value.substring(0, cursorPosStart)
     const textAfter = model.value.substring(cursorPosEnd, model.value.length)
     // insert text manually by updating model to trigger msd-elastic directive
-    // eslint-disable-next-line no-param-reassign
+
     model.value = textBefore + result + textAfter
     // move cursor to correct position after paste
     setTimeout(() => {
       // @ts-expect-error
-      // eslint-disable-next-line @typescript-eslint/restrict-plus-operands,no-param-reassign
+      // eslint-disable-next-line @typescript-eslint/restrict-plus-operands
       element.selectionStart = cursorPosStart + result.length
       // @ts-expect-error
-      // eslint-disable-next-line @typescript-eslint/restrict-plus-operands,no-param-reassign
+      // eslint-disable-next-line @typescript-eslint/restrict-plus-operands
       element.selectionEnd = cursorPosStart + result.length
     })
   }

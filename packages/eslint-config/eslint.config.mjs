@@ -5,17 +5,9 @@ import js from '@eslint/js'
 import turboPlugin from 'eslint-plugin-turbo'
 import sortClassMembers from 'eslint-plugin-sort-class-members'
 import tseslint from 'typescript-eslint'
-import { FlatCompat } from '@eslint/eslintrc'
-import path from 'path'
 import eslintConfigPrettier from 'eslint-config-prettier/flat'
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended'
 import prettierConfig from './prettier.config.mjs'
-
-const __dirname = path.resolve()
-
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-})
 
 export default defineConfig([
   globalIgnores([
@@ -30,7 +22,6 @@ export default defineConfig([
     '**/.output',
   ]),
   js.configs.recommended,
-  ...compat.extends('airbnb-base'),
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
   sortClassMembers.configs['flat/recommended'],

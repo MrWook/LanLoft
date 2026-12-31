@@ -9,7 +9,6 @@ import {
 const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
   const customErrors = errors.reduce<Partial<CustomErrors>>(
     (newObject, { httpCode, code, message }) => {
-      // eslint-disable-next-line no-param-reassign
       newObject[code] = (extraData: CustomErrorExtraData = {}) => {
         return fastify.httpErrors.createError(httpCode ?? 400, message, {
           type: code,

@@ -1,8 +1,6 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
-import settingsTable, {
-  SettingsTable,
-} from '@repo/shared/src/db/schema/independent/settings'
+import settingsTable, { SettingsTable } from '../schema/independent/settings'
 
 class SettingsRepository {
   constructor(private db: MySql2Database) {

@@ -27,6 +27,7 @@ const createServer = async () => {
 
     ajv: {
       // Adds the file plugin to help @fastify/swagger schema generation
+      // @ts-expect-error
       plugins: [ajvFilePlugin],
     },
   })

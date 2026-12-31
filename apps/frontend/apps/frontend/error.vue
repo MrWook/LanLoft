@@ -3,12 +3,12 @@
     <VLayout>
       <VContainer>
         <VRow>
-          <VCol cols="12" justify="center" align="center">
+          <VCol cols="12" class="justify-center align-center">
             <h1>
               {{ $t(`fetch.errors.${type}`) }}
             </h1>
           </VCol>
-          <VCol cols="12" justify="center" align="center">
+          <VCol class="justify-center align-center" cols="12">
             <NuxtLink v-if="error.statusCode !== 403" to="/">
               {{ $t(`home`) }}
             </NuxtLink>

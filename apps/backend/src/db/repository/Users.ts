@@ -1,10 +1,7 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
-import type {
-  UsersTable,
-  UsersTableNew,
-} from '@repo/shared/src/db/schema/users'
-import usersTable from '@repo/shared/src/db/schema/users'
+import type { UsersTable, UsersTableNew } from '../schema/users'
+import usersTable from '../schema/users'
 
 class UsersRepository {
   constructor(private db: MySql2Database) {

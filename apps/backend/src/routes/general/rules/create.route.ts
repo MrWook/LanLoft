@@ -1,5 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { ListTypes } from '@repo/shared/src/db/schema/independent/list'
+import { ListTypes } from '../../../db/schema/independent/list'
 import {
   createRuleBodySchema,
   createRulePayloadSchema,

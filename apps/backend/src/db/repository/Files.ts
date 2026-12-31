@@ -1,10 +1,7 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
-import type {
-  FilesTable,
-  FilesTableNew,
-} from '@repo/shared/src/db/schema/independent/files'
-import filesTable from '@repo/shared/src/db/schema/independent/files'
+import type { FilesTable, FilesTableNew } from '../schema/independent/files'
+import filesTable from '../schema/independent/files'
 
 class FilesRepository {
   constructor(private db: MySql2Database) {

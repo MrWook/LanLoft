@@ -20,6 +20,9 @@ export default defineNuxtConfig({
         transformAssetUrls,
       },
     },
+    optimizeDeps: {
+      include: ['workbox-window', 'date-fns', '@fastify/type-provider-typebox'],
+    },
   },
 
   // buildDir: 'nuxt',
@@ -28,11 +31,6 @@ export default defineNuxtConfig({
   dir: {
     public: 'apps/public',
   },
-  css: [
-    'vuetify/lib/styles/main.sass',
-    // TODO change google fonts to something open source inside this repo
-    '@mdi/font/css/materialdesignicons.min.css',
-  ],
 
   modules: [
     '@vueuse/nuxt',

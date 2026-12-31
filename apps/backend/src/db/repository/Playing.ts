@@ -2,8 +2,8 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import playingTable, {
   PlayingTable,
   PlayingTableNew,
-} from '@repo/shared/src/db/schema/independent/playing'
-import { gamesTable } from '@repo/shared/src/db/schema/independent/games'
+} from '../schema/independent/playing'
+import { gamesTable } from '../schema/independent/games'
 import { eq } from 'drizzle-orm'
 
 export type PlayingWithGameInfo = PlayingTable & {
