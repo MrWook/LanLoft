@@ -21,6 +21,8 @@ const chatMembersTable = mysqlTable(
     // the last message the member has seen; the messages after it count as unread
     lastReadMessageId: int('lastReadMessageId'),
     joinedAt: datetime('joinedAt', { mode: 'date' }).notNull(),
+    // when the member opened a direct message; until its first chat message only an opener lists it
+    openedAt: datetime('openedAt', { mode: 'date' }),
   },
   (table) => [primaryKey({ columns: [table.conversationId, table.userId] })],
 )

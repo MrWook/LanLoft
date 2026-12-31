@@ -24,7 +24,8 @@ class ChatConversationsTestRepository extends ChatConversationsRepository {
     return { ...values, id: result[0].insertId }
   }
 
-  // The key is "<low>:<high>" whatever the order of the arguments, as the repository builds it.
+  // The key is "<low>:<high>" whatever the order of the arguments, as the repository builds it. The first user opened
+  // it, so they list it while it is empty.
   async seedDirect(userId: number, partnerId: number) {
     const [low, high] = [userId, partnerId].sort((a, b) => a - b)
     const conversation = await this.seedEntry({
@@ -32,7 +33,9 @@ class ChatConversationsTestRepository extends ChatConversationsRepository {
       name: null,
       directKey: `${low}:${high}`,
     })
-    await this.seedMember(conversation.id, userId)
+    await this.seedMember(conversation.id, userId, {
+      openedAt: new Date('2025-10-10T10:00:00.000Z'),
+    })
     await this.seedMember(conversation.id, partnerId)
     return conversation
   }

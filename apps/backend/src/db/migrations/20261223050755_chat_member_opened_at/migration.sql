@@ -1,0 +1,1 @@
+ALTER TABLE `chatMembers` ADD `openedAt` datetime;

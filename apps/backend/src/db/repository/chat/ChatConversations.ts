@@ -7,11 +7,13 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   isNull,
   lte,
   max,
   ne,
   notInArray,
+  or,
   sql,
 } from 'drizzle-orm'
 import {
@@ -72,6 +74,13 @@ class ChatConversationsRepository {
             ChatConversationKind.GROUP,
             ChatConversationKind.DIRECT,
           ]),
+          // Both users are members from the open, but the partner learns of a direct message with its first chat
+          // message, so until then only whoever opened it lists it.
+          or(
+            ne(chatConversationsTable.kind, ChatConversationKind.DIRECT),
+            isNotNull(chatConversationsTable.lastMessageId),
+            isNotNull(chatMembersTable.openedAt),
+          ),
         ),
       )
       .orderBy(
@@ -284,6 +293,7 @@ class ChatConversationsRepository {
     const directKey = `${Math.min(userId, partnerId)}:${Math.max(userId, partnerId)}`
     const existing = await this.findByDirectKey(directKey)
     if (existing) {
+      await this.markDirectOpened(existing, userId)
       return existing
     }
     try {
@@ -304,6 +314,7 @@ class ChatConversationsRepository {
               conversationId: insertId,
               userId: id,
               joinedAt: now,
+              openedAt: id === userId ? now : null,
             })),
           )
           .execute()
@@ -320,7 +331,30 @@ class ChatConversationsRepository {
         `The direct message ${directKey} vanished after its create`,
       )
     }
+    // A concurrent create by the partner made the pair without this user's open.
+    await this.markDirectOpened(created, userId)
     return created
+  }
+
+  // Lists a direct message that is still empty to this user too, as they opened it.
+  private async markDirectOpened(
+    conversation: ChatConversationsTable,
+    userId: number,
+  ): Promise<void> {
+    if (conversation.lastMessageId !== null) {
+      return
+    }
+    await this.db
+      .update(chatMembersTable)
+      .set({ openedAt: new Date() })
+      .where(
+        and(
+          eq(chatMembersTable.conversationId, conversation.id),
+          eq(chatMembersTable.userId, userId),
+          isNull(chatMembersTable.openedAt),
+        ),
+      )
+      .execute()
   }
 
   private async findByDirectKey(

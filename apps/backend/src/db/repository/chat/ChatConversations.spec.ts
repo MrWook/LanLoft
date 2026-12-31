@@ -112,6 +112,32 @@ describe('ChatConversationsRepository', () => {
       ])
     })
 
+    it('should list an empty direct message only to whoever opened it, and to both after its first message', async () => {
+      const [opener, partner] = [await seedUser(), await seedUser()]
+      const direct = await repository.findOrCreateDirect(opener, partner)
+      conversationIds.push(direct.id)
+
+      const ofOpener = await repository.findForUser(opener)
+      const ofPartner = await repository.findForUser(partner)
+
+      expect(ofOpener.map((entry) => entry.id)).toContain(direct.id)
+      expect(ofPartner.map((entry) => entry.id)).not.toContain(direct.id)
+
+      await messagesRepository.create({
+        conversationId: direct.id,
+        authorId: opener,
+        body: 'someMessage',
+        replyToMessageId: null,
+        mentionedUserIds: [],
+      })
+
+      const afterOfOpener = await repository.findForUser(opener)
+      const afterOfPartner = await repository.findForUser(partner)
+
+      expect(afterOfOpener.map((entry) => entry.id)).toContain(direct.id)
+      expect(afterOfPartner.map((entry) => entry.id)).toContain(direct.id)
+    })
+
     it('should name the partner of a direct message and the members of a group', async () => {
       const [user, partner, other] = [
         await seedUser(),
@@ -423,6 +449,48 @@ describe('ChatConversationsRepository', () => {
       ).toEqual([low, high])
     })
 
+    it('should mark the open of the second user while the pair is empty', async () => {
+      const [opener, partner] = [await seedUser(), await seedUser()]
+      const created = await repository.findOrCreateDirect(opener, partner)
+      conversationIds.push(created.id)
+
+      const openedBefore = await repository.findMembers(created.id)
+      expect(openedBefore.find((m) => m.userId === opener)?.openedAt).toEqual(
+        expect.any(Date) as Date,
+      )
+      expect(
+        openedBefore.find((m) => m.userId === partner)?.openedAt,
+      ).toBeNull()
+
+      await repository.findOrCreateDirect(partner, opener)
+
+      const openedAfter = await repository.findMembers(created.id)
+      expect(openedAfter.find((m) => m.userId === partner)?.openedAt).toEqual(
+        expect.any(Date) as Date,
+      )
+      expect(
+        (await repository.findForUser(partner)).map((entry) => entry.id),
+      ).toContain(created.id)
+    })
+
+    it('should leave the open unmarked once the pair holds a message', async () => {
+      const [opener, partner] = [await seedUser(), await seedUser()]
+      const created = await repository.findOrCreateDirect(opener, partner)
+      conversationIds.push(created.id)
+      await messagesRepository.create({
+        conversationId: created.id,
+        authorId: opener,
+        body: 'someMessage',
+        replyToMessageId: null,
+        mentionedUserIds: [],
+      })
+
+      await repository.findOrCreateDirect(partner, opener)
+
+      const members = await repository.findMembers(created.id)
+      expect(members.find((m) => m.userId === partner)?.openedAt).toBeNull()
+    })
+
     describe('at the same time', () => {
       // transactions on their own connections, the shared client has a single one
       let pool: Pool
@@ -461,6 +529,12 @@ describe('ChatConversationsRepository', () => {
         )
         expect(rows).toHaveLength(1)
         expect(await repository.findMemberIds(one.id)).toHaveLength(2)
+        // Whichever create lost, both users opened the pair.
+        const members = await repository.findMembers(one.id)
+        expect(members.map((m) => m.openedAt)).toEqual([
+          expect.any(Date) as Date,
+          expect.any(Date) as Date,
+        ])
       })
     })
   })
