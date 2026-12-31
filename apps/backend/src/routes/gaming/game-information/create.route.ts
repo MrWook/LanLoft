@@ -28,9 +28,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.db,
       )
 
+      const slug = slugify(request.body.name)
+      const existingEntry =
+        await gameInformationRepository.findBySlugAndLanguage(
+          slug,
+          request.body.language,
+        )
+      if (existingEntry) {
+        throw fastify.customErrors.gameInformationAlreadyExists({
+          origin: 'gameInformationCreate',
+        })
+      }
+
       return await gameInformationRepository.create({
         ...request.body,
-        slug: slugify(request.body.name),
+        slug,
         content: `# ${request.body.name}`,
       })
     },

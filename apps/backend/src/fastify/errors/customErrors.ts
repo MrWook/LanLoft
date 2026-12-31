@@ -21,6 +21,7 @@ export enum ErrorCodes {
   fileAlreadyExists = 'fileAlreadyExists',
   gamesNotMergeable = 'gamesNotMergeable',
   markupAlreadyExists = 'markupAlreadyExists',
+  gameInformationAlreadyExists = 'gameInformationAlreadyExists',
 }
 
 interface ErrorDefinition {
@@ -91,6 +92,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.markupAlreadyExists]: {
     message: 'Markup content with this name and language already exists',
+  },
+  [ErrorCodes.gameInformationAlreadyExists]: {
+    message: 'Game information with this name and language already exists',
   },
 }
 

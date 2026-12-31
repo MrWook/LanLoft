@@ -8,7 +8,7 @@ import mergeGamesRoute from './merge.route'
 const mockGamesTable = (games: GamesTable[]) => {
   const table = new Map(games.map((game) => [game.name, game]))
   vi.spyOn(GamesRepository.prototype, 'findByName').mockImplementation(
-    async (name) => table.get(name),
+    async (name) => table.get(name) ?? null,
   )
   const mergeMock = vi
     .spyOn(GamesRepository.prototype, 'merge')

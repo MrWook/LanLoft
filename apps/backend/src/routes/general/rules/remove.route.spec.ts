@@ -7,7 +7,7 @@ describe('DELETE /general/rules/:id', () => {
   it('should remove the rule entry with the given id', async () => {
     const removeMock = vi
       .spyOn(ListsRepository.prototype, 'remove')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(removeRuleRoute, { prefix: '/general/rules' })

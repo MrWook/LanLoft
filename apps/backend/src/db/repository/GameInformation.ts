@@ -40,8 +40,17 @@ class GameInformationRepository {
     return result.length ? result[0] : null
   }
 
-  async remove(slug: string, language: string) {
-    await this.db
+  async findById(id: number): Promise<GameInformationTable | null> {
+    const result = await this.db
+      .select()
+      .from(gameInformationTable)
+      .where(eq(gameInformationTable.id, id))
+      .execute()
+    return result.length ? result[0] : null
+  }
+
+  async remove(slug: string, language: string): Promise<boolean> {
+    const result = await this.db
       .delete(gameInformationTable)
       .where(
         and(
@@ -50,6 +59,7 @@ class GameInformationRepository {
         ),
       )
       .execute()
+    return result[0].affectedRows > 0
   }
 
   async create(entry: GameInformationTableNew) {
@@ -67,12 +77,10 @@ class GameInformationRepository {
       .where(eq(gameInformationTable.id, id))
   }
 
-  async updateName(id: number, name: string) {
+  async rename(id: number, name: string, slug: string) {
     await this.db
       .update(gameInformationTable)
-      .set({
-        name,
-      })
+      .set({ name, slug })
       .where(eq(gameInformationTable.id, id))
   }
 

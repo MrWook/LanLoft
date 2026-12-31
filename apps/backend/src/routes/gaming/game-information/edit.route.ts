@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import slugify from 'slugify'
 import {
   editGameInformationParamsSchema,
   editGameInformationBodySchema,
@@ -29,9 +30,28 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.db,
       )
 
-      await gameInformationRepository.updateName(
+      const entry = await gameInformationRepository.findById(request.params.id)
+      if (!entry) {
+        throw fastify.customErrors.notFound({ origin: 'gameInformationEdit' })
+      }
+
+      // the slug follows the name, so the page url matches the new name
+      const slug = slugify(request.body.name)
+      const existingEntry =
+        await gameInformationRepository.findBySlugAndLanguage(
+          slug,
+          entry.language,
+        )
+      if (existingEntry && existingEntry.id !== entry.id) {
+        throw fastify.customErrors.gameInformationAlreadyExists({
+          origin: 'gameInformationEdit',
+        })
+      }
+
+      await gameInformationRepository.rename(
         request.params.id,
         request.body.name,
+        slug,
       )
 
       return { id: request.params.id }

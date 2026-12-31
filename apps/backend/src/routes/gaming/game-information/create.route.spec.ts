@@ -5,6 +5,9 @@ import createGameInformationRoute from './create.route'
 
 describe('POST /gaming/game-information', () => {
   it('should create a game entry with a slug and a default heading as content', async () => {
+    const findMock = vi
+      .spyOn(GameInformationRepository.prototype, 'findBySlugAndLanguage')
+      .mockResolvedValue(null)
     const createMock = vi
       .spyOn(GameInformationRepository.prototype, 'create')
       .mockResolvedValue({ id: 7 })
@@ -29,6 +32,33 @@ describe('POST /gaming/game-information', () => {
       slug: 'Age-of-Empires-II',
       content: '# Age of Empires II',
     })
+    expect(findMock).toHaveBeenCalledWith('Age-of-Empires-II', 'en')
+  })
+
+  it('should reject a name that already exists in that language', async () => {
+    vi.spyOn(
+      GameInformationRepository.prototype,
+      'findBySlugAndLanguage',
+    ).mockResolvedValue({
+      id: 3,
+      name: 'Age of Empires II',
+      slug: 'Age-of-Empires-II',
+      language: 'en',
+      content: '',
+    })
+    const createMock = vi.spyOn(GameInformationRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createGameInformationRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-information',
+      payload: { name: 'Age of Empires II', language: 'en' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('gameInformationAlreadyExists')
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   it('should reject a body without a name', async () => {

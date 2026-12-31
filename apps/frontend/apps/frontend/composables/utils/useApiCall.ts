@@ -19,9 +19,15 @@ const useApiCall = async <Response>(
     return $i18n.t(`server.API_${options.method!.toUpperCase()}_SUCCEED`)
   }
 
-  const getErrorMessage = () => {
+  // The backend sends its error code (e.g. "markupAlreadyExists"), codes
+  // without a translation (e.g. validation errors) get the generic message
+  const getErrorMessage = (code: unknown) => {
     if (messagePath) {
       return $i18n.t(`${messagePath}.error`)
+    }
+    const codeMessagePath = `fetch.errors.${String(code)}`
+    if (typeof code === 'string' && $i18n.te(codeMessagePath)) {
+      return $i18n.t(codeMessagePath)
     }
     return $i18n.t('server.API_FAILED')
   }
@@ -52,12 +58,7 @@ const useApiCall = async <Response>(
     })
     .catch((error: unknown) => {
       if (error instanceof FetchError) {
-        if (error.status && error.data.meaning) {
-          toast.error($i18n.t(`fetch.errors.${error.data.meaning as string}`))
-        } else {
-          toast.error(getErrorMessage())
-        }
-        return null
+        toast.error(getErrorMessage(error.data?.code))
       }
       return null
     })

@@ -5,7 +5,7 @@ import path from 'node:path'
 import sqlite3 from 'sqlite3'
 import GamesRepository from '../../../db/repository/Games'
 import setupFastify from '../../../../tests/setup/setupFastify'
-import updateGamesDataRoute from './updateData.route'
+import updateGamesDataRoute, { matchGames } from './updateData.route'
 
 // Same format as lib/games.js of node-gamedig
 const gamedigSource = `export const games = {
@@ -236,5 +236,43 @@ describe('POST /admin/games/update-data', () => {
       ],
     })
     expect(addManyMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('matchGames', () => {
+  const gamedigGame = (name: string) => ({
+    name,
+    release_year: 2020,
+    options: { port: 1, port_query: 1, protocol: 'valve' },
+  })
+
+  it('should merge with the first ETI game that matches by name or id', () => {
+    const result = matchGames(
+      { cs2: gamedigGame('Counter-Strike 2') },
+      [
+        { gameId: 'CS2', gameName: 'CS 2' },
+        { gameId: 'csgo2', gameName: 'Counter-Strike 2' },
+      ],
+      [],
+    )
+
+    expect(result).toEqual({
+      gamesToInsert: [
+        { name: 'Counter-Strike 2', gamedigId: 'cs2', etiId: 'CS2' },
+        { name: 'Counter-Strike 2', gamedigId: null, etiId: 'csgo2' },
+      ],
+      skipped: 0,
+      mergedEntries: 1,
+    })
+  })
+
+  it('should skip a gamedig game whose matching ETI game is already known', () => {
+    const result = matchGames(
+      { minecraft: gamedigGame('Minecraft') },
+      [{ gameId: 'mc', gameName: 'minecraft' }],
+      [{ name: 'Minecraft', gamedigId: null, etiId: 'MC' }],
+    )
+
+    expect(result).toEqual({ gamesToInsert: [], skipped: 2, mergedEntries: 0 })
   })
 })

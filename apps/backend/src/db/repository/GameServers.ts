@@ -35,11 +35,12 @@ class GameServersRepository {
     return result
   }
 
-  async remove(id: number) {
-    await this.db
+  async remove(id: number): Promise<boolean> {
+    const result = await this.db
       .delete(gameServersTable)
       .where(eq(gameServersTable.id, id))
       .execute()
+    return result[0].affectedRows > 0
   }
 
   // Upsert, a freshly created server has no info row yet

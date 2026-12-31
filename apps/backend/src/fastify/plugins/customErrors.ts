@@ -17,9 +17,11 @@ const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
   const customErrors = Object.fromEntries(
     Object.values(ErrorCodes).map((code) => {
       const { httpCode, message } = errors[code]
+      // `code` is part of the HttpError response schema, so the frontend
+      // receives it and can show a translated message for it
       const createError: CustomError = (extraData = {}) => {
         return fastify.httpErrors.createError(httpCode ?? 400, message, {
-          type: code,
+          code,
           ...extraData,
         })
       }

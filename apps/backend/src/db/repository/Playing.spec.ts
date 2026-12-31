@@ -62,8 +62,9 @@ describe('PlayingRepository', () => {
 
   it('should remove playing entry by etiGameId', async () => {
     const seeded = await playingRepository.seedEntry()
-    await playingRepository.remove(seeded.etiGameId)
+    const removed = await playingRepository.remove(seeded.etiGameId)
 
+    expect(removed).toBe(true)
     const entries = await playingRepository.findByHash(seeded.hash)
     expect(entries).toHaveLength(0)
   })

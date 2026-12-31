@@ -59,11 +59,12 @@ class PlayingRepository {
       .execute()
   }
 
-  async remove(etiGameId: string) {
-    await this.db
+  async remove(etiGameId: string): Promise<boolean> {
+    const result = await this.db
       .delete(playingTable)
       .where(eq(playingTable.etiGameId, etiGameId))
       .execute()
+    return result[0].affectedRows > 0
   }
 }
 

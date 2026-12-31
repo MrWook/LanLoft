@@ -7,7 +7,7 @@ describe('DELETE /gaming/game-information/:slug', () => {
   it('should remove the game for the slug and language', async () => {
     const removeMock = vi
       .spyOn(GameInformationRepository.prototype, 'remove')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(removeGameInformationRoute, { prefix: '/game-information' })

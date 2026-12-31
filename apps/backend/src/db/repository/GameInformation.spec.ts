@@ -41,6 +41,32 @@ describe('GameInformationRepository', () => {
     expect(entry?.name).toBe(seeded.name)
   })
 
+  it('should find by id', async () => {
+    const seeded = await gameInformationRepository.seedEntry()
+    const entry = await gameInformationRepository.findById(seeded.id)
+    expect(entry?.slug).toBe(seeded.slug)
+    expect(await gameInformationRepository.findById(-1)).toBeNull()
+  })
+
+  it('should allow the same slug once per language', async () => {
+    const slug = randomUUID()
+    const german = await gameInformationRepository.seedEntry({ slug })
+    const english = await gameInformationRepository.seedEntry({
+      slug,
+      language: 'en',
+    })
+
+    expect(
+      (await gameInformationRepository.findBySlugAndLanguage(slug, 'de'))?.id,
+    ).toBe(german.id)
+    expect(
+      (await gameInformationRepository.findBySlugAndLanguage(slug, 'en'))?.id,
+    ).toBe(english.id)
+    await expect(
+      gameInformationRepository.seedEntry({ slug, language: 'en' }),
+    ).rejects.toThrow()
+  })
+
   it('should create a game information entry', async () => {
     const newValue = {
       name: randomUUID(),
@@ -73,15 +99,15 @@ describe('GameInformationRepository', () => {
     expect(foundEntries).toBeDefined()
   })
 
-  it('should update name', async () => {
+  it('should rename an entry together with its slug', async () => {
     const seeded = await gameInformationRepository.seedEntry()
-    await gameInformationRepository.updateName(seeded.id, 'new-name')
-    const entries =
-      await gameInformationRepository.findAllWithoutContentByLanguage('de')
-    const foundEntry = entries.find((entry) => {
-      return entry.name === 'new-name'
-    })
-    expect(foundEntry).toBeDefined()
+    const name = randomUUID()
+    const slug = randomUUID()
+
+    await gameInformationRepository.rename(seeded.id, name, slug)
+
+    const entry = await gameInformationRepository.findById(seeded.id)
+    expect(entry).toMatchObject({ name, slug })
   })
 
   it('should update content', async () => {
@@ -96,7 +122,11 @@ describe('GameInformationRepository', () => {
 
   it('should remove a game information entry', async () => {
     const seeded = await gameInformationRepository.seedEntry()
-    await gameInformationRepository.remove(seeded.slug, seeded.language)
+    const removed = await gameInformationRepository.remove(
+      seeded.slug,
+      seeded.language,
+    )
+    expect(removed).toBe(true)
     const entry = await gameInformationRepository.findBySlugAndLanguage(
       seeded.slug,
       seeded.language,

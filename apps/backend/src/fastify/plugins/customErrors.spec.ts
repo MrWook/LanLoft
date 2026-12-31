@@ -18,7 +18,7 @@ describe('customErrors plugin', () => {
 
     expect(error.statusCode).toBe(403)
     expect(error.message).toBe('Your are not allowed to use this route')
-    expect(error).toMatchObject({ type: ErrorCodes.accessDenied })
+    expect(error).toMatchObject({ code: ErrorCodes.accessDenied })
   })
 
   it('should default to 400 when no http code is configured', async () => {
@@ -36,13 +36,13 @@ describe('customErrors plugin', () => {
     })
 
     expect(error).toMatchObject({
-      type: ErrorCodes.notFound,
+      code: ErrorCodes.notFound,
       origin: 'test',
       data: { id: 1 },
     })
   })
 
-  it('should answer with status and message when thrown in a route', async () => {
+  it('should answer with status, message and code when thrown in a route', async () => {
     const app = await setupFastify()
     app.get('/throws', { config: { name: 'throws' } }, async () => {
       throw app.customErrors.superUserDelete({ origin: 'test' })
@@ -51,7 +51,30 @@ describe('customErrors plugin', () => {
     const response = await app.inject({ method: 'GET', url: '/throws' })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe('Cannot delete superuser')
+    expect(response.json()).toEqual({
+      statusCode: 400,
+      code: ErrorCodes.superUserDelete,
+      error: 'Bad Request',
+      message: 'Cannot delete superuser',
+    })
+  })
+
+  it('should keep the code for routes with the shared error response schema', async () => {
+    const app = await setupFastify()
+    app.get(
+      '/throws',
+      {
+        config: { name: 'throws' },
+        schema: { response: { 404: { $ref: 'HttpError' } } },
+      },
+      async () => {
+        throw app.customErrors.userNotFound({ origin: 'test' })
+      },
+    )
+
+    const response = await app.inject({ method: 'GET', url: '/throws' })
+
+    expect(response.json().code).toBe(ErrorCodes.userNotFound)
   })
 
   it('should hide the message of unexpected errors', async () => {
@@ -63,7 +86,10 @@ describe('customErrors plugin', () => {
     const response = await app.inject({ method: 'GET', url: '/throws' })
 
     expect(response.statusCode).toBe(500)
-    expect(response.json().message).toBe('The server encountered an error')
+    expect(response.json()).toMatchObject({
+      code: ErrorCodes.serverError,
+      message: 'The server encountered an error',
+    })
     expect(response.body).not.toContain('gameServers')
   })
 
@@ -96,6 +122,9 @@ describe('customErrors plugin', () => {
     const response = await app.inject({ method: 'GET', url: '/missing' })
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().message).toBe('Page not found')
+    expect(response.json()).toMatchObject({
+      code: ErrorCodes.notFound,
+      message: 'Page not found',
+    })
   })
 })

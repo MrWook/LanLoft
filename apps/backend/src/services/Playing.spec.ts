@@ -39,6 +39,7 @@ describe('PlayingService', () => {
       .spyOn(PlayingRepository.prototype, 'remove')
       .mockImplementation(async () => {
         calls.push('remove')
+        return true
       })
     const service = createService()
     service.onUpdate(async () => {

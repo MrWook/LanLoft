@@ -57,7 +57,8 @@ describe('TimetableRepository', () => {
 
   it('should remove a timetable entry', async () => {
     const seeded = await timetableRepository.seedEntry()
-    await timetableRepository.remove(seeded.id)
+    const removed = await timetableRepository.remove(seeded.id)
+    expect(removed).toBe(true)
     const entries = await timetableRepository.findById(seeded.id)
     expect(entries).toBeNull()
   })

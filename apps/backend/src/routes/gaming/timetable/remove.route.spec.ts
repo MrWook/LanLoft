@@ -7,7 +7,7 @@ describe('DELETE /gaming/timetable/:id', () => {
   it('should remove the timetable entry', async () => {
     const removeMock = vi
       .spyOn(TimetableRepository.prototype, 'remove')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(removeTimetableRoute, { prefix: '/timetable' })

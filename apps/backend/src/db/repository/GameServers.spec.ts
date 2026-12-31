@@ -54,8 +54,9 @@ describe('GameServersRepository', () => {
 
   it('should remove a game server', async () => {
     const gameServer = await gameServerRepository.seedEntry()
-    await gameServerRepository.remove(gameServer.id)
+    const removed = await gameServerRepository.remove(gameServer.id)
 
+    expect(removed).toBe(true)
     const result = await gameServerRepository.findById(gameServer.id)
     expect(result).toBeNull()
   })

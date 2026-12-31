@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, and, isNull, isNotNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import gamesTable, {
   GamesTable,
   GamesTableNew,
@@ -15,31 +15,13 @@ class GamesRepository {
     return result
   }
 
-  async findByName(name: string): Promise<GamesTable | undefined> {
+  async findByName(name: string): Promise<GamesTable | null> {
     const result = await this.db
       .select()
       .from(gamesTable)
       .where(eq(gamesTable.name, name))
       .execute()
-    return result[0]
-  }
-
-  async findByEtiId(etiId: string): Promise<GamesTable | undefined> {
-    const result = await this.db
-      .select()
-      .from(gamesTable)
-      .where(eq(gamesTable.etiId, etiId))
-      .execute()
-    return result[0]
-  }
-
-  async findByGamedigId(gamedigId: string): Promise<GamesTable | undefined> {
-    const result = await this.db
-      .select()
-      .from(gamesTable)
-      .where(eq(gamesTable.gamedigId, gamedigId))
-      .execute()
-    return result[0]
+    return result.length ? result[0] : null
   }
 
   async add(data: GamesTableNew): Promise<GamesTable> {
@@ -59,38 +41,12 @@ class GamesRepository {
       .execute()
   }
 
-  async remove(name: string): Promise<void> {
-    await this.db.delete(gamesTable).where(eq(gamesTable.name, name)).execute()
-  }
-
-  async exists(name: string): Promise<boolean> {
+  async remove(name: string): Promise<boolean> {
     const result = await this.db
-      .select({ name: gamesTable.name })
-      .from(gamesTable)
+      .delete(gamesTable)
       .where(eq(gamesTable.name, name))
-      .limit(1)
       .execute()
-    return result.length > 0
-  }
-
-  async existsByEtiId(etiId: string): Promise<boolean> {
-    const result = await this.db
-      .select({ name: gamesTable.name })
-      .from(gamesTable)
-      .where(eq(gamesTable.etiId, etiId))
-      .limit(1)
-      .execute()
-    return result.length > 0
-  }
-
-  async existsByGamedigId(gamedigId: string): Promise<boolean> {
-    const result = await this.db
-      .select({ name: gamesTable.name })
-      .from(gamesTable)
-      .where(eq(gamesTable.gamedigId, gamedigId))
-      .limit(1)
-      .execute()
-    return result.length > 0
+    return result[0].affectedRows > 0
   }
 
   async addMany(data: GamesTableNew[]): Promise<void> {
@@ -116,24 +72,6 @@ class GamesRepository {
         .where(eq(gamesTable.name, sourceName))
         .execute()
     })
-  }
-
-  async findWithOnlyGamedigId(): Promise<GamesTable[]> {
-    const result = await this.db
-      .select()
-      .from(gamesTable)
-      .where(and(isNotNull(gamesTable.gamedigId), isNull(gamesTable.etiId)))
-      .execute()
-    return result
-  }
-
-  async findWithOnlyEtiId(): Promise<GamesTable[]> {
-    const result = await this.db
-      .select()
-      .from(gamesTable)
-      .where(and(isNull(gamesTable.gamedigId), isNotNull(gamesTable.etiId)))
-      .execute()
-    return result
   }
 }
 

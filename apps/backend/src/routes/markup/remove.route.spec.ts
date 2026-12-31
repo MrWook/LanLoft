@@ -7,7 +7,7 @@ describe('DELETE /markup/:id', () => {
   it('should remove the markup content with the given id', async () => {
     const removeMock = vi
       .spyOn(MarkupContentRepository.prototype, 'remove')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(removeMarkupRoute, { prefix: '/markup' })

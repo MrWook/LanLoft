@@ -24,11 +24,12 @@ class TimetableRepository {
     return result.length ? result[0] : null
   }
 
-  async remove(id: number) {
-    await this.db
+  async remove(id: number): Promise<boolean> {
+    const result = await this.db
       .delete(timetableTable)
       .where(eq(timetableTable.id, id))
       .execute()
+    return result[0].affectedRows > 0
   }
 
   async create(listEntry: TimetableTableNew) {

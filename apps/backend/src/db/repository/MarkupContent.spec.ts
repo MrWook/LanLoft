@@ -71,7 +71,8 @@ describe('MarkupContentRepository', () => {
 
   it('should remove a markup content entry', async () => {
     const seeded = await repository.seedEntry()
-    await repository.remove(seeded.id)
+    const removed = await repository.remove(seeded.id)
+    expect(removed).toBe(true)
     const entry = await repository.findById(seeded.id)
     expect(entry).toBeNull()
   })

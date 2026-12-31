@@ -12,10 +12,11 @@ export const gameInformationTable = mysqlTable(
   {
     id: int('id').autoincrement().primaryKey(),
     name: varchar('name', { length: 191 }).notNull(),
-    slug: varchar('slug', { length: 191 }).notNull().unique(),
+    slug: varchar('slug', { length: 191 }).notNull(),
     content: longtext('content').default('').notNull(),
     language: varchar('language', { length: 4 }).default('').notNull(),
   },
+  // a game has one entry per language, all sharing the same slug
   (table) => [uniqueIndex('uniqueSlugLanguage').on(table.slug, table.language)],
 )
 

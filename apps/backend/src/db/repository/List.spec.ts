@@ -76,7 +76,8 @@ describe('ListsRepository', () => {
 
   it('should remove a list entry', async () => {
     const { id } = await repository.seedEntry()
-    await repository.remove(id)
+    const removed = await repository.remove(id)
+    expect(removed).toBe(true)
     const entry = await repository.findById(id)
     expect(entry).toBeNull()
   })

@@ -7,7 +7,7 @@ describe('DELETE /gaming/game-server/:id', () => {
   it('should remove the game server', async () => {
     const removeMock = vi
       .spyOn(GameServersRepository.prototype, 'remove')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(removeGameServerRoute, { prefix: '/game-server' })

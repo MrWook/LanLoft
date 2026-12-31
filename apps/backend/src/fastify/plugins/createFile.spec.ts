@@ -83,7 +83,7 @@ describe('createFile plugin', () => {
       app.createFile(createPart('Map Pack.zip', 'new')),
     ).rejects.toMatchObject({
       statusCode: 400,
-      type: 'fileAlreadyExists',
+      code: 'fileAlreadyExists',
     })
     expect(createMock).not.toHaveBeenCalled()
     expect(fs.readFileSync(existingFile, 'utf8')).toBe('original')

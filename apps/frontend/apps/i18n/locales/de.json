@@ -304,7 +304,13 @@
       "passwordChangeInvalid": "Die passwörter stimmen nicht überein.",
       "passwordToWeak": "Das Passwort ist zu schwach.",
       "superUserDelete": "Sie können den superuser nicht löschen.",
-      "superUserChange": "Sie können bestimmte Daten des superusers nicht ändern."
+      "superUserChange": "Sie können bestimmte Daten des superusers nicht ändern.",
+      "routeConfigNotFound": "Die Konfiguration der Route wurde nicht gefunden.",
+      "userNotFound": "Der Benutzer wurde nicht gefunden.",
+      "fileAlreadyExists": "Eine Datei mit diesem Namen existiert bereits.",
+      "gamesNotMergeable": "Spiele können nur zusammengeführt werden, wenn eines nur eine Gamedig-ID und das andere nur eine ETI-ID hat.",
+      "markupAlreadyExists": "Inhalt mit diesem Namen und dieser Sprache existiert bereits.",
+      "gameInformationAlreadyExists": "Ein Spiel mit diesem Namen existiert in dieser Sprache bereits."
     }
   },
   "server": {

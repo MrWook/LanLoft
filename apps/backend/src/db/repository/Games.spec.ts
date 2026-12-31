@@ -35,22 +35,6 @@ describe('GamesRepository', () => {
     expect(game?.name).toBe(seeded.name)
   })
 
-  it('should find by etiId', async () => {
-    const seeded = await repository.seedEntry()
-
-    const game = await repository.findByEtiId(seeded.etiId!)
-
-    expect(game?.name).toBe(seeded.name)
-  })
-
-  it('should find by gamedigId', async () => {
-    const seeded = await repository.seedEntry()
-
-    const game = await repository.findByGamedigId(seeded.gamedigId!)
-
-    expect(game?.name).toBe(seeded.name)
-  })
-
   it('should add a game', async () => {
     await repository.add({
       name: 'newGame',
@@ -78,37 +62,10 @@ describe('GamesRepository', () => {
   it('should remove a game', async () => {
     const seeded = await repository.seedEntry({ name: 'toRemove' })
 
-    await repository.remove(seeded.name)
+    const removed = await repository.remove(seeded.name)
 
-    const game = await repository.findByName(seeded.name)
-    expect(game).toBeUndefined()
-  })
-
-  it('should check if game exists', async () => {
-    const seeded = await repository.seedEntry({ name: 'exists' })
-
-    const exists = await repository.exists(seeded.name)
-    const notExists = await repository.exists('notExists')
-
-    expect(exists).toBe(true)
-    expect(notExists).toBe(false)
-  })
-
-  it('should check if game exists by etiId', async () => {
-    const seeded = await repository.seedEntry()
-
-    const exists = await repository.existsByEtiId(seeded.etiId!)
-    expect(exists).toBe(true)
-  })
-
-  it('should check if game exists by gamedigId', async () => {
-    const seeded = await repository.seedEntry({
-      name: 'existsGd',
-      gamedigId: 'gdExists',
-    })
-
-    const exists = await repository.existsByGamedigId(seeded.gamedigId!)
-    expect(exists).toBe(true)
+    expect(removed).toBe(true)
+    expect(await repository.findByName(seeded.name)).toBeNull()
   })
 
   it('should add many games', async () => {
@@ -152,40 +109,6 @@ describe('GamesRepository', () => {
       gamedigId: target.gamedigId,
       etiId: source.etiId,
     })
-    expect(await repository.findByName(source.name)).toBeUndefined()
-  })
-
-  it('should find with only gamedigId', async () => {
-    const seededOnlyGd = await repository.seedEntry({
-      name: 'onlyGd',
-      gamedigId: 'gd',
-      etiId: null,
-    })
-    await repository.seedEntry({
-      name: 'both1',
-      gamedigId: 'gd2',
-      etiId: 'eti',
-    })
-
-    const results = await repository.findWithOnlyGamedigId()
-    expect(results).toHaveLength(1)
-    expect(results[0].name).toBe(seededOnlyGd.name)
-  })
-
-  it('should find with only etiId', async () => {
-    const seededOnlyEti = await repository.seedEntry({
-      name: 'onlyEti',
-      gamedigId: null,
-      etiId: 'eti',
-    })
-    await repository.seedEntry({
-      name: 'both2',
-      gamedigId: 'gd',
-      etiId: 'eti2',
-    })
-
-    const results = await repository.findWithOnlyEtiId()
-    expect(results).toHaveLength(1)
-    expect(results[0].name).toBe(seededOnlyEti.name)
+    expect(await repository.findByName(source.name)).toBeNull()
   })
 })
