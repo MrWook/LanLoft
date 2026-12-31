@@ -388,4 +388,127 @@ describe('HelpDeskTicketsRepository', () => {
       expect((await repository.findById(ticket.id))?.imageFileId).toBeNull()
     })
   })
+  describe('reminders', () => {
+    const DELAY = 10
+
+    it('finds the first stage after the delay and the second after twice the delay', async () => {
+      const asker = await seedUser()
+      const fresh = await seed(asker.id, { queuedAt: at('11:55') })
+      const first = await seed(asker.id, {
+        queuedAt: at('11:50'),
+        seatLabel: 'A3',
+      })
+      const second = await seed(asker.id, {
+        queuedAt: at('11:40'),
+        reminderStage: 1,
+      })
+      const notYetSecond = await seed(asker.id, {
+        queuedAt: at('11:45'),
+        reminderStage: 1,
+      })
+
+      const due = await repository.findDueReminders(at('12:00'), DELAY)
+
+      expect(ownIds(due)).toEqual([second.id, first.id])
+      expect(ownIds(due)).not.toContain(fresh.id)
+      expect(ownIds(due)).not.toContain(notYetSecond.id)
+      expect(due.find((row) => row.id === first.id)).toEqual({
+        id: first.id,
+        userId: asker.id,
+        category: HelpDeskCategory.OTHER,
+        seatLabel: 'A3',
+        reminderStage: 0,
+        nextStage: 1,
+      })
+      expect(due.find((row) => row.id === second.id)).toMatchObject({
+        reminderStage: 1,
+        nextStage: 2,
+      })
+    })
+
+    it('finds only the first stage of a ticket that is past twice the delay', async () => {
+      const asker = await seedUser()
+      const ticket = await seed(asker.id, { queuedAt: at('08:00') })
+
+      const due = await repository.findDueReminders(at('12:00'), DELAY)
+
+      expect(due.find((row) => row.id === ticket.id)).toMatchObject({
+        reminderStage: 0,
+        nextStage: 1,
+      })
+    })
+
+    it('finds nothing after the second stage', async () => {
+      const asker = await seedUser()
+      const ticket = await seed(asker.id, {
+        queuedAt: at('08:00'),
+        reminderStage: 2,
+      })
+
+      const due = await repository.findDueReminders(at('12:00'), DELAY)
+
+      expect(ownIds(due)).not.toContain(ticket.id)
+    })
+
+    it('finds nothing for a claimed or closed ticket', async () => {
+      const asker = await seedUser()
+      const claimer = await seedUser()
+      const claimed = await seed(asker.id, {
+        queuedAt: at('08:00'),
+        claimedByUserId: claimer.id,
+        claimedAt: at('08:30'),
+      })
+      const closed = await seed(asker.id, {
+        queuedAt: at('08:00'),
+        closedAt: at('09:00'),
+      })
+
+      const due = await repository.findDueReminders(at('12:00'), DELAY)
+
+      expect(ownIds(due)).not.toContain(claimed.id)
+      expect(ownIds(due)).not.toContain(closed.id)
+    })
+
+    it('raises the stage once', async () => {
+      const asker = await seedUser()
+      const ticket = await seed(asker.id)
+
+      expect(await repository.advanceReminderStage(ticket.id, 0)).toBe(true)
+      expect(await repository.advanceReminderStage(ticket.id, 0)).toBe(false)
+      expect((await repository.findById(ticket.id))?.reminderStage).toBe(1)
+      expect(await repository.advanceReminderStage(ticket.id, 1)).toBe(true)
+      expect((await repository.findById(ticket.id))?.reminderStage).toBe(2)
+    })
+
+    it('raises the stage once for two calls at the same time', async () => {
+      const asker = await seedUser()
+      const ticket = await seed(asker.id)
+
+      const results = await Promise.all([
+        repository.advanceReminderStage(ticket.id, 0),
+        repository.advanceReminderStage(ticket.id, 0),
+      ])
+
+      expect(results.filter(Boolean)).toHaveLength(1)
+    })
+
+    it('does not raise the stage of a claimed ticket', async () => {
+      const asker = await seedUser()
+      const claimer = await seedUser()
+      const ticket = await seed(asker.id, {
+        claimedByUserId: claimer.id,
+        claimedAt: at('10:05'),
+      })
+
+      expect(await repository.advanceReminderStage(ticket.id, 0)).toBe(false)
+      expect((await repository.findById(ticket.id))?.reminderStage).toBe(0)
+    })
+
+    it('does not raise the stage of a closed ticket', async () => {
+      const asker = await seedUser()
+      const ticket = await seed(asker.id, { closedAt: at('10:05') })
+
+      expect(await repository.advanceReminderStage(ticket.id, 0)).toBe(false)
+    })
+  })
 })

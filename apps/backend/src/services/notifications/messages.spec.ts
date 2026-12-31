@@ -235,4 +235,23 @@ describe('help desk reminder', () => {
       notificationText('en', NotificationKey.HELP_DESK_REMINDER, params),
     ).toBe('A request (Netzwerk, seat A3) is still waiting for help.')
   })
+
+  it('formats the reminder without a seat', () => {
+    const params = { category: 'Netzwerk' }
+
+    expect(
+      notificationText(
+        'de',
+        NotificationKey.HELP_DESK_REMINDER_NO_SEAT,
+        params,
+      ),
+    ).toBe('Eine Anfrage (Netzwerk) wartet noch auf Hilfe.')
+    expect(
+      notificationText(
+        'en',
+        NotificationKey.HELP_DESK_REMINDER_NO_SEAT,
+        params,
+      ),
+    ).toBe('A request (Netzwerk) is still waiting for help.')
+  })
 })

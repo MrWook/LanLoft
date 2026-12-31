@@ -47,6 +47,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{displayName} hat eine Anfrage, um die du dich gekümmert hast, zurück in die Warteschlange gegeben.',
     [NotificationKey.HELP_DESK_REMINDER]:
       'Eine Anfrage ({category}, Platz {seat}) wartet noch auf Hilfe.',
+    [NotificationKey.HELP_DESK_REMINDER_NO_SEAT]:
+      'Eine Anfrage ({category}) wartet noch auf Hilfe.',
     [NotificationKey.FOOD_RUN_ARRIVED]: 'Das Essen von "{title}" ist da!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" wurde abgesagt. Bezahltes Guthaben ist zurückgebucht.',
@@ -100,6 +102,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{displayName} put a request you were taking care of back in the queue.',
     [NotificationKey.HELP_DESK_REMINDER]:
       'A request ({category}, seat {seat}) is still waiting for help.',
+    [NotificationKey.HELP_DESK_REMINDER_NO_SEAT]:
+      'A request ({category}) is still waiting for help.',
     [NotificationKey.FOOD_RUN_ARRIVED]: 'The food of "{title}" is here!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" was canceled. Balance payments have been refunded.',

@@ -11,6 +11,7 @@ const startServer = async () => {
       pollGameServers: true,
       closeStaleGameSearches: true,
       remindTimetable: true,
+      remindHelpDesk: true,
       sendScheduledAnnouncements: true,
       pruneAuditLog: true,
       syncLanServer: true,

@@ -15,6 +15,7 @@ import GameServersRepository from './db/repository/GameServers'
 import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
 import TimetableReminder from './helper/TimetableReminder'
+import HelpDeskReminder from './helper/HelpDeskReminder'
 import AnnouncementScheduler from './helper/AnnouncementScheduler'
 import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
@@ -1311,6 +1312,43 @@ describe('reminding about timetable entries', () => {
     expect(reminder.runNow).not.toHaveBeenCalled()
     expect(reminder.start).not.toHaveBeenCalled()
     expect(findDue).not.toHaveBeenCalled()
+  })
+})
+
+describe('reminding about help requests', () => {
+  const mockReminder = () => ({
+    start: vi
+      .spyOn(HelpDeskReminder.prototype, 'start')
+      .mockReturnValue(undefined),
+    stop: vi
+      .spyOn(HelpDeskReminder.prototype, 'stop')
+      .mockResolvedValue(undefined),
+  })
+
+  it('should start once listening and stop on close', async () => {
+    const reminder = mockReminder()
+    const app = await createServer({ remindHelpDesk: true })
+
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(reminder.start).toHaveBeenCalledOnce()
+    })
+    expect(reminder.stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(reminder.stop).toHaveBeenCalledOnce()
+  })
+
+  it('should not remind unless asked to', async () => {
+    const reminder = mockReminder()
+    const app = await createServer()
+
+    await app.listen({ port: 0 })
+    await app.close()
+
+    expect(reminder.start).not.toHaveBeenCalled()
   })
 })
 

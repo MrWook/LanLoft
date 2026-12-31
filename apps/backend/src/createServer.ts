@@ -21,6 +21,11 @@ import AnnouncementScheduler from './helper/AnnouncementScheduler'
 import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
 import sendAnnouncement from './services/announcements/sendAnnouncement'
 import TimetableReminder from './helper/TimetableReminder'
+import HelpDeskReminder from './helper/HelpDeskReminder'
+import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
+import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
+import UsersRepository from './db/repository/Users'
+import { ORGA_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
 import SettingsRepository, { DEFAULT_TIME_ZONE } from './db/repository/Settings'
 import PartySimulation from './services/simulation/PartySimulation'
@@ -37,6 +42,8 @@ interface CreateServerOptions {
   closeStaleGameSearches?: boolean
   // Only the running app sends the timetable reminders, the tests don't notify anybody on their own
   remindTimetable?: boolean
+  // Only the running app reminds about help requests nobody took, the tests don't notify anybody on their own
+  remindHelpDesk?: boolean
   // Only the running app sends the scheduled announcements, the tests keep the pending ones they stored
   sendScheduledAnnouncements?: boolean
   // Only the running app prunes the audit log, the tests keep the rows they wrote
@@ -50,6 +57,7 @@ const createServer = async ({
   pollGameServers = false,
   closeStaleGameSearches = false,
   remindTimetable = false,
+  remindHelpDesk = false,
   sendScheduledAnnouncements = false,
   pruneAuditLog = false,
   syncLanServer = false,
@@ -250,6 +258,32 @@ const createServer = async ({
     // running poll still needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await timetableReminder.stop()
+    })
+  }
+
+  if (remindHelpDesk) {
+    const helpDeskReminder = new HelpDeskReminder({
+      tickets: new HelpDeskTicketsRepository(fastify.db),
+      settings: new SettingsRepository(fastify.db),
+      notifier: {
+        notify: (...args) => fastify.notifier.notify(...args),
+      },
+      findDutyUserIds: async (now, askerId) =>
+        await findHelpDeskRecipients(fastify.db, now, askerId),
+      findOrgaUserIds: async () =>
+        await new UsersRepository(fastify.db).findActiveIdsByGroupNames([
+          ORGA_PERMISSION_GROUP_NAME,
+        ]),
+      log: fastify.log,
+    })
+    fastify.addHook('onListen', () => {
+      // the stage is in the database, so a restart sends nothing twice
+      helpDeskReminder.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a running tick still
+    // needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await helpDeskReminder.stop()
     })
   }
 

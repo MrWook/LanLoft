@@ -9,6 +9,8 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lte,
+  or,
   type SQL,
 } from 'drizzle-orm'
 import type { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
@@ -81,6 +83,15 @@ const rowColumns = {
   askerNickname: usersTable.nickname,
   claimerUsername: claimerAlias.username,
   claimerNickname: claimerAlias.nickname,
+}
+
+export interface DueHelpDeskReminder {
+  id: number
+  userId: number
+  category: HelpDeskCategory
+  seatLabel: string | null
+  reminderStage: number
+  nextStage: 1 | 2
 }
 
 class HelpDeskTicketsRepository {
@@ -310,6 +321,71 @@ class HelpDeskTicketsRepository {
         and(
           eq(helpDeskTicketsTable.id, id),
           eq(helpDeskTicketsTable.claimedByUserId, claimerId),
+          isNull(helpDeskTicketsTable.closedAt),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  // The open tickets whose next reminder is due: the first after the delay, the second after twice the delay, both
+  // counted from queuedAt. A ticket at stage 0 that is past twice the delay gets the first stage only, the second
+  // follows once the stage is raised, so no ticket jumps straight to the orga.
+  async findDueReminders(
+    now: Date,
+    delayMinutes: number,
+  ): Promise<DueHelpDeskReminder[]> {
+    const delayMs = delayMinutes * 60_000
+    const rows = await this.db
+      .select({
+        id: helpDeskTicketsTable.id,
+        userId: helpDeskTicketsTable.userId,
+        category: helpDeskTicketsTable.category,
+        seatLabel: helpDeskTicketsTable.seatLabel,
+        reminderStage: helpDeskTicketsTable.reminderStage,
+      })
+      .from(helpDeskTicketsTable)
+      .where(
+        and(
+          isNull(helpDeskTicketsTable.claimedByUserId),
+          isNull(helpDeskTicketsTable.closedAt),
+          or(
+            and(
+              eq(helpDeskTicketsTable.reminderStage, 0),
+              lte(
+                helpDeskTicketsTable.queuedAt,
+                new Date(now.getTime() - delayMs),
+              ),
+            ),
+            and(
+              eq(helpDeskTicketsTable.reminderStage, 1),
+              lte(
+                helpDeskTicketsTable.queuedAt,
+                new Date(now.getTime() - 2 * delayMs),
+              ),
+            ),
+          ),
+        ),
+      )
+      .orderBy(asc(helpDeskTicketsTable.queuedAt), asc(helpDeskTicketsTable.id))
+      .execute()
+    return rows.map((row) => ({
+      ...row,
+      nextStage: row.reminderStage === 0 ? 1 : 2,
+    }))
+  }
+
+  // One conditional update on the stage the caller read, so of two ticks only one raises it and sends the reminder.
+  // False when the stage moved on, the ticket is claimed or closed, or it is gone.
+  async advanceReminderStage(id: number, from: 0 | 1): Promise<boolean> {
+    const result = await this.db
+      .update(helpDeskTicketsTable)
+      .set({ reminderStage: from + 1 })
+      .where(
+        and(
+          eq(helpDeskTicketsTable.id, id),
+          eq(helpDeskTicketsTable.reminderStage, from),
+          isNull(helpDeskTicketsTable.claimedByUserId),
           isNull(helpDeskTicketsTable.closedAt),
         ),
       )
