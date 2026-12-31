@@ -257,6 +257,18 @@
       </template>
     </LayoutWidget>
 
+    <!-- only for the holders of the feedback list, and a recap stored before the ratings existed has none -->
+    <LayoutWidget
+      v-if="recap.ratings"
+      :title="$t('pages.recap.ratings')"
+      wrap-title
+      data-testid="recap-ratings"
+    >
+      <template #widget-content>
+        <RatingSummary :summary="recap.ratings" />
+      </template>
+    </LayoutWidget>
+
     <!-- the tables are wide, so the money gets a row of its own -->
     <LayoutWidget
       v-if="recap.money"
@@ -276,6 +288,7 @@
 import { mdiTrophy } from '@mdi/js'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
+import RatingSummary from '~/components/common/RatingSummary.vue'
 import OrderReportView from '~/components/pages/admin/orders/OrderReportView.vue'
 import type { PartyRecap } from '@repo/shared/src/api/general/parties/partyRecap.schema'
 

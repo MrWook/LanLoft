@@ -270,6 +270,55 @@ describe('PartyRecap', () => {
     )
   })
 
+  it('should show the ratings card', () => {
+    renderComponent(PartyRecapView, {
+      props: {
+        recap: {
+          ...empty,
+          ratings: {
+            food: { average: 4.2, count: 5 },
+            network: { average: null, count: 0 },
+            organisation: { average: 3, count: 2 },
+            overall: { average: 5, count: 1 },
+          },
+        },
+      },
+    })
+
+    const card = within(screen.getByTestId('recap-ratings'))
+    expect(card.getByTestId('rating-summary-food')).toHaveTextContent('4.2')
+    expect(card.getByTestId('rating-summary-organisation')).toHaveTextContent(
+      '3',
+    )
+    expect(card.getByTestId('rating-summary-network')).not.toHaveTextContent(
+      /\d/,
+    )
+  })
+
+  it('should say that nobody rated the party', () => {
+    renderComponent(PartyRecapView, {
+      props: {
+        recap: {
+          ...empty,
+          ratings: {
+            food: { average: null, count: 0 },
+            network: { average: null, count: 0 },
+            organisation: { average: null, count: 0 },
+            overall: { average: null, count: 0 },
+          },
+        },
+      },
+    })
+
+    expect(screen.getByText('pages.feedback.noRatings')).toBeInTheDocument()
+  })
+
+  it('should render a recap without ratings', () => {
+    renderComponent(PartyRecapView, { props: { recap: empty } })
+
+    expect(screen.queryByTestId('recap-ratings')).not.toBeInTheDocument()
+  })
+
   it('should show the money section only when money is present', () => {
     const view = renderComponent(PartyRecapView, { props: { recap } })
 

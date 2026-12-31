@@ -65,7 +65,13 @@ to another seat. A request of someone without a seat shows in the queue only.
 
 ## Feedback
 
-Attendees send feedback with **Submit feedback**, even without logging in. Read it under **Organisation → Feedback**. **Mark as
-handled** hides an entry; **Show handled** shows them again.
+Attendees send feedback with **Submit feedback**, even without logging in. They rate the party with one to five stars on
+four scales: food, network, organisation and overall. Every scale is optional, and a second tap on the chosen star takes
+the rating back. A message, a rating or both are enough; an empty form cannot be sent. Read it under **Organisation →
+Feedback**: the card on top shows the average and the number of ratings per scale, and each entry shows the stars it
+gave next to its message. **Mark as handled** hides an entry; **Show handled** shows them again.
+
+Only your team sees the ratings. The recap of an [archived party](./after-the-party) keeps their averages for those who
+may read the feedback; the Hall of Fame shows them to nobody else.
 
 ![The feedback](../../e2e/visual/__screenshots__/darwin/pages/admin-feedback.png)

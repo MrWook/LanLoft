@@ -814,7 +814,12 @@
       "showHandled": "Erledigte anzeigen",
       "markHandledOf": "Feedback von {username} als erledigt markieren: {message}",
       "markedHandled": "Als erledigt markiert",
-      "undo": "Rückgängig"
+      "undo": "Rückgängig",
+      "summary": "Bewertungen",
+      "count": "{count} Bewertung | {count} Bewertungen",
+      "noRatings": "Noch hat niemand die Party bewertet.",
+      "average": "Durchschnitt {average} von 5",
+      "stars": "{rating} von 5 Sternen"
     },
     "settings": {
       "header": "Einstellungen",
@@ -2188,7 +2193,8 @@
       "sponsorClicks": "Klicks auf die Links der Sponsoren",
       "topDownloads": "Beliebteste Downloads",
       "fetches": "{count} Mal | {count} Mal",
-      "money": "Geld"
+      "money": "Geld",
+      "ratings": "Bewertungen"
     },
     "duty": {
       "onlyMine": "Nur meine Schichten",
@@ -2541,7 +2547,14 @@
     "username": "Nickname (optional)",
     "title": "Feedback einreichen",
     "success": "Danke für dein Feedback!",
-    "error": "Dein Feedback konnte nicht gesendet werden."
+    "error": "Dein Feedback konnte nicht gesendet werden.",
+    "scales": {
+      "food": "Essen",
+      "network": "Netzwerk",
+      "organisation": "Organisation",
+      "overall": "Gesamt"
+    },
+    "ratingsHint": "Bewerte die Party (optional)"
   },
   "login": {
     "title": "Anmeldung",

@@ -106,6 +106,62 @@ describe('feedback page', () => {
     )
   })
 
+  it('should show the averages and counts', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({
+      entries: feedback,
+      summary: {
+        ...noSummary,
+        food: { average: 4.5, count: 2 },
+        overall: { average: 3, count: 1 },
+      },
+    })
+
+    await renderAsyncComponent(Feedback)
+
+    const summary = within(screen.getByTestId('feedback-summary'))
+    expect(summary.getByTestId('rating-summary-food')).toHaveTextContent(
+      'feedback.scales.food',
+    )
+    expect(summary.getByTestId('rating-summary-food')).toHaveTextContent('4.5')
+    expect(summary.getByTestId('rating-summary-overall')).toHaveTextContent('3')
+    // a scale nobody rated has no average
+    expect(summary.getByTestId('rating-summary-network')).not.toHaveTextContent(
+      /\d/,
+    )
+    expect(summary.queryByText('pages.feedback.noRatings')).toBeNull()
+  })
+
+  it('should show no averages without ratings', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
+
+    await renderAsyncComponent(Feedback)
+
+    expect(screen.getByText('pages.feedback.noRatings')).toBeInTheDocument()
+    expect(screen.queryByText('NaN')).toBeNull()
+  })
+
+  it('should show the stars of an entry', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(
+      asList([
+        {
+          ...feedback[0],
+          feedback: null,
+          ratings: { ...noRatings, food: 4, overall: 2 },
+        },
+      ]),
+    )
+
+    await renderAsyncComponent(Feedback)
+
+    const food = table().getByTestId('feedback-entry-rating-food')
+    expect(food).toHaveAttribute('data-rating', '4')
+    expect(
+      table().getByTestId('feedback-entry-rating-overall'),
+    ).toHaveAttribute('data-rating', '2')
+    // only the scales the attendee rated
+    expect(table().queryByTestId('feedback-entry-rating-network')).toBeNull()
+  })
+
   it('should label the columns, with the message last', async () => {
     vi.mocked(useApiCall).mockResolvedValue(asList(feedback))
 

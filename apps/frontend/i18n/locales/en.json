@@ -882,7 +882,12 @@
       "showHandled": "Show handled",
       "markHandledOf": "Mark the feedback of {username} as handled: {message}",
       "markedHandled": "Marked as handled",
-      "undo": "Undo"
+      "undo": "Undo",
+      "summary": "Ratings",
+      "count": "{count} rating | {count} ratings",
+      "noRatings": "Nobody rated the party yet.",
+      "average": "Average {average} of 5",
+      "stars": "{rating} of 5 stars"
     },
     "settings": {
       "header": "Settings",
@@ -2188,7 +2193,8 @@
       "sponsorClicks": "Clicks on the sponsors' links",
       "topDownloads": "Top downloads",
       "fetches": "{count} time | {count} times",
-      "money": "Money"
+      "money": "Money",
+      "ratings": "Ratings"
     },
     "duty": {
       "onlyMine": "Only my shifts",
@@ -2541,7 +2547,14 @@
     "username": "Nickname (optional)",
     "title": "Submit feedback",
     "success": "Thanks for your feedback!",
-    "error": "Your feedback could not be sent."
+    "error": "Your feedback could not be sent.",
+    "scales": {
+      "food": "Food",
+      "network": "Network",
+      "organisation": "Organisation",
+      "overall": "Overall"
+    },
+    "ratingsHint": "Rate the party (optional)"
   },
   "login": {
     "title": "Login",

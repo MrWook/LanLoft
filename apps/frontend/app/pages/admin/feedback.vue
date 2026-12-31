@@ -3,6 +3,15 @@
     <VCol cols="12">
       <LayoutWidgetPageHeader name="feedback" />
     </VCol>
+    <VCol v-if="!isLoadFailed" cols="12">
+      <LayoutWidget :title="$t('pages.feedback.summary')" wrap-title>
+        <template #widget-content>
+          <span data-testid="feedback-summary">
+            <RatingSummary :summary="list.summary" />
+          </span>
+        </template>
+      </LayoutWidget>
+    </VCol>
     <VCol cols="12">
       <VSwitch
         v-model="isHandledShown"
@@ -53,7 +62,31 @@
         </template>
         <template #[`item.feedback`]="{ item }">
           <!-- sent from a textarea, so it keeps its line breaks -->
-          <span class="feedback-message">{{ item.feedback }}</span>
+          <span v-if="item.feedback !== null" class="feedback-message">
+            {{ item.feedback }}
+          </span>
+          <ul v-if="ratedScales(item).length" class="feedback-ratings">
+            <li
+              v-for="entry in ratedScales(item)"
+              :key="entry.scale"
+              :data-testid="`feedback-entry-rating-${entry.scale}`"
+              :data-rating="entry.rating"
+            >
+              <span class="text-medium-emphasis">
+                {{ $t(`feedback.scales.${entry.scale}`) }}
+              </span>
+              <VRating
+                :model-value="entry.rating"
+                :aria-label="
+                  $t('pages.feedback.stars', { rating: entry.rating })
+                "
+                readonly
+                density="compact"
+                size="x-small"
+                color="amber"
+              />
+            </li>
+          </ul>
         </template>
       </DataTableCards>
     </VCol>
@@ -92,6 +125,8 @@ import type { HandleFeedbackPayloadSchema } from '@repo/shared/src/api/admin/fee
 import { mdiCheck } from '@mdi/js'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import LoadFailed from '~/components/common/LoadFailed.vue'
+import RatingSummary from '~/components/common/RatingSummary.vue'
+import { FEEDBACK_SCALES } from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
 
 const $i18n = useI18n()
 useHead({
@@ -132,6 +167,13 @@ const { checkPermissionByRouteName } = usePermissions()
 const isAllowedToHandle = computed(() =>
   checkPermissionByRouteName('feedbackHandle'),
 )
+// The scales an attendee rated, the others stay out of the entry
+const ratedScales = (entry: ListFeedbackPayloadSchema['entries'][number]) =>
+  FEEDBACK_SCALES.flatMap((scale) => {
+    const rating = entry.ratings[scale]
+    return rating === null ? [] : [{ scale, rating }]
+  })
+
 // Every box names its entry, so a screen reader tells the rows apart; the start of the message is enough for that
 const LABEL_MESSAGE_LENGTH = 40
 const handleLabel = (entry: ListFeedbackPayloadSchema['entries'][number]) => {
@@ -213,6 +255,17 @@ const sortBy = ref<{ key: string; order: 'asc' | 'desc' }[]>([
 </script>
 
 <style lang="scss" scoped>
+.feedback-ratings {
+  list-style: none;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
 .feedback-message {
   white-space: pre-line;
   // a long link breaks anywhere instead of widening the table

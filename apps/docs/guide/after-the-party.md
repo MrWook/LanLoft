@@ -28,6 +28,8 @@ database for your records, not a backup: LanLoft can't restore it, so take a ful
 
 ![The recap](../../e2e/visual/__screenshots__/darwin/pages/recap.png)
 
+The recap also carries the averages of the feedback's star ratings. Only those who may read the feedback see them.
+
 ::: details What goes and what stays
 **Deleted:** the tournaments, orders and balances, food runs, polls, announcements, game searches, taken seats, who
 played what, the timetable and its reminders, feedback, the help desk's requests, the notice board, the duty rota, the
