@@ -1,6 +1,6 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { FastifyRequest } from 'fastify'
-import PermissionsRepository from '../../../../db/repository/Permissions'
+import { holdsEffectivePermission } from '../../../../fastify/plugins/authenticate/effectivePermissions'
 
 type RequestUser = FastifyRequest['user']
 
@@ -16,16 +16,7 @@ const canModerateBoard = async (
     return false
   }
 
-  if (user.isSuper) {
-    return true
-  }
-
-  const permission = await new PermissionsRepository(db).findRoutePermission(
-    user.permissionGroupId,
-    BOARD_MODERATE_PERMISSION,
-  )
-
-  return permission !== null
+  return holdsEffectivePermission(db, user, [BOARD_MODERATE_PERMISSION])
 }
 
 export type { RequestUser }

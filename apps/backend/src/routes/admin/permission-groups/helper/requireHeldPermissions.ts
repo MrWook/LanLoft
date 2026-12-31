@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import PermissionsRepository from '../../../../db/repository/Permissions'
+import effectivePermissions from '../../../../fastify/plugins/authenticate/effectivePermissions'
 import requireRequestUser from '../../../gaming/tournaments/helper/requireRequestUser'
 import getGrantablePermissions from './getGrantablePermissions'
 
@@ -16,7 +17,10 @@ const requireHeldPermissions = async (
   origin: string,
 ): Promise<void> => {
   const user = requireRequestUser(fastify, request, origin)
-  if (user.isSuper) {
+  // While viewing as a group, the requester holds what the group and they both hold, and a super user holds only the
+  // group's
+  const held = await effectivePermissions(fastify.db, user)
+  if (held === 'all') {
     return
   }
   const grantableRouteNames = new Set(
@@ -24,13 +28,9 @@ const requireHeldPermissions = async (
       (permission) => permission.name,
     ),
   )
-  const heldRouteNames = new Set(
-    await findRouteNames(fastify, user.permissionGroupId),
-  )
   if (
     routeNames.some(
-      (routeName) =>
-        grantableRouteNames.has(routeName) && !heldRouteNames.has(routeName),
+      (routeName) => grantableRouteNames.has(routeName) && !held.has(routeName),
     )
   ) {
     throw fastify.customErrors.permissionNotHeld({ origin })

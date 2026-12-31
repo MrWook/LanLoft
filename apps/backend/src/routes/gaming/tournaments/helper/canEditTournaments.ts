@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import PermissionsRepository from '../../../../db/repository/Permissions'
+import { holdsEffectivePermission } from '../../../../fastify/plugins/authenticate/effectivePermissions'
 import type { RequestUser } from '../../../../fastify/plugins/authenticate/findRequestUser'
 
 // Whoever may edit tournaments also sees the drafts: a super user, or a user whose group got the permission of the
@@ -12,16 +12,7 @@ const canEditTournaments = async (
     return false
   }
 
-  if (user.isSuper) {
-    return true
-  }
-
-  const permission = await new PermissionsRepository(db).findRoutePermission(
-    user.permissionGroupId,
-    'tournamentEdit',
-  )
-
-  return permission !== null
+  return holdsEffectivePermission(db, user, ['tournamentEdit'])
 }
 
 export default canEditTournaments

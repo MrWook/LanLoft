@@ -400,6 +400,29 @@ describe('auditLog plugin', () => {
     expect(createMock).toHaveBeenCalledTimes(2)
   })
 
+  it('retries without the view when its group was deleted meanwhile', async () => {
+    const { app, createMock } = await setupApp(7)
+    createMock.mockRejectedValueOnce(
+      Object.assign(
+        new Error(
+          'Cannot add or update a child row: CONSTRAINT `auditLog_viewAsGroupId_permissionGroups_id_fkey` FOREIGN KEY (`viewAsGroupId`)',
+        ),
+        { code: 'ER_NO_REFERENCED_ROW_2' },
+      ),
+    )
+    const errorSpy = vi.spyOn(app.log, 'error').mockReturnValue(undefined)
+    app.post('/items', permission('itemsCreate'), async () => ({}))
+
+    await app.inject({ method: 'POST', url: '/items' })
+
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(2)
+    })
+    expect(createMock.mock.calls[0][0]).toMatchObject({ viewAsGroupId: 7 })
+    expect(createMock.mock.calls[1][0]).toMatchObject({ viewAsGroupId: null })
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
   it('stores the pattern of the route without the query string', async () => {
     const { app, createMock } = await setupApp()
     app.put('/items/:id', permission('itemsEdit'), async () => ({}))

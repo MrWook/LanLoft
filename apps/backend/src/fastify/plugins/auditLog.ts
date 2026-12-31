@@ -16,6 +16,7 @@ import {
 } from '../../services/auditLog/auditContext'
 
 const USER_FOREIGN_KEY = 'auditLog_userId_users_id_fkey'
+const VIEW_AS_FOREIGN_KEY = 'auditLog_viewAsGroupId_permissionGroups_id_fkey'
 
 // Every route with a permission that writes leaves a row, see `config.audit` for the opt-in and opt-out. The insert
 // starts in onResponse: a write in onSend would hold the answer back, and preHandler does not know the outcome yet.
@@ -64,10 +65,16 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
     }
     repository ??= new AuditLogRepository(fastify.db)
     const log = repository
-    const write = async () => {
+    const write = async (row: typeof entry): Promise<void> => {
       try {
-        await log.create(entry)
+        await log.create(row)
       } catch (error) {
+        if (isMissingReference(error, VIEW_AS_FOREIGN_KEY)) {
+          // The group was deleted between the request and the insert: the row is kept without the view, as the
+          // foreign key would have set it to null a moment later.
+          await write({ ...row, viewAsGroupId: null })
+          return
+        }
         if (!isMissingReference(error, USER_FOREIGN_KEY)) throw error
         // The user is gone already, e.g. an admin who deleted their own account: the row is kept without the user. A
         // staff row keeps the name, moved into the change, while an attendee row is anonymised like the rows
@@ -76,14 +83,14 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
         await log.create(
           scope === 'attendee'
             ? {
-                ...entry,
+                ...row,
                 scope,
                 userId: null,
                 username: DELETED_USERNAME,
                 change: null,
               }
             : {
-                ...entry,
+                ...row,
                 scope,
                 userId: null,
                 change: summarizeChange(request.body, {
@@ -95,7 +102,7 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
       }
     }
     // Not awaited: a slow database must never hold a request's lifecycle, and a failed row never reaches the client.
-    const insert = write()
+    const insert = write(entry)
       .catch((error: unknown) => {
         fastify.log.error({ err: error }, 'could not write the audit log')
       })

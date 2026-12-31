@@ -62,6 +62,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           username: session.username,
           permissionGroupId: session.permissionGroupId,
           isSuper: session.isSuper,
+          viewAs: session.viewAs,
         })
         if (!isHandler) {
           throw notFound

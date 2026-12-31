@@ -5,6 +5,7 @@ import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import PermissionsRepository from '../../db/repository/Permissions'
 import PermissionGroupsRepository from '../../db/repository/PermissionGroups'
 import UsersRepository from '../../db/repository/Users'
+import { storedUser } from '../../../tests/tournament/routeHarness'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
@@ -391,13 +392,9 @@ describe('POST /authenticate/me while viewing as a group', () => {
     ['the group is deleted', { isGroupThere: false }],
   ])('drops the view when %s', async (_name, options) => {
     mockView(options)
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
-      id: 5,
-      username: 'user1',
-      permissionGroupId: 2,
-      isSuper: false,
-      passwordChangedAt: null,
-    } as Awaited<ReturnType<UsersRepository['findById']>>)
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 5, username: 'user1', permissionGroupId: 2 }),
+    )
     const app = await setupApp()
 
     const response = await app.inject({
