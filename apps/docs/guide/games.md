@@ -35,6 +35,10 @@ Usually you don't need to change anything here. Two buttons help when something 
 
 Like the rules, a guide belongs to one language.
 
+![The game guides](../../e2e/visual/__screenshots__/darwin/pages/game-information.png)
+
+![One game guide](../../e2e/visual/__screenshots__/darwin/pages/game-information-details.png)
+
 ## Following a game
 
 **Who can do it:** every attendee. The bell next to a game on **Play → Game guides** and on the page of its guide
@@ -45,8 +49,5 @@ button to unfollow each one.
 
 A guide has a bell only when its game is picked in the guide (see **Game guides** above) and the games list knows it.
 The notifications belong to their own kind, **Followed games**, which each attendee can mute under
-**Profile → Notifications**. Archiving a party clears all follows.
-
-![The game guides](../../e2e/visual/__screenshots__/darwin/pages/game-information.png)
-
-![One game guide](../../e2e/visual/__screenshots__/darwin/pages/game-information-details.png)
+**Profile → Notifications**. Archiving a party clears all follows. Taking a tournament back to draft and opening it
+again notifies the followers again.

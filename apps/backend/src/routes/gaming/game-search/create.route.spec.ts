@@ -156,6 +156,16 @@ describe('POST /gaming/game-search', () => {
       expect(notifyMock).not.toHaveBeenCalled()
     })
 
+    it('should send nothing when the creator is gone', async () => {
+      const { notifyMock } = setup()
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(null)
+
+      const response = await create()
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
     it('should create the search when the notification fails', async () => {
       const { notifyMock } = setup()
       notifyMock.mockRejectedValue(new Error('push down'))

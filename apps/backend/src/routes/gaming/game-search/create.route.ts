@@ -23,15 +23,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   }
 
-  // The search is stored already, so a failing lookup of the creator only drops the notice.
+  // The search is stored already, so a failing lookup of the creator, or a creator who is gone, only drops the notice.
   const notifyCreated = async (userId: number, gameName: string) => {
     try {
       const creator = await new UsersRepository(fastify.db).findById(userId)
+      if (!creator) {
+        return
+      }
       await notifyGameFollowers(fastify, {
         gameName,
         key: NotificationKey.FOLLOWED_GAME_SEARCH,
         params: {
-          creator: creator?.nickname ?? creator?.username ?? '',
+          creator: creator.nickname ?? creator.username,
           game: gameName,
         },
         excludeUserIds: [userId],
