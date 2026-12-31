@@ -141,11 +141,17 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Counter-Strike 2')
-    expect(widget).toHaveTextContent(/IP Address:\s*10\.0\.0\.1:27015/)
-    expect(widget).toHaveTextContent('Server Name: LAN CS')
-    expect(widget).toHaveTextContent(/Status:\s*Online/)
-    expect(widget).toHaveTextContent('Players: 2/10')
-    expect(widget).toHaveTextContent('Map: de_dust2')
+    expect(widget).toHaveTextContent(
+      /pages\.gaming\.server\.info\.ipAddress:\s*10\.0\.0\.1:27015/,
+    )
+    expect(widget).toHaveTextContent(
+      'pages.gaming.server.info.serverName: LAN CS',
+    )
+    expect(widget).toHaveTextContent(
+      /pages\.gaming\.server\.info\.status:\s*pages\.gaming\.server\.info\.online/,
+    )
+    expect(widget).toHaveTextContent('pages.gaming.server.info.players: 2/10')
+    expect(widget).toHaveTextContent('pages.gaming.server.info.map: de_dust2')
   })
 
   it('should render placeholders for a server that was not polled yet', async () => {
@@ -154,10 +160,42 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Minecraft')
-    expect(widget).toHaveTextContent(/IP Address:\s*10\.0\.0\.2:25565/)
-    expect(widget).toHaveTextContent('Server Name: N/A')
-    expect(widget).toHaveTextContent(/Players: 0$/)
-    expect(widget).not.toHaveTextContent('Map:')
+    expect(widget).toHaveTextContent(
+      /pages\.gaming\.server\.info\.ipAddress:\s*10\.0\.0\.2:25565/,
+    )
+    expect(widget).toHaveTextContent(
+      'pages.gaming.server.info.serverName: pages.gaming.server.info.notAvailable',
+    )
+    expect(widget).toHaveTextContent(
+      /pages\.gaming\.server\.info\.status:\s*pages\.gaming\.server\.info\.offline/,
+    )
+    expect(widget).toHaveTextContent(/pages\.gaming\.server\.info\.players: 0$/)
+    expect(widget).not.toHaveTextContent('pages.gaming.server.info.map:')
+  })
+
+  it('should render a server that did not answer the last poll as offline', async () => {
+    const $gameServers = mockGameServers()
+    // what the poll stores when the server does not answer
+    $gameServers.apiList.mockResolvedValue([
+      createServer({
+        id: 4,
+        gameName: 'Quake 3',
+        info: {
+          map: '',
+          maxPlayers: 0,
+          serverName: '',
+          socketAddress: '10.0.0.4:27960',
+          players: [],
+          bots: [],
+        },
+      }),
+    ])
+
+    await renderPage()
+
+    expect(getServerWidget('Quake 3')).toHaveTextContent(
+      /pages\.gaming\.server\.info\.status:\s*pages\.gaming\.server\.info\.offline/,
+    )
   })
 
   it('should only render the address of a custom server', async () => {
@@ -166,10 +204,14 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Terraria')
-    expect(widget).toHaveTextContent(/IP Address:\s*10\.0\.0\.3:7777/)
-    expect(widget).toHaveTextContent('No further server information available')
-    expect(widget).not.toHaveTextContent('Server Name:')
-    expect(widget).not.toHaveTextContent('Players:')
+    expect(widget).toHaveTextContent(
+      /pages\.gaming\.server\.info\.ipAddress:\s*10\.0\.0\.3:7777/,
+    )
+    expect(widget).toHaveTextContent(
+      'pages.gaming.server.info.noFurtherInformation',
+    )
+    expect(widget).not.toHaveTextContent('pages.gaming.server.info.serverName')
+    expect(widget).not.toHaveTextContent('pages.gaming.server.info.players')
   })
 
   it('should only render the first servers when maxEntries is set', async () => {
@@ -190,7 +232,9 @@ describe('PageServer', () => {
 
       await renderPage()
 
-      expect(screen.getByText('No game servers configured')).toBeInTheDocument()
+      expect(
+        screen.getByText('pages.gaming.server.noServers'),
+      ).toBeInTheDocument()
     },
   )
 
@@ -200,7 +244,7 @@ describe('PageServer', () => {
     await renderPage()
 
     expect(
-      screen.queryByText('No game servers configured'),
+      screen.queryByText('pages.gaming.server.noServers'),
     ).not.toBeInTheDocument()
   })
 

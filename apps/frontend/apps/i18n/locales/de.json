@@ -225,7 +225,8 @@
     },
     "gaming": {
       "playing": {
-        "noGames": "Momentan werden keine Spiele gespielt"
+        "noGames": "Momentan werden keine Spiele gespielt",
+        "players": "{n} Spieler"
       },
       "server": {
         "addServer": "Server hinzufügen",
@@ -253,6 +254,17 @@
           "serverDeleteError": "Fehler beim Löschen des Game-Servers",
           "copiedToClipboard": "IP-Adresse in die Zwischenablage kopiert",
           "copyError": "Fehler beim Kopieren in die Zwischenablage"
+        },
+        "info": {
+          "ipAddress": "IP-Adresse",
+          "serverName": "Servername",
+          "status": "Status",
+          "online": "Online",
+          "offline": "Offline",
+          "players": "Spieler",
+          "map": "Map",
+          "notAvailable": "k. A.",
+          "noFurtherInformation": "Keine weiteren Serverinformationen verfügbar"
         }
       },
       "games": {

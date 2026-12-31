@@ -9,48 +9,49 @@
         ></LayoutWidgetPageHeader>
       </VCol>
 
-      <VCol
-        v-for="download in downloads"
-        :key="download.id"
-        cols="12"
-        sm="6"
-        md="4"
-      >
-        <LayoutWidget :title="download?.name" :enable-content-actions="true">
-          <template #widget-header-action>
-            <ButtonDelete
-              v-if="$downloads.isAllowedToDelete.value"
-              @click.stop="onDelete(download)"
-            />
-          </template>
+      <VCol v-if="downloads?.length" cols="12">
+        <LayoutWidgetGrid>
+          <LayoutWidget
+            v-for="download in downloads"
+            :key="download.id"
+            :title="download?.name"
+            :enable-content-actions="true"
+          >
+            <template #widget-header-action>
+              <ButtonDelete
+                v-if="$downloads.isAllowedToDelete.value"
+                @click.stop="onDelete(download)"
+              />
+            </template>
 
-          <template #widget-content>
-            <ImageWithFallback
-              :ref="`img-${download.name}`"
-              max-height="230"
-              height="230"
-              contain
-              :src="$config.public.publicUrl + download.imagePath"
-              data-testid="preview-image"
-            />
-          </template>
-          <template #widget-content-action>
-            <VRow>
-              <VCol cols="12" class="text-center">
-                <a
-                  :href="$config.public.publicUrl + download.filePath"
-                  :download="download.filename"
-                  data-testid="download-link"
-                  target="_blank"
-                >
-                  <VBtn>
-                    {{ $t('pages.downloads.download') }}
-                  </VBtn>
-                </a>
-              </VCol>
-            </VRow>
-          </template>
-        </LayoutWidget>
+            <template #widget-content>
+              <ImageWithFallback
+                :ref="`img-${download.name}`"
+                max-height="230"
+                height="230"
+                contain
+                :src="$config.public.publicUrl + download.imagePath"
+                data-testid="preview-image"
+              />
+            </template>
+            <template #widget-content-action>
+              <VRow>
+                <VCol cols="12" class="text-center">
+                  <a
+                    :href="$config.public.publicUrl + download.filePath"
+                    :download="download.filename"
+                    data-testid="download-link"
+                    target="_blank"
+                  >
+                    <VBtn>
+                      {{ $t('pages.downloads.download') }}
+                    </VBtn>
+                  </a>
+                </VCol>
+              </VRow>
+            </template>
+          </LayoutWidget>
+        </LayoutWidgetGrid>
       </VCol>
 
       <!-- Empty State for No Servers -->
@@ -102,6 +103,7 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import { type ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import pollInterval from '~/utils/pollInterval'
 
 // Page setup

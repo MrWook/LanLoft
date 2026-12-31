@@ -43,7 +43,7 @@ describe('FormTimetableEventMenu', () => {
     renderMenu()
 
     expect(screen.getByText('Tournament')).toBeInTheDocument()
-    expect(screen.getByText(/18:00-\s*20:30/)).toBeInTheDocument()
+    expect(screen.getByText(/18:00 - 20:30/)).toBeInTheDocument()
     expect(screen.getByText('Bring your own mouse')).toBeInTheDocument()
     expect(screen.queryByTestId('layout-widget')).not.toBeInTheDocument()
   })

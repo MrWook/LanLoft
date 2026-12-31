@@ -8,7 +8,11 @@
         <template #widget-content>
           <VRow class="align-center entry">
             <VCol v-for="(item, key) in row" :key="key">
-              {{ item }}
+              <!-- in the time zone of the browser, which the server does not know -->
+              <ClientOnly v-if="key === 'createdAt'">
+                {{ $d(new Date(item), 'dateDayTime') }}
+              </ClientOnly>
+              <template v-else>{{ item }}</template>
             </VCol>
           </VRow>
         </template>

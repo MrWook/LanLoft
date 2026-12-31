@@ -6,18 +6,16 @@
     location="end"
   >
     <template #activator>
-      <VRow>
-        <VCol cols="12">
-          <p>
-            <b>{{ typedEvent.title }}</b>
-          </p>
-          <p class="mb-2">
-            {{ format(typedEvent.start, 'HH:mm') }}-
-            {{ format(typedEvent.end, 'HH:mm') }}
-          </p>
-          <p>{{ typedEvent.content }}</p>
-        </VCol>
-      </VRow>
+      <div class="timetable-event">
+        <p class="timetable-event__line">
+          <b>{{ typedEvent.title }}</b>
+        </p>
+        <p class="timetable-event__line mb-1">
+          {{ format(typedEvent.start, 'HH:mm') }} -
+          {{ format(typedEvent.end, 'HH:mm') }}
+        </p>
+        <p class="timetable-event__content">{{ typedEvent.content }}</p>
+      </div>
     </template>
     <LayoutWidget :title="typedEvent.title" :enable-content-actions="true">
       <template #widget-header-action>
@@ -91,8 +89,26 @@ const onDelete = (timeTableEvent: TimetableEvent) => {
   cancel()
 }
 </script>
-<style scoped>
-.max-height {
+<style lang="scss" scoped>
+// The calendar sizes the event by its duration and does not cut off what does not fit
+.timetable-event {
   height: 100%;
+  padding: 2px 4px;
+  overflow: hidden;
+
+  // without the margins of the browser, so that title and time fit into an event of an hour
+  p {
+    margin: 0;
+  }
+}
+
+// title and time stay on one line, as the calendar sets white-space: nowrap
+.timetable-event__line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timetable-event__content {
+  white-space: normal;
 }
 </style>

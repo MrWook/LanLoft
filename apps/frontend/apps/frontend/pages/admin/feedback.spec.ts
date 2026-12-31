@@ -62,7 +62,7 @@ describe('feedback page', () => {
       '10.0.0.5',
       'Gordon',
       'More pizza please',
-      '2026-10-14T18:00:00.000Z',
+      'dateDayTime 2026-10-14T18:00:00.000Z',
     ])
     expect(screen.getByText('Louder music')).toBeInTheDocument()
   })

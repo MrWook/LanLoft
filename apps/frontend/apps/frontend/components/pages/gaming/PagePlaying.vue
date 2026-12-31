@@ -10,17 +10,13 @@
         />
       </VCol>
 
-      <template v-if="playing && playing.length > 0">
-        <VCol
-          v-for="game in playingFiltered"
-          :key="game.etiGameId"
-          cols="12"
-          sm="6"
-          md="4"
-          lg="3"
-          xl="2"
-        >
-          <LayoutWidget :title="game?.gameName">
+      <VCol v-if="playing && playing.length > 0" cols="12">
+        <LayoutWidgetGrid>
+          <LayoutWidget
+            v-for="game in playingFiltered"
+            :key="game.etiGameId"
+            :title="game?.gameName"
+          >
             <template #widget-header-action>
               <ButtonDelete
                 v-if="$playing.isAllowedToDelete.value"
@@ -46,8 +42,9 @@
                         size="small"
                         class="mr-1"
                       />
-                      {{ game.playerAmount }}
-                      {{ game.playerAmount === 1 ? 'player' : 'players' }}
+                      {{
+                        $t('pages.gaming.playing.players', game.playerAmount)
+                      }}
                     </div>
 
                     <div v-if="game.players.length > 0" class="mt-2">
@@ -69,8 +66,8 @@
               </VRow>
             </template>
           </LayoutWidget>
-        </VCol>
-      </template>
+        </LayoutWidgetGrid>
+      </VCol>
       <template v-else>
         <VCol cols="12" class="text-center">
           <VIcon
@@ -105,6 +102,7 @@ import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import pollInterval from '~/utils/pollInterval'
 
 interface Props {

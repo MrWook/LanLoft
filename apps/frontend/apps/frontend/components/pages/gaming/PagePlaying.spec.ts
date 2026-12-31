@@ -60,6 +60,11 @@ const renderPage = (props: InstanceType<typeof PagePlaying>['$props'] = {}) => {
     props,
     global: {
       stubs: { ImageWithFallback },
+      // shows the number a pluralized translation is chosen by
+      mocks: {
+        $t: (key: string, plural?: number) =>
+          plural === undefined ? key : `${key}(${plural})`,
+      },
     },
   })
 }
@@ -81,12 +86,16 @@ describe('PagePlaying', () => {
     await renderPage()
 
     const counterStrike = getGameWidget('Counter-Strike 2')
-    expect(counterStrike).toHaveTextContent('2 players')
+    expect(counterStrike).toHaveTextContent('pages.gaming.playing.players(2)')
     expect(within(counterStrike).getByText('Alice')).toBeInTheDocument()
     expect(within(counterStrike).getByText('Bob')).toBeInTheDocument()
-    expect(getGameWidget('Minecraft')).toHaveTextContent('1 player')
+    expect(getGameWidget('Minecraft')).toHaveTextContent(
+      'pages.gaming.playing.players(1)',
+    )
     expect(getGameWidget('Minecraft')).toHaveTextContent('Carol')
-    expect(getGameWidget('Factorio')).toHaveTextContent('0 players')
+    expect(getGameWidget('Factorio')).toHaveTextContent(
+      'pages.gaming.playing.players(0)',
+    )
   })
 
   it('should render the eti image of each game', async () => {

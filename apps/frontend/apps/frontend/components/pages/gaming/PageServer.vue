@@ -11,76 +11,91 @@
         ></LayoutWidgetPageHeader>
       </VCol>
 
-      <VCol
-        v-for="server in serversFiltered"
-        :key="server.id"
-        cols="12"
-        sm="6"
-        md="4"
-        lg="3"
-        xl="2"
-      >
-        <LayoutWidget :title="server?.gameName">
-          <template #widget-header-action>
-            <ButtonEdit
-              v-if="$gameServers.isAllowedToUpdate.value"
-              @click.stop="openEdit(server)"
-            />
-            <ButtonDelete
-              v-if="$gameServers.isAllowedToDelete.value"
-              @click.stop="onDelete(server)"
-            />
-          </template>
+      <VCol v-if="serversFiltered?.length" cols="12">
+        <LayoutWidgetGrid>
+          <LayoutWidget
+            v-for="server in serversFiltered"
+            :key="server.id"
+            :title="server?.gameName"
+          >
+            <template #widget-header-action>
+              <ButtonEdit
+                v-if="$gameServers.isAllowedToUpdate.value"
+                @click.stop="openEdit(server)"
+              />
+              <ButtonDelete
+                v-if="$gameServers.isAllowedToDelete.value"
+                @click.stop="onDelete(server)"
+              />
+            </template>
 
-          <template #widget-content>
-            <div v-if="server.info">
-              <div class="mb-2 d-flex align-center">
-                <strong class="mr-2">IP Address:</strong>
-                <span class="mr-2">{{ server.info.socketAddress }}</span>
-                <ClientOnly><CopyToClipboard v-model="server.ip" /></ClientOnly>
-              </div>
-              <template v-if="!server.customServer">
-                <div class="mb-2">
-                  <strong>Server Name:</strong>
-                  {{ server.info.serverName || 'N/A' }}
+            <template #widget-content>
+              <div v-if="server.info">
+                <div class="mb-2 d-flex align-center">
+                  <strong class="mr-2">
+                    {{ $t('pages.gaming.server.info.ipAddress') }}:
+                  </strong>
+                  <span class="mr-2">{{ server.info.socketAddress }}</span>
+                  <ClientOnly>
+                    <CopyToClipboard v-model="server.ip" />
+                  </ClientOnly>
                 </div>
-                <div class="mb-2">
-                  <strong>Status:</strong>
-                  <VChip
-                    :color="server.info ? 'success' : 'error'"
-                    size="small"
-                    class="ml-2"
-                  >
-                    {{ server.info ? 'Online' : 'Offline' }}
-                  </VChip>
-                </div>
-                <div class="mb-2">
-                  <strong>Players:</strong>
-                  {{ server.info.players.length
-                  }}{{
-                    server.info.maxPlayers ? `/${server.info.maxPlayers}` : ''
-                  }}
-                </div>
-                <div v-if="server.info.map" class="mb-2">
-                  <strong>Map:</strong>
-                  {{ server.info.map }}
-                </div>
-              </template>
+                <template v-if="!server.customServer">
+                  <div class="mb-2">
+                    <strong>
+                      {{ $t('pages.gaming.server.info.serverName') }}:
+                    </strong>
+                    {{
+                      server.info.serverName ||
+                      $t('pages.gaming.server.info.notAvailable')
+                    }}
+                  </div>
+                  <div class="mb-2">
+                    <strong>
+                      {{ $t('pages.gaming.server.info.status') }}:
+                    </strong>
+                    <VChip
+                      :color="isOnline(server) ? 'success' : 'error'"
+                      size="small"
+                      class="ml-2"
+                    >
+                      {{
+                        isOnline(server)
+                          ? $t('pages.gaming.server.info.online')
+                          : $t('pages.gaming.server.info.offline')
+                      }}
+                    </VChip>
+                  </div>
+                  <div class="mb-2">
+                    <strong>
+                      {{ $t('pages.gaming.server.info.players') }}:
+                    </strong>
+                    {{ server.info.players.length
+                    }}{{
+                      server.info.maxPlayers ? `/${server.info.maxPlayers}` : ''
+                    }}
+                  </div>
+                  <div v-if="server.info.map" class="mb-2">
+                    <strong>{{ $t('pages.gaming.server.info.map') }}:</strong>
+                    {{ server.info.map }}
+                  </div>
+                </template>
 
-              <div v-else class="text-center py-4">
-                <VIcon
-                  :icon="mdiServerNetworkOff"
-                  size="48"
-                  color="grey-lighten-1"
-                  class="mb-2"
-                />
-                <div class="text-body-2 text-grey-lighten-1">
-                  No further server information available
+                <div v-else class="text-center py-4">
+                  <VIcon
+                    :icon="mdiServerNetworkOff"
+                    size="48"
+                    color="grey-lighten-1"
+                    class="mb-2"
+                  />
+                  <div class="text-body-2 text-grey-lighten-1">
+                    {{ $t('pages.gaming.server.info.noFurtherInformation') }}
+                  </div>
                 </div>
               </div>
-            </div>
-          </template>
-        </LayoutWidget>
+            </template>
+          </LayoutWidget>
+        </LayoutWidgetGrid>
       </VCol>
 
       <VCol v-if="!servers || servers.length === 0" cols="12">
@@ -95,10 +110,10 @@
                   class="mb-4"
                 />
                 <div class="text-h6 text-grey-lighten-1">
-                  No game servers configured
+                  {{ $t('pages.gaming.server.noServers') }}
                 </div>
                 <div class="text-body-2 text-grey-lighten-1 mt-2">
-                  Click "Add Server" to create your first game server
+                  {{ $t('pages.gaming.server.noServersSubtext') }}
                 </div>
               </VCol>
             </VRow>
@@ -133,6 +148,7 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
+import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
@@ -166,6 +182,12 @@ const { data: servers, refresh } = await useAsyncData(
   },
 )
 useTimeoutPoll(refresh, pollInterval)
+
+// Every server has an info, the poll stores an empty name when the server does not answer
+// and the name is null until the first poll
+const isOnline = (server: ListGameServerEntry) => {
+  return Boolean(server.info.serverName)
+}
 
 const serversFiltered = computed(() => {
   if (servers.value && props.maxEntries) {
