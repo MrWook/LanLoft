@@ -31,12 +31,17 @@
         >
           <div>{{ $t('pages.settings.archive.leftOut.title') }}</div>
           <ul class="ml-4 mt-1">
-            <li v-for="(entry, index) in carryOver.leftOut" :key="index">
+            <li
+              v-for="entry in carryOver.leftOut"
+              :key="`${entry.kind}-${entry.start}-${entry.title}`"
+            >
               <strong>{{ entry.title }}</strong>
               ({{
-                $t(`pages.settings.archive.leftOut.${entry.kind}`, {
-                  count: entry.count,
-                })
+                $t(
+                  `pages.settings.archive.leftOut.${entry.kind}`,
+                  { count: entry.count },
+                  entry.count,
+                )
               }}),
               {{ $d(new Date(entry.start), 'dateDayTime') }}
             </li>

@@ -1021,7 +1021,7 @@
           "title": "Left out, because it would start after the end of the next party:",
           "timetable": "timetable entry",
           "dutyShift": "duty shift",
-          "dutySeries": "series, {count} shifts cut"
+          "dutySeries": "series, {count} shift cut | series, {count} shifts cut"
         },
         "deleted": {
           "playing": "what is being played now",
@@ -1029,11 +1029,11 @@
           "orders": "the orders, food runs and balances",
           "polls": "the polls",
           "announcements": "the announcements",
-          "timetable": "the timetable",
+          "timetable": "the reminders of the timetable",
           "seats": "who sits where",
           "gameSearch": "the player search",
           "board": "the board",
-          "duty": "the duty rota",
+          "duty": "the holders of the duty shifts and the availability of the helpers",
           "helpDesk": "the help desk",
           "feedback": "the feedback",
           "serverHistory": "the status history of the game servers",

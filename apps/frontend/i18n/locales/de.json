@@ -953,7 +953,7 @@
           "title": "Nicht übernommen, weil es nach dem Ende der nächsten Party beginnen würde:",
           "timetable": "Zeitplaneintrag",
           "dutyShift": "Dienst",
-          "dutySeries": "Serie, {count} Dienste gekürzt"
+          "dutySeries": "Serie, {count} Dienst gekürzt | Serie, {count} Dienste gekürzt"
         },
         "deleted": {
           "playing": "was gerade gespielt wird",
@@ -961,11 +961,11 @@
           "orders": "die Bestellungen, Sammelbestellungen und Guthaben",
           "polls": "die Abstimmungen",
           "announcements": "die Ansagen",
-          "timetable": "den Zeitplan",
+          "timetable": "die Erinnerungen des Zeitplans",
           "seats": "wer wo sitzt",
           "gameSearch": "die Mitspielersuche",
           "board": "das Schwarze Brett",
-          "duty": "den Dienstplan",
+          "duty": "die Besetzung der Dienste und die Verfügbarkeit der Helfer",
           "helpDesk": "den Helpdesk",
           "feedback": "das Feedback",
           "serverHistory": "den Statusverlauf der Gameserver",
