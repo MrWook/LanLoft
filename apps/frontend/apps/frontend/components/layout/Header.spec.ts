@@ -33,6 +33,7 @@ const renderHeader = (props: Partial<HeaderProps> = {}) => {
         DialogLogin: true,
         DialogFeedback: true,
         AnnouncementSoundButton: true,
+        LayoutHeaderBalance: true,
       },
     },
   })

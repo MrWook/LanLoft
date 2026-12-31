@@ -22,6 +22,10 @@
         {{ format(now, 'HH:mm', { in: inTimeZone }) }}
       </time>
     </ClientOnly>
+    <!-- the viewer's balance, in the browser only since it loads after login; not on a phone, where the bar is full -->
+    <ClientOnly>
+      <LayoutHeaderBalance class="d-none d-sm-flex" />
+    </ClientOnly>
     <AnnouncementSoundButton />
     <DialogFeedback />
     <!-- login and logout in the same place, at the end -->

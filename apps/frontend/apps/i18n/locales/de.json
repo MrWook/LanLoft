@@ -15,6 +15,9 @@
     }
   },
   "pages": {
+    "weekend": {
+      "balance": "Guthaben"
+    },
     "markdown": {
       "update": "Eintrag aktualisieren"
     },
