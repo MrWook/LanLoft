@@ -8,6 +8,7 @@ import usersTable from './db/schema/users'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import Notifier from './services/notifications/Notifier'
 import { NotificationKey } from './services/notifications/messages'
 
@@ -137,6 +138,88 @@ describe('routes', () => {
         expect([...new Set(unlabeled)]).toEqual([])
       },
     )
+  })
+
+  describe('duty rota', () => {
+    // a user of the seeded user group, which the status check of the authentication hook finds in the database
+    const attendeeCookie = async () => {
+      const username = `duty-${Date.now()}`
+      const result = await app.db
+        .insert(usersTable)
+        .values({
+          username,
+          password: 'somePassword',
+          status: UserStatus.ACTIVE,
+          isSuper: false,
+          permissionGroupId: 2,
+        })
+        .execute()
+      return {
+        [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
+          {
+            userId: result[0].insertId,
+            username,
+            permissionGroupId: 2,
+            isSuper: false,
+          },
+          { expiresIn: '1h' },
+        ),
+      }
+    }
+
+    const shift = {
+      title: 'Entrance desk',
+      userId: null,
+      start: '2031-06-15T10:00:00.000Z',
+      end: '2031-06-15T12:00:00.000Z',
+      note: '',
+    }
+
+    it('create needs dutyCreate (403 for group 2)', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/general/duty',
+        cookies: await attendeeCookie(),
+        payload: shift,
+      })
+
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('should let an attendee view the rota but not edit or delete it', async () => {
+      const cookies = await attendeeCookie()
+
+      const list = await app.inject({
+        method: 'GET',
+        url: '/api/general/duty',
+        cookies,
+      })
+      const edit = await app.inject({
+        method: 'PUT',
+        url: '/api/general/duty/1',
+        cookies,
+        payload: shift,
+      })
+      const remove = await app.inject({
+        method: 'DELETE',
+        url: '/api/general/duty/1',
+        cookies,
+      })
+
+      expect(list.statusCode).toBe(200)
+      expect(edit.statusCode).toBe(403)
+      expect(remove.statusCode).toBe(403)
+    })
+
+    it('dutyNow works without login and has no note', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/general/duty/now',
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(Object.keys(response.json())).toEqual(['running', 'next'])
+    })
   })
 
   describe('live updates', () => {

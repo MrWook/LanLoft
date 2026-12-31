@@ -695,6 +695,7 @@
         "generalAttendees": "Teilnehmerliste",
         "generalBoard": "Schwarzes Brett",
         "generalDownloads": "Downloads",
+        "generalDuty": "Dienstplan",
         "generalOrders": "Bestellungen",
         "generalPoll": "Abstimmungen",
         "generalRules": "Regeln",
@@ -811,7 +812,11 @@
         "boardEdit": "Eigene Posts bearbeiten",
         "boardDelete": "Eigene Posts löschen",
         "boardLend": "Setzen, wer etwas geliehen hat",
-        "boardBorrowRequest": "Anfragen, etwas auszuleihen"
+        "boardBorrowRequest": "Anfragen, etwas auszuleihen",
+        "dutyList": "Den Dienstplan ansehen",
+        "dutyCreate": "Eine Schicht einplanen",
+        "dutyEdit": "Eine Schicht bearbeiten",
+        "dutyDelete": "Eine Schicht löschen"
       }
     },
     "ordersAdmin": {
@@ -1355,6 +1360,7 @@
       "seating": "Sitzplan",
       "attendees": "Teilnehmer",
       "board": "Schwarzes Brett",
+      "duty": "Dienstplan",
       "orders": "Bestellen"
     },
     "gaming": {
@@ -1461,6 +1467,7 @@
       "downloadNameTaken": "Einen Download mit diesem Namen gibt es schon.",
       "downloadSourceInvalid": "Ein Download braucht entweder eine Datei oder einen Link, mit gültigem Link, gültiger Größe und Prüfsumme.",
       "boardLendInvalid": "Nur ein Leih-Post hat einen Ausleiher, der Ausleiher darf nicht der Besitzer sein, und ein verliehener Post kann nicht erledigt werden.",
+      "dutyShiftInvalid": "Eine Schicht muss nach ihrem Beginn enden.",
       "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
       "currentPasswordInvalid": "Das aktuelle Passwort ist falsch.",

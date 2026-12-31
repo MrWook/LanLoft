@@ -746,6 +746,7 @@
         "generalAttendees": "Attendee list",
         "generalBoard": "Board",
         "generalDownloads": "Downloads",
+        "generalDuty": "Duty rota",
         "generalOrders": "Orders",
         "generalPoll": "Polls",
         "generalRules": "Rules",
@@ -862,7 +863,11 @@
         "boardEdit": "Edit own board posts",
         "boardDelete": "Delete own board posts",
         "boardLend": "Set who borrowed a post",
-        "boardBorrowRequest": "Ask to borrow something"
+        "boardBorrowRequest": "Ask to borrow something",
+        "dutyList": "View the duty rota",
+        "dutyCreate": "Plan a duty shift",
+        "dutyEdit": "Edit a duty shift",
+        "dutyDelete": "Delete a duty shift"
       }
     },
     "ordersAdmin": {
@@ -1355,6 +1360,7 @@
       "seating": "Seating plan",
       "attendees": "Attendees",
       "board": "Board",
+      "duty": "Duty rota",
       "orders": "Order"
     },
     "gaming": {
@@ -1461,6 +1467,7 @@
       "downloadNameTaken": "A download with this name already exists.",
       "downloadSourceInvalid": "A download needs either a file or a link, with a valid link, size and checksum.",
       "boardLendInvalid": "Only a lend post has a borrower, the borrower cannot be the owner, and a lent post cannot be resolved.",
+      "dutyShiftInvalid": "A duty shift must end after it starts.",
       "permissionNotHeld": "You can only hand out the permissions your own group holds.",
       "passwordChangeRequired": "Choose a new password first.",
       "currentPasswordInvalid": "The current password is wrong.",

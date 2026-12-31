@@ -27,7 +27,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         name: 'usersDelete',
         // what refers to the user is deleted with them: their game searches and memberships, tournament team
         // memberships, seat, poll votes, their card and their place among the recipients of targeted announcements;
-        // their orders and balance transactions stay, without a user
+        // their orders and balance transactions stay, without a user, and so do their duty shifts
         liveUpdateTopics: [
           LiveUpdateTopic.GAME_SEARCH,
           LiveUpdateTopic.TOURNAMENTS,
@@ -37,6 +37,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           LiveUpdateTopic.ORDERS,
           LiveUpdateTopic.ATTENDEES,
           LiveUpdateTopic.USERS,
+          LiveUpdateTopic.DUTY,
         ],
       },
     },

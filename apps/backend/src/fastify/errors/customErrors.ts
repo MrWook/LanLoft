@@ -82,6 +82,7 @@ export enum ErrorCodes {
   downloadSourceInvalid = 'downloadSourceInvalid',
   permissionNotHeld = 'permissionNotHeld',
   boardLendInvalid = 'boardLendInvalid',
+  dutyShiftInvalid = 'dutyShiftInvalid',
 }
 
 interface ErrorDefinition {
@@ -342,6 +343,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.boardLendInvalid]: {
     message:
       'Only a lend post has a borrower, the borrower is not the owner, and a lent post cannot be resolved',
+  },
+  [ErrorCodes.dutyShiftInvalid]: {
+    message: 'A duty shift must end after it starts',
   },
   [ErrorCodes.permissionNotHeld]: {
     message:

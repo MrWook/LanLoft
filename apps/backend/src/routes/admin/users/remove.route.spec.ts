@@ -50,6 +50,7 @@ describe('DELETE /admin/users/remove/:id', () => {
             LiveUpdateTopic.ORDERS,
             LiveUpdateTopic.ATTENDEES,
             LiveUpdateTopic.USERS,
+            LiveUpdateTopic.DUTY,
           ],
         },
       },

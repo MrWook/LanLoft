@@ -34,6 +34,7 @@ export default async function seedPermissions(db: MySql2Database) {
       { id: 30, routeName: 'boardDelete', permissionGroupId: 2 },
       { id: 31, routeName: 'boardLend', permissionGroupId: 2 },
       { id: 32, routeName: 'boardBorrowRequest', permissionGroupId: 2 },
+      { id: 33, routeName: 'dutyList', permissionGroupId: 2 },
     ])
     .execute()
 }
