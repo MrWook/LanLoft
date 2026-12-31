@@ -124,10 +124,16 @@ const {
   reload,
   loadMore,
 } = useAuditLog()
-await useAsyncData('audit-log', async () => {
-  await reload()
-  return true
-})
+// The composable's state is not part of the payload the server sends, so a load on the server would leave the table empty
+// after the hydration: the log is loaded in the browser only.
+await useAsyncData(
+  'audit-log',
+  async () => {
+    await reload()
+    return true
+  },
+  { server: false },
+)
 
 // A name without a label, e.g. the permission of a route that is gone, shows as it is stored.
 const actionLabel = (routeName: string) => {
