@@ -5,7 +5,7 @@
         <LayoutWidgetPageHeader
           name="server"
           :allowed="$gameServers.isAllowedToAdd.value"
-          :disable-cta="disableCta"
+          :disable-cta="isPreview"
           :show-more-link="showMoreLink"
           @add="openAdd"
         ></LayoutWidgetPageHeader>
@@ -20,11 +20,11 @@
           >
             <template #widget-header-action>
               <ButtonEdit
-                v-if="$gameServers.isAllowedToUpdate.value"
+                v-if="$gameServers.isAllowedToUpdate.value && !isPreview"
                 @click.stop="openEdit(server)"
               />
               <ButtonDelete
-                v-if="$gameServers.isAllowedToDelete.value"
+                v-if="$gameServers.isAllowedToDelete.value && !isPreview"
                 @click.stop="onDelete(server)"
               />
             </template>
@@ -163,13 +163,14 @@ const DialogServer = defineAsyncComponent(
 interface Props {
   maxEntries?: number
   showMoreLink?: string
-  disableCta?: boolean
+  // shown on the home page, without the add, edit and delete buttons
+  isPreview?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   maxEntries: undefined,
   showMoreLink: '',
-  disableCta: false,
+  isPreview: false,
 })
 const $gameServers = useGameServers()
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =

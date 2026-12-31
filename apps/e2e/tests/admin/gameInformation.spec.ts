@@ -77,7 +77,7 @@ test('admin creates game information, edits its content and deletes it again', a
 
   await page.getByTestId('button-back').click()
   await content
-    .getByTestId('layout-widget')
+    .getByTestId('layout-widget-list-entry')
     .filter({ hasText: name })
     .getByTestId('button-delete')
     .click()
@@ -103,7 +103,7 @@ test('renaming game information moves its page to the new name', async ({
   await waitForHydration(page)
 
   await content
-    .getByTestId('layout-widget')
+    .getByTestId('layout-widget-list-entry')
     .filter({ hasText: name })
     .getByTestId('button-edit')
     .click()

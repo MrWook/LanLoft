@@ -82,6 +82,16 @@ describe('PageFaq', () => {
     )
   })
 
+  it('should grow the editor with the faq instead of scrolling inside it', async () => {
+    mockMarkup(true)
+
+    await renderPage()
+
+    expect(screen.getByTestId('form-text-area')).toHaveClass(
+      'v-textarea--auto-grow',
+    )
+  })
+
   it('should save the edited faq in the configured language', async () => {
     const $markup = mockMarkup(true)
     useSettings().settings.value.config.language = Language.EN
@@ -111,13 +121,65 @@ describe('PageFaq', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('should render a cut off preview with a link to the faq', async () => {
+  it('should list only the questions in the preview, each linking to its answer', async () => {
+    const $markup = mockMarkup()
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '# FAQ\n\n## Can I bring food?\nYes\n\n## Is there wifi?\nNo',
+    })
+
+    await renderPage({ isPreview: true, showMoreLink: '/general/faq' })
+
+    const questions = screen.getAllByTestId('faq-question')
+    expect(questions.map((question) => question.textContent)).toEqual([
+      'Can I bring food?',
+      'Is there wifi?',
+    ])
+    expect(questions[0]).toHaveAttribute(
+      'href',
+      '/general/faq#can-i-bring-food-',
+    )
+    expect(screen.queryByText('Yes')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('markdown-view')).not.toBeInTheDocument()
+  })
+
+  it('should only list the first questions when maxEntries is set', async () => {
+    const $markup = mockMarkup()
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '## First?\n\n## Second?\n\n## Third?',
+    })
+
+    await renderPage({
+      isPreview: true,
+      showMoreLink: '/general/faq',
+      maxEntries: 2,
+    })
+
+    expect(
+      screen
+        .getAllByTestId('faq-question')
+        .map((question) => question.textContent),
+    ).toEqual(['First?', 'Second?'])
+  })
+
+  it('should cut off the preview of an faq without questions', async () => {
     mockMarkup()
 
     await renderPage({ isPreview: true, showMoreLink: '/general/faq' })
 
     expect(screen.getByText('showMore')).toBeInTheDocument()
     expect(screen.getByTestId('markdown-view')).toHaveClass('max-height')
+  })
+
+  it('should head the preview like the other sections of the home page', async () => {
+    mockMarkup()
+
+    await renderPage({ isPreview: true, showMoreLink: '/general/faq' })
+
+    expect(screen.getByTestId('page-header-title')).toHaveTextContent(
+      'menu.general.faq',
+    )
   })
 
   it('should name the preview link after the faq', async () => {

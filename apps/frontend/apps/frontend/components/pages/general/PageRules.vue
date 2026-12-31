@@ -1,28 +1,28 @@
 <template>
-  <VRow class="template-list">
+  <VRow>
     <VCol cols="12">
       <LayoutWidgetPageHeader
         name="rules"
         :allowed="$rules.isAllowedToAdd.value"
-        :disable-cta="disableCta"
+        :disable-cta="isPreview"
         :show-more-link="showMoreLink"
         @add="openAdd"
       />
     </VCol>
-    <VCol v-for="row in dataFiltered" :key="row.id" cols="12" class="entry-row">
-      <LayoutWidget :enable-header="false" class="entry">
-        <template #widget-content>
+    <VCol v-if="dataFiltered?.length" cols="12">
+      <LayoutWidgetList :items="dataFiltered" item-key="id">
+        <template #default="{ item: row }">
           <VRow class="align-center">
             <VCol cols="10">{{ row.text }}</VCol>
             <VCol
-              v-if="$rules.isAllowedToDelete.value"
+              v-if="$rules.isAllowedToDelete.value && !isPreview"
               cols="1"
               class="pl-0 pr-0 text-center"
             >
               <ButtonDelete @click.stop="onDelete(row)" />
             </VCol>
             <VCol
-              v-if="$rules.isAllowedToUpdate.value"
+              v-if="$rules.isAllowedToUpdate.value && !isPreview"
               cols="1"
               class="pl-0 pr-0 text-center"
             >
@@ -30,7 +30,7 @@
             </VCol>
           </VRow>
         </template>
-      </LayoutWidget>
+      </LayoutWidgetList>
     </VCol>
     <DialogRule
       v-if="$rules.isAllowedToAdd.value || $rules.isAllowedToUpdate.value"
@@ -52,6 +52,7 @@ import { defineAsyncComponent } from 'vue'
 import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
 import useRules from '~/composables/pages/general/useRules'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -66,13 +67,14 @@ const DialogRule = defineAsyncComponent(
 interface Props {
   maxEntries?: number
   showMoreLink?: string
-  disableCta?: boolean
+  // shown on the home page, without the add, edit and delete buttons
+  isPreview?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   maxEntries: undefined,
   showMoreLink: '',
-  disableCta: false,
+  isPreview: false,
 })
 
 const $rules = useRules()
@@ -110,21 +112,3 @@ const onConfirmRemove = async (event: ListRulesEntry) => {
   }
 }
 </script>
-
-<style lang="scss" scoped>
-.template-list {
-  .entry-row {
-    &:nth-child(even) {
-      .entry {
-        background-color: rgba(var(--v-theme-primary), 0.1);
-      }
-    }
-
-    &:nth-child(odd) {
-      .entry {
-        background-color: rgba(var(--v-theme-secondary), 0.1);
-      }
-    }
-  }
-}
-</style>

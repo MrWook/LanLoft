@@ -2,16 +2,16 @@
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { mdiMinus } from '@mdi/js'
+import { mdiDeleteOutline } from '@mdi/js'
 import renderComponent from '~~/tests/utils/renderComponent'
 import ButtonDelete from './ButtonDelete.vue'
 
 describe('ButtonDelete', () => {
-  it('should show a minus icon', () => {
+  it('should show a trash can icon', () => {
     renderComponent(ButtonDelete)
 
     const button = screen.getByTestId('button-delete')
-    expect(button.querySelector(`path[d="${mdiMinus}"]`)).not.toBeNull()
+    expect(button.querySelector(`path[d="${mdiDeleteOutline}"]`)).not.toBeNull()
   })
 
   it('should be named for screen readers', () => {

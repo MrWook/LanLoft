@@ -33,17 +33,16 @@
               <div class="game-title">
                 {{ game.gameName }}
               </div>
-
+              <!-- above the bar instead of on it, where the edge of its fill cut through the text -->
+              <div class="text-body-2 text-medium-emphasis mb-1">
+                {{ $t('pages.gaming.playing.players', game.playerAmount) }}
+              </div>
               <VProgressLinear
                 :model-value="calculatePercentage(game.playerAmount)"
-                height="22"
+                height="6"
                 rounded
                 color="primary"
-              >
-                <strong class="percent-text">
-                  {{ game.playerAmount }} Spieler
-                </strong>
-              </VProgressLinear>
+              />
             </VCol>
           </VRow>
         </VCol>

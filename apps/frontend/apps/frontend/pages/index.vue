@@ -1,18 +1,13 @@
 <template>
-  <div>
-    <VCard
-      v-for="(element, index) in activeElements"
+  <!-- separated by space only, each section starts with its own header -->
+  <div class="home-sections">
+    <section
+      v-for="element in activeElements"
       :key="element.props.showMoreLink"
-      variant="text"
       :data-testid="`home-${element.name}`"
     >
-      <component :is="element.component" v-bind="element.props" class="mb-2" />
-      <VDivider
-        v-if="index !== activeElements.length - 1"
-        thickness="5"
-        class="mb-2"
-      />
-    </VCard>
+      <component :is="element.component" v-bind="element.props" />
+    </section>
   </div>
 </template>
 
@@ -58,8 +53,8 @@ const elements = [
     path: '/general/faq',
     props: {
       showMoreLink: '/general/faq',
-      disableCta: true,
       isPreview: true,
+      maxEntries: 5,
     },
   },
   {
@@ -68,7 +63,7 @@ const elements = [
     path: '/gaming/server',
     props: {
       showMoreLink: '/gaming/server',
-      disableCta: true,
+      isPreview: true,
       maxEntries: 4,
     },
   },
@@ -78,7 +73,7 @@ const elements = [
     path: '/gaming/gameInformation',
     props: {
       showMoreLink: '/gaming/gameInformation',
-      disableCta: true,
+      isPreview: true,
       maxEntries: 4,
     },
   },
@@ -88,7 +83,7 @@ const elements = [
     path: '/general/rules',
     props: {
       showMoreLink: '/general/rules',
-      disableCta: true,
+      isPreview: true,
       maxEntries: 3,
     },
   },
@@ -100,3 +95,12 @@ const activeElements = computed(() => {
   )
 })
 </script>
+
+<style lang="scss" scoped>
+// a gap instead of margins, which would collapse with the negative margins of the rows in the sections
+.home-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+</style>

@@ -54,6 +54,11 @@ const renderStats = (
     props,
     global: {
       stubs: { ImageWithFallback },
+      // shows the number a pluralized translation is chosen by
+      mocks: {
+        $t: (key: string, plural?: number) =>
+          plural === undefined ? key : `${key}(${plural})`,
+      },
     },
   })
 }
@@ -73,8 +78,12 @@ describe('playingStats', () => {
     await renderStats()
 
     expect(screen.getByText('pages.playing.header')).toBeInTheDocument()
-    expect(getGameRow('Counter-Strike 2')).toHaveTextContent('3 Spieler')
-    expect(getGameRow('Minecraft')).toHaveTextContent('1 Spieler')
+    expect(getGameRow('Counter-Strike 2')).toHaveTextContent(
+      'pages.gaming.playing.players(3)',
+    )
+    expect(getGameRow('Minecraft')).toHaveTextContent(
+      'pages.gaming.playing.players(1)',
+    )
   })
 
   it('should render the eti image of each game', async () => {
@@ -148,8 +157,12 @@ describe('playingStats', () => {
     await vi.advanceTimersByTimeAsync(pollInterval)
 
     expect($playing.apiList).toHaveBeenCalledTimes(2)
-    expect(getGameRow('Counter-Strike 2')).toHaveTextContent('1 Spieler')
-    expect(getGameRow('Minecraft')).toHaveTextContent('3 Spieler')
+    expect(getGameRow('Counter-Strike 2')).toHaveTextContent(
+      'pages.gaming.playing.players(1)',
+    )
+    expect(getGameRow('Minecraft')).toHaveTextContent(
+      'pages.gaming.playing.players(3)',
+    )
     expect(
       getGameRow('Minecraft').querySelector('[role="progressbar"]'),
     ).toHaveAttribute('aria-valuenow', '75')

@@ -22,7 +22,8 @@
         :enable-content-actions="true"
         @primary="onSave"
       >
-        <FormTextArea v-model="content" />
+        <!-- as tall as its content, so it does not scroll inside itself next to the long preview -->
+        <FormTextArea v-model="content" auto-grow />
       </LayoutWidgetForm>
     </VCol>
   </VRow>

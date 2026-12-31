@@ -1,13 +1,15 @@
 <template>
   <VRow>
     <VCol cols="12">
-      <LayoutWidget :title="$t('menu.gaming.timetable')">
-        <template v-if="$timetable.isAllowedToAdd.value" #widget-header-action>
-          <VBtn data-testid="dialog-open-add" @click="openAdd">
-            <VIcon :icon="mdiPlus" />
-            <span>{{ $t('add') }}</span>
-          </VBtn>
-        </template>
+      <LayoutWidgetPageHeader
+        name="timetable"
+        :title="$t('menu.gaming.timetable')"
+        :allowed="$timetable.isAllowedToAdd.value"
+        @add="openAdd"
+      />
+    </VCol>
+    <VCol cols="12">
+      <LayoutWidget :enable-header="false">
         <template #widget-content>
           <FormTimetable
             :events="events"
@@ -35,7 +37,6 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiPlus } from '@mdi/js'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import FormTimetable from '~/components/pages/gaming/timetable/formTimetable/FormTimetable.vue'
 import { useI18n } from 'vue-i18n'

@@ -1,11 +1,11 @@
 <template>
-  <VRow class="template-list">
+  <VRow>
     <VCol cols="12">
       <LayoutWidgetPageHeader name="feedback" title="Feedback" />
     </VCol>
-    <VCol v-for="row in data" :key="row.id" cols="12" class="entry-row">
-      <LayoutWidget :enable-header="false">
-        <template #widget-content>
+    <VCol v-if="data?.length" cols="12">
+      <LayoutWidgetList :items="data" item-key="id">
+        <template #default="{ item: row }">
           <VRow class="align-center entry">
             <VCol v-for="(item, key) in row" :key="key">
               <!-- in the time zone of the browser, which the server does not know -->
@@ -16,13 +16,14 @@
             </VCol>
           </VRow>
         </template>
-      </LayoutWidget>
+      </LayoutWidgetList>
     </VCol>
   </VRow>
 </template>
 
 <script lang="ts" setup>
 import useApiCall from '~/composables/utils/useApiCall'
+import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import pollInterval from '~/utils/pollInterval'
 
@@ -37,21 +38,3 @@ const { data, refresh } = await useAsyncData('feedback-list', async () => {
 })
 useTimeoutPoll(refresh, pollInterval)
 </script>
-
-<style lang="scss" scoped>
-.template-list {
-  .entry-row {
-    &:nth-child(even) {
-      .entry {
-        color: rgb(var(--v-theme-primary));
-      }
-    }
-
-    &:nth-child(odd) {
-      .entry {
-        color: rgb(var(--v-theme-secondary));
-      }
-    }
-  }
-}
-</style>

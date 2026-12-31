@@ -1,41 +1,76 @@
 <template>
   <VRow>
-    <VCol cols="12" :lg="viewSize">
-      <LayoutWidget :enable-header="false" variant="text">
-        <template #widget-content>
-          <ButtonShowMore
-            v-if="isPreview"
-            :to="showMoreLink"
-            :title="$t('menu.general.faq')"
-            class="position-absolute right-0 mr-4"
-          />
-          <MarkdownView v-model="content" :max-height="useMaxHeight" />
-        </template>
-      </LayoutWidget>
-    </VCol>
-    <VCol
-      v-if="$markup.isAllowedToUpdate.value && !isPreview"
-      cols="12"
-      lg="6"
-      data-testid="template-markdown-update"
-    >
-      <LayoutWidgetForm
-        :title="$t(`pages.markdown.update`)"
-        :btn-secondary-show="false"
-        :enable-content-actions="true"
-        @primary="onSave"
+    <template v-if="isPreview">
+      <VCol cols="12">
+        <LayoutWidgetPageHeader
+          name="faq"
+          :title="$t('menu.general.faq')"
+          :show-more-link="showMoreLink"
+        />
+      </VCol>
+      <VCol cols="12">
+        <!-- only the questions, a preview of the whole text stopped in the middle of an answer -->
+        <LayoutWidgetList
+          v-if="questions.length"
+          :items="questions"
+          item-key="id"
+        >
+          <template #default="{ item: question }">
+            <NuxtLink
+              :to="`${showMoreLink}#${question.id}`"
+              class="faq-question"
+              data-testid="faq-question"
+            >
+              <!-- eslint-disable-next-line vue/no-v-html -- sanitized by markdownFactory -->
+              <span v-html="question.html" />
+              <VIcon :icon="mdiChevronRight" />
+            </NuxtLink>
+          </template>
+        </LayoutWidgetList>
+        <!-- without questions as headings the text is cut off and faded out instead -->
+        <LayoutWidget v-else :enable-header="false">
+          <template #widget-content>
+            <MarkdownView v-model="content" max-height />
+          </template>
+        </LayoutWidget>
+      </VCol>
+    </template>
+    <template v-else>
+      <VCol cols="12" :lg="viewSize">
+        <LayoutWidget :enable-header="false" variant="text">
+          <template #widget-content>
+            <MarkdownView v-model="content" />
+          </template>
+        </LayoutWidget>
+      </VCol>
+      <VCol
+        v-if="$markup.isAllowedToUpdate.value"
+        cols="12"
+        lg="6"
+        data-testid="template-markdown-update"
       >
-        <FormTextArea v-model="content" />
-      </LayoutWidgetForm>
-    </VCol>
+        <LayoutWidgetForm
+          :title="$t(`pages.markdown.update`)"
+          :btn-secondary-show="false"
+          :enable-content-actions="true"
+          @primary="onSave"
+        >
+          <!-- as tall as its content, so it does not scroll inside itself next to the long preview -->
+          <FormTextArea v-model="content" auto-grow />
+        </LayoutWidgetForm>
+      </VCol>
+    </template>
   </VRow>
 </template>
 <script lang="ts" setup>
+import { mdiChevronRight } from '@mdi/js'
 import { defineAsyncComponent } from 'vue'
 import useMarkup from '~/composables/pages/general/useMarkup'
 import MarkdownView from '~/components/common/MarkdownView.vue'
-import ButtonShowMore from '~/components/common/buttons/ButtonShowMore.vue'
+import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import useSettings from '~/composables/useSettings'
+import markdownFactory from '~/utils/markdownFactory'
+import markdownHeadings from '~/utils/markdownHeadings'
 import pollInterval from '~/utils/pollInterval'
 
 // Only rendered for admins, async so that the editor stays out of the bundle of everyone else
@@ -44,19 +79,17 @@ const FormTextArea = defineAsyncComponent(
 )
 
 interface Props {
+  // shown on the home page, only the questions and without the editor
   isPreview?: boolean
   showMoreLink?: string
-  disableCta?: boolean
+  // the number of questions in the preview
+  maxEntries?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isPreview: false,
   showMoreLink: '',
-  disableCta: false,
-})
-
-const useMaxHeight = computed(() => {
-  return props.isPreview
+  maxEntries: undefined,
 })
 
 const markupName = 'faq'
@@ -73,11 +106,18 @@ onMounted(() => {
 })
 
 const viewSize = computed(() => {
-  return $markup.isAllowedToUpdate.value && !props.isPreview ? 6 : 12
+  return $markup.isAllowedToUpdate.value ? 6 : 12
 })
 
 const content = ref('')
 const id = ref<number | null>(null)
+
+const $config = useRuntimeConfig()
+// The questions are the second level headings, below the title of the FAQ
+const questions = computed(() => {
+  const html = markdownFactory($config.public.apiUrl)(content.value)
+  return markdownHeadings(html, 2).slice(0, props.maxEntries)
+})
 
 watch(
   data,
@@ -99,3 +139,19 @@ const onSave = async () => {
   })
 }
 </script>
+
+<style lang="scss" scoped>
+.faq-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+</style>

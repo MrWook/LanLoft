@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test'
 import { apiUrl } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
-import { widgetByTitle } from '../../support/vuetify'
 
 interface RuleEntry {
   text: string
@@ -39,7 +38,8 @@ test('the home page previews the first rules and links to all of them', async ({
   }
   await expect(content.getByText(firstHiddenRule, { exact: true })).toBeHidden()
 
-  await widgetByTitle(page, de.pages.rules.header)
+  await page
+    .getByTestId('home-rules')
     .getByRole('link', { name: de.showMore })
     .click()
 
@@ -82,24 +82,23 @@ test('the home page previews the first game information entries and links to all
   ).toBeVisible()
 })
 
-test('the home page shows the FAQ cut off and links to all of it', async ({
+test('the home page lists the FAQ questions and links to their answers', async ({
   page,
 }) => {
   await page.goto('/')
   await waitForHydration(page)
   const preview = page.getByTestId('home-faq')
-  const previewHeight = (await preview
-    .getByTestId('markdown-view')
-    .boundingBox())!.height
+  const question = preview.getByTestId('faq-question').first()
+  const questionText = (await question.textContent())!.trim()
+  // only the questions, the answers are on the FAQ page
+  await expect(preview.getByTestId('markdown-view')).toBeHidden()
 
-  await preview.getByRole('link', { name: de.showMore }).click()
+  await question.click()
 
-  await expect(page).toHaveURL('/general/faq')
-  // the home page with the preview is gone, so only the full FAQ is left
-  await expect(preview).toBeHidden()
-  const faqHeight = (await page.getByTestId('markdown-view').boundingBox())!
-    .height
-  expect(faqHeight).toBeGreaterThan(previewHeight)
+  await expect(page).toHaveURL(/\/general\/faq#.+/)
+  await expect(
+    page.getByRole('heading', { name: questionText, exact: true }),
+  ).toBeInViewport()
 })
 
 test('the page declares its language for screen readers and translators', async ({

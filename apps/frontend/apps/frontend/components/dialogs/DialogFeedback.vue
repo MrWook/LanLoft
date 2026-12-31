@@ -6,7 +6,7 @@
     @save="save"
   >
     <template #activator="props">
-      <VBtn color="green" v-bind="props">
+      <VBtn v-bind="props">
         <span class="mr-3">
           {{ $t('feedback.feedback') }}
         </span>

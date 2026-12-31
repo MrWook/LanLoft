@@ -100,12 +100,9 @@ test('the home page previews the first game servers and links to all of them', a
   await waitForHydration(page)
   const preview = page.getByTestId('home-server')
 
-  // the page header is a widget as well, it holds the show more link
-  await expect(
-    preview.getByTestId('layout-widget').filter({
-      hasNot: page.getByRole('link', { name: de.showMore }),
-    }),
-  ).toHaveCount(previewedServers)
+  await expect(preview.getByTestId('layout-widget')).toHaveCount(
+    previewedServers,
+  )
 
   await preview.getByRole('link', { name: de.showMore }).click()
 

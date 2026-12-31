@@ -17,9 +17,7 @@ export interface MenuRoutes {
   children?: MenuRoutes[]
   props?: {
     prependIcon?: string
-    appendIcon?: string
     to?: string
-    fluid?: boolean
   }
   needPermission?: boolean
   // Route config name that grants access to the page, for pages whose GET route is public (see usePermissions)

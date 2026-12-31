@@ -1,39 +1,33 @@
 <template>
-  <VRow class="template-list">
+  <VRow>
     <VCol cols="12">
       <LayoutWidgetPageHeader
         name="games"
         :allowed="$gameInformation.isAllowedToCreate.value"
-        :disable-cta="disableCta"
+        :disable-cta="isPreview"
         :show-more-link="showMoreLink"
         @add="openAdd"
       />
     </VCol>
-    <VCol
-      v-for="row in dataFiltered"
-      :key="row.slug"
-      cols="12"
-      class="entry-row"
-    >
-      <LayoutWidget
-        :enable-header="false"
-        class="entry clickable"
-        @click="navigateToGame(row.slug)"
-      >
-        <template #widget-content>
-          <VRow class="align-center">
+    <VCol v-if="dataFiltered?.length" cols="12">
+      <LayoutWidgetList :items="dataFiltered" item-key="slug">
+        <template #default="{ item: row }">
+          <VRow
+            class="align-center clickable"
+            @click="navigateToGame(row.slug)"
+          >
             <VCol cols="10">
               {{ row.name }}
             </VCol>
             <VCol
-              v-if="$gameInformation.isAllowedToDelete.value"
+              v-if="$gameInformation.isAllowedToDelete.value && !isPreview"
               cols="1"
               class="pl-0 pr-0 text-center"
             >
               <ButtonDelete @click.stop="onDelete(row)" />
             </VCol>
             <VCol
-              v-if="$gameInformation.isAllowedToUpdate.value"
+              v-if="$gameInformation.isAllowedToUpdate.value && !isPreview"
               cols="1"
               class="pl-0 pr-0 text-center"
             >
@@ -41,7 +35,7 @@
             </VCol>
           </VRow>
         </template>
-      </LayoutWidget>
+      </LayoutWidgetList>
     </VCol>
     <VCol v-if="!data || data.length === 0" cols="12">
       <LayoutWidget :enable-header="false">
@@ -77,6 +71,7 @@ import { defineAsyncComponent } from 'vue'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useSettings from '~/composables/useSettings'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -92,13 +87,14 @@ const DialogGame = defineAsyncComponent(
 interface Props {
   maxEntries?: number
   showMoreLink?: string
-  disableCta?: boolean
+  // shown on the home page, without the add, edit and delete buttons
+  isPreview?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   maxEntries: undefined,
   showMoreLink: '',
-  disableCta: false,
+  isPreview: false,
 })
 
 const $gameInformation = useGameInformation()
@@ -141,22 +137,6 @@ const navigateToGame = (slug: string) => {
 </script>
 
 <style lang="scss" scoped>
-.template-list {
-  .entry-row {
-    &:nth-child(even) {
-      .entry {
-        background-color: rgba(var(--v-theme-primary), 0.1);
-      }
-    }
-
-    &:nth-child(odd) {
-      .entry {
-        background-color: rgba(var(--v-theme-secondary), 0.1);
-      }
-    }
-  }
-}
-
 .clickable {
   cursor: pointer;
   transition: opacity 0.2s ease;

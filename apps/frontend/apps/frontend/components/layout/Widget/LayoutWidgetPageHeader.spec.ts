@@ -10,7 +10,7 @@ describe('LayoutWidgetPageHeader', () => {
   it('should use the page header translation as title', () => {
     renderComponent(LayoutWidgetPageHeader, { props: { name: 'rules' } })
 
-    expect(screen.getByTestId('widget-header-text')).toHaveTextContent(
+    expect(screen.getByTestId('page-header-title')).toHaveTextContent(
       'pages.rules.header',
     )
   })
@@ -20,7 +20,7 @@ describe('LayoutWidgetPageHeader', () => {
       props: { name: 'rules', title: 'House rules' },
     })
 
-    expect(screen.getByTestId('widget-header-text')).toHaveTextContent(
+    expect(screen.getByTestId('page-header-title')).toHaveTextContent(
       'House rules',
     )
   })
@@ -28,7 +28,7 @@ describe('LayoutWidgetPageHeader', () => {
   it('should hide the content without header content', () => {
     renderComponent(LayoutWidgetPageHeader, { props: { name: 'rules' } })
 
-    expect(screen.queryByTestId('widget-content')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('page-header-content')).not.toBeInTheDocument()
   })
 
   it('should show the header content', () => {
@@ -36,7 +36,7 @@ describe('LayoutWidgetPageHeader', () => {
       props: { name: 'rules', headerContent: 'Be nice to each other' },
     })
 
-    expect(screen.getByTestId('widget-content')).toHaveTextContent(
+    expect(screen.getByTestId('page-header-content')).toHaveTextContent(
       'Be nice to each other',
     )
   })

@@ -72,7 +72,9 @@ const renderPage = (props: InstanceType<typeof PageRules>['$props'] = {}) => {
 }
 
 const getRow = (text: string) => {
-  return screen.getByText(text).closest<HTMLElement>('.entry-row')!
+  return screen
+    .getByText(text)
+    .closest<HTMLElement>('[data-testid="layout-widget-list-entry"]')!
 }
 
 describe('PageRules', () => {
@@ -86,7 +88,7 @@ describe('PageRules', () => {
     await renderPage()
 
     expect(screen.getByText('pages.rules.header')).toBeInTheDocument()
-    expect(screen.getAllByTestId('layout-widget')).toHaveLength(4)
+    expect(screen.getAllByTestId('layout-widget-list-entry')).toHaveLength(3)
     rules.forEach((rule) => {
       expect(screen.getByText(rule.text)).toBeInTheDocument()
     })
@@ -108,7 +110,7 @@ describe('PageRules', () => {
 
     await renderPage()
 
-    expect(screen.getAllByTestId('layout-widget')).toHaveLength(1)
+    expect(screen.queryByTestId('layout-widget-list')).not.toBeInTheDocument()
   })
 
   it('should reload the rules every poll interval', async () => {
@@ -176,12 +178,18 @@ describe('PageRules', () => {
     },
   )
 
-  it('should hide the add button when the call to action is disabled', async () => {
-    mockRules({ isAllowedToAdd: true })
+  it('should show no add, edit or delete buttons in the preview', async () => {
+    mockRules({
+      isAllowedToAdd: true,
+      isAllowedToUpdate: true,
+      isAllowedToDelete: true,
+    })
 
-    await renderPage({ disableCta: true })
+    await renderPage({ isPreview: true })
 
     expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
   })
 
   it('should open an empty dialog to add a rule', async () => {

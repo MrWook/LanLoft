@@ -299,6 +299,20 @@ describe('PageServer', () => {
     },
   )
 
+  it('should show no add, edit or delete buttons in the preview', async () => {
+    mockGameServers({
+      isAllowedToAdd: true,
+      isAllowedToUpdate: true,
+      isAllowedToDelete: true,
+    })
+
+    await renderPage({ isPreview: true })
+
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+  })
+
   it('should open an empty dialog to add a server', async () => {
     mockGameServers({ isAllowedToAdd: true })
     await renderPage()

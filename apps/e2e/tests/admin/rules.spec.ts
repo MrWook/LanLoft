@@ -45,7 +45,9 @@ test('admin adds, edits and deletes a rule', async ({ page }) => {
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_POST_SUCCEED,
   )
-  const rule = content.getByTestId('layout-widget').filter({ hasText: text })
+  const rule = content
+    .getByTestId('layout-widget-list-entry')
+    .filter({ hasText: text })
   await expect(rule).toBeVisible()
 
   await rule.getByTestId('button-edit').click()
@@ -57,7 +59,7 @@ test('admin adds, edits and deletes a rule', async ({ page }) => {
     de.server.API_PUT_SUCCEED,
   )
   const editedRule = content
-    .getByTestId('layout-widget')
+    .getByTestId('layout-widget-list-entry')
     .filter({ hasText: editedText })
   await expect(editedRule).toBeVisible()
 

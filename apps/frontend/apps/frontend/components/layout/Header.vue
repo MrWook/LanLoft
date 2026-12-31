@@ -11,14 +11,20 @@
       </VToolbarTitle>
     </NuxtLink>
     <VSpacer />
-    <VBtn v-if="showLogoutButton" color="red" @click="logout">
-      <span class="mr-3">
-        {{ $t('login.logout') }}
-      </span>
-      <VIcon :icon="mdiLogout" />
-    </VBtn>
     <DialogLogin />
     <DialogFeedback />
+    <!-- a rare action, so it stays a quiet icon instead of competing with the feedback button -->
+    <VBtn
+      v-if="showLogoutButton"
+      icon
+      :aria-label="$t('login.logout')"
+      @click="logout"
+    >
+      <VIcon :icon="mdiLogout" />
+      <VTooltip activator="parent" location="bottom">
+        {{ $t('login.logout') }}
+      </VTooltip>
+    </VBtn>
   </VAppBar>
 </template>
 

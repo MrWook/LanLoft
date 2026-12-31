@@ -31,6 +31,13 @@ const markdownContent = computed(() => {
 .max-height {
   height: 280px;
   overflow: hidden;
+  /* fades out, so the cut off text does not look like the end */
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+
+/* a heading linked to (e.g. a question of the FAQ on the home page) is not hidden below the app bar */
+.markdown-view :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: calc(var(--v-layout-top, 64px) + 16px);
 }
 
 .markdown-view h1,

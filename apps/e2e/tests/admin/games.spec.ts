@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
-import { widgetByTitle } from '../../support/vuetify'
 
 const labels = de.pages.gamesAdmin
 // Seeded games, the list is paged: the searched game is not on the first page, the others are
@@ -20,7 +19,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('the games page is labeled as the games list', async ({ page }) => {
-  await expect(widgetByTitle(page, labels.header)).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: labels.header, exact: true }),
+  ).toBeVisible()
   for (const column of Object.values(labels.table)) {
     await expect(
       page.getByRole('columnheader', { name: column, exact: true }),

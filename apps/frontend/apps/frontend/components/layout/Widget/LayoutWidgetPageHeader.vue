@@ -1,30 +1,42 @@
 <template>
-  <LayoutWidget :enable-content="enableHeaderContent" :title="usedTitle">
-    <template #widget-header-action>
-      <slot name="actions" />
-      <ButtonShowMore
-        v-if="showMoreLink"
-        :to="showMoreLink"
-        :title="usedTitle"
-      />
-      <VBtn
-        v-if="allowed && !disableCta"
-        data-testid="dialog-open-add"
-        @click="add"
-      >
-        <VIcon :icon="mdiPlus" />
-        <span>{{ $t('add') }}</span>
-      </VBtn>
-    </template>
-    <template #widget-content>
+  <!-- straight on the page background instead of a card, so the title does not look like one more content card -->
+  <header class="page-header" data-testid="page-header">
+    <div class="page-header-bar">
+      <h2 class="page-header-title" data-testid="page-header-title">
+        {{ usedTitle }}
+      </h2>
+      <!-- flat buttons, like the ones in a card header -->
+      <VDefaultsProvider :defaults="{ VBtn: { variant: 'text' } }">
+        <div class="page-header-actions">
+          <slot name="actions" />
+          <ButtonShowMore
+            v-if="showMoreLink"
+            :to="showMoreLink"
+            :title="usedTitle"
+          />
+          <VBtn
+            v-if="allowed && !disableCta"
+            data-testid="dialog-open-add"
+            @click="add"
+          >
+            <VIcon :icon="mdiPlus" />
+            <span>{{ $t('add') }}</span>
+          </VBtn>
+        </div>
+      </VDefaultsProvider>
+    </div>
+    <p
+      v-if="headerContent"
+      class="page-header-content"
+      data-testid="page-header-content"
+    >
       {{ headerContent }}
-    </template>
-  </LayoutWidget>
+    </p>
+  </header>
 </template>
 
 <script lang="ts" setup>
 import { mdiPlus } from '@mdi/js'
-import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import ButtonShowMore from '~/components/common/buttons/ButtonShowMore.vue'
 import { useI18n } from 'vue-i18n'
 
@@ -45,10 +57,6 @@ const props = withDefaults(defineProps<Props>(), {
   title: '',
 })
 
-const enableHeaderContent = computed(() => {
-  return !!props.headerContent
-})
-
 const $emit = defineEmits(['add'])
 
 const add = () => {
@@ -63,3 +71,35 @@ const usedTitle = computed(() => {
   return $i18n.t(`pages.${props.name}.header`)
 })
 </script>
+
+<style lang="scss" scoped>
+.page-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  // as high as a card header, so the page does not move when an action appears
+  min-height: 48px;
+}
+
+.page-header-title {
+  flex: 1 1 auto;
+  margin: 0;
+  // a bit larger than the titles of the cards below it
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-header-content {
+  margin-top: 4px;
+  color: rgba(var(--v-theme-on-background), var(--v-medium-emphasis-opacity));
+}
+</style>

@@ -59,6 +59,15 @@ describe('getMenu', () => {
     )
   })
 
+  it('should show the icon of every entry on the same side', () => {
+    // in front of the title, so that the entries of a group line up with the group
+    const entriesWithoutIcon = entries.filter(
+      (entry) => !entry.props?.prependIcon,
+    )
+
+    expect(entriesWithoutIcon).toEqual([])
+  })
+
   it('should only name a permission route for protected entries', () => {
     // usePermissions ignores the route name of entries without needPermission
     const ignoredRouteNames = entries.filter(

@@ -130,6 +130,16 @@ describe('game information details page', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Rip and tear')
   })
 
+  it('should grow the editor with the content instead of scrolling inside it', async () => {
+    mockGameInformation(true)
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    expect(screen.getByTestId('form-text-area')).toHaveClass(
+      'v-textarea--auto-grow',
+    )
+  })
+
   it('should preview the edited content', async () => {
     mockGameInformation(true)
     await renderAsyncComponent(GameInformationDetails)

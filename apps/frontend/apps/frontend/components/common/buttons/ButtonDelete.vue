@@ -1,6 +1,6 @@
 <template>
   <VBtn
-    :icon="mdiMinus"
+    :icon="mdiDeleteOutline"
     :aria-label="$t('remove')"
     data-testid="button-delete"
     density="compact"
@@ -10,7 +10,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiMinus } from '@mdi/js'
+import { mdiDeleteOutline } from '@mdi/js'
 const $emit = defineEmits(['click'])
 
 const onClick = (event: Event) => {

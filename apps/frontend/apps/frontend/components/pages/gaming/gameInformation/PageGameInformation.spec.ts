@@ -80,7 +80,9 @@ const renderPage = (
 }
 
 const getRow = (name: string) => {
-  return screen.getByText(name).closest<HTMLElement>('.entry-row')!
+  return screen
+    .getByText(name)
+    .closest<HTMLElement>('[data-testid="layout-widget-list-entry"]')!
 }
 
 describe('PageGameInformation', () => {
@@ -206,6 +208,20 @@ describe('PageGameInformation', () => {
       expect(screen.getAllByTestId(testId)).toHaveLength(amount)
     },
   )
+
+  it('should show no add, edit or delete buttons in the preview', async () => {
+    mockGameInformation({
+      isAllowedToCreate: true,
+      isAllowedToUpdate: true,
+      isAllowedToDelete: true,
+    })
+
+    await renderPage({ isPreview: true })
+
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+  })
 
   it.each([
     [{}, false],

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { screen, within } from '@testing-library/vue'
+import { screen } from '@testing-library/vue'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import Index from './index.vue'
@@ -88,18 +88,9 @@ describe('home page', () => {
     expect(shownSections()).toEqual([])
   })
 
-  it('should separate the shown sections by dividers', async () => {
-    // The last section of the page (rules) is inactive
+  // each section starts with its own header, so space between them is enough
+  it('should separate the sections without dividers', async () => {
     await renderPage(menu)
-
-    expect(screen.getAllByRole('separator')).toHaveLength(2)
-    expect(
-      within(screen.getByTestId('home-server')).queryByRole('separator'),
-    ).not.toBeInTheDocument()
-  })
-
-  it('should show no divider for a single section', async () => {
-    await renderPage([menuEntry(1, '/general/faq')])
 
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
   })
@@ -112,8 +103,8 @@ describe('home page', () => {
       'page-faq-stub',
       {
         showmorelink: '/general/faq',
-        disablecta: 'true',
         ispreview: 'true',
+        maxentries: '5',
       },
     ],
     [
@@ -121,7 +112,7 @@ describe('home page', () => {
       'page-server-stub',
       {
         showmorelink: '/gaming/server',
-        disablecta: 'true',
+        ispreview: 'true',
         maxentries: '4',
       },
     ],
@@ -143,13 +134,15 @@ describe('home page', () => {
       menuEntry(2, '/general/rules'),
     ])
 
-    expect(
-      screen
-        .getByTestId('home-gameInformation')
-        .querySelector('page-game-information-stub'),
-    ).toHaveAttribute('maxentries', '4')
-    expect(
-      screen.getByTestId('home-rules').querySelector('page-rules-stub'),
-    ).toHaveAttribute('maxentries', '3')
+    const gameInformation = screen
+      .getByTestId('home-gameInformation')
+      .querySelector('page-game-information-stub')
+    expect(gameInformation).toHaveAttribute('maxentries', '4')
+    expect(gameInformation).toHaveAttribute('ispreview', 'true')
+    const rules = screen
+      .getByTestId('home-rules')
+      .querySelector('page-rules-stub')
+    expect(rules).toHaveAttribute('maxentries', '3')
+    expect(rules).toHaveAttribute('ispreview', 'true')
   })
 })

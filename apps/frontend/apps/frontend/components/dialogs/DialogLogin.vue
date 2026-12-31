@@ -6,7 +6,7 @@
     @save="save"
   >
     <template #activator="props">
-      <VBtn v-if="showLoginBtn" color="green" v-bind="props">
+      <VBtn v-if="showLoginBtn" v-bind="props">
         <span class="mr-3">
           {{ $t('login.login') }}
         </span>
