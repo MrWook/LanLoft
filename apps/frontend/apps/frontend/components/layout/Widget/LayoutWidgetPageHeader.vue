@@ -99,10 +99,13 @@ const usedTitle = computed(() => {
 .page-header-title {
   flex: 1 1 auto;
   margin: 0;
-  // a bit larger than the titles of the cards below it
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.3;
+  // larger than the titles of the cards below it, condensed and in capitals like the boards of the hall
+  font-family: var(--v-font-heading);
+  font-size: clamp(1.5rem, 1rem + 2.5vw, 2rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  text-transform: uppercase;
 }
 
 .page-header-actions {

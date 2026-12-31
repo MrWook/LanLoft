@@ -70,6 +70,17 @@ export default defineNuxtConfig({
   app: {
     head,
   },
+  // bundled with the app instead of loaded from a font host, since the party runs without internet
+  css: [
+    '@fontsource/barlow/400.css',
+    '@fontsource/barlow/500.css',
+    '@fontsource/barlow/600.css',
+    '@fontsource/barlow/700.css',
+    '@fontsource/barlow-condensed/600.css',
+    '@fontsource/barlow-condensed/700.css',
+    '@fontsource-variable/doto/full.css',
+    '~/assets/styles/arena.scss',
+  ],
   nitro: {
     // Serves the js/css/fonts as brotli/gzip files compressed at build time,
     // the node server does not compress responses on its own

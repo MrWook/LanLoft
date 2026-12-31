@@ -20,16 +20,13 @@ describe('TimetableLegend', () => {
     expect(entries).toEqual([
       [
         'pages.timetable.legend.upcoming',
-        expect.stringContaining('bg-cyan-darken-4'),
+        expect.stringContaining('bg-event-upcoming'),
       ],
       [
         'pages.timetable.legend.running',
-        expect.stringContaining('bg-green-darken-3'),
+        expect.stringContaining('bg-event-running'),
       ],
-      [
-        'pages.timetable.legend.past',
-        expect.stringContaining('bg-grey-darken-3'),
-      ],
+      ['pages.timetable.legend.past', expect.stringContaining('bg-event-past')],
     ])
   })
 })

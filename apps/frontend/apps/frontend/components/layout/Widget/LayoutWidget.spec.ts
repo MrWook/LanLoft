@@ -132,8 +132,8 @@ describe('LayoutWidget', () => {
   })
 
   it.each([
-    [undefined, 'elevation-2'],
-    [0, 'elevation-0'],
+    [undefined, 'elevation-0'],
+    [2, 'elevation-2'],
     [8, 'elevation-8'],
   ])('should render elevation %s with the %s class', (elevation, className) => {
     renderComponent(LayoutWidget, { props: { elevation } })

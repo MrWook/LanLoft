@@ -57,4 +57,30 @@ const items = computed(() => {
 .sidebar-footer {
   padding: 12px 16px;
 }
+
+.layout-sidebar {
+  :deep(.v-list-subheader) {
+    min-height: 0;
+    padding-block: 20px 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(var(--v-theme-dim));
+  }
+
+  :deep(.v-list-item--active) {
+    // the lit pixel of a scoreboard marks the page in view, instead of a tinted bar. A background, since Vuetify keeps
+    // the item's ::after for its focus ring.
+    background: linear-gradient(
+        rgb(var(--v-theme-primary)),
+        rgb(var(--v-theme-primary))
+      )
+      no-repeat right 16px center / 6px 6px;
+
+    > .v-list-item__overlay {
+      opacity: 0.08;
+    }
+  }
+}
 </style>

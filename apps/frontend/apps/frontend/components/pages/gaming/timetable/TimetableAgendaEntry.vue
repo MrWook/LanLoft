@@ -1,19 +1,24 @@
 <template>
-  <div class="agenda-entry" data-testid="timetable-agenda-entry">
-    <!-- the color of the event in the calendar, the chip names it -->
-    <span
-      :class="`bg-${timetableEventColors[status]}`"
-      class="agenda-entry__marker"
-    />
+  <div
+    :class="`agenda-entry--${status}`"
+    class="agenda-entry"
+    data-testid="timetable-agenda-entry"
+  >
     <!-- the time above the title instead of next to it, which leaves the title room on phones -->
     <div class="agenda-entry__body">
-      <div
-        class="agenda-entry__time text-body-2 text-medium-emphasis"
-        data-testid="timetable-agenda-time"
-      >
-        <span v-if="showDay">{{ $d(event.start, 'weekDayShort') }}</span>
-        {{ format(event.start, 'HH:mm', { in: inTimeZone }) }} –
-        {{ format(event.end, 'HH:mm', { in: inTimeZone }) }}
+      <div class="agenda-entry__time" data-testid="timetable-agenda-time">
+        <span v-if="showDay" class="agenda-entry__day">
+          {{ $d(event.start, 'weekDayShort') }}
+        </span>
+        <!-- the template drops the space between the spans, which screen readers and copying need -->
+        {{ ' ' }}
+        <!-- the start lit like a scoreboard, the end beside it in the plain type -->
+        <span class="agenda-entry__start arena-numerals">
+          {{ format(event.start, 'HH:mm', { in: inTimeZone }) }}
+        </span>
+        <span class="agenda-entry__end">
+          – {{ format(event.end, 'HH:mm', { in: inTimeZone }) }}
+        </span>
       </div>
       <div class="agenda-entry__headline">
         <span class="agenda-entry__title">{{ event.title }}</span>
@@ -77,15 +82,34 @@ const { inTimeZone } = useTimeZone()
   gap: 12px;
 }
 
-.agenda-entry__marker {
-  flex: 0 0 4px;
-  align-self: stretch;
-  border-radius: 2px;
+.agenda-entry__time {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: rgb(var(--v-theme-dim));
+  font-variant-numeric: tabular-nums;
 }
 
-.agenda-entry__time {
-  margin-bottom: 2px;
-  font-variant-numeric: tabular-nums;
+// big enough to read from across the hall: amber while it runs, white when it comes next, dark once it is over
+.agenda-entry__start {
+  font-size: 2rem;
+  line-height: 1.1;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.agenda-entry--running .agenda-entry__start {
+  color: rgb(var(--v-theme-primary));
+}
+
+.agenda-entry--past .agenda-entry__start {
+  color: rgb(var(--v-theme-dim));
+}
+
+.agenda-entry__day {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .agenda-entry__body {
@@ -101,6 +125,7 @@ const { inTimeZone } = useTimeZone()
 }
 
 .agenda-entry__title {
+  font-size: 1.125rem;
   font-weight: 600;
 }
 

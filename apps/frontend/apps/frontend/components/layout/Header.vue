@@ -6,11 +6,22 @@
       @click.stop="drawerClick"
     />
     <NuxtLink to="/" exact class="router-link">
-      <VToolbarTitle>
+      <VToolbarTitle class="header-title">
         {{ title }}
       </VToolbarTitle>
     </NuxtLink>
     <VSpacer />
+    <!-- the hall's clock, in the party's time zone; in the browser only, since the server's minute may differ. Not on a
+         phone: its buttons fill the bar there, and the phone's own status bar shows the time. -->
+    <ClientOnly>
+      <time
+        :datetime="now.toISOString()"
+        class="header-clock arena-numerals d-none d-sm-block"
+        data-testid="header-clock"
+      >
+        {{ format(now, 'HH:mm', { in: inTimeZone }) }}
+      </time>
+    </ClientOnly>
     <AnnouncementSoundButton />
     <DialogFeedback />
     <!-- login and logout in the same place, at the end -->
@@ -45,11 +56,13 @@
 
 <script lang="ts" setup>
 import { mdiAccount, mdiLogout } from '@mdi/js'
+import { format } from 'date-fns'
 import AnnouncementSoundButton from '~/components/layout/AnnouncementSoundButton.vue'
 import DialogFeedback from '~/components/dialogs/DialogFeedback.vue'
 import DialogLogin from '~/components/dialogs/DialogLogin.vue'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
+import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {
   title: string
@@ -59,6 +72,11 @@ interface Props {
 defineProps<Props>()
 
 const { user } = useUser()
+const { inTimeZone } = useTimeZone()
+// a tick a second, so the minute turns over on time; vueuse's useNow ticks on every frame without a scheduler
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, 1000),
+})
 const { checkPermissionByRouteName } = usePermissions()
 // a flagged user may change the password whatever the group holds, the backend lets them through
 const showProfileButton = computed(() => {
@@ -83,5 +101,20 @@ const logout = () => {
 .router-link {
   text-decoration: none;
   color: inherit;
+}
+
+.header-title {
+  font-family: var(--v-font-heading);
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.header-clock {
+  margin-inline: 8px 16px;
+  font-size: 2.25rem;
+  line-height: 1;
+  color: rgb(var(--v-theme-primary));
 }
 </style>

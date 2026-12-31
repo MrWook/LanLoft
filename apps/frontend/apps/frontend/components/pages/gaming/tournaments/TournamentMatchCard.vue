@@ -34,7 +34,7 @@
         </span>
         <span
           v-if="row.result !== null"
-          class="match-card__result"
+          class="match-card__result arena-numerals"
           data-testid="tournament-match-score"
         >
           {{ row.result }}
@@ -49,7 +49,7 @@
         v-if="statusColor !== undefined"
         :color="statusColor"
         size="x-small"
-        variant="tonal"
+        variant="outlined"
         data-testid="tournament-match-status"
       >
         {{ $t(`pages.tournaments.matchStatuses.${match.status}`) }}
@@ -180,8 +180,8 @@ const rows = computed(() => {
   color: rgb(var(--v-theme-on-surface));
   cursor: pointer;
   background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 6px;
+  border: 1px solid rgb(var(--v-theme-seam));
+  border-radius: 4px;
 
   &:hover {
     border-color: rgb(var(--v-theme-primary));
@@ -212,12 +212,12 @@ const rows = computed(() => {
   display: flex;
   align-items: center;
   column-gap: 8px;
-  min-height: 28px;
-  padding: 0 8px;
-  font-size: 0.875rem;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.9375rem;
 
   & + & {
-    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    border-top: 1px solid rgb(var(--v-theme-seam));
   }
 }
 
@@ -231,11 +231,15 @@ const rows = computed(() => {
 
 .match-card__team--winner {
   font-weight: 700;
+
+  .match-card__result {
+    color: rgb(var(--v-theme-success));
+  }
 }
 
+// the attendee's own team, tinted in the amber of what concerns them now
 .match-card__team--own {
   background: rgba(var(--v-theme-primary), 0.16);
-  box-shadow: inset 3px 0 0 rgb(var(--v-theme-primary));
 }
 
 .match-card__name {
@@ -249,8 +253,10 @@ const rows = computed(() => {
 .match-card__result {
   flex: none;
   min-width: 1.5em;
+  // a scoreboard digit, readable on the projector
+  font-size: 1.5rem;
+  line-height: 1;
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .match-card__footer {
@@ -258,8 +264,8 @@ const rows = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  padding: 4px 8px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  padding: 4px 10px;
+  border-top: 1px solid rgb(var(--v-theme-seam));
 }
 
 .match-card__server {

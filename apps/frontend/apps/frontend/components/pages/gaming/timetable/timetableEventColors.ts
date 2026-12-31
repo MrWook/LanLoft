@@ -1,13 +1,12 @@
 export type TimetableEventStatus = 'upcoming' | 'running' | 'past'
 
-// The colors of the timetable events, which the page sets and the legend explains.
-// Dark shades, as Vuetify puts white text on them, with a contrast above the
-// 4.5:1 of WCAG AA: cyan-darken-4 (#006064) 7.35:1, green-darken-3 (#2E7D32)
-// 5.13:1 and grey-darken-3 (#424242) 10.05:1, which keeps past events muted
+// The colors of the timetable events, which the page sets and the legend explains, from the theme
+// (plugins/vuetify.ts) like a scoreboard: an upcoming event is an unlit panel, a running one lit red and a past
+// one dark. Vuetify picks the text color with the higher contrast, all of them above the 4.5:1 of WCAG AA.
 const timetableEventColors: Record<TimetableEventStatus, string> = {
-  upcoming: 'cyan-darken-4',
-  running: 'green-darken-3',
-  past: 'grey-darken-3',
+  upcoming: 'event-upcoming',
+  running: 'event-running',
+  past: 'event-past',
 }
 
 export default timetableEventColors

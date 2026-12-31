@@ -243,7 +243,7 @@ describe('timetable page', () => {
         end: '2026-10-16T11:00:00.000Z',
         deletable: false,
         editable: false,
-        color: 'grey-darken-3',
+        color: 'event-past',
         status: 'past',
         timed: true,
       },
@@ -253,9 +253,9 @@ describe('timetable page', () => {
   })
 
   it.each([
-    [1, 'grey-darken-3', 'past'],
-    [2, 'green-darken-3', 'running'],
-    [3, 'cyan-darken-4', 'upcoming'],
+    [1, 'event-past', 'past'],
+    [2, 'event-running', 'running'],
+    [3, 'event-upcoming', 'upcoming'],
   ])('should color event %s %s while it is %s', async (id, color) => {
     mockTimetable()
 
@@ -345,7 +345,7 @@ describe('timetable page', () => {
     expect(shownEvent(2)?.status).toBe('past')
     expect(shownEvent(3)).toMatchObject({
       status: 'running',
-      color: 'green-darken-3',
+      color: 'event-running',
     })
     expect($timetable.apiList).toHaveBeenCalledOnce()
   })
@@ -438,7 +438,7 @@ describe('timetable page', () => {
       end: '2026-10-16T21:00:00.000Z',
       deletable: false,
       editable: false,
-      color: 'cyan-darken-4',
+      color: 'event-upcoming',
       status: 'upcoming',
       timed: true,
     })
@@ -516,7 +516,7 @@ describe('timetable page', () => {
 
     expect(shownEvent(2)).toMatchObject({
       status: 'upcoming',
-      color: 'cyan-darken-4',
+      color: 'event-upcoming',
     })
   })
 

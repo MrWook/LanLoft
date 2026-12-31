@@ -46,7 +46,7 @@ describe('toTimetableEvent', () => {
       end,
       editable: true,
       deletable: false,
-      color: 'green-darken-3',
+      color: 'event-running',
       status: 'running',
       timed: true,
     })

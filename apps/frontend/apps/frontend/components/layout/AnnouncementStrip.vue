@@ -16,9 +16,13 @@
         class="announcement-strip__icon"
       />
       <div class="announcement-strip__text">
-        <div class="announcement-strip__label text-caption">
-          {{ $t('pages.announcements.strip.label') }} ·
-          {{ format(new Date(current.createdAt), 'HH:mm', { in: inTimeZone }) }}
+        <div class="announcement-strip__label">
+          {{ $t('pages.announcements.strip.label') }}
+          <span class="announcement-strip__time">
+            {{
+              format(new Date(current.createdAt), 'HH:mm', { in: inTimeZone })
+            }}
+          </span>
         </div>
         <div class="announcement-strip__message">{{ current.message }}</div>
       </div>
@@ -86,8 +90,23 @@ const { inTimeZone } = useTimeZone()
   z-index: 1005;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 8px 8px 16px;
+  gap: 16px;
+  padding: 8px 8px 8px 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+// the strip lights up once, like a ribbon board switching to a new line
+@media (prefers-reduced-motion: no-preference) {
+  .announcement-strip {
+    animation: announcement-strip-light 450ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes announcement-strip-light {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
 }
 
 .announcement-strip__icon,
@@ -101,16 +120,26 @@ const { inTimeZone } = useTimeZone()
 }
 
 .announcement-strip__label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  opacity: 0.8;
 }
 
+.announcement-strip__time {
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+// condensed and large, so a sentence fits the ribbon and reads from the back of the hall
 .announcement-strip__message {
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.4;
+  font-family: var(--v-font-heading);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
   // a long word does not widen the strip, a line break of the author stays
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -118,9 +147,9 @@ const { inTimeZone } = useTimeZone()
 
 .announcement-strip__waiting {
   flex: 0 0 auto;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.18);
+  padding: 2px 8px;
+  border: 1px solid currentcolor;
+  border-radius: 2px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

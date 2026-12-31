@@ -16,7 +16,7 @@ const event: TimetableEvent = {
   end: new Date('2026-10-16T18:30:00Z'),
   editable: false,
   deletable: false,
-  color: 'cyan-darken-4',
+  color: 'event-upcoming',
   status: 'upcoming',
   timed: true,
 }
@@ -60,8 +60,8 @@ describe('TimetableAgendaEntry', () => {
   })
 
   it.each([
-    ['running', 'pages.timetable.legend.running', 'bg-green-darken-3'],
-    ['past', 'pages.timetable.legend.past', 'bg-grey-darken-3'],
+    ['running', 'pages.timetable.legend.running', 'bg-event-running'],
+    ['past', 'pages.timetable.legend.past', 'bg-event-past'],
   ] as const)(
     'should name the status %s in a chip of its color',
     (status, text, colorClass) => {

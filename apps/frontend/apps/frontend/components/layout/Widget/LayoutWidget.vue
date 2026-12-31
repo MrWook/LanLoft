@@ -65,7 +65,7 @@ withDefaults(defineProps<Props>(), {
   enableHeader: true,
   enableContent: true,
   enableContentActions: false,
-  elevation: 2,
+  elevation: 0,
   wrapTitle: false,
 })
 </script>
@@ -75,8 +75,11 @@ h1 {
   margin-top: 0;
 }
 .widget-title {
-  font-size: 1em;
-  margin-block: 1.33em;
+  font-family: var(--v-font-heading);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-block: 1.1em;
 }
 .widget {
   height: 100%;

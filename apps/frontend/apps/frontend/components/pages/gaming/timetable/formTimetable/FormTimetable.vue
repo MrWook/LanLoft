@@ -104,7 +104,7 @@ const nowTop = computed(() => {
 
 .v-current-time {
   height: 2px;
-  background-color: #ea4335;
+  background-color: rgb(var(--v-theme-error));
   position: absolute;
   left: -1px;
   right: 0;
@@ -113,7 +113,7 @@ const nowTop = computed(() => {
   &.first::before {
     content: '';
     position: absolute;
-    background-color: #ea4335;
+    background-color: rgb(var(--v-theme-error));
     width: 12px;
     height: 12px;
     border-radius: 50%;

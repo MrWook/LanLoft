@@ -28,7 +28,7 @@ export const tournamentStatusColors: Record<
   [TournamentStatus.DRAFT]: undefined,
   [TournamentStatus.REGISTRATION]: 'primary',
   [TournamentStatus.CHECK_IN]: 'warning',
-  [TournamentStatus.RUNNING]: 'success',
+  [TournamentStatus.RUNNING]: 'error',
   [TournamentStatus.DONE]: undefined,
 }
 

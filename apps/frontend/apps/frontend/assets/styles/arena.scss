@@ -1,0 +1,127 @@
+// The look of LanLoft: the hall's scoreboard. Flat panels in a black housing, joined by 1px seams instead of
+// shadows, and lit colours that each have one job (amber the time and the announcements, red what is live, green
+// what is ready or won). Unlayered, so it wins over Vuetify's cascade layers without !important.
+
+:root {
+  --v-font-body: 'Barlow', system-ui, sans-serif;
+  --v-font-heading: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  // dot-matrix numerals, only for numbers big enough to read their dots: the clock, times and scores
+  --arena-font-numerals: 'Doto Variable', 'Barlow', monospace;
+  --arena-seam: 1px solid rgb(var(--v-theme-seam));
+  --arena-radius: 4px;
+
+  color-scheme: dark;
+  accent-color: rgb(var(--v-theme-primary));
+  scrollbar-color: rgb(var(--v-theme-seam)) rgb(var(--v-theme-background));
+}
+
+// the lit numerals: heavy and only slightly rounded, so the digits stay solid from the back of the hall. A stronger
+// rounding shrinks the pixels into loose dots that fall apart at a distance.
+.arena-numerals {
+  font-family: var(--arena-font-numerals);
+  font-weight: 800;
+  font-variation-settings: 'ROND' 30;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.v-application {
+  // times, scores, seats and ports line up in columns wherever they are
+  font-variant-numeric: tabular-nums;
+  caret-color: rgb(var(--v-theme-primary));
+}
+
+::selection {
+  color: rgb(var(--v-theme-on-primary));
+  background: rgb(var(--v-theme-primary));
+}
+
+:focus-visible {
+  outline-color: rgb(var(--v-theme-primary));
+}
+
+a {
+  text-underline-offset: 0.2em;
+}
+
+// The headings are condensed, so long German titles fit, and set a little tighter than the body
+h1,
+h2,
+h3,
+.v-toolbar-title,
+.v-card-title {
+  font-family: var(--v-font-heading);
+  letter-spacing: 0.01em;
+}
+
+// Flat boards joined by seams, the housing shows between them
+.v-card {
+  border: var(--arena-seam);
+}
+
+.v-divider {
+  border-color: rgb(var(--v-theme-seam));
+  opacity: 1;
+}
+
+.v-app-bar.v-toolbar {
+  border-bottom: var(--arena-seam);
+}
+
+.v-navigation-drawer {
+  border-color: rgb(var(--v-theme-seam)) !important;
+}
+
+// A state is a lit label: outlined in its colour, never a filled blob that hides the text. Vuetify's default tonal
+// chip becomes one too. The chips inside a field hold what the user typed, so they keep its case.
+.v-chip:not(.v-field .v-chip) {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  // square like the labels of a scoreboard, not a pill
+  border-radius: 2px;
+
+  &.v-chip--variant-tonal {
+    border: 1px solid currentcolor;
+
+    > .v-chip__underlay {
+      opacity: 0;
+    }
+  }
+
+  // Vuetify's small sizes set 10px, too small to read on a projector
+  &.v-chip--size-x-small,
+  &.v-chip--size-small {
+    font-size: 0.75rem;
+  }
+}
+
+.v-overlay__content > .v-card,
+.v-menu > .v-overlay__content {
+  // dialogs and menus float above the page, the only place a shadow still says something
+  box-shadow: 0 16px 48px rgb(0 0 0 / 55%);
+}
+
+// Seams instead of Vuetify's grey shading for tables
+.v-table {
+  --v-border-color: var(--v-theme-seam);
+  --v-border-opacity: 1;
+
+  > .v-table__wrapper > table > thead > tr > th {
+    font-family: var(--v-font-heading);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgb(var(--v-theme-dim));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  // a state that changes lights up from dark instead of jumping
+  .v-chip {
+    transition:
+      color 400ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
