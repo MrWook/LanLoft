@@ -1534,6 +1534,15 @@
       "money": "Geld"
     },
     "duty": {
+      "upForGrabs": "Zu vergeben",
+      "offer": "Abgeben",
+      "withdraw": "Zurückziehen",
+      "take": "Übernehmen",
+      "toast": {
+        "offer": { "success": "Schicht angeboten." },
+        "withdraw": { "success": "Angebot zurückgezogen." },
+        "take": { "success": "Schicht übernommen." }
+      },
       "header": "Dienstplan",
       "noShifts": "Es sind noch keine Dienste geplant.",
       "open": "Noch offen",

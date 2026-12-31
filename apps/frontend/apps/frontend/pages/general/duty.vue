@@ -52,6 +52,42 @@
                   >
                     {{ $t('pages.duty.running') }}
                   </VChip>
+                  <VChip
+                    v-if="shift.offered"
+                    color="warning"
+                    size="small"
+                    data-testid="duty-offered-chip"
+                  >
+                    {{ $t('pages.duty.upForGrabs') }}
+                  </VChip>
+                  <VBtn
+                    v-if="canOffer(shift)"
+                    size="small"
+                    variant="tonal"
+                    data-testid="duty-offer"
+                    @click="$duty.offer(shift)"
+                  >
+                    {{ $t('pages.duty.offer') }}
+                  </VBtn>
+                  <VBtn
+                    v-if="canWithdraw(shift)"
+                    size="small"
+                    variant="tonal"
+                    data-testid="duty-withdraw"
+                    @click="$duty.withdraw(shift)"
+                  >
+                    {{ $t('pages.duty.withdraw') }}
+                  </VBtn>
+                  <VBtn
+                    v-if="canTake(shift)"
+                    size="small"
+                    color="primary"
+                    variant="tonal"
+                    data-testid="duty-take"
+                    @click="$duty.take(shift)"
+                  >
+                    {{ $t('pages.duty.take') }}
+                  </VBtn>
                   <ButtonEdit
                     v-if="$duty.isAllowedToUpdate.value"
                     @click="openEdit(shift)"
@@ -112,6 +148,7 @@ import useDuty from '~/composables/pages/general/useDuty'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useUser from '~/composables/useUser'
 import useTimeZone from '~/composables/useTimeZone'
 import pollInterval from '~/utils/pollInterval'
 import { type DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
@@ -144,6 +181,27 @@ const now = useNow({
 })
 const isRunning = ({ start, end }: DutyShiftEntry) =>
   new Date(start) <= now.value && now.value < new Date(end)
+
+const { user } = useUser()
+const isUpcoming = ({ start }: DutyShiftEntry) => new Date(start) > now.value
+const isOwn = ({ user: holder }: DutyShiftEntry) =>
+  holder !== null && holder.id === user.value.userId
+const canOffer = (shift: DutyShiftEntry) =>
+  $duty.isAllowedToOffer.value &&
+  isOwn(shift) &&
+  isUpcoming(shift) &&
+  !shift.offered
+const canWithdraw = (shift: DutyShiftEntry) =>
+  $duty.isAllowedToWithdraw.value &&
+  isOwn(shift) &&
+  isUpcoming(shift) &&
+  shift.offered
+// An unassigned shift is free for everyone, a held one only once its holder offered it, and never to the holder.
+const canTake = (shift: DutyShiftEntry) =>
+  $duty.isAllowedToTake.value &&
+  isUpcoming(shift) &&
+  !isOwn(shift) &&
+  (shift.user === null || shift.offered)
 
 const formatTime = (iso: string) =>
   format(new Date(iso), 'HH:mm', { in: inTimeZone.value })

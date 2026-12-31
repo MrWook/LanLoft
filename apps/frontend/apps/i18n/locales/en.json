@@ -1534,6 +1534,15 @@
       "money": "Money"
     },
     "duty": {
+      "upForGrabs": "Up for grabs",
+      "offer": "Offer",
+      "withdraw": "Withdraw",
+      "take": "Take",
+      "toast": {
+        "offer": { "success": "Shift offered." },
+        "withdraw": { "success": "Offer withdrawn." },
+        "take": { "success": "Shift taken." }
+      },
       "header": "Duty rota",
       "noShifts": "No shifts are planned yet.",
       "open": "Still open",

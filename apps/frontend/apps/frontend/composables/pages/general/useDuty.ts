@@ -103,6 +103,37 @@ export default function useDuty() {
     )
   }
 
+  // A refused swap (taken meanwhile, started) leaves the list stale, so it reloads whatever the answer was.
+  const swapAndReload = async (
+    shift: DutyShiftEntry,
+    method: 'post' | 'delete',
+    path: 'offer' | 'take',
+  ) => {
+    const result = await useApiCall(
+      `${apiBasePath}/${shift.id}/${path}`,
+      { method },
+      `pages.duty.toast.${method === 'delete' ? 'withdraw' : path}`,
+    )
+    await load()
+    return Boolean(result)
+  }
+
+  const offer = async (shift: DutyShiftEntry) =>
+    await swapAndReload(shift, 'post', 'offer')
+  const withdraw = async (shift: DutyShiftEntry) =>
+    await swapAndReload(shift, 'delete', 'offer')
+  const take = async (shift: DutyShiftEntry) =>
+    await swapAndReload(shift, 'post', 'take')
+
+  const isAllowedToOffer = computed(() =>
+    $permissions.checkPermissionByRouteName('dutyOffer'),
+  )
+  const isAllowedToWithdraw = computed(() =>
+    $permissions.checkPermissionByRouteName('dutyWithdraw'),
+  )
+  const isAllowedToTake = computed(() =>
+    $permissions.checkPermissionByRouteName('dutyTake'),
+  )
   const isAllowedToAdd = computed(() =>
     $permissions.checkPermissionByRouteName('dutyCreate'),
   )
@@ -124,6 +155,12 @@ export default function useDuty() {
     create,
     update,
     remove,
+    offer,
+    withdraw,
+    take,
+    isAllowedToOffer,
+    isAllowedToWithdraw,
+    isAllowedToTake,
     isAllowedToAdd,
     isAllowedToUpdate,
     isAllowedToDelete,

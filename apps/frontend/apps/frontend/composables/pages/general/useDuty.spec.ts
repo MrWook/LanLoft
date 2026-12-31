@@ -179,4 +179,49 @@ describe('useDuty', () => {
     expect(await useDuty().apiNow()).toEqual(now)
     expect(useApiCall).toHaveBeenCalledWith('/general/duty/now', {})
   })
+
+  it('offers, withdraws and takes through their routes and reloads', async () => {
+    const $duty = useDuty()
+
+    await $duty.offer(evening)
+    await $duty.withdraw(evening)
+    await $duty.take(evening)
+
+    const { calls } = vi.mocked(useApiCall).mock
+    expect(calls.filter(([url]) => url === '/general/duty')).toHaveLength(3)
+    expect(calls).toContainEqual([
+      '/general/duty/1/offer',
+      { method: 'post' },
+      'pages.duty.toast.offer',
+    ])
+    expect(calls).toContainEqual([
+      '/general/duty/1/offer',
+      { method: 'delete' },
+      'pages.duty.toast.withdraw',
+    ])
+    expect(calls).toContainEqual([
+      '/general/duty/1/take',
+      { method: 'post' },
+      'pages.duty.toast.take',
+    ])
+  })
+
+  it('reloads and reports false when a swap is refused', async () => {
+    vi.mocked(useApiCall).mockImplementation(async (url) =>
+      url === '/general/duty/1/take' ? null : { shifts: [evening] },
+    )
+    const $duty = useDuty()
+
+    expect(await $duty.take(evening)).toBe(false)
+    expect($duty.shifts.value).toEqual([evening])
+  })
+
+  it('checks the swap permissions by route name', () => {
+    grantPermissions('dutyOffer')
+    const $duty = useDuty()
+
+    expect($duty.isAllowedToOffer.value).toBe(true)
+    expect($duty.isAllowedToWithdraw.value).toBe(false)
+    expect($duty.isAllowedToTake.value).toBe(false)
+  })
 })

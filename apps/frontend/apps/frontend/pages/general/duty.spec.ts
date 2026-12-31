@@ -5,6 +5,8 @@ import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
+import { fireEvent } from '@testing-library/vue'
+import useUser from '~/composables/useUser'
 import DutyPage from './duty.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -87,5 +89,114 @@ describe('duty page', () => {
     grantPermissions('dutyList', 'dutyCreate')
     await renderAsyncComponent(DutyPage)
     expect(screen.queryByTestId('dialog-open-add')).toBeTruthy()
+  })
+
+  describe('swapping', () => {
+    const upcoming = [
+      '2019-11-22T16:00:00.000Z',
+      '2019-11-22T18:00:00.000Z',
+    ] as const
+
+    beforeEach(() => {
+      useUser().user.value.userId = 2
+      grantPermissions('dutyList', 'dutyOffer', 'dutyWithdraw', 'dutyTake')
+    })
+
+    it('offers an own upcoming shift', async () => {
+      mockList([shift(3, ...upcoming)])
+      await renderAsyncComponent(DutyPage)
+      await fireEvent.click(await screen.findByTestId('duty-offer'))
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/general/duty/3/offer',
+        { method: 'post' },
+        'pages.duty.toast.offer',
+      )
+      expect(screen.queryByTestId('duty-take')).toBeNull()
+      expect(screen.queryByTestId('duty-withdraw')).toBeNull()
+    })
+
+    it('withdraws an own offered shift', async () => {
+      mockList([shift(3, ...upcoming, { offered: true })])
+      await renderAsyncComponent(DutyPage)
+      expect(await screen.findByTestId('duty-offered-chip')).toBeTruthy()
+      expect(screen.queryByTestId('duty-offer')).toBeNull()
+      await fireEvent.click(screen.getByTestId('duty-withdraw'))
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/general/duty/3/offer',
+        { method: 'delete' },
+        'pages.duty.toast.withdraw',
+      )
+    })
+
+    it('takes a shift offered by someone else', async () => {
+      mockList([
+        shift(3, ...upcoming, {
+          user: { id: 9, displayName: 'Eli' },
+          offered: true,
+        }),
+      ])
+      await renderAsyncComponent(DutyPage)
+      await fireEvent.click(await screen.findByTestId('duty-take'))
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/general/duty/3/take',
+        { method: 'post' },
+        'pages.duty.toast.take',
+      )
+      expect(screen.queryByTestId('duty-offer')).toBeNull()
+    })
+
+    it('offers no take on a shift someone holds without offering it', async () => {
+      mockList([shift(3, ...upcoming, { user: { id: 9, displayName: 'Eli' } })])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 3')
+
+      expect(screen.queryByTestId('duty-take')).toBeNull()
+    })
+
+    it('lets an unassigned upcoming shift be taken', async () => {
+      mockList([shift(3, ...upcoming, { user: null })])
+      await renderAsyncComponent(DutyPage)
+
+      expect(await screen.findByTestId('duty-take')).toBeTruthy()
+    })
+
+    it('keeps the chip but no take on an offered shift that started', async () => {
+      mockList([
+        shift(3, '2019-11-22T12:00:00.000Z', '2019-11-22T18:00:00.000Z', {
+          user: { id: 9, displayName: 'Eli' },
+          offered: true,
+        }),
+      ])
+      await renderAsyncComponent(DutyPage)
+
+      expect(await screen.findByTestId('duty-offered-chip')).toBeTruthy()
+      expect(screen.queryByTestId('duty-take')).toBeNull()
+    })
+
+    it('shows no take without dutyTake', async () => {
+      grantPermissions('dutyList')
+      mockList([shift(3, ...upcoming, { user: null })])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 3')
+
+      expect(screen.queryByTestId('duty-take')).toBeNull()
+    })
+
+    it('reloads after a refused take', async () => {
+      const list = [shift(3, ...upcoming, { user: null })]
+      vi.mocked(useApiCall).mockImplementation(async (url) =>
+        url === '/general/duty/3/take' ? null : { shifts: list },
+      )
+      await renderAsyncComponent(DutyPage)
+      await fireEvent.click(await screen.findByTestId('duty-take'))
+
+      const listCalls = vi
+        .mocked(useApiCall)
+        .mock.calls.filter(([url]) => url === '/general/duty')
+      expect(listCalls).toHaveLength(2)
+    })
   })
 })
