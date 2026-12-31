@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DiscountKind,
   DiscountTargetKind,
-} from '@repo/shared/src/api/admin/orders/discounts.schema'
+} from '../../admin/orders/discounts.schema'
 import effectivePrice, {
   type ActiveDiscount,
   isDiscountRunning,

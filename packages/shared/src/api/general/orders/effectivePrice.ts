@@ -5,7 +5,7 @@ import {
   DiscountTargetKind,
   type Discount,
   type DiscountTarget,
-} from '@repo/shared/src/api/admin/orders/discounts.schema'
+} from '../../admin/orders/discounts.schema'
 
 export type ActiveDiscount = Pick<
   Discount,
