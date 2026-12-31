@@ -118,12 +118,14 @@ import {
 
 const props = defineProps<{ report: OrderReportPayload }>()
 
-const balanceTotals: (keyof BalanceTotals)[] = [
+// A debt comes only from a food run canceled after its host spent the credit, so its row shows only then
+const balanceTotals = computed<(keyof BalanceTotals)[]>(() => [
   'topUps',
   'payouts',
   'spent',
   'outstanding',
-]
+  ...(props.report.balance.debt === 0 ? [] : ['debt' as const]),
+])
 
 // the sum row adds up the payment methods
 const sum = computed(() =>

@@ -14,22 +14,22 @@ import DialogArchiveParty from './DialogArchiveParty.vue'
 vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/utils/download', () => ({ default: vi.fn() }))
 
-const money = (outstanding: number, unpaidTotal: number) => ({
+const money = (outstanding: number, unpaidTotal: number, debt: number) => ({
   itemTotals: [],
   revenue: [
     { paymentMethodId: 1, name: 'Cash', orders: 1, total: 500, unpaidTotal },
   ],
-  balance: { topUps: 0, payouts: 0, spent: 0, outstanding },
+  balance: { topUps: 0, payouts: 0, spent: 0, outstanding, debt },
 })
 
-const liveRecap = (outstanding = 0, unpaidTotal = 0) => ({
+const liveRecap = (outstanding = 0, unpaidTotal = 0, debt = 0) => ({
   recap: {
     attendees: { registered: 0, checkedIn: null },
     topGames: [],
     orders: { count: 0, topItems: [] },
     tournaments: [],
     polls: [],
-    money: money(outstanding, unpaidTotal),
+    money: money(outstanding, unpaidTotal, debt),
   },
 })
 
@@ -217,6 +217,25 @@ describe('DialogArchiveParty', () => {
       expect(archiveCalls()).toHaveLength(1)
     })
     expect(archiveCalls()[0][1].body).toMatchObject({ acceptOpenMoney: true })
+  })
+
+  // A host below 0 after a canceled food run owes money, which the archive must not drop silently
+  it('shows a debt as open money even when nobody holds a balance', async () => {
+    mockApi({ live: () => liveRecap(0, 0, 2200) })
+    await renderDialog()
+
+    const alert = await screen.findByTestId('archive-open-money')
+    expect(alert).toHaveTextContent('pages.settings.archive.debt: currency 22')
+    await typeName()
+    expect(submit()).toBeDisabled()
+  })
+
+  it('leaves the debt out of the open money while nobody owes anything', async () => {
+    mockApi({ live: () => liveRecap(1250) })
+    await renderDialog()
+
+    const alert = await screen.findByTestId('archive-open-money')
+    expect(alert).not.toHaveTextContent('pages.settings.archive.debt')
   })
 
   it('asks again with the confirmation when the server refuses open money the recap hid', async () => {

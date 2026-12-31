@@ -2757,12 +2757,39 @@ describe('BalanceRepository', () => {
             payouts: after.payouts - before.payouts,
             spent: after.spent - before.spent,
             outstanding: after.outstanding - before.outstanding,
-          }).toEqual({ topUps: 0, payouts: 0, spent: 0, outstanding: 0 })
+            debt: after.debt - before.debt,
+          }).toEqual({
+            topUps: 0,
+            payouts: 0,
+            spent: 0,
+            outstanding: 0,
+            debt: 0,
+          })
         }
       } finally {
         await foodRuns.deleteTransactionsOfRuns([id])
         await foodRuns.deleteRuns([id])
       }
+    })
+
+    // A canceled food run can leave its host below 0, which must not cancel out what another user holds
+    it('should count what the users hold and what they owe apart', async () => {
+      const holder = await seedUser()
+      const debtor = await seedUser()
+      const before = await repository.totals()
+
+      await repository.seedTransaction(holder.id, 2200)
+      await repository.seedTransaction(
+        debtor.id,
+        -2200,
+        BalanceTransactionKind.FOOD_RUN_REFUND,
+      )
+      const after = await repository.totals()
+
+      expect({
+        outstanding: after.outstanding - before.outstanding,
+        debt: after.debt - before.debt,
+      }).toEqual({ outstanding: 2200, debt: 2200 })
     })
 
     it('should not count the transactions of a deleted user as outstanding', async () => {

@@ -76,7 +76,13 @@ const money: PartyRecap['money'] = {
       unpaidTotal: 250,
     },
   ],
-  balance: { topUps: 5000, payouts: 1000, spent: 2500, outstanding: 1500 },
+  balance: {
+    topUps: 5000,
+    payouts: 1000,
+    spent: 2500,
+    outstanding: 1500,
+    debt: 0,
+  },
 }
 
 describe('PartyRecap', () => {

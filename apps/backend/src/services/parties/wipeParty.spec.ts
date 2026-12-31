@@ -306,6 +306,7 @@ describe('wipeParty', () => {
       payouts: 0,
       spent: 0,
       outstanding: 0,
+      debt: 0,
     })
   })
 })

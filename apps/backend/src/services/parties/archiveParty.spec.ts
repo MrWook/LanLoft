@@ -228,6 +228,42 @@ describe('archiveParty', () => {
     expect(await countRows(balanceTransactionsTable)).toBe(0)
   })
 
+  // A host who spent the credit of a food run that was canceled since owes it, so the balances net to 0 while one
+  // attendee still holds money; the archive must see both.
+  it('refuses a balance and a debt that net to 0 without acceptOpenMoney', async () => {
+    const debtorId = (
+      await new UsersTestRepository(isolated.db).seedEntry({
+        permissionGroupId: (
+          await new PermissionGroupsTestRepository(isolated.db).seedEntry()
+        ).id,
+      })
+    ).id
+    await balances.seedTransaction(userId, 2200, BalanceTransactionKind.TOP_UP)
+    await balances.seedTransaction(
+      debtorId,
+      -2200,
+      BalanceTransactionKind.FOOD_RUN_REFUND,
+    )
+
+    await expectRefusal(
+      archiveParty(isolated.db, NEXT_PARTY),
+      ErrorCodes.partyOpenMoney,
+    )
+    expect(await countRows(partiesTable)).toBe(0)
+    expect(await countRows(balanceTransactionsTable)).toBe(2)
+
+    const id = await archiveParty(isolated.db, {
+      ...NEXT_PARTY,
+      acceptOpenMoney: true,
+    })
+
+    const party = await new PartiesRepository(isolated.db).findById(id)
+    expect(party!.recap.money!.balance).toMatchObject({
+      outstanding: 2200,
+      debt: 2200,
+    })
+  })
+
   // A done order nobody paid is open money too, even when no balance is outstanding.
   it('refuses an unpaid order without acceptOpenMoney', async () => {
     const catalog = new OrderCatalogTestRepository(isolated.db)

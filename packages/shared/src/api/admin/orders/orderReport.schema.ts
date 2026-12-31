@@ -19,12 +19,14 @@ export const revenueTypebox = Type.Object({
 })
 
 // The balances of the users in cents: what came in as top-ups and went out as payouts, what the payments took without
-// the refunds, and what the users still hold
+// the refunds, what the users still hold and, as a positive amount, what the users below 0 owe. A canceled food run
+// takes the credit back from a host who may have spent it, so a debt and a balance must not cancel each other out.
 export const balanceTotalsTypebox = Type.Object({
   topUps: Type.Integer(),
   payouts: Type.Integer(),
   spent: Type.Integer(),
   outstanding: Type.Integer(),
+  debt: Type.Integer(),
 })
 
 export const orderReportPayloadSchema = Type.Object({

@@ -19,7 +19,7 @@ const recap = () => ({
   money: {
     itemTotals: [],
     revenue: [],
-    balance: { topUps: 500, payouts: 0, spent: 0, outstanding: 500 },
+    balance: { topUps: 500, payouts: 0, spent: 0, outstanding: 500, debt: 0 },
   },
 })
 

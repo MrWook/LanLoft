@@ -22,6 +22,7 @@ const noBalance: OrderReportPayload['balance'] = {
   payouts: 0,
   spent: 0,
   outstanding: 0,
+  debt: 0,
 }
 
 const report: OrderReportPayload = {
@@ -51,6 +52,7 @@ const report: OrderReportPayload = {
     payouts: 1000,
     spent: 2500,
     outstanding: 1500,
+    debt: 0,
   },
 }
 

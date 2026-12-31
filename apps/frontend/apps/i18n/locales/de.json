@@ -643,6 +643,7 @@
         "warning": "Das Archivieren löscht, was gerade gespielt wird, Turniere, Umfragen, Bestellungen, Guthaben, die Belegung der Sitzplätze, Ansagen, Zeitplan, Mitspielersuche, Schwarzes Brett, Dienstplan, Feedback und den Verlauf des Server-Status. Bei allen Teilnehmern wird bezahlt und eingecheckt zurückgesetzt. Vorher wird die Datenbank als SQL-Dump heruntergeladen.",
         "openMoneyTitle": "Offenes Geld",
         "outstanding": "Guthaben der Teilnehmer",
+        "debt": "Schulden der Teilnehmer",
         "unpaid": "Unbezahlte Bestellungen",
         "openMoneyHidden": "Die Beträge sieht nur, wer die Bestellauswertung ansehen darf, aber laut Server sind noch Guthaben oder unbezahlte Bestellungen offen.",
         "acceptOpenMoney": "Ich weiß, dass dieses Geld mit dem Archivieren gelöscht wird.",
@@ -926,7 +927,8 @@
         "topUps": "Aufgeladen",
         "payouts": "Ausgezahlt",
         "spent": "Ausgegeben",
-        "outstanding": "Offen"
+        "outstanding": "Offen",
+        "debt": "Geschuldet"
       },
       "validation": {
         "required": "Das ist ein Pflichtfeld.",

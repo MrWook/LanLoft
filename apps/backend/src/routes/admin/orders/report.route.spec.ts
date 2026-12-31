@@ -13,6 +13,7 @@ const balance: OrderReportPayload['balance'] = {
   payouts: 1000,
   spent: 2500,
   outstanding: 1500,
+  debt: 0,
 }
 
 const report: Omit<OrderReportPayload, 'balance'> = {

@@ -700,6 +700,7 @@
         "warning": "Archiving deletes what is being played now, the tournaments, polls, orders, balances, seat occupants, announcements, timetable, player search, board, duty rota, feedback and the server status history. Paid and checked in are reset for every attendee. The database is downloaded as an SQL dump first.",
         "openMoneyTitle": "Open money",
         "outstanding": "Balances of the attendees",
+        "debt": "Debts of the attendees",
         "unpaid": "Unpaid orders",
         "openMoneyHidden": "The amounts need the permission to view the order report, but the server reports that balances or unpaid orders are still open.",
         "acceptOpenMoney": "I know this money is deleted by archiving.",
@@ -983,7 +984,8 @@
         "topUps": "Topped up",
         "payouts": "Paid out",
         "spent": "Spent",
-        "outstanding": "Outstanding"
+        "outstanding": "Outstanding",
+        "debt": "Owed"
       },
       "validation": {
         "required": "This field is required.",

@@ -27,7 +27,13 @@ const report: OrderReportPayload = {
       unpaidTotal: 600,
     },
   ],
-  balance: { topUps: 5000, payouts: 1000, spent: 2500, outstanding: 1500 },
+  balance: {
+    topUps: 5000,
+    payouts: 1000,
+    spent: 2500,
+    outstanding: 1500,
+    debt: 0,
+  },
 }
 
 // the cells of a row as text
@@ -69,6 +75,23 @@ describe('OrderReportView', () => {
       ['pages.ordersAdmin.report.payouts', 'currency 10'],
       ['pages.ordersAdmin.report.spent', 'currency 25'],
       ['pages.ordersAdmin.report.outstanding', 'currency 15'],
+    ])
+  })
+
+  // A debt comes only from a food run canceled after its host spent the credit, so the row shows only then
+  it('should show what the users below 0 owe after what the others hold', () => {
+    renderComponent(OrderReportView, {
+      props: {
+        report: { ...report, balance: { ...report.balance, debt: 2200 } },
+      },
+    })
+
+    expect(screen.getAllByTestId('report-balance-row').map(cells)).toEqual([
+      ['pages.ordersAdmin.report.topUps', 'currency 50'],
+      ['pages.ordersAdmin.report.payouts', 'currency 10'],
+      ['pages.ordersAdmin.report.spent', 'currency 25'],
+      ['pages.ordersAdmin.report.outstanding', 'currency 15'],
+      ['pages.ordersAdmin.report.debt', 'currency 22'],
     ])
   })
 

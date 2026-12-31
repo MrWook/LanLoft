@@ -1,5 +1,13 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { type SQLWrapper, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import {
+  type SQLWrapper,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  sql,
+} from 'drizzle-orm'
 import balanceCardsTable from '../schema/orders/balanceCards'
 import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import usersTable from '../schema/users'
@@ -30,7 +38,8 @@ export const centsOf = (amounts: SQLWrapper) =>
 
 // A user's balance is the sum of their transactions: a top-up and a refund add to it, a payout and a payment take from
 // it. Whatever changes it locks the user's row first (lockUser) and reads the balance after that, so bookings of the
-// same user happen one after the other and the balance never goes below 0.
+// same user happen one after the other and no payment takes more than the balance holds. A balance can still go below
+// 0: canceling a food run takes the credit back from a host who may have spent it already.
 class BalanceRepository {
   constructor(protected db: MySql2Database) {}
 
@@ -215,16 +224,18 @@ class BalanceRepository {
   }
 
   // What the report shows, in cents: what came in as top-ups and went out as payouts, what the payments took without the
-  // refunds, and what the users still hold. The transactions of a deleted user count in the first three but not in the
-  // last, as that money no longer belongs to anyone.
+  // refunds, what the users still hold and what the users below 0 owe. The last two add up the balances per user, as a
+  // debt would otherwise hide the same amount another user holds. The transactions of a deleted user count in the first
+  // three but not in the last two, as that money no longer belongs to anyone.
   async totals(): Promise<{
     topUps: number
     payouts: number
     spent: number
     outstanding: number
+    debt: number
   }> {
     const { kind, amount, userId } = balanceTransactionsTable
-    const [totals] = await this.db
+    const [flows] = await this.db
       .select({
         topUps: centsOf(
           sql`case when ${kind} = ${BalanceTransactionKind.TOP_UP} then ${amount} else 0 end`,
@@ -235,13 +246,27 @@ class BalanceRepository {
         spent: centsOf(
           sql`case when ${kind} in (${BalanceTransactionKind.PAYMENT}, ${BalanceTransactionKind.REFUND}) then -${amount} else 0 end`,
         ),
-        outstanding: centsOf(
-          sql`case when ${userId} is not null then ${amount} else 0 end`,
-        ),
       })
       .from(balanceTransactionsTable)
       .execute()
-    return totals
+    const balances = this.db
+      .select({ balance: sql<number>`sum(${amount})`.as('balance') })
+      .from(balanceTransactionsTable)
+      .where(isNotNull(userId))
+      .groupBy(userId)
+      .as('balances')
+    const [held] = await this.db
+      .select({
+        outstanding: centsOf(
+          sql`case when ${balances.balance} > 0 then ${balances.balance} else 0 end`,
+        ),
+        debt: centsOf(
+          sql`case when ${balances.balance} < 0 then -${balances.balance} else 0 end`,
+        ),
+      })
+      .from(balances)
+      .execute()
+    return { ...flows, ...held }
   }
 
   // Locks the user's row, the first lock of every transaction that changes a balance: the user, then the order, the

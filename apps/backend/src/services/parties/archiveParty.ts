@@ -38,8 +38,10 @@ const archiveParty = async (
 
       const recap = await buildRecap(tx)
       const { balance, revenue } = recap.money
+      // A debt is open money as well: a host below 0 after a canceled food run owes what another attendee holds
       const hasOpenMoney =
         balance.outstanding !== 0 ||
+        balance.debt !== 0 ||
         revenue.some((method) => method.unpaidTotal !== 0)
       // The money is read without locking the order and balance tables, so an order or top-up committed between this
       // check and the wipe is deleted unannounced. That is accepted: the admin archives once at the end of the party,

@@ -20,6 +20,10 @@
               {{ $t('pages.settings.archive.outstanding') }}:
               {{ $n(outstanding / 100, 'currency') }}
             </div>
+            <div v-if="debt !== 0">
+              {{ $t('pages.settings.archive.debt') }}:
+              {{ $n(debt / 100, 'currency') }}
+            </div>
             <div>
               {{ $t('pages.settings.archive.unpaid') }}:
               {{ $n(unpaid / 100, 'currency') }}
@@ -154,6 +158,10 @@ const toDay = (date: Date | null) => {
 const outstanding = computed(() => {
   return live.value?.money?.balance.outstanding ?? 0
 })
+// A host below 0 after a canceled food run owes money, which nets against no balance
+const debt = computed(() => {
+  return live.value?.money?.balance.debt ?? 0
+})
 const unpaid = computed(() => {
   return (live.value?.money?.revenue ?? []).reduce(
     (sum, row) => sum + row.unpaidTotal,
@@ -162,7 +170,10 @@ const unpaid = computed(() => {
 })
 const hasOpenMoney = computed(() => {
   return (
-    isOpenMoneyRefused.value || outstanding.value !== 0 || unpaid.value !== 0
+    isOpenMoneyRefused.value ||
+    outstanding.value !== 0 ||
+    debt.value !== 0 ||
+    unpaid.value !== 0
   )
 })
 const isEndValid = computed(() => {

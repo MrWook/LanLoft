@@ -24,6 +24,6 @@ useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 const report = useLastLoaded<OrderReportPayload>(data, {
   itemTotals: [],
   revenue: [],
-  balance: { topUps: 0, payouts: 0, spent: 0, outstanding: 0 },
+  balance: { topUps: 0, payouts: 0, spent: 0, outstanding: 0, debt: 0 },
 })
 </script>

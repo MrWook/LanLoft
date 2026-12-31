@@ -204,6 +204,7 @@ describe('the counter texts', () => {
     'report.payouts': ['Ausgezahlt', 'Paid out'],
     'report.spent': ['Ausgegeben', 'Spent'],
     'report.outstanding': ['Offen', 'Outstanding'],
+    'report.debt': ['Geschuldet', 'Owed'],
   }
 
   it.each(Object.entries(texts))(
