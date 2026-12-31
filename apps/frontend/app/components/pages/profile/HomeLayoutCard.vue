@@ -68,22 +68,17 @@ const { layout, save, reset } = await useHomeLayout()
 // A second click that builds its body from the layout before the first save has answered would undo the first, so the
 // list waits for the answer.
 const isSaving = ref(false)
-const saveOnce = async (next: Parameters<typeof save>[0]) => {
+const whileSaving = async (action: () => Promise<void>) => {
   isSaving.value = true
   try {
-    await save(next)
+    await action()
   } finally {
     isSaving.value = false
   }
 }
-const resetOnce = async () => {
-  isSaving.value = true
-  try {
-    await reset()
-  } finally {
-    isSaving.value = false
-  }
-}
+const saveOnce = (next: Parameters<typeof save>[0]) =>
+  whileSaving(() => save(next))
+const resetOnce = () => whileSaving(reset)
 
 const listed = computed(() => fullOrder(layout.value.order).filter(isOffered))
 

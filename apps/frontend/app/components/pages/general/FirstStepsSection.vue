@@ -1,5 +1,5 @@
 <template>
-  <!-- a header like the other sections of the home page, so the steps don't read as a part of the announcements -->
+  <!-- A header like the other sections of the home page, so the steps don't read as a part of the announcements. -->
   <VRow v-if="isShown" data-testid="first-steps-section">
     <VCol cols="12">
       <LayoutWidgetPageHeader
@@ -54,7 +54,7 @@ import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import type { MenuRoutes } from '~/composables/useSettings'
 
-// The order a guest needs them in on arrival, not the order of the sidebar
+// The order a guest needs them in on arrival, not the order of the sidebar.
 const allSteps = [
   { key: 'seating', to: '/general/seating', icon: mdiSeatOutline },
   { key: 'rules', to: '/general/rules', icon: mdiGavel },
@@ -76,7 +76,7 @@ const canEdit = computed(() =>
 const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>
   menu.flatMap((entry) => (entry.children ? flatten(entry.children) : [entry]))
 
-// Only the pages this user can open, so a disabled page or one behind a permission never shows up as a step
+// Only the pages this user can open, so a disabled page or one behind a permission never shows up as a step.
 const steps = computed(() => {
   const paths = new Set(flatten(userMenu.value).map((entry) => entry.props?.to))
   return allSteps.filter((step) => paths.has(step.to))
@@ -101,7 +101,7 @@ const { hide } = await useHomeLayout()
   list-style: none;
 }
 
-// a link as a whole, so the keyboard reaches the row and one click opens its page
+// A link as a whole, so the keyboard reaches the row and one click opens its page.
 .first-steps__link {
   display: flex;
   align-items: center;

@@ -22,7 +22,7 @@
       "layout": {
         "title": "Home page",
         "hint": "Choose the order of the sections on the home page and hide what you don't need.",
-        "reset": "Reset",
+        "reset": "Reset to default",
         "fixed": "always shown",
         "up": "Move {section} up",
         "down": "Move {section} down",

@@ -32,7 +32,7 @@ export default async function useHomeLayout() {
     if (loadedFor.value === userId) {
       return
     }
-    // the previous user's layout must not show while this one loads
+    // The previous user's layout must not show while this one loads.
     layout.value = defaultHomeLayout()
     // A request the backend refuses would only toast a 403 on every visit to the home page.
     if (!checkPermissionByRouteName('profileHomeLayoutDetail')) {
