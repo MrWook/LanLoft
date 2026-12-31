@@ -120,6 +120,7 @@
         type="submit"
         color="primary"
         :disabled="!canSend"
+        :loading="isSending"
         :prepend-icon="mdiSend"
         data-testid="chat-composer-send"
       >
@@ -164,17 +165,18 @@ interface Props {
   candidates: readonly ChatUser[]
   onlineIds: ReadonlySet<number>
   replyTo: ChatMessage | null
+  // the open conversation, whose draft the field shows
+  conversationId: number
+  // A prop rather than an emit, so the composer awaits it and keeps the text until the server took the message.
+  onSend: (payload: {
+    body: string
+    reply: { messageId: number; ping: boolean } | undefined
+  }) => Promise<boolean>
 }
 
 const props = defineProps<Props>()
 
 interface Emits {
-  send: [
-    payload: {
-      body: string
-      reply: { messageId: number; ping: boolean } | undefined
-    },
-  ]
   cancelReply: []
 }
 
@@ -186,6 +188,19 @@ const caret = ref(0)
 const activeIndex = ref(0)
 const isPinging = ref(true)
 const isPickerOpen = ref(false)
+const isSending = ref(false)
+
+// The unsent text of the other conversations, so a switch neither carries a draft over nor loses it.
+const drafts = new Map<number, string>()
+watch(
+  () => props.conversationId,
+  (next, previous) => {
+    drafts.set(previous, body.value)
+    body.value = drafts.get(next) ?? ''
+    drafts.delete(next)
+    caret.value = body.value.length
+  },
+)
 
 const remaining = computed(() => CHAT_BODY_MAX_LENGTH - body.value.length)
 const canSend = computed(() => body.value.trim() !== '' && remaining.value >= 0)
@@ -269,16 +284,31 @@ const pick = async (candidate: ChatUser) => {
   )
 }
 
-const submit = () => {
-  if (!canSend.value) {
+const submit = async () => {
+  if (!canSend.value || isSending.value) {
     return
   }
+  const { conversationId } = props
+  const text = body.value
   const reply = props.replyTo
     ? { messageId: props.replyTo.id, ping: isPinging.value }
     : undefined
-  emit('send', { body: body.value, reply })
-  body.value = ''
-  caret.value = 0
+  isSending.value = true
+  try {
+    const isSent = await props.onSend({ body: text, reply })
+    // A failed send keeps the text to try again, and a text typed further or a switched conversation keeps its draft.
+    if (!isSent) {
+      return
+    }
+    if (props.conversationId === conversationId && body.value === text) {
+      body.value = ''
+      caret.value = 0
+    } else if (drafts.get(conversationId) === text) {
+      drafts.delete(conversationId)
+    }
+  } finally {
+    isSending.value = false
+  }
 }
 
 const onKeydown = (event: KeyboardEvent) => {
@@ -294,7 +324,9 @@ const onKeydown = (event: KeyboardEvent) => {
       const candidate = list.at(activeIndex.value)
       if (candidate) {
         event.preventDefault()
-        void pick(candidate)
+        pick(candidate).catch((error: unknown) => {
+          console.error(error)
+        })
         return
       }
     }
@@ -302,7 +334,9 @@ const onKeydown = (event: KeyboardEvent) => {
   // Shift+Enter breaks the line, and the Enter that confirms an input method's text is not a send
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault()
-    submit()
+    submit().catch((error: unknown) => {
+      console.error(error)
+    })
   }
 }
 </script>

@@ -88,7 +88,8 @@
             :candidates="mentionCandidates"
             :online-ids="onlineIds"
             :reply-to="replyTo"
-            @send="onSend"
+            :conversation-id="openConversation.id"
+            :on-send="onSend"
             @cancel-reply="replyTo = null"
           />
           <p
@@ -315,12 +316,16 @@ const openDirectAndSelect = async (userId: number) => {
   }
 }
 
+// The reply stays set until the server took the message, like the text of the composer.
 const onSend = async (payload: {
   body: string
   reply: { messageId: number; ping: boolean } | undefined
 }) => {
-  replyTo.value = null
-  await send(payload.body, payload.reply)
+  const isSent = await send(payload.body, payload.reply)
+  if (isSent && replyTo.value?.id === payload.reply?.messageId) {
+    replyTo.value = null
+  }
+  return isSent
 }
 
 const list = ref<InstanceType<typeof ChatMessageList> | null>(null)

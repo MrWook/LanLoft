@@ -616,6 +616,22 @@ describe('useChat', () => {
     })
   })
 
+  it('says that a send failed, so the composer keeps the text', async () => {
+    const $chat = await setup()
+    await $chat.open(10)
+    const answer = vi.mocked(useApiCall).getMockImplementation()
+    vi.mocked(useApiCall).mockImplementation((url, options) =>
+      url === '/general/chat/10/messages' && options.method === 'post'
+        ? Promise.resolve(null)
+        : (answer?.(url, options) ?? Promise.resolve(null)),
+    )
+
+    const isSent = await $chat.send('hi')
+
+    expect(isSent).toBe(false)
+    expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3])
+  })
+
   it('sends a reply with the ping flag and reacts with the right method', async () => {
     server.pages['10 latest'] = [
       message(1, { reactions: [{ emoji: 'a', userIds: [VIEWER_ID] }] }),

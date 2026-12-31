@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type {
@@ -28,38 +28,110 @@ const original: ChatMessage = {
   mentionedUserIds: [],
 }
 
-const renderComposer = (replyTo: ChatMessage | null = null) =>
+interface SendPayload {
+  body: string
+  reply: { messageId: number; ping: boolean } | undefined
+}
+
+// resolves whether the server took the message, like useChat's send
+const onSend = vi.fn<(payload: SendPayload) => Promise<boolean>>()
+
+const renderComposer = (
+  replyTo: ChatMessage | null = null,
+  conversationId = 1,
+) =>
   renderComponent(ChatComposer, {
-    props: { candidates, onlineIds: new Set<number>(), replyTo },
+    props: {
+      candidates,
+      onlineIds: new Set<number>(),
+      replyTo,
+      conversationId,
+      onSend,
+    },
     global: { stubs: { ChatEmojiPicker: true } },
   })
 
+const sentPayloads = () => onSend.mock.calls.map(([payload]) => payload)
+
 describe('ChatComposer', () => {
+  beforeEach(() => {
+    onSend.mockReset()
+    onSend.mockResolvedValue(true)
+  })
+
   it('sends on Enter and breaks the line on Shift+Enter', async () => {
     const user = userEvent.setup()
-    const view = renderComposer()
+    renderComposer()
     const input = screen.getByTestId('chat-composer-input')
 
     await user.type(input, 'hello{Shift>}{Enter}{/Shift}world')
 
     expect(input).toHaveValue('hello\nworld')
-    expect(view.emitted().send).toBeUndefined()
+    expect(onSend).not.toHaveBeenCalled()
 
     await user.type(input, '{Enter}')
 
-    expect(view.emitted().send).toEqual([
-      [{ body: 'hello\nworld', reply: undefined }],
-    ])
+    expect(sentPayloads()).toEqual([{ body: 'hello\nworld', reply: undefined }])
     expect(input).toHaveValue('')
+  })
+
+  it('keeps the text when the send fails', async () => {
+    onSend.mockResolvedValue(false)
+    const user = userEvent.setup()
+    renderComposer()
+    const input = screen.getByTestId('chat-composer-input')
+
+    await user.type(input, 'hello{Enter}')
+
+    expect(onSend).toHaveBeenCalledOnce()
+    expect(input).toHaveValue('hello')
+  })
+
+  it('sends once while the send is on its way', async () => {
+    let finish: (isSent: boolean) => void = () => undefined
+    onSend.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve
+      }),
+    )
+    const user = userEvent.setup()
+    renderComposer()
+    const input = screen.getByTestId('chat-composer-input')
+
+    await user.type(input, 'hello{Enter}{Enter}')
+    expect(onSend).toHaveBeenCalledOnce()
+    expect(input).toHaveValue('hello')
+
+    finish(true)
+    await vi.waitFor(() => {
+      expect(input).toHaveValue('')
+    })
+  })
+
+  it('keeps a draft per conversation', async () => {
+    const user = userEvent.setup()
+    const view = renderComposer(null, 1)
+    const input = screen.getByTestId('chat-composer-input')
+
+    await user.type(input, 'for one')
+    await view.rerender({ conversationId: 2 })
+    expect(input).toHaveValue('')
+
+    await user.type(input, 'for two')
+    await view.rerender({ conversationId: 1 })
+    expect(input).toHaveValue('for one')
+
+    await view.rerender({ conversationId: 2 })
+    expect(input).toHaveValue('for two')
   })
 
   it('sends nothing for a text of whitespace', async () => {
     const user = userEvent.setup()
-    const view = renderComposer()
+    renderComposer()
 
     await user.type(screen.getByTestId('chat-composer-input'), '  {Enter}')
 
-    expect(view.emitted().send).toBeUndefined()
+    expect(onSend).not.toHaveBeenCalled()
   })
 
   it('wraps the selection in ** for bold', async () => {
@@ -79,7 +151,7 @@ describe('ChatComposer', () => {
 
   it('suggests the conversation’s people after @ and inserts <@id>', async () => {
     const user = userEvent.setup()
-    const view = renderComposer()
+    renderComposer()
     const input = screen.getByTestId('chat-composer-input')
 
     await user.type(input, 'hi @An')
@@ -93,14 +165,12 @@ describe('ChatComposer', () => {
 
     await user.type(input, '{Enter}')
 
-    expect(view.emitted().send).toEqual([
-      [{ body: 'hi <@5> ', reply: undefined }],
-    ])
+    expect(sentPayloads()).toEqual([{ body: 'hi <@5> ', reply: undefined }])
   })
 
   it('shows the quoted message and the ping switch on reply', async () => {
     const user = userEvent.setup()
-    const view = renderComposer(original)
+    renderComposer(original)
 
     expect(screen.getByTestId('chat-composer-reply')).toHaveTextContent(
       'pages.chat.replyingTo',
@@ -115,8 +185,8 @@ describe('ChatComposer', () => {
 
     await user.type(screen.getByTestId('chat-composer-input'), 'ok{Enter}')
 
-    expect(view.emitted().send).toEqual([
-      [{ body: 'ok', reply: { messageId: 9, ping: true } }],
+    expect(sentPayloads()).toEqual([
+      { body: 'ok', reply: { messageId: 9, ping: true } },
     ])
   })
 
