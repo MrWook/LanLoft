@@ -126,7 +126,8 @@ export default function useBoard() {
     $permissions.checkPermissionByRouteName('boardEdit') && post.canManage
   const canDelete = (post: BoardPostEntry) =>
     $permissions.checkPermissionByRouteName('boardDelete') && post.canManage
-  // the backend refuses a resolved post, a post of another kind and a borrower that owns the post
+  // the backend refuses a resolved post, a post of another kind, a borrower that owns the post and a second borrower
+  // before the return
   const canLend = (post: BoardPostEntry) =>
     $permissions.checkPermissionByRouteName('boardLend') &&
     post.canManage &&

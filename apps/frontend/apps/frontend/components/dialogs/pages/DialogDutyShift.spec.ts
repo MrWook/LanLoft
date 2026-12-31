@@ -7,16 +7,13 @@ import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogDutyShift from './DialogDutyShift.vue'
 
-const { create, update, apiList } = vi.hoisted(() => ({
+const { create, update, apiUsers } = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
-  apiList: vi.fn(),
+  apiUsers: vi.fn(),
 }))
 vi.mock('~/composables/pages/general/useDuty', () => ({
-  default: () => ({ create, update }),
-}))
-vi.mock('~/composables/pages/admin/useUsers', () => ({
-  default: () => ({ apiList }),
+  default: () => ({ create, update, apiUsers }),
 }))
 
 const shift: DutyShiftEntry = {
@@ -37,7 +34,7 @@ describe('DialogDutyShift', () => {
   beforeEach(() => {
     create.mockReset().mockResolvedValue(true)
     update.mockReset().mockResolvedValue(true)
-    apiList.mockReset().mockResolvedValue([])
+    apiUsers.mockReset().mockResolvedValue([])
   })
 
   it('creates an unassigned shift with ISO dates and a trimmed title', async () => {
@@ -98,5 +95,36 @@ describe('DialogDutyShift', () => {
       note: '',
     })
     expect(view.emitted('edit')).toHaveLength(1)
+  })
+
+  it('offers the users of the duty route', async () => {
+    apiUsers.mockResolvedValue([
+      { id: 2, displayName: 'Alyx' },
+      { id: 3, displayName: 'Barney' },
+    ])
+    renderComponent(DialogDutyShift, { props: { modelValue: true } })
+
+    await waitFor(() => {
+      expect(apiUsers).toHaveBeenCalled()
+    })
+    await userEvent.click(screen.getByLabelText('pages.duty.dialog.user'))
+
+    expect(await screen.findByText('Barney')).toBeTruthy()
+    expect(screen.getByText('Alyx')).toBeTruthy()
+  })
+
+  it('keeps the assigned user that the route no longer lists', async () => {
+    apiUsers.mockResolvedValue([{ id: 3, displayName: 'Barney' }])
+    renderComponent(DialogDutyShift, {
+      props: { modelValue: true, data: shift },
+    })
+
+    await waitFor(() => {
+      expect(apiUsers).toHaveBeenCalled()
+    })
+    await userEvent.click(screen.getByLabelText('pages.duty.dialog.user'))
+
+    expect(await screen.findByText('Barney')).toBeTruthy()
+    expect(screen.getAllByText('Alyx').length).toBeGreaterThan(0)
   })
 })

@@ -202,8 +202,17 @@
       </LayoutWidget>
     </VCol>
 
-    <DialogBoardPost v-model="isDialogEditAddOpen" :data="editData" />
-    <DialogBoardLend v-model="isLendDialogOpen" :data="lendData" />
+    <DialogBoardPost
+      v-model="isDialogEditAddOpen"
+      :data="editData"
+      @save="$board.load"
+      @edit="$board.load"
+    />
+    <DialogBoardLend
+      v-model="isLendDialogOpen"
+      :data="lendData"
+      @lend="$board.load"
+    />
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"

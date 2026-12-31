@@ -73,8 +73,8 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import { ruleRequire } from '~/utils/formRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useDuty from '~/composables/pages/general/useDuty'
-import useUsers from '~/composables/pages/admin/useUsers'
 import { type DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
+import { type DutyUserEntry } from '@repo/shared/src/api/general/duty/dutyUsers.schema'
 import {
   DUTY_NOTE_MAX_LENGTH,
   DUTY_TITLE_MAX_LENGTH,
@@ -123,13 +123,12 @@ const ruleEndAfterStart = (value: string) =>
   new Date(value) > new Date(model.value.start) ||
   $i18n.t('pages.duty.dialog.endAfterStart')
 
-// only the admins who plan the rota open this dialog, so the user list is theirs to read
-const users = ref<{ id: number; username: string; nickname: string | null }[]>(
-  [],
-)
-const $users = useUsers()
+// The names come from the duty route, which the planners may read, not from the user admin list, which a planner
+// who is no admin is refused.
+const $duty = useDuty()
+const users = ref<DutyUserEntry[]>([])
 const loadUsers = async () => {
-  users.value = await $users.apiList()
+  users.value = await $duty.apiUsers()
 }
 watch(
   isDialogOpen,
@@ -145,13 +144,19 @@ watch(
   { immediate: true },
 )
 
-const userItems = computed(() => [
-  { value: null, title: $i18n.t('pages.duty.dialog.unassigned') },
-  ...users.value.map(({ id, username, nickname }) => ({
-    value: id,
-    title: nickname ?? username,
-  })),
-])
+// The route lists the active users only, so the person a shift went to before they were deactivated is added from
+// the shift itself, otherwise the field would show a bare id.
+const userItems = computed(() => {
+  const assigned = props.data?.user
+  const list =
+    assigned && !users.value.some(({ id }) => id === assigned.id)
+      ? [...users.value, assigned]
+      : users.value
+  return [
+    { value: null, title: $i18n.t('pages.duty.dialog.unassigned') },
+    ...list.map(({ id, displayName }) => ({ value: id, title: displayName })),
+  ]
+})
 
 const toBody = () => ({
   title: model.value.title.trim(),
@@ -165,7 +170,6 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const $duty = useDuty()
 const onSave = async () => {
   if (!(new Date(model.value.end) > new Date(model.value.start))) {
     return

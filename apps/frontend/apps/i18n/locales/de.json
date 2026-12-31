@@ -1397,6 +1397,7 @@
         "title": "Titel",
         "body": "Beschreibung",
         "resolved": "Erledigt",
+        "kindLocked": "Erst als zurückgegeben markieren, dann lässt sich die Art ändern.",
         "resolvedLocked": "Erst als zurückgegeben markieren, dann lässt sich der Beitrag erledigen."
       },
       "lendDialog": {
@@ -1602,7 +1603,8 @@
       "nicknameTaken": "Diesen Spitznamen gibt es schon.",
       "downloadNameTaken": "Einen Download mit diesem Namen gibt es schon.",
       "downloadSourceInvalid": "Ein Download braucht entweder eine Datei oder einen gültigen Link. Größe und Prüfsumme gibt man nur bei einem Link an und sie müssen gültig sein, bei einer Datei werden beide berechnet.",
-      "boardLendInvalid": "Nur ein Leih-Post hat einen Ausleiher, der Ausleiher darf nicht der Besitzer sein, und ein verliehener Post kann nicht erledigt werden.",
+      "boardLendInvalid": "Nur ein offener Leih-Post hat einen Ausleiher, und der Ausleiher darf nicht der Besitzer sein.",
+      "boardLoanActive": "Das Ding ist verliehen. Trage erst die Rückgabe ein.",
       "dutyShiftInvalid": "Eine Schicht muss nach ihrem Beginn enden.",
       "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",

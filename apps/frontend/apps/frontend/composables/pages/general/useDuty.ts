@@ -4,6 +4,10 @@ import usePermissions from '~/composables/usePermissions'
 import useTimeZone from '~/composables/useTimeZone'
 import type { CreateDutyShiftBodySchema } from '@repo/shared/src/api/general/duty/createDutyShift.schema'
 import type { NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
+import type {
+  DutyUserEntry,
+  DutyUsersPayloadSchema,
+} from '@repo/shared/src/api/general/duty/dutyUsers.schema'
 import type { EditDutyShiftBodySchema } from '@repo/shared/src/api/general/duty/editDutyShift.schema'
 import type {
   DutyShiftEntry,
@@ -22,6 +26,16 @@ export default function useDuty() {
   // the route of the big screen, it is public and shows no note
   const apiNow = async () => {
     return await useApiCall<NowDutyPayloadSchema>(`${apiBasePath}/now`, {})
+  }
+
+  // The people a shift can go to. The route sits behind dutyCreate, so a planner who is no admin reads the names
+  // without the user admin list. A failed load leaves the picker with "unassigned" only.
+  const apiUsers = async (): Promise<DutyUserEntry[]> => {
+    const payload = await useApiCall<DutyUsersPayloadSchema>(
+      `${apiBasePath}/users`,
+      {},
+    )
+    return payload?.users ?? []
   }
 
   const shifts = ref<DutyShiftEntry[]>([])
@@ -94,6 +108,7 @@ export default function useDuty() {
   return {
     apiList,
     apiNow,
+    apiUsers,
     load,
     isLoaded,
     shifts,

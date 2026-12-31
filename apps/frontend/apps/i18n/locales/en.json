@@ -1397,6 +1397,7 @@
         "title": "Title",
         "body": "Description",
         "resolved": "Resolved",
+        "kindLocked": "Mark it as returned first, then the kind can change.",
         "resolvedLocked": "Mark it as returned first, then the post can be resolved."
       },
       "lendDialog": {
@@ -1602,7 +1603,8 @@
       "nicknameTaken": "This nickname is taken already.",
       "downloadNameTaken": "A download with this name already exists.",
       "downloadSourceInvalid": "A download needs either a file or a valid link. Size and checksum are typed only for a link and must be valid, a file gets both computed.",
-      "boardLendInvalid": "Only a lend post has a borrower, the borrower cannot be the owner, and a lent post cannot be resolved.",
+      "boardLendInvalid": "Only an open lend post has a borrower, and the borrower cannot be the owner.",
+      "boardLoanActive": "It is lent out. Mark it as returned first.",
       "dutyShiftInvalid": "A duty shift must end after it starts.",
       "permissionNotHeld": "You can only hand out the permissions your own group holds.",
       "passwordChangeRequired": "Choose a new password first.",

@@ -15,6 +15,9 @@
             name="kind"
             :label="$t('pages.board.dialog.kind')"
             :items="kindItems"
+            :disabled="isLent"
+            :hint="isLent ? $t('pages.board.dialog.kindLocked') : undefined"
+            :persistent-hint="isLent"
             data-testid="board-dialog-kind"
           />
         </VCol>
@@ -89,7 +92,8 @@ const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
 
 const isEdit = computed(() => Boolean(props.data))
-// the backend refuses to resolve a post while somebody borrowed it, so the thing has to come back first
+// the backend refuses to resolve a post or change its kind while somebody borrowed it, so the thing has to come back
+// first
 const isLent = computed(() => props.data?.borrower != null)
 
 const kindItems = computed(() =>

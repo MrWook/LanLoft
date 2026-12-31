@@ -528,5 +528,93 @@ describe('PageServer', () => {
         within(getServerWidget('Terraria')).queryByTestId('server-history'),
       ).not.toBeInTheDocument()
     })
+
+    // server 1 with the answer of the last poll changed, a server that stopped answering has an empty name
+    const offlineServers = () => [
+      createServer({ id: 1, info: { serverName: '' } as never }),
+      servers[1],
+      servers[2],
+    ]
+
+    it('should not load the strips again on an update that changes no state', async () => {
+      const $gameServers = mockGameServers()
+      await renderPage()
+      await flushPromises()
+      expect($gameServers.apiHistory).toHaveBeenCalledTimes(2)
+
+      $gameServers.apiList.mockResolvedValue([
+        createServer({ id: 1, info: { players: [] } as never }),
+        servers[1],
+        servers[2],
+      ])
+      publishLiveUpdate(LiveUpdateTopic.GAME_SERVERS)
+      await flushPromises()
+
+      expect($gameServers.apiList).toHaveBeenCalledTimes(2)
+      expect($gameServers.apiHistory).toHaveBeenCalledTimes(2)
+    })
+
+    it('should load the strip of a server again once its state changed', async () => {
+      const $gameServers = mockGameServers()
+      await renderPage()
+      await flushPromises()
+
+      $gameServers.apiList.mockResolvedValue(offlineServers())
+      publishLiveUpdate(LiveUpdateTopic.GAME_SERVERS)
+      await flushPromises()
+
+      expect($gameServers.apiHistory).toHaveBeenCalledTimes(3)
+      expect($gameServers.apiHistory).toHaveBeenLastCalledWith(1, 24)
+    })
+
+    it('should load an old strip again on the next update', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const $gameServers = mockGameServers()
+      await renderPage()
+      await flushPromises()
+
+      vi.setSystemTime(Date.now() + 5 * 60 * 1000)
+      // a reload answers a new list, as the request does
+      $gameServers.apiList.mockResolvedValue([...servers])
+      publishLiveUpdate(LiveUpdateTopic.GAME_SERVERS)
+      await flushPromises()
+
+      expect($gameServers.apiHistory).toHaveBeenCalledTimes(4)
+    })
+
+    it('should keep the strip of the last request when an older answer arrives later', async () => {
+      const $gameServers = mockGameServers()
+      // replaced by the resolver of the first request, the default is never called
+      let answerFirst: (value: unknown) => void = () => undefined
+      $gameServers.apiHistory.mockImplementation((id: number) =>
+        id === 1
+          ? // eslint-disable-next-line compat/compat
+            new Promise((resolve) => {
+              answerFirst = resolve
+            })
+          : // eslint-disable-next-line compat/compat
+            Promise.resolve({ events: [], onlineBefore: null }),
+      )
+      await renderPage()
+      await flushPromises()
+      const slowAnswer = answerFirst
+
+      // the server went down, the second request answers at once with the outage
+      $gameServers.apiHistory.mockResolvedValue({
+        events: [{ online: false, at: hoursAgo(1) }],
+        onlineBefore: true,
+      })
+      $gameServers.apiList.mockResolvedValue(offlineServers())
+      publishLiveUpdate(LiveUpdateTopic.GAME_SERVERS)
+      await flushPromises()
+      expect(segmentsOf('Counter-Strike 2')[1]).toContain('bg-error')
+
+      slowAnswer({ events: [], onlineBefore: true })
+      await flushPromises()
+
+      const classes = segmentsOf('Counter-Strike 2')
+      expect(classes).toHaveLength(2)
+      expect(classes[1]).toContain('bg-error')
+    })
   })
 })

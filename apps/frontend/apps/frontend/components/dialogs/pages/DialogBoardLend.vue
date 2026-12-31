@@ -8,7 +8,7 @@
       <p class="text-body-2 text-medium-emphasis mb-4">
         {{ $t('pages.board.lendDialog.text', { title: data?.title ?? '' }) }}
       </p>
-      <VSelect
+      <VAutocomplete
         v-model="borrowerId"
         name="borrower"
         :label="$t('pages.board.lendDialog.borrower')"
@@ -16,6 +16,7 @@
         item-title="displayName"
         item-value="id"
         :rules="[ruleRequire]"
+        auto-select-first
         data-testid="board-lend-borrower"
       />
     </template>
@@ -45,7 +46,8 @@ const $board = useBoard()
 
 const borrowerId = ref<number | null>(null)
 
-// the owner cannot borrow their own thing, the backend refuses it
+// the owner cannot borrow their own thing, the backend refuses it. The picker filters by the typed name, as a
+// party has too many attendees to scroll through
 const borrowers = computed(() =>
   $attendees.attendees.value.filter(({ id }) => id !== props.data?.author.id),
 )

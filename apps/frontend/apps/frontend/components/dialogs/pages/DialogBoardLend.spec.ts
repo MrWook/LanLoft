@@ -71,6 +71,29 @@ describe('DialogBoardLend', () => {
     expect(view.emitted('lend')).toHaveLength(1)
   })
 
+  it('finds the borrower by typing a part of the name', async () => {
+    attendees.value = [
+      attendee(1, 'Gordon'),
+      attendee(2, 'Alyx'),
+      attendee(3, 'Barney'),
+      attendee(5, 'Eli'),
+    ]
+    renderComponent(DialogBoardLend, {
+      props: { modelValue: true, data: post },
+    })
+
+    await userEvent.type(
+      screen.getByLabelText('pages.board.lendDialog.borrower'),
+      'arn',
+    )
+    const options = await screen.findAllByRole('option')
+    expect(options.map(({ textContent }) => textContent)).toEqual(['Barney'])
+    await userEvent.click(options[0])
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(lend).toHaveBeenCalledWith(4, 3)
+  })
+
   it('does not lend without a borrower', async () => {
     renderComponent(DialogBoardLend, {
       props: { modelValue: true, data: post },

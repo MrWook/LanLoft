@@ -241,27 +241,70 @@ const isOffline = (server: ListGameServerEntry) => {
 const HISTORY_HOURS = 24
 const HISTORY_MS = HISTORY_HOURS * 60 * 60 * 1000
 
+// A strip older than this is loaded again on the next update of the list, so its right edge keeps up with the time
+const HISTORY_REFRESH_MS = 5 * 60 * 1000
+
 interface StripHistory {
   history: GameServerHistoryPayloadSchema
   // the right edge of the strip, the time the history was loaded
   loadedAt: number
+  // the state of the server in the list when the history was loaded, a change of it is a new event at the right edge
+  online: boolean
 }
 const histories = ref<Record<number, StripHistory>>({})
+// The number of the last request per server. The list updates on every poll that changes a server, so a slow answer
+// can arrive after the one of a later request, and only the answer of the last request is kept.
+const historyRequests = new Map<number, number>()
+
+const needsHistory = (server: ListGameServerEntry, now: number) => {
+  const entry = histories.value[server.id]
+  if (!entry) {
+    return true
+  }
+  return (
+    entry.online !== isOnline(server) ||
+    now - entry.loadedAt >= HISTORY_REFRESH_MS
+  )
+}
+
+const loadHistory = async (server: ListGameServerEntry) => {
+  const request = (historyRequests.get(server.id) ?? 0) + 1
+  historyRequests.set(server.id, request)
+  const online = isOnline(server)
+  const history = await $gameServers.apiHistory(server.id, HISTORY_HOURS)
+  // a failed load keeps the strip that is shown, and a server removed meanwhile gets none
+  if (!history || historyRequests.get(server.id) !== request) {
+    return
+  }
+  histories.value = {
+    ...histories.value,
+    [server.id]: { history, loadedAt: Date.now(), online },
+  }
+}
+
+// The list changes with every player who joins, so only the strips whose state changed, the new ones and the old
+// ones are loaded again, side by side.
 const loadHistories = async () => {
-  const loaded: Record<number, StripHistory> = {}
-  for (const server of servers.value ?? []) {
-    if (server.customServer) {
-      continue
-    }
-    const history = await $gameServers.apiHistory(server.id, HISTORY_HOURS)
-    if (history) {
-      loaded[server.id] = { history, loadedAt: Date.now() }
+  const polled = (servers.value ?? []).filter((server) => !server.customServer)
+  const ids = new Set(polled.map(({ id }) => id))
+  for (const id of historyRequests.keys()) {
+    if (!ids.has(id)) {
+      historyRequests.delete(id)
     }
   }
-  histories.value = loaded
+  histories.value = Object.fromEntries(
+    Object.entries(histories.value).filter(([id]) => ids.has(Number(id))),
+  )
+  const now = Date.now()
+  // eslint-disable-next-line compat/compat
+  await Promise.all(
+    polled
+      .filter((server) => needsHistory(server, now))
+      .map((server) => loadHistory(server)),
+  )
 }
-// Loaded in the browser only: on the server the Nuxt context is gone after the first await of the loop, and the
-// strip's right edge is the time of loading anyway. It follows the list, so a live update of the servers reloads it too
+// Loaded in the browser only: on the server the Nuxt context is gone after the first await, and the strip's right
+// edge is the time of loading anyway. It follows the list, so a live update of the servers reloads what changed
 onMounted(loadHistories)
 watch(servers, loadHistories)
 

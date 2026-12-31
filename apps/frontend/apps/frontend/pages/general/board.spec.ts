@@ -4,9 +4,11 @@ import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
+import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import { setLiveUpdatesConnected } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
 import BoardPage from './board.vue'
@@ -30,6 +32,19 @@ const post = (overrides: Partial<BoardPostEntry>): BoardPostEntry => ({
   ...overrides,
 })
 
+const attendeeAlyx: AttendeeEntry = {
+  ...alyx,
+  username: 'alyx',
+  clanTag: null,
+  steam: null,
+  discord: null,
+  battleNet: null,
+  epic: null,
+  seat: null,
+  playing: [],
+  tournaments: [],
+}
+
 const mockList = (posts: BoardPostEntry[]) => {
   vi.mocked(useApiCall).mockImplementation(async (url, options) => {
     if (options?.method && options.method !== 'get') {
@@ -47,6 +62,7 @@ const render = async () =>
 describe('board page', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
+    setLiveUpdatesConnected(false)
     grantPermissions('boardList')
     useUser().user.value.userId = 1
   })
@@ -190,6 +206,65 @@ describe('board page', () => {
         'pages.board.messages.returned',
       )
     })
+  })
+
+  // Each dialog keeps a board of its own, so when no live update arrives only the page's reload shows the change. The
+  // connection counts as up, which stops the poll that would otherwise refresh the page as well.
+  it('reloads the list after the post dialog saved, without a live update', async () => {
+    setLiveUpdatesConnected(true)
+    grantPermissions('boardList', 'boardCreate')
+    // a copy per answer, as from the network, so only a reload shows the new post
+    let posts = [post({ id: 1, title: 'Headset' })]
+    vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
+      options?.method && options.method !== 'get'
+        ? { ok: true }
+        : { posts: structuredClone(posts) },
+    )
+    await render()
+    await screen.findByText('Headset')
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+    await userEvent.type(
+      await screen.findByLabelText('pages.board.dialog.title'),
+      'Charger',
+    )
+    posts = [post({ id: 2, title: 'Charger' }), ...posts]
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(await screen.findByText('Charger')).toBeTruthy()
+    expect(screen.getAllByTestId('board-post')).toHaveLength(2)
+  })
+
+  it('reloads the list after the lend dialog lent the thing, without a live update', async () => {
+    setLiveUpdatesConnected(true)
+    grantPermissions('boardList', 'boardLend')
+    const cable = post({
+      id: 1,
+      kind: BoardPostKind.LEND,
+      title: 'Cable',
+      author: gordon,
+      canManage: true,
+    })
+    let posts = [cable]
+    vi.mocked(useApiCall).mockImplementation(async (url, options) => {
+      if (options?.method && options.method !== 'get') {
+        return { ok: true }
+      }
+      return url === '/general/attendees'
+        ? { attendees: [attendeeAlyx] }
+        : { posts: structuredClone(posts) }
+    })
+    await render()
+
+    await userEvent.click(await screen.findByTestId('board-lend'))
+    await userEvent.click(
+      await screen.findByLabelText('pages.board.lendDialog.borrower'),
+    )
+    await userEvent.click(await screen.findByRole('option', { name: 'Alyx' }))
+    posts = [{ ...cable, borrower: alyx, lentAt: '2019-11-22T11:00:00.000Z' }]
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(await screen.findByTestId('board-lent')).toBeTruthy()
   })
 
   it('opens the borrower picker from the lend button', async () => {

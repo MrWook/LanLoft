@@ -94,6 +94,25 @@ describe('DialogBoardPost', () => {
     expect(screen.getByLabelText('pages.board.dialog.resolved')).toBeDisabled()
   })
 
+  it('locks the kind while the post is lent and says why', () => {
+    renderDialog({
+      ...post,
+      borrower: { id: 2, displayName: 'Alyx' },
+      lentAt: '2019-11-22T11:00:00.000Z',
+    })
+
+    expect(screen.getByLabelText('pages.board.dialog.kind')).toBeDisabled()
+    expect(
+      screen.getByText('pages.board.dialog.kindLocked'),
+    ).toBeInTheDocument()
+  })
+
+  it('lets the kind of a free post change', () => {
+    renderDialog(post)
+
+    expect(screen.getByLabelText('pages.board.dialog.kind')).toBeEnabled()
+  })
+
   it('keeps the dialog open when the change fails', async () => {
     update.mockResolvedValue(false)
     const view = renderDialog(post)
