@@ -1,6 +1,7 @@
 import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 import manifest from './config/manifest'
 import head from './config/head'
+import fileRevision from './config/fileRevision'
 import { OFFLINE_URL_PATTERN } from './app/utils/offlinePaths'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
@@ -106,7 +107,12 @@ export default defineNuxtConfig({
       // which left the push without a service worker.
       navigateFallback: null,
       // The static page that failed navigations show, so it has to be precached
-      additionalManifestEntries: [{ url: '/offline.html', revision: '1' }],
+      additionalManifestEntries: [
+        {
+          url: '/offline.html',
+          revision: fileRevision(`${__dirname}/public/offline.html`),
+        },
+      ],
       runtimeCaching: [
         {
           // The server-rendered HTML of the info pages opens from the cache once visited. The pattern is derived from
@@ -117,6 +123,8 @@ export default defineNuxtConfig({
             cacheName: 'pages-offline',
             networkTimeoutSeconds: 3,
             expiration: { maxEntries: 50 },
+            // a redirect (e.g. to the login) must not be replayed offline
+            cacheableResponse: { statuses: [200] },
             // a page that was never visited
             precacheFallback: { fallbackURL: '/offline.html' },
           },
