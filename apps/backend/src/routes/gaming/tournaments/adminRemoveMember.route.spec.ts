@@ -10,6 +10,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import adminRemoveMemberRoute from './adminRemoveMember.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
 const removeMember = async (url = '/tournaments/3/admin/members/12') =>
   await injectAs(adminRemoveMemberRoute, { method: 'DELETE', url })
@@ -34,7 +35,7 @@ describe('DELETE /gaming/tournaments/:id/admin/members/:memberId', () => {
   it('should remove the member of a tournament that has not started', async () => {
     const removeMemberMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'removeMember')
-      .mockResolvedValue()
+      .mockResolvedValue(noFeatureGroupChange())
 
     const response = await removeMember()
 

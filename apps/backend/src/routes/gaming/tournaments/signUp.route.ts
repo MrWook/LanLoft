@@ -16,6 +16,7 @@ import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import requireRequestUser from './helper/requireRequestUser'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 import { OPEN_STATUSES } from './helper/teamChangeStatuses'
+import publishFeatureGroupChange from '../../../services/chat/publishFeatureGroupChange'
 
 // A single player's team is named after their username, which may clash with a team's name or, cut to the length of a
 // team name, with another long username, so the sign-up tries the name with a number after it
@@ -66,8 +67,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const repository = new TournamentTeamsRepository(fastify.db)
-      const createTeam = async (name: string) =>
-        await repository.createTeam(
+      const createTeam = async (name: string) => {
+        const { id, groupChange } = await repository.createTeam(
           request.params.id,
           {
             name,
@@ -76,6 +77,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           },
           OPEN_STATUSES,
         )
+        publishFeatureGroupChange(fastify, groupChange)
+        return { id }
+      }
 
       const name = request.body.name?.trim()
       if (tournament.teamSize !== 1 && !name) {

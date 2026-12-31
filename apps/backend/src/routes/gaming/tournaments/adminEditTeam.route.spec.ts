@@ -26,7 +26,7 @@ const edit = async (payload: object, url = '/tournaments/3/admin/teams/7') =>
 const spyOnTeams = () => ({
   updateTeamMock: vi
     .spyOn(TournamentTeamsRepository.prototype, 'updateTeam')
-    .mockResolvedValue(),
+    .mockResolvedValue(null),
   setCheckedInMock: vi
     .spyOn(TournamentTeamsRepository.prototype, 'setCheckedIn')
     .mockResolvedValue(),

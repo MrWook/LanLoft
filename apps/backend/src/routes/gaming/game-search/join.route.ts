@@ -4,6 +4,7 @@ import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { gameSearchParamsSchema } from '@repo/shared/src/api/gaming/gameSearch/updateGameSearchStatus.schema'
 import GameSearchRepository from '../../../db/repository/GameSearch'
 import rethrowGameSearchError from '../../../services/gameSearch/rethrowGameSearchError'
+import publishFeatureGroupChange from '../../../services/chat/publishFeatureGroupChange'
 import requireRequestUser from '../tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -31,11 +32,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const user = requireRequestUser(fastify, request, 'gameSearchJoin')
 
       try {
-        await new GameSearchRepository(fastify.db).join(
+        const change = await new GameSearchRepository(fastify.db).join(
           request.params.id,
           user.userId,
           new Date(),
         )
+        publishFeatureGroupChange(fastify, change)
       } catch (error) {
         rethrowGameSearchError(fastify, error, 'gameSearchJoin')
       }

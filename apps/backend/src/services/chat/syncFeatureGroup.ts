@@ -24,6 +24,12 @@ export interface FeatureGroupChange {
   removed: number[]
 }
 
+export const noFeatureGroupChange = (): FeatureGroupChange => ({
+  conversationId: null,
+  added: [],
+  removed: [],
+})
+
 // A name is cut by characters, so an emoji at the cut is not split in two.
 const cutName = (name: string): string =>
   Array.from(name).slice(0, CHAT_NAME_MAX_LENGTH).join('')
@@ -73,11 +79,6 @@ const syncFeatureGroup = async (
   tx: Executor,
   input: FeatureGroupInput,
 ): Promise<FeatureGroupChange> => {
-  const nothing: FeatureGroupChange = {
-    conversationId: null,
-    added: [],
-    removed: [],
-  }
   const setting = (
     await tx
       .select({ value: settingsTable.value })
@@ -86,11 +87,11 @@ const syncFeatureGroup = async (
       .execute()
   ).at(0)
   if (setting?.value !== 'true') {
-    return nothing
+    return noFeatureGroupChange()
   }
   const isActive = await isChatMenuActive(tx)
   if (!isActive) {
-    return nothing
+    return noFeatureGroupChange()
   }
 
   const wanted = [...new Set(input.memberIds)]
@@ -98,7 +99,7 @@ const syncFeatureGroup = async (
   let group = await findFeatureGroup(tx, input.feature, input.featureId, true)
   if (!group) {
     if (wanted.length < 2) {
-      return nothing
+      return noFeatureGroupChange()
     }
     const [{ insertId }] = await tx
       .insert(chatConversationsTable)

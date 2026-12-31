@@ -10,6 +10,8 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import joinTeamRoute from './joinTeam.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
+import { chatLiveUpdates } from '~/tests/chat/chatRoutes'
 
 const join = async (url = '/tournaments/3/teams/7/join') =>
   await injectAs(joinTeamRoute, { method: 'POST', url })
@@ -34,7 +36,7 @@ describe('POST /gaming/tournaments/:id/teams/:teamId/join', () => {
   it('should add the user to the team while the sign-ups are open', async () => {
     const addMemberMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'addMember')
-      .mockResolvedValue()
+      .mockResolvedValue(noFeatureGroupChange())
 
     const response = await join()
 
@@ -43,6 +45,29 @@ describe('POST /gaming/tournaments/:id/teams/:teamId/join', () => {
       TournamentStatus.REGISTRATION,
       TournamentStatus.CHECK_IN,
     ])
+  })
+
+  it('should publish conversation.changed to the added and the removed of the team group', async () => {
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendToUsers = vi.spyOn(liveUpdates, 'sendToUsers')
+    vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'addMember',
+    ).mockResolvedValue({ conversationId: 12, added: [4, 5], removed: [] })
+
+    const response = await injectAs(
+      joinTeamRoute,
+      { method: 'POST', url: '/tournaments/3/teams/7/join' },
+      undefined,
+      undefined,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(sendToUsers).toHaveBeenCalledWith([4, 5], {
+      kind: 'conversation.changed',
+      conversationId: 12,
+    })
   })
 
   it.each([

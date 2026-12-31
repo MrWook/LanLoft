@@ -16,6 +16,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import signUpRoute from './signUp.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
 const OPEN = [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN]
 
@@ -58,7 +59,7 @@ describe('POST /gaming/tournaments/:id/teams', () => {
       findTournament(1)
       const createTeamMock = vi
         .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
-        .mockResolvedValue({ id: 11 })
+        .mockResolvedValue({ id: 11, groupChange: noFeatureGroupChange() })
 
       const response = await signUp(payload)
 
@@ -80,7 +81,7 @@ describe('POST /gaming/tournaments/:id/teams', () => {
     findTournament(1)
     const createTeamMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
-      .mockResolvedValue({ id: 11 })
+      .mockResolvedValue({ id: 11, groupChange: noFeatureGroupChange() })
 
     const response = await injectAs(
       signUpRoute,
@@ -106,7 +107,7 @@ describe('POST /gaming/tournaments/:id/teams', () => {
       .mockRejectedValueOnce(
         new TournamentError(ErrorCodes.tournamentTeamNameTaken),
       )
-      .mockResolvedValue({ id: 11 })
+      .mockResolvedValue({ id: 11, groupChange: noFeatureGroupChange() })
 
     const response = await injectAs(
       signUpRoute,
@@ -161,7 +162,7 @@ describe('POST /gaming/tournaments/:id/teams', () => {
     findTournament(3)
     const createTeamMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
-      .mockResolvedValue({ id: 12 })
+      .mockResolvedValue({ id: 12, groupChange: noFeatureGroupChange() })
 
     const response = await signUp({ name: ' Team Rocket ' })
 

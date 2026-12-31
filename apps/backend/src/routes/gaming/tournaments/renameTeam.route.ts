@@ -9,6 +9,7 @@ import requireRequestUser from './helper/requireRequestUser'
 import requireTeamCaptain from './helper/requireTeamCaptain'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 import { OPEN_STATUSES } from './helper/teamChangeStatuses'
+import { publishFeatureGroupRename } from '../../../services/chat/publishFeatureGroupChange'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -58,7 +59,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       try {
-        await new TournamentTeamsRepository(fastify.db).updateTeam(
+        const conversationId = await new TournamentTeamsRepository(
+          fastify.db,
+        ).updateTeam(
           request.params.id,
           request.params.teamId,
           { name: request.body.name.trim() },
@@ -66,6 +69,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           // checked again under the tournament's lock, as the captain may have left or handed the team on meanwhile
           user.userId,
         )
+        await publishFeatureGroupRename(fastify, conversationId)
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentTeamRename')
       }

@@ -15,6 +15,11 @@ import { ErrorCodes } from '../../fastify/errors/customErrors'
 import isDuplicateEntry from '../isDuplicateEntry'
 import isMissingReference from '../isMissingReference'
 import {
+  renameTeamGroup,
+  syncTeamGroup,
+} from '../../services/chat/syncTeamGroup'
+import type { FeatureGroupChange } from '../../services/chat/syncFeatureGroup'
+import {
   TournamentStatus,
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -222,7 +227,7 @@ class TournamentTeamsRepository {
       members: NewTeamMember[]
     },
     allowedStatuses: TournamentStatus[],
-  ): Promise<{ id: number }> {
+  ): Promise<{ id: number; groupChange: FeatureGroupChange }> {
     return await this.withLockedTournament(
       tournamentId,
       allowedStatuses,
@@ -242,7 +247,7 @@ class TournamentTeamsRepository {
         }
 
         const now = new Date()
-        return await refuseDuplicates(
+        const teamId = await refuseDuplicates(
           async () => {
             const [{ id }] = await transaction
               .insert(tournamentTeamsTable)
@@ -263,13 +268,18 @@ class TournamentTeamsRepository {
                 )
                 .execute()
             }
-            return { id }
+            return id
           },
           {
             [TEAM_NAME_INDEX]: ErrorCodes.tournamentTeamNameTaken,
             [MEMBER_USER_INDEX]: ErrorCodes.tournamentAlreadySignedUp,
           },
         )
+        // the chat group follows the team in the transaction that holds the tournament's lock
+        return {
+          id: teamId,
+          groupChange: await syncTeamGroup(transaction, teamId),
+        }
       },
     )
   }
@@ -279,8 +289,8 @@ class TournamentTeamsRepository {
     teamId: number,
     member: NewTeamMember,
     allowedStatuses: TournamentStatus[],
-  ): Promise<void> {
-    await this.withLockedTournament(
+  ): Promise<FeatureGroupChange> {
+    return await this.withLockedTournament(
       tournamentId,
       allowedStatuses,
       async (transaction, tournament) => {
@@ -306,6 +316,7 @@ class TournamentTeamsRepository {
               .execute(),
           { [MEMBER_USER_INDEX]: ErrorCodes.tournamentAlreadySignedUp },
         )
+        return await syncTeamGroup(transaction, teamId)
       },
     )
   }
@@ -317,8 +328,8 @@ class TournamentTeamsRepository {
     allowedStatuses: TournamentStatus[],
     ofTeamId?: number,
     captainUserId?: number,
-  ): Promise<void> {
-    await this.withLockedTournament(
+  ): Promise<FeatureGroupChange> {
+    return await this.withLockedTournament(
       tournamentId,
       allowedStatuses,
       async (transaction, tournament) => {
@@ -351,12 +362,15 @@ class TournamentTeamsRepository {
           .delete(tournamentTeamMembersTable)
           .where(eq(tournamentTeamMembersTable.id, memberId))
           .execute()
+        // before afterMemberLeft, which may delete an emptied team the sync still has to read
+        const groupChange = await syncTeamGroup(transaction, members[0].teamId)
         await this.afterMemberLeft(
           transaction,
           members[0],
           tournament.minTeamSize,
           true,
         )
+        return groupChange
       },
     )
   }
@@ -439,8 +453,8 @@ class TournamentTeamsRepository {
     changes: { name?: string },
     allowedStatuses: TournamentStatus[],
     captainUserId?: number,
-  ): Promise<void> {
-    await this.withLockedTournament(
+  ): Promise<number | null> {
+    return await this.withLockedTournament(
       tournamentId,
       allowedStatuses,
       async (transaction) => {
@@ -454,7 +468,7 @@ class TournamentTeamsRepository {
           )
         }
         if (changes.name === undefined) {
-          return
+          return null
         }
 
         await refuseDuplicates(
@@ -466,6 +480,8 @@ class TournamentTeamsRepository {
               .execute(),
           { [TEAM_NAME_INDEX]: ErrorCodes.tournamentTeamNameTaken },
         )
+        // the id of the team's chat group, when it has one, so the route can tell its members
+        return await renameTeamGroup(transaction, teamId)
       },
     )
   }

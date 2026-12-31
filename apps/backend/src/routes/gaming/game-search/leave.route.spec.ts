@@ -9,6 +9,8 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import leaveRoute from './leave.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
+import { chatLiveUpdates } from '~/tests/chat/chatRoutes'
 
 const leave = async (url = '/tournaments/3/players/me') =>
   await injectAs(leaveRoute, { method: 'DELETE', url })
@@ -30,12 +32,36 @@ describe('DELETE /gaming/game-search/:id/players/me', () => {
   it('should remove the user from the search', async () => {
     const leaveMock = vi
       .spyOn(GameSearchRepository.prototype, 'leave')
-      .mockResolvedValue()
+      .mockResolvedValue(noFeatureGroupChange())
 
     const response = await leave()
 
     expect(response.statusCode).toBe(200)
     expect(leaveMock).toHaveBeenCalledWith(3, 5)
+  })
+
+  it('should publish conversation.changed to the added and the removed of the search group', async () => {
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendToUsers = vi.spyOn(liveUpdates, 'sendToUsers')
+    vi.spyOn(GameSearchRepository.prototype, 'leave').mockResolvedValue({
+      conversationId: 12,
+      added: [],
+      removed: [6],
+    })
+
+    const response = await injectAs(
+      leaveRoute,
+      { method: 'DELETE', url: '/tournaments/3/players/me' },
+      undefined,
+      undefined,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(sendToUsers).toHaveBeenCalledWith([6], {
+      kind: 'conversation.changed',
+      conversationId: 12,
+    })
   })
 
   it('should answer with the code of the creator who cannot leave', async () => {

@@ -10,6 +10,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import kickMemberRoute from './kickMember.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
 const kick = async (url = '/tournaments/3/teams/7/members/12') =>
   await injectAs(kickMemberRoute, { method: 'DELETE', url })
@@ -42,7 +43,7 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
 
   it('should remove another member of the team for its captain while the sign-ups are open', async () => {
     const removeMemberMock = setup({ teamId: 7, isCaptain: true })
-    removeMemberMock.mockResolvedValue()
+    removeMemberMock.mockResolvedValue(noFeatureGroupChange())
 
     const response = await kick()
 

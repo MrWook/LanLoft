@@ -10,6 +10,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import leaveRoute from './leave.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
 const leave = async (url = '/tournaments/3/leave') =>
   await injectAs(leaveRoute, { method: 'POST', url })
@@ -37,7 +38,7 @@ describe('POST /gaming/tournaments/:id/leave', () => {
       .mockResolvedValue({ teamId: 7, memberId: 12, isCaptain: false })
     const removeMemberMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'removeMember')
-      .mockResolvedValue()
+      .mockResolvedValue(noFeatureGroupChange())
 
     const response = await leave()
 

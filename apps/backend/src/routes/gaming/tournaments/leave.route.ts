@@ -6,6 +6,7 @@ import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
 import requireRequestUser from './helper/requireRequestUser'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 import { OPEN_STATUSES } from './helper/teamChangeStatuses'
+import publishFeatureGroupChange from '../../../services/chat/publishFeatureGroupChange'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -46,11 +47,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       try {
-        await teamsRepository.removeMember(
+        const change = await teamsRepository.removeMember(
           request.params.id,
           membership.memberId,
           OPEN_STATUSES,
         )
+        publishFeatureGroupChange(fastify, change)
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentLeave')
       }

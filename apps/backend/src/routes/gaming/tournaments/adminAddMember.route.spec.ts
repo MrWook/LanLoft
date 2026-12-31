@@ -12,6 +12,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import adminAddMemberRoute from './adminAddMember.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
 const ADMIN_OPEN = [
   TournamentStatus.DRAFT,
@@ -48,7 +49,7 @@ describe('POST /gaming/tournaments/:id/admin/teams/:teamId/members', () => {
       .mockResolvedValue(storedUser({ id: 21, username: 'alice' }))
     const addMemberMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'addMember')
-      .mockResolvedValue()
+      .mockResolvedValue(noFeatureGroupChange())
 
     const response = await addMember({ username: 'alice' })
 
@@ -64,7 +65,7 @@ describe('POST /gaming/tournaments/:id/admin/teams/:teamId/members', () => {
     )
     const addMemberMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'addMember')
-      .mockResolvedValue()
+      .mockResolvedValue(noFeatureGroupChange())
 
     const response = await addMember({ guestName: ' Bob ' })
 

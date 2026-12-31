@@ -6,6 +6,7 @@ import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
 import requireRequestUser from './helper/requireRequestUser'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 import { OPEN_STATUSES } from './helper/teamChangeStatuses'
+import publishFeatureGroupChange from '../../../services/chat/publishFeatureGroupChange'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -35,12 +36,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const user = requireRequestUser(fastify, request, 'tournamentTeamJoin')
 
       try {
-        await new TournamentTeamsRepository(fastify.db).addMember(
+        const change = await new TournamentTeamsRepository(
+          fastify.db,
+        ).addMember(
           request.params.id,
           request.params.teamId,
           { userId: user.userId },
           OPEN_STATUSES,
         )
+        publishFeatureGroupChange(fastify, change)
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentTeamJoin')
       }

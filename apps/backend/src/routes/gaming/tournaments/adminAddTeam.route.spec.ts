@@ -15,6 +15,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import adminAddTeamRoute from './adminAddTeam.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
 const ADMIN_OPEN = [
   TournamentStatus.DRAFT,
@@ -52,7 +53,7 @@ describe('POST /gaming/tournaments/:id/admin/teams', () => {
     const findByUsernameMock = knownUsers()
     const createTeamMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
-      .mockResolvedValue({ id: 30 })
+      .mockResolvedValue({ id: 30, groupChange: noFeatureGroupChange() })
 
     const response = await addTeam({
       name: ' Team Rocket ',
@@ -82,7 +83,7 @@ describe('POST /gaming/tournaments/:id/admin/teams', () => {
     const findByUsernameMock = knownUsers()
     const createTeamMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'createTeam')
-      .mockResolvedValue({ id: 31 })
+      .mockResolvedValue({ id: 31, groupChange: noFeatureGroupChange() })
 
     const response = await addTeam({
       name: 'Guests',

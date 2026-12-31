@@ -5,6 +5,11 @@ import gameSearchTable, { type GameSearchTable } from '../schema/gameSearch'
 import gameSearchUsersTable from '../schema/gameSearchUsers'
 import gamesTable from '../schema/independent/games'
 import usersTable from '../schema/users'
+import syncSearchGroup from '../../services/chat/syncSearchGroup'
+import {
+  type FeatureGroupChange,
+  noFeatureGroupChange,
+} from '../../services/chat/syncFeatureGroup'
 import GameSearchError from '../../services/gameSearch/GameSearchError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import {
@@ -160,16 +165,21 @@ class GameSearchRepository {
   }
 
   // Adds the user to an open search with a free slot. A player who joins again changes nothing, so a double click
-  // isn't an error.
-  async join(id: number, userId: number, now: Date): Promise<void> {
-    await this.withLockedSearch(id, async (transaction, search) => {
+  // isn't an error. Resolves how the search's chat group changed, for the route to publish once the transaction
+  // committed.
+  async join(
+    id: number,
+    userId: number,
+    now: Date,
+  ): Promise<FeatureGroupChange> {
+    return await this.withLockedSearch(id, async (transaction, search) => {
       const players = await transaction
         .select({ userId: gameSearchUsersTable.userId })
         .from(gameSearchUsersTable)
         .where(eq(gameSearchUsersTable.gameSearchId, id))
         .execute()
       if (players.some((player) => player.userId === userId)) {
-        return
+        return noFeatureGroupChange()
       }
       if (search.status !== GameSearchStatus.OPEN) {
         throw new GameSearchError(ErrorCodes.gameSearchNotOpen)
@@ -183,13 +193,14 @@ class GameSearchRepository {
         .insert(gameSearchUsersTable)
         .values({ gameSearchId: id, userId, joinedAt: now })
         .execute()
+      return await syncSearchGroup(transaction, id)
     })
   }
 
   // Takes the user out of the search; a user who isn't a player changes nothing. The creator can't leave, they cancel
-  // or finish the search instead.
-  async leave(id: number, userId: number): Promise<void> {
-    await this.withLockedSearch(id, async (transaction, search) => {
+  // or finish the search instead. Resolves how the search's chat group changed.
+  async leave(id: number, userId: number): Promise<FeatureGroupChange> {
+    return await this.withLockedSearch(id, async (transaction, search) => {
       if (search.creatorUserId === userId) {
         throw new GameSearchError(ErrorCodes.gameSearchCreatorCannotLeave)
       }
@@ -203,6 +214,7 @@ class GameSearchRepository {
           ),
         )
         .execute()
+      return await syncSearchGroup(transaction, id)
     })
   }
 

@@ -7,6 +7,7 @@ import requireRequestUser from './helper/requireRequestUser'
 import requireTeamCaptain from './helper/requireTeamCaptain'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 import { OPEN_STATUSES } from './helper/teamChangeStatuses'
+import publishFeatureGroupChange from '../../../services/chat/publishFeatureGroupChange'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -53,13 +54,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // The member has to be one of this team, the captain has no say over the other teams. The captain is checked
       // again under the tournament's lock, as they may have left or handed the team on meanwhile
       try {
-        await new TournamentTeamsRepository(fastify.db).removeMember(
-          id,
-          memberId,
-          OPEN_STATUSES,
-          teamId,
-          user.userId,
-        )
+        const change = await new TournamentTeamsRepository(
+          fastify.db,
+        ).removeMember(id, memberId, OPEN_STATUSES, teamId, user.userId)
+        publishFeatureGroupChange(fastify, change)
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentTeamKick')
       }

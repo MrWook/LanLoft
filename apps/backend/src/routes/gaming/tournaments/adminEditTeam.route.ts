@@ -6,6 +6,7 @@ import { adminEditTeamBodySchema } from '@repo/shared/src/api/gaming/tournaments
 import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
 import rethrowTournamentError from './helper/rethrowTournamentError'
 import { ANY_STATUS, OPEN_STATUSES } from './helper/teamChangeStatuses'
+import { publishFeatureGroupRename } from '../../../services/chat/publishFeatureGroupChange'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -38,12 +39,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // The rename goes first: a taken name is the likelier refusal, and it leaves the check-in alone
       try {
         if (name !== undefined) {
-          await teamsRepository.updateTeam(
+          const conversationId = await teamsRepository.updateTeam(
             id,
             teamId,
             { name: name.trim() },
             ANY_STATUS,
           )
+          await publishFeatureGroupRename(fastify, conversationId)
         }
         if (checkedIn !== undefined) {
           await teamsRepository.setCheckedIn(

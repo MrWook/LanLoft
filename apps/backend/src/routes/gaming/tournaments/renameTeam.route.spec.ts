@@ -12,6 +12,8 @@ import {
 import { storedTournament } from '../../../../tests/tournament/stored'
 import renameTeamRoute from './renameTeam.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import { chatLiveUpdates, mockChatActive } from '~/tests/chat/chatRoutes'
 
 const rename = async (payload: object, url = '/tournaments/3/teams/7') =>
   await injectAs(renameTeamRoute, { method: 'PUT', url, payload })
@@ -51,7 +53,7 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
     const findTournamentMock = tournamentWithTeamSize()
     const updateTeamMock = vi
       .spyOn(TournamentTeamsRepository.prototype, 'updateTeam')
-      .mockResolvedValue()
+      .mockResolvedValue(null)
 
     const response = await rename({ name: ' Team Rocket ' })
 
@@ -65,6 +67,40 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
       [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN],
       5,
     )
+  })
+
+  it("should tell the members of the team's group about its new name", async () => {
+    membership(7, true)
+    tournamentWithTeamSize()
+    vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'updateTeam',
+    ).mockResolvedValue(12)
+    mockChatActive(true)
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findMemberIds',
+    ).mockResolvedValue([4, 5])
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendToUsers = vi.spyOn(liveUpdates, 'sendToUsers')
+
+    const response = await injectAs(
+      renameTeamRoute,
+      {
+        method: 'PUT',
+        url: '/tournaments/3/teams/7',
+        payload: { name: 'Team Silver' },
+      },
+      undefined,
+      undefined,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(sendToUsers).toHaveBeenCalledWith([4, 5], {
+      kind: 'conversation.changed',
+      conversationId: 12,
+    })
   })
 
   it.each([
