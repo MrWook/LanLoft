@@ -1,7 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import fastifyEnv from '@fastify/env'
 import fastifyPlugin from 'fastify-plugin'
-import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 export enum EnvironmentKey {
@@ -20,10 +19,6 @@ export interface APP_STATIC {
   jwt: {
     expiresInDays: number
     cookieName: string
-    secret: {
-      public: string
-      private: string
-    }
   }
   mysql: {
     charset: string
@@ -59,18 +54,6 @@ export interface Config {
   [EnvironmentKey.APP_STATIC]: APP_STATIC
 }
 
-const readDefaultJwtSignatures = () => {
-  const filePath = path.join(__dirname, 'authenticate')
-  const privateKey = readFileSync(path.join(filePath, 'private.pem'), 'utf-8')
-  const publicKey = readFileSync(path.join(filePath, 'public.pem'), 'utf-8')
-
-  return {
-    privateKey,
-    publicKey,
-  }
-}
-const { privateKey, publicKey } = readDefaultJwtSignatures()
-
 const getPaths = () => {
   const publicPath = path.join(process.env.PWD ?? '', 'src', 'public')
   const filesPath = `${publicPath}/files`
@@ -92,10 +75,6 @@ const schema = {
         jwt: {
           expiresInDays: 3,
           cookieName: 'authorization',
-          secret: {
-            public: publicKey,
-            private: privateKey,
-          },
         },
         mysql: {
           charset: 'utf8mb4',
@@ -143,6 +122,10 @@ const schema = {
     APP_MYSQL_PORT: {
       type: 'number',
       default: 3309,
+    },
+    APP_JWT_SECRET: {
+      type: 'string',
+      default: 'someSuperSecret',
     },
     APP_ENV: {
       type: 'string',

@@ -45,10 +45,8 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
       cookieName: fastify.config.APP_STATIC.jwt.cookieName,
       signed: false,
     },
-    secret: {
-      public: fastify.config.APP_STATIC.jwt.secret.public,
-      private: fastify.config.APP_STATIC.jwt.secret.private,
-    },
+    // as this is a simple app for lan parties, we don't need to be super secure with key files
+    secret: fastify.config.APP_JWT_SECRET,
   })
   await fastify.register(pluginAuthentication)
   // TODO use one of the plugins cookie/session/securedSession

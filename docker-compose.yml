@@ -45,6 +45,7 @@ services:
       APP_MYSQL_USER: "orga"
       APP_MYSQL_PASSWORD: "abced12345"
       APP_MYSQL_PORT: "3306"
+      APP_JWT_SECRET: "***REMOVED***Secret"
       APP_ENV: "stage"
     ports:
       - 3000:3000
