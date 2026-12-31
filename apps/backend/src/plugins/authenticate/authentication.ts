@@ -13,8 +13,12 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
         userData.permissionGroupId,
         request.routeOptions.config.name,
       )
-      // TODO database need to be filled with new setup
-      console.log('HEYHO', foundPermission)
+
+      if (!userData.isSuper && !foundPermission) {
+        throw fastify.customErrors.accessDenied({
+          origin: 'Authentication middleware',
+        })
+      }
     }
   })
 }

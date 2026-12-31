@@ -4,8 +4,9 @@ import bcrypt from 'bcrypt'
 import { addDays } from 'date-fns'
 import UsersRepository from '../../db/repository/Users'
 import { UserStatus } from '../../db/schema/users'
-import FeedbackRepository from '../../db/repository/Feedback'
-import PermissionsRepository from '../../db/repository/Permissions'
+import permissionsTypebox from './helper/permissionsTypebox'
+import getPermissionsPerRoute from './helper/getPermissionPerRoute'
+import buildFlatRoutesConfig from './helper/buildFlatRoutesConfig'
 
 const schema = {
   description: 'Login',
@@ -15,7 +16,7 @@ const schema = {
   }),
   response: {
     200: Type.Object({
-      permissions: Type.Array(Type.String()),
+      permissions: permissionsTypebox,
       exp: Type.String({ format: 'date-time' }),
       username: Type.String(),
       userId: Type.Number(),
@@ -39,42 +40,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       })
     }
 
-    // TODO readd again
-    // if (user.status !== UserStatus.ACTIVE) {
-    //   throw fastify.customErrors.userDisabled({ origin: 'login: status check' })
-    // }
+    if (user.status !== UserStatus.ACTIVE) {
+      throw fastify.customErrors.userDisabled({ origin: 'login: status check' })
+    }
 
     return user
-  }
-
-  const buildroutes = () => {
-    const routesForPermission = []
-    fastify.routes.forEach((fastifyRoutes) => {
-      fastifyRoutes.forEach((route) => {
-        if (route.config?.name && route.method !== 'HEAD') {
-          routesForPermission.push({
-            name: route.config.name,
-            method: route.method,
-            isPermissionNeeded: route.config.isPermissionNeeded,
-            url: route.url,
-          })
-        }
-      })
-    })
-    return routesForPermission
-  }
-
-  const getPermissionsPerRoute = async (
-    routes: [],
-    permissionsGroupId: number,
-    isSuper: boolean,
-  ) => {
-    const permissionsRepository = new PermissionsRepository(fastify.db)
-    const permissions =
-      await permissionsRepository.findByGroupId(permissionsGroupId)
-
-    if (isSuper) {
-    }
   }
 
   fastify.post(
@@ -100,9 +70,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           expiresIn: `${expiresIn.toString()}d`,
         },
       )
-      // const permissionsrepository = new FeedbackRepository(fastify.db)
-      //
-      // const permissions = getPermissions()
+      const flatRoutesConfig = buildFlatRoutesConfig(fastify.routes)
+      const permissions = await getPermissionsPerRoute(
+        fastify.db,
+        flatRoutesConfig,
+        {
+          permissionGroupId: user.permissionGroupId,
+          isSuper: user.isSuper,
+        },
+      )
 
       await reply
         .setCookie(fastify.config.APP_STATIC.jwt.cookieName, token, {
@@ -114,7 +90,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
         .code(200)
         .send({
-          permissions: [],
+          permissions,
           exp: addDays(new Date(), expiresIn),
           username: user.username,
           userId: user.id,

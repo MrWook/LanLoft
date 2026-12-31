@@ -1,0 +1,34 @@
+import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+
+const schema = {
+  description: 'Logout',
+  response: {
+    200: {
+      type: 'null',
+      description: 'No Content',
+    },
+    404: { $ref: 'HttpError' },
+  },
+}
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  fastify.post(
+    '/logout',
+    { schema, config: { isPermissionNeeded: true, name: 'logout' } },
+    async (request, reply) => {
+      await reply
+        .setCookie(fastify.config.APP_STATIC.jwt.cookieName, '', {
+          maxAge: 1,
+          expires: new Date(),
+          // domain: 'your.domain',
+          path: '/',
+          // secure: true, // send cookie over HTTPS only
+          httpOnly: true,
+          sameSite: 'lax',
+        })
+        .code(200)
+        .send()
+    },
+  )
+}
+
+export default routes

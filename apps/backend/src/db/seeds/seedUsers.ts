@@ -7,7 +7,9 @@ export default async function seedMarkupContent(db: MySql2Database) {
     .values([
       {
         username: 'admin',
-        password: 'de',
+        // todo this need to be random and printed on setup
+        password:
+          '***REMOVED***',
         status: UserStatus.ACTIVE,
         isSuper: true,
         permissionGroupId: 1,

@@ -13,7 +13,7 @@ class PermissionsRepository {
       .from(permissionsTable)
       .where(eq(permissionsTable.permissionGroupId, groupId))
       .execute()
-    return result.length ? result[0] : null
+    return result.length ? result : null
   }
 
   async findRoutePermission(groupId: number, routeName: string) {
