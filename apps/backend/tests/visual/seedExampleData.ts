@@ -712,12 +712,12 @@ const seedTournaments = async (
     )
     .execute()
 
-  // the teams signed up a minute after each other, a day after the tournament was created
+  // the teams signed up a minute after each other, an hour after the tournament was created, so before it starts
   const signUps = exampleTournaments.flatMap(({ id, createdAt, teams }) =>
     teams.map((team, index) => ({
       tournamentId: id,
       team,
-      at: new Date(createdAt.getTime() + (24 * 60 + index) * 60 * 1000),
+      at: new Date(createdAt.getTime() + (60 + index) * 60 * 1000),
     })),
   )
   await db
