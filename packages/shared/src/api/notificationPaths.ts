@@ -26,6 +26,8 @@ export enum NotificationKey {
   DUTY_SHIFT_TAKEN_ORGA = 'dutyShiftTakenOrga',
   DUTY_SHIFT_CLAIMED = 'dutyShiftClaimed',
   STOCK_LOW = 'stockLow',
+  CHAT_MESSAGE = 'chatMessage',
+  CHAT_MENTION = 'chatMention',
 }
 
 // The frontend page a click on the push notification opens, with {name} placeholders the backend fills from the params
@@ -59,4 +61,6 @@ export const NOTIFICATION_PATHS: Record<NotificationKey, string> = {
   [NotificationKey.DUTY_SHIFT_TAKEN_ORGA]: '/general/duty',
   [NotificationKey.DUTY_SHIFT_CLAIMED]: '/general/duty',
   [NotificationKey.STOCK_LOW]: '/admin/orders?tab=shoppingList',
+  [NotificationKey.CHAT_MESSAGE]: '/general/chat?c={conversationId}',
+  [NotificationKey.CHAT_MENTION]: '/general/chat?c={conversationId}',
 }

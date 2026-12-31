@@ -1847,7 +1847,8 @@
           "foodRuns": "Sammelbestellungen",
           "duty": "Dienstplan",
           "account": "Konto",
-          "announcements": "Ansagen"
+          "announcements": "Ansagen",
+          "chat": "Chat"
         }
       },
       "fields": {

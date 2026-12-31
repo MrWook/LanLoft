@@ -61,6 +61,8 @@ describe('notificationText', () => {
         text: 'need a cable',
         displayName: 'Alice',
         name: 'Quake (10.0.0.1:27960)',
+        author: 'Alice',
+        conversation: 'Lobby',
       }
 
       for (const key of Object.values(NotificationKey)) {
@@ -73,7 +75,12 @@ describe('notificationText', () => {
   )
 
   it('writes a different german and english text for every key', () => {
+    // the text of a new chat message has no word to translate, only the pattern of its params
+    const sameInBoth = new Set([NotificationKey.CHAT_MESSAGE])
     for (const key of Object.values(NotificationKey)) {
+      if (sameInBoth.has(key)) {
+        continue
+      }
       expect(notificationText('de', key, {})).not.toBe(
         notificationText('en', key, {}),
       )

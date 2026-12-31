@@ -86,7 +86,10 @@ class LiveUpdatesService {
   }
 
   private send() {
-    const message: LiveUpdatesMessage = { topics: [...this.pendingTopics] }
+    const message: LiveUpdatesMessage = {
+      type: 'topics',
+      topics: [...this.pendingTopics],
+    }
     this.pendingTopics.clear()
     this.timeout = null
 

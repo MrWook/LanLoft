@@ -1,0 +1,184 @@
+import { type Static, Type } from '@fastify/type-provider-typebox'
+
+export const CHAT_BODY_MAX_LENGTH = 4000
+export const CHAT_PAGE_LIMIT = 50
+// Different emojis on one message, not reactions: many users may react with the same one
+export const CHAT_REACTION_EMOJI_LIMIT = 20
+export const CHAT_EMOJI_MAX_BYTES = 32
+// The backend counts one above the cap, so the clients show "99+"
+export const CHAT_UNREAD_CAP = 99
+export const CHAT_PUSH_TEXT_LENGTH = 100
+// A user whose last socket closed stays online this long, so a reload doesn't flicker the presence
+export const CHAT_PRESENCE_GRACE_MS = 30_000
+export const CHAT_NAME_MAX_LENGTH = 64
+// A mention is stored as <@userId> in the body, so a rename of the user changes nothing in old messages
+export const CHAT_MENTION_PATTERN = /<@(\d+)>/g
+
+// The distinct ids of the mention tokens of a body, in the order of their first appearance
+export const extractMentionIds = (body: string): number[] => {
+  const ids = Array.from(body.matchAll(CHAT_MENTION_PATTERN), (match) =>
+    Number(match[1]),
+  )
+  return [...new Set(ids)]
+}
+
+export enum ChatConversationKind {
+  ROOM = 'room',
+  GROUP = 'group',
+  DIRECT = 'direct',
+}
+
+const idTypebox = Type.Integer({ minimum: 1 })
+
+export const chatReactionTypebox = Type.Object({
+  emoji: Type.String(),
+  userIds: Type.Array(Type.Number()),
+})
+export type ChatReaction = Static<typeof chatReactionTypebox>
+
+export const chatMessageTypebox = Type.Object({
+  id: Type.Number(),
+  conversationId: Type.Number(),
+  authorId: Type.Number(),
+  authorNickname: Type.String(),
+  // empty once the message is deleted
+  body: Type.String(),
+  createdAt: Type.String({ format: 'date-time' }),
+  editedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  deletedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  replyTo: Type.Union([
+    Type.Object({
+      messageId: Type.Number(),
+      authorId: Type.Number(),
+      authorNickname: Type.String(),
+      // null when the original is deleted
+      firstLine: Type.Union([Type.String(), Type.Null()]),
+    }),
+    Type.Null(),
+  ]),
+  reactions: Type.Array(chatReactionTypebox),
+  mentionedUserIds: Type.Array(Type.Number()),
+})
+export type ChatMessage = Static<typeof chatMessageTypebox>
+
+export const chatConversationTypebox = Type.Object({
+  id: Type.Number(),
+  kind: Type.Enum(ChatConversationKind),
+  // null for a direct message, whose name is the partner's
+  name: Type.Union([Type.String(), Type.Null()]),
+  // the other user of a direct message
+  partnerId: Type.Union([Type.Number(), Type.Null()]),
+  // the creator of a chat group
+  ownerId: Type.Union([Type.Number(), Type.Null()]),
+  // a chat room that a feature owns (e.g. a tournament) can't be renamed or removed by hand
+  isFeatureOwned: Type.Boolean(),
+  memberIds: Type.Array(Type.Number()),
+  // capped at CHAT_UNREAD_CAP + 1 by the backend
+  unreadCount: Type.Number(),
+  mentionCount: Type.Number(),
+  lastMessageId: Type.Union([Type.Number(), Type.Null()]),
+  lastReadMessageId: Type.Union([Type.Number(), Type.Null()]),
+})
+export type ChatConversation = Static<typeof chatConversationTypebox>
+
+export const chatUserTypebox = Type.Object({
+  id: Type.Number(),
+  nickname: Type.String(),
+})
+export type ChatUser = Static<typeof chatUserTypebox>
+
+export const chatConversationParamsTypebox = Type.Object({ id: idTypebox })
+export const chatMessageParamsTypebox = Type.Object({
+  id: idTypebox,
+  messageId: idTypebox,
+})
+// The byte count is checked in the route, the schema only bounds the characters
+export const chatReactionParamsTypebox = Type.Object({
+  id: idTypebox,
+  messageId: idTypebox,
+  emoji: Type.String({ minLength: 1, maxLength: CHAT_EMOJI_MAX_BYTES }),
+})
+
+// A body of only whitespace is refused by the route
+const chatBodyTypebox = Type.String({
+  minLength: 1,
+  maxLength: CHAT_BODY_MAX_LENGTH,
+})
+
+export const sendChatMessageBody = Type.Object(
+  {
+    body: chatBodyTypebox,
+    replyToMessageId: Type.Optional(idTypebox),
+    // whether the author of the replied message gets a mention
+    pingReplied: Type.Optional(Type.Boolean({ default: true })),
+  },
+  { additionalProperties: false },
+)
+export type SendChatMessageBody = Static<typeof sendChatMessageBody>
+
+export const editChatMessageBody = Type.Object(
+  { body: chatBodyTypebox },
+  { additionalProperties: false },
+)
+export type EditChatMessageBody = Static<typeof editChatMessageBody>
+
+// Either `before` or `after`, never both, which the route refuses
+export const chatMessagesQuery = Type.Object({
+  before: Type.Optional(idTypebox),
+  after: Type.Optional(idTypebox),
+  limit: Type.Optional(
+    Type.Integer({
+      minimum: 1,
+      maximum: CHAT_PAGE_LIMIT,
+      default: CHAT_PAGE_LIMIT,
+    }),
+  ),
+})
+export type ChatMessagesQuery = Static<typeof chatMessagesQuery>
+
+export const markChatReadBody = Type.Object(
+  { messageId: idTypebox },
+  { additionalProperties: false },
+)
+export type MarkChatReadBody = Static<typeof markChatReadBody>
+
+export const openDirectBody = Type.Object(
+  { userId: idTypebox },
+  { additionalProperties: false },
+)
+export type OpenDirectBody = Static<typeof openDirectBody>
+
+const chatNameTypebox = Type.String({
+  minLength: 1,
+  maxLength: CHAT_NAME_MAX_LENGTH,
+})
+
+export const createChatGroupBody = Type.Object(
+  {
+    name: chatNameTypebox,
+    memberIds: Type.Array(idTypebox, { uniqueItems: true }),
+  },
+  { additionalProperties: false },
+)
+export type CreateChatGroupBody = Static<typeof createChatGroupBody>
+
+export const editChatGroupBody = Type.Object(
+  {
+    name: Type.Optional(chatNameTypebox),
+    memberIds: Type.Optional(Type.Array(idTypebox, { uniqueItems: true })),
+  },
+  { additionalProperties: false },
+)
+export type EditChatGroupBody = Static<typeof editChatGroupBody>
+
+export const chatRoomBody = Type.Object(
+  { name: chatNameTypebox },
+  { additionalProperties: false },
+)
+export type ChatRoomBody = Static<typeof chatRoomBody>
+
+export const chatRoomsReorderBody = Type.Object(
+  { ids: Type.Array(idTypebox, { uniqueItems: true }) },
+  { additionalProperties: false },
+)
+export type ChatRoomsReorderBody = Static<typeof chatRoomsReorderBody>

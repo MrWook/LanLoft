@@ -59,6 +59,9 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.DUTY_SHIFT_CLAIMED]:
       '{name} hat die offene Schicht "{title}" übernommen.',
     [NotificationKey.STOCK_LOW]: '{name} geht zur Neige: noch {stock}.',
+    [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
+    [NotificationKey.CHAT_MENTION]:
+      '{author} hat dich in {conversation} erwähnt: {text}',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -104,6 +107,9 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.DUTY_SHIFT_CLAIMED]:
       '{name} took the open shift "{title}".',
     [NotificationKey.STOCK_LOW]: '{name} is running low: {stock} left.',
+    [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
+    [NotificationKey.CHAT_MENTION]:
+      '{author} mentioned you in {conversation}: {text}',
   },
 }
 

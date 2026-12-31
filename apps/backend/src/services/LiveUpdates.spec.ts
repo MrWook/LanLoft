@@ -51,8 +51,12 @@ describe('LiveUpdatesService', () => {
 
     expect(clientA.send).not.toHaveBeenCalled()
     vi.advanceTimersByTime(delay)
-    expect(sentTopics(clientA)).toEqual([{ topics: ['timetable'] }])
-    expect(sentTopics(clientB)).toEqual([{ topics: ['timetable'] }])
+    expect(sentTopics(clientA)).toEqual([
+      { type: 'topics', topics: ['timetable'] },
+    ])
+    expect(sentTopics(clientB)).toEqual([
+      { type: 'topics', topics: ['timetable'] },
+    ])
   })
 
   it('should send the topics published within the delay as one message, each topic once', () => {
@@ -64,7 +68,9 @@ describe('LiveUpdatesService', () => {
     service.publish([LiveUpdateTopic.PLAYING, LiveUpdateTopic.GAME_SERVERS])
     vi.advanceTimersByTime(delay / 2)
 
-    expect(sentTopics(client)).toEqual([{ topics: ['playing', 'gameServers'] }])
+    expect(sentTopics(client)).toEqual([
+      { type: 'topics', topics: ['playing', 'gameServers'] },
+    ])
   })
 
   it('should send the topics published after a message with the next message', () => {
@@ -77,8 +83,8 @@ describe('LiveUpdatesService', () => {
     vi.advanceTimersByTime(delay)
 
     expect(sentTopics(client)).toEqual([
-      { topics: ['playing'] },
-      { topics: ['rules'] },
+      { type: 'topics', topics: ['playing'] },
+      { type: 'topics', topics: ['rules'] },
     ])
   })
 

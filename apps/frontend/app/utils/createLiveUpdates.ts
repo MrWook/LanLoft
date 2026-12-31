@@ -38,7 +38,10 @@ const getUrl = (apiUrl: string) => {
 const getTopics = (data: unknown): LiveUpdateTopic[] => {
   try {
     const message = JSON.parse(String(data)) as LiveUpdatesMessage | null
-    return Array.isArray(message?.topics) ? message.topics : []
+    // the chat events are for the chat's own listener
+    return message?.type === 'topics' && Array.isArray(message.topics)
+      ? message.topics
+      : []
   } catch {
     return []
   }

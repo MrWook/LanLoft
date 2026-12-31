@@ -13,6 +13,7 @@ export enum NotificationArea {
   DUTY = 'duty',
   ACCOUNT = 'account',
   ANNOUNCEMENTS = 'announcements',
+  CHAT = 'chat',
 }
 
 // The Record makes a new notification key without an area a type error, so a user can always mute it by its area.
@@ -44,6 +45,8 @@ export const NOTIFICATION_AREAS: Record<NotificationKey, NotificationArea> = {
   [NotificationKey.DUTY_SHIFT_TAKEN_ORGA]: NotificationArea.DUTY,
   [NotificationKey.DUTY_SHIFT_CLAIMED]: NotificationArea.DUTY,
   [NotificationKey.STOCK_LOW]: NotificationArea.ORDERS,
+  [NotificationKey.CHAT_MESSAGE]: NotificationArea.CHAT,
+  [NotificationKey.CHAT_MENTION]: NotificationArea.CHAT,
 }
 
 // A time of day as HH:mm on a 24 hour clock.

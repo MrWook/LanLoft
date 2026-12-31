@@ -88,7 +88,9 @@ describe('createLiveUpdates', () => {
     liveUpdates.subscribe(LiveUpdateTopic.RULES, onRules)
     latestSocket().open()
 
-    latestSocket().receive(JSON.stringify({ topics: ['playing', 'timetable'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing', 'timetable'] }),
+    )
     await waitForRefresh()
 
     expect(onPlaying).toHaveBeenCalledOnce()
@@ -104,7 +106,9 @@ describe('createLiveUpdates', () => {
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listenerB)
     latestSocket().open()
 
-    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing'] }),
+    )
     await waitForRefresh()
 
     expect(listenerA).toHaveBeenCalledOnce()
@@ -118,7 +122,9 @@ describe('createLiveUpdates', () => {
     liveUpdates.subscribe(LiveUpdateTopic.TIMETABLE, listener)
     latestSocket().open()
 
-    latestSocket().receive(JSON.stringify({ topics: ['playing', 'timetable'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing', 'timetable'] }),
+    )
     await waitForRefresh()
 
     expect(listener).toHaveBeenCalledOnce()
@@ -131,7 +137,9 @@ describe('createLiveUpdates', () => {
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
     latestSocket().open()
 
-    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing'] }),
+    )
     await vi.advanceTimersByTimeAsync(399)
     expect(listener).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
@@ -147,8 +155,12 @@ describe('createLiveUpdates', () => {
     liveUpdates.subscribe(LiveUpdateTopic.TIMETABLE, onTimetable)
     latestSocket().open()
 
-    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
-    latestSocket().receive(JSON.stringify({ topics: ['playing', 'timetable'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing'] }),
+    )
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing', 'timetable'] }),
+    )
     await waitForRefresh()
 
     expect(onPlaying).toHaveBeenCalledOnce()
@@ -161,9 +173,13 @@ describe('createLiveUpdates', () => {
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
     latestSocket().open()
 
-    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing'] }),
+    )
     await waitForRefresh()
-    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing'] }),
+    )
     await waitForRefresh()
 
     expect(listener).toHaveBeenCalledTimes(2)
@@ -175,7 +191,9 @@ describe('createLiveUpdates', () => {
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
     latestSocket().open()
 
-    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing'] }),
+    )
     scope.stop()
     await waitForRefresh()
 
@@ -189,7 +207,9 @@ describe('createLiveUpdates', () => {
     latestSocket().open()
 
     unsubscribe()
-    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+    latestSocket().receive(
+      JSON.stringify({ type: 'topics', topics: ['playing'] }),
+    )
     await waitForRefresh()
 
     expect(listener).not.toHaveBeenCalled()

@@ -1847,7 +1847,8 @@
           "foodRuns": "Food runs",
           "duty": "Duty rota",
           "account": "Account",
-          "announcements": "Announcements"
+          "announcements": "Announcements",
+          "chat": "Chat"
         }
       },
       "fields": {
