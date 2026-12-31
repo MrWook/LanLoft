@@ -1,0 +1,1 @@
+CREATE INDEX `chatConversations_ownerFeature_idx` ON `chatConversations` (`ownerFeature`,`ownerFeatureId`);
