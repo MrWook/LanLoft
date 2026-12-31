@@ -98,6 +98,22 @@ describe('NotificationPreferences', () => {
     ).toBeInTheDocument()
   })
 
+  it('should say that equal own hours mean no night', async () => {
+    await render(
+      payload({
+        quietHours: {
+          mode: QuietHoursMode.CUSTOM,
+          start: '22:00',
+          end: '22:00',
+        },
+      }),
+    )
+
+    expect(
+      screen.getByText('pages.profile.notifications.quietCustomHint'),
+    ).toBeInTheDocument()
+  })
+
   it('should say that no hours are set when the party has no default night', async () => {
     await render(payload({ defaultQuietHours: null }))
 

@@ -65,6 +65,9 @@
               @update:model-value="saveCustom"
             />
           </VCol>
+          <VCol cols="12" class="text-body-2 pt-0">
+            {{ $t('pages.profile.notifications.quietCustomHint') }}
+          </VCol>
         </VRow>
         <VRadio
           :value="QuietHoursMode.OFF"
