@@ -8,9 +8,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         description: 'Stop the party simulation',
         tags: ['simulation'],
-        response: { 200: simulationStatusPayloadSchema },
+        response: {
+          200: simulationStatusPayloadSchema,
+          403: { $ref: 'HttpError' },
+        },
       },
-      config: { isPermissionNeeded: true, name: 'simulationStop' },
+      // only a super user switches the simulation on or off, as it writes fake users and data into the party
+      config: {
+        isPermissionNeeded: true,
+        isSuperOnly: true,
+        name: 'simulationStop',
+      },
     },
     async () => {
       // A stop goes through whatever the setting holds: switching it off during a start or between two ticks leaves

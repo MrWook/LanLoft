@@ -712,6 +712,7 @@
         "header": "Party simulation",
         "description": "Simulates attendees who check in, take seats, play, order and more. It changes party data.",
         "archiveHint": "Archiving the party stops the simulation and removes the simulated data.",
+        "superOnly": "Only a super user can start or stop the simulation.",
         "start": "Start simulation",
         "stop": "Stop simulation",
         "stopped": "The simulation is not running.",
@@ -962,9 +963,7 @@
         "helpDeskQueue": "View the help desk queue",
         "helpDeskClaim": "Take care of help requests",
         "partiesArchive": "Archive a party and set up the next one",
-        "simulationStatus": "See the state of the party simulation",
-        "simulationStart": "Start the party simulation",
-        "simulationStop": "Stop the party simulation"
+        "simulationStatus": "See the state of the party simulation"
       }
     },
     "ordersAdmin": {

@@ -110,8 +110,6 @@ export const ADMIN_ONLY_PERMISSIONS: string[] = [
   'usersDelete',
   'partiesArchive',
   'simulationStatus',
-  'simulationStart',
-  'simulationStop',
 ]
 
 // The admin group holds every staff permission and the admin-only ones, so a new staff permission reaches it too

@@ -25,6 +25,17 @@ const setupApp = async () => {
     { config: { name: 'protectedRoute', isPermissionNeeded: true } },
     async (request) => ({ ok: true, user: request.user }),
   )
+  app.post(
+    '/super',
+    {
+      config: {
+        name: 'superRoute',
+        isPermissionNeeded: true,
+        isSuperOnly: true,
+      },
+    },
+    async () => ({ ok: true }),
+  )
   app.put(
     '/password',
     { config: { name: PASSWORD_CHANGE_ROUTE_NAME, isPermissionNeeded: true } },
@@ -173,6 +184,56 @@ describe('authentication plugin', () => {
     })
 
     expect(response.statusCode).toBe(200)
+  })
+
+  describe('a route only a super user may call', () => {
+    it('should deny it to a group that holds its permission', async () => {
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findRoutePermission',
+      ).mockResolvedValue({
+        id: 1,
+        routeName: 'superRoute',
+        permissionGroupId: 2,
+      })
+      mockStoredUser()
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/super',
+        cookies: { authorization: signToken(app) },
+      })
+
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('should allow it to a super user', async () => {
+      mockStoredUser({ isSuper: true })
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/super',
+        cookies: { authorization: signToken(app, true) },
+      })
+
+      expect(response.statusCode).toBe(200)
+    })
+
+    it('should still send a super user who must change the password to the password change', async () => {
+      mockStoredUser({ isSuper: true, mustChangePassword: true })
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/super',
+        cookies: { authorization: signToken(app, true) },
+      })
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().code).toBe('passwordChangeRequired')
+    })
   })
 
   // the token keeps what was true at the login, for days

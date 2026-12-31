@@ -3,12 +3,15 @@
   <LayoutWidget
     v-if="status.available || status.running"
     :title="$t('pages.settings.simulation.header')"
-    :enable-content-actions="true"
+    :enable-content-actions="user.isSuper"
     data-testid="settings-simulation"
   >
     <template #widget-content>
       <p>{{ $t('pages.settings.simulation.description') }}</p>
       <p class="mt-2">{{ $t('pages.settings.simulation.archiveHint') }}</p>
+      <p v-if="!user.isSuper" class="mt-2" data-testid="simulation-super-only">
+        {{ $t('pages.settings.simulation.superOnly') }}
+      </p>
       <div class="mt-4">
         <template v-if="status.running">
           <p v-if="status.startedAt" data-testid="simulation-started-at">
@@ -64,9 +67,11 @@ import { mdiPlay, mdiStop } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import usePartySimulation from '~/composables/pages/admin/usePartySimulation'
+import useUser from '~/composables/useUser'
 
 const $i18n = useI18n()
 const { status, isPending, start, stop } = usePartySimulation()
+const { user } = useUser()
 
 const countEntries = computed(() => Object.entries(status.value.counts))
 

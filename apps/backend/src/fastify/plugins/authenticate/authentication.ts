@@ -30,6 +30,16 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
         return
       }
 
+      // no group can be granted such a route, so a super user is the only one who passes
+      if (request.routeOptions.config.isSuperOnly) {
+        if (!user.isSuper) {
+          throw fastify.customErrors.accessDenied({
+            origin: 'Authentication middleware',
+          })
+        }
+        return
+      }
+
       // the group's own permissions and those of the user group
       const permissionsRepository = new PermissionsRepository(fastify.db)
 

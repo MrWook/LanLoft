@@ -659,6 +659,7 @@
         "header": "Party-Simulation",
         "description": "Simuliert Teilnehmer, die einchecken, Plätze belegen, spielen, bestellen und mehr. Sie verändert Partydaten.",
         "archiveHint": "Das Archivieren der Party stoppt die Simulation und entfernt die simulierten Daten.",
+        "superOnly": "Nur ein Superuser kann die Simulation starten oder stoppen.",
         "start": "Simulation starten",
         "stop": "Simulation stoppen",
         "stopped": "Die Simulation läuft nicht.",
@@ -909,9 +910,7 @@
         "helpDeskQueue": "Die Warteschlange des Helpdesks ansehen",
         "helpDeskClaim": "Hilfeanfragen übernehmen",
         "partiesArchive": "Eine Party archivieren und die nächste anlegen",
-        "simulationStatus": "Den Stand der Party-Simulation ansehen",
-        "simulationStart": "Die Party-Simulation starten",
-        "simulationStop": "Die Party-Simulation stoppen"
+        "simulationStatus": "Den Stand der Party-Simulation ansehen"
       }
     },
     "ordersAdmin": {

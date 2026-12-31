@@ -50,6 +50,9 @@ declare module 'fastify' {
     // the permissions the handler checks by name, which no route carries, so a group can be granted them, see
     // getGrantablePermissions.ts
     checkedPermissions?: string[]
+    // only a super user may call the route, whatever the groups hold; it is no permission to grant, see
+    // authentication.ts and getGrantablePermissions.ts
+    isSuperOnly?: boolean
     // overrides whether the route is audited: false opts a write out, true audits a read, see plugins/auditLog.ts
     audit?: boolean
   }

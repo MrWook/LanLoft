@@ -14,7 +14,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           409: { $ref: 'HttpError' },
         },
       },
-      config: { isPermissionNeeded: true, name: 'simulationStart' },
+      // only a super user switches the simulation on or off, as it writes fake users and data into the party
+      config: {
+        isPermissionNeeded: true,
+        isSuperOnly: true,
+        name: 'simulationStart',
+      },
     },
     async () => {
       // the setting is read every time, so switching it off in the table takes effect at once

@@ -40,6 +40,8 @@ const getGrantablePermissions = (
     routes.forEach((route) => {
       if (
         route.config?.isPermissionNeeded &&
+        // only a super user passes such a route, a group holding it would change nothing
+        !route.config.isSuperOnly &&
         // the implicit HEAD route of a GET route
         route.method !== 'HEAD'
       ) {

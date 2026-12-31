@@ -30,6 +30,18 @@ describe('getGrantablePermissions', () => {
           { config: { name: 'timetableDetails' } },
           async () => 'ok',
         )
+        // only a super user passes, granting it changes nothing
+        timetable.delete(
+          '/:id',
+          {
+            config: {
+              name: 'timetableWipe',
+              isPermissionNeeded: true,
+              isSuperOnly: true,
+            },
+          },
+          async () => 'ok',
+        )
       },
       // two words in a segment, like game-information
       { prefix: '/api/gaming/time-table' },
