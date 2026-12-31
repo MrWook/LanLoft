@@ -24,16 +24,19 @@
       </div>
       <span
         v-if="waitingCount > 0"
-        :aria-label="
-          $t(
-            'pages.announcements.strip.waiting',
-            { count: waitingCount },
-            waitingCount,
-          )
-        "
         class="announcement-strip__waiting text-caption"
       >
-        +{{ waitingCount }}
+        <!-- the number alone is no sentence, so screen readers get the text instead -->
+        <span aria-hidden="true">+{{ waitingCount }}</span>
+        <span class="d-sr-only">
+          {{
+            $t(
+              'pages.announcements.strip.waiting',
+              { count: waitingCount },
+              waitingCount,
+            )
+          }}
+        </span>
       </span>
       <VBtn
         :icon="mdiClose"
@@ -44,7 +47,9 @@
         @click="dismiss"
       />
       <div
-        :style="{ width: `${(remaining / ANNOUNCEMENT_DISPLAY_MS) * 100}%` }"
+        :style="{
+          transform: `scaleX(${remaining / ANNOUNCEMENT_DISPLAY_MS})`,
+        }"
         class="announcement-strip__progress"
         data-testid="announcement-strip-progress"
       />
@@ -72,7 +77,8 @@ const { current, waitingCount, remaining, isHovered, isFocused, dismiss } =
   top: var(--v-layout-top);
   left: var(--v-layout-left);
   right: var(--v-layout-right);
-  // above the app bar (1004), below the dialogs
+  // Vuetify's layout z-indexes depend on the number of layout items (the app bar is about 1006, the
+  // sidebar about 1008 here): above the page content, below the app bar, the drawers and the overlays
   z-index: 1005;
   display: flex;
   align-items: center;
@@ -118,10 +124,13 @@ const { current, waitingCount, remaining, isHovered, isFocused, dismiss } =
 .announcement-strip__progress {
   position: absolute;
   left: 0;
+  right: 0;
   bottom: 0;
   height: 3px;
   background: rgba(0, 0, 0, 0.4);
-  transition: width 100ms linear;
+  // scaled instead of resized, so that the 100ms ticks do not lay out the page again
+  transform-origin: left;
+  transition: transform 100ms linear;
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;

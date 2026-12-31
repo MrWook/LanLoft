@@ -75,19 +75,28 @@ describe('AnnouncementStrip', () => {
   it('should show how many are waiting', async () => {
     showAnnouncement()
     strip.waitingCount.value = 2
+    const t = vi.fn((key: string) => key)
 
-    renderComponent(AnnouncementStrip)
+    renderComponent(AnnouncementStrip, { global: { mocks: { $t: t } } })
 
-    const pill = screen.getByText('+2')
-    expect(pill).toHaveAttribute(
-      'aria-label',
+    // the number is for the eyes, screen readers read the sentence next to it
+    expect(screen.getByText('+2')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByText('pages.announcements.strip.waiting')).toHaveClass(
+      'd-sr-only',
+    )
+    expect(t).toHaveBeenCalledWith(
       'pages.announcements.strip.waiting',
+      { count: 2 },
+      2,
     )
 
     strip.waitingCount.value = 0
     await vi.waitFor(() => {
       expect(screen.queryByText(/^\+/)).not.toBeInTheDocument()
     })
+    expect(
+      screen.queryByText('pages.announcements.strip.waiting'),
+    ).not.toBeInTheDocument()
   })
 
   it('should show no pill while nobody is waiting', () => {
@@ -132,12 +141,12 @@ describe('AnnouncementStrip', () => {
     showAnnouncement()
     renderComponent(AnnouncementStrip)
     const progress = screen.getByTestId('announcement-strip-progress')
-    expect(progress).toHaveStyle({ width: '100%' })
+    expect(progress).toHaveStyle({ transform: 'scaleX(1)' })
 
     strip.remaining.value = 2_500
 
     await vi.waitFor(() => {
-      expect(progress).toHaveStyle({ width: '25%' })
+      expect(progress).toHaveStyle({ transform: 'scaleX(0.25)' })
     })
   })
 
