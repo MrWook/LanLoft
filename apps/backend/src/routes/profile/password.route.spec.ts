@@ -40,6 +40,12 @@ const storedUser = () => ({
   isSuper: false,
   mustChangePassword: true,
   passwordChangedAt: null,
+  nickname: null,
+  clanTag: null,
+  steam: null,
+  discord: null,
+  battleNet: null,
+  epic: null,
   permissionGroupId: 2,
 })
 

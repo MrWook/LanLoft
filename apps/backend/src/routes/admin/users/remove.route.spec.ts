@@ -15,6 +15,12 @@ const existingUser = {
   isSuper: false,
   mustChangePassword: false,
   passwordChangedAt: null,
+  nickname: null,
+  clanTag: null,
+  steam: null,
+  discord: null,
+  battleNet: null,
+  epic: null,
   permissionGroupId: 2,
 }
 

@@ -14,6 +14,12 @@ describe('GET /admin/users/list', () => {
         isSuper: false,
         mustChangePassword: false,
         passwordChangedAt: null,
+        nickname: null,
+        clanTag: null,
+        steam: null,
+        discord: null,
+        battleNet: null,
+        epic: null,
         password: 'hashedpassword',
       },
     ]

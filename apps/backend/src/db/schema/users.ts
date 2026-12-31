@@ -35,6 +35,15 @@ const usersTable = mysqlTable(
     // the tokens carry it from their login, one from before the last change of the password no longer counts; null for
     // a password never changed since the column came
     passwordChangedAt: datetime('passwordChangedAt', { mode: 'date' }),
+    // shown instead of the username; its uniqueness is checked in the profile service, as the collation decides how
+    // names compare
+    nickname: varchar('nickname', { length: 32 }),
+    clanTag: varchar('clanTag', { length: 8 }),
+    // the handles other attendees find the user by in the games
+    steam: varchar('steam', { length: 64 }),
+    discord: varchar('discord', { length: 64 }),
+    battleNet: varchar('battleNet', { length: 64 }),
+    epic: varchar('epic', { length: 64 }),
     permissionGroupId: int('permissionGroupId')
       .notNull()
       .references(() => permissionGroupsTable.id, {

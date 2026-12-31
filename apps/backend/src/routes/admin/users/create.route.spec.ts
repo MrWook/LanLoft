@@ -52,6 +52,12 @@ describe('POST /admin/users/create', () => {
         isSuper: data.isSuper,
         mustChangePassword: data.mustChangePassword ?? false,
         passwordChangedAt: null,
+        nickname: null,
+        clanTag: null,
+        steam: null,
+        discord: null,
+        battleNet: null,
+        epic: null,
         permissionGroupId: data.permissionGroupId,
       }))
     const app = await setupApp()
@@ -97,6 +103,12 @@ describe('POST /admin/users/create', () => {
         isSuper: data.isSuper,
         mustChangePassword: data.mustChangePassword ?? false,
         passwordChangedAt: null,
+        nickname: null,
+        clanTag: null,
+        steam: null,
+        discord: null,
+        battleNet: null,
+        epic: null,
         permissionGroupId: data.permissionGroupId,
       }))
     const app = await setupApp()
