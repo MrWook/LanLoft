@@ -32,7 +32,7 @@ Every chair gets a number automatically. Change the numbers under **Seat numbers
 Only one plan is active: the one attendees see.
 
 1. In the list of **Seating plans**, click **Activate** next to the plan.
-2. Confirm. **Activating clears every seat**, so do this before attendees pick their seats.
+2. Confirm. **Activating clears every seat**, so do this before attendees pick their seats. Activating the plan that is already active changes nothing.
 
 You can keep several plans, e.g. one per hall you rent.
 

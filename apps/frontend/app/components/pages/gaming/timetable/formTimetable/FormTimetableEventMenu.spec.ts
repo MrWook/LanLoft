@@ -4,10 +4,15 @@ import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
-import type { TimetableEvent } from './formTimetable.props'
+import type {
+  TimetableEntryEvent,
+  TimetableTournamentEvent,
+} from './formTimetable.props'
 import FormTimetableEventMenu from './FormTimetableEventMenu.vue'
 
-const event: TimetableEvent = {
+const event: TimetableEntryEvent = {
+  kind: 'entry',
+  key: 'entry-3',
   id: 3,
   title: 'Tournament',
   content: 'Bring your own mouse',
@@ -22,14 +27,17 @@ const event: TimetableEvent = {
 
 // What the menu emits, without the calendar specific fields
 const emittedEvent = {
+  kind: 'entry',
+  key: 'entry-3',
   id: 3,
   title: 'Tournament',
   content: 'Bring your own mouse',
   start: event.start,
   end: event.end,
+  timed: true,
 }
 
-const renderMenu = (overrides: Partial<TimetableEvent> = {}) => {
+const renderMenu = (overrides: Partial<TimetableEntryEvent> = {}) => {
   return renderComponent(FormTimetableEventMenu, {
     props: { event: { ...event, ...overrides } },
   })
@@ -208,6 +216,74 @@ describe('FormTimetableEventMenu', () => {
       [expect.objectContaining({ id: 3, remindable: true })],
     ])
     expect(screen.getByTestId('layout-widget')).toBeVisible()
+  })
+})
+
+// 18:00 in Berlin, drawn half an hour long
+const tournament: TimetableTournamentEvent = {
+  kind: 'tournament',
+  key: 'tournament-7',
+  tournamentId: 7,
+  title: 'Rocket League Cup',
+  gameName: 'Rocket League',
+  checkInOpen: false,
+  progress: 'notStarted',
+  start: new Date('2026-10-16T16:00:00Z'),
+  end: new Date('2026-10-16T16:30:00Z'),
+  editable: false,
+  deletable: false,
+  timed: true,
+}
+
+const renderTournament = (
+  overrides: Partial<TimetableTournamentEvent> = {},
+) => {
+  return renderComponent(FormTimetableEventMenu, {
+    props: { event: { ...tournament, ...overrides } },
+  })
+}
+
+describe('FormTimetableEventMenu of a tournament', () => {
+  it('should show a tournament with a trophy and link it', async () => {
+    renderTournament()
+
+    expect(screen.getByTestId('timetable-event-trophy')).toHaveAttribute(
+      'aria-label',
+      'pages.timetable.tournament',
+    )
+    // a tournament has a start and no end
+    expect(screen.getByTestId('timetable-event-time')).toHaveTextContent(
+      /^18:00$/,
+    )
+    expect(screen.getByTestId('timetable-event')).not.toHaveAttribute(
+      'data-highlight-id',
+    )
+    await userEvent.click(screen.getByText('Rocket League Cup'))
+    const details = await screen.findByTestId('layout-widget')
+    expect(details).toHaveTextContent('Rocket League')
+    expect(
+      screen.getByRole('link', { name: 'pages.timetable.openTournament' }),
+    ).toHaveAttribute('href', '/gaming/tournaments/7')
+  })
+
+  it('should show check-in open', () => {
+    renderTournament({ checkInOpen: true, status: 'running' })
+
+    expect(screen.getByTestId('timetable-event-status')).toHaveTextContent(
+      'pages.timetable.checkInOpen',
+    )
+  })
+
+  it('should emit remind from the bell of a tournament', async () => {
+    const view = renderTournament({ remindable: true })
+    await userEvent.click(screen.getByText('Rocket League Cup'))
+    await screen.findByTestId('layout-widget')
+
+    await userEvent.click(screen.getByTestId('timetable-remind'))
+
+    expect(view.emitted('remind')).toEqual([
+      [expect.objectContaining({ tournamentId: 7, remindable: true })],
+    ])
   })
 })
 

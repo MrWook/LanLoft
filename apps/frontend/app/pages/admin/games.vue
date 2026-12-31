@@ -129,7 +129,7 @@ const $i18n = useI18n()
 
 // Page setup
 useHead({
-  title: $i18n.t('menu.admin.games'),
+  title: computed(() => $i18n.t('menu.admin.games')),
 })
 
 // Data fetching

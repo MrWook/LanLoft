@@ -2,12 +2,16 @@ import {
   TournamentMatchStage,
   TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import type { ResolvedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import {
+  type ResolvedTournamentSettings,
+  swissRoundCount,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import { generateDoubleElimination } from './generateDoubleElimination'
 import { addThirdPlaceMatch, generateElimination } from './generateElimination'
 import { generateFfa } from './generateFfa'
 import { generateRoundRobin } from './generateRoundRobin'
+import { generateSwiss } from './generateSwiss'
 import { snakeDeal } from './seeding'
 import { settle } from './settle'
 import type { EngineMatch } from './types'
@@ -61,6 +65,9 @@ const generateUnsettled = (
 
     case TournamentMode.ROUND_ROBIN:
       return generateRoundRobin(teamIds, TournamentMatchStage.ROUND, null)
+
+    case TournamentMode.SWISS:
+      return generateSwiss(teamIds)
   }
 }
 
@@ -94,6 +101,19 @@ export const checkStart = (
     Math.floor(teamCount / settings.groupCount) <= settings.advancePerGroup
   ) {
     return ErrorCodes.tournamentNotEnoughTeamsForGroups
+  }
+
+  // More rounds than opponents would make a team meet another one twice
+  if (
+    mode === TournamentMode.SWISS &&
+    swissRoundCount(settings.rounds, teamCount) > teamCount - 1
+  ) {
+    return ErrorCodes.tournamentSettingsInvalid
+  }
+
+  // A top cut of more teams than play would be drawn with byes only
+  if (mode === TournamentMode.SWISS && settings.topCut > teamCount) {
+    return ErrorCodes.tournamentSettingsInvalid
   }
 
   return null

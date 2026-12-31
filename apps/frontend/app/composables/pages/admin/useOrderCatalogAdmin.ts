@@ -9,6 +9,10 @@ import type {
   OrderItemEditBody,
   PaymentMethodBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import type {
+  Discount,
+  DiscountBody,
+} from '@repo/shared/src/api/admin/orders/discounts.schema'
 
 type EmptyPayload = typeof emptyResponseTypebox
 interface ImagePayload {
@@ -86,6 +90,39 @@ export default function useOrderCatalogAdmin() {
     return await apiRemove('payment-methods', id)
   }
 
+  // The discounts live beside the catalog, not in it: the catalog of the admin page shows the list prices
+  const discountsPath = '/admin/orders/discounts'
+  const apiDiscounts = async () => {
+    return await useApiCall<Discount[]>(discountsPath, {})
+  }
+
+  const apiSaveDiscount = async (
+    body: DiscountBody,
+    id?: number,
+  ): Promise<{ id: number } | null> => {
+    if (id === undefined) {
+      return await useApiCall<{ id: number }>(
+        discountsPath,
+        { method: 'post', body },
+        `${messagePath}.save`,
+      )
+    }
+    const response = await useApiCall<EmptyPayload>(
+      `${discountsPath}/${id}`,
+      { method: 'put', body },
+      `${messagePath}.save`,
+    )
+    return response ? { id } : null
+  }
+
+  const apiRemoveDiscount = async (id: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${discountsPath}/${id}`,
+      { method: 'delete' },
+      `${messagePath}.delete`,
+    )
+  }
+
   // The image goes up in a second request after the entry was saved, as the downloads do. The old one is replaced.
   const apiSetImage = async (
     kind: CatalogImageKind,
@@ -127,6 +164,9 @@ export default function useOrderCatalogAdmin() {
     apiRemoveBundle,
     apiSavePaymentMethod,
     apiRemovePaymentMethod,
+    apiDiscounts,
+    apiSaveDiscount,
+    apiRemoveDiscount,
     apiSetImage,
     apiRemoveImage,
     isAllowedToList,

@@ -87,6 +87,19 @@ describe('usePendingSignUps', () => {
     expect(useApiCall).toHaveBeenCalledTimes(1)
   })
 
+  it('should drop the count when the permission goes', async () => {
+    grantPermissions('usersPendingCount')
+    const { count } = setup()
+    await flushPromises()
+    expect(count.value).toBe(4)
+
+    grantPermissions()
+    await flushPromises()
+
+    expect(count.value).toBe(0)
+    expect(useApiCall).toHaveBeenCalledTimes(1)
+  })
+
   it('should refresh when the users change', async () => {
     grantPermissions('usersPendingCount')
     const { count } = setup()

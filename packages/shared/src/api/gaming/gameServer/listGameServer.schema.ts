@@ -1,5 +1,11 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 
+// The most players and bots a result keeps of each: a server that lists thousands (a proxy network, a game that
+// reports its whole roster) would make the poll agent's report too large for the backend, which then refuses the
+// results of every server; the page shows no more than a short list anyway. It lives here rather than next to the
+// query, so the agent's report schema bounds its lists without loading GameDig.
+export const GAME_SERVER_PLAYERS_MAX_ITEMS = 256
+
 export const gameServerPlayerTypebox = Type.Object({
   name: Type.Optional(Type.String()),
   raw: Type.Optional(Type.Record(Type.String(), Type.Unknown())),

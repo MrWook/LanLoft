@@ -14,6 +14,7 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import { ticketRow } from '../../../../tests/helpDesk/fixtures'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import closeRoute from './close.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -160,6 +161,23 @@ describe('POST /general/help-desk/:id/close', () => {
       [5],
       NotificationKey.HELP_DESK_CLOSED_ANSWER,
       { answer: 'Restart it.' },
+      6,
+    )
+  })
+
+  it('tells the account holder of a closed password request without the answer', async () => {
+    canHandleMock.mockResolvedValue(true)
+    findByIdMock.mockResolvedValue(
+      ticketRow({ category: HelpDeskCategory.PASSWORD, claimedByUserId: 6 }),
+    )
+
+    const response = await send(ORGA, undefined, { answer: 'Come by at 3.' })
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [5],
+      NotificationKey.HELP_DESK_PASSWORD_CLOSED,
+      {},
       6,
     )
   })

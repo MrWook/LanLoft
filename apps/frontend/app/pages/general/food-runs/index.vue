@@ -152,7 +152,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.party.foodRuns'),
+  title: computed(() => $i18n.t('menu.party.foodRuns')),
 })
 
 const $foodRuns = useFoodRuns()

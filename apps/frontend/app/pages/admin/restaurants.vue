@@ -83,7 +83,7 @@ import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restau
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.restaurants'),
+  title: computed(() => $i18n.t('menu.admin.restaurants')),
 })
 
 const $restaurants = useRestaurants()

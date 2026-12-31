@@ -68,9 +68,9 @@ const findFeatureGroup = async (
         eq(chatConversationsTable.kind, ChatConversationKind.GROUP),
       ),
     )
-  const rows = isLocked
-    ? await query.for('update').execute()
-    : await query.execute()
+  const rows = await (isLocked
+    ? query.for('update').execute()
+    : query.execute())
   return rows.at(0) ?? null
 }
 

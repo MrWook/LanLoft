@@ -2,13 +2,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { defineComponent } from 'vue'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import type {
   ListPollsPayloadSchema,
   PollEntry,
 } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type {
+  ListScreenPanelsPayload,
+  ScreenPanelItem,
+} from '@repo/shared/src/api/general/screen/screenPanels.schema'
+import type { ScreenPanelEntry } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import type { ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import {
   SeatingElementKind,
@@ -40,14 +45,16 @@ vi.mock('~/utils/playChime', () => ({
 
 const now = new Date('2019-11-22T13:00:00.000Z')
 
-const running: TimetableEntry = {
+const running: TimetableActivity = {
+  kind: 'entry',
   id: 1,
   title: 'CS2 Tournament',
   details: '',
   start: '2019-11-22T10:00:00.000Z',
   end: '2019-11-22T15:00:00.000Z',
 }
-const upcoming: TimetableEntry = {
+const upcoming: TimetableActivity = {
+  kind: 'entry',
   id: 2,
   title: 'Quake Duel',
   details: '',
@@ -112,13 +119,18 @@ const LivestreamPlayer = defineComponent({
   render: () => null,
 })
 
+const panelCalls = () =>
+  vi
+    .mocked(useApiCall)
+    .mock.calls.filter(([url]) => url === '/general/screen/panels').length
+
 const dutyCalls = () =>
   vi
     .mocked(useApiCall)
     .mock.calls.filter(([url]) => url === '/general/duty/now').length
 
 interface Data {
-  timetable: TimetableEntry[]
+  timetable: TimetableActivity[]
   announcements: AnnouncementEntry[]
   tournaments: CurrentTournamentsPayloadSchema
   playing: GamesListPayloadSchema
@@ -126,6 +138,9 @@ interface Data {
   polls: PollEntry[]
   seating: ListSeatingPayloadSchema
   sponsors: SponsorEntry[]
+  screenPanels: ScreenPanelItem[]
+  // the start of the next panel the public list still holds back
+  screenPanelsNextShowFrom: string | null
 }
 
 const emptyData = (): Data => ({
@@ -137,6 +152,8 @@ const emptyData = (): Data => ({
   polls: [],
   seating: { plan: null },
   sponsors: [],
+  screenPanels: [],
+  screenPanelsNextShowFrom: null,
 })
 
 let data: Data
@@ -162,27 +179,17 @@ const mockApi = () => {
       } satisfies ListPollsPayloadSchema,
       '/general/seating': data.seating,
       '/general/sponsors': { sponsors: data.sponsors },
+      '/general/screen/panels': {
+        panels: data.screenPanels,
+        nextShowFrom: data.screenPanelsNextShowFrom,
+      } satisfies ListScreenPanelsPayload,
       '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
   })
 }
 
-const configure = (
-  panels: (
-    | 'nowNext'
-    | 'announcement'
-    | 'tournaments'
-    | 'playing'
-    | 'livestream'
-    | 'duty'
-    | 'poll'
-    | 'seating'
-    | 'sponsors'
-    | 'qrCode'
-  )[],
-  livestreamUrl = '',
-) => {
+const configure = (panels: ScreenPanelEntry[], livestreamUrl = '') => {
   const { config } = useSettings().settings.value
   config.name = 'Frag Night'
   config.screenPanels = panels
@@ -242,6 +249,61 @@ describe('screen page', () => {
     expect(screen.getByTestId('screen-next')).toHaveTextContent('Quake Duel')
     // the clock stays in the corner of every panel
     expect(screen.getByTestId('screen-clock-time')).toBeInTheDocument()
+  })
+
+  describe('with a screen clock that is off', () => {
+    it('should show the clock of the server', async () => {
+      configure(['nowNext'])
+      // the kiosk runs two hours behind
+      serverClockOffset = 2 * 60 * 60_000
+
+      await renderPage()
+
+      expect(screen.getByTestId('screen-clock-time')).toHaveTextContent('16:00')
+    })
+
+    it('should pick now and next by the server clock', async () => {
+      configure(['nowNext'])
+      data.timetable = [running, upcoming]
+      // for the server the running entry ended an hour ago
+      serverClockOffset = 3 * 60 * 60_000
+
+      await renderPage()
+
+      expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
+      expect(screen.getByTestId('screen-next')).toHaveTextContent('Quake Duel')
+    })
+
+    it('should tell the age of an announcement by the server clock', async () => {
+      configure(['announcement'])
+      data.announcements = [announcement(1, 'Welcome')]
+      // the announcement of an hour ago is seven hours old for the server
+      serverClockOffset = 6 * 60 * 60_000
+
+      await renderPage()
+
+      expect(screen.queryByText('Welcome')).not.toBeInTheDocument()
+    })
+
+    it('should show a custom panel by the server clock', async () => {
+      data.screenPanels = [
+        {
+          id: 3,
+          title: 'Wi-Fi',
+          markup: 'Network LanLoft',
+          imageUrl: null,
+          showFrom: '2019-11-22T13:30:00.000Z',
+          showUntil: null,
+        },
+      ]
+      configure(['custom:3'])
+      // for the server the window began ten minutes ago
+      serverClockOffset = 40 * 60_000
+
+      await renderPage()
+
+      expect(screen.getByTestId('screen-custom-panel')).toBeInTheDocument()
+    })
   })
 
   it('should show every entry that is running', async () => {
@@ -672,6 +734,98 @@ describe('screen page', () => {
     })
   })
 
+  describe('custom panels', () => {
+    const customPanel = (
+      fields: Partial<ScreenPanelItem> = {},
+    ): ScreenPanelItem => ({
+      id: 3,
+      title: 'Wi-Fi',
+      markup: 'Network LanLoft',
+      imageUrl: null,
+      showFrom: null,
+      showUntil: null,
+      ...fields,
+    })
+
+    it('should show a custom panel the list knows', async () => {
+      data.screenPanels = [customPanel()]
+      configure(['custom:3'])
+
+      await renderPage()
+
+      expect(screen.getByTestId('screen-custom-panel')).toHaveTextContent(
+        'Wi-Fi',
+      )
+    })
+
+    it('should skip a custom panel the list does not know', async () => {
+      data.screenPanels = [customPanel()]
+      configure(['custom:9'])
+
+      await renderPage()
+
+      expect(
+        screen.queryByTestId('screen-custom-panel'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should idle instead of showing the default panels while the list holds none of the picked ones', async () => {
+      // the server holds back a panel that has not started yet, so the list lacks the only panel the setting names
+      data.timetable = [upcoming, running]
+      configure(['custom:3'])
+
+      await renderPage()
+
+      expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
+      expect(screen.getByTestId('screen-clock-time')).toHaveTextContent('14:00')
+    })
+
+    it('should fetch the panels again once the next one starts, without a reload', async () => {
+      // the server holds a panel back until its window begins and names that start instead
+      data.screenPanelsNextShowFrom = '2019-11-22T13:01:00.000Z'
+      configure(['custom:3'])
+      await renderPage()
+      expect(
+        screen.queryByTestId('screen-custom-panel'),
+      ).not.toBeInTheDocument()
+
+      data.screenPanels = [
+        customPanel({ showFrom: '2019-11-22T13:01:00.000Z' }),
+      ]
+      data.screenPanelsNextShowFrom = null
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      await waitFor(() => {
+        expect(screen.getByTestId('screen-custom-panel')).toBeInTheDocument()
+      })
+    })
+
+    it('should not fetch the panels again before the next one starts', async () => {
+      data.screenPanelsNextShowFrom = '2019-11-22T13:10:00.000Z'
+      configure(['custom:3'])
+      await renderPage()
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(panelCalls()).toBe(1)
+    })
+
+    it('should follow the screen panels topic', async () => {
+      configure(['custom:3'])
+      await renderPage()
+      expect(
+        screen.queryByTestId('screen-custom-panel'),
+      ).not.toBeInTheDocument()
+
+      data.screenPanels = [customPanel()]
+      publishLiveUpdate(LiveUpdateTopic.SCREEN_PANELS)
+
+      await waitFor(() => {
+        expect(screen.getByTestId('screen-custom-panel')).toBeInTheDocument()
+      })
+    })
+  })
+
   it('should count the livestream as empty without a url and show it with one', async () => {
     configure(['livestream'])
     await renderPage()
@@ -1099,6 +1253,79 @@ describe('screen page', () => {
       await vi.advanceTimersByTimeAsync(1000)
       expect(message()).toHaveTextContent('Long one')
       expect(playChime).not.toHaveBeenCalled()
+    })
+
+    it('has no second chime for an older takeover when the newer one ends early or is deleted', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = []
+      await renderPage()
+      await fireEvent.click(
+        screen.getByTestId('screen-enable-sound').closest('.screen-page') ??
+          document.body,
+      )
+      vi.mocked(playChime).mockClear()
+
+      data.announcements = [takeoverIn(1, 'Long one', 600)]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Long one')
+      })
+      data.announcements = [
+        takeoverIn(2, 'Food is here', 300),
+        takeoverIn(1, 'Long one', 600),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Food is here')
+      })
+      expect(playChime).toHaveBeenCalledTimes(2)
+
+      // an admin ends the newer one early, the refresh brings back the older one without a chime
+      data.announcements = [
+        { ...takeoverIn(2, 'Food is here', 300), takeoverUntil: null },
+        takeoverIn(1, 'Long one', 600),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Long one')
+      })
+
+      // deleting the newer one changes nothing either
+      data.announcements = [takeoverIn(1, 'Long one', 600)]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(message()).toHaveTextContent('Long one')
+      expect(playChime).toHaveBeenCalledTimes(2)
+    })
+
+    it('chimes for a new takeover after a restore brought back lower ids', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = [takeoverIn(7, 'Before the restore', 30)]
+      await renderPage()
+      await fireEvent.click(
+        screen.getByTestId('screen-enable-sound').closest('.screen-page') ??
+          document.body,
+      )
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(message()).not.toBeInTheDocument()
+      vi.mocked(playChime).mockClear()
+
+      // the restored backup knows only up to id 3, and the screen, which got no reload, refetches after the restart
+      data.announcements = [announcement(3, 'Restored')]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await vi.advanceTimersByTimeAsync(1000)
+
+      data.announcements = [
+        takeoverIn(4, 'After the restore', 300),
+        announcement(3, 'Restored'),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('After the restore')
+      })
+      expect(playChime).toHaveBeenCalledOnce()
     })
   })
 })

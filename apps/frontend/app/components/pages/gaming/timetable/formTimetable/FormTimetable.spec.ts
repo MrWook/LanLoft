@@ -7,15 +7,17 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
 import { fromWallClock } from '~/utils/wallClock'
-import type { TimetableEvent } from './formTimetable.props'
+import type { TimetableEntryEvent } from './formTimetable.props'
 import FormTimetable from './FormTimetable.vue'
 
 // The times in Berlin, the zone of the party, with the offset of their own date: two hours ahead of UTC in October,
 // one in December
 const berlin = (wallClock: string) => fromWallClock(wallClock, 'Europe/Berlin')
 
-const events: TimetableEvent[] = [
+const events: TimetableEntryEvent[] = [
   {
+    kind: 'entry',
+    key: 'entry-1',
     id: 1,
     title: 'Opening',
     content: 'Welcome everyone',
@@ -27,6 +29,8 @@ const events: TimetableEvent[] = [
     timed: true,
   },
   {
+    kind: 'entry',
+    key: 'entry-2',
     id: 2,
     title: 'Tournament',
     content: 'Bring your own mouse',
@@ -38,6 +42,8 @@ const events: TimetableEvent[] = [
     timed: true,
   },
   {
+    kind: 'entry',
+    key: 'entry-3',
     id: 3,
     title: 'Next LAN party',
     content: 'Save the date',
@@ -170,11 +176,14 @@ describe('FormTimetable', () => {
       expect(view.emitted(eventName)).toEqual([
         [
           {
+            kind: 'entry',
+            key: 'entry-2',
             id: 2,
             title: 'Tournament',
             content: 'Bring your own mouse',
             start: events[1].start,
             end: events[1].end,
+            timed: true,
           },
         ],
       ])

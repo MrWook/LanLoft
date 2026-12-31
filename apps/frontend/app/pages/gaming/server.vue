@@ -7,6 +7,6 @@ import PageServer from '~/components/pages/gaming/PageServer.vue'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.gaming.server'),
+  title: computed(() => $i18n.t('menu.gaming.server')),
 })
 </script>

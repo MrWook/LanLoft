@@ -98,12 +98,10 @@
       </VAlert>
 
       <OrderBalance
-        v-else-if="account"
-        :balance="{
-          balance: account.balance,
-          hasCard: account.cardUid !== null,
-          transactions: account.transactions,
-        }"
+        v-else-if="account && accountBalance"
+        :key="account.userId"
+        :balance="accountBalance"
+        :load-older="loadOlderOfAccount"
         :title="account.username"
         class="counter__account"
         data-testid="counter-account"
@@ -121,7 +119,7 @@
           <VBtn
             variant="tonal"
             :prepend-icon="mdiCashMinus"
-            :disabled="account.balance === 0"
+            :disabled="account.balance <= 0"
             data-testid="counter-payout"
             @click="openBooking('payout')"
           >
@@ -248,9 +246,10 @@ const $i18n = useI18n()
 const { data: accountsData, refresh: refreshAccounts } = await useAsyncData(
   'admin-orders-counter-accounts',
   async () => {
-    return $counter.isAllowedToView.value
-      ? await $counter.apiAccounts()
-      : ([] as BalanceAccount[])
+    if (!$counter.isAllowedToView.value) {
+      return [] as BalanceAccount[]
+    }
+    return await $counter.apiAccounts()
   },
 )
 // a failed reload keeps the accounts to pick from
@@ -313,6 +312,21 @@ const startLookup = () => {
   isInvalidCard.value = false
   account.value = null
   return lookup
+}
+
+// The account as the balance card shows it, which joins the older pages it loads to each reload of the newest one
+const accountBalance = computed(() => {
+  if (!account.value) {
+    return null
+  }
+  const { balance, cardUid, transactions, hasMore } = account.value
+  return { balance, hasCard: cardUid !== null, transactions, hasMore }
+})
+const loadOlderOfAccount = async (before: number) => {
+  if (!account.value) {
+    return null
+  }
+  return await $counter.apiAccount(account.value.userId, before)
 }
 
 // a failed load keeps what is shown, e.g. when an account is loaded again

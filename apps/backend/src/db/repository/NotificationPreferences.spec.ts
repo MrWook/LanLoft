@@ -44,6 +44,7 @@ describe('NotificationPreferencesRepository', () => {
     const found = (await repository.findByUserIds([user.id])).get(user.id)
     expect(found).toEqual({
       ...preferences,
+      doNotDisturbUntil: null,
       mutedAreas: expect.arrayContaining(preferences.mutedAreas) as unknown,
     })
     expect(found?.mutedAreas).toHaveLength(2)
@@ -59,6 +60,7 @@ describe('NotificationPreferencesRepository', () => {
       quietHoursMode: QuietHoursMode.DEFAULT,
       quietHoursStart: null,
       quietHoursEnd: null,
+      doNotDisturbUntil: null,
     })
   })
 
@@ -79,6 +81,7 @@ describe('NotificationPreferencesRepository', () => {
     ])
     expect(found.get(muted.id)?.quietHoursMode).toBe(QuietHoursMode.OFF)
     expect(found.get(plain.id)?.mutedAreas).toEqual([])
+    expect(found.get(plain.id)?.doNotDisturbUntil).toBeNull()
     expect(found.has(0)).toBe(false)
     expect((await repository.findByUserIds([])).size).toBe(0)
   })

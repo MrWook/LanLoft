@@ -14,6 +14,7 @@ import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameServersRepository from './db/repository/GameServers'
 import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
+import MarkupImageSweeper from './helper/MarkupImageSweeper'
 import StorageWatcher from './helper/StorageWatcher'
 import TimetableReminder from './helper/TimetableReminder'
 import ShopReopener from './helper/ShopReopener'
@@ -206,9 +207,10 @@ describe('routes', () => {
     it('an own password change writes an attendee row without the passwords', async () => {
       await auditLog().deleteAll()
       const { id, cookies } = await createAttendee()
+      const password = await bcrypt.hash('old-password-1', 4)
       await app.db
         .update(usersTable)
-        .set({ password: await bcrypt.hash('old-password-1', 4) })
+        .set({ password })
         .where(eq(usersTable.id, id))
         .execute()
 
@@ -419,22 +421,25 @@ describe('routes', () => {
       }
 
       const liveUpdate = nextLiveUpdate()
+      const asOrgaCookies = await attendeeCookie(orga)
       const asOrga = await app.inject({
         method: 'POST',
         url: '/api/markup/faq/questions',
-        cookies: await attendeeCookie(orga),
+        cookies: asOrgaCookies,
         payload: question,
       })
+      const asAttendeeCookies = await attendeeCookie(2)
       const asAttendee = await app.inject({
         method: 'POST',
         url: '/api/markup/faq/questions',
-        cookies: await attendeeCookie(2),
+        cookies: asAttendeeCookies,
         payload: question,
       })
+      const editCookies = await attendeeCookie(orga)
       const edit = await app.inject({
         method: 'PUT',
         url: '/api/markup/1',
-        cookies: await attendeeCookie(orga),
+        cookies: editCookies,
         payload: { name: 'faq', language: 'en', content: '' },
       })
 
@@ -450,16 +455,18 @@ describe('routes', () => {
       const open = { isClosed: false, reason: '', reopensAt: null }
 
       const liveUpdate = nextLiveUpdate()
+      const asAttendeeCookies = await attendeeCookie(2)
       const asAttendee = await app.inject({
         method: 'PUT',
         url,
-        cookies: await attendeeCookie(2),
+        cookies: asAttendeeCookies,
         payload: open,
       })
+      const asOrdersCookies = await attendeeCookie(orders)
       const asOrders = await app.inject({
         method: 'PUT',
         url,
-        cookies: await attendeeCookie(orders),
+        cookies: asOrdersCookies,
         payload: open,
       })
 
@@ -470,6 +477,118 @@ describe('routes', () => {
         type: 'topics',
         topics: ['orders', 'settings'],
       })
+    })
+
+    it('refuses a user without settingsEdit with 403 on the screen panels', async () => {
+      const admin = await groupIdOf('admin')
+      const panel = {
+        title: 'Wi-Fi',
+        markup: 'SSID LanLoft',
+        showFrom: null,
+        showUntil: null,
+      }
+
+      const created = nextLiveUpdate()
+      const asAttendeeCookies = await attendeeCookie(2)
+      const asAttendee = await app.inject({
+        method: 'POST',
+        url: '/api/admin/screen/panels',
+        cookies: asAttendeeCookies,
+        payload: panel,
+      })
+      const asAdminCookies = await attendeeCookie(admin)
+      const asAdmin = await app.inject({
+        method: 'POST',
+        url: '/api/admin/screen/panels',
+        cookies: asAdminCookies,
+        payload: panel,
+      })
+
+      expect(asAttendee.statusCode).toBe(403)
+      expect(asAdmin.statusCode).toBe(200)
+      expect(await created).toEqual({
+        type: 'topics',
+        topics: ['screenPanels'],
+      })
+
+      const { id } = asAdmin.json<{ id: number }>()
+      const listAsAttendeeCookies = await attendeeCookie(2)
+      const listAsAttendee = await app.inject({
+        method: 'GET',
+        url: '/api/admin/screen/panels',
+        cookies: listAsAttendeeCookies,
+      })
+      const listAsAdminCookies = await attendeeCookie(admin)
+      const listAsAdmin = await app.inject({
+        method: 'GET',
+        url: '/api/admin/screen/panels',
+        cookies: listAsAdminCookies,
+      })
+      const publicList = await app.inject({
+        method: 'GET',
+        url: '/api/general/screen/panels',
+      })
+
+      expect(listAsAttendee.statusCode).toBe(403)
+      expect(
+        listAsAdmin
+          .json<{ panels: { id: number }[] }>()
+          .panels.map((entry) => entry.id),
+      ).toContain(id)
+      // the setting does not name the new panel yet, so a guest can't read the draft
+      expect(
+        publicList
+          .json<{ panels: { id: number }[] }>()
+          .panels.map((entry) => entry.id),
+      ).not.toContain(id)
+
+      const removed = nextLiveUpdate()
+      const removeAsAttendeeCookies = await attendeeCookie(2)
+      const removeAsAttendee = await app.inject({
+        method: 'DELETE',
+        url: `/api/admin/screen/panels/${id}`,
+        cookies: removeAsAttendeeCookies,
+      })
+      const removeAsAdminCookies = await attendeeCookie(admin)
+      const removeAsAdmin = await app.inject({
+        method: 'DELETE',
+        url: `/api/admin/screen/panels/${id}`,
+        cookies: removeAsAdminCookies,
+      })
+      const list = await app.inject({
+        method: 'GET',
+        url: '/api/general/screen/panels',
+      })
+
+      expect(removeAsAttendee.statusCode).toBe(403)
+      expect(removeAsAdmin.statusCode).toBe(200)
+      expect(await removed).toEqual({
+        type: 'topics',
+        topics: ['screenPanels', 'settings'],
+      })
+      // the screen reads the list without a session
+      expect(list.statusCode).toBe(200)
+    })
+
+    it('refuses a user without downloadsEdit with 403 on the download categories', async () => {
+      const content = await groupIdOf('content')
+      const url = '/api/admin/download-categories'
+
+      const asAttendeeCookies = await attendeeCookie(2)
+      const asAttendee = await app.inject({
+        method: 'GET',
+        url,
+        cookies: asAttendeeCookies,
+      })
+      const asContentCookies = await attendeeCookie(content)
+      const asContent = await app.inject({
+        method: 'GET',
+        url,
+        cookies: asContentCookies,
+      })
+
+      expect(asAttendee.statusCode).toBe(403)
+      expect(asContent.statusCode).toBe(200)
     })
 
     it('should let a tournaments member create a tournament and keep the attendee permissions', async () => {
@@ -487,21 +606,24 @@ describe('routes', () => {
         rules: '',
         settings: { bestOf: 3 },
       }
-      const create = async (permissionGroupId: number) =>
-        app.inject({
+      const create = async (permissionGroupId: number) => {
+        const cookies = await attendeeCookie(permissionGroupId)
+        return app.inject({
           method: 'POST',
           url: '/api/gaming/tournaments',
-          cookies: await attendeeCookie(permissionGroupId),
+          cookies,
           payload: tournament,
         })
+      }
 
       const liveUpdate = nextLiveUpdate()
       const asMember = await create(await groupIdOf('tournaments'))
       const asAttendee = await create(2)
+      const boardCookies = await attendeeCookie(await groupIdOf('tournaments'))
       const board = await app.inject({
         method: 'GET',
         url: '/api/general/board',
-        cookies: await attendeeCookie(await groupIdOf('tournaments')),
+        cookies: boardCookies,
       })
 
       expect(asMember.statusCode).toBe(200)
@@ -595,16 +717,18 @@ describe('routes', () => {
         .execute()
 
       const liveUpdate = nextLiveUpdate()
+      const approveCookies = await attendeeCookie(entrance)
       const approve = await app.inject({
         method: 'POST',
         url: '/api/admin/users/approve',
-        cookies: await attendeeCookie(entrance),
+        cookies: approveCookies,
         payload: { userIds: [pending[0].insertId] },
       })
+      const createCookies = await attendeeCookie(entrance)
       const create = await app.inject({
         method: 'POST',
         url: '/api/admin/users',
-        cookies: await attendeeCookie(entrance),
+        cookies: createCookies,
         payload: {
           username: `new-${Date.now()}`,
           password: 'secret-password',
@@ -652,25 +776,30 @@ describe('routes', () => {
       })
 
       const liveUpdate = nextLiveUpdate()
+      const postCookies = await attendeeCookie()
       const post = await app.inject({
         method: 'POST',
         url: '/api/general/board',
-        cookies: await attendeeCookie(),
+        cookies: postCookies,
         payload: { kind: BoardPostKind.FOUND, title: 'Headset', body: '' },
       })
       expect(post.statusCode).toBe(200)
       const url = `/api/general/board/${post.json<{ id: number }>().id}`
 
       // another attendee may not remove it, a member of the new group may
+      const asAttendeeCookies = await attendeeCookie()
       const asAttendee = await app.inject({
         method: 'DELETE',
         url,
-        cookies: await attendeeCookie(),
+        cookies: asAttendeeCookies,
       })
+      const asModeratorCookies = await attendeeCookie(
+        group.json<{ id: number }>().id,
+      )
       const asModerator = await app.inject({
         method: 'DELETE',
         url,
-        cookies: await attendeeCookie(group.json<{ id: number }>().id),
+        cookies: asModeratorCookies,
       })
 
       expect(asAttendee.statusCode).toBe(403)
@@ -712,10 +841,11 @@ describe('routes', () => {
 
   describe('audit log list', () => {
     it('auditLogList is refused for group 2 (403)', async () => {
+      const responseCookies = await attendeeCookie()
       const response = await app.inject({
         method: 'GET',
         url: '/api/admin/audit-log',
-        cookies: await attendeeCookie(),
+        cookies: responseCookies,
       })
 
       expect(response.statusCode).toBe(403)
@@ -801,10 +931,11 @@ describe('routes', () => {
     }
 
     it('create needs dutyCreate (403 for group 2)', async () => {
+      const responseCookies = await attendeeCookie()
       const response = await app.inject({
         method: 'POST',
         url: '/api/general/duty',
-        cookies: await attendeeCookie(),
+        cookies: responseCookies,
         payload: shift,
       })
 
@@ -870,10 +1001,11 @@ describe('routes', () => {
     })
 
     it('lists the users to assign only to the planners', async () => {
+      const asAttendeeCookies = await attendeeCookie()
       const asAttendee = await app.inject({
         method: 'GET',
         url: '/api/general/duty/users',
-        cookies: await attendeeCookie(),
+        cookies: asAttendeeCookies,
       })
       const asAdmin = await app.inject({
         method: 'GET',
@@ -906,10 +1038,11 @@ describe('routes', () => {
 
   describe('parties', () => {
     it('archive needs the permission (403 for group 2)', async () => {
+      const responseCookies = await attendeeCookie()
       const response = await app.inject({
         method: 'POST',
         url: '/api/admin/parties/archive',
-        cookies: await attendeeCookie(),
+        cookies: responseCookies,
         payload: {
           name: 'LanLoft 2027',
           start: '2027-03-12',
@@ -922,10 +1055,11 @@ describe('routes', () => {
     })
 
     it('the open loans need the permission to archive (403 for group 2)', async () => {
+      const responseCookies = await attendeeCookie()
       const response = await app.inject({
         method: 'GET',
         url: '/api/admin/parties/open-loans',
-        cookies: await attendeeCookie(),
+        cookies: responseCookies,
       })
 
       expect(response.statusCode).toBe(403)
@@ -1141,6 +1275,38 @@ describe('pruning the audit log', () => {
     await app.close()
 
     expect(pruner.stop).toHaveBeenCalledOnce()
+  })
+})
+
+describe('sweeping the unnamed images', () => {
+  it('sweeps once listening, and not unless asked to', async () => {
+    const sweepNow = vi
+      .spyOn(MarkupImageSweeper.prototype, 'sweepNow')
+      .mockResolvedValue(undefined)
+    const start = vi
+      .spyOn(MarkupImageSweeper.prototype, 'start')
+      .mockReturnValue(undefined)
+    const stop = vi
+      .spyOn(MarkupImageSweeper.prototype, 'stop')
+      .mockResolvedValue(undefined)
+    const idle = await createServer()
+    await idle.listen({ port: 0 })
+    await idle.close()
+    expect(sweepNow).not.toHaveBeenCalled()
+    expect(start).not.toHaveBeenCalled()
+
+    const app = await createServer({ sweepMarkupImages: true })
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(start).toHaveBeenCalledOnce()
+    })
+    expect(sweepNow).toHaveBeenCalledOnce()
+    expect(stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(stop).toHaveBeenCalledOnce()
   })
 })
 
@@ -1557,7 +1723,15 @@ describe('sending scheduled announcements', () => {
       ScheduledAnnouncementsRepository.prototype,
       'findDue',
     ).mockResolvedValue([
-      { id: 4, message: 'Doors close', takeoverSeconds: 90, targets: [] },
+      {
+        id: 4,
+        message: 'Doors close',
+        takeoverSeconds: 90,
+        targets: [],
+        createdBy: 8,
+        // due just now, so well inside the grace for a late entry
+        sendAt: new Date(),
+      },
     ])
     const announce = vi
       .spyOn(Notifier.prototype, 'announceWithId')

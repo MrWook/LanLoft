@@ -56,7 +56,8 @@ import useSettings from '~/composables/useSettings'
 import useTimeZone from '~/composables/useTimeZone'
 import { fromWallClock } from '~/utils/wallClock'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { CreateTimetableBodySchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 
 const { ruleRequire } = useFormRules()
 const $i18n = useI18n()
@@ -65,11 +66,16 @@ const { settings } = useSettings()
 
 interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
-  data?: TimetableEntry
+  data?: TimetableActivity
 }
 
 const props = defineProps<Props>()
-const $emit = defineEmits(['update:modelValue', 'save', 'edit', 'changed'])
+const $emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  'save': [entry: TimetableActivity]
+  'edit': [entry: TimetableActivity]
+  'changed': []
+}>()
 const isDialogOpen = useModelWrapper<boolean>(props)
 const start = computed(() => {
   return settings.value.config.lanPartyStart
@@ -85,7 +91,7 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const model = ref<Omit<TimetableEntry, 'id'>>({
+const model = ref<CreateTimetableBodySchema>({
   title: '',
   details: '',
   start: '',
@@ -139,6 +145,7 @@ const onSave = async () => {
   if (event) {
     $emit('save', {
       ...model.value,
+      kind: 'entry',
       id: event.id,
     })
     resetForm()
@@ -170,7 +177,7 @@ const onEdit = async () => {
   if (!data) {
     return
   }
-  const { id, ...loaded } = data
+  const { id, kind: _kind, ...loaded } = data
   // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
   const refusal = { isChanged: false }
   const success = await $timetable.apiUpdate(
@@ -194,6 +201,7 @@ const onEdit = async () => {
   if (success) {
     $emit('edit', {
       ...model.value,
+      kind: 'entry',
       id,
     })
     resetForm()

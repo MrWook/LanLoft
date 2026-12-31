@@ -146,11 +146,11 @@ import SeatingEditorTools from '~/components/pages/admin/seating/SeatingEditorTo
 import useSeatingEditor from '~/composables/pages/admin/useSeatingEditor'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import type { DraftPlan } from '~/utils/seating/draft'
-import { isSeatLabelTaken } from '~/utils/seating/editLayout'
+import { isElementInHall, isSeatLabelTaken } from '~/utils/seating/editLayout'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('pages.seatingEditor.header'),
+  title: computed(() => $i18n.t('pages.seatingEditor.header')),
 })
 
 const $route = useRoute()
@@ -200,17 +200,19 @@ const onRename = (name: string) => {
   $editor.apply((plan) => ({ ...plan, name }), 'name')
 }
 
-// the server takes no empty name and no two chairs with one label
+// the server takes no empty name, no two chairs with one label and no element outside the hall
 const isValid = computed(() => {
   const plan = draft.value
   if (!plan?.name.trim()) {
     return false
   }
-  return plan.elements.every((element) =>
-    element.seats.every(
-      (seat) =>
-        seat.label.trim() && !isSeatLabelTaken(plan, seat.label, seat.key),
-    ),
+  return plan.elements.every(
+    (element) =>
+      isElementInHall(plan, element) &&
+      element.seats.every(
+        (seat) =>
+          seat.label.trim() && !isSeatLabelTaken(plan, seat.label, seat.key),
+      ),
   )
 })
 

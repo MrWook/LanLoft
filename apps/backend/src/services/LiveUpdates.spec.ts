@@ -1,6 +1,7 @@
 import EventEmitter from 'events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WebSocket } from '@fastify/websocket'
+import type { PresenceState } from '@repo/shared/src/api/general/chat/chat.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { RequestUser } from '../fastify/plugins/authenticate/findRequestUser'
 import LiveUpdatesService from './LiveUpdates'
@@ -24,6 +25,9 @@ const createClient = () => {
   })
   return client
 }
+
+const asSocket = (client: ReturnType<typeof createClient>) =>
+  client as unknown as WebSocket
 
 const addClient = (service: LiveUpdatesService) => {
   const client = createClient()
@@ -200,8 +204,15 @@ describe('LiveUpdatesService', () => {
       loadHeldPermissions: (
         id: number,
       ) => Promise<readonly string[]> = holdsChatList,
+      loadPlayingUserIds: () => Promise<readonly number[]> = async () => [],
     ) =>
-      new LiveUpdatesService(delay, 30_000, loadHeldPermissions, presenceGrace)
+      new LiveUpdatesService(
+        delay,
+        30_000,
+        loadHeldPermissions,
+        presenceGrace,
+        loadPlayingUserIds,
+      )
 
     const event = {
       kind: 'conversation.changed',
@@ -308,22 +319,227 @@ describe('LiveUpdatesService', () => {
       expect(client.send).not.toHaveBeenCalled()
     })
 
-    it('should announce a user online with their first socket and offline 30 s after their last closed', async () => {
-      const service = createService()
-      const watcher = await addUserClient(service, {
-        ...attendee,
-        userId: 2,
-      })
+    const presenceEvent = (
+      userId: number,
+      state: PresenceState,
+      doNotDisturb = false,
+    ) => ({
+      type: 'chat',
+      event: { kind: 'presence.changed', userId, state, doNotDisturb },
+    })
+
+    const addWatcher = async (service: LiveUpdatesService) => {
+      const watcher = await addUserClient(service, { ...attendee, userId: 2 })
       watcher.send.mockClear()
+      return watcher
+    }
+
+    describe('do not disturb', () => {
+      const HOUR_MS = 3_600_000
+      // The heartbeat would drop the mock sockets during the long waits of these tests
+      const NO_HEARTBEAT_MS = 24 * 24 * HOUR_MS
+
+      const createQuietService = () =>
+        new LiveUpdatesService(
+          delay,
+          NO_HEARTBEAT_MS,
+          holdsChatList,
+          presenceGrace,
+        )
+
+      it('should publish do not disturb, also while the state stays', async () => {
+        const service = createQuietService()
+        const watcher = await addWatcher(service)
+        await addUserClient(service, attendee)
+        watcher.send.mockClear()
+
+        service.setDoNotDisturb(1, new Date(Date.now() + HOUR_MS))
+
+        expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online', true)])
+        expect(service.presences()).toContainEqual({
+          userId: 1,
+          state: 'online',
+          doNotDisturb: true,
+        })
+
+        watcher.send.mockClear()
+        service.setDoNotDisturb(1, null)
+
+        expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online')])
+      })
+
+      it('should end every do not disturb for the party wipe', async () => {
+        const service = createQuietService()
+        const watcher = await addWatcher(service)
+        await addUserClient(service, attendee)
+        service.setDoNotDisturb(1, new Date(Date.now() + HOUR_MS))
+        watcher.send.mockClear()
+
+        service.clearDoNotDisturb()
+
+        expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online')])
+        expect(service.isDoNotDisturb(1)).toBe(false)
+      })
+
+      it('should say nothing when a change leaves the flag as it was', async () => {
+        const service = createQuietService()
+        const watcher = await addWatcher(service)
+        await addUserClient(service, attendee)
+        service.setDoNotDisturb(1, new Date(Date.now() + HOUR_MS))
+        watcher.send.mockClear()
+
+        service.setDoNotDisturb(1, new Date(Date.now() + 2 * HOUR_MS))
+
+        expect(watcher.send).not.toHaveBeenCalled()
+      })
+
+      it('should publish the end of do not disturb', async () => {
+        const service = createQuietService()
+        const watcher = await addWatcher(service)
+        await addUserClient(service, attendee)
+        service.setDoNotDisturb(1, new Date(Date.now() + HOUR_MS))
+        watcher.send.mockClear()
+
+        vi.advanceTimersByTime(HOUR_MS - 1)
+        expect(watcher.send).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(1)
+
+        expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online')])
+        expect(service.presences()).toContainEqual({
+          userId: 1,
+          state: 'online',
+          doNotDisturb: false,
+        })
+      })
+
+      it('should move the end timer when the end changes', async () => {
+        const service = createQuietService()
+        const watcher = await addWatcher(service)
+        await addUserClient(service, attendee)
+        service.setDoNotDisturb(1, new Date(Date.now() + HOUR_MS))
+        service.setDoNotDisturb(1, new Date(Date.now() + 3 * HOUR_MS))
+        watcher.send.mockClear()
+
+        vi.advanceTimersByTime(HOUR_MS)
+        expect(watcher.send).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(2 * HOUR_MS)
+
+        expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online')])
+      })
+
+      it('should arm a far end in steps of at most a day', async () => {
+        const service = createQuietService()
+        const watcher = await addWatcher(service)
+        await addUserClient(service, attendee)
+        const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+        service.setDoNotDisturb(1, new Date(Date.now() + 40 * 24 * HOUR_MS))
+        watcher.send.mockClear()
+
+        expect(setTimeoutSpy).toHaveBeenLastCalledWith(
+          expect.any(Function),
+          24 * HOUR_MS,
+        )
+        vi.advanceTimersByTime(24 * HOUR_MS)
+        expect(setTimeoutSpy).toHaveBeenLastCalledWith(
+          expect.any(Function),
+          24 * HOUR_MS,
+        )
+        expect(watcher.send).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(39 * 24 * HOUR_MS)
+
+        expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online')])
+      })
+
+      it('should leave no timer behind once it is switched off', async () => {
+        const service = createQuietService()
+        await addUserClient(service, attendee)
+        const before = vi.getTimerCount()
+        service.setDoNotDisturb(1, new Date(Date.now() + HOUR_MS))
+        service.setDoNotDisturb(1, null)
+
+        expect(vi.getTimerCount()).toBe(before)
+      })
+
+      it('should load the users who set it before the start', async () => {
+        const until = new Date(Date.now() + HOUR_MS)
+        const service = new LiveUpdatesService(
+          delay,
+          NO_HEARTBEAT_MS,
+          holdsChatList,
+          presenceGrace,
+          async () => [],
+          async () => [{ userId: 1, until }],
+        )
+        const watcher = await addUserClient(service, {
+          ...attendee,
+          userId: 2,
+        })
+        await addUserClient(service, attendee)
+        watcher.send.mockClear()
+
+        await service.loadDoNotDisturb()
+
+        expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online', true)])
+        vi.advanceTimersByTime(HOUR_MS)
+        expect(sentTopics(watcher)).toEqual([
+          presenceEvent(1, 'online', true),
+          presenceEvent(1, 'online'),
+        ])
+      })
+
+      it('should keep a change made while the load runs', async () => {
+        const until = new Date(Date.now() + HOUR_MS)
+        const load = Promise.withResolvers<{ userId: number; until: Date }[]>()
+        const service = new LiveUpdatesService(
+          delay,
+          NO_HEARTBEAT_MS,
+          holdsChatList,
+          presenceGrace,
+          async () => [],
+          () => load.promise,
+        )
+        await addUserClient(service, attendee)
+
+        const loading = service.loadDoNotDisturb()
+        service.setDoNotDisturb(1, null)
+        load.resolve([
+          { userId: 1, until },
+          { userId: 2, until },
+        ])
+        await loading
+
+        expect(service.isDoNotDisturb(1)).toBe(false)
+        expect(service.isDoNotDisturb(2)).toBe(true)
+      })
+
+      it('should load nothing when the wipe cleared every do not disturb while it ran', async () => {
+        const until = new Date(Date.now() + HOUR_MS)
+        const load = Promise.withResolvers<{ userId: number; until: Date }[]>()
+        const service = new LiveUpdatesService(
+          delay,
+          NO_HEARTBEAT_MS,
+          holdsChatList,
+          presenceGrace,
+          async () => [],
+          () => load.promise,
+        )
+
+        const loading = service.loadDoNotDisturb()
+        service.clearDoNotDisturb()
+        load.resolve([{ userId: 1, until }])
+        await loading
+
+        expect(service.isDoNotDisturb(1)).toBe(false)
+      })
+    })
+
+    it('should announce a user online with their first socket and keep them while a tab is left', async () => {
+      const service = createService()
+      const watcher = await addWatcher(service)
 
       const first = await addUserClient(service, attendee)
       await addUserClient(service, attendee)
-      expect(sentTopics(watcher)).toEqual([
-        {
-          type: 'chat',
-          event: { kind: 'presence.changed', userId: 1, isOnline: true },
-        },
-      ])
+      expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'online')])
       expect(service.hasOpenSocket(1)).toBe(true)
 
       first.emit('close')
@@ -331,37 +547,107 @@ describe('LiveUpdatesService', () => {
       expect(watcher.send).toHaveBeenCalledOnce()
     })
 
-    it('should announce offline once the grace after the last socket is over', async () => {
+    it('starts a new socket as active', async () => {
       const service = createService()
-      const watcher = await addUserClient(service, {
-        ...attendee,
-        userId: 2,
+      const idle = await addUserClient(service, attendee)
+      service.setSocketActivity(asSocket(idle), 'idle')
+      expect(service.presenceOf(1)).toBe('away')
+
+      await addUserClient(service, attendee)
+
+      expect(service.presenceOf(1)).toBe('online')
+    })
+
+    it('is online with one active socket among idle ones', async () => {
+      const service = createService()
+      const first = await addUserClient(service, attendee)
+      const second = await addUserClient(service, attendee)
+      await addUserClient(service, attendee)
+
+      service.setSocketActivity(asSocket(first), 'idle')
+      service.setSocketActivity(asSocket(second), 'idle')
+
+      expect(service.presenceOf(1)).toBe('online')
+    })
+
+    it('is away with all sockets idle', async () => {
+      const service = createService()
+      const watcher = await addWatcher(service)
+      const first = await addUserClient(service, attendee)
+      const second = await addUserClient(service, attendee)
+      watcher.send.mockClear()
+
+      service.setSocketActivity(asSocket(first), 'idle')
+      service.setSocketActivity(asSocket(second), 'idle')
+
+      expect(service.presenceOf(1)).toBe('away')
+      expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'away')])
+      service.setSocketActivity(asSocket(second), 'active')
+      expect(service.presenceOf(1)).toBe('online')
+    })
+
+    it('publishes only a change', async () => {
+      const service = createService()
+      const watcher = await addWatcher(service)
+      const first = await addUserClient(service, attendee)
+      const second = await addUserClient(service, attendee)
+      watcher.send.mockClear()
+
+      service.setSocketActivity(asSocket(first), 'idle')
+      service.setSocketActivity(asSocket(first), 'idle')
+      service.setSocketActivity(asSocket(first), 'active')
+      service.refreshPresence(1)
+      expect(watcher.send).not.toHaveBeenCalled()
+
+      service.setSocketActivity(asSocket(first), 'idle')
+      service.setSocketActivity(asSocket(second), 'idle')
+      service.setSocketActivity(asSocket(second), 'idle')
+      expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'away')])
+    })
+
+    it('keeps the activity a socket sent before it was added', async () => {
+      const service = createService()
+      const client = createClient()
+
+      service.setSocketActivity(asSocket(client), 'idle')
+      service.addClient(asSocket(client), {
+        user: attendee,
+        verify: async () => attendee,
       })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(service.presenceOf(1)).toBe('away')
+    })
+
+    it('is offline after the grace', async () => {
+      const service = createService()
+      const watcher = await addWatcher(service)
       const client = await addUserClient(service, attendee)
+      service.setSocketActivity(asSocket(client), 'idle')
       watcher.send.mockClear()
 
       client.emit('close')
       expect(service.hasOpenSocket(1)).toBe(false)
-      expect(service.onlineUserIds()).toContain(1)
+      // A reload within the grace doesn't flicker the dot
+      expect(service.presenceOf(1)).toBe('away')
+      expect(service.presences()).toEqual([
+        { userId: 1, state: 'away', doNotDisturb: false },
+        { userId: 2, state: 'online', doNotDisturb: false },
+      ])
       vi.advanceTimersByTime(presenceGrace - 1)
       expect(watcher.send).not.toHaveBeenCalled()
       vi.advanceTimersByTime(1)
 
-      expect(sentTopics(watcher)).toEqual([
-        {
-          type: 'chat',
-          event: { kind: 'presence.changed', userId: 1, isOnline: false },
-        },
+      expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'offline')])
+      expect(service.presenceOf(1)).toBe('offline')
+      expect(service.presences()).toEqual([
+        { userId: 2, state: 'online', doNotDisturb: false },
       ])
-      expect(service.onlineUserIds()).not.toContain(1)
     })
 
     it('should not announce offline when a second tab reconnects within the grace', async () => {
       const service = createService()
-      const watcher = await addUserClient(service, {
-        ...attendee,
-        userId: 2,
-      })
+      const watcher = await addWatcher(service)
       const client = await addUserClient(service, attendee)
       watcher.send.mockClear()
 
@@ -371,7 +657,108 @@ describe('LiveUpdatesService', () => {
       vi.advanceTimersByTime(presenceGrace * 2)
 
       expect(watcher.send).not.toHaveBeenCalled()
-      expect(service.onlineUserIds()).toContain(1)
+      expect(service.presenceOf(1)).toBe('online')
+    })
+
+    it('turns playing after the grace while ETI shows a game', async () => {
+      const service = createService(holdsChatList, async () => [1])
+      const watcher = await addWatcher(service)
+      const client = await addUserClient(service, attendee)
+      await service.reloadPlaying()
+      watcher.send.mockClear()
+
+      client.emit('close')
+      vi.advanceTimersByTime(presenceGrace)
+
+      expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'playing')])
+      expect(service.presences()).toContainEqual({
+        userId: 1,
+        state: 'playing',
+        doNotDisturb: false,
+      })
+    })
+
+    it('shows online over playing with an active tab', async () => {
+      const service = createService(holdsChatList, async () => [1])
+      const watcher = await addWatcher(service)
+      const client = await addUserClient(service, attendee)
+      watcher.send.mockClear()
+
+      await service.reloadPlaying()
+      expect(service.presenceOf(1)).toBe('online')
+      expect(watcher.send).not.toHaveBeenCalled()
+
+      service.setSocketActivity(asSocket(client), 'idle')
+      expect(service.presenceOf(1)).toBe('playing')
+      expect(sentTopics(watcher)).toEqual([presenceEvent(1, 'playing')])
+    })
+
+    it('announces a player without a socket once the game starts and ends', async () => {
+      let playing: readonly number[] = [3]
+      const service = createService(holdsChatList, async () => playing)
+      const watcher = await addWatcher(service)
+
+      service.publish([LiveUpdateTopic.PLAYING])
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sentTopics(watcher)).toEqual([presenceEvent(3, 'playing')])
+      watcher.send.mockClear()
+
+      playing = []
+      service.publish([LiveUpdateTopic.USERS])
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(sentTopics(watcher)).toEqual([presenceEvent(3, 'offline')])
+      expect(service.presenceOf(3)).toBe('offline')
+    })
+
+    it('keeps the players when their load fails', async () => {
+      const load = vi.fn<() => Promise<readonly number[]>>()
+      load.mockResolvedValueOnce([3]).mockRejectedValueOnce(new Error('db'))
+      const service = createService(holdsChatList, load)
+
+      await service.reloadPlaying()
+      await service.reloadPlaying()
+
+      expect(service.presenceOf(3)).toBe('playing')
+    })
+
+    it.each([0, 1, 2, 3, 4, 5])(
+      'loads again for a reload asked for %i ticks after the load ended',
+      async (ticks) => {
+        const load = vi.fn<() => Promise<readonly number[]>>()
+        load.mockResolvedValue([])
+        const service = createService(holdsChatList, load)
+
+        const first = service.reloadPlaying()
+        for (let tick = 0; tick < ticks; tick += 1) {
+          await Promise.resolve()
+        }
+        const second = service.reloadPlaying()
+        await Promise.all([first, second])
+        await vi.advanceTimersByTimeAsync(0)
+
+        // the second call asked after the first read, so one more read follows it
+        expect(load.mock.calls.length).toBeGreaterThanOrEqual(2)
+      },
+    )
+
+    // Blocks hide messages, not the presence, which is public like the seat
+    it('sends the presence to a blocked user', async () => {
+      const service = createService()
+      const blocker = await addWatcher(service)
+      const sendToUsers = vi.spyOn(service, 'sendToUsers')
+      const sendToHolders = vi.spyOn(service, 'sendToHolders')
+
+      await addUserClient(service, attendee)
+
+      expect(sendToHolders).toHaveBeenCalledExactlyOnceWith('chatList', {
+        kind: 'presence.changed',
+        userId: 1,
+        state: 'online',
+        doNotDisturb: false,
+      })
+      expect(sendToUsers).not.toHaveBeenCalled()
+      expect(sentTopics(blocker)).toEqual([presenceEvent(1, 'online')])
     })
 
     it('should close the sockets of a user on closeUser', async () => {

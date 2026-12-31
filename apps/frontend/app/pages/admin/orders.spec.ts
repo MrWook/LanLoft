@@ -11,6 +11,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import AdminOrdersPage from './orders.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 const { apiCatalog } = vi.hoisted(() => ({ apiCatalog: vi.fn() }))
 // The request is mocked, the permissions follow the logged in user like in the app
@@ -95,6 +96,7 @@ const stubs = {
     'payment-methods-stub',
     'paymentMethods',
   ),
+  AdminOrderDiscounts: catalogTab('discounts-stub', 'items'),
 }
 
 const everything = [
@@ -122,7 +124,7 @@ describe('admin orders page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.ordersAdmin' })
+    expect(pageTitle()).toBe('menu.admin.ordersAdmin')
   })
 
   it('should show the header of the page', async () => {
@@ -143,6 +145,7 @@ describe('admin orders page', () => {
         'pages.ordersAdmin.tabs.items',
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
+        'pages.ordersAdmin.tabs.discounts',
         'pages.ordersAdmin.tabs.report',
       ])
     })
@@ -227,7 +230,7 @@ describe('admin orders page', () => {
       ])
     })
 
-    it('should show the three catalog tabs with the permission to list the catalog', async () => {
+    it('should show the four catalog tabs with the permission to list the catalog', async () => {
       grantPermissions('ordersAdminList', 'ordersCatalogList')
 
       await renderPage()
@@ -237,7 +240,26 @@ describe('admin orders page', () => {
         'pages.ordersAdmin.tabs.items',
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
+        'pages.ordersAdmin.tabs.discounts',
       ])
+    })
+
+    // the list of the discounts is a route of the catalog's readers, only its editing needs ordersCatalogEdit
+    it('should show the discounts after the payment methods to whoever may list the catalog', async () => {
+      grantPermissions('ordersCatalogList')
+      useRoute().query.tab = 'discounts'
+
+      await renderPage()
+
+      expect(tabNames()).toEqual([
+        'pages.ordersAdmin.tabs.items',
+        'pages.ordersAdmin.tabs.bundles',
+        'pages.ordersAdmin.tabs.paymentMethods',
+        'pages.ordersAdmin.tabs.discounts',
+      ])
+      expect(screen.getByTestId('discounts-stub-names')).toHaveTextContent(
+        'Cola',
+      )
     })
 
     it.each([['ordersBalanceView'], ['ordersAdminSell']])(
@@ -280,6 +302,7 @@ describe('admin orders page', () => {
         'pages.ordersAdmin.tabs.items',
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
+        'pages.ordersAdmin.tabs.discounts',
         'pages.ordersAdmin.tabs.report',
       ])
       expect(screen.getByTestId('items-stub')).toBeInTheDocument()

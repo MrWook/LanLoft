@@ -10,7 +10,10 @@ export const createHelpDeskTicket = async (
   request: APIRequestContext,
   body: CreateHelpDeskTicketBodySchema,
 ) => {
-  const response = await request.post(apiUrl(helpDeskPath), { data: body })
+  // the route takes multipart for the optional picture, a ticket without one sends only the fields
+  const response = await request.post(apiUrl(helpDeskPath), {
+    multipart: { ...body },
+  })
   expect(response.status()).toBe(200)
 }
 

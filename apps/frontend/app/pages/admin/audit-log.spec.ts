@@ -6,6 +6,7 @@ import type { AuditLogEntry } from '@repo/shared/src/api/admin/auditLog/listAudi
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useAuditLog from '~/composables/admin/useAuditLog'
 import AuditLog from './audit-log.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/admin/useAuditLog', () => ({ default: vi.fn() }))
 // the party sits in Berlin, whatever zone the machine of the test runs in
@@ -78,7 +79,7 @@ describe('audit log page', () => {
 
     await render()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.system.auditLog' })
+    expect(pageTitle()).toBe('menu.system.auditLog')
   })
 
   it('loads the first page', async () => {

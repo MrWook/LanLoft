@@ -3,6 +3,7 @@
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import useSettings from '~/composables/useSettings'
+import useServerClock from '~/composables/utils/useServerClock'
 import pollInterval from '~/utils/pollInterval'
 import useShopStatus from './useShopStatus'
 
@@ -58,6 +59,34 @@ describe('useShopStatus', () => {
 
     clearRefused()
 
+    expect(isClosed.value).toBe(false)
+  })
+
+  it('should go by the clock of the server when the device is behind', () => {
+    // the device says 09:59:58, the server is a minute ahead and already inside the opening hours
+    const clock = useServerClock()
+    const { isClosed } = useShopStatus(clock)
+    expect(isClosed.value).toBe(true)
+
+    clock.sync('2026-10-16T10:00:58.000Z')
+
+    expect(isClosed.value).toBe(false)
+  })
+
+  it('should stay closed before the opening hours when the device is ahead', async () => {
+    // the device says 10:00:30, the server only 09:59:30, where it refuses every order
+    vi.setSystemTime(new Date('2026-10-16T10:00:30Z'))
+    const clock = useServerClock()
+    clock.sync('2026-10-16T09:59:30.000Z')
+    const { isClosed } = useShopStatus(clock)
+    expect(isClosed.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+    await nextTick()
+    expect(isClosed.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    await nextTick()
     expect(isClosed.value).toBe(false)
   })
 })

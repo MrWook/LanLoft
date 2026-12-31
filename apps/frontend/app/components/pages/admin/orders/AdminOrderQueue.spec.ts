@@ -186,12 +186,79 @@ describe('AdminOrderQueue', () => {
       )
     })
 
-    it('should say so when the orders could not be loaded', async () => {
+    it('should say so when the orders could not be loaded, not that there are none', async () => {
       api.apiList.mockResolvedValue(null)
 
       await renderQueue()
 
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+      expect(screen.queryByTestId('admin-orders-empty')).not.toBeInTheDocument()
+    })
+
+    it('should load the orders again with the retry and show them', async () => {
+      api.apiList.mockResolvedValueOnce(null)
+      await renderQueue()
+
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(api.apiList).toHaveBeenCalledTimes(2)
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        undefined,
+        undefined,
+      )
+      expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    })
+
+    it('should say that there are no orders once a retry finds none', async () => {
+      api.apiList.mockResolvedValueOnce(null).mockResolvedValue(listOf([]))
+      await renderQueue()
+
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
       expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
+    })
+
+    describe('hydrated after a load that failed on the server', () => {
+      // The browser takes over the null of the server's render without running the handler, which runs only on a
+      // refresh
+      beforeEach(() => {
+        vi.stubGlobal(
+          'useAsyncData',
+          vi.fn((_key: string, handler: () => Promise<unknown>) => {
+            const data = ref<unknown>(null)
+            const refresh = async () => {
+              data.value = await handler()
+            }
+            return Promise.resolve({ data, status: ref('error'), refresh })
+          }),
+        )
+      })
+
+      it('should say the orders could not be loaded, not that there are none', async () => {
+        await renderQueue()
+
+        expect(api.apiList).not.toHaveBeenCalled()
+        expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+        expect(
+          screen.queryByTestId('admin-orders-empty'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should show the orders once the retry loads them', async () => {
+        await renderQueue()
+
+        await userEvent.click(screen.getByTestId('load-failed-retry'))
+        await flushPromises()
+
+        expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
+        expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+      })
     })
 
     it('should keep the orders shown when a reload fails', async () => {
@@ -203,6 +270,7 @@ describe('AdminOrderQueue', () => {
 
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
       expect(screen.queryByTestId('admin-orders-empty')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
     })
 
     it('should load the orders again on a live update of the orders', async () => {
@@ -462,7 +530,8 @@ describe('AdminOrderQueue', () => {
       expect(
         screen.queryByTestId('admin-orders-loading'),
       ).not.toBeInTheDocument()
-      expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+      expect(screen.queryByTestId('admin-orders-empty')).not.toBeInTheDocument()
     })
 
     it('should show none of the closed orders when the open ones could not be loaded', async () => {
@@ -478,7 +547,8 @@ describe('AdminOrderQueue', () => {
       expect(
         screen.queryByTestId('admin-orders-loading'),
       ).not.toBeInTheDocument()
-      expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+      expect(screen.queryByTestId('admin-orders-empty')).not.toBeInTheDocument()
     })
 
     it('should show the orders of the scope again once a later load succeeds', async () => {
@@ -491,6 +561,20 @@ describe('AdminOrderQueue', () => {
       await flushPromises()
 
       expect(orderIds()).toEqual(['#3', '#2', '#1'])
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    })
+
+    it('should not say that the orders of the scope shown failed when only the ones of another scope did', async () => {
+      await renderQueue()
+      api.apiList.mockResolvedValueOnce(null)
+      await toggle('closed')
+      await flushPromises()
+
+      await toggle('open')
+      await flushPromises()
+
+      expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
     })
 
     it('should keep the closed orders shown when a reload of them fails', async () => {
@@ -558,7 +642,10 @@ describe('AdminOrderQueue', () => {
         await renderQueue()
 
         expectNoOrderShown()
-        expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
+        expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+        expect(
+          screen.queryByTestId('admin-orders-empty'),
+        ).not.toBeInTheDocument()
       })
     })
   })

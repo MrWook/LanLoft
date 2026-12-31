@@ -14,6 +14,7 @@
         :items="pending"
         @deleted="refreshAll"
         @sent="refreshAll"
+        @refused="refreshAll"
         @edit="openEditDialog"
       />
     </VCol>
@@ -145,7 +146,7 @@ import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.announcementsAdmin'),
+  title: computed(() => $i18n.t('menu.admin.announcementsAdmin')),
 })
 
 const $announcements = useAnnouncements()

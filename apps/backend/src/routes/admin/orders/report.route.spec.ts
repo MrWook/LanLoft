@@ -28,8 +28,15 @@ const report: Omit<OrderReportPayload, 'balance'> = {
       orders: 4,
       total: 2000,
       unpaidTotal: 500,
+      discountGiven: 300,
     },
   ],
+  // a deleted discount's row has no id and no name
+  discounts: [
+    { id: 3, name: 'Happy Hour', count: 4, given: 200 },
+    { id: null, name: '', count: 1, given: 100 },
+  ],
+  totalGiven: 300,
 }
 
 describe('GET /admin/orders/report', () => {

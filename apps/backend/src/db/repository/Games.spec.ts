@@ -14,6 +14,11 @@ import ScheduledAnnouncementsTestRepository from '~/tests/db/repositories/Schedu
 import { scheduledAnnouncementTargetsTable } from '~/src/db/schema/scheduledAnnouncements'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import tournamentsTable from '~/src/db/schema/tournament/tournaments'
+import FilesTestRepository from '~/tests/db/repositories/FilesTest'
+import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
+import TournamentTemplatesTestRepository from '~/tests/db/repositories/TournamentTemplatesTest'
+import downloadsTable from '~/src/db/schema/independent/downloads'
+import tournamentTemplatesTable from '~/src/db/schema/tournament/tournamentTemplates'
 import {
   TournamentMode,
   TournamentStatus,
@@ -147,6 +152,7 @@ describe('GamesRepository', () => {
           rules: '',
           settings: {},
           createdAt: new Date(),
+          updatedAt: new Date(),
         })
         .$returningId()
       return id
@@ -170,6 +176,44 @@ describe('GamesRepository', () => {
       .delete(tournamentsTable)
       .where(inArray(tournamentsTable.id, [movedId, untouchedId]))
     await repository.deleteEntry(other.name)
+  })
+
+  it('should move the downloads and tournament templates of the source game to the target game', async () => {
+    const target = await repository.seedEntry({ etiId: null })
+    const source = await repository.seedEntry({ gamedigId: null })
+    const filesRepository = new FilesTestRepository(drizzleSetup.db)
+    const downloadsRepository = new DownloadsTestRepository(drizzleSetup.db)
+    const templatesRepository = new TournamentTemplatesTestRepository(
+      drizzleSetup.db,
+    )
+    const file = await filesRepository.seedEntry()
+    const download = await downloadsRepository.seedEntry({
+      fileId: file.id,
+      imageId: file.id,
+      gameName: source.name,
+    })
+    const template = await templatesRepository.seedEntry({
+      name: randomUUID(),
+      gameName: source.name,
+    })
+
+    await repository.merge(target.name, source.name)
+
+    const [downloadRow] = await drizzleSetup.db
+      .select({ gameName: downloadsTable.gameName })
+      .from(downloadsTable)
+      .where(eq(downloadsTable.id, download.id))
+    const [templateRow] = await drizzleSetup.db
+      .select({ gameName: tournamentTemplatesTable.gameName })
+      .from(tournamentTemplatesTable)
+      .where(eq(tournamentTemplatesTable.id, template.id))
+    expect(downloadRow.gameName).toBe(target.name)
+    expect(templateRow.gameName).toBe(target.name)
+
+    await downloadsRepository.deleteEntry(download.id)
+    await templatesRepository.deleteEntry(template.id)
+    await filesRepository.deleteEntry(file.id)
+    await repository.deleteEntry(target.name)
   })
 
   it('should move the game searches of the source game to the target game', async () => {

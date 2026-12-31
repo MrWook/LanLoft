@@ -22,6 +22,8 @@ import {
   ChatConversationKind,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import isDuplicateEntry from '../../isDuplicateEntry'
+import isMissingReference from '../../isMissingReference'
+import { lockUsersForShare } from '../../lockUsersForShare'
 import chatConversationsTable, {
   type ChatConversationsTable,
 } from '../../schema/chat/chatConversations'
@@ -30,9 +32,33 @@ import chatMembersTable from '../../schema/chat/chatMembers'
 import chatMessagesTable from '../../schema/chat/chatMessages'
 import chatMentionsTable from '../../schema/chat/chatMentions'
 import chatBlocksTable from '../../schema/chat/chatBlocks'
+import settingsTable from '../../schema/independent/settings'
+
+const ANNOUNCEMENTS_CHAT_ROOM_SETTING = 'announcementsChatRoomId'
+const MEMBER_CONVERSATION_FOREIGN_KEY =
+  'chatMembers_conversationId_chatConversations_id_fkey'
+const MEMBER_USER_FOREIGN_KEY = 'chatMembers_userId_users_id_fkey'
+
+// A member a chat write names was removed after the route checked it. The write locks the users' rows before it
+// inserts their member rows (see `lockUsersForShare`), so it waits for a removal in progress and then finds the user
+// gone; the route answers as for a user it never found.
+export class ChatMemberGone extends Error {}
+
+// Locks the users a chat write adds, in the order of a user's removal, and refuses the write when one is gone.
+const lockChatMembers = async (
+  transaction: Parameters<typeof lockUsersForShare>[0],
+  userIds: readonly number[],
+): Promise<void> => {
+  const existingIds = await lockUsersForShare(transaction, userIds)
+  if (!userIds.every((userId) => existingIds.has(userId))) {
+    throw new ChatMemberGone()
+  }
+}
 
 export type ChatLeaveResult =
-  { outcome: 'left'; ownerId: number | null } | { outcome: 'deleted' }
+  | { outcome: 'left'; ownerId: number | null }
+  | { outcome: 'deleted' }
+  | { outcome: 'leaverRemoved' }
 
 export interface ChatGroupChange {
   name?: string
@@ -120,8 +146,8 @@ class ChatConversationsRepository {
     ]
 
     const groupedIds = memberRows.map((row) => row.conversation.id)
-    const memberships = groupedIds.length
-      ? await this.db
+    const memberships = await (groupedIds.length
+      ? this.db
           .select({
             conversationId: chatMembersTable.conversationId,
             userId: chatMembersTable.userId,
@@ -130,7 +156,7 @@ class ChatConversationsRepository {
           .where(inArray(chatMembersTable.conversationId, groupedIds))
           .orderBy(asc(chatMembersTable.joinedAt), asc(chatMembersTable.userId))
           .execute()
-      : []
+      : [])
     const memberIdsByConversation = new Map<number, number[]>()
     for (const row of memberships) {
       const ids = memberIdsByConversation.get(row.conversationId) ?? []
@@ -160,6 +186,7 @@ class ChatConversationsRepository {
         partnerId,
         ownerId: conversation.ownerId,
         isFeatureOwned: conversation.ownerFeature !== null,
+        isReadOnly: conversation.isReadOnly,
         ownerFeature: conversation.ownerFeature,
         memberIds,
         unreadCount,
@@ -342,6 +369,7 @@ class ChatConversationsRepository {
     }
     try {
       await this.db.transaction(async (transaction) => {
+        await lockChatMembers(transaction, [userId, partnerId])
         const now = new Date()
         const [{ insertId }] = await transaction
           .insert(chatConversationsTable)
@@ -417,7 +445,10 @@ class ChatConversationsRepository {
     name: string,
     memberIds: readonly number[],
   ): Promise<number> {
+    // The owner joins first, so a hand-over on a tie of the seconds still finds the oldest member.
+    const ids = [ownerId, ...memberIds.filter((id) => id !== ownerId)]
     return await this.db.transaction(async (transaction) => {
+      await lockChatMembers(transaction, ids)
       const now = new Date()
       const [{ insertId }] = await transaction
         .insert(chatConversationsTable)
@@ -428,8 +459,6 @@ class ChatConversationsRepository {
           createdAt: now,
         })
         .execute()
-      // The owner joins first, so a hand-over on a tie of the seconds still finds the oldest member.
-      const ids = [ownerId, ...memberIds.filter((id) => id !== ownerId)]
       await transaction
         .insert(chatMembersTable)
         .values(
@@ -446,6 +475,11 @@ class ChatConversationsRepository {
 
   async editGroup(id: number, change: ChatGroupChange): Promise<void> {
     await this.db.transaction(async (transaction) => {
+      // The users are locked before the conversation, as a user's removal locks them in that order. A wanted member
+      // who is gone is refused, also one who was a member already, since the removal deleted their row.
+      if (change.memberIds !== undefined) {
+        await lockChatMembers(transaction, change.memberIds)
+      }
       const conversation = (
         await transaction
           .select({ ownerId: chatConversationsTable.ownerId })
@@ -511,6 +545,13 @@ class ChatConversationsRepository {
     userId: number,
   ): Promise<ChatLeaveResult> {
     return await this.db.transaction(async (transaction) => {
+      // The leave record of a feature group names the leaver, so the leaver's row is locked before the conversation,
+      // in the order of a user's removal (see `lockUsersForShare`), whose cascade deletes the member row this leave
+      // deletes; a leaver removed meanwhile has left with the removal.
+      const existingUserIds = await lockUsersForShare(transaction, [userId])
+      if (!existingUserIds.has(userId)) {
+        return { outcome: 'leaverRemoved' }
+      }
       const conversation = (
         await transaction
           .select({
@@ -584,13 +625,28 @@ class ChatConversationsRepository {
     return row?.userId ?? null
   }
 
-  // The caller checked that the user may read the conversation, so a non-member never gets a marker here.
+  // The caller checked that the user may read the conversation. A removal that lands after that check leaves the
+  // removed member without a row, and moveReadMarker never brings one back in a chat group or a direct message. A
+  // room deleted after the check fails the upsert of its row on the foreign key, which answers false, so the caller
+  // can tell the reader it is gone instead of failing. The same holds for a reader whose account was removed after
+  // the request's session was read: the upsert fails on the user's key, and that answers false as well.
   async markRead(
-    conversationId: number,
+    conversation: ReadMarkerConversation,
     userId: number,
     messageId: number,
-  ): Promise<void> {
-    await upsertReadMarker(this.db, conversationId, userId, messageId)
+  ): Promise<boolean> {
+    try {
+      await moveReadMarker(this.db, conversation, userId, messageId)
+    } catch (error) {
+      if (
+        isMissingReference(error, MEMBER_CONVERSATION_FOREIGN_KEY) ||
+        isMissingReference(error, MEMBER_USER_FOREIGN_KEY)
+      ) {
+        return false
+      }
+      throw error
+    }
+    return true
   }
 
   async findRooms(): Promise<ChatConversationsTable[]> {
@@ -605,7 +661,7 @@ class ChatConversationsRepository {
       .execute()
   }
 
-  async createRoom(name: string): Promise<number> {
+  async createRoom(name: string, isReadOnly: boolean): Promise<number> {
     return await this.db.transaction(async (transaction) => {
       const [{ last }] = await transaction
         .select({ last: max(chatConversationsTable.position) })
@@ -618,6 +674,7 @@ class ChatConversationsRepository {
         .values({
           kind: ChatConversationKind.ROOM,
           name,
+          isReadOnly,
           position: (last ?? -1) + 1,
           createdAt: new Date(),
         })
@@ -626,30 +683,75 @@ class ChatConversationsRepository {
     })
   }
 
-  async renameRoom(id: number, name: string): Promise<void> {
-    await this.db
-      .update(chatConversationsTable)
-      .set({ name })
-      .where(
-        and(
-          eq(chatConversationsTable.id, id),
-          eq(chatConversationsTable.kind, ChatConversationKind.ROOM),
-        ),
+  // The announcements room must stay read-only, so a room that becomes writable stops being it, in the same
+  // transaction as the change.
+  async editRoom(
+    id: number,
+    change: { name: string; isReadOnly: boolean },
+  ): Promise<{ isAnnouncementsRoomCleared: boolean }> {
+    return await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(chatConversationsTable)
+        .set({ name: change.name, isReadOnly: change.isReadOnly })
+        .where(
+          and(
+            eq(chatConversationsTable.id, id),
+            eq(chatConversationsTable.kind, ChatConversationKind.ROOM),
+          ),
+        )
+        .execute()
+      if (change.isReadOnly) {
+        return { isAnnouncementsRoomCleared: false }
+      }
+      const isAnnouncementsRoomCleared = await this.clearAnnouncementsRoom(
+        transaction,
+        id,
       )
-      .execute()
+      return { isAnnouncementsRoomCleared }
+    })
   }
 
-  async removeRoom(id: number): Promise<boolean> {
-    const [result] = await this.db
-      .delete(chatConversationsTable)
+  // The setting row exists once the announcements feature is migrated, until then the update matches nothing. The
+  // answer tells whether the setting held this room, so the caller can tell the settings page.
+  private async clearAnnouncementsRoom(
+    executor: Executor,
+    id: number,
+  ): Promise<boolean> {
+    const [result] = await executor
+      .update(settingsTable)
+      .set({ value: '' })
       .where(
         and(
-          eq(chatConversationsTable.id, id),
-          eq(chatConversationsTable.kind, ChatConversationKind.ROOM),
+          eq(settingsTable.name, ANNOUNCEMENTS_CHAT_ROOM_SETTING),
+          eq(settingsTable.value, String(id)),
         ),
       )
       .execute()
     return result.affectedRows > 0
+  }
+
+  async removeRoom(
+    id: number,
+  ): Promise<{ isRemoved: boolean; isAnnouncementsRoomCleared: boolean }> {
+    return await this.db.transaction(async (transaction) => {
+      const [result] = await transaction
+        .delete(chatConversationsTable)
+        .where(
+          and(
+            eq(chatConversationsTable.id, id),
+            eq(chatConversationsTable.kind, ChatConversationKind.ROOM),
+          ),
+        )
+        .execute()
+      if (result.affectedRows === 0) {
+        return { isRemoved: false, isAnnouncementsRoomCleared: false }
+      }
+      const isAnnouncementsRoomCleared = await this.clearAnnouncementsRoom(
+        transaction,
+        id,
+      )
+      return { isRemoved: true, isAnnouncementsRoomCleared }
+    })
   }
 
   async reorderRooms(ids: readonly number[]): Promise<void> {
@@ -746,27 +848,41 @@ class ChatConversationsRepository {
   }
 }
 
+export type ReadMarkerConversation = Pick<ChatConversationsTable, 'id' | 'kind'>
+
 // Shared with the message create, which moves the author's marker in its own transaction. The greater id wins, so a
-// late request never moves the marker backwards.
-export const upsertReadMarker = async (
+// late request never moves the marker backwards. In a chat room the row only holds the marker, so a reader without one
+// gets it. In a chat group or a direct message the row is the membership: a send or a read that passed its check
+// before the member was removed must not insert it again, so only an existing row is moved.
+export const moveReadMarker = async (
   executor: Executor,
-  conversationId: number,
+  conversation: ReadMarkerConversation,
   userId: number,
   messageId: number,
 ): Promise<void> => {
+  const lastReadMessageId = sql`greatest(coalesce(${chatMembersTable.lastReadMessageId}, 0), ${messageId})`
+  if (conversation.kind !== ChatConversationKind.ROOM) {
+    await executor
+      .update(chatMembersTable)
+      .set({ lastReadMessageId })
+      .where(
+        and(
+          eq(chatMembersTable.conversationId, conversation.id),
+          eq(chatMembersTable.userId, userId),
+        ),
+      )
+      .execute()
+    return
+  }
   await executor
     .insert(chatMembersTable)
     .values({
-      conversationId,
+      conversationId: conversation.id,
       userId,
       lastReadMessageId: messageId,
       joinedAt: new Date(),
     })
-    .onDuplicateKeyUpdate({
-      set: {
-        lastReadMessageId: sql`greatest(coalesce(${chatMembersTable.lastReadMessageId}, 0), ${messageId})`,
-      },
-    })
+    .onDuplicateKeyUpdate({ set: { lastReadMessageId } })
     .execute()
 }
 

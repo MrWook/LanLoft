@@ -74,7 +74,23 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const onSave = async () => {
+// The dialog stays clickable while it fades out, so a double click would confirm twice, e.g. send a second delete
+// that fails. Each opening allows one confirm.
+const isConfirmed = ref(false)
+watch(
+  () => props.modelValue,
+  (isOpen) => {
+    if (isOpen) {
+      isConfirmed.value = false
+    }
+  },
+)
+
+const onSave = () => {
+  if (isConfirmed.value) {
+    return
+  }
+  isConfirmed.value = true
   $emit('confirm', props.data)
   dialogClose()
 }

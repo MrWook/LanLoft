@@ -25,6 +25,14 @@ describe('formatScreenTimeRange', () => {
     ).toBe('11:00 – 16:00')
   })
 
+  it('should show a start without an end alone, with its day when it is not today', () => {
+    const format = (start: string) =>
+      formatScreenTimeRange({ start, now, inTimeZone, weekday })
+
+    expect(format('2019-11-22T17:00:00.000Z')).toBe('18:00')
+    expect(format('2019-11-23T08:00:00.000Z')).toBe('Sat 09:00')
+  })
+
   it('should add the day to the end of a range that runs past midnight', () => {
     expect(
       formatScreenTimeRange({

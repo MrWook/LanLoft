@@ -1,4 +1,4 @@
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
 import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import type { ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
@@ -10,11 +10,11 @@ export type SeatingPlan = NonNullable<ListSeatingPayloadSchema['plan']>
 
 // A running entry stays until its end, so the block still shows what is on right now.
 export const upcomingReminders = (
-  entries: TimetableEntry[],
+  entries: TimetableActivity[],
   reminderIds: Set<number>,
   now: Date,
   max = 3,
-): TimetableEntry[] =>
+): TimetableActivity[] =>
   entries
     .filter(
       (entry) =>

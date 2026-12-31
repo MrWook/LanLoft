@@ -130,6 +130,13 @@ const exportTimetableReminderSchema = Type.Object({
   startsAt: dateString,
 })
 
+// The tournaments the user set a reminder for, with the start it was sent for (null while it waits)
+const exportTournamentReminderSchema = Type.Object({
+  tournamentId: Type.Integer(),
+  name: Type.String(),
+  sentForStart: nullableDateString,
+})
+
 const exportDutyShiftSchema = Type.Object({
   id: Type.Integer(),
   title: Type.String(),
@@ -170,6 +177,83 @@ const exportAuditEntrySchema = Type.Object({
   change: nullableString,
 })
 
+// The feedback the user sent while logged in, without the address it came from
+const exportFeedbackSchema = Type.Object({
+  id: Type.Integer(),
+  username: Type.String(),
+  feedback: nullableString,
+  ratingFood: nullableInteger,
+  ratingNetwork: nullableInteger,
+  ratingOrganisation: nullableInteger,
+  ratingOverall: nullableInteger,
+  createdAt: dateString,
+  handledAt: nullableDateString,
+})
+
+// The messages the user wrote; a deleted one stays as a placeholder with an empty body
+const exportChatMessageSchema = Type.Object({
+  id: Type.Integer(),
+  conversationId: Type.Integer(),
+  conversationKind: Type.String(),
+  // null for a direct message
+  conversationName: nullableString,
+  body: Type.String(),
+  replyToMessageId: nullableInteger,
+  createdAt: dateString,
+  editedAt: nullableDateString,
+  deletedAt: nullableDateString,
+})
+
+// The chat groups and direct messages the user is a member of; the rooms have no members, everyone reads them
+const exportChatMembershipSchema = Type.Object({
+  conversationId: Type.Integer(),
+  conversationKind: Type.String(),
+  // null for a direct message
+  conversationName: nullableString,
+  isOwner: Type.Boolean(),
+  joinedAt: dateString,
+})
+
+const exportChatReactionSchema = Type.Object({
+  messageId: Type.Integer(),
+  emoji: Type.String(),
+})
+
+// The things the user borrowed from another user's lend post
+const exportBorrowedBoardPostSchema = Type.Object({
+  id: Type.Integer(),
+  title: Type.String(),
+  lentAt: nullableDateString,
+  resolvedAt: nullableDateString,
+})
+
+// The users this user blocked, not the ones who blocked them, which is theirs to know
+const exportChatBlockSchema = Type.Object({
+  blockedUserId: Type.Integer(),
+  blockedUsername: Type.String(),
+  createdAt: dateString,
+})
+
+const exportDutyAvailabilitySchema = Type.Object({
+  start: dateString,
+  end: dateString,
+  note: nullableString,
+})
+
+// The browsers the user turned notifications on in, without their keys
+const exportPushSubscriptionSchema = Type.Object({
+  endpoint: Type.String(),
+  createdAt: dateString,
+})
+
+// The announcements that were sent to the user by name
+const exportTargetedAnnouncementSchema = Type.Object({
+  announcementId: Type.Integer(),
+  message: Type.String(),
+  createdAt: dateString,
+  isSilent: Type.Boolean(),
+})
+
 export const exportProfilePayloadSchema = Type.Object({
   exportedAt: dateString,
   profile: exportProfileSchema,
@@ -183,6 +267,7 @@ export const exportProfilePayloadSchema = Type.Object({
   gameSearches: Type.Array(exportGameSearchSchema),
   seat: Type.Union([exportSeatSchema, Type.Null()]),
   timetableReminders: Type.Array(exportTimetableReminderSchema),
+  tournamentReminders: Type.Array(exportTournamentReminderSchema),
   dutyShifts: Type.Array(exportDutyShiftSchema),
   hostedFoodRuns: Type.Array(exportHostedFoodRunSchema),
   balanceCard: Type.Union([exportBalanceCardSchema, Type.Null()]),
@@ -196,6 +281,17 @@ export const exportProfilePayloadSchema = Type.Object({
     order: Type.Union([Type.Array(Type.String()), Type.Null()]),
     hiddenSections: Type.Array(Type.String()),
   }),
+  borrowedBoardPosts: Type.Array(exportBorrowedBoardPostSchema),
+  feedback: Type.Array(exportFeedbackSchema),
+  chatMessages: Type.Array(exportChatMessageSchema),
+  chatMemberships: Type.Array(exportChatMembershipSchema),
+  chatReactions: Type.Array(exportChatReactionSchema),
+  chatBlocks: Type.Array(exportChatBlockSchema),
+  dutyAvailabilities: Type.Array(exportDutyAvailabilitySchema),
+  // What the user prefers to do on duty, null without a text
+  dutyPreference: nullableString,
+  pushSubscriptions: Type.Array(exportPushSubscriptionSchema),
+  targetedAnnouncements: Type.Array(exportTargetedAnnouncementSchema),
   auditEntries: Type.Array(exportAuditEntrySchema),
 })
 

@@ -249,12 +249,13 @@ describe('chat groups of teams and game searches', () => {
     it('should open no group in a 1v1 tournament', async () => {
       const { tournament, team } = await seedTeam(1, 1)
 
+      const joiner = await seedUser()
       const created = await teams.createTeam(
         tournament.id,
         {
           name: 'solo',
           status: TournamentTeamStatus.REGISTERED,
-          members: [{ userId: (await seedUser()).id }],
+          members: [{ userId: joiner.id }],
         },
         OPEN,
       )
@@ -291,12 +292,8 @@ describe('chat groups of teams and game searches', () => {
 
     it('should take the member who leaves out of the group and keep it', async () => {
       const { tournament, team, members } = await seedTeam(3, 2)
-      await teams.addMember(
-        tournament.id,
-        team.id,
-        { userId: (await seedUser()).id },
-        OPEN,
-      )
+      const joiner = await seedUser()
+      await teams.addMember(tournament.id, team.id, { userId: joiner.id }, OPEN)
       const membership = await teams.findMembership(
         tournament.id,
         members[1].id,
@@ -316,10 +313,11 @@ describe('chat groups of teams and game searches', () => {
 
     it('should keep the group with its members when the team is removed', async () => {
       const { tournament, team, members } = await seedTeam(3, 1)
+      const joiner = await seedUser()
       const change = await teams.addMember(
         tournament.id,
         team.id,
-        { userId: (await seedUser()).id },
+        { userId: joiner.id },
         OPEN,
       )
 
@@ -333,10 +331,11 @@ describe('chat groups of teams and game searches', () => {
 
     it('should keep the group with its members when the tournament is done', async () => {
       const { tournament, team } = await seedTeam(3, 1)
+      const joiner = await seedUser()
       const change = await teams.addMember(
         tournament.id,
         team.id,
-        { userId: (await seedUser()).id },
+        { userId: joiner.id },
         OPEN,
       )
 
@@ -352,12 +351,8 @@ describe('chat groups of teams and game searches', () => {
 
     it("should rename the team's group with the team", async () => {
       const { tournament, team, members } = await seedTeam(3, 1)
-      await teams.addMember(
-        tournament.id,
-        team.id,
-        { userId: (await seedUser()).id },
-        OPEN,
-      )
+      const joiner = await seedUser()
+      await teams.addMember(tournament.id, team.id, { userId: joiner.id }, OPEN)
 
       const conversationId = await teams.updateTeam(
         tournament.id,

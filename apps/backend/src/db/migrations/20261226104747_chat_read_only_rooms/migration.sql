@@ -1,0 +1,1 @@
+ALTER TABLE `chatConversations` ADD `isReadOnly` boolean DEFAULT false NOT NULL;

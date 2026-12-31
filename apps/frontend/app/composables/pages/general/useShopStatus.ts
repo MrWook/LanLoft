@@ -1,16 +1,20 @@
 import useSettings from '~/composables/useSettings'
-import pollInterval from '~/utils/pollInterval'
+import useServerClock, {
+  type ServerClock,
+} from '~/composables/utils/useServerClock'
 import isShopOpen, {
   nextWindowStart,
 } from '@repo/shared/src/api/admin/settings/isShopOpen'
 
 // Whether the attendees can order, from the counter's switch and the opening hours, with the clock of the page so a
-// window that starts or ends turns the shop without a reload
-export default function useShopStatus() {
+// window that starts or ends turns the shop without a reload. The clock is the server's once the page synced it (the
+// orders page shares the one of its offer): a device clock that is off would show the shop closed inside the opening
+// hours, or open outside them, where every order is refused.
+export default function useShopStatus(
+  clock: Pick<ServerClock, 'now'> = useServerClock(),
+) {
   const { settings } = useSettings()
-  const now = useNow({
-    scheduler: (callback) => useIntervalFn(callback, pollInterval),
-  })
+  const { now } = clock
 
   const isOpenBySettings = computed(() => {
     const { shopClosed, shopOpeningHours, timeZone } = settings.value.config

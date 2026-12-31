@@ -1,10 +1,10 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
+import type { ListTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type {
-  ListTimetablePayloadSchema,
-  TimetableEntry,
-} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
-import type { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
+  CreateTimetableBodySchema,
+  CreateTimetablePayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import type {
   EditTimetableBodySchema,
   EditTimetablePayloadSchema,
@@ -15,11 +15,12 @@ import type { RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/ti
 export default function useTimetable() {
   const apiBasePath = '/gaming/timetable'
 
+  // The entries together with the starts of the tournaments, the pages tell them apart by their kind
   const apiList = async () => {
     return await useApiCall<ListTimetablePayloadSchema>(apiBasePath, {})
   }
 
-  const apiCreate = async (body: Omit<TimetableEntry, 'id'>) => {
+  const apiCreate = async (body: CreateTimetableBodySchema) => {
     return await useApiCall<CreateTimetablePayloadSchema>(apiBasePath, {
       method: 'post',
       body,
@@ -67,6 +68,15 @@ export default function useTimetable() {
     )
   }
 
+  const apiRemindTournament = async (id: number, remind: boolean) => {
+    // no success toast, the bell shows the saved state itself
+    return await useApiCall(
+      `/gaming/tournaments/${id}/remind`,
+      { method: remind ? 'put' : 'delete' },
+      'pages.timetable.remind',
+    )
+  }
+
   const $permissions = usePermissions()
   const isAllowedToUpdate = computed(() => {
     return $permissions.checkPermissionByRouteName('timetableEdit')
@@ -82,19 +92,49 @@ export default function useTimetable() {
     return $permissions.checkPermissionByRouteName('timetableRemind')
   })
 
-  // the ids of the entries the user wants a reminder for
+  // the tournaments have a permission of their own, as their reminder is set on the tournament
+  const isAllowedToRemindTournament = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentRemind')
+  })
+
+  // the list of the reminders is a route of its own, which a group may lack while it holds a remind permission
+  const isAllowedToListReminders = computed(() => {
+    return $permissions.checkPermissionByRouteName('timetableReminders')
+  })
+
+  // the ids of the entries and of the tournaments the user wants a reminder for
   const reminders = ref(new Set<number>())
+  const tournamentReminders = ref(new Set<number>())
 
   const loadReminders = async () => {
     // a logged out visitor has no reminders, and the route would refuse them
-    if (!isAllowedToRemind.value) {
+    if (
+      !isAllowedToListReminders.value ||
+      (!isAllowedToRemind.value && !isAllowedToRemindTournament.value)
+    ) {
       return
     }
-    const ids = await apiListReminders()
+    const payload = await apiListReminders()
     // keep the known reminders when the request fails
-    if (ids) {
-      reminders.value = new Set(ids)
+    if (payload) {
+      reminders.value = new Set(payload.timetableIds)
+      tournamentReminders.value = new Set(payload.tournamentIds)
     }
+  }
+
+  // a new set, so the entries that read it update
+  const toggled = (
+    current: ReadonlySet<number>,
+    id: number,
+    remind: boolean,
+  ) => {
+    const next = new Set(current)
+    if (remind) {
+      next.add(id)
+    } else {
+      next.delete(id)
+    }
+    return next
   }
 
   const toggleReminder = async (id: number) => {
@@ -103,14 +143,16 @@ export default function useTimetable() {
     if (!success) {
       return
     }
-    // a new set, so the entries that read it update
-    const next = new Set(reminders.value)
-    if (remind) {
-      next.add(id)
-    } else {
-      next.delete(id)
+    reminders.value = toggled(reminders.value, id, remind)
+  }
+
+  const toggleTournamentReminder = async (id: number) => {
+    const remind = !tournamentReminders.value.has(id)
+    const success = await apiRemindTournament(id, remind)
+    if (!success) {
+      return
     }
-    reminders.value = next
+    tournamentReminders.value = toggled(tournamentReminders.value, id, remind)
   }
 
   return {
@@ -123,8 +165,11 @@ export default function useTimetable() {
     isAllowedToDelete,
     isAllowedToAdd,
     isAllowedToRemind,
+    isAllowedToRemindTournament,
     reminders,
+    tournamentReminders,
     loadReminders,
     toggleReminder,
+    toggleTournamentReminder,
   }
 }

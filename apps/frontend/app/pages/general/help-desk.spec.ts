@@ -33,6 +33,8 @@ const ticket = (
   claimedAt: null,
   closedAt: null,
   answer: null,
+  userId: 1,
+  claimedName: null,
   asker: { id: 1, displayName: 'Gordon' },
   claimer: null,
   imageUrl: null,
@@ -612,5 +614,108 @@ describe('help desk page', () => {
         )
       })
     })
+  })
+
+  const passwordTicket = (
+    id: number,
+    overrides: Partial<HelpDeskTicketEntry> = {},
+  ) =>
+    ticket(id, {
+      category: HelpDeskCategory.PASSWORD,
+      text: 'Seat A1',
+      userId: null,
+      claimedName: 'gordn',
+      asker: { id: null, displayName: 'gordn' },
+      ...overrides,
+    })
+
+  it('shows a password ticket without a found user', async () => {
+    grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')
+    queueTickets = [passwordTicket(5)]
+    await renderAsyncComponent(HelpDeskPage)
+
+    const queue = await screen.findByTestId('help-desk-queue')
+    const card = await within(queue).findByTestId('help-desk-ticket')
+
+    expect(within(card).getByTestId('help-desk-text')).toHaveTextContent(
+      'Seat A1',
+    )
+    expect(within(card).getByTestId('help-desk-typed-name')).toHaveTextContent(
+      'pages.helpDesk.passwordRequest.typedName',
+    )
+    expect(within(card).getByTestId('help-desk-no-user')).toBeInTheDocument()
+    expect(
+      within(card).queryByTestId('help-desk-reset-password'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers the reset only to the claimer', async () => {
+    grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')
+    useUser().user.value.userId = 6
+    const found = { id: 9, displayName: 'Gordon' }
+    queueTickets = [
+      passwordTicket(5, {
+        status: HelpDeskStatus.CLAIMED,
+        userId: 9,
+        asker: found,
+        claimer: { id: 6, displayName: 'Me' },
+      }),
+      passwordTicket(6, {
+        status: HelpDeskStatus.CLAIMED,
+        userId: 9,
+        asker: found,
+        claimer: { id: 7, displayName: 'Other' },
+      }),
+      passwordTicket(7, { userId: 9, asker: found }),
+    ]
+    await renderAsyncComponent(HelpDeskPage)
+    const queue = await screen.findByTestId('help-desk-queue')
+    await within(queue).findAllByTestId('help-desk-ticket')
+
+    const cards = within(queue).getAllByTestId('help-desk-ticket')
+    expect(
+      within(cards[0]).getByTestId('help-desk-reset-password'),
+    ).toBeInTheDocument()
+    expect(within(cards[0]).getByTestId('help-desk-found-user')).toBeVisible()
+    expect(
+      within(cards[1]).queryByTestId('help-desk-reset-password'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(cards[2]).queryByTestId('help-desk-reset-password'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the new password once after the reset', async () => {
+    grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')
+    useUser().user.value.userId = 6
+    queueTickets = [
+      passwordTicket(5, {
+        status: HelpDeskStatus.CLAIMED,
+        userId: 9,
+        asker: { id: 9, displayName: 'Gordon' },
+        claimer: { id: 6, displayName: 'Me' },
+      }),
+    ]
+    vi.mocked(useApiCall).mockImplementation(async (url, options) => {
+      if (options.method === 'post') {
+        return { password: 'Xk3-9fQ2' }
+      }
+      return { tickets: url.endsWith('/mine') ? mineTickets : queueTickets }
+    })
+    await renderAsyncComponent(HelpDeskPage)
+    const queue = await screen.findByTestId('help-desk-queue')
+
+    await userEvent.click(
+      await within(queue).findByTestId('help-desk-reset-password'),
+    )
+
+    expect(await screen.findByTestId('reset-password-value')).toHaveTextContent(
+      'Xk3-9fQ2',
+    )
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/help-desk/5/reset-password',
+      { method: 'post' },
+      'pages.helpDesk.messages.resetPassword',
+    )
   })
 })

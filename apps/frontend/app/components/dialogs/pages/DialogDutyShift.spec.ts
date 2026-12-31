@@ -35,6 +35,8 @@ const shift: DutyShiftEntry = {
   seriesId: null,
 }
 
+// The fields take the wall clock of the party's zone, Europe/Berlin (UTC+1 in November), so 10:00 is sent as 09:00Z,
+// whatever zone the machine running the spec is set to (try `TZ=America/New_York`).
 const setDate = async (label: string, value: string) => {
   const field = screen.getByLabelText(label)
   await fireEvent.update(field, value)
@@ -86,11 +88,24 @@ describe('DialogDutyShift', () => {
     expect(create).toHaveBeenCalledWith({
       title: 'Door',
       userId: null,
-      start: new Date('2019-11-22T10:00').toISOString(),
-      end: new Date('2019-11-22T12:00').toISOString(),
+      start: '2019-11-22T09:00:00.000Z',
+      end: '2019-11-22T11:00:00.000Z',
       note: '',
     })
     expect(view.emitted('save')).toHaveLength(1)
+  })
+
+  it('shows the times of a shift in the party zone, whatever zone the device is set to', () => {
+    renderComponent(DialogDutyShift, {
+      props: { modelValue: true, data: shift },
+    })
+
+    expect(
+      screen.getByLabelText<HTMLInputElement>('pages.duty.dialog.start').value,
+    ).toBe('2019-11-22T11:00')
+    expect(
+      screen.getByLabelText<HTMLInputElement>('pages.duty.dialog.end').value,
+    ).toBe('2019-11-22T13:00')
   })
 
   it('does not send a shift that ends before it starts', async () => {
@@ -129,7 +144,7 @@ describe('DialogDutyShift', () => {
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
-  it('closes without an edit event when the shift changed hands', async () => {
+  it('closes with an edit event when the shift changed hands, so the page reloads its list', async () => {
     update.mockResolvedValue('holderChanged')
     const view = renderComponent(DialogDutyShift, {
       props: { modelValue: true, data: shift },
@@ -140,7 +155,7 @@ describe('DialogDutyShift', () => {
     await waitFor(() => {
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
-    expect(view.emitted('edit')).toBeUndefined()
+    expect(view.emitted('edit')).toHaveLength(1)
   })
 
   it('stays open when the edit failed', async () => {
@@ -156,6 +171,20 @@ describe('DialogDutyShift', () => {
     })
     expect(view.emitted('update:modelValue')).toBeUndefined()
     expect(view.emitted('edit')).toBeUndefined()
+  })
+
+  it('drops an edit a cancel discarded when the same shift opens again', async () => {
+    const view = renderComponent(DialogDutyShift, {
+      props: { modelValue: true, data: shift },
+    })
+    const title = screen.getByLabelText('pages.duty.dialog.title')
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Bar')
+
+    await view.rerender({ modelValue: false, data: shift })
+    await view.rerender({ modelValue: true, data: shift })
+
+    expect(screen.getByLabelText('pages.duty.dialog.title')).toHaveValue('Door')
   })
 
   it('offers the users of the duty route', async () => {
@@ -386,8 +415,8 @@ describe('DialogDutyShift', () => {
       })
       expect(createSeries).toHaveBeenCalledWith(
         expect.objectContaining({
-          firstStart: new Date('2019-11-22T08:00').toISOString(),
-          lastStart: new Date('2019-11-22T16:00').toISOString(),
+          firstStart: '2019-11-22T07:00:00.000Z',
+          lastStart: '2019-11-22T15:00:00.000Z',
         }) as unknown,
       )
     })
@@ -414,8 +443,8 @@ describe('DialogDutyShift', () => {
       expect(createSeries).toHaveBeenCalledWith({
         title: 'Door',
         note: '',
-        firstStart: new Date('2019-11-22T08:00').toISOString(),
-        lastStart: new Date('2019-11-22T16:00').toISOString(),
+        firstStart: '2019-11-22T07:00:00.000Z',
+        lastStart: '2019-11-22T15:00:00.000Z',
         durationMinutes: 240,
         intervalMinutes: 240,
       })

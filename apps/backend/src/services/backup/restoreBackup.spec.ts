@@ -13,7 +13,11 @@ import {
   importDatabase,
   toDatabaseConnection,
 } from './databaseClient'
-import { RestoreIncompleteError, restoreBackup } from './restoreBackup'
+import {
+  MANIFEST_MAX_BYTES,
+  RestoreIncompleteError,
+  restoreBackup,
+} from './restoreBackup'
 
 vi.mock('./databaseClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./databaseClient')>()),
@@ -126,6 +130,24 @@ describe('restoreBackup', () => {
     ).toEqual([])
   })
 
+  it('keeps the snapshot of a running backup and takes none from the archive', async () => {
+    await writeUpload('.backup-running/old/a.txt', 'old')
+    await buildArchive({
+      'manifest.json': manifest(),
+      'lanloft.sql': 'CREATE TABLE `users`;',
+      'uploads/c.txt': 'c',
+      'uploads/.backup-archived/c.txt': 'c',
+    })
+
+    await restoreBackup(options())
+
+    expect(await listFiles(uploadDir)).toEqual([
+      '.backup-running/old/a.txt',
+      '.incoming/current.bin',
+      'c.txt',
+    ])
+  })
+
   // Backups made before the tournament templates have no such table, so the restore imports the dump as it is and
   // the migrations of the next start create the table
   it('restores a backup without templates', async () => {
@@ -193,6 +215,28 @@ describe('restoreBackup', () => {
       code: 'backupInvalid',
     })
 
+    expect(importDatabase).not.toHaveBeenCalled()
+    await expectUnchanged()
+  })
+
+  it('refuses a manifest larger than 1 MiB without reading it', async () => {
+    const readFile = vi.spyOn(fs.promises, 'readFile')
+    await buildArchive({
+      'manifest.json': manifest() + ' '.repeat(MANIFEST_MAX_BYTES),
+      'lanloft.sql': 'x',
+      'uploads/c.txt': 'c',
+    })
+
+    await expect(restoreBackup(options())).rejects.toMatchObject({
+      code: 'backupInvalid',
+    })
+
+    expect(
+      readFile.mock.calls.some(
+        ([file]) => typeof file === 'string' && file.endsWith('manifest.json'),
+      ),
+    ).toBe(false)
+    readFile.mockRestore()
     expect(importDatabase).not.toHaveBeenCalled()
     await expectUnchanged()
   })

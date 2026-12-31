@@ -32,6 +32,18 @@ describe('seedSettings', () => {
     expect(await seededSettings()).toMatchObject({ chatFeatureGroups: 'false' })
   })
 
+  it('should seed the tournaments in the timetable as on', async () => {
+    expect(await seededSettings()).toMatchObject({
+      timetableShowTournaments: 'true',
+    })
+  })
+
+  it('should seed the announcement room as none', async () => {
+    expect(await seededSettings()).toMatchObject({
+      announcementsChatRoomId: '',
+    })
+  })
+
   it('should seed simulationAvailable as false', async () => {
     expect(await seededSettings()).toMatchObject({
       simulationAvailable: 'false',

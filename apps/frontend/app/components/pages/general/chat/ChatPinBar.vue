@@ -31,7 +31,7 @@
           data-testid="chat-pin-jump"
           @click="emit('jump', pin.messageId)"
         >
-          <strong>{{ pin.authorName }}</strong>
+          <strong>{{ authorNameOf(pin) }}</strong>
           <span class="chat-pin-text">{{ textOf(pin) }}</span>
         </button>
         <VBtn
@@ -98,6 +98,10 @@ const isCollapsed = (pin: ChatPin) =>
 const shownPins = computed(() =>
   isExpanded.value ? props.pins : props.pins.slice(0, 1),
 )
+
+// like a message, the users list's name comes first, so a rename shows without loading the pins again
+const authorNameOf = (pin: ChatPin) =>
+  props.nicknameOf(pin.authorId) ?? pin.authorName
 
 const textOf = (pin: ChatPin) =>
   plainChatText(pin.body, props.nicknameOf, $i18n.t('pages.chat.unknownUser'))

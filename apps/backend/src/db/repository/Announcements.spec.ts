@@ -437,6 +437,7 @@ describe('AnnouncementsRepository', () => {
           takeoverSeconds: null,
         },
         [],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
       const created = await repository.create(
@@ -466,6 +467,7 @@ describe('AnnouncementsRepository', () => {
             id: permissionGroupId,
           },
         ],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
       const created = await repository.create(
@@ -519,7 +521,13 @@ describe('AnnouncementsRepository', () => {
         sendAt: Date = FIRST,
       ): ScheduledAnnouncementClaim =>
         claimOf(id, {
-          repeat: { everyHours: 6, until: null, sendAt, nextSendAt },
+          repeat: {
+            everyHours: 6,
+            until: null,
+            sendAt,
+            anchorAt: FIRST,
+            nextSendAt,
+          },
         })
 
       const seedRepeating = async () =>
@@ -556,6 +564,7 @@ describe('AnnouncementsRepository', () => {
               everyHours: 24,
               until: null,
               sendAt: FIRST,
+              anchorAt: FIRST,
               nextSendAt: nextDay,
             },
           }),
@@ -687,6 +696,7 @@ describe('AnnouncementsRepository', () => {
               everyHours: 12,
               until: null,
               sendAt: FIRST,
+              anchorAt: FIRST,
               nextSendAt: NEXT,
             },
           }),

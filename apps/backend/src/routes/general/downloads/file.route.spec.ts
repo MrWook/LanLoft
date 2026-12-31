@@ -9,6 +9,7 @@ import registerRateLimit from '../../../../tests/setup/registerRateLimit'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import createFilePlugin from '../../../fastify/plugins/createFile'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
+import createUploadHeaders from '../../../fastify/plugins/uploadHeaders'
 import fileRoute from './file.route'
 
 const fileDownload = {
@@ -23,6 +24,11 @@ const fileDownload = {
   fetchCount: 0,
   agentFileName: null,
   agentFileSize: null,
+  categoryId: null,
+  categoryName: null,
+  categoryPosition: null,
+  gameName: null,
+  isMustHave: false,
   filename: 'game.zip',
   imageName: 'cover.png',
   filePath: '/files/game.zip',
@@ -46,7 +52,15 @@ describe('GET /general/downloads/:id/file', () => {
     const app = await setupFastify()
     app.decorate('config', createTestConfig({ uploadPath: publicPath }))
     await app.register(createFilePlugin)
-    await app.register(pluginStatic, { root: publicPath, serve: false })
+    // with the setHeaders of src/fastify/plugins/index.ts, which runs after the route set its header
+    await app.register(pluginStatic, {
+      root: publicPath,
+      serve: false,
+      setHeaders: createUploadHeaders({
+        uploadPath: publicPath,
+        imagesPath: path.join(publicPath, 'images'),
+      }),
+    })
     await registerRateLimit(app)
     app.register(fileRoute, { prefix: '/general/downloads' })
     await app.ready()

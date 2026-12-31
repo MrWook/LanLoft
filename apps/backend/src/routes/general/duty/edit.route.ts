@@ -7,6 +7,8 @@ import DutyShiftsRepository, {
   isMissingShiftUser,
   type UpdateResult,
 } from '../../../db/repository/DutyShifts'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
+import notifyEditedShift from './helper/notifyEditedShift'
 import parseShift from './helper/parseShift'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -34,6 +36,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params
+      const { userId } = requireRequestUser(fastify, request, 'dutyEdit')
       const fields = await parseShift(
         fastify,
         request.body,
@@ -55,13 +58,26 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
         throw error
       }
-      if (result === 'notFound') {
-        throw fastify.customErrors.notFound({ origin: 'dutyEdit' })
-      }
-      if (result === 'holderChanged') {
-        throw fastify.customErrors.dutyShiftHolderChanged({
-          origin: 'dutyEdit',
-        })
+      switch (result.status) {
+        case 'notFound':
+          throw fastify.customErrors.notFound({ origin: 'dutyEdit' })
+        case 'holderChanged':
+          throw fastify.customErrors.dutyShiftHolderChanged({
+            origin: 'dutyEdit',
+          })
+        case 'updated':
+          await notifyEditedShift(
+            fastify,
+            request.log,
+            result.previous,
+            fields,
+            userId,
+          )
+          return
+        default: {
+          const unhandled: never = result
+          return unhandled
+        }
       }
     },
   )

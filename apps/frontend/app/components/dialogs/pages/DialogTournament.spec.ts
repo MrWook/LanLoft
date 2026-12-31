@@ -7,6 +7,7 @@ import { defineComponent, h, ref } from 'vue'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import type { TournamentTemplate } from '@repo/shared/src/api/gaming/tournaments/templates.schema'
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMode,
   TournamentStatus,
@@ -39,9 +40,11 @@ vi.mock('~/composables/admin/useGames', () => ({
 
 type Tournament = TournamentDetails['tournament']
 
-// Local times, so the expectations work in every timezone
-const now = new Date('2019-11-22T14:00:00')
-const isoDate = (localDateTime: string) => new Date(localDateTime).toISOString()
+// Wall clocks of the party's zone, Europe/Berlin (UTC+1 in November), which the start field shows and reads whatever
+// zone the machine running the spec is set to (try `TZ=America/New_York`)
+const berlin = (wallClock: string) => new Date(`${wallClock}+01:00`)
+const now = berlin('2019-11-22T14:00:00')
+const isoDate = (wallClock: string) => berlin(wallClock).toISOString()
 
 const games: ListGamesPayloadSchema = [
   { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: 'cs2' },
@@ -74,6 +77,7 @@ const tournament: Tournament = {
     pointsLoss: 0,
     rounds: 3,
     pointsPerRank: [10, 8, 6, 5, 4, 3, 2, 1],
+    topCut: 0,
   },
   createdAt: isoDate('2019-11-20T12:00:00'),
 }
@@ -167,6 +171,7 @@ const settingFields = [
   'rounds',
   'pointsPerRank',
   'thirdPlaceMatch',
+  'topCut',
 ]
 
 describe('DialogTournament', () => {
@@ -175,7 +180,7 @@ describe('DialogTournament', () => {
     apiCreate.mockReset()
     apiUpdate.mockReset()
     apiTemplateList.mockReset().mockResolvedValue([])
-    useSettings().settings.value.config.lanPartyStart = new Date(
+    useSettings().settings.value.config.lanPartyStart = berlin(
       '2019-11-22T16:00:00',
     )
     apiListGames.mockReset().mockResolvedValue(games)
@@ -238,7 +243,7 @@ describe('DialogTournament', () => {
 
     it('should move a default start that passed while the page stayed open', async () => {
       const view = await renderDialog(undefined, false)
-      vi.setSystemTime(new Date('2019-11-22T17:30:00'))
+      vi.setSystemTime(berlin('2019-11-22T17:30:00'))
 
       await view.rerender({ modelValue: true })
 
@@ -312,6 +317,39 @@ describe('DialogTournament', () => {
             expect(queryField(field), field).not.toBeInTheDocument()
           }
         })
+      })
+
+      it('offers the swiss settings', async () => {
+        apiCreate.mockResolvedValue({ id: 8 })
+        await renderDialog()
+
+        await selectMode(TournamentMode.SWISS)
+
+        settingFields.forEach((field) => {
+          if (['rounds', 'bestOf', 'topCut'].includes(field)) {
+            expect(queryField(field), field).toBeInTheDocument()
+          } else {
+            expect(queryField(field), field).not.toBeInTheDocument()
+          }
+        })
+        // an empty number of rounds follows the teams, it has no default of its own
+        expect(getField('rounds')).toHaveAttribute('placeholder', '')
+        expect(screen.getByText(`${dialog}.roundsSwissHint`)).toBeVisible()
+
+        await fillName()
+        await type('rounds', '5')
+        await userEvent.click(
+          screen.getByRole('combobox', { name: `${dialog}.topCut` }),
+        )
+        await userEvent.click(await screen.findByRole('option', { name: '4' }))
+        await submit()
+
+        expect(apiCreate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            mode: TournamentMode.SWISS,
+            settings: { rounds: 5, topCut: 4 },
+          }),
+        )
       })
 
       it('should switch to the fields of free-for-all with rank points', async () => {
@@ -1201,6 +1239,32 @@ describe('DialogTournament', () => {
       expect(apiCreate).not.toHaveBeenCalled()
       expect(view.emitted('edit')).toEqual([[{ id: 7 }]])
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('should edit a Swiss tournament whose rounds follow its teams without sending rounds', async () => {
+      apiUpdate.mockResolvedValue('saved')
+      const swiss = {
+        ...tournament,
+        mode: TournamentMode.SWISS,
+        settings: toServedTournamentSettings(TournamentMode.SWISS, {}),
+      }
+      await renderDialog(swiss)
+      await screen.findByText(`${dialog}.editHeader`)
+
+      expect(getField('rounds')).toHaveValue(null)
+      await type('name', 'Swiss Cup')
+      await submit('form.edit')
+
+      expect(apiUpdate).toHaveBeenCalledOnce()
+      const [, body] = apiUpdate.mock.calls[0]
+      expect(body.name).toBe('Swiss Cup')
+      expect(body.settings).not.toHaveProperty('rounds')
+      expect(body.loaded).toEqual({
+        ...loaded,
+        mode: TournamentMode.SWISS,
+        settings: swiss.settings,
+      })
+      expect(body.loaded.settings).not.toHaveProperty('rounds')
     })
 
     it('should remove the game of a tournament when it is cleared', async () => {

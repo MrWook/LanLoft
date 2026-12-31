@@ -18,7 +18,9 @@ test.beforeEach(async ({ page }) => {
     page.getByRole('button', { name: de.login.logout }),
   ).toBeVisible()
 
-  await page.clock.fastForward(afterExpiry)
+  // A fast forward would fire the timers: the socket would miss its pong, reconnect and check the user again, which
+  // logs the expired session out before the navigation these tests are about.
+  await page.clock.setSystemTime(Date.now() + afterExpiry)
 })
 
 test('navigating to another page logs out and redirects home', async ({

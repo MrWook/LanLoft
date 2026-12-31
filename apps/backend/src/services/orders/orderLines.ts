@@ -11,7 +11,14 @@ import {
 } from '@repo/shared/src/api/general/orders/itemTags'
 import type { OrderLineContent } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import type { OrderLine } from '@repo/shared/src/api/general/orders/orderList.schema'
-import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import {
+  type ExpectedPrices,
+  type RequestedOrderLine,
+  expectedPriceKey,
+} from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import effectivePrice, {
+  type ActiveDiscount,
+} from '@repo/shared/src/api/general/orders/effectivePrice'
 import type { ItemTotal } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import OrderError from './OrderError'
@@ -23,6 +30,17 @@ export interface CatalogItemRow {
   // null: unlimited
   stock: number | null
   isActive: boolean
+  tagIds: readonly number[]
+}
+
+// What decides the price of a line besides the catalog: the moment, the party's zone the daily windows are read in, the
+// discounts that may apply and, from a client, the prices it showed
+export interface OrderPricing {
+  now: Date
+  timeZone: string
+  discounts: readonly ActiveDiscount[]
+  // Left out, the prices are not checked (the seeds and the simulation's own orders)
+  expectedPrices?: ExpectedPrices
 }
 
 // An item an order or a sale took below its minimum stock, which the staff is told about once
@@ -46,7 +64,11 @@ export interface PricedLine {
   itemId: number | null
   itemGroupId: number | null
   name: string
+  // What the line costs per unit, the list price lowered by the discount
   price: number
+  // The catalog's price of the moment, so the report knows what the discount gave
+  listPrice: number
+  discountId: number | null
   quantity: number
   contents: OrderLineContent[] | null
 }
@@ -86,18 +108,25 @@ export const mergeLines = (
 
 // Prices the cart from the catalog rows: the price, the name and the contents come from the rows, never from the
 // request. `items` holds every item of the bundles too, active or not: a switched-off item does not refuse a bundle
-// that holds it, only its stock does. The demand is how many of each item the order takes from the stock.
+// that holds it, only its stock does. The demand is how many of each item the order takes from the stock. A discount
+// lowers the price the same for every payment method, and a price other than the one the client showed refuses the
+// order, since nobody agreed to pay it.
 export const priceOrder = (
   lines: RequestedOrderLine[],
   items: CatalogItemRow[],
   bundles: CatalogBundleRow[],
+  pricing: OrderPricing,
 ): { lines: PricedLine[]; demand: Map<number, number> } => {
+  const discounted = (entry: Parameters<typeof effectivePrice>[0]) =>
+    effectivePrice(entry, pricing.now, pricing.discounts, pricing.timeZone)
   const itemsById = new Map(items.map((item) => [item.id, item]))
   const bundlesById = new Map(bundles.map((bundle) => [bundle.id, bundle]))
   const priced: PricedLine[] = []
   const demand = new Map<number, number>()
 
-  for (const line of mergeLines(lines)) {
+  const mergedLines = mergeLines(lines)
+
+  for (const line of mergedLines) {
     // The schema caps each requested line, but merging adds up the lines of one item or bundle
     if (line.quantity > ORDER_LINE_MAX_QUANTITY) {
       throw new OrderError(ErrorCodes.orderLineTooLarge)
@@ -110,11 +139,20 @@ export const priceOrder = (
         throw new OrderError(ErrorCodes.orderItemUnavailable)
       }
 
+      const { price, discountId } = discounted({
+        kind: 'item',
+        id: item.id,
+        listPrice: item.price,
+        tagIds: item.tagIds,
+      })
+
       priced.push({
         itemId: item.id,
         itemGroupId: null,
         name: item.name,
-        price: item.price,
+        price,
+        listPrice: item.price,
+        discountId,
         quantity: line.quantity,
         contents: null,
       })
@@ -138,18 +176,40 @@ export const priceOrder = (
         return { itemId: item.id, name: item.name, quantity: content.quantity }
       })
 
+      const { price, discountId } = discounted({
+        kind: 'itemGroup',
+        id: bundle.id,
+        listPrice: bundle.price,
+      })
+
       priced.push({
         itemId: null,
         itemGroupId: bundle.id,
         name: bundle.name,
-        price: bundle.price,
+        price,
+        listPrice: bundle.price,
+        discountId,
         quantity: line.quantity,
         contents,
       })
     }
   }
 
-  // Checked after every line is known, so a line that is not available is refused before a stock that runs out
+  // Checked after every line is known, so a line that is not available is refused first; a changed price comes before
+  // the stock, since the attendee may not want the order at the new price anyway
+  const { expectedPrices } = pricing
+  if (expectedPrices) {
+    for (const [index, line] of mergedLines.entries()) {
+      // A record of the schema claims every key, a missing one reads undefined
+      const expected: number | undefined =
+        expectedPrices[expectedPriceKey(line.kind, line.id)]
+
+      if (expected !== priced.at(index)?.price) {
+        throw new OrderError(ErrorCodes.orderPriceChanged)
+      }
+    }
+  }
+
   for (const [itemId, quantity] of demand) {
     const stock = itemsById.get(itemId)?.stock
 

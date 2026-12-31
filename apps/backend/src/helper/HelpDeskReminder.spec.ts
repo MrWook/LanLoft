@@ -18,6 +18,7 @@ interface FakeTicket {
   category: HelpDeskCategory
   text: string
   seatLabel: string | null
+  claimedName: string | null
   queuedAt: Date
   reminderStage: number
   isClaimed: boolean
@@ -28,6 +29,7 @@ interface FakeTicket {
 const setup = (initialSetting: string | null = String(DELAY)) => {
   const tickets: FakeTicket[] = []
   let setting = initialSetting
+  const isActive = vi.fn(() => Promise.resolve(true))
   const findDueReminders = vi.fn(
     (now: Date, delayMinutes: number): Promise<DueHelpDeskReminder[]> =>
       Promise.resolve(
@@ -72,6 +74,7 @@ const setup = (initialSetting: string | null = String(DELAY)) => {
   const reminder = new HelpDeskReminder({
     tickets: { findDueReminders, advanceReminderStage },
     settings: { findValue: () => Promise.resolve(setting) },
+    isActive,
     notifier: { notify },
     findDutyUserIds: findDuty,
     findOrgaUserIds: findOrga,
@@ -85,6 +88,7 @@ const setup = (initialSetting: string | null = String(DELAY)) => {
       category: HelpDeskCategory.OTHER,
       text: 'Kabel',
       seatLabel: 'A3',
+      claimedName: null,
       queuedAt: START,
       reminderStage: 0,
       isClaimed: false,
@@ -102,6 +106,7 @@ const setup = (initialSetting: string | null = String(DELAY)) => {
     findOrga,
     findDueReminders,
     advanceReminderStage,
+    isActive,
     log,
     setSetting: (value: string | null) => {
       setting = value
@@ -120,6 +125,35 @@ describe('HelpDeskReminder', () => {
     await reminder.tick(at(DELAY))
 
     expect(findDuty).toHaveBeenCalledWith(at(DELAY), ticket.userId)
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      [7],
+      NotificationKey.HELP_DESK_REMINDER,
+      { seat: 'A3', text: 'Kabel' },
+      3,
+    )
+  })
+
+  it('reminds nobody while the help desk is switched off', async () => {
+    const { reminder, add, notify, isActive, advanceReminderStage } = setup()
+    isActive.mockResolvedValue(false)
+    add()
+
+    await reminder.tick(at(DELAY))
+    await reminder.tick(at(DELAY * 2))
+
+    expect(advanceReminderStage).not.toHaveBeenCalled()
+    expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('reminds of a waiting ticket once the help desk is on again', async () => {
+    const { reminder, add, notify, isActive } = setup()
+    isActive.mockResolvedValue(false)
+    add()
+    await reminder.tick(at(DELAY))
+
+    isActive.mockResolvedValue(true)
+    await reminder.tick(at(DELAY + 1))
+
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       [7],
       NotificationKey.HELP_DESK_REMINDER,
@@ -151,6 +185,51 @@ describe('HelpDeskReminder', () => {
     const params = notify.mock.calls.at(0)?.at(2)
     expect(params).toEqual({ seat: 'A3', text: 'Kein Netz' })
     expect(JSON.stringify(params)).not.toContain(HelpDeskCategory.NETWORK)
+  })
+
+  it('names what a password request waits for and the typed name', async () => {
+    const { reminder, add, notify, findDuty } = setup()
+    add({
+      category: HelpDeskCategory.PASSWORD,
+      text: 'Tisch 4',
+      claimedName: 'Gast42',
+    })
+    add({ category: HelpDeskCategory.PASSWORD, text: '', claimedName: 'Gast7' })
+
+    await reminder.tick(at(DELAY))
+
+    expect(notify).toHaveBeenNthCalledWith(
+      1,
+      [7],
+      NotificationKey.HELP_DESK_PASSWORD_REMINDER,
+      { displayName: 'Gast42', text: 'Tisch 4' },
+      undefined,
+    )
+    expect(notify).toHaveBeenNthCalledWith(
+      2,
+      [7],
+      NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT,
+      { displayName: 'Gast7', text: '' },
+      undefined,
+    )
+    // the account the typed name matched may not have asked, so it is not left out, as the request didn't leave it out
+    expect(findDuty).toHaveBeenCalledWith(at(DELAY), null)
+  })
+
+  it('leaves nobody out of the orga reminder of a password request', async () => {
+    const { reminder, add, notify, findOrga } = setup()
+    findOrga.mockResolvedValue([3, 8])
+    add({ category: HelpDeskCategory.PASSWORD, text: '', claimedName: 'Gast7' })
+
+    await reminder.tick(at(DELAY))
+    await reminder.tick(at(DELAY * 2))
+
+    expect(notify).toHaveBeenLastCalledWith(
+      [3, 8],
+      NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT,
+      { displayName: 'Gast7', text: '' },
+      undefined,
+    )
   })
 
   it('leaves the asker out of the orga reminder', async () => {
@@ -442,6 +521,7 @@ describe('HelpDeskReminder', () => {
                 quietHoursMode: QuietHoursMode.DEFAULT,
                 quietHoursStart: null,
                 quietHoursEnd: null,
+                doNotDisturbUntil: null,
               },
             ],
           ]),
@@ -458,6 +538,7 @@ describe('HelpDeskReminder', () => {
     const reminder = new HelpDeskReminder({
       tickets: { findDueReminders, advanceReminderStage },
       settings: { findValue: () => Promise.resolve(String(DELAY)) },
+      isActive: () => Promise.resolve(true),
       notifier,
       findDutyUserIds: () => Promise.resolve([7]),
       findOrgaUserIds: () => Promise.resolve([8]),

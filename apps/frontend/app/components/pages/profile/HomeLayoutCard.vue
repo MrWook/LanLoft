@@ -6,25 +6,29 @@
     data-testid="profile-home-layout"
   >
     <template #widget-content>
-      <p class="text-body-2 mb-2">{{ $t('pages.home.layout.hint') }}</p>
-      <HomeSectionOrderList
-        :sections="listed"
-        :hidden="layout.hiddenSections"
-        is-togglable
-        :is-disabled="isSaving || !canEdit"
-        @move="move"
-        @reorder="reorder"
-        @toggle="toggle"
-      />
-      <VBtn
-        variant="text"
-        class="mt-2"
-        :disabled="isSaving || !canEdit"
-        data-testid="home-layout-reset"
-        @click="resetOnce"
-      >
-        {{ $t('pages.home.layout.reset') }}
-      </VBtn>
+      <!-- The default on screen is no stored layout, so the list stays away until the viewer's own layout arrived. -->
+      <HomeLayoutLoadFailed v-if="isLoadFailed" :on-retry="retry" />
+      <template v-else>
+        <p class="text-body-2 mb-2">{{ $t('pages.home.layout.hint') }}</p>
+        <HomeSectionOrderList
+          :sections="listed"
+          :hidden="layout.hiddenSections"
+          is-togglable
+          :is-disabled="isSaving || !canEdit"
+          @move="move"
+          @reorder="reorder"
+          @toggle="toggle"
+        />
+        <VBtn
+          variant="text"
+          class="mt-2"
+          :disabled="isSaving || !canEdit"
+          data-testid="home-layout-reset"
+          @click="resetOnce"
+        >
+          {{ $t('pages.home.layout.reset') }}
+        </VBtn>
+      </template>
     </template>
   </LayoutWidget>
 </template>
@@ -32,6 +36,7 @@
 <script lang="ts" setup>
 import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { completeOrder } from '@repo/shared/src/homeSections/resolveHomeSections'
+import HomeLayoutLoadFailed from '~/components/pages/general/HomeLayoutLoadFailed.vue'
 import HomeSectionOrderList from '~/components/pages/profile/HomeSectionOrderList.vue'
 import useHomeLayout from '~/composables/pages/general/useHomeLayout'
 import usePermissions from '~/composables/usePermissions'
@@ -64,7 +69,7 @@ const isOffered = (section: HomeSection) => {
   )
 }
 
-const { layout, save, reset } = await useHomeLayout()
+const { layout, isLoadFailed, retry, save, reset } = await useHomeLayout()
 
 // A second click that builds its body from the layout before the first save has answered would undo the first, so the
 // list waits for the answer.

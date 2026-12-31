@@ -5,6 +5,7 @@ import path from 'node:path'
 import pluginAutoload from '@fastify/autoload'
 import { sql } from 'drizzle-orm'
 import pluginRegister from './fastify/plugins'
+import { addStorableDateFormats } from './fastify/storableDateFormats'
 import PlayingService from './services/Playing'
 import EtiPlayersRepository from './db/repository/EtiPlayers'
 import EtiGameSessionsRepository from './db/repository/EtiGameSessions'
@@ -18,32 +19,49 @@ import GameSearchCloser from './helper/GameSearchCloser'
 import LanServerSync from './helper/LanServerSync'
 import PartiesRepository from './db/repository/Parties'
 import AuditLogPruner from './helper/AuditLogPruner'
-import StorageWatcher from './helper/StorageWatcher'
+import MarkupImageSweeper from './helper/MarkupImageSweeper'
+import { removeMarkedMarkupImages } from './services/markup/markupImages'
+import StorageWatcher, {
+  STORAGE_LOW_ALERTED_NAME,
+} from './helper/StorageWatcher'
 import { readDiskSpace } from './services/storage/storageUsage'
 import { formatBytes } from './services/storage/formatBytes'
 import AuditLogRepository from './db/repository/AuditLog'
 import AnnouncementScheduler from './helper/AnnouncementScheduler'
 import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
-import sendAnnouncement from './services/announcements/sendAnnouncement'
+import postAnnouncementToChat from './services/announcements/postAnnouncementToChat'
+import sendAnnouncement, {
+  skipLateAnnouncement,
+} from './services/announcements/sendAnnouncement'
 import TimetableReminder from './helper/TimetableReminder'
 import HelpDeskReminder from './helper/HelpDeskReminder'
+import isHelpDeskActive from './services/helpDesk/isHelpDeskActive'
 import DutyShiftReminder from './helper/DutyShiftReminder'
 import DutyShiftsRepository from './db/repository/DutyShifts'
 import ShopReopener from './helper/ShopReopener'
+import WebhookSender from './helper/WebhookSender'
+import WebhookDeliveriesRepository from './db/repository/WebhookDeliveries'
+import announcementWebhooks from './services/webhooks/announcementWebhooks'
+import assertPublicAddress from './services/webhooks/assertPublicAddress'
+import createPublicFetch from './services/webhooks/publicFetch'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
 import UsersRepository from './db/repository/Users'
+import ServerSecretsRepository from './db/repository/ServerSecrets'
 import PermissionsRepository from './db/repository/Permissions'
 import {
   ADMIN_PERMISSION_GROUP_NAME,
   ORGA_PERMISSION_GROUP_NAME,
 } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
+import TournamentRemindersRepository from './db/repository/TournamentReminders'
+import { isShowingTimetableTournaments } from './routes/gaming/timetable/helper/findTimetableTournaments'
 import SettingsRepository, { DEFAULT_TIME_ZONE } from './db/repository/Settings'
 import PartySimulation from './services/simulation/PartySimulation'
 import trustProxy from './helper/trustProxy'
 import { NotificationKey } from './services/notifications/messages'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { isRestoreRunning } from './services/backup/restoreLock'
 
 interface CreateServerOptions {
   // Only the running app (src/startServer.ts) polls the game servers, the tests and the
@@ -64,11 +82,15 @@ interface CreateServerOptions {
   sendScheduledAnnouncements?: boolean
   // Only the running app prunes the audit log, the tests keep the rows they wrote
   pruneAuditLog?: boolean
+  // Only the running app removes the pasted images no text named for three days, the tests keep the files they stored
+  sweepMarkupImages?: boolean
   // Only the running app watches the free space and warns the admins, the tests don't notify anybody on their own
   watchStorage?: boolean
   // Only the running app copies the lan-server's players, and only with APP_LAN_SERVER_DB_PATH set; the tests keep
   // the sessions they stored
   syncLanServer?: boolean
+  // Only the running app sends the deliveries of the webhooks, the tests keep the ones they stored
+  sendWebhooks?: boolean
 }
 
 const createServer = async ({
@@ -80,8 +102,10 @@ const createServer = async ({
   reopenShop = false,
   sendScheduledAnnouncements = false,
   pruneAuditLog = false,
+  sweepMarkupImages = false,
   watchStorage = false,
   syncLanServer = false,
+  sendWebhooks = false,
 }: CreateServerOptions = {}) => {
   const formatters = {
     level(label: string) {
@@ -106,6 +130,8 @@ const createServer = async ({
     ajv: {
       // Adds the file plugin to help @fastify/swagger schema generation
       plugins: [ajvFilePlugin],
+      // A date-time or day the routes can't turn into a date, or MariaDB can't store, is a validation error
+      onCreate: addStorableDateFormats,
     },
     // behind the proxy of docker-compose.yml every connection comes from it, so request.ip, which the login
     // attempts and the ETI reports go by, has to come from its X-Forwarded-For; read here like the log level
@@ -123,6 +149,12 @@ const createServer = async ({
   )
   fastify.playingService.onUpdate(() => {
     fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
+  })
+  // The presence holds who is playing and who set do not disturb in memory, so it reads both once from before the start;
+  // every change after it publishes PLAYING, which reloads the players, or goes through setDoNotDisturb.
+  fastify.addHook('onListen', async () => {
+    await fastify.liveUpdates.reloadPlaying()
+    await fastify.liveUpdates.loadDoNotDisturb()
   })
 
   // The downloads page links to the agent's copy only while the agent is online, so its flips are news to it too.
@@ -152,8 +184,17 @@ const createServer = async ({
   )
   fastify.decorate('gameServerPoll', gamedigGameServerPoll)
 
-  // The last report of the download agent, kept in memory only like the heartbeat.
-  fastify.decorate('downloadAgent', new DownloadAgentState())
+  // The last report of the download agent, kept in memory only like the heartbeat. A report that aged or was cleared
+  // takes the LAN links off the downloads page, like a flip of the heartbeat.
+  fastify.decorate(
+    'downloadAgent',
+    new DownloadAgentState(() => {
+      fastify.liveUpdates.publish([LiveUpdateTopic.DOWNLOADS])
+    }),
+  )
+  fastify.addHook('onClose', async () => {
+    fastify.downloadAgent.stopAging()
+  })
 
   // The copy of the lan-server's players, decorated before the routes so the archive can pause it.
   const lanServerDbPath = fastify.config.APP_LAN_SERVER_DB_PATH
@@ -189,14 +230,28 @@ const createServer = async ({
   })
   fastify.decorate('shopReopener', shopReopener)
 
+  // Decorated before the routes, as the test route sends through it and the triggers wake it; only the running app
+  // starts it, a wake before does nothing.
+  const webhookSender = new WebhookSender({
+    deliveries: new WebhookDeliveriesRepository(fastify.db),
+    fetch: createPublicFetch(),
+    assertPublic: assertPublicAddress,
+    // A restore replaces the deliveries, see services/backup/databaseClient.ts; the lock stays until the restart
+    // unless the restore failed before it dropped a table
+    isPaused: isRestoreRunning,
+    log: fastify.log,
+  })
+  fastify.decorate('webhook', webhookSender)
+
+  // The dots are escaped, as an unescaped one let the hook pattern take helper/finishedWebhook.ts for a hook
   await fastify.register(pluginAutoload, {
     dir: path.join(__dirname, 'routes'),
-    matchFilter: /.*.route.ts/,
+    matchFilter: /\.route\.ts$/,
     options: {
       prefix: 'api',
     },
     autoHooks: true,
-    autoHooksPattern: /.*.hook.ts/,
+    autoHooksPattern: /\.hook\.ts$/,
     cascadeHooks: true,
   })
 
@@ -288,6 +343,25 @@ const createServer = async ({
     })
   }
 
+  if (sweepMarkupImages) {
+    const markupImageSweeper = new MarkupImageSweeper(
+      (cutoff) => removeMarkedMarkupImages(fastify, cutoff),
+      (error) => {
+        fastify.log.error({ err: error }, 'Removing unnamed images failed')
+      },
+    )
+    fastify.addHook('onListen', async () => {
+      // removes what passed its grace period while the app was down, not awaited as nothing waits for it
+      void markupImageSweeper.sweepNow()
+      markupImageSweeper.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a running sweep still
+    // needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await markupImageSweeper.stop()
+    })
+  }
+
   if (watchStorage) {
     const storageWatcher = new StorageWatcher({
       readDisk: () =>
@@ -302,12 +376,30 @@ const createServer = async ({
           { free: formatBytes(free), total: formatBytes(total) },
         )
       },
+      loadAlerted: async () => {
+        const value = await new ServerSecretsRepository(fastify.db).find(
+          STORAGE_LOW_ALERTED_NAME,
+        )
+        return value !== null
+      },
+      saveAlerted: async (isAlerted) => {
+        const repository = new ServerSecretsRepository(fastify.db)
+        if (isAlerted) {
+          await repository.put(
+            STORAGE_LOW_ALERTED_NAME,
+            new Date().toISOString(),
+          )
+          return
+        }
+        await repository.remove(STORAGE_LOW_ALERTED_NAME)
+      },
       onError: (error) => {
         fastify.log.error({ err: error }, 'Checking the free storage failed')
       },
     })
     fastify.addHook('onListen', async () => {
-      // the first check only takes the state, so a restart while low warns nobody again; not awaited as nothing waits
+      // the first check alerts only when no alert is recorded since the disk was last fine, so a restart while low warns
+      // nobody twice; not awaited as nothing waits
       void storageWatcher.checkNow()
       storageWatcher.start()
     })
@@ -321,6 +413,9 @@ const createServer = async ({
   if (remindTimetable) {
     const timetableReminder = new TimetableReminder({
       repository: new TimetableRemindersRepository(fastify.db),
+      tournamentRepository: new TournamentRemindersRepository(fastify.db),
+      showTournaments: async () =>
+        await isShowingTimetableTournaments(new SettingsRepository(fastify.db)),
       notifier: {
         notify: (...args) => fastify.notifier.notify(...args),
       },
@@ -345,6 +440,7 @@ const createServer = async ({
     const helpDeskReminder = new HelpDeskReminder({
       tickets: new HelpDeskTicketsRepository(fastify.db),
       settings: new SettingsRepository(fastify.db),
+      isActive: async () => await isHelpDeskActive(fastify.db),
       notifier: {
         notify: (...args) => fastify.notifier.notify(...args),
       },
@@ -404,25 +500,43 @@ const createServer = async ({
     })
   }
 
+  if (sendWebhooks) {
+    fastify.addHook('onListen', async () => {
+      // the deliveries left from before a restart go out now
+      webhookSender.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a running send still
+    // needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await webhookSender.stop()
+    })
+  }
+
   if (sendScheduledAnnouncements) {
     const scheduledAnnouncements = new ScheduledAnnouncementsRepository(
       fastify.db,
     )
+    const sendDependencies = {
+      notifier: fastify.notifier,
+      scheduled: scheduledAnnouncements,
+      settings: new SettingsRepository(fastify.db),
+      publish: (topics: LiveUpdateTopic[]) => {
+        fastify.liveUpdates.publish(topics)
+      },
+      log: fastify.log,
+      postToChat: async (input: {
+        authorId: number | null
+        message: string
+      }) => {
+        await postAnnouncementToChat(fastify, input)
+      },
+      ...announcementWebhooks(fastify),
+    }
     const announcementScheduler = new AnnouncementScheduler({
       repository: scheduledAnnouncements,
-      send: async (entry) =>
-        await sendAnnouncement(
-          {
-            notifier: fastify.notifier,
-            scheduled: scheduledAnnouncements,
-            settings: new SettingsRepository(fastify.db),
-            publish: (topics) => {
-              fastify.liveUpdates.publish(topics)
-            },
-            log: fastify.log,
-          },
-          entry,
-        ),
+      send: async (entry) => await sendAnnouncement(sendDependencies, entry),
+      skipLate: async (entry) =>
+        await skipLateAnnouncement(sendDependencies, entry),
       log: fastify.log,
     })
     fastify.addHook('onListen', async () => {

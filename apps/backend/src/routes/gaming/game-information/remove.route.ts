@@ -6,6 +6,10 @@ import {
 } from '@repo/shared/src/api/gaming/gameInformation/removeGameInformation.schema'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import { auditRequest } from '../../../services/auditLog/auditContext'
+import {
+  findMarkupImagePaths,
+  markUnnamedMarkupImages,
+} from '../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -42,6 +46,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           language: request.query.language,
         },
       })
+      const removed = await gameInformationRepository.findBySlugAndLanguage(
+        request.params.slug,
+        request.query.language,
+      )
       const isRemoved = await gameInformationRepository.remove(
         request.params.slug,
         request.query.language,
@@ -49,6 +57,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'gameInformationDelete' })
       }
+      // The game's text in the other language may still name an image, which the removal after the grace period keeps
+      await markUnnamedMarkupImages(
+        fastify,
+        findMarkupImagePaths(removed?.content),
+      )
     },
   )
 }

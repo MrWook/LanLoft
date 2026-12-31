@@ -35,11 +35,11 @@ export default function useOrderCounter() {
     )
   }
 
-  const apiAccount = async (userId: number) => {
-    return await useApiCall<BalanceAccountDetails>(
-      `${apiBasePath}/${userId}`,
-      {},
-    )
+  // The account with the newest page of the bookings, or the page older than `before`
+  const apiAccount = async (userId: number, before?: number) => {
+    return await useApiCall<BalanceAccountDetails>(`${apiBasePath}/${userId}`, {
+      ...(before !== undefined && { query: { before } }),
+    })
   }
 
   // The card replaces the one the user had

@@ -83,9 +83,11 @@ export const evaluateResult = (
       ...teams.flatMap(({ score }) => (score === null ? [] : [score])),
     )
     const isDraw = teams.filter(({ score }) => score === best).length > 1
+    // A league and a Swiss round count a draw as half a win, an elimination needs a winner
     const isDrawAllowed =
       stage === TournamentMatchStage.GROUP ||
-      mode === TournamentMode.ROUND_ROBIN
+      mode === TournamentMode.ROUND_ROBIN ||
+      (mode === TournamentMode.SWISS && stage === TournamentMatchStage.ROUND)
     if (isDraw && !isDrawAllowed) {
       return { problem: { key: `${validationKey}.noDraw` } }
     }

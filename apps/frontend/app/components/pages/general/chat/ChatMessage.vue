@@ -15,7 +15,7 @@
       class="chat-message-header"
       data-testid="chat-message-header"
     >
-      <strong>{{ message.authorNickname }}</strong>
+      <strong>{{ authorName }}</strong>
       <time
         :datetime="message.createdAt"
         :title="$d(new Date(message.createdAt), 'dateDayTime')"
@@ -32,7 +32,7 @@
       data-testid="chat-message-quote"
       @click="emit('jump', message.replyTo.messageId)"
     >
-      <strong>{{ message.replyTo.authorNickname }}</strong>
+      <strong>{{ replyAuthorName }}</strong>
       <span class="text-medium-emphasis">
         {{ message.replyTo.firstLine ?? $t('pages.chat.originalDeleted') }}
       </span>
@@ -146,7 +146,7 @@
         <ChatEmojiPicker v-if="isPickerOpen" @pick="pickEmoji" />
       </VMenu>
       <VBtn
-        v-if="canWrite"
+        v-if="canWrite && (!isReadOnly || canModerate)"
         size="x-small"
         variant="text"
         icon
@@ -194,9 +194,7 @@
         size="x-small"
         variant="text"
         icon
-        :aria-label="
-          $t('pages.chat.blockAuthor', { name: message.authorNickname })
-        "
+        :aria-label="$t('pages.chat.blockAuthor', { name: authorName })"
         data-testid="chat-message-block"
         @click="emit('block', message.authorId)"
       >
@@ -243,6 +241,8 @@ interface Props {
   isHighlighted?: boolean
   // moderators delete in chat rooms only, so the page says whether this conversation is one
   isRoom?: boolean
+  // only moderators write into a read-only room, so a reply is theirs as well
+  isReadOnly?: boolean
   nicknameOf: (userId: number) => string | undefined
 }
 
@@ -252,6 +252,7 @@ const props = withDefaults(defineProps<Props>(), {
   isPinned: false,
   isHighlighted: false,
   isRoom: true,
+  isReadOnly: false,
 })
 
 interface Emits {
@@ -273,6 +274,19 @@ const isRevealed = ref(false)
 const isEditing = ref(false)
 const isPickerOpen = ref(false)
 const draft = ref('')
+
+// The users list follows a renamed attendee, while a loaded message keeps the name it was loaded with, so the list's
+// name comes first.
+const authorName = computed(
+  () =>
+    props.nicknameOf(props.message.authorId) ?? props.message.authorNickname,
+)
+const replyAuthorName = computed(() => {
+  const { replyTo } = props.message
+  return replyTo
+    ? (props.nicknameOf(replyTo.authorId) ?? replyTo.authorNickname)
+    : ''
+})
 
 const isOwn = computed(() => props.message.authorId === props.viewerId)
 const isDeleted = computed(() => props.message.deletedAt !== null)

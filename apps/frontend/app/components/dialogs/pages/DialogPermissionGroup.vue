@@ -14,7 +14,8 @@
             v-model="model.name"
             name="name"
             :label="$t('pages.permissionGroups.dialog.name')"
-            :rules="[ruleRequire]"
+            :rules="[ruleFilled, ruleNameLength]"
+            :counter="PERMISSION_GROUP_NAME_MAX_LENGTH"
             :disabled="isPredefinedGroup"
             :hint="
               isPredefinedGroup
@@ -145,10 +146,15 @@ import type {
   ListPermissionGroupsEntry,
 } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import type { CreatePermissionGroupBodySchema } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
-import { FULL_ADMIN_PERMISSIONS } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import {
+  FULL_ADMIN_PERMISSIONS,
+  PERMISSION_GROUP_NAME_MAX_LENGTH,
+} from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import { mdiChevronDown, mdiChevronUp, mdiMagnify } from '@mdi/js'
 
-const { ruleRequire } = useFormRules()
+// The backend refuses a name of spaces alone or one longer than its column
+const { ruleFilled, ruleMaxLength } = useFormRules()
+const ruleNameLength = ruleMaxLength(PERMISSION_GROUP_NAME_MAX_LENGTH)
 
 export interface Props {
   modelValue: boolean

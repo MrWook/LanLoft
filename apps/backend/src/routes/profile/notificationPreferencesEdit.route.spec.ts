@@ -29,6 +29,7 @@ const stored = {
   quietHoursMode: QuietHoursMode.DEFAULT,
   quietHoursStart: null,
   quietHoursEnd: null,
+  doNotDisturbUntil: null,
 }
 
 const mockRepositories = () => {

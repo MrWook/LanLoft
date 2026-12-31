@@ -18,6 +18,18 @@
         :items-per-page="-1"
         hide-default-footer
       >
+        <template #[`item.name`]="{ item }">
+          {{ item.name }}
+          <VChip
+            v-if="item.isReadOnly"
+            :prepend-icon="mdiBullhornOutline"
+            size="small"
+            class="ml-2"
+            data-testid="chat-room-read-only-chip"
+          >
+            {{ $t('pages.chatRooms.readOnlyChip') }}
+          </VChip>
+        </template>
         <template #[`item.actions`]="{ item }">
           <div v-if="isAllowed" class="d-flex justify-end ga-1">
             <VBtn
@@ -60,7 +72,16 @@
         name="name"
         :label="$t('pages.chatRooms.dialog.name')"
         :counter="CHAT_NAME_MAX_LENGTH"
-        :rules="[ruleName]"
+        :maxlength="CHAT_NAME_MAX_LENGTH"
+        :rules="[ruleFilled, ruleNameLength]"
+      />
+      <VSwitch
+        v-model="isReadOnly"
+        name="isReadOnly"
+        color="primary"
+        :label="$t('pages.chatRooms.dialog.readOnly')"
+        :hint="$t('pages.chatRooms.dialog.readOnlyHint')"
+        persistent-hint
       />
     </DialogEditAdd>
     <DialogConfirm
@@ -73,7 +94,9 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiArrowDown, mdiArrowUp } from '@mdi/js'
+import { mdiArrowDown, mdiArrowUp, mdiBullhornOutline } from '@mdi/js'
+import { onScopeDispose } from 'vue'
+import { useDebounceFn } from '@vueuse/core'
 import type { ChatRoom } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import type { ChatRoomsPayload } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import {
@@ -89,6 +112,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import usePermissions from '~/composables/usePermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useFormRules from '~/composables/utils/useFormRules'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import type { DataTableHeader } from '~/types'
@@ -96,7 +120,7 @@ import type { DataTableHeader } from '~/types'
 const API_PATH = '/admin/chat-rooms'
 
 const $i18n = useI18n()
-useHead({ title: $i18n.t('menu.admin.chatRooms') })
+useHead({ title: computed(() => $i18n.t('menu.admin.chatRooms')) })
 
 // One permission covers the list and every change.
 const $permissions = usePermissions()
@@ -111,6 +135,30 @@ const { data: loaded, refresh } = await useAsyncData(
     return response?.rooms ?? null
   },
 )
+// The room routes publish no topic but a chat event per room, to every holder of chatList: another admin's change
+// reloads the list, since the reorder refuses a list that lacks or adds a room. A reorder sends one event per room, so
+// a burst of them loads once.
+const RELOAD_DELAY = 200
+if (!import.meta.server) {
+  const { $liveUpdates } = useNuxtApp()
+  const reload = useDebounceFn(refresh, RELOAD_DELAY)
+  const unsubscribes = [
+    $liveUpdates.onChat((event) => {
+      if (event.kind === 'conversation.changed') {
+        void reload()
+      }
+    }),
+    // the events sent while the socket was down are lost
+    $liveUpdates.onReconnect(() => {
+      void refresh()
+    }),
+  ]
+  onScopeDispose(() => {
+    unsubscribes.forEach((unsubscribe) => {
+      unsubscribe()
+    })
+  })
+}
 const all = useLastLoaded(loaded, [])
 const isLoadFailed = useLoadFailed(loaded)
 // A room that a feature owns is named and ordered by that feature, so the backend refuses every change to it.
@@ -135,26 +183,31 @@ const isDialogOpen = ref(false)
 // null adds a room
 const editing = ref<ChatRoom | null>(null)
 const name = ref('')
+const isReadOnly = ref(false)
 const onAdd = () => {
   editing.value = null
   name.value = ''
+  isReadOnly.value = false
   isDialogOpen.value = true
 }
 const onEdit = (target: ChatRoom) => {
   editing.value = target
   name.value = target.name ?? ''
+  isReadOnly.value = target.isReadOnly
   isDialogOpen.value = true
 }
 // the backend refuses a name of only spaces as well
-const ruleName = (value: string) =>
-  value.trim() === '' ? $i18n.t('form.validation.required') : true
+// The backend refuses a name of spaces alone or one longer than its column. The dialog saves without validating
+// the form, so the save checks both again.
+const { ruleFilled, ruleMaxLength } = useFormRules()
+const ruleNameLength = ruleMaxLength(CHAT_NAME_MAX_LENGTH)
 
 const onSubmit = async () => {
   const trimmed = name.value.trim()
-  if (trimmed === '') {
+  if (trimmed === '' || trimmed.length > CHAT_NAME_MAX_LENGTH) {
     return
   }
-  const body: ChatRoomBody = { name: trimmed }
+  const body: ChatRoomBody = { name: trimmed, isReadOnly: isReadOnly.value }
   const target = editing.value
   const response = await useApiCall<unknown>(
     target ? `${API_PATH}/${target.id}` : API_PATH,
@@ -162,6 +215,11 @@ const onSubmit = async () => {
   )
   if (response) {
     isDialogOpen.value = false
+    await refresh()
+    return
+  }
+  // An admin without chatList gets no events, and the room may be gone or renamed meanwhile
+  if (target) {
     await refresh()
   }
 }
@@ -178,13 +236,13 @@ const onMove = async (target: ChatRoom, step: -1 | 1) => {
   ;[ids[from], ids[to]] = [ids[to], ids[from]]
   isMoving.value = true
   try {
-    const success = await useApiCall<true>(`${API_PATH}/order`, {
+    await useApiCall<true>(`${API_PATH}/order`, {
       method: 'put',
       body: { ids },
     })
-    if (success) {
-      await refresh()
-    }
+    // Loaded either way: a refused order most likely came from a list another admin changed meanwhile, and the next
+    // one needs the new list
+    await refresh()
   } finally {
     isMoving.value = false
   }
@@ -193,11 +251,10 @@ const onMove = async (target: ChatRoom, step: -1 | 1) => {
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ChatRoom>()
 const onConfirmRemove = async (target: ChatRoom) => {
-  const success = await useApiCall<true>(`${API_PATH}/${target.id}`, {
+  await useApiCall<true>(`${API_PATH}/${target.id}`, {
     method: 'delete',
   })
-  if (success) {
-    await refresh()
-  }
+  // a room deleted by another admin meanwhile answers 404 and leaves the page's list
+  await refresh()
 }
 </script>

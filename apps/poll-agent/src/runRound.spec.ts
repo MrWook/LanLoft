@@ -49,6 +49,7 @@ describe('runRound', () => {
       'https://lan.example/api/gaming/game-server/agent/servers',
       {
         headers: { Authorization: 'Bearer secret-token' },
+        redirect: 'manual',
         signal: expect.any(AbortSignal) as AbortSignal,
       },
     )
@@ -57,6 +58,7 @@ describe('runRound', () => {
       'https://lan.example/api/gaming/game-server/agent/report',
       {
         method: 'POST',
+        redirect: 'manual',
         headers: {
           'Authorization': 'Bearer secret-token',
           'Content-Type': 'application/json',
@@ -136,6 +138,44 @@ describe('runRound', () => {
 
     expect(log).toHaveBeenCalledWith(expect.stringContaining('token'))
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('logs a redirect with the URL to start the agent with instead of following it', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(null, {
+        status: 308,
+        headers: {
+          location: 'https://lan.example/api/gaming/game-server/agent/servers',
+        },
+      }),
+    )
+    const log = vi.fn()
+
+    await runRound(
+      { ...config, url: 'http://lan.example' },
+      { fetch: fetchMock, query, log },
+    )
+
+    expect(log).toHaveBeenCalledWith(
+      'The LanLoft redirects to https://lan.example, start the agent with that URL',
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('resolves a relative redirect against the requested URL', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(null, {
+        status: 301,
+        headers: { location: '/lanloft/api/gaming/game-server/agent/servers' },
+      }),
+    )
+    const log = vi.fn()
+
+    await runRound(config, { fetch: fetchMock, query, log })
+
+    expect(log).toHaveBeenCalledWith(
+      'The LanLoft redirects to https://lan.example/lanloft, start the agent with that URL',
+    )
   })
 
   it('logs a failed report and does not throw', async () => {

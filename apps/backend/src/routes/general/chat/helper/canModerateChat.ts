@@ -4,11 +4,11 @@ import { holdsEffectivePermission } from '../../../../fastify/plugins/authentica
 
 type RequestUser = FastifyRequest['user']
 
-// No route carries this name, so the delete route lists it in `config.checkedPermissions` to make it grantable
+// No route carries this name, so the delete and send routes list it in `config.checkedPermissions` to make it grantable
 export const CHAT_MODERATE_PERMISSION = 'chatModerate'
 
-// Whoever may moderate the chat deletes any message of a chat room: a super user, or a user whose group got the
-// chatModerate permission
+// Whoever may moderate the chat deletes any message of a chat room and writes into a read-only one: a super user, or a
+// user whose group got the chatModerate permission
 const canModerateChat = async (
   db: MySql2Database,
   user: RequestUser,

@@ -1,6 +1,7 @@
 {
   "home": "Home",
   "form": {
+    "partyTimeZoneHint": "In the time zone of the party ({timeZone}).",
     "cancel": "Cancel",
     "save": "Save",
     "submit": "Submit",
@@ -14,7 +15,9 @@
       "gameRequired": "Game selection is required",
       "required": "This field is required.",
       "minLength": "Needs at least {minLength} characters.",
-      "minDate": "Needs to be later than {date}."
+      "maxLength": "Allows at most {maxLength} characters.",
+      "minDate": "Needs to be later than {date}.",
+      "username": "Holds a character that doesn't show, such as a line break or a zero-width space."
     }
   },
   "pages": {
@@ -31,7 +34,10 @@
         "fixed": "always shown",
         "up": "Move {section} up",
         "down": "Move {section} down",
-        "error": "The home page could not be saved."
+        "error": "The home page could not be saved.",
+        "loadFailed": "Your own layout of the home page could not be loaded, so the default order shows.",
+        "notSaved": "Your layout of the home page could not be loaded, so the change was not saved.",
+        "reloaded": "Your layout of the home page has been loaded now. Make the change again."
       },
       "sections": {
         "announcements": "Announcements",
@@ -109,7 +115,10 @@
       },
       "empty": "No entries have been added yet.",
       "nowNext": "Now & next",
-      "nothingNext": "Nothing is running and nothing else is coming up."
+      "nothingNext": "Nothing is running and nothing else is coming up.",
+      "checkInOpen": "Check-in open",
+      "tournament": "Tournament",
+      "openTournament": "Open the tournament"
     },
     "downloads": {
       "header": "Downloads",
@@ -125,6 +134,21 @@
       "copyChecksum": "Copy checksum",
       "fetchCount": "{count} download | {count} downloads",
       "noDownloads": "There are no downloads yet.",
+      "noMatch": "No download matches your search.",
+      "search": "Search by title, game or category",
+      "mustHave": "Must-have",
+      "categories": {
+        "open": "Categories",
+        "header": "Download categories",
+        "hint": "The categories are the sections of the page, in this order. Downloads without a category are listed last, in the section Without category.",
+        "name": "New category",
+        "add": "Add",
+        "rename": "Name",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "removeText": "Remove the category? Its downloads stay and are listed in the section Without category.",
+        "uncategorized": "Without category"
+      },
       "dialog": {
         "header": "Add download",
         "editHeader": "Edit download",
@@ -145,7 +169,13 @@
         "checksum": "SHA-256 checksum (optional)",
         "checksumInvalid": "Enter 64 hexadecimal characters.",
         "uploading": "Uploading. Keep this page open until the dialog closes, a large file takes a few minutes.",
-        "agentFile": "File in the agent's folder: {name} ({size}). It is served in the LAN only."
+        "agentFile": "File in the agent's folder: {name} ({size}). It is served in the LAN only.",
+        "category": "Category",
+        "categoryHint": "The section of the downloads page. Without one, the download is listed in the section Without category.",
+        "game": "Game",
+        "gameHint": "Shows a chip, and the guide of that game links to the downloads of the game.",
+        "mustHave": "Must-have",
+        "mustHaveHint": "Everyone should have it before the party. It is listed first and in the sign-up."
       },
       "lan": {
         "ready": "In the LAN",
@@ -252,6 +282,7 @@
         "recipients": "Recipients",
         "actions": "Actions"
       },
+      "missed": "Missed, not sent",
       "repeatDaily": "daily",
       "repeatHours": "every {n} h",
       "everyone": "Everyone",
@@ -271,12 +302,15 @@
         "name": "Name",
         "actions": "Actions"
       },
+      "readOnlyChip": "Read-only",
       "moveUp": "Move up",
       "moveDown": "Move down",
       "dialog": {
         "header": "Add chat room",
         "editHeader": "Edit chat room",
-        "name": "Name"
+        "name": "Name",
+        "readOnly": "Read-only room",
+        "readOnlyHint": "Only the orga writes here. Everyone else reads and reacts."
       }
     },
     "sponsorsAdmin": {
@@ -316,6 +350,7 @@
       "guide": {
         "edit": "Edit guide",
         "titleHint": "The first line \"# {name}\" is the title of the page, the preview leaves it out.",
+        "downloads": "Downloads",
         "empty": "There is no guide for this game yet.",
         "leaveConfirm": "Your changes to the guide aren't saved yet. Leave the page anyway?"
       }
@@ -427,7 +462,8 @@
         "groupsPlayoffs": "Groups and playoffs",
         "ffaRankPoints": "Free-for-all with points per rank",
         "ffaScore": "Free-for-all by score",
-        "roundRobin": "Round robin"
+        "roundRobin": "Round robin",
+        "swiss": "Swiss system"
       },
       "modeDescriptions": {
         "singleElimination": "Whoever loses is out. The final decides the tournament.",
@@ -436,7 +472,8 @@
         "groupsPlayoffs": "Every group plays round robin, then the best of each group play on in a knockout bracket.",
         "ffaRankPoints": "Everyone plays against everyone, every rank in a match earns points and whoever collects the most over several rounds wins.",
         "ffaScore": "Everyone plays against everyone, and the score from the game counts over several rounds.",
-        "roundRobin": "Every team plays every other team once, the table decides in the end."
+        "roundRobin": "Every team plays every other team once, the table decides in the end.",
+        "swiss": "Over a few rounds, every team meets a team with the same points it has not played yet, the table decides in the end."
       },
       "statuses": {
         "draft": "Draft",
@@ -449,7 +486,8 @@
         "registered": "Signed up",
         "checkedIn": "Checked in",
         "playing": "Playing",
-        "notStarted": "Did not start"
+        "notStarted": "Did not start",
+        "withdrawn": "Withdrawn"
       },
       "matchStatuses": {
         "pending": "Waiting",
@@ -472,7 +510,9 @@
         "place": "Place {from}",
         "group": "Group {name}",
         "playoffs": "Playoffs",
-        "ffaRound": "Round {n}"
+        "ffaRound": "Round {n}",
+        "swissRound": "Swiss round {n}",
+        "topCut": "Top cut"
       },
       "brackets": {
         "main": "Bracket",
@@ -506,7 +546,14 @@
         "drawsFull": "Draws",
         "lossesFull": "Losses",
         "differenceFull": "Difference",
-        "pointsFull": "Points"
+        "pointsFull": "Points",
+        "buchholz": "Bh.",
+        "buchholzFull": "Buchholz: the points of the opponents",
+        "medianBuchholz": "MBh.",
+        "medianBuchholzFull": "Median Buchholz: the points of the opponents without the best and the worst one",
+        "sonnebornBerger": "SB",
+        "sonnebornBergerFull": "Sonneborn-Berger: the points of the beaten opponents and half of the ones of a draw",
+        "withdrawn": "dropped out"
       },
       "leaderboard": {
         "header": "Leaderboard"
@@ -536,7 +583,8 @@
         "points": "Points: win {win}, draw {draw}, loss {loss}",
         "rounds": "{n} round | {n} rounds",
         "pointsPerRank": "Points per rank: {points}",
-        "inGameScore": "The score from the game counts"
+        "inGameScore": "The score from the game counts",
+        "topCut": "The best {n} play a top cut"
       },
       "teams": {
         "header": "Teams",
@@ -637,7 +685,13 @@
           "text": "Move “{name}” back to draft? Then only those who edit tournaments see it, and nobody can sign up or check in. The teams and their check-ins stay.",
           "confirm": "Back to draft"
         },
-        "saveAsTemplate": "Save as template"
+        "saveAsTemplate": "Save as template",
+        "withdrawTeam": "Drop out",
+        "withdrawTeamDialog": {
+          "header": "Drop out",
+          "text": "Take “{name}” out of the next rounds? The team keeps the rounds it played and loses the ones it misses. This can’t be undone.",
+          "confirm": "Drop out"
+        }
       },
       "match": {
         "header": "Match",
@@ -723,7 +777,11 @@
         },
         "template": "Template",
         "templateHint": "Fills the form, which you can still change",
-        "templateGameMissing": "The game of this template was removed. Select another one."
+        "templateGameMissing": "The game of this template was removed. Select another one.",
+        "topCut": "Top cut",
+        "topCutNone": "None",
+        "topCutHint": "The best teams of the table play a single elimination after the rounds",
+        "roundsSwissHint": "Leave empty to play as many rounds as the teams need for one team without a loss"
       },
       "messages": {
         "setStatus": {
@@ -773,6 +831,9 @@
         },
         "streamMatch": {
           "success": "The match on stream is saved."
+        },
+        "withdrawTeam": {
+          "success": "The team dropped out."
         }
       },
       "home": {
@@ -955,6 +1016,7 @@
       "tabs": {
         "general": "General",
         "menu": "Menu",
+        "webhooks": "Webhooks",
         "maintenance": "Maintenance",
         "archive": "Archive party",
         "simulation": "Simulation",
@@ -966,6 +1028,7 @@
       "name": "Party name",
       "livestreamUrl": "Livestream URL",
       "livestreamUrlHint": "Address of the FLV stream, e.g. http://stream.lan/live/lanloft.flv. Without one, the livestream page shows no player.",
+      "livestreamUrlMixedContent": "The LanLoft runs over https, so the browser blocks a stream over http or ws as mixed content, and the livestream page shows it as offline. Serve the stream over https or wss.",
       "gameServerPollAgentToken": "LAN agent token",
       "gameServerPollAgentTokenHint": "With a token the server stops polling the game servers itself and only the reports of the agent count. Empty means the server polls them itself. The same token lets the agent serve the downloads in the LAN, whichever roles it runs.",
       "gameServerPollAgentTokenGenerate": "Generate token",
@@ -990,6 +1053,11 @@
       "screenQrCornerHint": "Shows a small QR code of LanLoft in the bottom right corner of every panel. While self registration is on, it leads to the sign-up.",
       "chatFeatureGroups": "Chat groups for teams and game searches",
       "chatFeatureGroupsHint": "Opens a chat group for every team of a tournament and every game search as soon as it has a second member. Its members are the team's or the search's, nobody edits them by hand. Teams and searches that exist when you switch this on get their chat group at their next change.",
+      "timetableShowTournaments": "Tournaments in the timetable",
+      "timetableShowTournamentsHint": "Lists the start of every tournament that has one in the timetable, the calendar subscription and now and next, and reminds those who ask for it before the start. Switched off, the tournaments leave the timetable and their reminders are no longer sent.",
+      "announcementsChatRoom": "Announcement room",
+      "announcementsChatRoomHint": "Announcements to everyone are also posted into this read-only chat room, as their author. Empty posts none.",
+      "announcementsChatRoomNone": "None",
       "screenPanel": {
         "nowNext": "Now and next",
         "announcement": "Announcement",
@@ -1001,6 +1069,76 @@
         "seating": "Seating plan",
         "sponsors": "Sponsors",
         "qrCode": "QR code"
+      },
+      "customPanels": {
+        "header": "Custom panels",
+        "intro": "Panels of your own for the big screen: a title with a text, an image or both, shown only between the times you set. Pick them above like the other panels.",
+        "add": "Add custom panel",
+        "empty": "No custom panels yet.",
+        "window": "{from} to {until}",
+        "from": "from {from}",
+        "until": "until {until}",
+        "unknown": "Deleted panel ({id})",
+        "dialog": {
+          "header": "Add custom panel",
+          "editHeader": "Edit custom panel",
+          "title": "Title",
+          "markup": "Text (Markdown)",
+          "image": "Image (PNG, JPEG or WebP)",
+          "removeImage": "Remove the image",
+          "showFrom": "Show from",
+          "showUntil": "Show until",
+          "windowHint": "In the time zone of the party ({timeZone}). Leave empty to show it all the time.",
+          "windowInvalid": "The panel cannot stop showing before it starts."
+        }
+      },
+      "webhooks": {
+        "header": "Webhooks",
+        "intro": "A webhook sends the public announcements and the results of the tournaments to a receiver outside LanLoft, e.g. a Discord channel. It needs the internet.",
+        "add": "Add webhook",
+        "empty": "No webhook yet.",
+        "loadFailed": "The webhooks could not be loaded.",
+        "inactive": "Inactive",
+        "failed": "failed",
+        "failedIntro": "These deliveries failed four times and are not sent again.",
+        "clearFailed": "Clear",
+        "test": "Send a test message",
+        "testAnswered": "The receiver accepted the test message:",
+        "testRefused": "The receiver refused the test message:",
+        "testFailed": "The test message did not arrive:",
+        "formats": {
+          "json": "JSON",
+          "discord": "Discord"
+        },
+        "events": {
+          "announcement": "Announcements",
+          "tournamentFinished": "Tournament results"
+        },
+        "dialog": {
+          "header": "Add webhook",
+          "editHeader": "Edit webhook",
+          "name": "Name",
+          "url": "URL",
+          "urlHint": "The address the receiver gave you, starting with https://. Keep it secret.",
+          "urlKeepHint": "Leave it empty to keep the saved URL.",
+          "format": "Format",
+          "formatHint": "Discord for a Discord webhook, JSON for any other receiver.",
+          "events": "Send",
+          "eventsRequired": "Pick at least one.",
+          "isActive": "Active",
+          "isActiveHint": "An inactive webhook gets nothing."
+        },
+        "messages": {
+          "save": {
+            "success": "The webhook was saved."
+          },
+          "remove": {
+            "success": "The webhook was deleted."
+          },
+          "clearFailed": {
+            "success": "The failed deliveries were cleared."
+          }
+        }
       },
       "menuSelectionHint": "Only the ticked pages appear in the menu and on the home page, and an unticked page can't be opened by its link either. A ticked page that needs a permission still shows only to those who hold it, like the pages under Organisation and System.",
       "changedMeanwhile": "The settings were changed meanwhile. The fields you did not edit now show the stored values, and a save keeps your edits.",
@@ -1054,7 +1192,8 @@
         "outstanding": "Balances of the attendees",
         "debt": "Debts of the attendees",
         "unpaid": "Unpaid orders",
-        "openMoneyHidden": "The amounts need the permission to view the order report, but the server reports that balances or unpaid orders are still open.",
+        "openOrders": "Items in open orders",
+        "openMoneyHidden": "The amounts need the permission to view the order report, but the server reports that balances, unpaid or open orders are still there.",
         "acceptOpenMoney": "I know this money is deleted by archiving.",
         "openLoansTitle": "Lent things",
         "openLoansHint": "Archiving deletes the board, so these loans are no longer recorded. Make sure everything goes back to its owner.",
@@ -1108,7 +1247,7 @@
         "header": "Party simulation",
         "warning": "The simulation creates fake attendees, orders, announcements and more, which everyone on the page sees. Never run it during a real party.",
         "description": "Simulates attendees who check in, take seats, play, order and more. It changes party data.",
-        "archiveHint": "Archiving the party stops the simulation and removes the simulated data.",
+        "archiveHint": "Archiving the party stops the simulation and removes the simulated attendees and game servers with the party's data. The seating plan, payment method and catalog items it creates stay, and so do the party dates it moves.",
         "superOnly": "Only a super user can start or stop the simulation.",
         "start": "Start simulation",
         "stop": "Stop simulation",
@@ -1116,7 +1255,7 @@
         "stoppedChip": "Stopped",
         "switchedOff": "The simulation is switched off on this server, so it cannot be started.",
         "startConfirmHeader": "Start the simulation?",
-        "startConfirmText": "Fake attendees start to check in, order and post announcements, and everyone sees them. Only start it on a test party.",
+        "startConfirmText": "Fake attendees start to check in, order and post announcements, and everyone sees them. Only start it on a test instance: when today lies outside the party dates, it moves them to today, and without an active seating plan, payment method or catalog items it creates them. Neither a stop nor the archive undoes that.",
         "stopped": "The simulation is not running.",
         "startedAt": "Running since {time}",
         "refused": "Refused by the server",
@@ -1163,6 +1302,7 @@
         "accounts": "Accounts",
         "screen": "Big screen",
         "home": "Home page",
+        "timetable": "Timetable",
         "notifications": "Notifications",
         "chat": "Chat",
         "integrations": "Integrations",
@@ -1279,7 +1419,7 @@
         "permissions": "Permissions",
         "fromAttendees": "Every group holds the permissions of the attendees.",
         "allOfArea": "All permissions of {area}",
-        "fullAdmin": "Full admin rights: the export holds every user's password hash.",
+        "fullAdmin": "Full admin rights: the export and the backup hold every user's password hash.",
         "filter": "Filter permissions",
         "filterEmpty": "No permission matches the filter",
         "toggleArea": "Show or hide the permissions of {area}"
@@ -1291,6 +1431,7 @@
         "adminAttendance": "Attendance",
         "adminAuditLog": "Audit log",
         "adminChatRooms": "Chat rooms",
+        "adminDownloadCategories": "Download categories",
         "adminFeedback": "Feedback",
         "adminGames": "Games",
         "adminHelpDeskReplies": "Saved answers of the help desk",
@@ -1303,7 +1444,9 @@
         "adminPermissionGroups": "Permission groups",
         "adminRestaurants": "Restaurants",
         "adminSeating": "Seating plans",
+        "adminScreenPanels": "Big screen panels",
         "adminSettings": "Settings",
+        "adminSettingsWebhooks": "Webhooks",
         "adminSimulation": "Party simulation",
         "adminSponsors": "Sponsors",
         "adminUsers": "Users",
@@ -1347,6 +1490,8 @@
         "settingsVersion": "See the version and new releases",
         "settingsBackup": "Download and restore backups",
         "settingsStorage": "See the storage usage",
+        "settingsWebhooksList": "See the webhooks",
+        "settingsWebhooksEdit": "Manage the webhooks",
         "usersList": "See the users",
         "usersCreate": "Add users",
         "usersEdit": "Edit users",
@@ -1385,6 +1530,7 @@
         "tournamentTeamAdd": "Add teams",
         "tournamentTeamEdit": "Edit teams",
         "tournamentTeamRemove": "Remove teams",
+        "tournamentTeamWithdraw": "Take teams out of a Swiss tournament",
         "tournamentMemberAdd": "Add members to teams",
         "tournamentMemberRemove": "Remove members from teams",
         "tournamentTemplateList": "See the tournament templates",
@@ -1398,6 +1544,7 @@
         "tournamentTeamJoin": "Join a team",
         "tournamentLeave": "Leave a tournament",
         "tournamentCheckIn": "Check in",
+        "tournamentRemind": "Turn reminders for tournament starts on and off",
         "tournamentTeamRename": "Rename the own team as its captain",
         "tournamentTeamKick": "Remove members from the own team as its captain",
         "tournamentUpdateWinner": "Report results",
@@ -1469,6 +1616,7 @@
         "profileNotificationsEdit": "Change the own notification preferences",
         "profileHomeLayoutDetail": "View the own home page layout",
         "profileHomeLayoutEdit": "Change the own home page layout",
+        "doNotDisturb": "Set do not disturb",
         "profileExport": "Export the own data",
         "profileDelete": "Delete the own account",
         "attendeesList": "View the attendee list",
@@ -1516,6 +1664,7 @@
         "items": "Items",
         "bundles": "Bundles",
         "paymentMethods": "Payment methods",
+        "discounts": "Discounts",
         "report": "Report",
         "shoppingList": "Shopping list"
       },
@@ -1587,7 +1736,13 @@
         "spent": "Spent",
         "outstanding": "Outstanding",
         "debt": "Owed",
-        "handedOut": "Handed out"
+        "handedOut": "Handed out",
+        "discount": "Discount given",
+        "discounts": "Discounts",
+        "deletedDiscount": "Deleted discount",
+        "units": "Units",
+        "given": "Given",
+        "totalGiven": "Total given"
       },
       "shoppingList": {
         "item": "Item",
@@ -1652,6 +1807,43 @@
         "kinds": {
           "manual": "Cash or whatever the counter takes",
           "balance": "Balance, charged when ordering"
+        }
+      },
+      "discounts": {
+        "header": "Add discount",
+        "editHeader": "Edit discount",
+        "name": "Name",
+        "nameHint": "Shown next to the price, e.g. Happy hour",
+        "kind": "Type",
+        "kinds": {
+          "percent": "Percent off",
+          "fixedPrice": "Fixed price"
+        },
+        "value": "Value",
+        "startsAt": "Starts",
+        "endsAt": "Ends",
+        "dailyFrom": "Daily from",
+        "dailyUntil": "Daily until",
+        "dailyHint": "Optional: only at these times of each day, the same time twice means all day",
+        "items": "Items",
+        "bundles": "Bundles",
+        "tags": "Tags",
+        "tagsHint": "Lowers the items with the tag, not the bundles that hold them",
+        "isActive": "Active",
+        "active": "Active",
+        "inactive": "Inactive",
+        "targets": "Applies to",
+        "window": "When",
+        "daily": "daily {from}–{until}",
+        "percentValue": "−{value} %",
+        "announce": "Announce",
+        "announcePercent": "{name}: {items} −{value} % until {time}",
+        "announceFixedPrice": "{name}: {items} for {price} until {time}",
+        "validation": {
+          "percentInvalid": "Enter a whole percentage from {min} to {max}.",
+          "endBeforeStart": "The end must be after the start.",
+          "dailyPaired": "Enter both daily times or neither.",
+          "targetsRequired": "Pick at least one item, bundle or tag."
         }
       },
       "messages": {
@@ -1763,6 +1955,7 @@
         "card": "Card linked",
         "noCard": "No card linked",
         "notEnough": "Your balance is {missing} short.",
+        "loadMore": "Show older bookings",
         "kinds": {
           "topUp": "Topped up",
           "payout": "Paid out",
@@ -1790,7 +1983,8 @@
         "reason": "{reason}",
         "reopensAt": "Expected to open again {time}.",
         "nextWindow": "Closed for now, it opens again {time}."
-      }
+      },
+      "listPrice": "List price {price}"
     },
     "checkIn": {
       "header": "Check-in",
@@ -1949,6 +2143,7 @@
         "width": "Width",
         "depth": "Depth",
         "rotate": "Rotate 90°",
+        "rotateTooBig": "Turned, the element would not fit into the hall.",
         "seats": "Chairs per side",
         "sides": {
           "top": "Top",
@@ -2291,6 +2486,7 @@
       "blockedMessage": "Chat message of a blocked user",
       "show": "Show",
       "readOnly": "You are not allowed to write chat messages.",
+      "roomReadOnly": "Only the orga writes here.",
       "composerLabel": "Chat message",
       "composerPlaceholder": "Write a chat message",
       "send": "Send",
@@ -2509,7 +2705,8 @@
         "hardware": "Hardware",
         "network": "Network",
         "supplies": "Supplies",
-        "other": "Other"
+        "other": "Other",
+        "password": "Forgotten password"
       },
       "statuses": {
         "open": "Open",
@@ -2528,11 +2725,27 @@
         },
         "close": {
           "success": "The request is closed."
+        },
+        "resetPassword": {
+          "success": "The password was reset."
         }
       },
       "answer": "Answer",
       "replyPicker": {
         "label": "Saved answer"
+      },
+      "passwordRequest": {
+        "typedName": "Typed name: {name}",
+        "noUser": "No account found for this name. Ask who they are and check the spelling.",
+        "foundUser": "Account found: {name}"
+      },
+      "resetPassword": {
+        "button": "Generate new password",
+        "header": "New password",
+        "text": "The new password of {name}. Tell it to them in person. The request is closed, and they choose their own password at the next login.",
+        "copy": "Copy",
+        "once": "Shown once. It is gone once you close this window, so note it now.",
+        "close": "Close"
       }
     },
     "foodRuns": {
@@ -2759,6 +2972,16 @@
         "title": "Title",
         "text": "Answer"
       }
+    },
+    "doNotDisturb": {
+      "label": "Do not disturb",
+      "active": "Do not disturb is on",
+      "oneHour": "For 1 hour",
+      "untilMorning": "Until 10:00",
+      "untilOff": "Until I switch it off",
+      "off": "Off",
+      "hint": "Holds back the push messages and sounds of your notifications, like the quiet hours. Your dot shows a minus meanwhile.",
+      "success": "Do not disturb saved."
     }
   },
   "feedback": {
@@ -2790,6 +3013,17 @@
     "success": "Logged in",
     "profile": "Profile"
   },
+  "forgotPassword": {
+    "title": "Forgot password?",
+    "link": "Forgot password?",
+    "info": "Tell the organisers who you are and where to find you. Someone of the orga will come to you and set a new password.",
+    "name": "Your username or nickname",
+    "where": "Where to find you",
+    "whereHint": "E.g. your seat or the room.",
+    "send": "Ask for help",
+    "close": "Close",
+    "sent": "Thanks. Someone of the orga will come to you."
+  },
   "register": {
     "title": "Sign up",
     "signUp": "Sign up",
@@ -2797,6 +3031,8 @@
     "confirmPassword": "Repeat password",
     "passwordMismatch": "The passwords do not match.",
     "approvalInfo": "An organiser activates your account before you can log in.",
+    "mustHaves": "Fetch these downloads before the party:",
+    "close": "Close",
     "pending": {
       "success": "Account created. You can log in once an organiser has activated it."
     },
@@ -2903,6 +3139,7 @@
       "tournamentMatchNotReady": "The match is not ready yet.",
       "tournamentResultInvalid": "The result does not fit this match.",
       "tournamentResultLocked": "The result can no longer be changed, the next match has already been played.",
+      "tournamentWithdrawUnsupported": "This team can't drop out: only a team that still plays the rounds of a running Swiss tournament can.",
       "tournamentNotEnoughTeams": "There are not enough teams to start the tournament.",
       "tournamentNotEnoughTeamsForGroups": "Every group needs at least one more team than advance from it.",
       "tournamentSettingsInvalid": "The settings do not fit the mode of the tournament.",
@@ -2935,8 +3172,12 @@
       "shopClosed": "The shop is closed.",
       "shopReopensInPast": "The reopening time is in the past.",
       "settingsHomeSectionsInvalid": "The default order must list every section of the home page exactly once.",
+      "settingsAnnouncementsRoomInvalid": "The announcements can only be posted into a read-only chat room.",
       "orderItemUnavailable": "Something in your cart is no longer available.",
       "orderOutOfStock": "Not enough left in stock.",
+      "orderPriceChanged": "A price in your cart changed. Check the new prices and order again.",
+      "discountNotFound": "The discount was not found.",
+      "discountInvalid": "A discount needs an end after its start, a percentage of 1 to 100 and a daily window with both times or none.",
       "orderStockTooHigh": "The stock would exceed its maximum of 100,000.",
       "orderLineTooLarge": "You can order at most 20 of one item or bundle at once.",
       "orderBundleContentTooLarge": "A bundle can hold an item at most 20 times.",
@@ -2960,16 +3201,21 @@
       "orderCardUnknown": "This card isn't linked to anyone.",
       "orderPaidByBalance": "Paid from the balance; canceling refunds it.",
       "userHasBalance": "The user still has a balance. Pay it out first.",
-      "userHasFoodRunShare": "The user still takes part in an open food run or owes a cash share of one. Settle it first.",
+      "userHasFoodRunShare": "The user still takes part in a food run that isn't delivered yet or owes a cash share of one. Settle it first.",
+      "userHasChargedOrder": "An open order of the user is paid from the balance. Hand it out or cancel it first.",
       "userHasLentPost": "A board post of the user is still lent out. Return the item first.",
       "accountHasBalance": "Your balance isn't 0 yet. Ask the orga to pay it out.",
-      "accountHasFoodRunShare": "You still take part in an open food run or owe a cash share of one. Settle it with the host first.",
+      "accountHasFoodRunShare": "You still take part in a food run that isn't delivered yet or owe a cash share of one. Settle it with the host first.",
+      "accountHasChargedOrder": "An open order of yours is paid from the balance. Pick it up or cancel it first.",
       "accountHasLentPost": "A board post of yours is still lent out. Get the item back first.",
       "tooManyRequests": "Too many attempts. Wait a little and try again.",
       "usernameTaken": "This username is taken already.",
       "nicknameTaken": "This nickname is taken already.",
       "downloadNameTaken": "A download with this name already exists.",
       "downloadSourceInvalid": "A download needs either a file or a valid link. Size and checksum are typed only for a link and must be valid, a file gets both computed.",
+      "downloadCategoryOrderMismatch": "The order must list every download category exactly once.",
+      "downloadCategoryInvalid": "The download category does not exist. Reload the page and pick another one.",
+      "downloadGameInvalid": "The game of the download does not exist. Reload the page and pick another one.",
       "downloadAgentFileMissing": "The download agent does not list this file. Check that it runs and that the file is in its folder.",
       "boardLendInvalid": "Only an open lend post has a borrower, and the borrower cannot be the owner.",
       "boardLoanActive": "It is lent out. Mark it as returned first.",
@@ -2986,20 +3232,37 @@
       "tournamentTemplateNameTaken": "Another tournament template already has this name.",
       "tournamentTemplateNotFound": "The tournament template no longer exists. Reload the list.",
       "userChanged": "The user was changed meanwhile. The list shows the current state.",
+      "userNotPending": "The account no longer waits for an approval: another admin handled it meanwhile. The list shows the current state.",
+      "scheduledAnnouncementMoved": "The announcement has gone out or got another time meanwhile. The list shows the current state.",
+      "scheduledAnnouncementTooLate": "The time lies more than 15 minutes in the past, so the announcement would no longer go out. Pick a later time, or use \"Send now\" in the list.",
       "permissionGroupNotFound": "The permission group no longer exists. Reload the page and pick another one.",
       "viewAsGroupInvalid": "The app cannot be viewed as this permission group. Pick another one.",
       "gameServerNotFound": "The game server no longer exists. Reload the page and pick another one.",
       "agentTokenInvalid": "The token of the LAN agent is missing or wrong.",
+      "doNotDisturbInPast": "Do not disturb cannot end in the past. Pick a later time.",
+      "screenPanelNotFound": "The panel does not exist any more. Reload the page.",
+      "screenPanelWindowInvalid": "The panel cannot stop showing before it starts.",
+      "screenPanelUnknownInSetting": "The big screen names a panel that was deleted. Reload the page and pick the panels again.",
+      "screenPanelImageType": "The image must be a PNG, JPEG or WebP file.",
+      "webhookUrlNotHttps": "The webhook URL must start with https://.",
+      "webhookUrlNotPublic": "The webhook URL leads to an address in a private network, LanLoft sends only to public addresses.",
+      "webhookUrlCredentials": "The webhook URL must not hold a user name or password.",
+      "webhookNotFound": "The webhook does not exist (any more).",
       "timetableEntryInvalid": "A timetable entry must end after it starts.",
       "timetableEntryChanged": "The entry changed meanwhile, please check it again.",
       "chatReactionLimit": "You can't add another emoji: this message already has the most different reactions.",
       "chatFeatureGroup": "This chat group follows its team or search, so you can only leave it.",
+      "chatRoomReadOnly": "Only moderators can write in this read-only chat room.",
       "chatPinLimit": "This conversation already has 5 pinned messages. Unpin one before you pin another.",
       "helpDeskTooManyOpen": "You already have too many open help requests. Wait until one is closed.",
       "helpDeskTicketTaken": "Another orga member already takes care of this request.",
       "helpDeskTicketClosed": "This request is already closed.",
       "helpDeskNotClaimed": "Nobody is taking care of this request.",
       "helpDeskImageTooLarge": "The picture may be 8 MiB at most.",
+      "helpDeskOff": "The help desk is switched off.",
+      "helpDeskPasswordRequestsFull": "Too many password requests are open right now. Come to the help desk in person.",
+      "passwordResetForbidden": "The account holds permissions that your group does not, so its password stays.",
+      "passwordResetInvalid": "Only whoever took an open forgotten-password request with a found account resets the password.",
       "permissionNotHeld": "You can only hand out the permissions your own group holds.",
       "passwordChangeRequired": "Choose a new password first.",
       "currentPasswordInvalid": "The current password is wrong.",
@@ -3010,6 +3273,7 @@
       "backupInvalid": "This file is no usable LanLoft backup.",
       "backupTooNew": "This backup was made by a newer LanLoft version than the one that is running, update first.",
       "restoreRunning": "A backup is being restored. Try again once the page has reloaded.",
+      "backupRunning": "A backup is being created right now. Try again once it is finished.",
       "storageFull": "There is not enough free storage space for this. Delete files you no longer need or free up disk space first.",
       "restoreIncomplete": "The restore stopped halfway. Restore the same backup again, with setup.sh restore if the server does not come back.",
       "foodRunNotOpen": "The food run doesn't take orders anymore.",
@@ -3115,5 +3379,12 @@
     "minutes": "{minutes} min",
     "hours": "{hours} h",
     "hoursMinutes": "{hours} h {minutes} min"
+  },
+  "presence": {
+    "online": "Online",
+    "away": "Away",
+    "playing": "Playing",
+    "offline": "Offline",
+    "doNotDisturb": "Do not disturb"
   }
 }

@@ -79,11 +79,14 @@ export const normalizeResult = (
       }))
       const isDraw = result.filter((entry) => entry.rank === 1).length > 1
 
-      if (
-        isDraw &&
-        match.stage !== TournamentMatchStage.GROUP &&
-        tournament.mode !== TournamentMode.ROUND_ROBIN
-      ) {
+      // A league table and a Swiss round know a draw, a match that sends a team on does not
+      const isDrawAllowed =
+        match.stage === TournamentMatchStage.GROUP ||
+        tournament.mode === TournamentMode.ROUND_ROBIN ||
+        (tournament.mode === TournamentMode.SWISS &&
+          match.stage === TournamentMatchStage.ROUND)
+
+      if (isDraw && !isDrawAllowed) {
         throw invalid()
       }
 
@@ -171,13 +174,23 @@ const placementBracketsFedBy = (
   return bracketOf(match.placeFrom)
 }
 
-// The matches generated from the results of the match: the playoffs behind a group match, the second grand final
-// behind the first, the placement brackets behind an elimination round
+// The matches generated from the results of the match: the playoffs behind a group match, the later rounds and the top
+// cut behind a Swiss round, the second grand final behind the first, the placement brackets behind an elimination round
 const generatedFrom = (
+  tournament: EngineTournament,
   match: EngineMatch,
   matches: EngineMatch[],
 ): EngineMatch[] => {
   switch (match.stage) {
+    case TournamentMatchStage.ROUND:
+      return tournament.mode === TournamentMode.SWISS
+        ? matches.filter(
+            (candidate) =>
+              (candidate.stage === TournamentMatchStage.ROUND &&
+                candidate.round > match.round) ||
+              candidate.stage === TournamentMatchStage.PLAYOFFS,
+          )
+        : []
     case TournamentMatchStage.GROUP:
       return matches.filter(
         (candidate) =>
@@ -260,7 +273,7 @@ export const applyResult = (
 
   // A correction draws the generated matches again, as long as none of them has a result
   if (match.status === DONE) {
-    const generated = generatedFrom(match, matches)
+    const generated = generatedFrom(tournament, match, matches)
 
     if (generated.some(hasResult)) {
       throw new TournamentError(ErrorCodes.tournamentResultLocked)
@@ -282,4 +295,38 @@ export const applyResult = (
   moveTeams(match, matches, tournament.settings)
 
   return settle({ ...tournament, matches })
+}
+
+// A Swiss team drops out: it is drawn no more, and the match it still has to play is won by its opponent, 1:0
+export const dropOut = (
+  tournament: EngineTournament,
+  teamId: number,
+): EngineTournament => {
+  const withdrawn: EngineTournament = {
+    ...tournament,
+    teams: tournament.teams.map((team) =>
+      team.id === teamId ? { ...team, isWithdrawn: true } : team,
+    ),
+  }
+  const open = tournament.matches.find(
+    (match) =>
+      match.stage === TournamentMatchStage.ROUND &&
+      match.status !== PENDING &&
+      match.status !== DONE &&
+      match.teams.some((team) => team.teamId === teamId),
+  )
+
+  const matches = open
+    ? applyResult(
+        withdrawn,
+        open.key,
+        open.teams.map((team) =>
+          team.teamId === teamId
+            ? { teamId: team.teamId, score: 0, rank: 2 }
+            : { teamId: team.teamId, score: 1, rank: 1 },
+        ),
+      )
+    : settle(withdrawn)
+
+  return { ...withdrawn, matches }
 }

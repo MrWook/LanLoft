@@ -2,6 +2,7 @@ import {
   TournamentMatchStage,
   TournamentMatchStatus,
   TournamentMode,
+  TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import type { ResolvedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
@@ -13,7 +14,14 @@ import {
 } from './leagueTable'
 import { advanceCount, isEliminationStage } from './matchKey'
 import { settle } from './settle'
+import { swissTable } from './swissTable'
 import type { EngineMatch, EngineTournament } from './types'
+
+export {
+  swissStandings,
+  type SwissSource,
+  type SwissStanding,
+} from './swissTable'
 
 const { DONE } = TournamentMatchStatus
 
@@ -278,12 +286,61 @@ const computeKnockoutStandings = (
     )
 }
 
-// Round robin and FFA rank from the first result on, before it nobody is ahead of anybody
+// The Swiss table, and once a tournament with a top cut is finished, the top cut's teams first by their exit from it,
+// then the others in the order of the table. Every place is decided, like the table's own.
+const computeSwissStandings = (
+  tournament: EngineTournament,
+): TournamentStandingRow[] => {
+  const rows = swissTable({
+    teams: tournament.teams.map((team) => ({
+      ...team,
+      status: team.isWithdrawn
+        ? TournamentTeamStatus.WITHDRAWN
+        : TournamentTeamStatus.PLAYING,
+    })),
+    matches: tournament.matches,
+  }).map((entry) => entry.row)
+  const isTopCutDone =
+    tournament.matches.some(
+      (match) => match.stage === TournamentMatchStage.PLAYOFFS,
+    ) && isTournamentFinished(tournament)
+
+  if (!isTopCutDone) {
+    return rows
+  }
+
+  const places = placesOf(
+    exitValues(
+      tournament.matches.filter(
+        (match) => match.stage === TournamentMatchStage.PLAYOFFS,
+      ),
+      tournament.settings,
+    ),
+  )
+  // The losers of a round of the top cut are told apart by the Swiss table, as the rows are in its order and the sort
+  // keeps it
+  const cut = rows
+    .flatMap((row) => {
+      const exit = places.get(row.teamId)
+
+      return exit === undefined ? [] : [{ row, exit }]
+    })
+    .sort((a, b) => a.exit - b.exit)
+    .map(({ row }, index) => ({ ...row, place: index + 1 }))
+  const others = rows
+    .filter((row) => !places.has(row.teamId))
+    .map((row, index) => ({ ...row, place: cut.length + 1 + index }))
+
+  return [...cut, ...others]
+}
+
+// Round robin, FFA and Swiss rank from the first result on, before it nobody is ahead of anybody. A bye is done from
+// the start and is no result.
 const withPlacesFromFirstResult = (
   tournament: EngineTournament,
   rows: TournamentStandingRow[],
 ): TournamentStandingRow[] =>
-  tournament.matches.some((match) => match.status === DONE)
+  playedMatches(tournament).length > 0
     ? rows
     : rows.map((row) => ({ ...row, place: null }))
 
@@ -307,6 +364,12 @@ export const computeStandings = (
       return withPlacesFromFirstResult(
         tournament,
         computeFfaStandings(tournament),
+      )
+
+    case TournamentMode.SWISS:
+      return withPlacesFromFirstResult(
+        tournament,
+        computeSwissStandings(tournament),
       )
 
     case TournamentMode.SINGLE_ELIMINATION:

@@ -53,6 +53,7 @@ const createUser = (status = UserStatus.ACTIVE) => ({
   quietHoursMode: QuietHoursMode.DEFAULT,
   quietHoursStart: null,
   quietHoursEnd: null,
+  doNotDisturbUntil: null,
   nickname: null,
   clanTag: null,
   steam: null,
@@ -219,6 +220,26 @@ describe('POST /authenticate/login', () => {
     expect(cookie?.secure).toBe(true)
   })
 
+  it('should look the user up by the trimmed name', async () => {
+    const findByUsernameMock = vi
+      .spyOn(UsersRepository.prototype, 'findByUsername')
+      .mockResolvedValue(createUser())
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findHeldRouteNames',
+    ).mockResolvedValue([])
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: '  user1 ', password: 'secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(findByUsernameMock).toHaveBeenCalledWith('user1')
+  })
+
   it('should reject an unknown username', async () => {
     vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
       null,
@@ -325,6 +346,34 @@ describe('POST /authenticate/login', () => {
       expect(locked.cookies).toHaveLength(0)
     })
 
+    it('should lift the lock once the password was changed after the first failure', async () => {
+      const findByUsernameMock = vi
+        .spyOn(UsersRepository.prototype, 'findByUsername')
+        .mockResolvedValue(createUser())
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findHeldRouteNames',
+      ).mockResolvedValue([])
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await login(app)
+      }
+      // a change before the failures lifts nothing
+      findByUsernameMock.mockResolvedValue({
+        ...createUser(),
+        passwordChangedAt: new Date(Date.now() - 60 * 60 * 1000),
+      })
+      expect((await login(app, { password: 'secret' })).statusCode).toBe(429)
+
+      // the help desk resets the password
+      findByUsernameMock.mockResolvedValue({
+        ...createUser(),
+        passwordChangedAt: new Date(Date.now() + 1),
+      })
+
+      expect((await login(app, { password: 'secret' })).statusCode).toBe(200)
+    })
+
     it('should keep the lock to the IP and the user', async () => {
       vi.spyOn(UsersRepository.prototype, 'findByUsername').mockImplementation(
         async (username) =>
@@ -410,6 +459,22 @@ describe('POST /authenticate/login', () => {
         expect(otherSpelling.statusCode).toBe(429)
       },
     )
+
+    it('should count the leading spaces and zero-width characters of an unknown name as one', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        null,
+      )
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const spelling =
+          attempt % 2 === 0
+            ? `${' '.repeat(attempt + 1)}nobody`
+            : `no\u200Bbody${'\u200D'.repeat(attempt)}`
+        await login(app, { username: spelling })
+      }
+
+      expect((await login(app, { username: 'nobody' })).statusCode).toBe(429)
+    })
 
     it('should refuse the tries beyond 10 that are sent at once', async () => {
       vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(

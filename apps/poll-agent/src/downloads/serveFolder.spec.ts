@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer, request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,6 +57,9 @@ beforeEach(async () => {
   await writeFile(join(folder, '1', 'half.zip.part'), 'abc')
   await writeFile(join(folder, 'secret.txt'), 'secret')
   await writeFile(join(folder, 'loose.iso'), content)
+  // Older than a second, so its Last-Modified names it.
+  const anHourAgo = new Date(Date.now() - 60 * 60 * 1000)
+  await utimes(join(folder, 'loose.iso'), anHourAgo, anHourAgo)
   await writeFile(join(folder, 'big.iso.part'), 'abc')
   await writeFile(join(folder, '.hidden'), 'hidden')
   socketPath = join(folder, 's.sock')
@@ -125,6 +135,88 @@ describe('serveFolder', () => {
     const answer = await send('/files/1/half.zip.part')
 
     expect(answer.status).toBe(404)
+  })
+
+  describe('If-Range', () => {
+    it('serves the range while If-Range names the current ETag', async () => {
+      const answer = await send('/files/1/game.zip', {
+        'Range': 'bytes=7-',
+        'If-Range': `"${checksum}"`,
+      })
+
+      expect(answer.status).toBe(206)
+      expect(answer.text).toBe('789')
+    })
+
+    it('answers a stale ETag with the whole file', async () => {
+      const answer = await send('/files/1/game.zip', {
+        'Range': 'bytes=7-',
+        'If-Range': '"an-old-checksum"',
+      })
+
+      expect(answer.status).toBe(200)
+      expect(answer.headers['content-range']).toBeUndefined()
+      expect(answer.text).toBe(content)
+    })
+
+    it('answers a weak ETag with the whole file', async () => {
+      const answer = await send('/files/1/game.zip', {
+        'Range': 'bytes=7-',
+        'If-Range': `W/"${checksum}"`,
+      })
+
+      expect(answer.status).toBe(200)
+      expect(answer.text).toBe(content)
+    })
+
+    it('answers an ETag with the whole file when the checksum is unknown', async () => {
+      const answer = await send('/files/loose.iso', {
+        'Range': 'bytes=7-',
+        'If-Range': `"${checksum}"`,
+      })
+
+      expect(answer.status).toBe(200)
+      expect(answer.text).toBe(content)
+    })
+
+    it('serves the range while If-Range names the Last-Modified', async () => {
+      const head = await send('/files/loose.iso', {}, 'HEAD')
+      const lastModified = head.headers['last-modified']
+      expect(typeof lastModified).toBe('string')
+
+      const answer = await send('/files/loose.iso', {
+        'Range': 'bytes=7-',
+        'If-Range': String(lastModified),
+      })
+
+      expect(answer.status).toBe(206)
+      expect(answer.text).toBe('789')
+    })
+
+    it('sends no Last-Modified for a file written within the second, so its date answers whole', async () => {
+      await writeFile(join(folder, 'fresh.iso'), content)
+      const head = await send('/files/fresh.iso', {}, 'HEAD')
+      const lastModified = new Date().toUTCString()
+
+      const answer = await send('/files/fresh.iso', {
+        'Range': 'bytes=7-',
+        'If-Range': lastModified,
+      })
+
+      expect(head.headers['last-modified']).toBeUndefined()
+      expect(answer.status).toBe(200)
+      expect(answer.text).toBe(content)
+    })
+
+    it('answers another date with the whole file', async () => {
+      const answer = await send('/files/loose.iso', {
+        'Range': 'bytes=7-',
+        'If-Range': 'Mon, 01 Jan 2024 00:00:00 GMT',
+      })
+
+      expect(answer.status).toBe(200)
+      expect(answer.text).toBe(content)
+    })
   })
 
   describe('a loose file', () => {

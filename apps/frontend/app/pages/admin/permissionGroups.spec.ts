@@ -12,6 +12,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissionGroups from '~/composables/pages/admin/usePermissionGroups'
 import PermissionGroups from './permissionGroups.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/utils/useApiCall')
 
@@ -155,9 +156,7 @@ describe('permission groups page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({
-      title: 'menu.system.permissionGroups',
-    })
+    expect(pageTitle()).toBe('menu.system.permissionGroups')
   })
 
   it('should tell that super users may do everything', async () => {

@@ -13,6 +13,7 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import GameSearch from './gameSearch.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 const { apiList, apiAction } = vi.hoisted(() => ({
   apiList: vi.fn(),
@@ -110,7 +111,7 @@ describe('game search page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.gaming.gameSearch' })
+    expect(pageTitle()).toBe('menu.gaming.gameSearch')
   })
 
   it('should show the header of the page', async () => {

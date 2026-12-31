@@ -152,9 +152,26 @@ describe('DutyShiftsRepository', () => {
       end: at('13:00'),
       note: 'Cash only',
     }
-    expect(await repository.update(id, shift, userId)).toBe('updated')
+    // the previous values are the ones the update found under its lock
+    expect(await repository.update(id, shift, userId)).toEqual({
+      status: 'updated',
+      previous: {
+        userId,
+        title: 'Entrance desk',
+        start: expect.any(Date) as Date,
+        end: expect.any(Date) as Date,
+      },
+    })
     // saving the same values again still finds the shift
-    expect(await repository.update(id, shift, null)).toBe('updated')
+    expect(await repository.update(id, shift, null)).toEqual({
+      status: 'updated',
+      previous: {
+        userId: null,
+        title: 'Bar',
+        start: at('11:00'),
+        end: at('13:00'),
+      },
+    })
     expect(await repository.findById(id)).toMatchObject({
       title: 'Bar',
       userId: null,
@@ -163,9 +180,16 @@ describe('DutyShiftsRepository', () => {
       note: 'Cash only',
     })
 
-    expect(await repository.remove(id)).toBe(true)
-    expect(await repository.remove(id)).toBe(false)
-    expect(await repository.update(id, shift, null)).toBe('notFound')
+    // the delete returns the shift as it locked it, with the holder it took the shift from
+    expect(await repository.remove(id)).toEqual({
+      title: 'Bar',
+      start: at('11:00'),
+      userId: null,
+    })
+    expect(await repository.remove(id)).toBeNull()
+    expect(await repository.update(id, shift, null)).toEqual({
+      status: 'notFound',
+    })
   })
 
   describe('swaps', () => {
@@ -309,6 +333,18 @@ describe('DutyShiftsRepository', () => {
 
       expect(await repository.take(shift.id, thirdId, before)).toEqual({
         previousUserId: otherId,
+      })
+    })
+
+    it('names the holder at the delete, not the one before a take', async () => {
+      const shift = await seed({ userId })
+      await repository.offer(shift.id, userId, before)
+      await repository.take(shift.id, otherId, before)
+
+      expect(await repository.remove(shift.id)).toEqual({
+        title: shift.title,
+        start: shift.start,
+        userId: otherId,
       })
     })
 
@@ -456,7 +492,7 @@ describe('DutyShiftsRepository', () => {
           },
           userId,
         ),
-      ).toBe('holderChanged')
+      ).toEqual({ status: 'holderChanged' })
       expect(await repository.findById(shift.id)).toMatchObject({
         title: shift.title,
         userId: otherId,
@@ -573,6 +609,16 @@ describe('DutyShiftsRepository', () => {
       expect(await repository.findBySeries(seriesId)).toHaveLength(0)
     })
 
+    it('deletes the series, so a second delete finds nothing', async () => {
+      const { seriesId } = await makeSeries()
+
+      await repository.removeSeries(seriesId, NOW, false)
+
+      expect(await repository.removeSeries(seriesId, NOW, true)).toEqual({
+        status: 'notFound',
+      })
+    })
+
     it('answers an unknown series', async () => {
       expect(await repository.removeSeries(0, NOW, false)).toEqual({
         status: 'notFound',
@@ -597,6 +643,11 @@ describe('DutyShiftsRepository', () => {
         ],
       })
       expect(await repository.findBySeries(seriesId)).toHaveLength(4)
+      // The series stays until the delete is confirmed
+      expect(await repository.removeSeries(seriesId, NOW, true)).toMatchObject({
+        status: 'deleted',
+        kept: 3,
+      })
     })
 
     it('does not ask about a held shift that has started', async () => {

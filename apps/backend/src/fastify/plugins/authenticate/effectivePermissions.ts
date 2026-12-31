@@ -80,13 +80,13 @@ const effectivePermissions = async (
   const permissionsRepository = new PermissionsRepository(db)
   const { viewAs } = user
   if (!viewAs) {
-    return user.isSuper
-      ? 'all'
-      : new Set(
-          await permissionsRepository.findHeldRouteNames(
-            user.permissionGroupId,
-          ),
-        )
+    if (user.isSuper) {
+      return 'all'
+    }
+    const held = await permissionsRepository.findHeldRouteNames(
+      user.permissionGroupId,
+    )
+    return new Set(held)
   }
   const ofGroup = await permissionsRepository.findHeldRouteNames(
     viewAs.permissionGroupId,

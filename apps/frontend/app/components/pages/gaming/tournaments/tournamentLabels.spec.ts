@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   TournamentMatchStage,
+  TournamentMatchStatus,
   TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { createMatch, createMatchTeam } from '~~/tests/utils/tournamentDetails'
 import {
   groupName,
+  isDrawnMatch,
   matchLabel,
   placementPlaces,
   roundLabel,
@@ -364,12 +366,12 @@ describe('matchLabel', () => {
 describe('settingsSummary', () => {
   const settings = (
     mode: TournamentMode,
-    values: Parameters<typeof resolveTournamentSettings>[1] = {},
-  ) => resolveTournamentSettings(mode, values)
+    values: Parameters<typeof toServedTournamentSettings>[1] = {},
+  ) => toServedTournamentSettings(mode, values)
 
   const summary = (
     mode: TournamentMode,
-    values: Parameters<typeof resolveTournamentSettings>[1] = {},
+    values: Parameters<typeof toServedTournamentSettings>[1] = {},
     teamSize = 1,
   ): TournamentLabel[] =>
     settingsSummary(mode, settings(mode, values), teamSize)
@@ -418,6 +420,25 @@ describe('settingsSummary', () => {
       expect(
         summary(TournamentMode.SINGLE_ELIMINATION, { thirdPlaceMatch: true }),
       ).toContainEqual({ key: `${settingsKey}.thirdPlaceMatch` })
+    })
+  })
+
+  describe('swiss', () => {
+    it('should name neither rounds that follow the teams nor a missing top cut', () => {
+      expect(summary(TournamentMode.SWISS)).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+      ])
+    })
+
+    it('should name the rounds, the best of and the top cut', () => {
+      expect(
+        summary(TournamentMode.SWISS, { rounds: 5, bestOf: 3, topCut: 4 }),
+      ).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+        { key: `${settingsKey}.rounds`, params: { n: 5 } },
+        { key: `${settingsKey}.bestOf`, params: { n: 3 } },
+        { key: `${settingsKey}.topCut`, params: { n: 4 } },
+      ])
     })
   })
 
@@ -518,5 +539,60 @@ describe('settingsSummary', () => {
         { key: `${settingsKey}.inGameScore` },
       ])
     })
+  })
+})
+
+describe('isDrawnMatch', () => {
+  const done = (teams: ReturnType<typeof createMatchTeam>[]) =>
+    createMatch(1, { status: TournamentMatchStatus.DONE, teams })
+
+  it.each([
+    [
+      'every team placed first',
+      [createMatchTeam(1, 0, { rank: 1 }), createMatchTeam(2, 1, { rank: 1 })],
+      true,
+    ],
+    [
+      'every team on the same score',
+      [
+        createMatchTeam(1, 0, { score: 2 }),
+        createMatchTeam(2, 1, { score: 2 }),
+      ],
+      true,
+    ],
+    [
+      'a winner by score',
+      [
+        createMatchTeam(1, 0, { score: 2 }),
+        createMatchTeam(2, 1, { score: 1 }),
+      ],
+      false,
+    ],
+    [
+      'a heat with two of three teams placed first',
+      [
+        createMatchTeam(1, 0, { rank: 1 }),
+        createMatchTeam(2, 1, { rank: 1 }),
+        createMatchTeam(3, 2, { rank: 3 }),
+      ],
+      false,
+    ],
+    ['a single team', [createMatchTeam(1, 0, { rank: 1 })], false],
+  ])('should tell %s', (_, teams, isDraw) => {
+    expect(isDrawnMatch(done(teams))).toBe(isDraw)
+  })
+
+  it('should tell no draw before the match is done', () => {
+    expect(
+      isDrawnMatch(
+        createMatch(1, {
+          status: TournamentMatchStatus.READY,
+          teams: [
+            createMatchTeam(1, 0, { score: 0 }),
+            createMatchTeam(2, 1, { score: 0 }),
+          ],
+        }),
+      ),
+    ).toBe(false)
   })
 })

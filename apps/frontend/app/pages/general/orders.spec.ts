@@ -16,12 +16,18 @@ import {
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  type Discount,
+  DiscountKind,
+  DiscountTargetKind,
+} from '@repo/shared/src/api/admin/orders/discounts.schema'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import Orders from './orders.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 const { apiCatalog, apiOwnOrders, apiBalance, apiPlace, apiCancel } =
   vi.hoisted(() => ({
@@ -56,6 +62,8 @@ const catalog: OrderCatalogPayload = {
       name: 'Cola',
       description: '0,5 l',
       price: 250,
+      listPrice: 250,
+      discountId: null,
       stock: null,
       imagePath: null,
       tagIds: [],
@@ -65,6 +73,8 @@ const catalog: OrderCatalogPayload = {
       name: 'Chips',
       description: 'Paprika',
       price: 300,
+      listPrice: 300,
+      discountId: null,
       stock: 3,
       imagePath: null,
       tagIds: [],
@@ -74,6 +84,8 @@ const catalog: OrderCatalogPayload = {
       name: 'Wasser',
       description: '',
       price: 100,
+      listPrice: 100,
+      discountId: null,
       stock: 0,
       imagePath: null,
       tagIds: [],
@@ -85,6 +97,8 @@ const catalog: OrderCatalogPayload = {
       name: 'Menü',
       description: 'Cola und Chips',
       price: 500,
+      listPrice: 500,
+      discountId: null,
       available: 3,
       imagePath: null,
       tagIds: [],
@@ -98,6 +112,8 @@ const catalog: OrderCatalogPayload = {
     { id: 1, name: 'Bar', kind: PaymentMethodKind.MANUAL },
     { id: 2, name: 'PayPal', kind: PaymentMethodKind.MANUAL },
   ],
+  discounts: [],
+  serverNow: '',
 }
 const withBalanceMethod: OrderCatalogPayload = {
   ...catalog,
@@ -152,6 +168,7 @@ const noTransactions: OwnBalancePayload = {
   balance: 0,
   hasCard: false,
   transactions: [],
+  hasMore: false,
 }
 const ownBalance: OwnBalancePayload = {
   balance: 500,
@@ -162,9 +179,11 @@ const ownBalance: OwnBalancePayload = {
       kind: BalanceTransactionKind.TOP_UP,
       amount: 500,
       orderId: null,
+      foodRunId: null,
       createdAt: '2019-11-22T12:00:00.000Z',
     },
   ],
+  hasMore: false,
 }
 
 const renderPage = () =>
@@ -227,7 +246,7 @@ describe('orders page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.party.orders' })
+    expect(pageTitle()).toBe('menu.party.orders')
   })
 
   it('should show the header of the page', async () => {
@@ -262,6 +281,8 @@ describe('orders page', () => {
         items: [],
         bundles: [],
         paymentMethods: [],
+        discounts: [],
+        serverNow: '',
       })
 
       await renderPage()
@@ -508,6 +529,7 @@ describe('orders page', () => {
             { kind: OrderLineKind.ITEM, id: 1, quantity: 2 },
             { kind: OrderLineKind.BUNDLE, id: 1, quantity: 1 },
           ],
+          expectedPrices: { 'item:1': 250, 'itemGroup:1': 500 },
         },
         expect.any(Function) as (code: unknown) => boolean,
       )
@@ -606,6 +628,7 @@ describe('orders page', () => {
           paymentMethodId: 1,
           note: '',
           lines: [{ kind: OrderLineKind.ITEM, id: 2, quantity: 1 }],
+          expectedPrices: { 'item:2': 300 },
         },
         expect.any(Function) as (code: unknown) => boolean,
       )
@@ -1200,6 +1223,129 @@ describe('orders page', () => {
     })
   })
 
+  describe('the discount', () => {
+    const config = () => useSettings().settings.value.config
+    const happyHour: Discount = {
+      id: 5,
+      name: 'Happy hour',
+      kind: DiscountKind.PERCENT,
+      value: 20,
+      startsAt: '2019-11-22T10:00:00.000Z',
+      endsAt: '2019-11-22T12:00:00.000Z',
+      dailyFrom: null,
+      dailyUntil: null,
+      isActive: true,
+      targets: [{ kind: DiscountTargetKind.ITEM, targetId: 1 }],
+    }
+    // the offer as the server sends it while the happy hour runs
+    const duringHappyHour: OrderCatalogPayload = {
+      ...catalog,
+      items: catalog.items.map((item) =>
+        item.id === 1 ? { ...item, price: 200, discountId: 5 } : item,
+      ),
+      discounts: [happyHour],
+    }
+    beforeEach(() => {
+      grantPermissions('ordersCreate')
+      config().timeZone = 'UTC'
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      vi.setSystemTime(new Date('2019-11-22T11:59:58.000Z'))
+      apiCatalog.mockResolvedValue(duringHappyHour)
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('shows the list price struck out during a discount', async () => {
+      await renderPage()
+      await addToCart('Cola')
+
+      const cola = offerCard('Cola')
+      expect(cola.getByTestId('order-offer-price')).toHaveTextContent(
+        'currency 2',
+      )
+      expect(cola.getByTestId('order-offer-list-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      expect(cola.getByTestId('order-offer-discount')).toHaveTextContent(
+        'Happy hour',
+      )
+      const chips = offerCard('Chips')
+      expect(
+        chips.queryByTestId('order-offer-list-price'),
+      ).not.toBeInTheDocument()
+      expect(
+        chips.queryByTestId('order-offer-discount'),
+      ).not.toBeInTheDocument()
+      const row = within(screen.getByTestId('order-cart-row'))
+      expect(row.getByTestId('order-cart-price')).toHaveTextContent(
+        'currency 2',
+      )
+      expect(row.getByTestId('order-cart-list-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      expect(row.getByTestId('order-cart-discount')).toHaveTextContent(
+        'Happy hour',
+      )
+    })
+
+    it('flips back at the end of the window without a reload', async () => {
+      await renderPage()
+      await addToCart('Cola')
+
+      await vi.advanceTimersByTimeAsync(5000)
+
+      const cola = offerCard('Cola')
+      expect(cola.getByTestId('order-offer-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      expect(
+        cola.queryByTestId('order-offer-list-price'),
+      ).not.toBeInTheDocument()
+      expect(cola.queryByTestId('order-offer-discount')).not.toBeInTheDocument()
+      expect(screen.getByTestId('order-cart-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      expect(apiCatalog).toHaveBeenCalledOnce()
+    })
+
+    it('reloads the items on 409 and keeps the cart', async () => {
+      apiPlace.mockImplementation(
+        async (_body: object, onError: (code: unknown) => boolean) => {
+          onError('orderPriceChanged')
+          return null
+        },
+      )
+      await renderPage()
+      await addToCart('Cola')
+      const dialog = await openCheckout()
+      // the happy hour ended on the server meanwhile
+      apiCatalog.mockResolvedValue(catalog)
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(apiPlace).toHaveBeenCalledWith(
+        expect.objectContaining({ expectedPrices: { 'item:1': 200 } }),
+        expect.any(Function) as (code: unknown) => boolean,
+      )
+      expect(apiCatalog).toHaveBeenCalledTimes(2)
+      // the second load follows the refused order, it is no load of its own
+      expect(apiPlace.mock.invocationCallOrder[0]).toBeLessThan(
+        apiCatalog.mock.invocationCallOrder[1],
+      )
+      const row = within(screen.getByTestId('order-cart-row'))
+      expect(row.getByTestId('order-cart-name')).toHaveTextContent('Cola')
+      expect(row.getByTestId('order-cart-price')).toHaveTextContent(
+        'currency 2.5',
+      )
+      // the dialog stays open, so the attendee sends again at the new price
+      expect(screen.getByRole('dialog')).toBeVisible()
+    })
+  })
+
   describe('the filter', () => {
     // the bundle is vegan, the chips carry milk and the rest has no tag
     const tagged: OrderCatalogPayload = {
@@ -1310,6 +1456,8 @@ describe('orders page', () => {
         items: [],
         bundles: [],
         paymentMethods: [],
+        discounts: [],
+        serverNow: '',
       })
 
       await renderPage()

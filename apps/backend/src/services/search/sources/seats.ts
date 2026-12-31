@@ -7,7 +7,8 @@ import seatingOccupantsTable from '../../../db/schema/seating/seatingOccupants'
 import type { SearchSource } from '../types'
 import titleMatchFirst from './titleMatchFirst'
 
-// The seats of the active plan, which the public seating page shows with the usernames of their occupants.
+// The seats of the active plan, which the public seating page shows with the names of their occupants
+// (the nickname, else the username) and finds by either of them.
 const seatSource: SearchSource = {
   kind: 'seat',
   permission: null,
@@ -17,7 +18,8 @@ const seatSource: SearchSource = {
       .select({
         id: seatingSeatsTable.id,
         label: seatingSeatsTable.label,
-        occupant: usersTable.username,
+        username: usersTable.username,
+        nickname: usersTable.nickname,
       })
       .from(seatingSeatsTable)
       .innerJoin(
@@ -39,6 +41,7 @@ const seatSource: SearchSource = {
           or(
             like(seatingSeatsTable.label, query.pattern),
             like(usersTable.username, query.pattern),
+            like(usersTable.nickname, query.pattern),
           ),
         ),
       )
@@ -53,7 +56,7 @@ const seatSource: SearchSource = {
       kind: 'seat',
       id: String(row.id),
       title: row.label,
-      excerpt: row.occupant,
+      excerpt: row.nickname ?? row.username,
       path: `/general/seating?seat=${row.id}`,
     }))
   },

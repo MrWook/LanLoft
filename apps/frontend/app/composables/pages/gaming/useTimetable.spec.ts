@@ -15,13 +15,35 @@ const body = {
 }
 
 describe('useTimetable', () => {
-  it.each([
-    [
-      'list',
-      (timetable: Timetable) => timetable.apiList(),
+  it('should list the entries with the tournaments', async () => {
+    const list = [
+      { kind: 'entry', id: 3, ...body },
+      {
+        kind: 'tournament',
+        tournamentId: 5,
+        title: 'CS2 Cup',
+        start: '2026-10-16T19:00:00.000Z',
+        checkInOpen: false,
+        progress: 'notStarted',
+        gameName: null,
+      },
+    ]
+    vi.mocked(useApiCall).mockResolvedValue(list)
+
+    expect(await useTimetable().apiList()).toEqual(list)
+    expect(vi.mocked(useApiCall).mock.calls[0].slice(0, 2)).toEqual([
       '/gaming/timetable',
       {},
-    ],
+    ])
+  })
+
+  it('should hand on a failed list', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useTimetable().apiList()).toBeNull()
+  })
+
+  it.each([
     [
       'create',
       (timetable: Timetable) => timetable.apiCreate(body),
@@ -56,6 +78,7 @@ describe('useTimetable', () => {
     ['isAllowedToUpdate', 'timetableEdit'],
     ['isAllowedToDelete', 'timetableDelete'],
     ['isAllowedToRemind', 'timetableRemind'],
+    ['isAllowedToRemindTournament', 'tournamentRemind'],
   ] as const)('should grant %s with %s', (permission, routeName) => {
     const timetable = useTimetable()
 
@@ -76,9 +99,24 @@ describe('useTimetable', () => {
       expect(timetable.reminders.value).toEqual(new Set())
     })
 
+    it.each(['timetableRemind', 'tournamentRemind'])(
+      'should not ask for the reminders with %s but without the permission of the list',
+      async (routeName) => {
+        grantPermissions(routeName)
+        const timetable = useTimetable()
+
+        await timetable.loadReminders()
+
+        expect(useApiCall).not.toHaveBeenCalled()
+      },
+    )
+
     it('should load the reminders as a set with permission', async () => {
-      grantPermissions('timetableRemind')
-      vi.mocked(useApiCall).mockResolvedValue([2, 5])
+      grantPermissions('timetableRemind', 'timetableReminders')
+      vi.mocked(useApiCall).mockResolvedValue({
+        timetableIds: [2, 5],
+        tournamentIds: [],
+      })
       const timetable = useTimetable()
 
       await timetable.loadReminders()
@@ -88,8 +126,11 @@ describe('useTimetable', () => {
     })
 
     it('should keep the reminders when loading fails', async () => {
-      grantPermissions('timetableRemind')
-      vi.mocked(useApiCall).mockResolvedValueOnce([2])
+      grantPermissions('timetableRemind', 'timetableReminders')
+      vi.mocked(useApiCall).mockResolvedValueOnce({
+        timetableIds: [2],
+        tournamentIds: [],
+      })
       const timetable = useTimetable()
       await timetable.loadReminders()
       vi.mocked(useApiCall).mockResolvedValueOnce(null)
@@ -114,8 +155,11 @@ describe('useTimetable', () => {
     })
 
     it('should remove a reminder that is set', async () => {
-      grantPermissions('timetableRemind')
-      vi.mocked(useApiCall).mockResolvedValueOnce([4])
+      grantPermissions('timetableRemind', 'timetableReminders')
+      vi.mocked(useApiCall).mockResolvedValueOnce({
+        timetableIds: [4],
+        tournamentIds: [],
+      })
       const timetable = useTimetable()
       await timetable.loadReminders()
       vi.mocked(useApiCall).mockResolvedValueOnce(true)
@@ -137,6 +181,64 @@ describe('useTimetable', () => {
       await timetable.toggleReminder(4)
 
       expect(timetable.reminders.value).toEqual(new Set())
+    })
+
+    it('should load the reminders of the tournaments with their permission alone', async () => {
+      grantPermissions('tournamentRemind', 'timetableReminders')
+      vi.mocked(useApiCall).mockResolvedValue({
+        timetableIds: [],
+        tournamentIds: [7],
+      })
+      const timetable = useTimetable()
+
+      await timetable.loadReminders()
+
+      expect(useApiCall).toHaveBeenCalledWith('/gaming/timetable/reminders', {})
+      expect(timetable.tournamentReminders.value).toEqual(new Set([7]))
+    })
+
+    it('should set a reminder on a tournament', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      const timetable = useTimetable()
+
+      await timetable.toggleTournamentReminder(7)
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/gaming/tournaments/7/remind',
+        { method: 'put' },
+        'pages.timetable.remind',
+      )
+      expect(timetable.tournamentReminders.value).toEqual(new Set([7]))
+      expect(timetable.reminders.value).toEqual(new Set())
+    })
+
+    it('should remove the reminder of a tournament', async () => {
+      grantPermissions('tournamentRemind', 'timetableReminders')
+      vi.mocked(useApiCall).mockResolvedValueOnce({
+        timetableIds: [],
+        tournamentIds: [7],
+      })
+      const timetable = useTimetable()
+      await timetable.loadReminders()
+      vi.mocked(useApiCall).mockResolvedValueOnce(true)
+
+      await timetable.toggleTournamentReminder(7)
+
+      expect(useApiCall).toHaveBeenLastCalledWith(
+        '/gaming/tournaments/7/remind',
+        { method: 'delete' },
+        'pages.timetable.remind',
+      )
+      expect(timetable.tournamentReminders.value).toEqual(new Set())
+    })
+
+    it('should keep the reminders of the tournaments when the request fails', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      const timetable = useTimetable()
+
+      await timetable.toggleTournamentReminder(7)
+
+      expect(timetable.tournamentReminders.value).toEqual(new Set())
     })
   })
 })

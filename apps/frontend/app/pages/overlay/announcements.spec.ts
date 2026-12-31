@@ -75,4 +75,28 @@ describe('overlay announcements page', () => {
     })
     expect(messages()).not.toContain('Only for you')
   })
+
+  it('keeps an announcement by the server clock when the device clock is ahead', async () => {
+    // the stream PC is seven hours ahead, by its own clock the announcement of an hour ago would be too old
+    vi.setSystemTime(new Date(now.getTime() + 7 * 60 * 60_000))
+    respond([announcement(1, 'Pizza is here')])
+
+    await renderAsyncComponent(AnnouncementsPage)
+
+    expect(messages()).toContain('Pizza is here')
+  })
+
+  it('drops an old announcement by the server clock when the device clock is behind', async () => {
+    // the stream PC is six hours behind, by its own clock the announcement of seven hours ago would be one hour old
+    vi.setSystemTime(new Date(now.getTime() - 6 * 60 * 60_000))
+    respond([
+      announcement(1, 'Pizza is here', {
+        createdAt: '2019-11-22T06:00:00.000Z',
+      }),
+    ])
+
+    await renderAsyncComponent(AnnouncementsPage)
+
+    expect(messages()).not.toContain('Pizza is here')
+  })
 })

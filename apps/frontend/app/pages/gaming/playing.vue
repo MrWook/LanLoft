@@ -8,6 +8,6 @@ import PagePlaying from '~/components/pages/gaming/PagePlaying.vue'
 // Page setup
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.gaming.playing'),
+  title: computed(() => $i18n.t('menu.gaming.playing')),
 })
 </script>

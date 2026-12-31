@@ -10,6 +10,7 @@
         </p>
         <p class="text-subtitle-1 font-weight-medium">
           {{ occupantName(seat.occupant) }}
+          <PresenceDot :user-id="seat.occupant.id" />
         </p>
       </template>
 
@@ -148,6 +149,7 @@ import {
   HelpDeskStatus,
   type HelpDeskTicketEntry,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import PresenceDot from '~/components/PresenceDot.vue'
 import OfflineLock from '~/components/common/OfflineLock.vue'
 import useOnlineState from '~/composables/useOnlineState'
 import { occupantName, type DraftSeat } from '~/utils/seating/draft'

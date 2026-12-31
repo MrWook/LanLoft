@@ -4,6 +4,11 @@ import {
   OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import {
+  DiscountKind,
+  DiscountTargetKind,
+} from '@repo/shared/src/api/admin/orders/discounts.schema'
+import type { ActiveDiscount } from '@repo/shared/src/api/general/orders/effectivePrice'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import OrderError from './OrderError'
 import {
@@ -29,6 +34,8 @@ const cola: CatalogItemRow = {
   price: 250,
   stock: 5,
   isActive: true,
+  // Caffeine, a content, which a bundle holding cola has too
+  tagIds: [3],
 }
 const pizza: CatalogItemRow = {
   id: 2,
@@ -36,6 +43,7 @@ const pizza: CatalogItemRow = {
   price: 800,
   stock: null,
   isActive: true,
+  tagIds: [],
 }
 const chips: CatalogItemRow = {
   id: 3,
@@ -43,6 +51,7 @@ const chips: CatalogItemRow = {
   price: 150,
   stock: 0,
   isActive: false,
+  tagIds: [],
 }
 const items = [cola, pizza, chips]
 
@@ -81,6 +90,23 @@ const bundle = (id: number, quantity: number): RequestedOrderLine => ({
   kind: OrderLineKind.BUNDLE,
   id,
   quantity,
+})
+
+const NOW = new Date('2026-12-27T20:00:00.000Z')
+// No discount and no expected prices: the list prices, unchecked
+const listPrices = { now: NOW, timeZone: 'UTC', discounts: [] }
+
+const discount = (overrides: Partial<ActiveDiscount>): ActiveDiscount => ({
+  id: 7,
+  kind: DiscountKind.PERCENT,
+  value: 20,
+  startsAt: new Date('2026-12-27T00:00:00.000Z'),
+  endsAt: new Date('2026-12-28T00:00:00.000Z'),
+  dailyFrom: null,
+  dailyUntil: null,
+  isActive: true,
+  targets: [{ kind: DiscountTargetKind.ITEM, targetId: 1 }],
+  ...overrides,
 })
 
 // The code an OrderError carries, so a spec tells the refusals apart
@@ -124,7 +150,12 @@ describe('mergeLines', () => {
 
 describe('priceOrder', () => {
   it('prices the lines and counts the demand per item', () => {
-    const priced = priceOrder([item(1, 2), bundle(10, 1)], items, bundles)
+    const priced = priceOrder(
+      [item(1, 2), bundle(10, 1)],
+      items,
+      bundles,
+      listPrices,
+    )
 
     expect(priced.lines).toEqual([
       {
@@ -132,6 +163,8 @@ describe('priceOrder', () => {
         itemGroupId: null,
         name: 'Cola',
         price: 250,
+        listPrice: 250,
+        discountId: null,
         quantity: 2,
         contents: null,
       },
@@ -140,6 +173,8 @@ describe('priceOrder', () => {
         itemGroupId: 10,
         name: 'Menu',
         price: 1000,
+        listPrice: 1000,
+        discountId: null,
         quantity: 1,
         contents: [
           { itemId: 2, name: 'Pizza', quantity: 1 },
@@ -156,7 +191,12 @@ describe('priceOrder', () => {
   })
 
   it('merges the lines of the same item before it prices them', () => {
-    const priced = priceOrder([item(2, 1), item(2, 2)], items, bundles)
+    const priced = priceOrder(
+      [item(2, 1), item(2, 2)],
+      items,
+      bundles,
+      listPrices,
+    )
 
     expect(priced.lines).toHaveLength(1)
     expect(priced.lines[0].quantity).toBe(3)
@@ -168,15 +208,15 @@ describe('priceOrder', () => {
     ['a bundle that does not exist', bundle(99, 1)],
     ['an inactive bundle', bundle(11, 1)],
   ])('refuses %s as unavailable', (_name, line) => {
-    expect(codeOfRefusal(() => priceOrder([line], items, bundles))).toBe(
-      ErrorCodes.orderItemUnavailable,
-    )
+    expect(
+      codeOfRefusal(() => priceOrder([line], items, bundles, listPrices)),
+    ).toBe(ErrorCodes.orderItemUnavailable)
   })
 
   it('refuses an unavailable line even when another line is out of stock', () => {
     expect(
       codeOfRefusal(() =>
-        priceOrder([item(1, 6), item(99, 1)], items, bundles),
+        priceOrder([item(1, 6), item(99, 1)], items, bundles, listPrices),
       ),
     ).toBe(ErrorCodes.orderItemUnavailable)
   })
@@ -188,13 +228,18 @@ describe('priceOrder', () => {
       [item(1, 2), bundle(10, 2)],
     ],
   ])('refuses %s as out of stock', (_name, lines) => {
-    expect(codeOfRefusal(() => priceOrder(lines, items, bundles))).toBe(
-      ErrorCodes.orderOutOfStock,
-    )
+    expect(
+      codeOfRefusal(() => priceOrder(lines, items, bundles, listPrices)),
+    ).toBe(ErrorCodes.orderOutOfStock)
   })
 
   it('accepts a demand that equals the stock', () => {
-    const priced = priceOrder([item(1, 1), bundle(10, 2)], items, bundles)
+    const priced = priceOrder(
+      [item(1, 1), bundle(10, 2)],
+      items,
+      bundles,
+      listPrices,
+    )
 
     expect(priced.demand.get(1)).toBe(5)
   })
@@ -203,39 +248,53 @@ describe('priceOrder', () => {
     ['an item', [item(2, 20), item(2, 1)]],
     ['a bundle', [bundle(10, 15), bundle(10, 6)]],
   ])('refuses the merged lines of %s above the line cap', (_name, lines) => {
-    expect(codeOfRefusal(() => priceOrder(lines, items, bundles))).toBe(
-      ErrorCodes.orderLineTooLarge,
-    )
+    expect(
+      codeOfRefusal(() => priceOrder(lines, items, bundles, listPrices)),
+    ).toBe(ErrorCodes.orderLineTooLarge)
   })
 
   it('accepts merged lines that reach the line cap', () => {
-    const priced = priceOrder([item(2, 12), item(2, 8)], items, bundles)
+    const priced = priceOrder(
+      [item(2, 12), item(2, 8)],
+      items,
+      bundles,
+      listPrices,
+    )
 
     expect(priced.lines[0].quantity).toBe(20)
   })
 
   it('counts the lines of one item merged against its stock', () => {
     expect(
-      codeOfRefusal(() => priceOrder([item(1, 3), item(1, 3)], items, bundles)),
+      codeOfRefusal(() =>
+        priceOrder([item(1, 3), item(1, 3)], items, bundles, listPrices),
+      ),
     ).toBe(ErrorCodes.orderOutOfStock)
   })
 
   it('does not limit an item without a stock', () => {
-    const priced = priceOrder([item(2, 20)], items, bundles)
+    const priced = priceOrder([item(2, 20)], items, bundles, listPrices)
 
     expect(priced.demand.get(2)).toBe(20)
   })
 
   it('refuses a bundle holding an inactive item that is sold out as out of stock', () => {
     expect(
-      codeOfRefusal(() => priceOrder([bundle(12, 1)], items, bundles)),
+      codeOfRefusal(() =>
+        priceOrder([bundle(12, 1)], items, bundles, listPrices),
+      ),
     ).toBe(ErrorCodes.orderOutOfStock)
   })
 
   it('does not refuse a bundle for an inactive item that has stock to give', () => {
     const switchedOff = { ...pizza, isActive: false }
 
-    const priced = priceOrder([bundle(10, 1)], [cola, switchedOff], bundles)
+    const priced = priceOrder(
+      [bundle(10, 1)],
+      [cola, switchedOff],
+      bundles,
+      listPrices,
+    )
 
     expect(priced.lines[0].contents).toEqual([
       { itemId: 2, name: 'Pizza', quantity: 1 },
@@ -243,9 +302,112 @@ describe('priceOrder', () => {
     ])
   })
 
+  it('stores the list price and the price paid', () => {
+    const priced = priceOrder(
+      [item(1, 2), bundle(10, 1), item(2, 1)],
+      items,
+      bundles,
+      {
+        ...listPrices,
+        discounts: [
+          discount({}),
+          discount({
+            id: 8,
+            kind: DiscountKind.FIXED_PRICE,
+            value: 900,
+            targets: [{ kind: DiscountTargetKind.ITEM_GROUP, targetId: 10 }],
+          }),
+        ],
+      },
+    )
+
+    expect(
+      priced.lines.map(({ price, listPrice, discountId }) => ({
+        price,
+        listPrice,
+        discountId,
+      })),
+    ).toEqual([
+      { price: 200, listPrice: 250, discountId: 7 },
+      { price: 900, listPrice: 1000, discountId: 8 },
+      { price: 800, listPrice: 800, discountId: null },
+    ])
+  })
+
+  it('leaves a bundle holding a tagged item at its list price under a tag discount', () => {
+    const priced = priceOrder([item(1, 1), bundle(10, 1)], items, bundles, {
+      ...listPrices,
+      discounts: [
+        discount({
+          targets: [{ kind: DiscountTargetKind.ITEM_TAG, targetId: 3 }],
+        }),
+      ],
+    })
+
+    expect(priced.lines[0]).toMatchObject({ price: 200, discountId: 7 })
+    expect(priced.lines[1]).toMatchObject({
+      price: 1000,
+      listPrice: 1000,
+      discountId: null,
+    })
+  })
+
+  it('applies no discount outside its time', () => {
+    const priced = priceOrder([item(1, 1)], items, bundles, {
+      ...listPrices,
+      discounts: [discount({ startsAt: new Date('2026-12-27T21:00:00.000Z') })],
+    })
+
+    expect(priced.lines[0]).toMatchObject({ price: 250, discountId: null })
+  })
+
+  it('takes the prices the client expected', () => {
+    const priced = priceOrder([item(1, 1), bundle(10, 1)], items, bundles, {
+      ...listPrices,
+      discounts: [discount({})],
+      expectedPrices: { 'item:1': 200, 'itemGroup:10': 1000 },
+    })
+
+    expect(priced.lines.map(({ price }) => price)).toEqual([200, 1000])
+  })
+
+  it.each([
+    ['a different price', { 'item:1': 250, 'itemGroup:10': 1000 }],
+    ['a missing price', { 'item:1': 200 }],
+    [
+      'the price of an item under the key of a bundle',
+      { 'itemGroup:1': 200, 'itemGroup:10': 1000 },
+    ],
+  ])('refuses %s with orderPriceChanged', (_name, expectedPrices) => {
+    expect(
+      codeOfRefusal(() =>
+        priceOrder([item(1, 1), bundle(10, 1)], items, bundles, {
+          ...listPrices,
+          discounts: [discount({})],
+          expectedPrices,
+        }),
+      ),
+    ).toBe(ErrorCodes.orderPriceChanged)
+  })
+
+  it('refuses an unavailable line before a changed price, and a changed price before a short stock', () => {
+    const changed = { ...listPrices, expectedPrices: { 'item:1': 1 } }
+
+    expect(
+      codeOfRefusal(() =>
+        priceOrder([item(1, 1), item(99, 1)], items, bundles, changed),
+      ),
+    ).toBe(ErrorCodes.orderItemUnavailable)
+    expect(
+      codeOfRefusal(() => priceOrder([item(1, 6)], items, bundles, changed)),
+    ).toBe(ErrorCodes.orderPriceChanged)
+  })
+
   it('refuses a bundle holding an item the rows do not hold as unavailable', () => {
     expect(
-      codeOfRefusal(() => priceOrder([bundle(10, 1)], [cola], bundles)),
+      codeOfRefusal(() =>
+        priceOrder([bundle(10, 1)], [cola], bundles, listPrices),
+      ),
     ).toBe(ErrorCodes.orderItemUnavailable)
   })
 })

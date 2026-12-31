@@ -3,13 +3,14 @@ interface CalendarEvent {
   title: string
   details: string | null
   start: Date
-  end: Date
+  // null for an event without a known end, such as the start of a tournament
+  end: Date | null
   lastModified: Date
 }
 
 interface Calendar {
   name: string
-  events: CalendarEvent[]
+  events: readonly CalendarEvent[]
 }
 
 const MAX_LINE_OCTETS = 75
@@ -71,9 +72,11 @@ export const toICalendar = (calendar: Calendar, now: Date): string => {
       `LAST-MODIFIED:${formatUtc(event.lastModified)}`,
       `SEQUENCE:${toSequence(event.lastModified)}`,
       `DTSTART:${formatUtc(event.start)}`,
-      `DTEND:${formatUtc(event.end)}`,
-      `SUMMARY:${escapeText(event.title)}`,
     )
+    if (event.end) {
+      lines.push(`DTEND:${formatUtc(event.end)}`)
+    }
+    lines.push(`SUMMARY:${escapeText(event.title)}`)
     if (event.details) {
       lines.push(`DESCRIPTION:${escapeText(event.details)}`)
     }

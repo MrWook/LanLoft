@@ -9,6 +9,7 @@ import {
   parseOpeningHours,
 } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import SettingsRepository from '../../../db/repository/Settings'
 import saveSettings from '../../../services/settings/saveSettings'
 
@@ -90,6 +91,27 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
+      // Announcements are posted into this room as their author, so only a room that is read-only can hold them. The
+      // page sends every setting with each save, so only a room that differs from the stored one is checked: a stale
+      // tab or a race must not refuse every other change.
+      const { announcementsChatRoomId } = request.body.settings
+      const storedRoomId = await (announcementsChatRoomId
+        ? settingsRepository.findValue('announcementsChatRoomId')
+        : undefined)
+      if (announcementsChatRoomId && announcementsChatRoomId !== storedRoomId) {
+        const rooms = await new ChatConversationsRepository(
+          fastify.db,
+        ).findRooms()
+        const room = rooms.find(
+          (candidate) => candidate.id === Number(announcementsChatRoomId),
+        )
+        if (!room?.isReadOnly) {
+          throw fastify.customErrors.settingsAnnouncementsRoomInvalid({
+            origin: 'settingsEdit',
+          })
+        }
+      }
+
       // The days come as yyyy-MM-dd or as midnight UTC, whose first ten characters compare as text the way the days
       // compare; a party of one day starts and ends on the same day, like the archive takes it.
       const { lanPartyStart, lanPartyEnd } = request.body.settings
@@ -115,11 +137,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // The page sends the token with every save, so only another one than stored is news to the poll.
       const sentToken = request.body.settings.gameServerPollAgentToken
-      const storedToken =
-        sentToken === undefined
-          ? undefined
-          : ((await settingsRepository.findValue('gameServerPollAgentToken')) ??
-            '')
+      const storedToken = await (sentToken === undefined
+        ? undefined
+        : settingsRepository
+            .findValue('gameServerPollAgentToken')
+            .then((value) => value ?? ''))
 
       // the schema coerced the interval to a number, the table stores every value as text
       const settings = Object.fromEntries(
@@ -128,7 +150,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           String(value),
         ]),
       )
-      await saveSettings(fastify.db, settings, request.body.menu)
+      const saved = await saveSettings(fastify.db, settings, request.body.menu)
+      switch (saved) {
+        case 'saved':
+          break
+        case 'screenPanelUnknown':
+          throw fastify.customErrors.screenPanelUnknownInSetting({
+            origin: 'settingsEdit',
+          })
+        default: {
+          const unknownResult: never = saved
+          throw new Error(`Unknown result ${String(unknownResult)}`)
+        }
+      }
 
       // a new window or zone moves the next window start
       if (
@@ -140,6 +174,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // not awaited, as clearing the token starts a poll of every server
       if (sentToken !== undefined && sentToken !== storedToken) {
+        fastify.downloadAgent.clear()
         fastify.gameServerPoll.agentTokenChanged().catch((error: unknown) => {
           fastify.log.error({ err: error }, 'Polling the game servers failed')
         })

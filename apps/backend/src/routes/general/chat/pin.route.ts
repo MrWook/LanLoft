@@ -50,7 +50,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const pins = new ChatPinsRepository(fastify.db)
       const result = await pins.pin(conversation.id, message.id, userId)
-      if (result === 'deleted') {
+      // The message was deleted, or the pinner removed, after the checks above.
+      if (result === 'deleted' || result === 'notFound') {
         throw fastify.customErrors.notFound({ origin: 'chatWrite' })
       }
       if (result === 'limit') {

@@ -10,10 +10,11 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   or,
   type SQL,
 } from 'drizzle-orm'
-import type { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import helpDeskTicketsTable, {
   type HelpDeskTicketsTable,
 } from '../schema/helpDeskTickets'
@@ -24,6 +25,11 @@ import seatingElementsTable from '../schema/seating/seatingElements'
 import seatingPlansTable from '../schema/seating/seatingPlans'
 import filesTable from '../schema/independent/files'
 import type { Executor } from './chat/ChatConversations'
+import isMissingReference from '../isMissingReference'
+
+// Whether a claim failed because the claimer was deleted after the request was authenticated
+export const isMissingTicketClaimer = (error: unknown): boolean =>
+  isMissingReference(error, 'helpDeskTickets_claimedByUserId_users_id_fkey')
 
 export interface HelpDeskTicketFields {
   userId: number
@@ -33,6 +39,15 @@ export interface HelpDeskTicketFields {
   createdAt: Date
   // the file row of the attached picture, null without one
   imageFileId: number | null
+}
+
+export interface PasswordRequestFields {
+  // the name that was typed in, whether or not a user has it
+  claimedName: string
+  // the user that name belongs to, null when it matches nobody
+  userId: number | null
+  seatLabel: string | null
+  text: string
 }
 
 // The claimer columns are null for a ticket nobody holds, also after the claimer was deleted
@@ -45,7 +60,9 @@ export interface HelpDeskTicketRow extends HelpDeskTicketBaseRow {
 
 interface HelpDeskTicketBaseRow {
   id: number
-  userId: number
+  // null for a forgotten-password request that no user matched
+  userId: number | null
+  claimedName: string | null
   category: HelpDeskCategory
   text: string
   seatLabel: string | null
@@ -57,7 +74,8 @@ interface HelpDeskTicketBaseRow {
   closedAt: Date | null
   answer: string | null
   imageFileId: number | null
-  askerUsername: string
+  // null without a user
+  askerUsername: string | null
   askerNickname: string | null
   claimerUsername: string | null
   claimerNickname: string | null
@@ -68,6 +86,7 @@ const claimerAlias = aliasedTable(usersTable, 'claimer')
 const rowColumns = {
   id: helpDeskTicketsTable.id,
   userId: helpDeskTicketsTable.userId,
+  claimedName: helpDeskTicketsTable.claimedName,
   category: helpDeskTicketsTable.category,
   text: helpDeskTicketsTable.text,
   seatLabel: helpDeskTicketsTable.seatLabel,
@@ -87,7 +106,10 @@ const rowColumns = {
 
 export interface DueHelpDeskReminder {
   id: number
-  userId: number
+  userId: number | null
+  category: HelpDeskCategory
+  // the name typed into a password request, null for the other categories
+  claimedName: string | null
   text: string
   seatLabel: string | null
   reminderStage: number
@@ -103,8 +125,16 @@ class HelpDeskTicketsRepository {
   private async withCurrentSeats(
     rows: readonly HelpDeskTicketBaseRow[],
   ): Promise<HelpDeskTicketRow[]> {
-    if (rows.length === 0) {
-      return []
+    const userIds = new Set(
+      rows.flatMap((row) => (row.userId === null ? [] : [row.userId])),
+    )
+    // A request without a user has no seat either, so a queue of those asks nothing.
+    if (userIds.size === 0) {
+      return rows.map((row) => ({
+        ...row,
+        currentSeatId: null,
+        currentSeatLabel: null,
+      }))
     }
     const seats = await this.db
       .select({
@@ -128,15 +158,13 @@ class HelpDeskTicketsRepository {
       .where(
         and(
           eq(seatingPlansTable.isActive, true),
-          inArray(seatingOccupantsTable.userId, [
-            ...new Set(rows.map((row) => row.userId)),
-          ]),
+          inArray(seatingOccupantsTable.userId, [...userIds]),
         ),
       )
       .execute()
     const seatByUser = new Map(seats.map((seat) => [seat.userId, seat]))
     return rows.map((row) => {
-      const seat = seatByUser.get(row.userId)
+      const seat = row.userId === null ? undefined : seatByUser.get(row.userId)
       return {
         ...row,
         currentSeatId: seat?.id ?? null,
@@ -149,7 +177,7 @@ class HelpDeskTicketsRepository {
     return this.db
       .select(rowColumns)
       .from(helpDeskTicketsTable)
-      .innerJoin(usersTable, eq(helpDeskTicketsTable.userId, usersTable.id))
+      .leftJoin(usersTable, eq(helpDeskTicketsTable.userId, usersTable.id))
       .leftJoin(
         claimerAlias,
         eq(helpDeskTicketsTable.claimedByUserId, claimerAlias.id),
@@ -160,6 +188,21 @@ class HelpDeskTicketsRepository {
     const result = await this.db
       .insert(helpDeskTicketsTable)
       .values({ ...fields, queuedAt: fields.createdAt })
+      .execute()
+    return result[0].insertId
+  }
+
+  // The ticket of someone who can't log in, so the user may be missing. It never has a picture.
+  async createPasswordRequest(fields: PasswordRequestFields): Promise<number> {
+    const now = new Date()
+    const result = await this.db
+      .insert(helpDeskTicketsTable)
+      .values({
+        ...fields,
+        category: HelpDeskCategory.PASSWORD,
+        createdAt: now,
+        queuedAt: now,
+      })
       .execute()
     return result[0].insertId
   }
@@ -178,6 +221,9 @@ class HelpDeskTicketsRepository {
         eq(helpDeskTicketsTable.imageFileId, filesTable.id),
       )
       .where(and(isNotNull(helpDeskTicketsTable.imageFileId), condition))
+      // A locking read sees the tickets committed after the snapshot of a repeatable-read transaction (the archive of
+      // a party) too, so no picture is left behind without its ticket
+      .for('update')
       .execute()
     if (images.length === 0) {
       return []
@@ -259,6 +305,8 @@ class HelpDeskTicketsRepository {
     return await this.withCurrentSeats(rows)
   }
 
+  // The forgotten-password requests that name the user stay out, since anyone can file them without a login and they
+  // would keep the user from asking for help themselves.
   async countUnclosedByUser(userId: number): Promise<number> {
     const result = await this.db
       .select({ total: count() })
@@ -266,6 +314,22 @@ class HelpDeskTicketsRepository {
       .where(
         and(
           eq(helpDeskTicketsTable.userId, userId),
+          ne(helpDeskTicketsTable.category, HelpDeskCategory.PASSWORD),
+          isNull(helpDeskTicketsTable.closedAt),
+        ),
+      )
+      .execute()
+    return result[0].total
+  }
+
+  // The forgotten-password requests nobody solved yet, claimed or not
+  async countOpenPasswordRequests(): Promise<number> {
+    const result = await this.db
+      .select({ total: count() })
+      .from(helpDeskTicketsTable)
+      .where(
+        and(
+          eq(helpDeskTicketsTable.category, HelpDeskCategory.PASSWORD),
           isNull(helpDeskTicketsTable.closedAt),
         ),
       )
@@ -341,6 +405,8 @@ class HelpDeskTicketsRepository {
       .select({
         id: helpDeskTicketsTable.id,
         userId: helpDeskTicketsTable.userId,
+        category: helpDeskTicketsTable.category,
+        claimedName: helpDeskTicketsTable.claimedName,
         text: helpDeskTicketsTable.text,
         seatLabel: helpDeskTicketsTable.seatLabel,
         reminderStage: helpDeskTicketsTable.reminderStage,
@@ -396,11 +462,14 @@ class HelpDeskTicketsRepository {
 
   // The answer is the duty's word to the asker, null for a withdrawal or a close without one.
   // Null when the ticket is gone or already closed. Returns the claimer of the moment of the close, read under the lock,
-  // so a claim or a release in between can't send the withdrawal to the wrong orga.
+  // so a claim or a release in between can't send the withdrawal to the wrong orga. With `claimedBy` it closes only a
+  // ticket that user holds under the lock, else null, so a release or a new claim between a caller's read and the close
+  // can't let the caller act on a ticket that is no longer theirs.
   async close(
     id: number,
     now: Date,
     answer: string | null,
+    options: { readonly claimedBy?: number } = {},
   ): Promise<{ claimedByUserId: number | null } | null> {
     return await this.db.transaction(
       async (transaction) => {
@@ -417,6 +486,12 @@ class HelpDeskTicketsRepository {
         if (ticket?.closedAt !== null) {
           return null
         }
+        if (
+          options.claimedBy !== undefined &&
+          ticket.claimedByUserId !== options.claimedBy
+        ) {
+          return null
+        }
         await transaction
           .update(helpDeskTicketsTable)
           .set({ closedAt: now, answer })
@@ -426,6 +501,23 @@ class HelpDeskTicketsRepository {
       },
       { isolationLevel: 'read committed' },
     )
+  }
+
+  // Takes back a close whose work failed after it (the password reset), so the ticket stays with its claimer, who can
+  // try again, instead of leaving the queue undone. Only a ticket the claimer still holds is opened again.
+  async reopen(id: number, claimerId: number): Promise<boolean> {
+    const result = await this.db
+      .update(helpDeskTicketsTable)
+      .set({ closedAt: null, answer: null })
+      .where(
+        and(
+          eq(helpDeskTicketsTable.id, id),
+          eq(helpDeskTicketsTable.claimedByUserId, claimerId),
+          isNotNull(helpDeskTicketsTable.closedAt),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
   }
 }
 

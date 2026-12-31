@@ -6,6 +6,10 @@ import {
   updateContentPayloadSchema,
 } from '@repo/shared/src/api/gaming/gameInformation/updateContent.schema'
 import GameInformationRepository from '../../../db/repository/GameInformation'
+import {
+  findDroppedImagePaths,
+  markUnnamedMarkupImages,
+} from '../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -36,6 +40,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
 
       const { content, version } = request.body
+      // The text before the save names the images it may drop; the check after the commit decides
+      const before = await gameInformationRepository.findById(request.params.id)
       const result = await gameInformationRepository.updateContent(
         request.params.id,
         content,
@@ -51,6 +57,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'gameInformationUpdateContent',
         })
       }
+      await markUnnamedMarkupImages(
+        fastify,
+        findDroppedImagePaths(before?.content, content),
+      )
 
       return { id: request.params.id, version: version + 1 }
     },

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import TimetableRemindersRepository from '../../../db/repository/TimetableReminders'
+import TournamentRemindersRepository from '../../../db/repository/TournamentReminders'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import remindersRoute from './reminders.route'
 
@@ -27,6 +28,10 @@ describe('GET /gaming/timetable/reminders', () => {
     const findMock = vi
       .spyOn(TimetableRemindersRepository.prototype, 'findForUser')
       .mockResolvedValue([3, 8])
+    vi.spyOn(
+      TournamentRemindersRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue([])
     const app = await setupApp()
 
     const response = await app.inject({
@@ -35,7 +40,27 @@ describe('GET /gaming/timetable/reminders', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual([3, 8])
+    expect(response.json()).toEqual({ timetableIds: [3, 8], tournamentIds: [] })
+    expect(findMock).toHaveBeenCalledWith(5)
+  })
+
+  it('returns the tournament ids', async () => {
+    vi.spyOn(
+      TimetableRemindersRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue([])
+    const findMock = vi
+      .spyOn(TournamentRemindersRepository.prototype, 'findForUser')
+      .mockResolvedValue([4, 6])
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/timetable/reminders',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ timetableIds: [], tournamentIds: [4, 6] })
     expect(findMock).toHaveBeenCalledWith(5)
   })
 

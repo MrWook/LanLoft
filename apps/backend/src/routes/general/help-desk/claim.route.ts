@@ -1,8 +1,13 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
-import { helpDeskTicketParamsSchema } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
-import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
+import {
+  HelpDeskCategory,
+  helpDeskTicketParamsSchema,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import HelpDeskTicketsRepository, {
+  isMissingTicketClaimer,
+} from '../../../db/repository/HelpDeskTickets'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
 import { HELP_DESK_HANDLE_PERMISSION } from './helper/canHandleTickets'
@@ -43,9 +48,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // The conditional update decides a race, so the check of the row above only spares the common case.
-      const isClaimed =
-        ticket.claimedByUserId === null &&
-        (await tickets.claim(ticket.id, userId, new Date()))
+      let isClaimed = false
+      if (ticket.claimedByUserId === null) {
+        try {
+          isClaimed = await tickets.claim(ticket.id, userId, new Date())
+        } catch (error) {
+          // the claimer was deleted after the request was authenticated
+          if (isMissingTicketClaimer(error)) {
+            throw fastify.customErrors.userNotFound({ origin: 'helpDeskClaim' })
+          }
+          throw error
+        }
+      }
       if (!isClaimed) {
         throw fastify.customErrors.helpDeskTicketTaken({
           origin: 'helpDeskClaim',
@@ -53,9 +67,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const claimer = await new UsersRepository(fastify.db).findById(userId)
+      // Anyone can file a forgotten-password request with a name, so its account holder may not have asked: the message
+      // says what was asked for their account instead of calling it their request.
       await fastify.notifier.notify(
         [ticket.userId],
-        NotificationKey.HELP_DESK_CLAIMED,
+        ticket.category === HelpDeskCategory.PASSWORD
+          ? NotificationKey.HELP_DESK_PASSWORD_CLAIMED
+          : NotificationKey.HELP_DESK_CLAIMED,
         { displayName: claimer?.nickname ?? claimer?.username ?? '' },
         userId,
       )

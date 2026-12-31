@@ -19,12 +19,13 @@ export default async function seedUsers(
   const adminPassword = isInitialPasswordSet
     ? initialPassword
     : randomBytes(12).toString('base64url')
+  const password = await bcrypt.hash(adminPassword, BCRYPT_COST)
   await db
     .insert(usersTable)
     .values([
       {
         username: 'admin',
-        password: await bcrypt.hash(adminPassword, BCRYPT_COST),
+        password,
         status: UserStatus.ACTIVE,
         isSuper: true,
         permissionGroupId: 1,

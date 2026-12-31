@@ -5,6 +5,13 @@ import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import FilesTestRepository from '~/tests/db/repositories/FilesTest'
+import DiscountsTestRepository, {
+  discountValues,
+} from '~/tests/db/repositories/DiscountsTest'
+import {
+  DiscountKind,
+  DiscountTargetKind,
+} from '@repo/shared/src/api/admin/orders/discounts.schema'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -15,6 +22,7 @@ import { ITEM_TAGS } from '@repo/shared/src/api/general/orders/itemTags'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import ordersTable from '~/src/db/schema/orders/orders'
 import itemTagAssociationsTable from '~/src/db/schema/orders/itemTagAssociations'
+import discountTargetsTable from '~/src/db/schema/orders/discountTargets'
 import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 import {
@@ -31,6 +39,7 @@ describe('OrderCatalogRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: OrderCatalogTestRepository
   let filesRepository: FilesTestRepository
+  let discountsRepository: DiscountsTestRepository
 
   // The specs share one database and run in parallel, so every test works with the rows it created, under names no
   // other test uses, and removes them again
@@ -39,6 +48,7 @@ describe('OrderCatalogRepository', () => {
   let paymentMethodIds: number[] = []
   let orderIds: number[] = []
   let fileIds: number[] = []
+  let discountIds: number[] = []
 
   const uniqueName = (prefix: string) => `${prefix} ${randomUUID()}`
 
@@ -150,6 +160,7 @@ describe('OrderCatalogRepository', () => {
     drizzleSetup = await getDrizzleClient()
     repository = new OrderCatalogTestRepository(drizzleSetup.db)
     filesRepository = new FilesTestRepository(drizzleSetup.db)
+    discountsRepository = new DiscountsTestRepository(drizzleSetup.db)
     await repository.seedItemTags()
   })
 
@@ -166,6 +177,10 @@ describe('OrderCatalogRepository', () => {
     for (const id of fileIds) {
       await filesRepository.deleteEntry(id)
     }
+    for (const id of discountIds) {
+      await discountsRepository.remove(id)
+    }
+    discountIds = []
     itemIds = []
     bundleIds = []
     paymentMethodIds = []
@@ -178,6 +193,90 @@ describe('OrderCatalogRepository', () => {
   })
 
   describe('findOffer', () => {
+    it('returns the discounted price and the running discounts', async () => {
+      // The discounts target this test's own item and bundle only, as the other specs' rows share the database
+      const now = new Date('2026-12-10T12:00:00.000Z')
+      const itemId = await seedItem({ price: 250 })
+      const otherItemId = await seedItem({ price: 300 })
+      const bundleId = await seedBundle([{ itemId, quantity: 1 }], {
+        price: 800,
+      })
+      const seedDiscount = async (
+        overrides: Parameters<typeof discountValues>[0],
+      ) => {
+        const id = await discountsRepository.seedEntry(overrides)
+        discountIds.push(id)
+        return id
+      }
+      const running = await seedDiscount({
+        kind: DiscountKind.PERCENT,
+        value: 20,
+        targets: [{ kind: DiscountTargetKind.ITEM, targetId: itemId }],
+      })
+      const coming = await seedDiscount({
+        kind: DiscountKind.FIXED_PRICE,
+        value: 600,
+        startsAt: new Date('2026-12-20T00:00:00.000Z'),
+        targets: [{ kind: DiscountTargetKind.ITEM_GROUP, targetId: bundleId }],
+      })
+      const ended = await seedDiscount({
+        endsAt: new Date('2026-12-10T11:00:00.000Z'),
+        targets: [{ kind: DiscountTargetKind.ITEM, targetId: otherItemId }],
+      })
+      const switchedOff = await seedDiscount({
+        isActive: false,
+        targets: [{ kind: DiscountTargetKind.ITEM, targetId: otherItemId }],
+      })
+      const goneId = await goneItemId()
+      const unoffered = await seedDiscount({
+        targets: [{ kind: DiscountTargetKind.ITEM, targetId: goneId }],
+      })
+
+      const offer = await repository.findOffer(now, 'UTC')
+
+      // The offer is sorted by name, the items' names are random
+      const prices = ownOf(offer.items, [itemId, otherItemId])
+        .map(({ id, price, listPrice, discountId }) => ({
+          id,
+          price,
+          listPrice,
+          discountId,
+        }))
+        .sort((first, second) => first.id - second.id)
+      expect(prices).toEqual([
+        { id: itemId, price: 200, listPrice: 250, discountId: running },
+        { id: otherItemId, price: 300, listPrice: 300, discountId: null },
+      ])
+      expect(ownOf(offer.bundles, [bundleId])).toEqual([
+        expect.objectContaining({
+          price: 800,
+          listPrice: 800,
+          discountId: null,
+        }),
+      ])
+      expect(
+        ownIdsOf(offer.discounts, [
+          running,
+          coming,
+          ended,
+          switchedOff,
+          unoffered,
+        ]),
+      ).toEqual([running, coming])
+      expect(ownOf(offer.discounts, [running])).toEqual([
+        {
+          ...discountValues({
+            kind: DiscountKind.PERCENT,
+            value: 20,
+            targets: [{ kind: DiscountTargetKind.ITEM, targetId: itemId }],
+          }),
+          id: running,
+          startsAt: '2026-12-01T00:00:00.000Z',
+          endsAt: '2026-12-31T00:00:00.000Z',
+        },
+      ])
+    })
+
     it('should offer the active items with their stock and image, not the inactive ones', async () => {
       const file = await seedFile()
       const name = uniqueName('Cola')
@@ -190,7 +289,7 @@ describe('OrderCatalogRepository', () => {
       })
       const inactiveId = await seedItem({ isActive: false })
 
-      const { items } = await repository.findOffer()
+      const { items } = await repository.findOffer(new Date(), 'UTC')
 
       expect(ownOf(items, [activeId, inactiveId])).toEqual([
         {
@@ -198,6 +297,8 @@ describe('OrderCatalogRepository', () => {
           name,
           description: 'Cold',
           price: 250,
+          listPrice: 250,
+          discountId: null,
           stock: 5,
           imagePath: file.filePath,
           tagIds: [],
@@ -212,7 +313,7 @@ describe('OrderCatalogRepository', () => {
       itemIds.push(taggedId)
       const untaggedId = await seedItem()
 
-      const { items } = await repository.findOffer()
+      const { items } = await repository.findOffer(new Date(), 'UTC')
 
       const tagIdsOf = (id: number) =>
         items.find((item) => item.id === id)?.tagIds
@@ -233,7 +334,7 @@ describe('OrderCatalogRepository', () => {
         isActive: false,
       })
 
-      const { bundles } = await repository.findOffer()
+      const { bundles } = await repository.findOffer(new Date(), 'UTC')
 
       expect(ownOf(bundles, [activeId, inactiveId])).toEqual([
         {
@@ -241,6 +342,8 @@ describe('OrderCatalogRepository', () => {
           name,
           description: 'Two drinks',
           price: 400,
+          listPrice: 400,
+          discountId: null,
           available: 2,
           imagePath: null,
           contents: [{ itemId, name: itemName, quantity: 2 }],
@@ -263,7 +366,7 @@ describe('OrderCatalogRepository', () => {
         { itemId: vegetarianId, quantity: 1 },
       ])
 
-      const { bundles } = await repository.findOffer()
+      const { bundles } = await repository.findOffer(new Date(), 'UTC')
 
       expect(bundles.find((bundle) => bundle.id === bundleId)?.tagIds).toEqual([
         1, 11,
@@ -277,7 +380,7 @@ describe('OrderCatalogRepository', () => {
       itemIds.push(itemId)
       const bundleId = await seedBundle([{ itemId, quantity: 1 }])
 
-      const { bundles } = await repository.findOffer()
+      const { bundles } = await repository.findOffer(new Date(), 'UTC')
 
       expect(bundles.find((bundle) => bundle.id === bundleId)?.tagIds).toEqual([
         3,
@@ -294,7 +397,7 @@ describe('OrderCatalogRepository', () => {
         { itemId: unlimitedItemId, quantity: 4 },
       ])
 
-      const { bundles } = await repository.findOffer()
+      const { bundles } = await repository.findOffer(new Date(), 'UTC')
 
       const available = Object.fromEntries(
         ownOf(bundles, [limitedId, unlimitedId]).map((bundle) => [
@@ -310,7 +413,7 @@ describe('OrderCatalogRepository', () => {
       const activeId = await seedPaymentMethod({ name })
       const inactiveId = await seedPaymentMethod({ isActive: false })
 
-      const { paymentMethods } = await repository.findOffer()
+      const { paymentMethods } = await repository.findOffer(new Date(), 'UTC')
 
       expect(ownOf(paymentMethods, [activeId, inactiveId])).toEqual([
         { id: activeId, name, kind: PaymentMethodKind.MANUAL },
@@ -323,7 +426,7 @@ describe('OrderCatalogRepository', () => {
         kind: PaymentMethodKind.BALANCE,
       })
 
-      const { paymentMethods } = await repository.findOffer()
+      const { paymentMethods } = await repository.findOffer(new Date(), 'UTC')
 
       expect(
         Object.fromEntries(
@@ -352,7 +455,7 @@ describe('OrderCatalogRepository', () => {
       const otherMethodA = await seedPaymentMethod({ name: `${prefix} A` })
 
       for (const catalog of [
-        await repository.findOffer(),
+        await repository.findOffer(new Date(), 'UTC'),
         await repository.findAll(),
       ]) {
         expect(ownIdsOf(catalog.items, itemIds)).toEqual([
@@ -815,6 +918,45 @@ describe('OrderCatalogRepository', () => {
       expect(rows).toEqual([])
     })
 
+    it('should remove the discount targets of the removed item and bundle and keep the others', async () => {
+      const itemId = await seedItem()
+      const otherItemId = await seedItem()
+      const bundleId = await seedBundle([{ itemId: otherItemId, quantity: 1 }])
+      const otherBundleId = await seedBundle([
+        { itemId: otherItemId, quantity: 1 },
+      ])
+      const discountId = await discountsRepository.seedEntry({
+        targets: [
+          { kind: DiscountTargetKind.ITEM, targetId: itemId },
+          { kind: DiscountTargetKind.ITEM, targetId: otherItemId },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: bundleId },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: otherBundleId },
+          // a tag with the bundle's id, which only the kind tells apart
+          { kind: DiscountTargetKind.ITEM_TAG, targetId: bundleId },
+        ],
+      })
+      discountIds.push(discountId)
+
+      await repository.removeItem(itemId)
+      await repository.removeBundle(bundleId)
+
+      const targets = await drizzleSetup.db
+        .select({
+          kind: discountTargetsTable.kind,
+          targetId: discountTargetsTable.targetId,
+        })
+        .from(discountTargetsTable)
+        .where(eq(discountTargetsTable.discountId, discountId))
+      expect(targets).toHaveLength(3)
+      expect(targets).toEqual(
+        expect.arrayContaining([
+          { kind: DiscountTargetKind.ITEM, targetId: otherItemId },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: otherBundleId },
+          { kind: DiscountTargetKind.ITEM_TAG, targetId: bundleId },
+        ]) as unknown,
+      )
+    })
+
     it('should resolve null for an item or bundle that does not exist', async () => {
       expect(await repository.removeItem(999999)).toBeNull()
       expect(await repository.removeBundle(999999)).toBeNull()
@@ -849,9 +991,10 @@ describe('OrderCatalogRepository', () => {
 
     it('should refuse a bundle with an item that does not exist and store nothing', async () => {
       const itemId = await seedItem()
+      const goneId = await goneItemId()
       const body = bundleBody([
         { itemId, quantity: 1 },
-        { itemId: await goneItemId(), quantity: 1 },
+        { itemId: goneId, quantity: 1 },
       ])
 
       await expectOrderError(repository.createBundle(body), ErrorCodes.notFound)
@@ -912,11 +1055,12 @@ describe('OrderCatalogRepository', () => {
       const body = bundleBody([{ itemId, quantity: 1 }])
       const { id } = await repository.createBundle(body)
       bundleIds.push(id)
+      const goneId = await goneItemId()
 
       await expectOrderError(
         repository.updateBundle(
           id,
-          bundleBody([{ itemId: await goneItemId(), quantity: 1 }]),
+          bundleBody([{ itemId: goneId, quantity: 1 }]),
         ),
         ErrorCodes.notFound,
       )
@@ -971,7 +1115,7 @@ describe('OrderCatalogRepository', () => {
       })
       paymentMethodIds.push(id)
 
-      const offer = await repository.findOffer()
+      const offer = await repository.findOffer(new Date(), 'UTC')
       const { paymentMethods } = await repository.findAll()
       expect(ownOf(offer.paymentMethods, [id])).toEqual([
         expect.objectContaining({ id, kind: PaymentMethodKind.BALANCE }),

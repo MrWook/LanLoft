@@ -61,6 +61,7 @@
           :key="`bundle-${bundle.id}`"
           :entry="bundle"
           :kind="OrderLineKind.BUNDLE"
+          :discount="discountOf(offer, bundle)"
           :can-order="true"
           :disabled="isSelling"
           :show-image-placeholder="false"
@@ -72,6 +73,7 @@
           :key="`item-${item.id}`"
           :entry="item"
           :kind="OrderLineKind.ITEM"
+          :discount="discountOf(offer, item)"
           :can-order="true"
           :disabled="isSelling"
           :show-image-placeholder="false"
@@ -117,6 +119,7 @@ import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import OrderCart from '~/components/pages/general/orders/OrderCart.vue'
 import OrderOfferCard from '~/components/pages/general/orders/OrderOfferCard.vue'
 import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
+import useCurrentOffer from '~/composables/pages/general/useCurrentOffer'
 import useOrders from '~/composables/pages/general/useOrders'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
@@ -127,8 +130,10 @@ import {
   cartRows,
   cartTotal,
   setCartQuantity,
+  toExpectedPrices,
   toRequestLines,
 } from '~/utils/orderCart'
+import { discountOf } from '~/utils/orderDiscounts'
 import type {
   OfferBundle,
   OfferItem,
@@ -176,11 +181,17 @@ const { data, refresh } = await useAsyncData(
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
 // a failed reload keeps the offer shown
-const offer = useLastLoaded<OrderCatalogPayload>(data, {
+const loadedOffer = useLastLoaded<OrderCatalogPayload>(data, {
   items: [],
   bundles: [],
   paymentMethods: [],
+  discounts: [],
+  // No moment of the server yet, so the prices go by the device's clock until the offer arrives
+  serverNow: '',
 })
+// The prices of the current moment, checked every few seconds, so the counter sells at the price the shop shows
+// when a discount starts or ends
+const offer = useCurrentOffer(loadedOffer)
 // An offer that never arrived would look like a shop that sells nothing
 const isOfferLoadFailed = useLoadFailed(data)
 
@@ -197,7 +208,7 @@ const onAdd = (kind: OrderLineKind, entry: OfferItem | OfferBundle) => {
   if (isSelling.value) {
     return
   }
-  cart.value = addToCart(cart.value, kind, entry)
+  cart.value = addToCart(cart.value, kind, entry, offer.value)
   $emit('acted')
 }
 const onQuantity = (kind: OrderLineKind, id: number, quantity: number) => {
@@ -269,6 +280,7 @@ const onSell = async (method: OfferPaymentMethod) => {
     const response = await $counter.apiSell({
       paymentMethodId: method.id,
       lines: toRequestLines(cart.value),
+      expectedPrices: toExpectedPrices(rows.value),
       ...(props.cardUid !== null && { cardUid: props.cardUid }),
     })
     if (response) {

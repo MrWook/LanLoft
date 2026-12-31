@@ -142,7 +142,7 @@ import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.seatingAdmin'),
+  title: computed(() => $i18n.t('menu.admin.seatingAdmin')),
 })
 
 const $seatingPlans = useSeatingPlans()

@@ -6,7 +6,7 @@ import OrdersRepository from '../../../db/repository/Orders'
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description:
-      'Report what the orders hold per item, what they bring in per payment method and what the balances hold',
+      'Report what the orders hold per item, what they bring in per payment method, what the discounts took off and what the balances hold',
     tags: ['orders'],
     response: {
       200: orderReportPayloadSchema,

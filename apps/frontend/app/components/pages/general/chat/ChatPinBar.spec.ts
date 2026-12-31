@@ -22,6 +22,7 @@ const renderBar = (
     canPin?: boolean
     blockedIds?: ReadonlySet<number>
     onJump?: (id: number) => void
+    nicknameOf?: (id: number) => string | undefined
   } = {},
 ) =>
   renderComponent(ChatPinBar, {
@@ -46,6 +47,20 @@ describe('ChatPinBar', () => {
 
     expect(screen.getAllByTestId('chat-pin')).toHaveLength(3)
     expect(screen.getByText('pinned 1')).toBeVisible()
+  })
+
+  it('names the author as the users list does after a rename', () => {
+    renderBar([pin(3)], {
+      nicknameOf: (id) => (id === 2 ? 'Annika' : undefined),
+    })
+
+    expect(screen.getByTestId('chat-pin-jump')).toHaveTextContent('Annika')
+  })
+
+  it('keeps the loaded name of an author the users list doesn’t know', () => {
+    renderBar([pin(3)])
+
+    expect(screen.getByTestId('chat-pin-jump')).toHaveTextContent('Anna')
   })
 
   it('jumps to the message on click', async () => {

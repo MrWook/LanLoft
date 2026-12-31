@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import ShopReopener, { SHOP_REOPENER_MAX_DELAY_MS } from './ShopReopener'
+import ShopReopener, {
+  SHOP_REOPENER_MAX_DELAY_MS,
+  SHOP_REOPENER_RETRY_MAX_MS,
+  SHOP_REOPENER_RETRY_MS,
+} from './ShopReopener'
 import type Notifier from '../services/notifications/Notifier'
 import { NotificationKey } from '../services/notifications/messages'
 
@@ -34,7 +38,7 @@ const setup = (initial: Record<string, string> = {}) => {
   }
   const notify = vi.fn<Notifier['notify']>().mockResolvedValue(true)
   const publish = vi.fn<(topics: LiveUpdateTopic[]) => void>()
-  const log = { error: vi.fn() }
+  const log = { error: vi.fn(), info: vi.fn() }
   const reopener = new ShopReopener({
     settings,
     findRecipientIds: () => Promise.resolve([4, 5]),
@@ -266,6 +270,117 @@ describe('ShopReopener', () => {
     await reopener.rearm()
 
     expect(log.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('tries again after a failed rearm', async () => {
+    const { values, settings, notify, log, reopener } = setup({
+      shopClosed: 'true',
+      shopReopensAt: new Date(START.getTime() + minutes(30)).toISOString(),
+    })
+    settings.findAll.mockRejectedValue(new Error('db down'))
+    await reopener.start()
+    // the failed reopening and the failed rearm are one streak, logged once
+    expect(log.error).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(1)
+
+    // the database is back before the retry, which comes after the first delay, as the failed reopening and rearm of
+    // one tick count once, and arms the timer for the reopening time
+    settings.findAll.mockImplementation(() =>
+      Promise.resolve([...values].map(([name, value]) => ({ name, value }))),
+    )
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MS)
+    expect(values.get('shopClosed')).toBe('true')
+    expect(log.info).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(minutes(30))
+    await reopener.stop()
+
+    expect(values.get('shopClosed')).toBe('false')
+    expect(notify).toHaveBeenCalledOnce()
+  })
+
+  it('doubles the delay per try while the database stays down', async () => {
+    const { settings, reopener } = setup()
+    settings.findAll.mockRejectedValue(new Error('db down'))
+    await reopener.start()
+    // each tick reads the settings twice, in its reopening and in its rearm
+    expect(settings.findAll).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MS)
+    expect(settings.findAll).toHaveBeenCalledTimes(4)
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MS * 2 - 1)
+    expect(settings.findAll).toHaveBeenCalledTimes(4)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(settings.findAll).toHaveBeenCalledTimes(6)
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MS * 4)
+    await reopener.stop()
+
+    expect(settings.findAll).toHaveBeenCalledTimes(8)
+  })
+
+  it('backs off while reopening a due switch keeps failing, and logs the streak once', async () => {
+    const { values, settings, notify, log, reopener } = setup({
+      shopClosed: 'true',
+      shopReopensAt: new Date(START.getTime() - minutes(1)).toISOString(),
+    })
+    const changeSetting = settings.change.getMockImplementation()
+    settings.change.mockRejectedValue(new Error('db down'))
+    await reopener.start()
+    expect(settings.change).toHaveBeenCalledOnce()
+
+    // the switch is still due, which once armed the timer for every second
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MS - 1)
+    expect(settings.change).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(settings.change).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MS * 2)
+    expect(settings.change).toHaveBeenCalledTimes(3)
+
+    // the delay doubles up to its cap and stays there
+    await vi.advanceTimersByTimeAsync(minutes(60))
+    const tries = settings.change.mock.calls.length
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MAX_MS)
+    expect(settings.change).toHaveBeenCalledTimes(tries + 1)
+    expect(tries).toBeLessThan(20)
+    expect(log.error).toHaveBeenCalledOnce()
+
+    if (changeSetting) {
+      settings.change.mockImplementation(changeSetting)
+    }
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MAX_MS)
+    await reopener.stop()
+
+    expect(values.get('shopClosed')).toBe('false')
+    expect(notify).toHaveBeenCalledOnce()
+    expect(log.error).toHaveBeenCalledOnce()
+    expect(log.info).toHaveBeenCalledExactlyOnceWith(
+      { failures: tries + 1 },
+      'The shop timer works again',
+    )
+  })
+
+  it('logs a new streak after the reopening worked again', async () => {
+    const { settings, log, reopener } = setup()
+    settings.findAll.mockRejectedValueOnce(new Error('db down'))
+    await reopener.start()
+    await vi.advanceTimersByTimeAsync(SHOP_REOPENER_RETRY_MS)
+
+    settings.findAll.mockRejectedValueOnce(new Error('db down again'))
+    await reopener.reopen(START)
+    await reopener.stop()
+
+    expect(log.error).toHaveBeenCalledTimes(2)
+    expect(log.info).toHaveBeenCalledOnce()
+  })
+
+  it('arms no retry once stopped', async () => {
+    const { settings, reopener } = setup()
+    settings.findAll.mockRejectedValue(new Error('db down'))
+    await reopener.start()
+
+    await reopener.stop()
+
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('stops the timer', async () => {

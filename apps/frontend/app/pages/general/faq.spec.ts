@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import renderComponent from '~~/tests/utils/renderComponent'
 import Faq from './faq.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 // PageFaq loads its own data and is covered by its own spec
 const renderPage = () =>
@@ -11,7 +12,7 @@ describe('faq page', () => {
   it('should set the page title', () => {
     renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.faq' })
+    expect(pageTitle()).toBe('menu.general.faq')
   })
 
   it('should show the faq page', () => {

@@ -24,12 +24,11 @@ const pingChatMessage = async (
     }
 
     // A chat room has too many users to push each message to, so only the mentioned ones hear of it
-    const candidateIds =
-      conversation.kind === ChatConversationKind.ROOM
-        ? message.mentionedUserIds
-        : await new ChatConversationsRepository(fastify.db).findMemberIds(
-            conversation.id,
-          )
+    const candidateIds = await (conversation.kind === ChatConversationKind.ROOM
+      ? message.mentionedUserIds
+      : new ChatConversationsRepository(fastify.db).findMemberIds(
+          conversation.id,
+        ))
     const others = candidateIds.filter((id) => id !== message.authorId)
     const blockerIds = await new ChatBlocksRepository(
       fastify.db,

@@ -40,6 +40,7 @@ export const teamStatusColors: Record<
   [TournamentTeamStatus.CHECKED_IN]: 'success',
   [TournamentTeamStatus.PLAYING]: 'primary',
   [TournamentTeamStatus.NOT_STARTED]: 'warning',
+  [TournamentTeamStatus.WITHDRAWN]: undefined,
 }
 
 // The color of the chip of a match status, the ones without are plain
@@ -179,6 +180,24 @@ export const placementPlaces = (
   return { from: group, to: group + teamIds.size - 1 }
 }
 
+// A finished match whose teams all share the first place is a draw, which nobody won: every team placed first, or,
+// without places, every team on the same score. Some of the teams of a heat sharing it is not: they all moved on.
+export const isDrawnMatch = (
+  match: Pick<TournamentDetailsMatch, 'status' | 'teams'>,
+): boolean => {
+  if (match.status !== TournamentMatchStatus.DONE || match.teams.length < 2) {
+    return false
+  }
+  const firstScore = match.teams.at(0)?.score ?? null
+  return (
+    match.teams.every(({ rank }) => rank === 1) ||
+    (firstScore !== null &&
+      match.teams.every(
+        ({ rank, score }) => rank === null && score === firstScore,
+      ))
+  )
+}
+
 // Only a double elimination has one
 export const hasGrandFinal = (matches: TournamentDetailsMatch[]): boolean =>
   matches.some(({ stage }) => stage === TournamentMatchStage.GRAND_FINAL)
@@ -293,6 +312,11 @@ export const settingsSummary = (
   const thirdPlaceMatch: TournamentLabel[] = settings.thirdPlaceMatch
     ? [{ key: `${settingsKey}.thirdPlaceMatch` }]
     : []
+  // The details leave out the rounds of a Swiss tournament that follow its teams, which the start decides
+  const rounds: TournamentLabel[] =
+    settings.rounds === undefined
+      ? []
+      : [{ key: `${settingsKey}.rounds`, params: { n: settings.rounds } }]
 
   switch (mode) {
     case TournamentMode.SINGLE_ELIMINATION:
@@ -324,22 +348,25 @@ export const settingsSummary = (
     case TournamentMode.ROUND_ROBIN:
       labels.push(pointsLabel(settings), ...bestOf)
       break
-    case TournamentMode.FFA_RANK_POINTS:
+    case TournamentMode.SWISS:
       labels.push(
-        { key: `${settingsKey}.rounds`, params: { n: settings.rounds } },
-        ...matchSizeLabels(mode, settings),
-        {
-          key: `${settingsKey}.pointsPerRank`,
-          params: { points: settings.pointsPerRank.join(', ') },
-        },
+        ...rounds,
+        ...bestOf,
+        ...(settings.topCut > 0
+          ? [{ key: `${settingsKey}.topCut`, params: { n: settings.topCut } }]
+          : []),
       )
       break
+    case TournamentMode.FFA_RANK_POINTS:
+      labels.push(...rounds, ...matchSizeLabels(mode, settings), {
+        key: `${settingsKey}.pointsPerRank`,
+        params: { points: settings.pointsPerRank.join(', ') },
+      })
+      break
     case TournamentMode.FFA_SCORE:
-      labels.push(
-        { key: `${settingsKey}.rounds`, params: { n: settings.rounds } },
-        ...matchSizeLabels(mode, settings),
-        { key: `${settingsKey}.inGameScore` },
-      )
+      labels.push(...rounds, ...matchSizeLabels(mode, settings), {
+        key: `${settingsKey}.inGameScore`,
+      })
       break
     default:
   }

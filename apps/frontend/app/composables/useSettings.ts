@@ -7,7 +7,7 @@ import { parseHomeSections } from '@repo/shared/src/homeSections/resolveHomeSect
 import {
   parseScreenInterval,
   parseScreenPanels,
-  type ScreenPanel,
+  type ScreenPanelEntry,
 } from '~/composables/pages/general/useScreenRotation'
 
 // The delay of the help desk reminder in minutes while the backend sends none, as its own default
@@ -27,13 +27,17 @@ export interface Config {
   // a signed up account waits until an admin activates it
   selfRegistrationApproval: boolean
   // the panels of the big screen in the order they rotate
-  screenPanels: ScreenPanel[]
+  screenPanels: ScreenPanelEntry[]
   // the seconds a panel of the big screen stays on show
   screenInterval: number
   // every panel of the big screen carries a small QR code of LanLoft in its corner
   screenQrCorner: boolean
   // the teams of a tournament and the searches of a game open a chat group of their own
   chatFeatureGroups: boolean
+  // the timetable lists the starts of the tournaments, which also decides whether their starts are reminded of
+  timetableShowTournaments: boolean
+  // the id of the read-only chat room that announcements to everyone are posted into, empty for none
+  announcementsChatRoomId: string
   // the party's order of the sections of the home page, the order of a player who set none
   homeSections: HomeSection[]
   // the default night of the push notifications as HH:mm, both empty while there is none
@@ -89,6 +93,8 @@ interface SettingsResponse {
     screenInterval?: string
     screenQrCorner?: string
     chatFeatureGroups?: string
+    timetableShowTournaments?: string
+    announcementsChatRoomId?: string
     homeSections?: string
     quietHoursStart?: string
     quietHoursEnd?: string
@@ -121,6 +127,8 @@ export default () => {
         screenInterval: parseScreenInterval(undefined),
         screenQrCorner: false,
         chatFeatureGroups: false,
+        timetableShowTournaments: true,
+        announcementsChatRoomId: '',
         homeSections: parseHomeSections(undefined),
         quietHoursStart: '',
         quietHoursEnd: '',
@@ -205,6 +213,11 @@ export default () => {
         response.settings.screenQrCorner === 'true'
       settings.value.config.chatFeatureGroups =
         response.settings.chatFeatureGroups === 'true'
+      // on unless turned off, like the backend's default
+      settings.value.config.timetableShowTournaments =
+        response.settings.timetableShowTournaments !== 'false'
+      settings.value.config.announcementsChatRoomId =
+        response.settings.announcementsChatRoomId ?? ''
       settings.value.config.homeSections = parseHomeSections(
         response.settings.homeSections,
       )

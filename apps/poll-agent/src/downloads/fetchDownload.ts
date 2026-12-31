@@ -59,6 +59,33 @@ const readContentLength = (response: Response): number | undefined => {
   return Number.isSafeInteger(length) && length >= 0 ? length : undefined
 }
 
+// How long before the answer's Date a Last-Modified must lie for a client to take it as strong (RFC 9110 8.8.2.2).
+const STRONG_DATE_MS = 60 * 1000
+
+// If-Range takes a strong ETag or a strong date only (RFC 9110 13.1.5), so a weak ETag falls back to the Last-Modified,
+// and that only while it lies a minute before the answer's Date: a file changed within the same second as an earlier
+// version would carry the same date.
+const readValidator = (response: Response): string | null => {
+  const etag = response.headers.get('etag')
+  if (etag !== null && !etag.startsWith('W/')) {
+    return etag
+  }
+  const lastModified = response.headers.get('last-modified')
+  const modifiedAt = Date.parse(lastModified ?? '')
+  const answeredAt = Date.parse(response.headers.get('date') ?? '')
+  return lastModified !== null && answeredAt - modifiedAt >= STRONG_DATE_MS
+    ? lastModified
+    : null
+}
+
+// The first byte of a 206, from "bytes <first>-<last>/<size or *>"; undefined for a header of another shape.
+const readRangeStart = (response: Response): number | undefined => {
+  const match = /^bytes (\d+)-\d+\/(?:\d+|\*)$/.exec(
+    response.headers.get('content-range') ?? '',
+  )
+  return match ? Number(match[1]) : undefined
+}
+
 const isOutOfSpace = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && error.code === 'ENOSPC'
 
@@ -89,12 +116,18 @@ export async function fetchDownload(
     await fs.mkdir(directory, { recursive: true })
     let existing = await partSize(fs, part)
     const meta = await readMeta(fs, directory)
-    // A part that another source or checksum started is no prefix of what is wanted now.
-    if (existing > 0 && (!meta || !isMetaOf(meta, wanted))) {
+    // A part that another source or checksum started is no prefix of what is wanted now. Without a validator nothing
+    // tells whether the source still holds the same file, so only a checksum, checked at the end, lets the part resume.
+    const resumable =
+      meta !== undefined &&
+      isMetaOf(meta, wanted) &&
+      (meta.validator !== null || wanted.checksum !== null)
+    if (existing > 0 && !resumable) {
       await fs.rm(part, { force: true })
       existing = 0
     }
-    await writeMeta(fs, directory, buildMeta(wanted, null))
+    let validator = existing > 0 ? (meta?.validator ?? null) : null
+    await writeMeta(fs, directory, buildMeta(wanted, null, validator))
     if (wanted.size !== null) {
       const freeBytes = await readFreeBytes(fs, folder)
       // A part file holds bytes the disk already gave up.
@@ -103,8 +136,16 @@ export async function fetchDownload(
       }
     }
     restartIdleTimer()
+    const headers: Record<string, string> = {}
+    if (existing > 0) {
+      headers.Range = `bytes=${existing}-`
+      // A source that replaced the file answers it whole instead of the range.
+      if (validator !== null) {
+        headers['If-Range'] = validator
+      }
+    }
     const response = await deps.fetch(wanted.source, {
-      headers: existing > 0 ? { Range: `bytes=${existing}-` } : {},
+      headers,
       signal: controller.signal,
     })
     if (response.status === 416) {
@@ -117,8 +158,16 @@ export async function fetchDownload(
     }
     // A server that ignores the range answers 200 with the whole file, which must replace the part, not extend it.
     const isResumed = response.status === 206
+    if (isResumed && readRangeStart(response) !== existing) {
+      // A range that starts elsewhere would leave a gap or a doubled stretch in the part.
+      await response.body.cancel()
+      await fs.rm(part, { force: true })
+      return 'failed'
+    }
     if (!isResumed) {
       existing = 0
+      validator = readValidator(response)
+      await writeMeta(fs, directory, buildMeta(wanted, null, validator))
     }
     if (wanted.size === null) {
       // The size is only known by the response, whose Content-Length counts the bytes still to come.
@@ -173,7 +222,7 @@ export async function fetchDownload(
       return 'failed'
     }
     await fs.rename(part, finalPath)
-    await writeMeta(fs, directory, buildMeta(wanted, actual))
+    await writeMeta(fs, directory, buildMeta(wanted, actual, validator))
     deps.onChecksum?.(actual)
     return 'ready'
   } catch (error) {

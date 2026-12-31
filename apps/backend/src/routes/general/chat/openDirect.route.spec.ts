@@ -5,7 +5,9 @@ import {
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import AttendeesRepository from '../../../db/repository/Attendees'
 import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
-import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import ChatConversationsRepository, {
+  ChatMemberGone,
+} from '../../../db/repository/chat/ChatConversations'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
 import {
@@ -26,6 +28,7 @@ const direct = (
   partnerId: 6,
   ownerId: null,
   isFeatureOwned: false,
+  isReadOnly: false,
   ownerFeature: null,
   memberIds: [5, 6],
   unreadCount: 0,
@@ -151,6 +154,15 @@ describe('POST /general/chat/direct', () => {
 
     expect(response.statusCode).toBe(404)
     expect(openMock).not.toHaveBeenCalled()
+  })
+
+  it('answers notFound for a partner removed after the check', async () => {
+    const { openMock } = setup()
+    openMock.mockRejectedValue(new ChatMemberGone())
+
+    const response = await open(6)
+
+    expect(response.statusCode).toBe(404)
   })
 
   it('answers notFound while the chat menu entry is inactive', async () => {

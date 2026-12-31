@@ -14,6 +14,7 @@ import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerMultipart from '../../../tests/setup/registerMultipart'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import FilesRepository from '../../db/repository/Files'
 import createMarkupFileRoute from './createFile.route'
 
 describe('POST /markup/file', () => {
@@ -61,8 +62,15 @@ describe('POST /markup/file', () => {
     expect(createFile).not.toHaveBeenCalled()
   })
 
-  it('stores the uploaded file and returns its name and id', async () => {
-    createFile.mockResolvedValue({ id: 7, filename: 'banner.png' })
+  it('stores the uploaded file, marks it as unnamed and returns its name and id', async () => {
+    const markUnreferenced = vi
+      .spyOn(FilesRepository.prototype, 'markUnreferenced')
+      .mockResolvedValue(undefined)
+    createFile.mockResolvedValue({
+      id: 7,
+      filename: 'banner.png',
+      filePath: '/images/banner-ab12.png',
+    })
 
     const form = new FormData()
     form.append(
@@ -80,6 +88,11 @@ describe('POST /markup/file', () => {
     expect(isFile).toBe(false)
     expect(part.filename).toBe('banner.png')
     expect((await part.toBuffer()).toString()).toBe('image-bytes')
+    // no saved text names it yet, so it goes after the grace period unless one does by then
+    expect(markUnreferenced).toHaveBeenCalledExactlyOnceWith(
+      ['/images/banner-ab12.png'],
+      expect.any(Date) as Date,
+    )
   })
 
   it('rejects a request without a file', async () => {

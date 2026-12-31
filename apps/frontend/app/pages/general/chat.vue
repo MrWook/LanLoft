@@ -18,7 +18,6 @@
         <ChatSidebar
           :conversations="conversations"
           :open-id="openId"
-          :online-ids="onlineIds"
           :nickname-of="nicknameOf"
           :can-write="canWrite"
           @select="selectConversation"
@@ -42,7 +41,10 @@
               size="small"
               class="chat-conversation-icon"
             />
-            <ChatOnlineDot v-else-if="isPartnerOnline" />
+            <PresenceDot
+              v-else-if="openPartnerId !== null"
+              :user-id="openPartnerId"
+            />
             <div class="chat-conversation-heading">
               <h2 class="chat-conversation-title">{{ openName }}</h2>
               <p
@@ -104,6 +106,7 @@
             :pinned-ids="pinnedIds"
             :focus-id="focusId"
             :is-room="isRoom"
+            :is-read-only="isReadOnlyHere"
             :nickname-of="nicknameOf"
             @at-bottom="setAtBottom"
             @react="toggleReaction"
@@ -117,16 +120,19 @@
           />
 
           <ChatComposer
-            v-if="canWrite"
+            v-if="canSendHere"
             :candidates="mentionCandidates"
-            :online-ids="onlineIds"
             :reply-to="replyTo"
             :conversation-id="openConversation.id"
             :on-send="onSend"
             @cancel-reply="replyTo = null"
           />
           <p v-else class="chat-conversation-note" data-testid="chat-read-only">
-            {{ $t('pages.chat.readOnly') }}
+            {{
+              canWrite
+                ? $t('pages.chat.roomReadOnly')
+                : $t('pages.chat.readOnly')
+            }}
           </p>
         </template>
         <p v-else class="chat-conversation-empty">
@@ -138,7 +144,6 @@
     <ChatNewConversationDialog
       v-model="isDirectDialogOpen"
       :users="users"
-      :online-ids="onlineIds"
       @pick="openDirectAndSelect"
     />
     <ChatGroupDialog
@@ -188,7 +193,7 @@ import ChatGroupDialog from '~/components/pages/general/chat/ChatGroupDialog.vue
 import ChatMessageList from '~/components/pages/general/chat/ChatMessageList.vue'
 import ChatNewConversationDialog from '~/components/pages/general/chat/ChatNewConversationDialog.vue'
 import ChatPinBar from '~/components/pages/general/chat/ChatPinBar.vue'
-import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
+import PresenceDot from '~/components/PresenceDot.vue'
 import ChatSidebar from '~/components/pages/general/chat/ChatSidebar.vue'
 import useChat from '~/composables/pages/general/useChat'
 import usePermissions from '~/composables/usePermissions'
@@ -196,7 +201,7 @@ import useUser from '~/composables/useUser'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 
 const $i18n = useI18n()
-useHead({ title: $i18n.t('menu.party.chat') })
+useHead({ title: computed(() => $i18n.t('menu.party.chat')) })
 
 const {
   conversations,
@@ -290,6 +295,14 @@ const isRoom = computed(
   () => openConversation.value?.kind === ChatConversationKind.ROOM,
 )
 
+// Only moderators write into a read-only room, like the send route checks it.
+const isReadOnlyHere = computed(
+  () => openConversation.value?.isReadOnly === true,
+)
+const canSendHere = computed(
+  () => canWrite.value && (!isReadOnlyHere.value || canModerate.value),
+)
+
 // a mention names someone who gets the message, so the people of the conversation: everyone for a chat room
 const mentionCandidates = computed(() => {
   const conversation = openConversation.value
@@ -328,6 +341,13 @@ const openName = computed(() => {
     return partner ?? $i18n.t('pages.chat.unknownUser')
   }
   return conversation.name ?? ''
+})
+
+const openPartnerId = computed(() => {
+  const conversation = openConversation.value
+  return conversation?.kind === ChatConversationKind.DIRECT
+    ? conversation.partnerId
+    : null
 })
 
 const isPartnerOnline = computed(() => {

@@ -32,8 +32,19 @@ export const listDownloadsEntry = Type.Object({
     }),
     Type.Null(),
   ]),
+  categoryId: Type.Union([Type.Number(), Type.Null()]),
+  categoryName: Type.Union([Type.String(), Type.Null()]),
+  // the place of the category in the list: an attendee cannot read the category list, so the page orders its sections by it
+  categoryPosition: Type.Union([Type.Number(), Type.Null()]),
+  // the game of the party the download belongs to
+  gameName: Type.Union([Type.String(), Type.Null()]),
+  isMustHave: Type.Boolean(),
   // how often it was fetched: null for whoever may not edit downloads
   fetchCount: Type.Union([Type.Number(), Type.Null()]),
+})
+
+export const listDownloadsQuerySchema = Type.Object({
+  gameName: Type.Optional(Type.String({ minLength: 1 })),
 })
 
 export const listDownloadsPayloadSchema = Type.Array(listDownloadsEntry)

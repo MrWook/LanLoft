@@ -7,6 +7,7 @@ export const ticketRow = (
 ): HelpDeskTicketRow => ({
   id: 9,
   userId: 5,
+  claimedName: null,
   category: HelpDeskCategory.NETWORK,
   text: 'need a cable',
   seatLabel: 'A3',

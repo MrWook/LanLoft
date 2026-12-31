@@ -10,7 +10,7 @@ import type {
 import type { ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import {
   type TournamentSettings,
-  resolveTournamentSettings,
+  toServedTournamentSettings,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TOURNAMENT_SCORE_LIMIT,
@@ -55,7 +55,8 @@ vi.mock('~/composables/pages/gaming/useGameServers', () => ({
 const api = { ...tournamentApi, apiListServers }
 
 const { PENDING, READY, REPORTED, DISPUTED, DONE } = TournamentMatchStatus
-const { SINGLE_ELIMINATION, ROUND_ROBIN, GROUPS_PLAYOFFS } = TournamentMode
+const { SINGLE_ELIMINATION, ROUND_ROBIN, GROUPS_PLAYOFFS, SWISS } =
+  TournamentMode
 
 const t = 'pages.tournaments.match'
 const validation = `${t}.validation`
@@ -160,7 +161,7 @@ const detailsOf = (
   createDetails({
     tournament: {
       mode: mode ?? SINGLE_ELIMINATION,
-      settings: resolveTournamentSettings(
+      settings: toServedTournamentSettings(
         mode ?? SINGLE_ELIMINATION,
         settings ?? {},
       ),
@@ -535,6 +536,38 @@ describe('DialogTournamentMatch', () => {
         { teamId: 1, score: 10, rank: null },
         { teamId: 2, score: 10, rank: null },
       ])
+    })
+
+    it('offers a draw in a swiss match', async () => {
+      await renderDialog(
+        versus(READY, null, { stage: TournamentMatchStage.ROUND }),
+        {
+          ownTeamId: 1,
+          mode: SWISS,
+        },
+      )
+      await enterScores(['Alpha', '1'], ['Bravo', '1'])
+
+      await submit('report')
+
+      expect(api.apiReport).toHaveBeenCalledExactlyOnceWith(7, 5, [
+        { teamId: 1, score: 1, rank: null },
+        { teamId: 2, score: 1, rank: null },
+      ])
+    })
+
+    it('offers no draw in the top cut', async () => {
+      // The top cut of a Swiss tournament sends a team on, as does a single elimination
+      await renderDialog(
+        versus(READY, null, { stage: TournamentMatchStage.PLAYOFFS }),
+        { ownTeamId: 1, mode: SWISS },
+      )
+      await enterScores(['Alpha', '1'], ['Bravo', '1'])
+
+      await submit('report')
+
+      expect(getProblem()).toHaveTextContent(`${validation}.noDraw`)
+      expect(api.apiReport).not.toHaveBeenCalled()
     })
 
     it('should allow a draw in the group stage of groups and playoffs, not in the playoffs', async () => {

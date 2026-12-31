@@ -50,7 +50,7 @@ describe('GET /api/general/sponsors/:id/go', () => {
     )
     const countMock = vi
       .spyOn(SponsorClicksRepository.prototype, 'count')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await go(app, { id: 4 })
@@ -67,7 +67,7 @@ describe('GET /api/general/sponsors/:id/go', () => {
     )
     const countMock = vi
       .spyOn(SponsorClicksRepository.prototype, 'count')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const first = await go(app)
@@ -90,7 +90,7 @@ describe('GET /api/general/sponsors/:id/go', () => {
     )
     const countMock = vi
       .spyOn(SponsorClicksRepository.prototype, 'count')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     await go(app)
@@ -108,7 +108,7 @@ describe('GET /api/general/sponsors/:id/go', () => {
     )
     const countMock = vi
       .spyOn(SponsorClicksRepository.prototype, 'count')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await go(app, { id: 99 })
@@ -121,7 +121,7 @@ describe('GET /api/general/sponsors/:id/go', () => {
     vi.spyOn(SponsorsRepository.prototype, 'findLink').mockResolvedValue(null)
     const countMock = vi
       .spyOn(SponsorClicksRepository.prototype, 'count')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await go(app)
@@ -137,7 +137,7 @@ describe('GET /api/general/sponsors/:id/go', () => {
       vi.spyOn(SponsorsRepository.prototype, 'findLink').mockResolvedValue(link)
       const countMock = vi
         .spyOn(SponsorClicksRepository.prototype, 'count')
-        .mockResolvedValue()
+        .mockResolvedValue(true)
       const app = await setupApp()
 
       const response = await go(app)
@@ -152,7 +152,7 @@ describe('GET /api/general/sponsors/:id/go', () => {
     vi.spyOn(SponsorsRepository.prototype, 'findLink').mockResolvedValue(
       'https://acme.example/日本語',
     )
-    vi.spyOn(SponsorClicksRepository.prototype, 'count').mockResolvedValue()
+    vi.spyOn(SponsorClicksRepository.prototype, 'count').mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await go(app)
@@ -170,7 +170,7 @@ describe('GET /api/general/sponsors/:id/go', () => {
     const countMock = vi
       .spyOn(SponsorClicksRepository.prototype, 'count')
       .mockRejectedValueOnce(new Error('database down'))
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const failed = await go(app)
@@ -181,11 +181,30 @@ describe('GET /api/general/sponsors/:id/go', () => {
     expect(countMock).toHaveBeenCalledTimes(2)
   })
 
+  it('still redirects when the sponsor is deleted before the count, and counts the next click', async () => {
+    vi.spyOn(SponsorsRepository.prototype, 'findLink').mockResolvedValue(
+      'https://acme.example',
+    )
+    const countMock = vi
+      .spyOn(SponsorClicksRepository.prototype, 'count')
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true)
+    const app = await setupApp()
+
+    const uncounted = await go(app)
+    const next = await go(app)
+
+    expect(uncounted.statusCode).toBe(302)
+    expect(uncounted.headers.location).toBe('https://acme.example/')
+    expect(next.statusCode).toBe(302)
+    expect(countMock).toHaveBeenCalledTimes(2)
+  })
+
   it('answers 429 beyond the limit', async () => {
     vi.spyOn(SponsorsRepository.prototype, 'findLink').mockResolvedValue(
       'https://acme.example',
     )
-    vi.spyOn(SponsorClicksRepository.prototype, 'count').mockResolvedValue()
+    vi.spyOn(SponsorClicksRepository.prototype, 'count').mockResolvedValue(true)
     const app = await setupApp()
 
     for (let i = 0; i < 30; i++) {

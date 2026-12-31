@@ -9,18 +9,12 @@ import {
   ORDER_BUNDLE_MAX_CONTENTS,
   ORDER_DESCRIPTION_MAX_LENGTH,
   ORDER_LINE_MAX_QUANTITY,
-  ORDER_NAME_MAX_LENGTH,
   ORDER_PRICE_MAX,
   PaymentMethodKind,
+  nameTypebox,
   nullableStockTypebox,
 } from '../../general/orders/orderTypes'
 
-// At least one character that is not whitespace
-const nameTypebox = Type.String({
-  minLength: 1,
-  maxLength: ORDER_NAME_MAX_LENGTH,
-  pattern: '\\S',
-})
 const descriptionTypebox = Type.String({
   maxLength: ORDER_DESCRIPTION_MAX_LENGTH,
 })
@@ -85,7 +79,8 @@ export const catalogImagePayloadSchema = Type.Object({
 // The admin's catalog also holds what is switched off. A bundle has no available count there, only the public offer
 // works it out.
 const adminOrderItemTypebox = Type.Object({
-  ...offerItemTypebox.properties,
+  // the admin edits the list price, the discounts don't change it
+  ...Type.Omit(offerItemTypebox, ['listPrice', 'discountId']).properties,
   minStock: nullableStockTypebox,
   restockAlertedAt: Type.Union([
     Type.String({ format: 'date-time' }),
@@ -94,7 +89,12 @@ const adminOrderItemTypebox = Type.Object({
   isActive: Type.Boolean(),
 })
 const adminOrderBundleTypebox = Type.Object({
-  ...Type.Omit(offerBundleTypebox, ['available', 'tagIds']).properties,
+  ...Type.Omit(offerBundleTypebox, [
+    'available',
+    'tagIds',
+    'listPrice',
+    'discountId',
+  ]).properties,
   isActive: Type.Boolean(),
 })
 const adminPaymentMethodTypebox = Type.Object({

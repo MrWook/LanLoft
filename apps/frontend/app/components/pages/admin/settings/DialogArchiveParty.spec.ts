@@ -113,6 +113,8 @@ const renderDialog = async ({ withDates = true } = {}) => {
     screenInterval: 20,
     screenQrCorner: false,
     chatFeatureGroups: false,
+    timetableShowTournaments: true,
+    announcementsChatRoomId: '',
     homeSections: [...HOME_SECTIONS],
     quietHoursStart: '',
     quietHoursEnd: '',
@@ -411,6 +413,30 @@ describe('DialogArchiveParty', () => {
 
     const alert = await screen.findByTestId('archive-open-money')
     expect(alert).toHaveTextContent('pages.settings.archive.debt: currency 22')
+    await typeName()
+    expect(submit()).toBeDisabled()
+  })
+
+  // An open order may be paid or charged already while the revenue counts only the done ones
+  it('shows the items of open orders as open money', async () => {
+    const { recap } = liveRecap()
+    mockApi({
+      live: () => ({
+        recap: {
+          ...recap,
+          money: {
+            ...recap.money,
+            itemTotals: [
+              { itemId: 1, name: 'Cola', ordered: 2, ready: 1, done: 4 },
+            ],
+          },
+        },
+      }),
+    })
+    await renderDialog()
+
+    const alert = await screen.findByTestId('archive-open-money')
+    expect(alert).toHaveTextContent('pages.settings.archive.openOrders: 3')
     await typeName()
     expect(submit()).toBeDisabled()
   })

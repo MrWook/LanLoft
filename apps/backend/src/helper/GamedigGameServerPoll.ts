@@ -160,9 +160,9 @@ export default class GamedigGameServerPoll {
     previousInfo: GameServersInfoTable | null,
   ): Promise<GameServersInfoTable> {
     // a custom server is not queried, so it is stored as offline
-    const result = gameServer.customServer
+    const result = await (gameServer.customServer
       ? offlineResult(gameServer.id)
-      : await queryGameServer(gameServer, (error) => {
+      : queryGameServer(gameServer, (error) => {
           // a server that isn't started is no news every round, only one that stopped answering is
           const level = previousInfo?.online ? 'info' : 'debug'
           this.options.log[level](
@@ -174,7 +174,7 @@ export default class GamedigGameServerPoll {
             },
             'The game server does not answer',
           )
-        })
+        }))
     return {
       ...result,
       players: JSON.stringify(result.players),
@@ -350,13 +350,13 @@ export default class GamedigGameServerPoll {
     const tokenVersion = this.agentTokenVersion
     const gameServers = await this.fetchServersToPoll()
     const results = await Promise.all(
-      gameServers.map(async (server) => ({
-        server,
-        info: await this.fetchGameServerData(
+      gameServers.map(async (server) => {
+        const info = await this.fetchGameServerData(
           server.gameServers,
           server.gameServerInfo,
-        ),
-      })),
+        )
+        return { server, info }
+      }),
     )
     await this.storeSerially(async () => {
       // A token saved while the servers were queried hands them to the agent, whose report may already be stored, so

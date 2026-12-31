@@ -9,18 +9,18 @@
       >
         <template v-if="current === null">
           <h1 class="screen-page__name">{{ settings.config.name }}</h1>
-          <ScreenClock :now="now" large />
+          <ScreenClock :now="serverNow" large />
         </template>
         <ScreenNowNext
           v-else-if="current === 'nowNext'"
           :running="running"
           :next="next"
-          :now="now"
+          :now="serverNow"
         />
         <ScreenAnnouncement
           v-else-if="current === 'announcement'"
           :announcement="announcement"
-          :now="now"
+          :now="serverNow"
         />
         <ScreenTournaments
           v-else-if="current === 'tournaments'"
@@ -32,7 +32,7 @@
           :running="dutyRunning"
           :next="dutyNext"
           :open-tickets="duty?.openTickets ?? 0"
-          :now="now"
+          :now="serverNow"
         />
         <ScreenPoll
           v-else-if="current === 'poll' && shownPoll"
@@ -50,6 +50,7 @@
           :screen-interval="settings.config.screenInterval"
           @shown="sponsorIndex = $event"
         />
+        <ScreenCustomPanel v-else-if="customPanel" :panel="customPanel" />
         <ScreenQrCode v-else-if="current === 'qrCode'" size="panel" />
         <!-- the livestream's slot stays empty, the player below is kept between its slots -->
       </div>
@@ -78,8 +79,7 @@
         v-if="takeover && isHeld"
         :key="takeover.id"
         :announcement="takeover"
-        :now="now"
-        :clock-offset="clockOffset"
+        :now="serverNow"
       />
     </v-fade-transition>
     <div class="screen-page__corner">
@@ -108,7 +108,7 @@
       <!-- the idle screen shows the large clock, and the corner one would cover the stream -->
       <ScreenClock
         v-if="current !== null && current !== 'livestream'"
-        :now="now"
+        :now="serverNow"
       />
     </div>
   </div>
@@ -123,9 +123,14 @@ import type {
   ListAnnouncementsPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  customPanelId,
+  isCustomPanel,
+} from '@repo/shared/src/api/admin/settings/settingsTypes'
 import ScreenAnnouncement from '~/components/pages/screen/ScreenAnnouncement.vue'
 import ScreenAnnouncementTakeover from '~/components/pages/screen/ScreenAnnouncementTakeover.vue'
 import ScreenClock from '~/components/pages/screen/ScreenClock.vue'
+import ScreenCustomPanel from '~/components/pages/screen/ScreenCustomPanel.vue'
 import ScreenDuty from '~/components/pages/screen/ScreenDuty.vue'
 import ScreenLivestream from '~/components/pages/screen/ScreenLivestream.vue'
 import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
@@ -141,20 +146,25 @@ import usePolls from '~/composables/pages/general/usePolls'
 import useSeating from '~/composables/pages/general/useSeating'
 import useScreenChime from '~/composables/pages/general/useScreenChime'
 import useSponsors from '~/composables/pages/general/useSponsors'
+import useScreenPanels from '~/composables/pages/general/useScreenPanels'
+import useRefreshWhenPassed from '~/composables/utils/useRefreshWhenPassed'
 import {
+  isCustomPanelEmpty,
   useScreenRotation,
-  type ScreenPanel,
+  type ScreenPanelEntry,
 } from '~/composables/pages/general/useScreenRotation'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTimetableLiveUpdates from '~/composables/pages/gaming/useTimetableLiveUpdates'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useSettings from '~/composables/useSettings'
 import useTimeZone from '~/composables/useTimeZone'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useOfflineSince from '~/composables/utils/useOfflineSince'
+import useServerClock from '~/composables/utils/useServerClock'
 import pickScreenPoll from '~/utils/pickScreenPoll'
-import pollInterval from '~/utils/pollInterval'
+import { getTimetableNowNext } from '~/utils/timetableNowNext'
 
 definePageMeta({ layout: 'screen' })
 
@@ -167,7 +177,7 @@ useHead({
   ),
 })
 
-// all eight requests start before the first is awaited, so they run side by side
+// all nine requests start before the first is awaited, so they run side by side
 const timetableLoading = useAsyncData('screen-timetable', () =>
   useTimetable().apiList(),
 )
@@ -189,6 +199,7 @@ const seatingLoading = useAsyncData('screen-seating', () =>
 )
 // follows its own topic, the composable is the one place that knows how
 const sponsorsLoading = useSponsors()
+const screenPanelsLoading = useScreenPanels()
 const timetable = await timetableLoading
 const announcements = await announcementsLoading
 const tournaments = await tournamentsLoading
@@ -197,6 +208,11 @@ const dutyNow = await dutyLoading
 const pollList = await pollsLoading
 const seatingList = await seatingLoading
 const { sponsors } = await sponsorsLoading
+const {
+  panels: customPanels,
+  nextShowFrom: nextPanelShowFrom,
+  refresh: refreshScreenPanels,
+} = await screenPanelsLoading
 
 const entries = useLastLoaded(timetable.data, [])
 const announcementList = useLastLoaded(announcements.data, null)
@@ -206,7 +222,8 @@ const duty = useLastLoaded(dutyNow.data, null)
 const polls = useLastLoaded(pollList.data, null)
 const seating = useLastLoaded(seatingList.data, null)
 
-useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
+// follows the starts of the tournaments and the setting that lists them as well
+useTimetableLiveUpdates(timetable.refresh)
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, announcements.refresh)
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, tournaments.refresh)
 useLiveUpdates(LiveUpdateTopic.PLAYING, playingGames.refresh)
@@ -223,16 +240,22 @@ useLiveUpdates(LiveUpdateTopic.SEATING, seatingList.refresh)
 const offlineSince = useOfflineSince(timetable.data)
 const { inTimeZone } = useTimeZone()
 
-// a clock, not a refetch: what is running changes without any data changing
-const now = useNow({
-  scheduler: (callback) => useIntervalFn(callback, pollInterval),
-})
+// A clock, not a refetch: what is running changes without any data changing. The beamer PC's own clock may be minutes
+// or, without NTP on the LAN, hours off, so everything compared with a time of the server (the timetable, the duty
+// shifts, the polls, the custom panels' windows, an announcement's age, the takeover) and the clock on show use the
+// server's time, which every announcement list carries. The livestream's retry only counts from now and keeps the
+// screen's own clock, so a new offset does not move it.
+const {
+  now: serverNow,
+  deviceNow,
+  offset: clockOffset,
+  sync: syncClock,
+} = useServerClock()
 
 // The server works out which shift runs and which is next when the route is called, so no DUTY push arrives when one
 // ends. The clock therefore refetches once the end of a running shift or the start of the next one has passed.
-// It does so once per change: should the answer still name the same time (the server's clock a little behind, or a
-// failed request), it tries again after a while rather than on every tick.
-const dutyRetryDelay = 60_000
+// the wait before a refetch that brought no change is tried again, for the duty, the custom panels and the poll
+const refreshRetryDelay = 60_000
 const dutyChangeAt = computed(() => {
   const times = [
     ...(duty.value?.running ?? []).map((shift) => shift.end),
@@ -240,41 +263,27 @@ const dutyChangeAt = computed(() => {
   ].map((time) => new Date(time).getTime())
   return times.length ? Math.min(...times) : null
 })
-let dutyRefreshedFor: number | null = null
-let dutyRefreshedAt = 0
-watch(now, (current) => {
-  const changeAt = dutyChangeAt.value
-  if (changeAt === null || current.getTime() < changeAt) {
-    return
-  }
-  if (
-    changeAt === dutyRefreshedFor &&
-    current.getTime() - dutyRefreshedAt < dutyRetryDelay
-  ) {
-    return
-  }
-  dutyRefreshedFor = changeAt
-  dutyRefreshedAt = current.getTime()
-  void dutyNow.refresh()
-})
+useRefreshWhenPassed(
+  dutyChangeAt,
+  serverNow,
+  dutyNow.refresh,
+  refreshRetryDelay,
+)
+// The public list holds back a custom panel until its window begins and names the next start instead, so the screen
+// fetches the panels again then and shows the panel without a reload.
+useRefreshWhenPassed(
+  () => (nextPanelShowFrom.value ? Date.parse(nextPanelShowFrom.value) : null),
+  serverNow,
+  refreshScreenPanels,
+  refreshRetryDelay,
+)
 
-const sortedEntries = computed(() =>
-  [...entries.value].sort(
-    (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
-  ),
+// the entries and the starts of the tournaments, several of which may run side by side
+const nowNext = computed(() =>
+  getTimetableNowNext(entries.value, serverNow.value),
 )
-// several entries may run side by side, e.g. two tournaments
-const running = computed(() =>
-  sortedEntries.value.filter(
-    (entry) =>
-      new Date(entry.start) <= now.value && now.value <= new Date(entry.end),
-  ),
-)
-const next = computed(
-  () =>
-    sortedEntries.value.find((entry) => new Date(entry.start) > now.value) ??
-    null,
-)
+const running = computed(() => nowNext.value.running)
+const next = computed(() => nowNext.value.next)
 
 const SCREEN_ANNOUNCEMENT_MAX_AGE = 6 * 60 * 60_000
 // The newest first, and only public ones were asked for. An old one leaves the panel, so the hall does not read
@@ -283,17 +292,17 @@ const announcement = computed(() => {
   const newest = announcementList.value?.announcements[0] ?? null
   if (
     !newest ||
-    now.value.getTime() - new Date(newest.createdAt).getTime() >
+    serverNow.value.getTime() - new Date(newest.createdAt).getTime() >
       SCREEN_ANNOUNCEMENT_MAX_AGE
   ) {
     return null
   }
   return newest
 })
-// picked with the screen's clock, so a result turns empty at the hour and an open poll turns into its result when it
+// picked with the server's clock, so a result turns empty at the hour and an open poll turns into its result when it
 // ends, without a reload
 const shownPoll = computed(() =>
-  pickScreenPoll(polls.value?.polls ?? [], now.value),
+  pickScreenPoll(polls.value?.polls ?? [], serverNow.value),
 )
 // An open poll arrives without counts, and nothing is pushed when it expires, so the clock refetches once the shown
 // poll is closed but still lacks them. Should the answer still lack them, it tries again after a while.
@@ -304,8 +313,11 @@ watch(shownPoll, (picked) => {
   if (!lacksCounts) {
     return
   }
-  const current = now.value.getTime()
-  if (pollRefreshedAt !== null && current - pollRefreshedAt < dutyRetryDelay) {
+  const current = serverNow.value.getTime()
+  if (
+    pollRefreshedAt !== null &&
+    current - pollRefreshedAt < refreshRetryDelay
+  ) {
     return
   }
   pollRefreshedAt = current
@@ -331,7 +343,8 @@ const liveMatches = computed(() =>
 const livestreamRetryDelay = 2 * 60_000
 const livestreamOfflineUntil = ref<number | null>(null)
 const onLivestreamOffline = () => {
-  livestreamOfflineUntil.value = now.value.getTime() + livestreamRetryDelay
+  livestreamOfflineUntil.value =
+    deviceNow.value.getTime() + livestreamRetryDelay
 }
 // a new url may well be online
 watch(
@@ -343,7 +356,7 @@ watch(
 const isLivestreamOffline = computed(
   () =>
     livestreamOfflineUntil.value !== null &&
-    now.value.getTime() < livestreamOfflineUntil.value,
+    deviceNow.value.getTime() < livestreamOfflineUntil.value,
 )
 const isLivestreamKept = computed(
   () =>
@@ -352,7 +365,21 @@ const isLivestreamKept = computed(
     !isLivestreamOffline.value,
 )
 
-const isEmpty = (panel: ScreenPanel) => {
+const customPanelsById = computed(
+  () => new Map(customPanels.value.map((panel) => [panel.id, panel])),
+)
+// The setting may name a panel the public list leaves out (a draft, one not started yet or ended, or one this screen's
+// list doesn't know yet). isEmpty skips it like an empty panel, so a setting with only such panels shows the idle
+// screen instead of falling back to the default panels, which the orga did not pick.
+const rotationPanels = computed(() => settings.value.config.screenPanels)
+
+const isEmpty = (panel: ScreenPanelEntry) => {
+  if (isCustomPanel(panel)) {
+    return isCustomPanelEmpty(
+      customPanelsById.value.get(customPanelId(panel)),
+      serverNow.value,
+    )
+  }
   switch (panel) {
     case 'nowNext':
       return running.value.length === 0 && next.value === null
@@ -383,9 +410,15 @@ const isEmpty = (panel: ScreenPanel) => {
 }
 
 const { current, isHeld, show, hold, release } = useScreenRotation(
-  computed(() => settings.value.config.screenPanels),
+  rotationPanels,
   computed(() => settings.value.config.screenInterval),
   isEmpty,
+)
+
+const customPanel = computed(() =>
+  current.value !== null && isCustomPanel(current.value)
+    ? (customPanelsById.value.get(customPanelId(current.value)) ?? null)
+    : null,
 )
 
 // The qrCode panel shows the same code large, and the corner would cover the livestream's layer, like the clock, so
@@ -406,17 +439,26 @@ const onUnlock = () => {
 
 type RunningTakeover = AnnouncementEntry & { takeoverUntil: string }
 
-// server time minus the clock of the screen, whose own may be minutes off; the takeover's times are the server's
-const clockOffset = ref(0)
 const takeover = ref<RunningTakeover | null>(null)
 // The newest announcement whose takeover has not ended holds the screen, also one that began before this load, which
 // then holds for the remaining time only. A newer one replaces a running one at once. When the held one runs out,
 // ends early or is deleted, the screen picks again, so an older one that still runs takes over, as on a screen that
 // loads now.
-const selectTakeover = (
-  list: ListAnnouncementsPayloadSchema,
-  isQuiet: boolean,
-) => {
+// The id of the newest takeover that chimed. Takeovers are only made by sending an announcement, so a higher id is a
+// newer one, and an older one that comes back (the newer ran out, ended early or was deleted) stays silent whichever
+// path picks it.
+let newestChimedId: number | null = null
+// A restore (the command line's too, which sends the screen no reload) can bring back lower ids, so the next takeover
+// could get an id the screen already chimed for. The mark therefore never stays above the newest loaded id: a deleted
+// newest one lowers it as well, which is harmless, as every older one that could come back is at most that id.
+const lowerChimedMark = (list: ListAnnouncementsPayloadSchema) => {
+  if (newestChimedId === null) {
+    return
+  }
+  const newestLoadedId = Math.max(0, ...list.announcements.map(({ id }) => id))
+  newestChimedId = Math.min(newestChimedId, newestLoadedId)
+}
+const selectTakeover = (list: ListAnnouncementsPayloadSchema) => {
   const ongoing =
     list.announcements.find(
       (entry): entry is RunningTakeover =>
@@ -436,7 +478,6 @@ const selectTakeover = (
   ) {
     return
   }
-  const isNewTakeover = takeover.value?.id !== ongoing.id
   takeover.value = ongoing
   hold(
     'announcement',
@@ -444,14 +485,15 @@ const selectTakeover = (
     onTakeoverExpired,
   )
   // an older one that comes back is no news, so it has no chime
-  if (isNewTakeover && !isQuiet) {
+  if (newestChimedId === null || ongoing.id > newestChimedId) {
+    newestChimedId = ongoing.id
     playChime()
   }
 }
 function onTakeoverExpired() {
   takeover.value = null
   if (announcementList.value) {
-    selectTakeover(announcementList.value, true)
+    selectTakeover(announcementList.value)
   }
 }
 watch(
@@ -460,8 +502,9 @@ watch(
     if (!list) {
       return
     }
-    clockOffset.value = Date.parse(list.serverTime) - Date.now()
-    selectTakeover(list, false)
+    syncClock(list.serverTime)
+    lowerChimedMark(list)
+    selectTakeover(list)
   },
   { immediate: true },
 )

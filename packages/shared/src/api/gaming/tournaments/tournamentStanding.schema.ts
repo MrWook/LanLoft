@@ -17,6 +17,17 @@ export const tournamentStandingRowTypebox = Type.Object({
     Type.Array(Type.Union([Type.Number(), Type.Null()])),
     Type.Null(),
   ]),
+  // The tiebreaks of a Swiss table, in points like `points`; only a Swiss tournament has them
+  tiebreaks: Type.Optional(
+    Type.Object({
+      // The points of the opponents
+      buchholz: Type.Number(),
+      // The points of the opponents without the best and the worst one
+      medianBuchholz: Type.Number(),
+      // The points of the beaten opponents, plus half of the ones of a draw
+      sonnebornBerger: Type.Number(),
+    }),
+  ),
 })
 
 export type TournamentStandingRow = Static<typeof tournamentStandingRowTypebox>

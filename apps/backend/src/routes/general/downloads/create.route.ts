@@ -10,6 +10,11 @@ import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
+import {
+  findMissingPlacement,
+  findVanishedPlacement,
+  readDownloadPlacement,
+} from './helper/readDownloadPlacement'
 import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
 
 const NAME_INDEX = 'downloads_name_unique'
@@ -81,6 +86,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
+      // checked before the files are stored
+      const placement = readDownloadPlacement(request.body)
+      const missingPlacement = await findMissingPlacement(fastify.db, placement)
+      if (missingPlacement === 'category') {
+        throw fastify.customErrors.downloadCategoryInvalid({
+          origin: 'downloadsCreate',
+        })
+      }
+      if (missingPlacement === 'game') {
+        throw fastify.customErrors.downloadGameInvalid({
+          origin: 'downloadsCreate',
+        })
+      }
+
       // before the files are stored, the insert below still catches a download of the same name created meanwhile
       const existing = await downloadsRepository.findByName(name)
       if (existing) {
@@ -103,7 +122,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       try {
         // the size and checksum of a file are computed while storing it
-        const storedFile = file ? await fastify.createFile(file) : null
+        const storedFile = await (file ? fastify.createFile(file) : null)
         if (storedFile) {
           storedFiles.push(storedFile)
         }
@@ -124,6 +143,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             : source.checksum,
           agentFileName: agentFile?.name ?? null,
           agentFileSize: agentFile?.size ?? null,
+          ...placement,
         })
         return {
           ...result,
@@ -134,6 +154,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         await removeStoredFiles()
         if (isDuplicateEntry(error, NAME_INDEX)) {
           throw downloadNameTaken()
+        }
+        // The category or the game was deleted after the check above, so the foreign key refuses the save.
+        const vanished = findVanishedPlacement(error)
+        if (vanished === 'category') {
+          throw fastify.customErrors.downloadCategoryInvalid({
+            origin: 'downloadsCreate',
+          })
+        }
+        if (vanished === 'game') {
+          throw fastify.customErrors.downloadGameInvalid({
+            origin: 'downloadsCreate',
+          })
         }
         throw error
       }

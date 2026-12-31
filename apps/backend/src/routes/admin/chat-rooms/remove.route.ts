@@ -2,6 +2,7 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { chatRoomParamsTypebox } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import { auditRequest } from '../../../services/auditLog/auditContext'
 import publishChatEvent from '../../../services/chat/publishChatEvent'
@@ -31,11 +32,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: ROUTE_NAME })
       }
 
-      const isRemoved = await new ChatConversationsRepository(
-        fastify.db,
-      ).removeRoom(id)
+      const { isRemoved, isAnnouncementsRoomCleared } =
+        await new ChatConversationsRepository(fastify.db).removeRoom(id)
       if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: ROUTE_NAME })
+      }
+      // The settings page shows the announcement room, so it learns that the removed room is no longer it.
+      if (isAnnouncementsRoomCleared) {
+        fastify.liveUpdates.publish([LiveUpdateTopic.SETTINGS])
       }
       auditRequest(request, { targetId: id })
       await publishChatEvent(

@@ -1,6 +1,7 @@
 import {
   mdiDesktopTowerMonitor,
   mdiHelpCircle,
+  mdiKeyVariant,
   mdiLan,
   mdiPackageVariant,
 } from '@mdi/js'
@@ -13,7 +14,19 @@ export const HELP_DESK_CATEGORIES: Record<HelpDeskCategory, { icon: string }> =
     [HelpDeskCategory.NETWORK]: { icon: mdiLan },
     [HelpDeskCategory.SUPPLIES]: { icon: mdiPackageVariant },
     [HelpDeskCategory.OTHER]: { icon: mdiHelpCircle },
+    [HelpDeskCategory.PASSWORD]: { icon: mdiKeyVariant },
   }
 
-export const HELP_DESK_CATEGORY_LIST: HelpDeskCategory[] =
-  Object.values(HelpDeskCategory)
+export type CreatableHelpDeskCategory = Exclude<
+  HelpDeskCategory,
+  HelpDeskCategory.PASSWORD
+>
+
+const isCreatable = (
+  category: HelpDeskCategory,
+): category is CreatableHelpDeskCategory =>
+  category !== HelpDeskCategory.PASSWORD
+
+// The categories an attendee may file: a forgotten password has its own form for people who can't log in
+export const HELP_DESK_CATEGORY_LIST: CreatableHelpDeskCategory[] =
+  Object.values(HelpDeskCategory).filter(isCreatable)

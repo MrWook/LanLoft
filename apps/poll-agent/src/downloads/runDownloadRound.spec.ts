@@ -4,6 +4,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  rename,
   rm,
   writeFile,
 } from 'node:fs/promises'
@@ -44,6 +45,14 @@ const wantedItem = (downloadId: number, name = 'game.zip') => ({
   size: content.length,
   checksum: sha256(content),
   source: `https://lan.example/api/files/${name}`,
+})
+
+// What each entry of the report names of the wanted download it was made for.
+const pickIdentity = ({ downloadId, name, source, checksum }: AgentWanted) => ({
+  downloadId,
+  name,
+  source,
+  checksum,
 })
 
 // A finished download as an earlier round left it: the file and the sidecar that vouches for it.
@@ -95,10 +104,14 @@ describe('runDownloadRound', () => {
   })
 
   it('removes files that are no longer wanted', async () => {
-    await mkdir(join(folder, '9'))
-    await writeFile(join(folder, '9', 'old.zip'), 'old')
+    await writeReady(wantedItem(9, 'old.zip'), 'old')
     await mkdir(join(folder, '10'))
     await writeFile(join(folder, '10', 'half.zip.part'), 'ol')
+    await writeMeta(
+      nodeFs,
+      join(folder, '10'),
+      buildMeta(wantedItem(10, 'half.zip'), null),
+    )
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(answer(200, []))
@@ -107,6 +120,21 @@ describe('runDownloadRound', () => {
     await runDownloadRound(config, deps(fetchMock))
 
     expect(await readdir(folder)).toEqual([])
+  })
+
+  it('keeps a numeric folder the agent did not make', async () => {
+    await mkdir(join(folder, '2024'))
+    await writeFile(join(folder, '2024', 'de_dust2.bsp'), 'maps')
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, []))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(await readFile(join(folder, '2024', 'de_dust2.bsp'), 'utf8')).toBe(
+      'maps',
+    )
   })
 
   it('keeps loose files', async () => {
@@ -144,9 +172,13 @@ describe('runDownloadRound', () => {
       roles: ['downloads'],
       publicUrl: 'http://10.0.0.5:8080',
       downloads: [
-        { downloadId: 1, status: 'ready', bytes: content.length },
-        { downloadId: 2, status: 'failed', bytes: 0 },
-        { downloadId: 3, status: 'failed', bytes: 0 },
+        {
+          ...pickIdentity(wantedItem(1)),
+          status: 'ready',
+          bytes: content.length,
+        },
+        { ...pickIdentity(wantedItem(2, 'b.zip')), status: 'failed', bytes: 0 },
+        { ...pickIdentity(wantedItem(3, 'c.zip')), status: 'failed', bytes: 0 },
       ],
       looseFiles: [{ name: 'map.bsp', size: 3 }],
       freeBytes: expect.any(Number) as number,
@@ -156,6 +188,7 @@ describe('runDownloadRound', () => {
       'https://lan.example/api/general/downloads/agent/wanted',
       {
         headers: { Authorization: 'Bearer secret-token' },
+        redirect: 'manual',
         signal: expect.any(AbortSignal) as AbortSignal,
       },
     )
@@ -194,9 +227,40 @@ describe('runDownloadRound', () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining('token is wrong'))
   })
 
+  it('logs a redirect of the LanLoft with the URL to start the agent with', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, {
+        status: 301,
+        headers: {
+          location: 'https://lan.example/api/general/downloads/agent/wanted',
+        },
+      }),
+    )
+    const log = vi.fn()
+
+    await runDownloadRound(config, deps(fetchMock, log))
+
+    expect(log).toHaveBeenCalledWith(
+      'The LanLoft redirects to https://lan.example, start the agent with that URL',
+    )
+  })
+
+  it('sends the report without following a redirect', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, []))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'https://lan.example/api/general/downloads/agent/report',
+      expect.objectContaining({ method: 'POST', redirect: 'manual' }),
+    )
+  })
+
   it('replaces the file of a download whose name changed', async () => {
-    await mkdir(join(folder, '1'))
-    await writeFile(join(folder, '1', 'old.zip'), content)
+    await writeReady(wantedItem(1, 'old.zip'))
     await writeFile(join(folder, '1', 'old.zip.part'), 'ol')
     const fetchMock = vi
       .fn<typeof fetch>()
@@ -286,9 +350,82 @@ describe('runDownloadRound', () => {
     expect(checksums.get(1)).toBe(sha256(replaced))
   })
 
-  it('fetches a file again that has no sidecar', async () => {
+  it('neither fetches into nor cleans up a folder made by hand that a download id now names', async () => {
     await mkdir(join(folder, '1'))
-    await writeFile(join(folder, '1', 'game.zip'), content)
+    await writeFile(join(folder, '1', 'game.zip'), 'their copy')
+    await writeFile(join(folder, '1', 'notes.txt'), 'keep me')
+    const log = vi.fn()
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [wantedItem(1)]))
+      .mockResolvedValueOnce(answer(204))
+    const checksums = new Map([[1, 'stale']])
+
+    await runDownloadRound(config, { ...deps(fetchMock, log), checksums })
+
+    expect((await readdir(join(folder, '1'))).sort()).toEqual([
+      'game.zip',
+      'notes.txt',
+    ])
+    expect(await readFile(join(folder, '1', 'game.zip'), 'utf8')).toBe(
+      'their copy',
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(checksums).toEqual(new Map())
+    expect(log).toHaveBeenCalledWith(
+      'Skipped download 1, its folder holds files the agent did not put there',
+    )
+    expect(reportOf(fetchMock)).toMatchObject({
+      downloads: [
+        { ...pickIdentity(wantedItem(1)), status: 'failed', bytes: 0 },
+      ],
+    })
+  })
+
+  it('counts a folder whose sidecar names another download as made by hand', async () => {
+    await writeReady(wantedItem(2))
+    await rename(join(folder, '2'), join(folder, '1'))
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [wantedItem(3)]))
+      .mockResolvedValueOnce(new Response(content))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    // Download 1 is not wanted, but the folder is not the agent's, so it stays.
+    expect((await readdir(join(folder, '1'))).sort()).toEqual([
+      '.meta.json',
+      'game.zip',
+    ])
+  })
+
+  it('fetches a download again whose sidecar an older agent wrote without the id', async () => {
+    const item = wantedItem(1)
+    await writeReady(item)
+    const oldMeta = Object.fromEntries(
+      Object.entries(buildMeta(item, sha256(content))).filter(
+        ([key]) => key !== 'downloadId',
+      ),
+    )
+    await writeFile(join(folder, '1', '.meta.json'), JSON.stringify(oldMeta))
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [item]))
+      .mockResolvedValueOnce(new Response(content))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(await readFile(join(folder, '1', 'game.zip'), 'utf8')).toBe(content)
+    expect(reportOf(fetchMock)).toMatchObject({
+      downloads: [{ downloadId: 1, status: 'ready' }],
+    })
+  })
+
+  it('fetches into an empty folder without a sidecar', async () => {
+    await mkdir(join(folder, '1'))
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(answer(200, [wantedItem(1)]))
@@ -297,9 +434,9 @@ describe('runDownloadRound', () => {
 
     await runDownloadRound(config, deps(fetchMock))
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      wantedItem(1).source,
-      expect.anything(),
-    )
+    expect(await readFile(join(folder, '1', 'game.zip'), 'utf8')).toBe(content)
+    expect(reportOf(fetchMock)).toMatchObject({
+      downloads: [{ downloadId: 1, status: 'ready' }],
+    })
   })
 })

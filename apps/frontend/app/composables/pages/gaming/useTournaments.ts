@@ -258,6 +258,15 @@ export default function useTournaments() {
     )
   }
 
+  // A team of a running Swiss tournament drops out: it is drawn no more, and its results so far stay
+  const apiWithdrawTeam = async (id: number, teamId: number) => {
+    return await useApiCall<EmptyPayload>(
+      `${apiBasePath}/${id}/admin/teams/${teamId}/withdraw`,
+      { method: 'post' },
+      `${messagePath}.withdrawTeam`,
+    )
+  }
+
   const apiAdminAddMember = async (
     id: number,
     teamId: number,
@@ -442,6 +451,9 @@ export default function useTournaments() {
   const isAllowedToRemoveTeam = computed(() => {
     return $permissions.checkPermissionByRouteName('tournamentTeamRemove')
   })
+  const isAllowedToWithdraw = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTeamWithdraw')
+  })
   const isAllowedToAddMember = computed(() => {
     return $permissions.checkPermissionByRouteName('tournamentMemberAdd')
   })
@@ -490,6 +502,7 @@ export default function useTournaments() {
     apiAdminAddTeam,
     apiAdminEditTeam,
     apiAdminRemoveTeam,
+    apiWithdrawTeam,
     apiAdminAddMember,
     apiAdminRemoveMember,
     apiSetSeeds,
@@ -519,6 +532,7 @@ export default function useTournaments() {
     isAllowedToRenameTeam,
     isAllowedToKick,
     isAllowedToRemoveTeam,
+    isAllowedToWithdraw,
     isAllowedToAddMember,
     isAllowedToRemoveMember,
     isAllowedToEditSeeds,

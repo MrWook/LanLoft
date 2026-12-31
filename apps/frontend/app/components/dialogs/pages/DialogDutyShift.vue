@@ -56,12 +56,14 @@
           </VAutocomplete>
         </VCol>
         <VCol cols="12" sm="6">
-          <!-- the native picker in the device zone, like the poll dialog -->
+          <!-- the native picker knows no zone, its value is read as a wall clock of the party's zone -->
           <VTextField
             v-model="model.start"
             name="start"
             type="datetime-local"
             :label="$t('pages.duty.dialog.start')"
+            :hint="$t('form.partyTimeZoneHint', { timeZone })"
+            persistent-hint
             :rules="[ruleRequire]"
             data-testid="duty-dialog-start"
           />
@@ -227,9 +229,11 @@ import {
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useDuty from '~/composables/pages/general/useDuty'
 import useTimeZone from '~/composables/useTimeZone'
 import useSettings from '~/composables/useSettings'
+import { fromDateTimeField, toDateTimeField } from '~/utils/wallClock'
 import {
   buildSeriesShifts,
   DUTY_SERIES_MAX_SHIFTS,
@@ -266,7 +270,7 @@ type PickerItem =
 interface DutyForm {
   title: string
   userId: number | null
-  // the local time of the datetime-local field, e.g. "2019-11-22T15:00"
+  // the wall clock of the datetime-local field in the party's zone, e.g. "2019-11-22T15:00"
   start: string
   end: string
   note: string
@@ -285,10 +289,15 @@ const { settings } = useSettings()
 
 const isEdit = computed(() => Boolean(props.data))
 
-const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
+const toLocalDateTime = (date: Date) => toDateTimeField(date, timeZone.value)
+// The instant of a field's wall clock, an invalid date for an empty or unreadable one
+const instantOf = (value: string) => fromDateTimeField(value, timeZone.value)
 
 const createEmptyForm = (): DutyForm => {
-  const start = startOfHour(addHours(new Date(), 1))
+  // The hour starts in the party's zone, which differs from the device's by more than whole hours in some zones.
+  const start = new Date(
+    startOfHour(addHours(new Date(), 1), { in: inTimeZone.value }).getTime(),
+  )
   return {
     title: '',
     userId: null,
@@ -311,8 +320,8 @@ const countInput = ref(1)
 
 const durationMinutes = computed(() =>
   Math.round(
-    (new Date(model.value.end).getTime() -
-      new Date(model.value.start).getTime()) /
+    (instantOf(model.value.end).getTime() -
+      instantOf(model.value.start).getTime()) /
       60_000,
   ),
 )
@@ -321,9 +330,9 @@ const intervalMinutes = computed(() =>
 )
 
 const lastStartDate = computed(() => {
-  const first = new Date(model.value.start)
+  const first = instantOf(model.value.start)
   if (endMode.value === 'lastStart') {
-    return new Date(lastStartInput.value)
+    return instantOf(lastStartInput.value)
   }
   const zoned = new TZDate(first, timeZone.value)
   zoned.setMinutes(
@@ -340,7 +349,7 @@ const isSeriesInputValid = computed(
     Number.isInteger(intervalMinutes.value) &&
     intervalMinutes.value >= 15 &&
     intervalMinutes.value <= 10080 &&
-    !Number.isNaN(new Date(model.value.start).getTime()) &&
+    !Number.isNaN(instantOf(model.value.start).getTime()) &&
     !Number.isNaN(lastStartDate.value.getTime()) &&
     (endMode.value === 'lastStart' ||
       (Number.isInteger(countInput.value) && countInput.value >= 1)),
@@ -352,7 +361,7 @@ const seriesShifts = computed(() =>
         {
           title: model.value.title,
           note: null,
-          firstStart: new Date(model.value.start),
+          firstStart: instantOf(model.value.start),
           lastStart: lastStartDate.value,
           durationMinutes: durationMinutes.value,
           intervalMinutes: intervalMinutes.value,
@@ -432,7 +441,7 @@ const ruleRequireText = (value: string) => ruleRequire(value.trim())
 const ruleEndAfterStart = (value: string) =>
   !value ||
   !model.value.start ||
-  new Date(value) > new Date(model.value.start) ||
+  instantOf(value) > instantOf(model.value.start) ||
   $i18n.t('pages.duty.dialog.endAfterStart')
 
 // A field is validated when its own value changes, so an error under the end would stay after the start is moved
@@ -461,11 +470,6 @@ watch(
   (isOpen) => {
     if (isOpen) {
       void loadUsers()
-      // the default start is the next hour, which a dialog left alive since an earlier opening has outlived
-      if (!props.data) {
-        model.value = createEmptyForm()
-        resetSeries()
-      }
     }
   },
   { immediate: true },
@@ -486,8 +490,8 @@ const pickerItems = computed((): PickerItem[] => {
   const ranked = rankDutyHelpers(
     {
       id: props.data?.id ?? null,
-      start: new Date(model.value.start),
-      end: new Date(model.value.end),
+      start: instantOf(model.value.start),
+      end: instantOf(model.value.end),
     },
     userItems.value.map(({ id }) => ({ userId: id })),
     props.availability,
@@ -536,8 +540,8 @@ const isOverlap = (item: PickerItem) =>
 const toBody = () => ({
   title: model.value.title.trim(),
   userId: model.value.userId,
-  start: new Date(model.value.start).toISOString(),
-  end: new Date(model.value.end).toISOString(),
+  start: instantOf(model.value.start).toISOString(),
+  end: instantOf(model.value.end).toISOString(),
   note: model.value.note.trim(),
 })
 
@@ -552,7 +556,7 @@ const onSaveSeries = async () => {
   const success = await $duty.createSeries({
     title: model.value.title.trim(),
     note: model.value.note.trim(),
-    firstStart: new Date(model.value.start).toISOString(),
+    firstStart: instantOf(model.value.start).toISOString(),
     lastStart: lastStartDate.value.toISOString(),
     durationMinutes: durationMinutes.value,
     intervalMinutes: intervalMinutes.value,
@@ -566,7 +570,7 @@ const onSaveSeries = async () => {
 }
 
 const onSave = async () => {
-  if (!(new Date(model.value.end) > new Date(model.value.start))) {
+  if (!(instantOf(model.value.end) > instantOf(model.value.start))) {
     return
   }
   if (isRepeat.value) {
@@ -581,24 +585,23 @@ const onSave = async () => {
   }
 }
 
-watch(
-  () => props.data,
-  (shift) => {
-    model.value = shift
-      ? {
-          title: shift.title,
-          userId: shift.user?.id ?? null,
-          start: toLocalDateTime(new Date(shift.start)),
-          end: toLocalDateTime(new Date(shift.end)),
-          note: shift.note ?? '',
-        }
-      : createEmptyForm()
-  },
-  { immediate: true },
-)
+// Each opening starts from the shift, so an edit a cancel discarded never comes back with the next save, or from an
+// empty form, whose default start is the next hour, which a dialog left alive since an earlier opening has outlived.
+useFillOnOpen(props, (shift) => {
+  resetSeries()
+  model.value = shift
+    ? {
+        title: shift.title,
+        userId: shift.user?.id ?? null,
+        start: toLocalDateTime(new Date(shift.start)),
+        end: toLocalDateTime(new Date(shift.end)),
+        note: shift.note ?? '',
+      }
+    : createEmptyForm()
+})
 
 const onEdit = async () => {
-  if (!(new Date(model.value.end) > new Date(model.value.start))) {
+  if (!(instantOf(model.value.end) > instantOf(model.value.start))) {
     return
   }
   const { data } = props
@@ -610,13 +613,13 @@ const onEdit = async () => {
     ...toBody(),
     expectedUserId: data.user?.id ?? null,
   })
-  if (result === 'saved') {
-    $emit('edit')
+  if (result === 'failed') {
+    return
   }
-  // the list shows the new holder already, and the form would still save the old one
-  if (result !== 'failed') {
-    dialogClose()
-  }
+  // A refusal reloaded only the dialog's own list, so the page reloads its list too to show the new holder, also when
+  // the take's live update was missed; the form would still save the old one, so it closes
+  $emit('edit')
+  dialogClose()
 }
 </script>
 

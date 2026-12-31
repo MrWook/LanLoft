@@ -13,6 +13,7 @@ import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
+import DownloadsRepository from '../../../db/repository/Downloads'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import LiveUpdatesService from '../../../services/LiveUpdates'
@@ -83,6 +84,7 @@ const existingUser = {
   quietHoursMode: QuietHoursMode.DEFAULT,
   quietHoursStart: null,
   quietHoursEnd: null,
+  doNotDisturbUntil: null,
   nickname: null,
   clanTag: null,
   steam: null,
@@ -137,7 +139,7 @@ describe('PUT /admin/users/edit/:id', () => {
     ).mockImplementation(async (groupId) => groupPermissions[groupId])
   })
 
-  it('should publish the attendees topic', async () => {
+  it('should publish every topic that shows the name or status of a user', async () => {
     const app = await setupFastify()
     const configs: RouteOptions['config'][] = []
     app.addHook('onRoute', ({ config }) => {
@@ -154,7 +156,16 @@ describe('PUT /admin/users/edit/:id', () => {
           LiveUpdateTopic.USERS,
           LiveUpdateTopic.SEATING,
           LiveUpdateTopic.HELP_DESK,
+          LiveUpdateTopic.ANNOUNCEMENTS,
+          LiveUpdateTopic.BOARD,
+          LiveUpdateTopic.DUTY,
+          LiveUpdateTopic.FOOD_RUNS,
+          LiveUpdateTopic.PLAYING,
+          LiveUpdateTopic.GAME_SEARCH,
+          LiveUpdateTopic.TOURNAMENTS,
+          LiveUpdateTopic.ORDERS,
           LiveUpdateTopic.PERMISSIONS,
+          LiveUpdateTopic.PERMISSION_GROUPS,
         ],
       },
     ])
@@ -311,6 +322,9 @@ describe('PUT /admin/users/edit/:id', () => {
 
   it('should answer userNotFound and tell nobody when the user was deleted since the read', async () => {
     mockUser({ ...existingUser, status: UserStatus.REGISTERED }, null)
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockResolvedValue(
+      0,
+    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -327,11 +341,49 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['sends mustHaveCount with the approval push', 2],
+    ['sends a zero mustHaveCount without must-haves', 0],
+  ])(
+    'should tell a registered user that they were activated and %s',
+    async (_, mustHaveCount) => {
+      mockUser({
+        ...existingUser,
+        status: UserStatus.REGISTERED,
+      })
+      vi.spyOn(
+        DownloadsRepository.prototype,
+        'countMustHaves',
+      ).mockResolvedValue(mustHaveCount)
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue(true)
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: body,
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).toHaveBeenCalledWith(
+        [3],
+        NotificationKey.SIGN_UP_APPROVED,
+        { mustHaveCount },
+        1,
+      )
+    },
+  )
+
   it('should tell a registered user that they were activated', async () => {
     mockUser({
       ...existingUser,
       status: UserStatus.REGISTERED,
     })
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockResolvedValue(
+      0,
+    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -347,9 +399,34 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(notifyMock).toHaveBeenCalledWith(
       [3],
       NotificationKey.SIGN_UP_APPROVED,
-      {},
+      { mustHaveCount: 0 },
       1,
     )
+  })
+
+  it('should store nothing when the must-haves cannot be counted', async () => {
+    const storeMock = mockUser({
+      ...existingUser,
+      status: UserStatus.REGISTERED,
+    })
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockRejectedValue(
+      new Error('count failed'),
+    )
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue(true)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: body,
+    })
+
+    // The user stays registered, so the edit can be repeated.
+    expect(response.statusCode).toBe(500)
+    expect(storeMock).not.toHaveBeenCalled()
+    expect(notifyMock).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -859,6 +936,64 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(nameLockMock).toHaveBeenCalledOnce()
     expect(response.statusCode).toBe(400)
     expect(response.json<ErrorBody>().code).toBe('usernameTaken')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should check and store a new username trimmed', async () => {
+    const updateMock = mockUser(existingUser)
+    const takenMock = vi
+      .spyOn(UsersRepository.prototype, 'isNameTaken')
+      .mockImplementation(async (name) => name === 'Max')
+    const app = await setupApp()
+
+    const taken = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: ' Max' },
+    })
+    const free = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: ' Moritz ' },
+    })
+
+    expect(takenMock).toHaveBeenNthCalledWith(1, 'Max', 3)
+    expect(taken.statusCode).toBe(400)
+    expect(taken.json<ErrorBody>().code).toBe('usernameTaken')
+    expect(free.statusCode).toBe(200)
+    expect(updateMock).toHaveBeenCalledOnce()
+    expect(updateMock).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ username: 'Moritz' }) as unknown,
+    )
+  })
+
+  it('should not check a username that differs only by surrounding spaces', async () => {
+    mockUser(existingUser)
+    const takenMock = vi.spyOn(UsersRepository.prototype, 'isNameTaken')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: ' user1 ' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(takenMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a blank username', async () => {
+    const updateMock = mockUser(existingUser)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: '  ' },
+    })
+
+    expect(response.statusCode).toBe(400)
     expect(updateMock).not.toHaveBeenCalled()
   })
 

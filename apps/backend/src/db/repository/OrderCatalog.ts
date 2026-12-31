@@ -7,12 +7,18 @@ import itemTagAssociationsTable from '../schema/orders/itemTagAssociations'
 import paymentMethodsTable from '../schema/orders/paymentMethods'
 import ordersTable from '../schema/orders/orders'
 import filesTable from '../schema/independent/files'
+import discountTargetsTable from '../schema/orders/discountTargets'
 import OrderError from '../../services/orders/OrderError'
 import {
   bundleAvailability,
   bundleTags,
 } from '../../services/orders/orderLines'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
+import DiscountsRepository, { type CurrentDiscount } from './Discounts'
+import effectivePrice, {
+  isTargeted,
+  type PricedEntry,
+} from '@repo/shared/src/api/general/orders/effectivePrice'
 import type {
   OrderCatalogPayload,
   OrderLineContent,
@@ -28,6 +34,7 @@ import {
   ORDER_LINE_MAX_QUANTITY,
   ORDER_STOCK_MAX,
 } from '@repo/shared/src/api/general/orders/orderTypes'
+import { DiscountTargetKind } from '@repo/shared/src/api/admin/orders/discounts.schema'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
@@ -40,6 +47,15 @@ export interface CatalogImage {
 type BundleContent = OrderLineContent & { stock: number | null }
 
 const catalogTables = { items: itemsTable, bundles: itemGroupsTable }
+
+// Whether the discount names an entry of the offer, by the same match the prices use
+const targetsAnyOf = (
+  discount: CurrentDiscount,
+  entries: readonly PricedEntry[],
+): boolean =>
+  discount.targets.some((target) =>
+    entries.some((entry) => isTargeted(target, entry)),
+  )
 
 const itemColumns = {
   id: itemsTable.id,
@@ -108,7 +124,12 @@ class OrderCatalogRepository {
 
   // What attendees can order: the active items, the active bundles, whatever their items are switched to, with how
   // many of them the current stock of their items allows, and the active payment methods; each sorted by name
-  async findOffer(): Promise<OrderCatalogPayload> {
+  // Prices the offer at `now`, the daily windows of the discounts read in `timeZone`, the party's zone. The discounts
+  // that run later come along, so the shop can work the prices out again when one starts or ends.
+  async findOffer(
+    now: Date,
+    timeZone: string,
+  ): Promise<Omit<OrderCatalogPayload, 'serverNow'>> {
     const items = await this.db
       .select(itemColumns)
       .from(itemsTable)
@@ -139,26 +160,55 @@ class OrderCatalogRepository {
       .where(eq(paymentMethodsTable.isActive, true))
       .orderBy(asc(paymentMethodsTable.name), asc(paymentMethodsTable.id))
       .execute()
+    const current = await new DiscountsRepository(this.db).findCurrent(now)
+
+    const entries: PricedEntry[] = []
+    const priced = (entry: PricedEntry) => {
+      entries.push(entry)
+      return {
+        ...effectivePrice(entry, now, current, timeZone),
+        listPrice: entry.listPrice,
+      }
+    }
+
+    const offeredItems = items.map((item) => {
+      const tagIds = tagIdsByItem.get(item.id) ?? []
+      return {
+        ...item,
+        ...priced({ kind: 'item', id: item.id, listPrice: item.price, tagIds }),
+        tagIds,
+      }
+    })
+    const offeredBundles = bundles.map((bundle) => {
+      const bundleContents = contents.get(bundle.id) ?? []
+      const tagIds = bundleTags(
+        bundleContents.map((content) => tagIdsByItem.get(content.itemId) ?? []),
+      )
+      return {
+        ...bundle,
+        ...priced({
+          kind: 'itemGroup',
+          id: bundle.id,
+          listPrice: bundle.price,
+        }),
+        available: bundleAvailability(bundleContents),
+        contents: bundleContents.map(toLineContent),
+        tagIds,
+      }
+    })
 
     return {
-      items: items.map((item) => ({
-        ...item,
-        tagIds: tagIdsByItem.get(item.id) ?? [],
-      })),
-      bundles: bundles.map((bundle) => {
-        const bundleContents = contents.get(bundle.id) ?? []
-        return {
-          ...bundle,
-          available: bundleAvailability(bundleContents),
-          contents: bundleContents.map(toLineContent),
-          tagIds: bundleTags(
-            bundleContents.map(
-              (content) => tagIdsByItem.get(content.itemId) ?? [],
-            ),
-          ),
-        }
-      }),
+      items: offeredItems,
+      bundles: offeredBundles,
       paymentMethods,
+      discounts: current
+        .filter((discount) => targetsAnyOf(discount, entries))
+        .map(({ startsAt, endsAt, ...discount }) => ({
+          ...discount,
+          targets: [...discount.targets],
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+        })),
     }
   }
 
@@ -349,6 +399,24 @@ class OrderCatalogRepository {
     )
   }
 
+  // A target has no foreign key, so the delete of an item or bundle takes its targets along. Otherwise one would stay
+  // among a discount's targets, and as a restore can lower the next id, it could later match a new item.
+  private async removeDiscountTargets(
+    transaction: Transaction,
+    kind: DiscountTargetKind,
+    targetId: number,
+  ) {
+    await transaction
+      .delete(discountTargetsTable)
+      .where(
+        and(
+          eq(discountTargetsTable.kind, kind),
+          eq(discountTargetsTable.targetId, targetId),
+        ),
+      )
+      .execute()
+  }
+
   // Refuses an item a bundle holds, it is taken out of the bundle first; the orders keep its name and price. Locks the
   // item's row, so a bundle can't take it in between the check and the delete. Resolves the item's image for the
   // caller to delete the file, null when there is no such item.
@@ -374,6 +442,11 @@ class OrderCatalogRepository {
           .delete(itemsTable)
           .where(eq(itemsTable.id, id))
           .execute()
+        await this.removeDiscountTargets(
+          transaction,
+          DiscountTargetKind.ITEM,
+          id,
+        )
         return image
       },
       { isolationLevel: 'read committed' },
@@ -442,6 +515,11 @@ class OrderCatalogRepository {
           .delete(itemGroupsTable)
           .where(eq(itemGroupsTable.id, id))
           .execute()
+        await this.removeDiscountTargets(
+          transaction,
+          DiscountTargetKind.ITEM_GROUP,
+          id,
+        )
         return image
       },
       { isolationLevel: 'read committed' },

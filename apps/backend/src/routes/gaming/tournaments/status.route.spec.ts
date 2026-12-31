@@ -7,15 +7,20 @@ import TournamentRepository from '../../../db/repository/Tournament'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
 import { storedTournament } from '../../../../tests/tournament/stored'
 import statusRoute from './status.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
-const inject = async (payload: object, url = '/tournaments/3/status') => {
-  const app = await setupFastify()
-  app.register(statusRoute, { prefix: '/tournaments' })
-  return await app.inject({ method: 'PUT', url, payload })
-}
+// The orga who changes the status is user 5, who follows no game unless a spec says so
+const inject = async (payload: object, url = '/tournaments/3/status') =>
+  await injectAs(statusRoute, { method: 'PUT', url, payload })
+
+const NOT_STARTED = [
+  TournamentStatus.DRAFT,
+  TournamentStatus.REGISTRATION,
+  TournamentStatus.CHECK_IN,
+]
 
 describe('PUT /gaming/tournaments/:id/status', () => {
   it('should need a permission and publish the tournaments topic', async () => {
@@ -39,12 +44,16 @@ describe('PUT /gaming/tournaments/:id/status', () => {
   })
 
   it.each([
-    TournamentStatus.DRAFT,
-    TournamentStatus.REGISTRATION,
-    TournamentStatus.CHECK_IN,
+    [TournamentStatus.DRAFT, NOT_STARTED],
+    // An opening only counts when it changes the row, so of two at once only one tells the followers
+    [
+      TournamentStatus.REGISTRATION,
+      [TournamentStatus.DRAFT, TournamentStatus.CHECK_IN],
+    ],
+    [TournamentStatus.CHECK_IN, NOT_STARTED],
   ])(
     'should set the status %s from a tournament that is not started',
-    async (status) => {
+    async (status, from) => {
       const setStatusMock = vi
         .spyOn(TournamentRepository.prototype, 'setStatus')
         .mockResolvedValue(true)
@@ -56,15 +65,7 @@ describe('PUT /gaming/tournaments/:id/status', () => {
       const response = await inject({ status })
 
       expect(response.statusCode).toBe(200)
-      expect(setStatusMock).toHaveBeenCalledWith(
-        3,
-        [
-          TournamentStatus.DRAFT,
-          TournamentStatus.REGISTRATION,
-          TournamentStatus.CHECK_IN,
-        ],
-        status,
-      )
+      expect(setStatusMock).toHaveBeenCalledWith(3, from, status)
     },
   )
 
@@ -127,18 +128,31 @@ describe('PUT /gaming/tournaments/:id/status', () => {
       before: TournamentStatus = TournamentStatus.DRAFT,
       gameName: string | null = 'Quake',
     ) => {
-      vi.spyOn(TournamentRepository.prototype, 'setStatus').mockResolvedValue(
-        true,
+      // The stored row, which setStatus changes only from one of the given statuses, as the database does. The write
+      // takes a moment, so two requests at once both read the row before either changed it.
+      const stored = { status: before }
+      vi.spyOn(TournamentRepository.prototype, 'setStatus').mockImplementation(
+        async (_id, from, to) => {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+          if (!from.includes(stored.status)) {
+            return false
+          }
+          stored.status = to
+          return true
+        },
       )
-      vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
-        ...storedTournament({
-          id: 3,
-          name: 'LAN Cup',
-          status: before,
-          gameName,
-        }),
-        gameEtiId: null,
-      })
+      vi.spyOn(TournamentRepository.prototype, 'findById').mockImplementation(
+        () =>
+          Promise.resolve({
+            ...storedTournament({
+              id: 3,
+              name: 'LAN Cup',
+              status: stored.status,
+              gameName,
+            }),
+            gameEtiId: null,
+          }),
+      )
       vi.spyOn(
         TournamentRepository.prototype,
         'findMemberUserIds',
@@ -161,6 +175,22 @@ describe('PUT /gaming/tournaments/:id/status', () => {
       expect(followersMock).toHaveBeenCalledWith('Quake')
       expect(notifyMock).toHaveBeenCalledWith(
         [6, 8],
+        NotificationKey.FOLLOWED_GAME_TOURNAMENT,
+        { tournament: 'LAN Cup', tournamentId: 3, game: 'Quake' },
+      )
+    })
+
+    it('should leave out the orga who opened it', async () => {
+      const { notifyMock } = setup()
+      vi.spyOn(
+        GameFollowsRepository.prototype,
+        'findFollowers',
+      ).mockResolvedValue([ATTENDEE.userId, 6])
+
+      await inject({ status: TournamentStatus.REGISTRATION })
+
+      expect(notifyMock).toHaveBeenCalledWith(
+        [6],
         NotificationKey.FOLLOWED_GAME_TOURNAMENT,
         { tournament: 'LAN Cup', tournamentId: 3, game: 'Quake' },
       )
@@ -192,9 +222,24 @@ describe('PUT /gaming/tournaments/:id/status', () => {
     it('should notify nothing when the sign-up was open already', async () => {
       const { notifyMock } = setup(TournamentStatus.REGISTRATION)
 
-      await inject({ status: TournamentStatus.REGISTRATION })
+      const response = await inject({ status: TournamentStatus.REGISTRATION })
 
+      expect(response.statusCode).toBe(200)
       expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it('should notify once for two openings at once', async () => {
+      const { notifyMock } = setup()
+
+      const responses = await Promise.all([
+        inject({ status: TournamentStatus.REGISTRATION }),
+        inject({ status: TournamentStatus.REGISTRATION }),
+      ])
+
+      expect(responses.map((response) => response.statusCode)).toEqual([
+        200, 200,
+      ])
+      expect(notifyMock).toHaveBeenCalledOnce()
     })
 
     it('should notify nothing for a tournament without a game', async () => {

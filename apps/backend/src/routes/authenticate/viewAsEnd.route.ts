@@ -41,6 +41,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       await setSessionCookie(fastify, reply, user)
+      // The sockets carry the permissions of the old view, and the other tabs would keep its menu and banner: closed with
+      // the session-ended code, they reconnect with the new cookie and reload the user.
+      fastify.liveUpdates.closeUser(userId)
       auditRequest(request, { change: { action: 'viewAsEnd' } })
     },
   )

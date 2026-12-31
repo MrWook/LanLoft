@@ -7,7 +7,9 @@ import type { SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seat
 import type { DraftElement, DraftPlan, DraftSeat } from './draft'
 import {
   addElement,
+  canRotateElement,
   duplicateElements,
+  isElementInHall,
   isSeatLabelTaken,
   moveElements,
   nextSeatLabel,
@@ -249,6 +251,46 @@ describe('rotateElement', () => {
       x: 1020,
       widthCm: 180,
     })
+  })
+
+  it('should refuse to turn an element whose turned size does not fit the hall', () => {
+    const plan: DraftPlan = {
+      ...planOf(
+        table('wall', 0, 0, {
+          kind: SeatingElementKind.WALL,
+          widthCm: 3000,
+          depthCm: 10,
+        }),
+      ),
+      widthCm: 3000,
+      depthCm: 1000,
+    }
+
+    expect(canRotateElement(plan, 'wall')).toBe(false)
+    expect(rotateElement(plan, 'wall')).toBe(plan)
+  })
+
+  it('should allow the turn of an element whose turned size fits', () => {
+    expect(canRotateElement(planOf(table('a', 100, 200)), 'a')).toBe(true)
+    expect(canRotateElement(planOf(table('a', 100, 200)), 'missing')).toBe(
+      false,
+    )
+  })
+})
+
+describe('isElementInHall', () => {
+  const hall = { widthCm: 1200, depthCm: 1960 }
+
+  it('should take an element that ends at the walls', () => {
+    expect(isElementInHall(hall, table('a', 1120, 1780))).toBe(true)
+  })
+
+  it.each([
+    ['past the right wall', table('a', 1130, 0)],
+    ['past the back wall', table('a', 0, 1790)],
+    ['before the left wall', table('a', -10, 0)],
+  ])('should refuse an element %s', (_, element) => {
+    expect(isElementInHall(hall, element)).toBe(false)
   })
 })
 

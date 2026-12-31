@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
+import { eq } from 'drizzle-orm'
+import settingsTable from '~/src/db/schema/independent/settings'
 import {
   CHAT_UNREAD_CAP,
   ChatConversationKind,
@@ -11,7 +13,10 @@ import ChatBlocksTestRepository from '~/tests/db/repositories/ChatBlocksTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
-import ChatConversationsRepository from './ChatConversations'
+import UsersRepository from '../Users'
+import ChatConversationsRepository, {
+  ChatMemberGone,
+} from './ChatConversations'
 
 describe('ChatConversationsRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -279,7 +284,7 @@ describe('ChatConversationsRepository', () => {
         memberIds: [],
       })
 
-      await repository.markRead(room.id, user, first.id)
+      await repository.markRead(room, user, first.id)
 
       expect(await find()).toMatchObject({
         unreadCount: 1,
@@ -635,6 +640,97 @@ describe('ChatConversationsRepository', () => {
     })
   })
 
+  describe('while a member is being removed', () => {
+    // the removal and the write each need a connection of their own
+    let pool: Pool
+    let poolDb: ReturnType<typeof drizzle>
+
+    beforeAll(() => {
+      pool = mysql.createPool({
+        host: process.env.TEST_DB_HOST!,
+        port: Number(process.env.TEST_DB_PORT),
+        user: process.env.TEST_DB_USER!,
+        password: process.env.TEST_DB_PASSWORD!,
+        database: process.env.TEST_DB_NAME!,
+        connectionLimit: 2,
+      })
+      poolDb = drizzle({ client: pool })
+    })
+
+    afterAll(async () => {
+      await pool.end()
+    })
+
+    // Starts the write while the removal holds the removed user's row and lets the removal commit afterwards.
+    const writeDuringRemoval = async (
+      removedId: number,
+      write: (poolRepository: ChatConversationsRepository) => Promise<unknown>,
+    ) => {
+      const writing: { result?: Promise<unknown> } = {}
+      const removal = new UsersRepository(poolDb).remove(
+        removedId,
+        async () => {
+          writing.result = write(new ChatConversationsRepository(poolDb)).catch(
+            (error: unknown) => error,
+          )
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        },
+        async (transaction) => {
+          await new ChatConversationsRepository(poolDb).removeOfUser(
+            removedId,
+            transaction,
+          )
+        },
+      )
+      expect(await removal).toBe('removed')
+      return await writing.result
+    }
+
+    it('should refuse a direct message with the removed partner', async () => {
+      const [opener, partner] = [await seedUser(), await seedUser()]
+
+      const result = await writeDuringRemoval(partner, (poolRepository) =>
+        poolRepository.findOrCreateDirect(opener, partner),
+      )
+
+      expect(result).toBeInstanceOf(ChatMemberGone)
+      expect(
+        await repository.findByDirectKeyForTest(
+          `${Math.min(opener, partner)}:${Math.max(opener, partner)}`,
+        ),
+      ).toEqual([])
+    })
+
+    it('should refuse a group with the removed member and create nothing', async () => {
+      const [owner, member] = [await seedUser(), await seedUser()]
+      const before = await repository.findForUser(owner)
+
+      const result = await writeDuringRemoval(member, (poolRepository) =>
+        poolRepository.createGroup(owner, 'someName', [member]),
+      )
+
+      expect(result).toBeInstanceOf(ChatMemberGone)
+      expect(await repository.findForUser(owner)).toEqual(before)
+    })
+
+    it('should refuse to add the removed member to a group without deadlocking', async () => {
+      const [owner, added] = [await seedUser(), await seedUser()]
+      const group = await seedConversation({ ownerId: owner, name: 'before' })
+      await repository.seedMember(group.id, owner)
+
+      const result = await writeDuringRemoval(added, (poolRepository) =>
+        poolRepository.editGroup(group.id, {
+          name: 'renamed',
+          memberIds: [added],
+        }),
+      )
+
+      expect(result).toBeInstanceOf(ChatMemberGone)
+      expect((await repository.findEntry(group.id))?.name).toBe('before')
+      expect(await repository.findMemberIds(group.id)).toEqual([owner])
+    })
+  })
+
   describe('leave', () => {
     it('should hand a group to the longest member when the owner leaves, and delete it with the last', async () => {
       const [owner, longest, newest] = [
@@ -705,6 +801,63 @@ describe('ChatConversationsRepository', () => {
 
       expect(await repository.findLeaverIds(group.id)).toEqual([])
     })
+
+    describe('while the leaver is being removed', () => {
+      // the removal and the leave each need a connection of their own
+      let pool: Pool
+      let poolDb: ReturnType<typeof drizzle>
+
+      beforeAll(() => {
+        pool = mysql.createPool({
+          host: process.env.TEST_DB_HOST!,
+          port: Number(process.env.TEST_DB_PORT),
+          user: process.env.TEST_DB_USER!,
+          password: process.env.TEST_DB_PASSWORD!,
+          database: process.env.TEST_DB_NAME!,
+          connectionLimit: 2,
+        })
+        poolDb = drizzle({ client: pool })
+      })
+
+      afterAll(async () => {
+        await pool.end()
+      })
+
+      it('should neither deadlock nor fail when the group is a feature group', async () => {
+        const [leaver, other] = [await seedUser(), await seedUser()]
+        const group = await seedConversation({
+          ownerFeature: 'tournament',
+          ownerFeatureId: 1,
+        })
+        await repository.seedMember(group.id, leaver)
+        await repository.seedMember(group.id, other)
+        const leaving: { result?: Promise<unknown> } = {}
+
+        // The leave deletes the leaver's member row while the removal holds the leaver's row, and the removal's
+        // cascade then deletes that member row.
+        const removal = new UsersRepository(poolDb).remove(
+          leaver,
+          async () => {
+            leaving.result = new ChatConversationsRepository(poolDb).leave(
+              group.id,
+              leaver,
+            )
+            await new Promise((resolve) => setTimeout(resolve, 500))
+          },
+          async (transaction) => {
+            await new ChatConversationsRepository(poolDb).removeOfUser(
+              leaver,
+              transaction,
+            )
+          },
+        )
+
+        expect(await removal).toBe('removed')
+        expect(await leaving.result).toEqual({ outcome: 'leaverRemoved' })
+        expect(await repository.findMemberIds(group.id)).toEqual([other])
+        expect(await repository.findLeaverIds(group.id)).toEqual([])
+      })
+    })
   })
 
   describe('markRead', () => {
@@ -715,21 +868,81 @@ describe('ChatConversationsRepository', () => {
       const readOf = async () =>
         (await repository.findMembers(group.id)).at(0)?.lastReadMessageId
 
-      await repository.markRead(group.id, user, 10)
+      await repository.markRead(group, user, 10)
       expect(await readOf()).toBe(10)
 
-      await repository.markRead(group.id, user, 4)
+      await repository.markRead(group, user, 4)
       expect(await readOf()).toBe(10)
 
-      await repository.markRead(group.id, user, 12)
+      await repository.markRead(group, user, 12)
       expect(await readOf()).toBe(12)
+    })
+
+    it('should give a reader of a room a row, but bring no removed member of a group or direct message back', async () => {
+      const [user, partner] = [await seedUser(), await seedUser()]
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1010,
+      })
+      const group = await seedConversation()
+      const direct = await repository.seedDirect(partner, await seedUser())
+      conversationIds.push(direct.id)
+
+      await repository.markRead(room, user, 3)
+      await repository.markRead(group, user, 3)
+      await repository.markRead(direct, user, 3)
+
+      expect(
+        (await repository.findMembers(room.id)).map((member) => [
+          member.userId,
+          member.lastReadMessageId,
+        ]),
+      ).toEqual([[user, 3]])
+      expect(await repository.findMembers(group.id)).toEqual([])
+      expect(
+        (await repository.findMembers(direct.id)).map(
+          (member) => member.userId,
+        ),
+      ).not.toContain(user)
+    })
+
+    it('should answer false for a room deleted after it was read', async () => {
+      const user = await seedUser()
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1011,
+      })
+      await repository.deleteEntries([room.id])
+
+      expect(await repository.markRead(room, user, 3)).toBe(false)
+      expect(await repository.findMembers(room.id)).toEqual([])
+    })
+
+    it('should answer false for a reader removed after the read was checked', async () => {
+      const user = await seedUser()
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1012,
+      })
+      await usersRepository.deleteEntry(user)
+
+      expect(await repository.markRead(room, user, 3)).toBe(false)
+      expect(await repository.findMembers(room.id)).toEqual([])
+    })
+
+    it('should answer true once the marker moved', async () => {
+      const user = await seedUser()
+      const group = await seedConversation()
+      await repository.seedMember(group.id, user)
+
+      expect(await repository.markRead(group, user, 3)).toBe(true)
     })
   })
 
   describe('rooms', () => {
     it('should create a room at the end, rename, reorder and remove it', async () => {
-      const first = await repository.createRoom('first')
-      const second = await repository.createRoom('second')
+      const first = await repository.createRoom('first', false)
+      const second = await repository.createRoom('second', true)
       conversationIds.push(first, second)
       const own = async () =>
         (await repository.findRooms())
@@ -744,20 +957,102 @@ describe('ChatConversationsRepository', () => {
       await repository.reorderRooms([second, first])
       expect(await own()).toEqual([second, first])
 
-      await repository.renameRoom(first, 'renamed')
+      await repository.editRoom(first, { name: 'renamed', isReadOnly: false })
       expect((await repository.findEntry(first))?.name).toBe('renamed')
 
-      expect(await repository.removeRoom(first)).toBe(true)
-      expect(await repository.removeRoom(first)).toBe(false)
+      expect((await repository.removeRoom(first)).isRemoved).toBe(true)
+      expect((await repository.removeRoom(first)).isRemoved).toBe(false)
     })
 
     it('should not rename or remove a group as a room', async () => {
       const group = await seedConversation({ name: 'someGroup' })
 
-      await repository.renameRoom(group.id, 'renamed')
+      await repository.editRoom(group.id, { name: 'renamed', isReadOnly: true })
 
       expect((await repository.findEntry(group.id))?.name).toBe('someGroup')
-      expect(await repository.removeRoom(group.id)).toBe(false)
+      expect((await repository.findEntry(group.id))?.isReadOnly).toBe(false)
+      expect((await repository.removeRoom(group.id)).isRemoved).toBe(false)
+    })
+
+    it('should store and list isReadOnly of a room', async () => {
+      const room = await repository.createRoom('news', true)
+      conversationIds.push(room)
+      const user = await seedUser()
+
+      expect((await repository.findEntry(room))?.isReadOnly).toBe(true)
+      const listed = (await repository.findForUser(user)).find(
+        (entry) => entry.id === room,
+      )
+      expect(listed?.isReadOnly).toBe(true)
+
+      await repository.editRoom(room, { name: 'news', isReadOnly: false })
+      expect((await repository.findEntry(room))?.isReadOnly).toBe(false)
+    })
+
+    describe('announcementsChatRoomId', () => {
+      const SETTING = 'announcementsChatRoomId'
+      const setSetting = async (value: string) => {
+        await drizzleSetup.db
+          .insert(settingsTable)
+          .values({ name: SETTING, value })
+          .execute()
+      }
+      const readSetting = async () =>
+        (
+          await drizzleSetup.db
+            .select()
+            .from(settingsTable)
+            .where(eq(settingsTable.name, SETTING))
+            .execute()
+        ).at(0)?.value
+      afterEach(async () => {
+        await drizzleSetup.db
+          .delete(settingsTable)
+          .where(eq(settingsTable.name, SETTING))
+          .execute()
+      })
+
+      it('should clear announcementsChatRoomId when its room becomes writable', async () => {
+        const room = await repository.createRoom('news', true)
+        conversationIds.push(room)
+        await setSetting(String(room))
+
+        const kept = await repository.editRoom(room, {
+          name: 'news',
+          isReadOnly: true,
+        })
+        expect(kept.isAnnouncementsRoomCleared).toBe(false)
+        expect(await readSetting()).toBe(String(room))
+
+        const cleared = await repository.editRoom(room, {
+          name: 'news',
+          isReadOnly: false,
+        })
+        expect(cleared.isAnnouncementsRoomCleared).toBe(true)
+        expect(await readSetting()).toBe('')
+      })
+
+      it('should keep announcementsChatRoomId of another room', async () => {
+        const room = await repository.createRoom('news', true)
+        conversationIds.push(room)
+        await setSetting(String(room + 1000))
+
+        await repository.editRoom(room, { name: 'news', isReadOnly: false })
+
+        expect(await readSetting()).toBe(String(room + 1000))
+      })
+
+      it('should clear announcementsChatRoomId of the removed room', async () => {
+        const room = await repository.createRoom('news', true)
+        await setSetting(String(room))
+
+        expect(await repository.removeRoom(room)).toEqual({
+          isRemoved: true,
+          isAnnouncementsRoomCleared: true,
+        })
+
+        expect(await readSetting()).toBe('')
+      })
     })
   })
 

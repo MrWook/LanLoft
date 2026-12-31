@@ -101,6 +101,35 @@ describe('DialogLogin', () => {
     expect(screen.queryByText('register.title')).not.toBeInTheDocument()
   })
 
+  it('shows the link while the help desk is active', async () => {
+    useSettings().settings.value.activeMenuKeys = ['party', 'helpDesk']
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    expect(screen.getByTestId('forgot-password-link')).toBeInTheDocument()
+  })
+
+  it('hides the link while it is off', async () => {
+    useSettings().settings.value.activeMenuKeys = ['party', 'faq']
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    expect(screen.queryByTestId('forgot-password-link')).not.toBeInTheDocument()
+  })
+
+  it('should swap the login for the forgot-password dialog', async () => {
+    useSettings().settings.value.activeMenuKeys = ['party', 'helpDesk']
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    await userEvent.click(screen.getByTestId('forgot-password-link'))
+
+    expect(await screen.findByText('forgotPassword.title')).toBeVisible()
+    await waitFor(() => {
+      expect(screen.getByText('login.title')).not.toBeVisible()
+    })
+  })
+
   it('should swap the login for the sign-up', async () => {
     useSettings().settings.value.config.selfRegistration = true
     renderComponent(DialogLogin)
@@ -175,6 +204,33 @@ describe('DialogLogin', () => {
     expect(
       screen.queryByRole('button', { name: /login.login/ }),
     ).not.toBeInTheDocument()
+  })
+
+  it('should log in once for a double click', async () => {
+    const answer = Promise.withResolvers<object>()
+    vi.mocked(useApiCall).mockReturnValue(answer.promise)
+    renderComponent(DialogLogin)
+    await openDialog()
+    await fillForm('admin', 'secret')
+    const submit = screen.getByRole('button', { name: 'form.submit' })
+
+    await userEvent.click(submit)
+    await userEvent.click(submit)
+    answer.resolve({
+      exp: '2099-01-01T00:00:00.000Z',
+      username: 'admin',
+      userId: 1,
+      permissions: [],
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText('login.title')).not.toBeVisible()
+    })
+    expect(
+      vi
+        .mocked(useApiCall)
+        .mock.calls.filter(([url]) => url === '/authenticate/login'),
+    ).toHaveLength(1)
   })
 
   it.each([

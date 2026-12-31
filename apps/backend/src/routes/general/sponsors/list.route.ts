@@ -16,7 +16,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.get(
     '',
     { schema, config: { isPermissionNeeded: false, name: 'sponsorsList' } },
-    async () => ({ sponsors: await new SponsorsRepository(fastify.db).list() }),
+    async () => {
+      const sponsors = await new SponsorsRepository(fastify.db).list()
+      return { sponsors }
+    },
   )
 }
 

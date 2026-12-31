@@ -150,6 +150,8 @@ beforeEach(() => {
   // a compiler macro in Nuxt, which the layout of a page is read from
   vi.stubGlobal('definePageMeta', vi.fn())
   vi.stubGlobal('useRoute', () => route)
+  // the same route, so a spec sets it once through useRoute()
+  vi.stubGlobal('useRouter', () => ({ currentRoute: computed(() => route) }))
   vi.stubGlobal('navigateTo', vi.fn())
   // a spec runs the guard it registered: vi.mocked(onBeforeRouteLeave).mock.calls
   vi.stubGlobal('onBeforeRouteLeave', vi.fn())
@@ -165,6 +167,8 @@ beforeEach(() => {
     }),
   )
   vi.stubGlobal('reloadNuxtApp', vi.fn())
+  // a spec runs the callback it registered: vi.mocked(onNuxtReady).mock.calls
+  vi.stubGlobal('onNuxtReady', vi.fn())
   vi.stubGlobal('refreshNuxtData', vi.fn())
   vi.stubGlobal(
     'createError',

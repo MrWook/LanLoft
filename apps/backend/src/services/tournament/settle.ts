@@ -2,11 +2,18 @@ import {
   TournamentMatchStage,
   TournamentMatchStatus,
   TournamentMode,
+  TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import type { ResolvedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import {
+  swissRoundCount,
+  type ResolvedTournamentSettings,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { addThirdPlaceMatch, generateElimination } from './generateElimination'
+import { createSwissRound } from './generateSwiss'
 import { computeGroupStandings, seedOf } from './leagueTable'
 import { advanceCount, createMatch, isEliminationStage } from './matchKey'
+import { pairSwiss } from './pairSwiss'
+import { swissStandings } from './swissTable'
 import type { EngineMatch, EngineTournament } from './types'
 
 const { PENDING, READY, DONE } = TournamentMatchStatus
@@ -296,6 +303,93 @@ const addBracketReset = (
   return true
 }
 
+// Swiss: once every match of the last round is done, the teams that still play are paired for the next round, by
+// their points and without a rematch. After the last round the best of them play the top cut, a single elimination
+// seeded by the Swiss table; a withdrawn team is drawn for neither.
+const addSwissRound = (
+  matches: EngineMatch[],
+  tournament: EngineTournament,
+): boolean => {
+  const rounds = matches.filter(
+    (match) => match.stage === TournamentMatchStage.ROUND,
+  )
+
+  if (
+    tournament.mode !== TournamentMode.SWISS ||
+    rounds.length === 0 ||
+    !rounds.every((match) => match.status === DONE) ||
+    matches.some((match) => match.stage === TournamentMatchStage.PLAYOFFS)
+  ) {
+    return false
+  }
+
+  const { settings, teams } = tournament
+  const lastRound = Math.max(...rounds.map((match) => match.round))
+  const withdrawn = new Set(
+    teams.filter((team) => team.isWithdrawn).map((team) => team.id),
+  )
+  const table = swissStandings({
+    teams: teams.map((team) => ({
+      id: team.id,
+      seed: team.seed,
+      status: withdrawn.has(team.id)
+        ? TournamentTeamStatus.WITHDRAWN
+        : TournamentTeamStatus.PLAYING,
+    })),
+    matches: rounds,
+  }).filter((standing) => !withdrawn.has(standing.teamId))
+
+  if (table.length < 2) {
+    return false
+  }
+
+  if (lastRound < swissRoundCount(settings.rounds, teams.length)) {
+    const byeTeamIds = new Set(
+      rounds.flatMap((match) =>
+        match.isBye ? match.teams.map((team) => team.teamId) : [],
+      ),
+    )
+    const draw = pairSwiss(
+      table.map((standing) => ({
+        id: standing.teamId,
+        halfPoints: standing.points * 2,
+        seed: seedOf(tournament, standing.teamId),
+        hadBye: byeTeamIds.has(standing.teamId),
+      })),
+      rounds.flatMap((match): [number, number][] => {
+        const [first, second] = match.teams
+
+        return match.isBye || match.teams.length !== 2
+          ? []
+          : [[first.teamId, second.teamId]]
+      }),
+    )
+
+    matches.push(...createSwissRound(lastRound + 1, draw.pairs, draw.byeTeamId))
+
+    return true
+  }
+
+  const cut = table.slice(0, settings.topCut)
+
+  if (cut.length < 2) {
+    return false
+  }
+
+  matches.push(
+    ...generateElimination({
+      teamIds: cut.map((standing) => standing.teamId),
+      matchSize: 2,
+      advancePerMatch: 1,
+      stage: TournamentMatchStage.PLAYOFFS,
+      group: null,
+      placeFrom: 1,
+    }),
+  )
+
+  return true
+}
+
 const STEPS: ((
   matches: EngineMatch[],
   tournament: EngineTournament,
@@ -305,6 +399,7 @@ const STEPS: ((
   addPlacementBrackets,
   addPlayoffs,
   addBracketReset,
+  addSwissRound,
 ]
 
 // Everything that follows from the results without anyone playing: byes, which matches are ready, and the matches

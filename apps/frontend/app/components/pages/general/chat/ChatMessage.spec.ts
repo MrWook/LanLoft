@@ -31,6 +31,9 @@ const renderMessage = (
     viewerId?: number
     canPin?: boolean
     isPinned?: boolean
+    isReadOnly?: boolean
+    canModerate?: boolean
+    nicknameOf?: (id: number) => string | undefined
   } = {},
 ) =>
   renderComponent(ChatMessage, {
@@ -51,6 +54,54 @@ const renderMessage = (
   })
 
 describe('ChatMessage', () => {
+  it('hides Reply in a read-only room for a non-moderator', () => {
+    renderMessage({ isReadOnly: true })
+
+    expect(screen.queryByTestId('chat-message-reply')).toBeNull()
+  })
+
+  it('keeps Reply in a read-only room for a moderator', () => {
+    renderMessage({ isReadOnly: true, canModerate: true })
+
+    expect(screen.getByTestId('chat-message-reply')).toBeInTheDocument()
+  })
+
+  it('names the author and the replied author as the users list does after a rename', () => {
+    renderMessage({
+      message: message({
+        replyTo: {
+          messageId: 9,
+          authorId: 6,
+          authorNickname: 'Bert',
+          firstLine: 'earlier',
+        },
+      }),
+      nicknameOf: (id) => ({ 5: 'Annika', 6: 'Berta' })[id],
+    })
+
+    expect(screen.getByTestId('chat-message-header')).toHaveTextContent(
+      'Annika',
+    )
+    expect(screen.getByTestId('chat-message-quote')).toHaveTextContent('Berta')
+  })
+
+  it('keeps the loaded names of authors the users list doesn’t know', () => {
+    renderMessage({
+      message: message({
+        replyTo: {
+          messageId: 9,
+          authorId: 6,
+          authorNickname: 'Bert',
+          firstLine: 'earlier',
+        },
+      }),
+      nicknameOf: () => undefined,
+    })
+
+    expect(screen.getByTestId('chat-message-header')).toHaveTextContent('Anna')
+    expect(screen.getByTestId('chat-message-quote')).toHaveTextContent('Bert')
+  })
+
   it('shows (edited)', () => {
     renderMessage({
       message: message({ editedAt: '2026-12-22T10:01:00.000Z' }),

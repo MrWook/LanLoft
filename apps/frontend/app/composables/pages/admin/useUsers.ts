@@ -11,7 +11,10 @@ import type {
   EditUserBodySchema,
   EditUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
-import type { RemoveUserPayloadSchema } from '@repo/shared/src/api/admin/users/removeUser.schema'
+import type {
+  RemoveUserPayloadSchema,
+  RemoveUserQuerySchema,
+} from '@repo/shared/src/api/admin/users/removeUser.schema'
 import {
   APPROVE_USERS_MAX,
   type ApproveUsersPayloadSchema,
@@ -62,13 +65,15 @@ export default function useUsers() {
   }
 
   // Rejecting deletes each sign-up on its own, as the delete route takes one user. The message path has no success
-  // text, so one toast counts them all instead of one per account. Resolves how many were rejected.
+  // text, so one toast counts them all instead of one per account. Resolves how many were rejected. pendingOnly keeps
+  // an account that another admin approved meanwhile: the server refuses it with userNotPending.
   const reject = async (ids: number[]) => {
     let rejected = 0
+    const query: RemoveUserQuerySchema = { pendingOnly: true }
     for (const id of ids) {
       const result = await useApiCall<RemoveUserPayloadSchema>(
         `${apiBasePath}/${id}`,
-        { method: 'delete' },
+        { method: 'delete', query },
         'pages.users.rejectMessage',
       )
       if (result) {

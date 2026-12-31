@@ -39,13 +39,23 @@
             :data-testid="`chat-conversation-${conversation.id}`"
             @click="emit('select', conversation.id)"
           >
-            <ChatOnlineDot v-if="isPartnerOnline(conversation)" />
+            <PresenceDot
+              v-if="conversation.partnerId !== null"
+              :user-id="conversation.partnerId"
+            />
             <VIcon
               v-else-if="featureIconOf(conversation)"
               :icon="featureIconOf(conversation)"
               size="small"
               class="chat-sidebar-feature-icon"
               data-testid="chat-feature-icon"
+            />
+            <VIcon
+              v-if="conversation.isReadOnly"
+              :icon="mdiBullhornOutline"
+              size="small"
+              class="chat-sidebar-feature-icon"
+              data-testid="chat-read-only-icon"
             />
             <span class="chat-sidebar-name">{{ nameOf(conversation) }}</span>
             <span
@@ -93,7 +103,12 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiAccountSearch, mdiPlus, mdiTournament } from '@mdi/js'
+import {
+  mdiAccountSearch,
+  mdiBullhornOutline,
+  mdiPlus,
+  mdiTournament,
+} from '@mdi/js'
 import {
   CHAT_UNREAD_CAP,
   ChatConversationKind,
@@ -101,12 +116,11 @@ import {
   type ChatConversation,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatSearch from '~/components/pages/general/chat/ChatSearch.vue'
-import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
+import PresenceDot from '~/components/PresenceDot.vue'
 
 interface Props {
   conversations: readonly ChatConversation[]
   openId: number | null
-  onlineIds: ReadonlySet<number>
   nicknameOf: (userId: number) => string | undefined
   canWrite: boolean
 }
@@ -188,11 +202,6 @@ const featureIconOf = (conversation: ChatConversation) => {
       return undefined
   }
 }
-
-const isPartnerOnline = (conversation: ChatConversation) =>
-  conversation.kind === ChatConversationKind.DIRECT &&
-  conversation.partnerId !== null &&
-  props.onlineIds.has(conversation.partnerId)
 
 // The backend counts one past the cap, so the cap and above reads as "more than 99"
 const unreadText = (count: number) =>

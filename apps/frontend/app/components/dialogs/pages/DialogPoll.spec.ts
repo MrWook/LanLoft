@@ -15,9 +15,11 @@ vi.mock('~/composables/pages/general/usePolls', () => ({
   default: () => ({ apiCreate, apiUpdate }),
 }))
 
-// Local times, so the expectations work in every timezone
-const now = new Date('2019-11-22T14:00:00')
-const isoDate = (localDateTime: string) => new Date(localDateTime).toISOString()
+// Wall clocks of the party's zone, Europe/Berlin (UTC+1 in November), which the expiry field shows and reads whatever
+// zone the machine running the spec is set to (try `TZ=America/New_York`)
+const berlin = (wallClock: string) => new Date(`${wallClock}+01:00`)
+const now = berlin('2019-11-22T14:00:00')
+const isoDate = (wallClock: string) => berlin(wallClock).toISOString()
 
 const poll: PollEntry = {
   id: 4,
@@ -88,7 +90,7 @@ describe('DialogPoll', () => {
       const view = renderComponent(DialogPoll, {
         props: { modelValue: false },
       })
-      vi.setSystemTime(new Date('2019-11-22T17:30:00'))
+      vi.setSystemTime(berlin('2019-11-22T17:30:00'))
 
       await view.rerender({ modelValue: true })
 
@@ -200,7 +202,14 @@ describe('DialogPoll', () => {
       })
       expect(view.emitted('save')).toEqual([[{ id: 8 }]])
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+
+      // the next opening starts from an empty form again
+      await view.rerender({ modelValue: false })
+      await view.rerender({ modelValue: true })
       expect(getTitle()).toHaveValue('')
+      expect(
+        getItems().map((item) => (item as HTMLInputElement).value),
+      ).toEqual(['', ''])
     })
 
     it('should stay open when creating fails', async () => {
@@ -234,6 +243,17 @@ describe('DialogPoll', () => {
         getItems().map((item) => (item as HTMLInputElement).value),
       ).toEqual(['CS2', 'Quake', 'Worms'])
       expect(screen.getByRole('button', { name: 'form.edit' })).toBeVisible()
+    })
+
+    it('should drop an edit a cancel discarded when the same poll opens again', async () => {
+      const view = renderDialog(poll)
+      await userEvent.clear(getTitle())
+      await userEvent.type(getTitle(), 'Changed')
+
+      await view.rerender({ modelValue: false, data: poll })
+      await view.rerender({ modelValue: true, data: poll })
+
+      expect(getTitle()).toHaveValue('Next game?')
     })
 
     it('should send the kept items with their ids and the new ones without', async () => {

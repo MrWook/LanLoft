@@ -48,12 +48,14 @@
           />
         </VCol>
         <VCol cols="12">
-          <!-- the native picker in the device zone, like the duty dialog -->
+          <!-- the native picker knows no zone, its value is read as a wall clock of the party's zone -->
           <VTextField
             v-model="model.deadline"
             name="deadline"
             type="datetime-local"
             :label="$t('pages.foodRuns.dialog.deadline')"
+            :hint="$t('form.partyTimeZoneHint', { timeZone })"
+            persistent-hint
             :rules="[ruleRequire, ruleFutureDeadline]"
             data-testid="food-run-dialog-deadline"
           />
@@ -112,7 +114,7 @@
 
 <script lang="ts" setup>
 import { mdiDelete, mdiPlus } from '@mdi/js'
-import { addHours, format, startOfHour } from 'date-fns'
+import { addHours, startOfHour } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import { formatPriceInput, parseTypedPrice } from '~/utils/orderPrice'
@@ -120,6 +122,8 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
 import useRestaurants from '~/composables/pages/general/useRestaurants'
 import useFoodRunMenuRules from '~/composables/pages/general/useFoodRunMenuRules'
+import useTimeZone from '~/composables/useTimeZone'
+import { fromDateTimeField, toDateTimeField } from '~/utils/wallClock'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
 import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
@@ -155,7 +159,7 @@ interface MenuRow {
 interface FoodRunForm {
   title: string
   description: string
-  // The local time of the datetime-local field, e.g. "2026-11-24T19:00".
+  // The wall clock of the datetime-local field in the party's zone, e.g. "2026-11-24T19:00".
   deadline: string
   menu: MenuRow[]
   // The saved restaurant the run starts from, which the create links the run to.
@@ -170,6 +174,7 @@ const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
 const $foodRuns = useFoodRuns()
 const $restaurants = useRestaurants()
+const { timeZone, inTimeZone } = useTimeZone()
 
 const isEdit = computed(() => Boolean(props.data))
 
@@ -193,12 +198,17 @@ const createRowOfRestaurant = (item: { name: string; price: number }) => ({
   price: formatPriceInput(item.price),
 })
 
-const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
+const toLocalDateTime = (date: Date) => toDateTimeField(date, timeZone.value)
+// The instant of a field's wall clock, an invalid date for an empty or unreadable one.
+const instantOf = (value: string) => fromDateTimeField(value, timeZone.value)
 
 const createEmptyForm = (): FoodRunForm => ({
   title: '',
   description: '',
-  deadline: toLocalDateTime(startOfHour(addHours(new Date(), 1))),
+  // The hour starts in the party's zone, which differs from the device's by more than whole hours in some zones.
+  deadline: toLocalDateTime(
+    startOfHour(addHours(new Date(), 1), { in: inTimeZone.value }),
+  ),
   // A run may start without a dish, the participants add theirs.
   menu: [],
   restaurantId: null,
@@ -257,7 +267,7 @@ const pickRestaurant = (id: number | null) => {
 // The server refuses a new run whose deadline passed. An edit may keep a deadline that passed, the host extends it or
 // the run stops taking orders.
 const isDeadlineValid = (value: string) =>
-  isEdit.value || new Date(value) > new Date()
+  isEdit.value || instantOf(value) > new Date()
 const ruleFutureDeadline = (value: string) =>
   !value ||
   isDeadlineValid(value) ||
@@ -310,7 +320,7 @@ const toChange = (row: MenuRow & { id: number }) => {
 const toRun = () => ({
   title: model.value.title.trim(),
   description: model.value.description.trim(),
-  deadline: new Date(model.value.deadline).toISOString(),
+  deadline: instantOf(model.value.deadline).toISOString(),
 })
 
 // Participants add and change dishes while the dialog is open, so the edit sends only what the host changed: a dish

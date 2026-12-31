@@ -1,11 +1,12 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, aliasedTable, inArray, sql } from 'drizzle-orm'
+import { count, eq, aliasedTable, inArray, sql } from 'drizzle-orm'
 import type {
   DownloadsTable,
   DownloadsTableNew,
 } from '../schema/independent/downloads'
 import downloadsTable from '../schema/independent/downloads'
 import filesTable from '../schema/independent/files'
+import downloadCategoriesTable from '../schema/independent/downloadCategories'
 
 export interface DownloadFiles {
   fileId: number | null
@@ -21,7 +22,8 @@ class DownloadsRepository {
     this.db = db
   }
 
-  async findAll() {
+  // All downloads, or the ones of the game with that name.
+  async findAll(gameName?: string) {
     return await this.db
       .select({
         id: downloadsTable.id,
@@ -35,6 +37,11 @@ class DownloadsRepository {
         agentFileName: downloadsTable.agentFileName,
         agentFileSize: downloadsTable.agentFileSize,
         fetchCount: downloadsTable.fetchCount,
+        categoryId: downloadsTable.categoryId,
+        categoryName: downloadCategoriesTable.name,
+        categoryPosition: downloadCategoriesTable.position,
+        gameName: downloadsTable.gameName,
+        isMustHave: downloadsTable.isMustHave,
         filename: fileAlias.name,
         imageName: imageAlias.name,
         filePath: fileAlias.filePath,
@@ -43,7 +50,26 @@ class DownloadsRepository {
       .from(downloadsTable)
       .leftJoin(fileAlias, eq(downloadsTable.fileId, fileAlias.id))
       .leftJoin(imageAlias, eq(downloadsTable.imageId, imageAlias.id))
+      .leftJoin(
+        downloadCategoriesTable,
+        eq(downloadsTable.categoryId, downloadCategoriesTable.id),
+      )
+      .where(
+        gameName === undefined
+          ? undefined
+          : eq(downloadsTable.gameName, gameName),
+      )
       .execute()
+  }
+
+  // The sign-up approval tells a new user how many downloads they should fetch first.
+  async countMustHaves(): Promise<number> {
+    const rows = await this.db
+      .select({ total: count() })
+      .from(downloadsTable)
+      .where(eq(downloadsTable.isMustHave, true))
+      .execute()
+    return rows.at(0)?.total ?? 0
   }
 
   async findById(id: number) {
@@ -59,6 +85,11 @@ class DownloadsRepository {
         checksum: downloadsTable.checksum,
         agentFileName: downloadsTable.agentFileName,
         agentFileSize: downloadsTable.agentFileSize,
+        categoryId: downloadsTable.categoryId,
+        categoryName: downloadCategoriesTable.name,
+        categoryPosition: downloadCategoriesTable.position,
+        gameName: downloadsTable.gameName,
+        isMustHave: downloadsTable.isMustHave,
         filename: fileAlias.name,
         imageName: imageAlias.name,
         filePath: fileAlias.filePath,
@@ -67,6 +98,10 @@ class DownloadsRepository {
       .from(downloadsTable)
       .leftJoin(fileAlias, eq(downloadsTable.fileId, fileAlias.id))
       .leftJoin(imageAlias, eq(downloadsTable.imageId, imageAlias.id))
+      .leftJoin(
+        downloadCategoriesTable,
+        eq(downloadsTable.categoryId, downloadCategoriesTable.id),
+      )
       .where(eq(downloadsTable.id, id))
       .execute()
 
@@ -108,6 +143,9 @@ class DownloadsRepository {
       agentFileName: data.agentFileName ?? null,
       agentFileSize: data.agentFileSize ?? null,
       fetchCount: data.fetchCount ?? 0,
+      categoryId: data.categoryId ?? null,
+      gameName: data.gameName ?? null,
+      isMustHave: data.isMustHave ?? false,
     }
   }
 

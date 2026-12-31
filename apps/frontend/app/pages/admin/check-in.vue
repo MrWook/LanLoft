@@ -144,7 +144,7 @@ import type { AttendanceEntry } from '@repo/shared/src/api/admin/attendance/list
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.checkIn'),
+  title: computed(() => $i18n.t('menu.admin.checkIn')),
 })
 
 const $attendance = useAttendance()

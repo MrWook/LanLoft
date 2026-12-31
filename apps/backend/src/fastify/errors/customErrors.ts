@@ -44,6 +44,7 @@ export enum ErrorCodes {
   tournamentMatchNotReady = 'tournamentMatchNotReady',
   tournamentResultInvalid = 'tournamentResultInvalid',
   tournamentResultLocked = 'tournamentResultLocked',
+  tournamentWithdrawUnsupported = 'tournamentWithdrawUnsupported',
   tournamentNotEnoughTeams = 'tournamentNotEnoughTeams',
   tournamentNotEnoughTeamsForGroups = 'tournamentNotEnoughTeamsForGroups',
   tournamentSettingsInvalid = 'tournamentSettingsInvalid',
@@ -61,6 +62,8 @@ export enum ErrorCodes {
   feedbackEmpty = 'feedbackEmpty',
   announcementTakeoverTargeted = 'announcementTakeoverTargeted',
   scheduledAnnouncementNoEnd = 'scheduledAnnouncementNoEnd',
+  scheduledAnnouncementMoved = 'scheduledAnnouncementMoved',
+  scheduledAnnouncementTooLate = 'scheduledAnnouncementTooLate',
   seatingSeatTaken = 'seatingSeatTaken',
   seatingOccupantChanged = 'seatingOccupantChanged',
   seatingSeatNotActive = 'seatingSeatNotActive',
@@ -81,8 +84,12 @@ export enum ErrorCodes {
   shopClosed = 'shopClosed',
   shopReopensInPast = 'shopReopensInPast',
   settingsHomeSectionsInvalid = 'settingsHomeSectionsInvalid',
+  settingsAnnouncementsRoomInvalid = 'settingsAnnouncementsRoomInvalid',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
+  orderPriceChanged = 'orderPriceChanged',
+  discountNotFound = 'discountNotFound',
+  discountInvalid = 'discountInvalid',
   orderStockTooHigh = 'orderStockTooHigh',
   orderLineTooLarge = 'orderLineTooLarge',
   orderBundleContentTooLarge = 'orderBundleContentTooLarge',
@@ -106,9 +113,11 @@ export enum ErrorCodes {
   orderPaidByBalance = 'orderPaidByBalance',
   userHasBalance = 'userHasBalance',
   userHasFoodRunShare = 'userHasFoodRunShare',
+  userHasChargedOrder = 'userHasChargedOrder',
   userHasLentPost = 'userHasLentPost',
   accountHasBalance = 'accountHasBalance',
   accountHasFoodRunShare = 'accountHasFoodRunShare',
+  accountHasChargedOrder = 'accountHasChargedOrder',
   accountHasLentPost = 'accountHasLentPost',
   tooManyRequests = 'tooManyRequests',
   usernameTaken = 'usernameTaken',
@@ -116,6 +125,9 @@ export enum ErrorCodes {
   registrationClosed = 'registrationClosed',
   downloadNameTaken = 'downloadNameTaken',
   downloadSourceInvalid = 'downloadSourceInvalid',
+  downloadCategoryOrderMismatch = 'downloadCategoryOrderMismatch',
+  downloadCategoryInvalid = 'downloadCategoryInvalid',
+  downloadGameInvalid = 'downloadGameInvalid',
   downloadAgentFileMissing = 'downloadAgentFileMissing',
   permissionNotHeld = 'permissionNotHeld',
   boardLendInvalid = 'boardLendInvalid',
@@ -133,16 +145,22 @@ export enum ErrorCodes {
   chatReactionLimit = 'chatReactionLimit',
   chatFeatureGroup = 'chatFeatureGroup',
   chatPinLimit = 'chatPinLimit',
+  chatRoomReadOnly = 'chatRoomReadOnly',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
   helpDeskNotClaimed = 'helpDeskNotClaimed',
   helpDeskImageTooLarge = 'helpDeskImageTooLarge',
+  helpDeskOff = 'helpDeskOff',
+  helpDeskPasswordRequestsFull = 'helpDeskPasswordRequestsFull',
+  passwordResetForbidden = 'passwordResetForbidden',
+  passwordResetInvalid = 'passwordResetInvalid',
   helpDeskReplyOrderMismatch = 'helpDeskReplyOrderMismatch',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
   backupInvalid = 'backupInvalid',
   backupTooNew = 'backupTooNew',
   restoreRunning = 'restoreRunning',
+  backupRunning = 'backupRunning',
   restoreIncomplete = 'restoreIncomplete',
   storageFull = 'storageFull',
   foodRunNotOpen = 'foodRunNotOpen',
@@ -166,10 +184,20 @@ export enum ErrorCodes {
   simulationRunning = 'simulationRunning',
   simulationSuspended = 'simulationSuspended',
   userChanged = 'userChanged',
+  userNotPending = 'userNotPending',
   permissionGroupNotFound = 'permissionGroupNotFound',
   viewAsGroupInvalid = 'viewAsGroupInvalid',
   gameServerNotFound = 'gameServerNotFound',
   agentTokenInvalid = 'agentTokenInvalid',
+  doNotDisturbInPast = 'doNotDisturbInPast',
+  screenPanelNotFound = 'screenPanelNotFound',
+  screenPanelWindowInvalid = 'screenPanelWindowInvalid',
+  screenPanelUnknownInSetting = 'screenPanelUnknownInSetting',
+  screenPanelImageType = 'screenPanelImageType',
+  webhookUrlNotHttps = 'webhookUrlNotHttps',
+  webhookUrlNotPublic = 'webhookUrlNotPublic',
+  webhookUrlCredentials = 'webhookUrlCredentials',
+  webhookNotFound = 'webhookNotFound',
 }
 
 interface ErrorDefinition {
@@ -319,6 +347,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message:
       'The result can no longer be changed, the next match has been played',
   },
+  // Only a team of a running Swiss round drops out: the other modes, and the top cut, have no rounds left to lose
+  [ErrorCodes.tournamentWithdrawUnsupported]: {
+    message: 'This team can not drop out of the tournament',
+  },
   [ErrorCodes.tournamentNotEnoughTeams]: {
     message: 'The tournament does not have enough teams to start',
   },
@@ -377,6 +409,16 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.scheduledAnnouncementNoEnd]: {
     message: 'A repeating announcement needs an end or the dates of the party',
+    httpCode: 422,
+  },
+  // a repeating entry that was sent (and moved on) or edited since the list showed it
+  [ErrorCodes.scheduledAnnouncementMoved]: {
+    message: 'The announcement went out or got another time meanwhile',
+    httpCode: 409,
+  },
+  // a one-off entry the scheduler would skip as too late instead of sending it
+  [ErrorCodes.scheduledAnnouncementTooLate]: {
+    message: 'The time of the announcement lies too far in the past',
     httpCode: 422,
   },
   [ErrorCodes.seatingSeatTaken]: {
@@ -443,11 +485,26 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.settingsHomeSectionsInvalid]: {
     message: 'The default order needs every home section exactly once',
   },
+  [ErrorCodes.settingsAnnouncementsRoomInvalid]: {
+    message: 'The announcement room must be a read-only chat room',
+  },
   [ErrorCodes.orderItemUnavailable]: {
     message: "An item or bundle of the order isn't available",
   },
   [ErrorCodes.orderOutOfStock]: {
     message: 'Not enough in stock',
+  },
+  [ErrorCodes.orderPriceChanged]: {
+    message: 'A price of the order changed since it was shown',
+    httpCode: 409,
+  },
+  [ErrorCodes.discountNotFound]: {
+    message: 'Discount not found',
+    httpCode: 404,
+  },
+  [ErrorCodes.discountInvalid]: {
+    message:
+      'The discount needs an end after its start, a percentage of 1 to 100 and a daily window with both ends or none',
   },
   [ErrorCodes.orderStockTooHigh]: {
     message: 'The stock would exceed its maximum',
@@ -521,7 +578,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.userHasFoodRunShare]: {
     message:
-      'The user still takes part in an open food run or owes a cash share',
+      "The user still takes part in a food run that isn't delivered yet or owes a cash share",
+  },
+  [ErrorCodes.userHasChargedOrder]: {
+    message:
+      'An open order of the user is paid from the balance. Hand it out or cancel it first.',
   },
   [ErrorCodes.userHasLentPost]: {
     message: 'A board post of the user is still lent out',
@@ -531,7 +592,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.accountHasFoodRunShare]: {
     message:
-      'You still take part in an open food run or owe a cash share. Settle it with the host first.',
+      "You still take part in a food run that isn't delivered yet or owe a cash share. Settle it with the host first.",
+  },
+  [ErrorCodes.accountHasChargedOrder]: {
+    message:
+      'An open order of yours is paid from the balance. Pick it up or cancel it first.',
   },
   [ErrorCodes.accountHasLentPost]: {
     message:
@@ -557,6 +622,16 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.downloadSourceInvalid]: {
     message:
       'A download needs either a file or a valid link, a size and a checksum must be valid too',
+  },
+  [ErrorCodes.downloadCategoryOrderMismatch]: {
+    message: 'The order must list every download category exactly once',
+    httpCode: 409,
+  },
+  [ErrorCodes.downloadCategoryInvalid]: {
+    message: 'The download category does not exist',
+  },
+  [ErrorCodes.downloadGameInvalid]: {
+    message: 'The game of the download does not exist',
   },
   [ErrorCodes.downloadAgentFileMissing]: {
     message: 'The download agent does not report this file',
@@ -611,6 +686,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message: 'This conversation has too many pinned messages already',
     httpCode: 409,
   },
+  [ErrorCodes.chatRoomReadOnly]: {
+    message: 'Only moderators write into this read-only chat room',
+    httpCode: 403,
+  },
   [ErrorCodes.chatFeatureGroup]: {
     message:
       'The members of this chat group follow its team or search, so only leaving it is possible',
@@ -637,6 +716,25 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message: 'The picture of a help desk ticket may be 8 MiB at most',
     httpCode: 413,
   },
+  [ErrorCodes.helpDeskOff]: {
+    message: 'The help desk is switched off',
+    httpCode: 404,
+  },
+  [ErrorCodes.helpDeskPasswordRequestsFull]: {
+    message:
+      'The help desk has too many open password requests, come to the help desk in person',
+    httpCode: 503,
+  },
+  [ErrorCodes.passwordResetForbidden]: {
+    message:
+      'The account holds permissions that your own group does not hold, so its password stays',
+    httpCode: 403,
+  },
+  [ErrorCodes.passwordResetInvalid]: {
+    message:
+      'Only the orga member who holds an open forgotten-password request with a found account resets the password',
+    httpCode: 409,
+  },
   [ErrorCodes.partyJustArchived]: {
     message: 'A party was archived less than a minute ago',
   },
@@ -653,6 +751,12 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   // A restore is under way, which the server's restart ends: refuses a second restore and every other write
   [ErrorCodes.restoreRunning]: {
     message: 'A backup is being restored',
+    httpCode: 409,
+  },
+  // A backup or a database export, of this server or of the command line, is reading the database and the uploads,
+  // which a restore would replace underneath it
+  [ErrorCodes.backupRunning]: {
+    message: 'A backup is being created',
     httpCode: 409,
   },
   // The restore stopped after it dropped the tables; the server restarts, and the same file restored again repairs it
@@ -749,6 +853,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message: 'The user changed since the form was opened',
     httpCode: 409,
   },
+  // Rejecting a sign-up that another admin approved (or blocked) meanwhile
+  [ErrorCodes.userNotPending]: {
+    message: 'The user no longer waits for an approval',
+    httpCode: 409,
+  },
   // Removed between loading the form and saving it
   [ErrorCodes.permissionGroupNotFound]: {
     message: 'The permission group could not be found',
@@ -766,6 +875,42 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.agentTokenInvalid]: {
     message: 'The token of the poll agent is missing or wrong',
     httpCode: 401,
+  },
+  [ErrorCodes.doNotDisturbInPast]: {
+    message: 'Do not disturb cannot end in the past',
+    httpCode: 400,
+  },
+  [ErrorCodes.screenPanelNotFound]: {
+    message: 'The panel does not exist',
+    httpCode: 404,
+  },
+  [ErrorCodes.screenPanelWindowInvalid]: {
+    message: 'The panel cannot stop showing before it starts',
+    httpCode: 400,
+  },
+  [ErrorCodes.screenPanelUnknownInSetting]: {
+    message: 'The big screen names a panel that does not exist',
+    httpCode: 400,
+  },
+  [ErrorCodes.screenPanelImageType]: {
+    message: 'The image must be a PNG, JPEG or WebP file',
+    httpCode: 400,
+  },
+  [ErrorCodes.webhookUrlNotHttps]: {
+    message: 'The webhook URL must start with https://',
+    httpCode: 400,
+  },
+  [ErrorCodes.webhookUrlNotPublic]: {
+    message: 'The webhook URL resolves to an address in a private network',
+    httpCode: 400,
+  },
+  [ErrorCodes.webhookUrlCredentials]: {
+    message: 'The webhook URL must not hold a user name or password',
+    httpCode: 400,
+  },
+  [ErrorCodes.webhookNotFound]: {
+    message: 'The webhook does not exist',
+    httpCode: 404,
   },
 }
 

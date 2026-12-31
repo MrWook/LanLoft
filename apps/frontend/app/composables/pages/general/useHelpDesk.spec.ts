@@ -21,6 +21,8 @@ const ticket = (id: number): HelpDeskTicketEntry => ({
   claimedAt: null,
   closedAt: null,
   answer: null,
+  userId: 1,
+  claimedName: null,
   asker: { id: 1, displayName: 'Gordon' },
   claimer: null,
   imageUrl: null,

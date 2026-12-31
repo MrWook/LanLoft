@@ -1,11 +1,12 @@
 import { computed, type Ref } from 'vue'
 import { useIntervalFn, useTimeoutFn, useWebSocket } from '@vueuse/core'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
+import type { PresenceClientMessage } from '@repo/shared/src/api/general/chat/chat.schema'
 import {
   LIVE_UPDATES_PING,
   LIVE_UPDATES_PONG,
   type LiveUpdatesMessage,
-  type LiveUpdateTopic,
+  LiveUpdateTopic,
 } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 type Listener = () => void
@@ -19,6 +20,14 @@ export interface LiveUpdates {
   onChat: (listener: (event: ChatEvent) => void) => () => void
   // called on every open after the first, since the chat missed events while the socket was down
   onReconnect: (listener: Listener) => () => void
+  // called once the socket opened again after the backend closed it because the session or the rights changed, e.g. a
+  // logout or a view-as in another tab; returns the function to unsubscribe
+  onSessionEnded: (listener: Listener) => () => void
+  // tells the backend whether a tab of the user is in use; a message sent while the socket is closed waits in the buffer and goes out on the next open
+  sendPresence: (state: PresenceClientMessage['state']) => void
+  // Opens the socket for the first time. The plugin waits with it until the first page is hydrated, see
+  // liveUpdates.client.ts.
+  connect: () => void
   // Closes the socket and opens a new one, so it carries the cookie of the session that just began or ended
   reconnect: () => void
 }
@@ -71,11 +80,16 @@ const parseMessage = (data: unknown): LiveUpdatesMessage | null => {
 // The connection to the live updates of the backend, which names the topics whose data changed
 const createLiveUpdates = (apiUrl: string): LiveUpdates => {
   const listeners = new Map<LiveUpdateTopic, Set<Listener>>()
-  // what changed while disconnected isn't sent again, so every page refreshes once reconnected
-  let hasMissedUpdates = false
+  // What changed while disconnected isn't sent again, so every page refreshes once reconnected. The first open
+  // refreshes as well: the service worker answers a navigation that takes longer than its timeout with the page it
+  // cached, maybe hours ago, and no topic would correct that page until its data changes again.
+  let hasMissedUpdates = true
   let hasConnected = false
   const chatListeners = new Set<(event: ChatEvent) => void>()
   const reconnectListeners = new Set<Listener>()
+  const sessionEndedListeners = new Set<Listener>()
+  // Set by a close with SESSION_ENDED_CODE, so the next open runs the session ended listeners with the new cookie
+  let hasSessionEnded = false
 
   // A page that follows several topics subscribes one listener to each, and a message often names more than one of
   // them (a seat change publishes SEATING and ATTENDEES), so the set calls that listener once, not once per topic.
@@ -122,7 +136,8 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
     })
   }
 
-  const { status, open } = useWebSocket(getUrl(apiUrl), {
+  const { status, open, send } = useWebSocket(getUrl(apiUrl), {
+    immediate: false,
     autoReconnect: { delay: reconnectDelay },
     heartbeat: {
       message: LIVE_UPDATES_PING,
@@ -138,9 +153,21 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
         })
       }
       hasConnected = true
+      if (hasSessionEnded) {
+        hasSessionEnded = false
+        sessionEndedListeners.forEach((listener) => {
+          listener()
+        })
+      }
       if (hasMissedUpdates) {
         hasMissedUpdates = false
-        notifyLater([...listeners.keys()])
+        // A restart is no data to refetch: its listeners reload the page, which every logout would do then, as it
+        // opens a new socket.
+        notifyLater(
+          [...listeners.keys()].filter(
+            (topic) => topic !== LiveUpdateTopic.SERVER_RESTART,
+          ),
+        )
       }
     },
     onDisconnected(_ws, event) {
@@ -148,6 +175,7 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
       // The session or the rights changed, so the new socket should carry the current cookie without the backoff.
       // open() closes the old socket, which keeps the vueuse reconnect from starting a second one.
       if (event.code === SESSION_ENDED_CODE) {
+        hasSessionEnded = true
         open()
       }
     },
@@ -183,6 +211,17 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
         reconnectListeners.delete(listener)
       }
     },
+    onSessionEnded(listener) {
+      sessionEndedListeners.add(listener)
+      return () => {
+        sessionEndedListeners.delete(listener)
+      }
+    },
+    sendPresence(state) {
+      const message: PresenceClientMessage = { type: 'presence', state }
+      send(JSON.stringify(message))
+    },
+    connect: open,
     // open() closes the current socket first and starts the backoff over
     reconnect: open,
   }

@@ -94,7 +94,11 @@ const readTournaments = async (
     .where(
       and(
         inArray(tournamentTeamsTable.tournamentId, ids),
-        eq(tournamentTeamsTable.status, TournamentTeamStatus.PLAYING),
+        // A team that dropped out of a Swiss tournament stays in its standings
+        inArray(tournamentTeamsTable.status, [
+          TournamentTeamStatus.PLAYING,
+          TournamentTeamStatus.WITHDRAWN,
+        ]),
       ),
     )
     .orderBy(asc(tournamentTeamsTable.seed), asc(tournamentTeamsTable.id))
@@ -140,6 +144,7 @@ const readTournaments = async (
       teams: ownTeams.map((team) => ({
         id: team.id,
         seed: team.seed ?? Number.MAX_SAFE_INTEGER,
+        isWithdrawn: team.status === TournamentTeamStatus.WITHDRAWN,
       })),
       matches: matches
         .filter((match) => match.tournamentId === tournament.id)
@@ -271,10 +276,9 @@ const countUsers = async (
 const buildRecap = async (
   db: MySql2Database | Transaction,
 ): Promise<PartyRecap & { money: OrderReportPayload }> => {
-  const money = {
-    ...(await new OrdersRepository(db).report()),
-    balance: await new BalanceRepository(db).totals(),
-  }
+  const report = await new OrdersRepository(db).report()
+  const balance = await new BalanceRepository(db).totals()
+  const money = { ...report, balance }
   const [{ total: doneOrders }] = await db
     .select({ total: count() })
     .from(ordersTable)
@@ -291,24 +295,30 @@ const buildRecap = async (
   // the approval.
   const active = eq(usersTable.status, UserStatus.ACTIVE)
 
+  const topGames = await readTopGames(db)
+  const tournaments = await readTournaments(db)
+  const polls = await readPolls(db)
+  const sponsors = await readSponsors(db)
+  const sponsorClicks = await readSponsorClicks(db)
+  const downloads = await readTopDownloads(db)
+  const ratings = await new FeedbackRepository(db).summary()
+  const registered = await countUsers(db, active)
+  const checkedIn = await countUsers(
+    db,
+    and(active, isNotNull(usersTable.checkedInAt)),
+  )
   return {
     version: PARTY_RECAP_VERSION,
-    topGames: await readTopGames(db),
-    tournaments: await readTournaments(db),
-    polls: await readPolls(db),
-    sponsors: await readSponsors(db),
-    sponsorClicks: await readSponsorClicks(db),
-    downloads: await readTopDownloads(db),
-    ratings: await new FeedbackRepository(db).summary(),
+    topGames,
+    tournaments,
+    polls,
+    sponsors,
+    sponsorClicks,
+    downloads,
+    ratings,
     orders: { count: doneOrders, topItems },
     money,
-    attendees: {
-      registered: await countUsers(db, active),
-      checkedIn: await countUsers(
-        db,
-        and(active, isNotNull(usersTable.checkedInAt)),
-      ),
-    },
+    attendees: { registered, checkedIn },
   }
 }
 

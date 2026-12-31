@@ -6,7 +6,10 @@ import {
   ADMIN_PERMISSION_GROUP_NAME,
   ORGA_PERMISSION_GROUP_NAME,
 } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
-import DutyShiftsRepository from '../../../db/repository/DutyShifts'
+import DutyShiftsRepository, {
+  isMissingShiftUser,
+  type TakeResult,
+} from '../../../db/repository/DutyShifts'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -19,6 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     params: dutyShiftParamsSchema,
     response: {
       200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
       409: { $ref: 'HttpError' },
     },
@@ -43,7 +47,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // The conditional update decides who wins and names the holder it replaced, so the row read above only gives the
       // title. Its holder may have changed since, by an edit or another take.
-      const taken = await repository.take(shift.id, userId, new Date())
+      let taken: TakeResult
+      try {
+        taken = await repository.take(shift.id, userId, new Date())
+      } catch (error) {
+        // the taker was deleted after the request was authenticated
+        if (isMissingShiftUser(error)) {
+          throw fastify.customErrors.userNotFound({ origin: 'dutyTake' })
+        }
+        throw error
+      }
       if (!taken) {
         throw fastify.customErrors.dutyShiftTaken({ origin: 'dutyTake' })
       }
@@ -53,8 +66,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const taker = await users.findById(userId)
         const name = taker?.nickname ?? taker?.username ?? ''
         const previousId = taken.previousUserId
-        const previous =
-          previousId === null ? null : await users.findById(previousId)
+        const previous = await (previousId === null
+          ? null
+          : users.findById(previousId))
         const orgaIds = await users.findActiveIdsByGroupNames([
           ADMIN_PERMISSION_GROUP_NAME,
           ORGA_PERMISSION_GROUP_NAME,

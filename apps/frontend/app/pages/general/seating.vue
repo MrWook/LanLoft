@@ -131,7 +131,7 @@ const NAME_MIN_SCALE = 0.4
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.general.seating'),
+  title: computed(() => $i18n.t('menu.general.seating')),
 })
 
 const $seating = useSeating()

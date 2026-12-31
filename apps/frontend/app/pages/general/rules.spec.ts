@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import renderComponent from '~~/tests/utils/renderComponent'
 import Rules from './rules.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 // PageRules loads its own data and is covered by its own spec
 const renderPage = () =>
@@ -11,7 +12,7 @@ describe('rules page', () => {
   it('should set the page title', () => {
     renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.rules' })
+    expect(pageTitle()).toBe('menu.general.rules')
   })
 
   it('should show the rules page', () => {

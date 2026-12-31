@@ -142,9 +142,10 @@ test('a machine someone else holds cannot be claimed', async ({
     takenGame.etiId,
     machine.player_name,
   )
+  const userId = await userIdOf(request, holder)
   const linked = await request.put(
     apiUrl(`/gaming/playing/player/${playerId}/link`),
-    { data: { userId: await userIdOf(request, holder) } },
+    { data: { userId } },
   )
   expect(linked.status()).toBe(204)
 

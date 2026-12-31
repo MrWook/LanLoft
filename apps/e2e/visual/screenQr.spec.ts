@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { waitForHydration } from '../support/nuxt'
+import { visual } from './env'
+import { routeServerTime } from './serverTime'
 
 interface ScreenSettings {
   config: { screenPanels: string[]; screenQrCorner: boolean }
@@ -28,12 +30,17 @@ const showOnScreen = async (
 }
 
 test.beforeEach(async ({ page, isMobile }) => {
+  // the screen's clock and the now/next panel are in the shot, so they follow the time the frontend server runs
+  // with, see fixedClock.mts
+  await page.clock.setFixedTime(visual.fixedTime)
   // it runs on a TV, so the desktop shot is a 1080p one
   if (!isMobile) {
     await page.setViewportSize({ width: 1920, height: 1080 })
   }
+  const { synced } = await routeServerTime(page)
   await page.goto('/screen')
   await waitForHydration(page)
+  await synced
 })
 
 test('the QR code panel looks as before', async ({ page }) => {

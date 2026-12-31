@@ -15,10 +15,11 @@ class BalanceTestRepository extends BalanceRepository {
     amount: number,
     kind: BalanceTransactionKind = BalanceTransactionKind.TOP_UP,
     orderId: number | null = null,
+    createdAt = new Date(),
   ): Promise<number> {
     const [{ id }] = await this.db
       .insert(balanceTransactionsTable)
-      .values({ userId, amount, kind, orderId, createdAt: new Date() })
+      .values({ userId, amount, kind, orderId, createdAt })
       .$returningId()
     return id
   }

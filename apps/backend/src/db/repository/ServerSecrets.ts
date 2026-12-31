@@ -21,6 +21,30 @@ class ServerSecretsRepository {
       .execute()
     return row.value
   }
+
+  async find(name: string): Promise<string | null> {
+    const rows = await this.db
+      .select({ value: serverSecretsTable.value })
+      .from(serverSecretsTable)
+      .where(eq(serverSecretsTable.name, name))
+      .execute()
+    return rows.at(0)?.value ?? null
+  }
+
+  async put(name: string, value: string): Promise<void> {
+    await this.db
+      .insert(serverSecretsTable)
+      .values({ name, value })
+      .onDuplicateKeyUpdate({ set: { value } })
+      .execute()
+  }
+
+  async remove(name: string): Promise<void> {
+    await this.db
+      .delete(serverSecretsTable)
+      .where(eq(serverSecretsTable.name, name))
+      .execute()
+  }
 }
 
 export default ServerSecretsRepository

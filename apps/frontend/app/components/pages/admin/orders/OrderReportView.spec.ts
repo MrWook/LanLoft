@@ -18,6 +18,7 @@ const report: OrderReportPayload = {
       orders: 4,
       total: 1050,
       unpaidTotal: 250,
+      discountGiven: 0,
     },
     {
       paymentMethodId: 2,
@@ -25,8 +26,11 @@ const report: OrderReportPayload = {
       orders: 2,
       total: 600,
       unpaidTotal: 600,
+      discountGiven: 0,
     },
   ],
+  discounts: [],
+  totalGiven: 0,
   balance: {
     topUps: 5000,
     payouts: 1000,
@@ -56,15 +60,73 @@ describe('OrderReportView', () => {
     renderComponent(OrderReportView, { props: { report } })
 
     expect(screen.getAllByTestId('report-revenue-row').map(cells)).toEqual([
-      ['Bar', '4', 'currency 10.5', 'currency 2.5'],
-      ['PayPal', '2', 'currency 6', 'currency 6'],
+      ['Bar', '4', 'currency 10.5', 'currency 2.5', 'currency 0'],
+      ['PayPal', '2', 'currency 6', 'currency 6', 'currency 0'],
     ])
     expect(cells(screen.getByTestId('report-revenue-sum'))).toEqual([
       'pages.ordersAdmin.report.total',
       '6',
       'currency 16.5',
       'currency 8.5',
+      'currency 0',
     ])
+  })
+
+  it('shows the discount column and the totals', () => {
+    renderComponent(OrderReportView, {
+      props: {
+        report: {
+          ...report,
+          revenue: [
+            { ...report.revenue[0], discountGiven: 150 },
+            { ...report.revenue[1], discountGiven: 50 },
+          ],
+          discounts: [
+            { id: 5, name: 'Happy hour', count: 3, given: 150 },
+            // a discount deleted since keeps its sales, without an id and a name
+            { id: null, name: '', count: 1, given: 50 },
+          ],
+          totalGiven: 200,
+        },
+      },
+    })
+
+    const revenue = within(screen.getByTestId('report-revenue'))
+    expect(
+      revenue.getAllByRole('columnheader').map((header) => header.textContent),
+    ).toEqual([
+      'pages.ordersAdmin.paymentMethods.name',
+      'pages.ordersAdmin.report.orders',
+      'pages.ordersAdmin.report.total',
+      'pages.ordersAdmin.report.unpaid',
+      'pages.ordersAdmin.report.discount',
+    ])
+    expect(screen.getAllByTestId('report-revenue-row').map(cells)).toEqual([
+      ['Bar', '4', 'currency 10.5', 'currency 2.5', 'currency 1.5'],
+      ['PayPal', '2', 'currency 6', 'currency 6', 'currency 0.5'],
+    ])
+    expect(cells(screen.getByTestId('report-revenue-sum'))).toEqual([
+      'pages.ordersAdmin.report.total',
+      '6',
+      'currency 16.5',
+      'currency 8.5',
+      'currency 2',
+    ])
+    expect(screen.getAllByTestId('report-discount-row').map(cells)).toEqual([
+      ['Happy hour', '3', 'currency 1.5'],
+      ['pages.ordersAdmin.report.deletedDiscount', '1', 'currency 0.5'],
+    ])
+    expect(cells(screen.getByTestId('report-discounts-total'))).toEqual([
+      'pages.ordersAdmin.report.totalGiven',
+      '4',
+      'currency 2',
+    ])
+  })
+
+  it('should leave out the discounts without one', () => {
+    renderComponent(OrderReportView, { props: { report } })
+
+    expect(screen.queryByTestId('report-discounts')).not.toBeInTheDocument()
   })
 
   it('should show the balance totals in the order of the cash box', () => {
@@ -104,6 +166,7 @@ describe('OrderReportView', () => {
     expect(cells(screen.getByTestId('report-revenue-sum'))).toEqual([
       'pages.ordersAdmin.report.total',
       '0',
+      'currency 0',
       'currency 0',
       'currency 0',
     ])

@@ -11,6 +11,7 @@ import useTypes from '~/composables/useTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import Users from './users.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/admin/useUsers', () => ({
   default: vi.fn(),
@@ -116,7 +117,7 @@ describe('users page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.system.users' })
+    expect(pageTitle()).toBe('menu.system.users')
   })
 
   it('should show no pagination below the few users of a LAN party', async () => {
@@ -465,6 +466,27 @@ describe('users page', () => {
 
       expect($users.reject).toHaveBeenCalledExactlyOnceWith([3])
       expect($users.apiDelete).not.toHaveBeenCalled()
+      expect($users.apiList).toHaveBeenCalledTimes(2)
+    })
+
+    it('reloads when the server refused the rejection, as another admin approved the sign-up meanwhile', async () => {
+      const $users = mockWithSignUp({
+        isAllowedToApprove: true,
+        isAllowedToDelete: true,
+      })
+      $users.reject.mockResolvedValue(0)
+      await renderPage()
+
+      await userEvent.click(
+        within(getRow('newbie')).getByTestId('button-reject'),
+      )
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'pages.users.reject',
+        }),
+      )
+
+      expect($users.reject).toHaveBeenCalledExactlyOnceWith([3])
       expect($users.apiList).toHaveBeenCalledTimes(2)
     })
 

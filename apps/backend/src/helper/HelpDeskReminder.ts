@@ -4,6 +4,7 @@ import type { DueHelpDeskReminder } from '../db/repository/HelpDeskTickets'
 import type SettingsRepository from '../db/repository/Settings'
 import type Notifier from '../services/notifications/Notifier'
 import { NotificationKey } from '../services/notifications/messages'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 
 export type { DueHelpDeskReminder }
 
@@ -15,9 +16,11 @@ interface HelpDeskReminderOptions {
     'findDueReminders' | 'advanceReminderStage'
   >
   settings: Pick<SettingsRepository, 'findValue'>
+  // Whether the help desk's menu entry is on: a page switched off answers 404, so its reminders would lead nowhere
+  isActive: () => Promise<boolean>
   notifier: Pick<Notifier, 'notify'>
   // The users of the running shifts, except the asker
-  findDutyUserIds: (now: Date, askerId: number) => Promise<number[]>
+  findDutyUserIds: (now: Date, askerId: number | null) => Promise<number[]>
   // The active users of the orga group
   findOrgaUserIds: () => Promise<number[]>
   now?: () => Date
@@ -29,6 +32,34 @@ interface HelpDeskReminderOptions {
 const parseDelayMinutes = (value: string | null): number => {
   const delay = Number(value)
   return Number.isInteger(delay) && delay > 0 ? delay : 0
+}
+
+// The key and params of a reminder. A request names its text, not its category: the category is an enum value that has
+// no wording in the texts. A password request has no text without the place the asker typed, so it names what is
+// waiting and the typed name, like the message of the request itself.
+const reminderMessage = ({
+  category,
+  claimedName,
+  seatLabel,
+  text,
+}: Readonly<DueHelpDeskReminder>): [
+  NotificationKey,
+  Record<string, string>,
+] => {
+  if (category === HelpDeskCategory.PASSWORD) {
+    return [
+      text === ''
+        ? NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT
+        : NotificationKey.HELP_DESK_PASSWORD_REMINDER,
+      { displayName: claimedName ?? '', text },
+    ]
+  }
+  return [
+    seatLabel === null
+      ? NotificationKey.HELP_DESK_REMINDER_NO_SEAT
+      : NotificationKey.HELP_DESK_REMINDER,
+    { seat: seatLabel ?? '', text },
+  ]
 }
 
 export default class HelpDeskReminder {
@@ -47,27 +78,34 @@ export default class HelpDeskReminder {
     if (!isAdvanced) {
       return
     }
-    const recipients =
-      ticket.nextStage === 1
-        ? await this.options.findDutyUserIds(now, ticket.userId)
-        : await this.options.findOrgaUserIds()
-    const { seatLabel, text } = ticket
-    // The text of the request, not its category: the category is an enum value that has no wording in the texts. Both
-    // stages leave out the asker, who may sit in the duty or the orga group themselves.
+    // Both stages leave out the asker, who may sit in the duty or the orga group themselves. The user of a password
+    // request is only the account its typed name matched, not who asked, so it is told like the request itself told
+    // it.
+    const askerId =
+      ticket.category === HelpDeskCategory.PASSWORD ? null : ticket.userId
+    const recipients = await (ticket.nextStage === 1
+      ? this.options.findDutyUserIds(now, askerId)
+      : this.options.findOrgaUserIds())
+    const [key, params] = reminderMessage(ticket)
+    // The notifier takes no null, and a request without an asker has nobody to leave out.
     await notifier.notify(
       [...new Set(recipients)],
-      seatLabel === null
-        ? NotificationKey.HELP_DESK_REMINDER_NO_SEAT
-        : NotificationKey.HELP_DESK_REMINDER,
-      { seat: seatLabel ?? '', text },
-      ticket.userId,
+      key,
+      params,
+      askerId ?? undefined,
     )
   }
 
   // Never rejects, a failure is logged and the next tick tries again
   public async tick(now: Date) {
-    const { tickets, settings, log } = this.options
+    const { tickets, settings, isActive, log } = this.options
     try {
+      // The tickets still open when the orga switches the help desk off (at the end of the party) wait without
+      // reminders. Switched on again, the overdue ones are reminded on the next ticks, as they still wait.
+      const isHelpDeskActive = await isActive()
+      if (!isHelpDeskActive) {
+        return
+      }
       const delay = parseDelayMinutes(
         await settings.findValue('helpDeskReminderMinutes'),
       )

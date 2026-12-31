@@ -19,9 +19,11 @@ const account: BalanceAccountDetails = {
       kind: BalanceTransactionKind.TOP_UP,
       amount: 1500,
       orderId: null,
+      foodRunId: null,
       createdAt: '2019-11-22T12:00:00.000Z',
     },
   ],
+  hasMore: false,
 }
 
 const find = async (url = '/tournaments/5') =>
@@ -45,7 +47,28 @@ describe('GET /admin/orders/balance/:userId', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual(account)
-    expect(findAccountMock).toHaveBeenCalledExactlyOnceWith(5)
+    expect(findAccountMock).toHaveBeenCalledExactlyOnceWith(5, undefined)
+  })
+
+  it('should hand the cursor of the older bookings to the repository', async () => {
+    const findAccountMock = vi
+      .spyOn(BalanceRepository.prototype, 'findAccount')
+      .mockResolvedValue({ ...account, hasMore: true })
+
+    const response = await find('/tournaments/5?before=2')
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json<BalanceAccountDetails>().hasMore).toBe(true)
+    expect(findAccountMock).toHaveBeenCalledExactlyOnceWith(5, 2)
+  })
+
+  it.each(['abc', '0'])('should reject the cursor %s', async (before) => {
+    const findAccountMock = vi.spyOn(BalanceRepository.prototype, 'findAccount')
+
+    const response = await find(`/tournaments/5?before=${before}`)
+
+    expect(response.statusCode).toBe(400)
+    expect(findAccountMock).not.toHaveBeenCalled()
   })
 
   it('should answer 404 for an unknown user', async () => {

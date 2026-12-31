@@ -29,6 +29,7 @@ const rows: CartRow[] = [
     quantity: 2,
     available: null,
     problem: null,
+    discount: null,
   },
   {
     kind: OrderLineKind.BUNDLE,
@@ -38,6 +39,7 @@ const rows: CartRow[] = [
     quantity: 1,
     available: 3,
     problem: null,
+    discount: null,
   },
 ]
 const paymentMethods: OfferPaymentMethod[] = [
@@ -381,6 +383,7 @@ describe('DialogOrderCheckout', () => {
             { kind: OrderLineKind.ITEM, id: 1, quantity: 2 },
             { kind: OrderLineKind.BUNDLE, id: 4, quantity: 1 },
           ],
+          expectedPrices: { 'item:1': 250, 'itemGroup:4': 500 },
         },
         expect.any(Function) as (code: unknown) => boolean,
       )

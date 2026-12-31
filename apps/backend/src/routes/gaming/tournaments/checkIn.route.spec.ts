@@ -45,9 +45,13 @@ describe('PUT /gaming/tournaments/:id/check-in', () => {
 
       expect(response.statusCode).toBe(200)
       expect(findMembershipMock).toHaveBeenCalledWith(3, 5)
-      expect(setCheckedInMock).toHaveBeenCalledWith(3, 7, checkedIn, [
-        TournamentStatus.CHECK_IN,
-      ])
+      expect(setCheckedInMock).toHaveBeenCalledWith(
+        3,
+        7,
+        checkedIn,
+        [TournamentStatus.CHECK_IN],
+        5,
+      )
     },
   )
 
@@ -68,7 +72,11 @@ describe('PUT /gaming/tournaments/:id/check-in', () => {
     expect(setCheckedInMock).not.toHaveBeenCalled()
   })
 
-  it.each([ErrorCodes.tournamentNotOpen, ErrorCodes.tournamentTeamIncomplete])(
+  it.each([
+    ErrorCodes.tournamentNotOpen,
+    ErrorCodes.tournamentTeamIncomplete,
+    ErrorCodes.tournamentNotSignedUp,
+  ])(
     'should answer with the code %s the repository refuses with',
     async (code) => {
       memberOfTeam7()

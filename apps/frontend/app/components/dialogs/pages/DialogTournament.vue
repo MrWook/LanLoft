@@ -66,12 +66,15 @@
           />
         </VCol>
         <VCol cols="12" sm="6">
-          <!-- the native picker, a tournament can start on any day, not only on one of the LAN party -->
+          <!-- the native picker, a tournament can start on any day, not only on one of the LAN party; it knows no zone,
+          its value is read as a wall clock of the party's zone -->
           <VTextField
             v-model="model.startsAt"
             name="startsAt"
             type="datetime-local"
             :label="$t('pages.tournaments.dialog.startsAt')"
+            :hint="$t('form.partyTimeZoneHint', { timeZone })"
+            persistent-hint
             :rules="[ruleRequireText]"
           />
         </VCol>
@@ -146,6 +149,17 @@
               persistent-placeholder
             />
           </VCol>
+          <VCol v-if="isShown('topCut')" cols="12" sm="6">
+            <VSelect
+              v-model="model.topCut"
+              name="topCut"
+              :items="topCutOptions"
+              :label="$t('pages.tournaments.dialog.topCut')"
+              :hint="$t('pages.tournaments.dialog.topCutHint')"
+              :disabled="isLocked"
+              persistent-hint
+            />
+          </VCol>
           <VCol v-if="isShown('pointsPerRank')" cols="12">
             <VTextField
               v-model="model.pointsPerRank"
@@ -205,12 +219,14 @@
 </template>
 
 <script lang="ts" setup>
-import { addHours, format } from 'date-fns'
+import { addHours } from 'date-fns'
 import { getStartFromOffset } from '~/components/pages/gaming/tournaments/tournamentTemplate'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useGames from '~/composables/admin/useGames'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useSettings from '~/composables/useSettings'
+import useTimeZone from '~/composables/useTimeZone'
+import { fromDateTimeField, toDateTimeField } from '~/utils/wallClock'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import type { CreateTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
@@ -219,6 +235,7 @@ import type { TournamentTemplate } from '@repo/shared/src/api/gaming/tournaments
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   resolveTournamentSettings,
+  SWISS_TOP_CUTS,
   validateTournamentSettings,
   type TournamentSettings,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
@@ -248,14 +265,14 @@ type NumberSetting =
   | 'pointsDraw'
   | 'pointsLoss'
   | 'rounds'
-type Setting = NumberSetting | 'thirdPlaceMatch' | 'pointsPerRank'
+type Setting = NumberSetting | 'thirdPlaceMatch' | 'pointsPerRank' | 'topCut'
 
 // The fields are texts, so an empty one is "not set": the setting is left out and the backend resolves its default
 type TournamentForm = Record<NumberSetting | 'pointsPerRank', string> & {
   name: string
   gameName: string | null
   mode: TournamentMode
-  // the local time of the datetime-local field, e.g. "2019-11-22T15:00"
+  // the wall clock of the datetime-local field in the party's zone, e.g. "2019-11-22T15:00"
   startsAt: string
   teamSize: string
   minTeamSize: string
@@ -264,6 +281,8 @@ type TournamentForm = Record<NumberSetting | 'pointsPerRank', string> & {
   description: string
   rules: string
   thirdPlaceMatch: boolean
+  // 0 for no top cut
+  topCut: number
 }
 
 const props = defineProps<Props>()
@@ -320,18 +339,33 @@ const settingsOfMode: Record<TournamentMode, Setting[]> = {
     'pointsLoss',
     'bestOf',
   ],
+  [TournamentMode.SWISS]: ['rounds', 'bestOf', 'topCut'],
 }
+const topCutOptions = computed(() =>
+  SWISS_TOP_CUTS.map((value) => ({
+    title:
+      value === 0
+        ? $i18n.t('pages.tournaments.dialog.topCutNone')
+        : String(value),
+    value,
+  })),
+)
 const isFfa = (mode: TournamentMode) =>
   mode === TournamentMode.FFA_RANK_POINTS || mode === TournamentMode.FFA_SCORE
 
 const isNumberSetting = (setting: Setting): setting is NumberSetting =>
-  setting !== 'thirdPlaceMatch' && setting !== 'pointsPerRank'
+  setting !== 'thirdPlaceMatch' &&
+  setting !== 'pointsPerRank' &&
+  setting !== 'topCut'
 
 const shownNumberSettings = computed(() => {
   return settingsOfMode[model.value.mode].filter(isNumberSetting)
 })
 
-const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
+const { timeZone } = useTimeZone()
+const toLocalDateTime = (date: Date) => toDateTimeField(date, timeZone.value)
+// The instant of the field's wall clock, an invalid date for an empty or unreadable one
+const instantOf = (value: string) => fromDateTimeField(value, timeZone.value)
 
 const emptySettings = {
   matchSize: '',
@@ -345,6 +379,7 @@ const emptySettings = {
   rounds: '',
   pointsPerRank: '',
   thirdPlaceMatch: false,
+  topCut: 0,
 }
 
 const createEmptyForm = (): TournamentForm => ({
@@ -417,7 +452,8 @@ const placeholders = computed(() => {
     pointsWin: String(resolved.pointsWin),
     pointsDraw: String(resolved.pointsDraw),
     pointsLoss: String(resolved.pointsLoss),
-    rounds: String(resolved.rounds),
+    // the rounds of a Swiss tournament follow its teams, which the form doesn't know
+    rounds: resolved.rounds === 0 ? '' : String(resolved.rounds),
     pointsPerRank: resolved.pointsPerRank.join(', '),
   }
 })
@@ -426,6 +462,9 @@ const getHint = (setting: NumberSetting) => {
   // everyone plays in one match when it stays empty, which is not what an empty field of a bracket means
   if (setting === 'matchSize' && isFfa(model.value.mode)) {
     return $i18n.t('pages.tournaments.dialog.matchSizeHint')
+  }
+  if (setting === 'rounds' && model.value.mode === TournamentMode.SWISS) {
+    return $i18n.t('pages.tournaments.dialog.roundsSwissHint')
   }
   return undefined
 }
@@ -511,6 +550,7 @@ const fillFromTemplate = (id: number | null) => {
     rounds: text(settings.rounds),
     pointsPerRank: settings.pointsPerRank?.join(', ') ?? '',
     thirdPlaceMatch: settings.thirdPlaceMatch ?? false,
+    topCut: settings.topCut ?? 0,
   }
   // the game was removed from the list since, or the template never had one
   isGameRequired.value = template.gameName === null
@@ -627,6 +667,9 @@ const buildSettings = (): TournamentSettings | null => {
   if (isShown('thirdPlaceMatch') && model.value.thirdPlaceMatch) {
     settings.thirdPlaceMatch = true
   }
+  if (isShown('topCut') && model.value.topCut > 0) {
+    settings.topCut = model.value.topCut
+  }
   return settings
 }
 
@@ -704,7 +747,7 @@ const toBody = (): CreateTournamentBodySchema | null => {
     name: model.value.name.trim(),
     gameName: model.value.gameName ?? null,
     mode: model.value.mode,
-    startsAt: new Date(model.value.startsAt).toISOString(),
+    startsAt: instantOf(model.value.startsAt).toISOString(),
     teamSize: Number(model.value.teamSize),
     minTeamSize: Number(model.value.minTeamSize),
     maxTeams:
@@ -770,9 +813,11 @@ const fillForm = (tournament: TournamentDetails['tournament']) => {
     pointsWin: String(settings.pointsWin),
     pointsDraw: String(settings.pointsDraw),
     pointsLoss: String(settings.pointsLoss),
-    rounds: String(settings.rounds),
+    // the details leave out the rounds of a Swiss tournament that follow its teams, which is what an empty field says
+    rounds: settings.rounds === undefined ? '' : String(settings.rounds),
     pointsPerRank: settings.pointsPerRank.join(', '),
     thirdPlaceMatch: settings.thirdPlaceMatch,
+    topCut: settings.topCut,
   }
 }
 
@@ -804,7 +849,7 @@ watch(isDialogOpen, (isOpen) => {
     fillForm(props.data)
   } else if (
     templateId.value === null &&
-    new Date(model.value.startsAt) <= new Date()
+    instantOf(model.value.startsAt) <= new Date()
   ) {
     // the default start is set when the form is reset, an hour later it may have passed while the page stayed open
     model.value.startsAt = createEmptyForm().startsAt

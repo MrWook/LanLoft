@@ -33,7 +33,10 @@
 </template>
 
 <script lang="ts" setup>
-import { matchLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
+import {
+  isDrawnMatch,
+  matchLabel,
+} from '~/components/pages/gaming/tournaments/tournamentLabels'
 import { pickStreamMatch } from '@repo/shared/src/api/gaming/tournaments/pickStreamMatch'
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -58,7 +61,9 @@ const teams = computed(() => {
   if (!current) {
     return []
   }
-  const isDone = current.status === TournamentMatchStatus.DONE
+  // A draw marks no team, the same as the match card
+  const isDone =
+    current.status === TournamentMatchStatus.DONE && !isDrawnMatch(current)
   const best = Math.max(...current.teams.map(({ score }) => score ?? -Infinity))
   return [...current.teams]
     .sort((a, b) => a.slot - b.slot)

@@ -9,8 +9,10 @@ import chatConversationsTable from '../../schema/chat/chatConversations'
 import chatMessagesTable from '../../schema/chat/chatMessages'
 import chatPinsTable from '../../schema/chat/chatPins'
 import usersTable from '../../schema/users'
+import { lockUsersForShare } from '../../lockUsersForShare'
 
-export type ChatPinResult = 'pinned' | 'already' | 'limit' | 'deleted'
+export type ChatPinResult =
+  'pinned' | 'already' | 'limit' | 'deleted' | 'notFound'
 
 class ChatPinsRepository {
   constructor(protected db: MySql2Database) {}
@@ -21,6 +23,12 @@ class ChatPinsRepository {
     userId: number,
   ): Promise<ChatPinResult> {
     return await this.db.transaction(async (transaction) => {
+      // The pinner's row is locked before the conversation, in the order of a user's removal (see
+      // `lockUsersForShare`), which deletes their direct messages; a pinner removed meanwhile pins no more.
+      const existingUserIds = await lockUsersForShare(transaction, [userId])
+      if (!existingUserIds.has(userId)) {
+        return 'notFound'
+      }
       // The lock makes two pins of one conversation run one after the other, so both can't see room for the last one.
       await transaction
         .select({ id: chatConversationsTable.id })

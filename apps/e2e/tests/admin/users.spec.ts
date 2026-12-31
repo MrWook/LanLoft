@@ -1,4 +1,9 @@
-import { type APIRequestContext, expect, test } from '@playwright/test'
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test'
 import {
   apiUrl,
   newAdminRequest,
@@ -46,6 +51,15 @@ const createUser = async (status: 'registered' | 'active') => {
   expect(response.status()).toBe(200)
 }
 
+// The row of the test's user, found through the search, since the users the parallel tests create can push it off the
+// first page of the table
+const userRow = async (page: Page) => {
+  await page
+    .getByRole('textbox', { name: de.pages.users.filters.search })
+    .fill(username)
+  return page.getByRole('row').filter({ hasText: username })
+}
+
 test.beforeEach(async () => {
   username = uniqueName('user')
   adminRequest = await newAdminRequest()
@@ -85,7 +99,7 @@ test('admin creates a user and deletes it again', async ({ page }) => {
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_POST_SUCCEED,
   )
-  const row = page.getByRole('row').filter({ hasText: username })
+  const row = await userRow(page)
   await expect(
     row.getByRole('cell', { name: 'user', exact: true }),
   ).toBeVisible()
@@ -110,7 +124,7 @@ test('a registered user can log in after an admin activated them', async ({
   await page.goto('/admin/users')
   await waitForHydration(page)
 
-  const row = page.getByRole('row').filter({ hasText: username })
+  const row = await userRow(page)
   await expect(
     row.getByRole('cell', {
       name: de.pages.users.status.registered,
@@ -157,7 +171,7 @@ test('admin moves a user to another permission group', async ({ page }) => {
   await page.goto('/admin/users')
   await waitForHydration(page)
 
-  const row = page.getByRole('row').filter({ hasText: username })
+  const row = await userRow(page)
   await expect(
     row.getByRole('cell', { name: 'user', exact: true }),
   ).toBeVisible()
@@ -184,11 +198,8 @@ test('a user can only log in with the new password after an admin changed it', a
   await page.goto('/admin/users')
   await waitForHydration(page)
 
-  await page
-    .getByRole('row')
-    .filter({ hasText: username })
-    .getByTestId('button-edit')
-    .click()
+  const row = await userRow(page)
+  await row.getByTestId('button-edit').click()
   const dialog = page.getByRole('dialog')
   await dialog
     .getByLabel(de.pages.users.dialog.password, { exact: true })
@@ -226,11 +237,8 @@ test('a user an admin flagged has to choose a new password at the next login', a
   await page.goto('/admin/users')
   await waitForHydration(page)
 
-  await page
-    .getByRole('row')
-    .filter({ hasText: username })
-    .getByTestId('button-edit')
-    .click()
+  const row = await userRow(page)
+  await row.getByTestId('button-edit').click()
   const dialog = page.getByRole('dialog')
   const mustChangePassword = dialog.getByLabel(
     de.pages.users.dialog.mustChangePassword,

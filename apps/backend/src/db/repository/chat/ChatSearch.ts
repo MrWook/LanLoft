@@ -54,10 +54,10 @@ class ChatSearchRepository {
     const pattern = `%${escapeLike(term)}%`
     const blockedIds = blockedIdsQuery(this.db, viewerId)
     const isFirstPage = before === undefined
-    const users = isFirstPage
-      ? await this.findUsers(viewerId, pattern, blockedIds)
-      : []
-    const groups = isFirstPage ? await this.findGroups(viewerId, pattern) : []
+    const users = await (isFirstPage
+      ? this.findUsers(viewerId, pattern, blockedIds)
+      : [])
+    const groups = await (isFirstPage ? this.findGroups(viewerId, pattern) : [])
     const messages = await this.findMessages(
       viewerId,
       pattern,

@@ -17,9 +17,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: { isPermissionNeeded: true, name: 'attendeesList' },
     },
-    async () => ({
-      attendees: await new AttendeesRepository(fastify.db).findAll(),
-    }),
+    async () => {
+      const attendees = await new AttendeesRepository(fastify.db).findAll()
+      return { attendees }
+    },
   )
 }
 

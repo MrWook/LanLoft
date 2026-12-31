@@ -13,7 +13,16 @@ const TOKEN = 'x'.repeat(32)
 const body = {
   roles: ['downloads'],
   publicUrl: 'http://192.168.0.5:8080',
-  downloads: [{ downloadId: 3, status: 'fetching', bytes: 10 }],
+  downloads: [
+    {
+      downloadId: 3,
+      status: 'fetching',
+      bytes: 10,
+      name: 'a.iso',
+      source: 'https://example.com/a.iso',
+      checksum: null,
+    },
+  ],
   looseFiles: [{ name: 'extra.zip', size: 5 }],
   freeBytes: 1000,
 }
@@ -57,7 +66,13 @@ describe('POST /general/downloads/agent/report', () => {
     const response = await post(app)
 
     expect(response.statusCode).toBe(204)
-    expect(app.downloadAgent.statusOf(3)).toEqual({
+    expect(
+      app.downloadAgent.statusOf(3, {
+        name: 'a.iso',
+        url: 'https://example.com/a.iso',
+        checksum: null,
+      }),
+    ).toEqual({
       status: 'fetching',
       bytes: 10,
     })
@@ -114,7 +129,7 @@ describe('POST /general/downloads/agent/report', () => {
       headers: { authorization: `Bearer ${TOKEN}` },
       payload: {
         ...body,
-        downloads: [{ downloadId: 3, status: 'fetching', bytes: 20 }],
+        downloads: [{ ...body.downloads[0], bytes: 20 }],
       },
     })
 

@@ -50,6 +50,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           membership.teamId,
           request.body.checkedIn,
           [TournamentStatus.CHECK_IN],
+          user.userId,
         )
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentCheckIn')

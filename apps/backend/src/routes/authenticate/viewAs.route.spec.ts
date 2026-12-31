@@ -7,6 +7,7 @@ import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
 import { readAudit } from '../../services/auditLog/auditContext'
+import LiveUpdatesService from '../../services/LiveUpdates'
 import viewAsRoute from './viewAs.route'
 import viewAsEndRoute from './viewAsEnd.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
@@ -17,6 +18,7 @@ type Audit = ReturnType<typeof readAudit>
 const setupApp = async (audits: Audit[] = []) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
+  app.decorate('liveUpdates', new LiveUpdatesService())
   await registerJwt(app)
   app.addHook('onRequest', async (request) => {
     request.user = {
@@ -48,6 +50,7 @@ const storedUser = () => ({
   quietHoursMode: QuietHoursMode.DEFAULT,
   quietHoursStart: null,
   quietHoursEnd: null,
+  doNotDisturbUntil: null,
   nickname: null,
   clanTag: null,
   steam: null,
@@ -65,7 +68,10 @@ const mockGroup = (name: string | null) =>
     .mockResolvedValue(name === null ? null : { id: 7, name })
 
 describe('PUT /view-as', () => {
-  it('starts a view and sets the claim', async () => {
+  it('starts a view, sets the claim and closes the sockets of the user', async () => {
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
     mockGroup('crew')
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser(),
@@ -79,6 +85,7 @@ describe('PUT /view-as', () => {
     })
 
     expect(response.statusCode).toBe(200)
+    expect(closeUser).toHaveBeenCalledExactlyOnceWith(5)
     const cookie = response.cookies.find(
       (entry) => entry.name === 'authorization',
     )
@@ -94,6 +101,7 @@ describe('PUT /view-as', () => {
   it('refuses the admin group with 400', async () => {
     mockGroup('admin')
     const findUser = vi.spyOn(UsersRepository.prototype, 'findById')
+    const closeUser = vi.spyOn(LiveUpdatesService.prototype, 'closeUser')
     const app = await setupApp()
 
     const response = await app.inject({
@@ -105,6 +113,7 @@ describe('PUT /view-as', () => {
     expect(response.statusCode).toBe(400)
     expect(response.json<ErrorBody>().code).toBe('viewAsGroupInvalid')
     expect(findUser).not.toHaveBeenCalled()
+    expect(closeUser).not.toHaveBeenCalled()
   })
 
   it('answers 404 for a group that does not exist', async () => {
@@ -150,7 +159,10 @@ describe('PUT /view-as', () => {
 })
 
 describe('DELETE /view-as', () => {
-  it('ends the view', async () => {
+  it('ends the view and closes the sockets of the user', async () => {
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser(),
     )
@@ -165,5 +177,6 @@ describe('DELETE /view-as', () => {
     const claims = app.jwt.decode<Record<string, unknown>>(cookie?.value ?? '')
     expect(claims).toMatchObject({ userId: 5 })
     expect(claims).not.toHaveProperty('viewAsGroupId')
+    expect(closeUser).toHaveBeenCalledExactlyOnceWith(5)
   })
 })

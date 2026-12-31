@@ -3,6 +3,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -22,12 +23,19 @@ import { scheduleRestart } from '../../../services/backup/restartServer'
 import {
   isRestoreRunning,
   releaseRestoreLock,
+  startBackup,
 } from '../../../services/backup/restoreLock'
+import { holdRestoreLock } from '../../../services/backup/databaseLock'
 import restoreRoute from './restore.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
 vi.mock('../../../services/backup/restoreBackup')
 vi.mock('../../../services/backup/restartServer')
+// The real lock is a user lock of the test server's MariaDB, which another spec could hold meanwhile
+vi.mock('../../../services/backup/databaseLock', () => ({
+  holdBackupLock: vi.fn(),
+  holdRestoreLock: vi.fn(),
+}))
 
 const manifest = {
   format: 1,
@@ -91,6 +99,15 @@ describe('POST /admin/settings/restore', () => {
 
   afterAll(async () => {
     await app.close()
+  })
+
+  const releaseDatabaseLock = vi.fn(async () => undefined)
+
+  beforeEach(() => {
+    vi.mocked(holdRestoreLock).mockResolvedValue({
+      status: 'held',
+      release: releaseDatabaseLock,
+    })
   })
 
   afterEach(() => {
@@ -260,6 +277,52 @@ describe('POST /admin/settings/restore', () => {
     expect(second.json<ErrorBody>().code).toBe('restoreRunning')
     expect((await first).statusCode).toBe(200)
     expect(restoreBackup).toHaveBeenCalledOnce()
+  })
+
+  it('should answer 409 backupRunning while a backup runs and restore once it finished', async () => {
+    vi.mocked(restoreBackup).mockResolvedValue(manifest)
+    const finishBackup = startBackup()
+
+    const refused = await restore()
+    finishBackup?.()
+    const response = await restore()
+
+    expect(refused.statusCode).toBe(409)
+    expect(refused.json<ErrorBody>().code).toBe('backupRunning')
+    expect(response.statusCode).toBe(200)
+    expect(restoreBackup).toHaveBeenCalledOnce()
+  })
+
+  it.each(['backupRunning', 'restoreRunning'] as const)(
+    'should answer 409 %s while one of the command line runs, and allow another try',
+    async (reason) => {
+      vi.mocked(holdRestoreLock).mockResolvedValueOnce({
+        status: 'refused',
+        reason,
+      })
+      vi.mocked(restoreBackup).mockResolvedValue(manifest)
+
+      const refused = await restore()
+      const response = await restore()
+
+      expect(refused.statusCode).toBe(409)
+      expect(refused.json<ErrorBody>().code).toBe(reason)
+      expect(response.statusCode).toBe(200)
+      expect(restoreBackup).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('should release the lock of the database only when nothing was replaced', async () => {
+    vi.mocked(restoreBackup)
+      .mockRejectedValueOnce(new BackupRefusedError('backupInvalid'))
+      .mockResolvedValueOnce(manifest)
+
+    await restore()
+    expect(releaseDatabaseLock).toHaveBeenCalledOnce()
+
+    // After a restore the process ends, and its connection with the lock
+    await restore()
+    expect(releaseDatabaseLock).toHaveBeenCalledOnce()
   })
 
   it('should answer 400 backupInvalid without a file part', async () => {

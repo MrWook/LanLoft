@@ -19,6 +19,7 @@
               [{{ attendee.clanTag }}]
             </template>
             {{ attendee.displayName }}
+            <PresenceDot :user-id="attendee.id" />
           </div>
           <div
             v-if="attendee.displayName !== attendee.username"
@@ -98,6 +99,7 @@
 
 <script lang="ts" setup>
 import { mdiSeat } from '@mdi/js'
+import PresenceDot from '~/components/PresenceDot.vue'
 import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
 

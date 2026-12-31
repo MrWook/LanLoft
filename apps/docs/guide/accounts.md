@@ -72,8 +72,9 @@ first. Changing your own password in a view keeps the view, and logging out ends
 
 ## During the party
 
-- **Forgotten password:** edit the user, type a new password and tick **Has to choose a new password at the next
-  login**.
+- **Forgotten password:** the person can ask for help themselves: the login dialog has **Forgot password?** while the
+  [help desk](./help-desk#forgotten-passwords) page is on. Or edit the user, type a new password and tick **Has to
+  choose a new password at the next login**.
 - **Somebody misbehaves:** set their **Status** to **Blocked**. They can't log in until you set it back to **Active**.
 - **Delete an account:** not possible while the person still has money on their [balance](./orders#balances-and-cards).
   Pay it out first.
@@ -82,5 +83,6 @@ first. Changing your own password in a view keeps the view, and logging out ends
 Their **Profile** page has a tab per topic. Under **Profile** attendees set a nickname, a clan tag and their Steam,
 Discord, Battle.net and Epic names; under **Account** they change their password, download their data and delete their
 account; under **Notifications** they choose which notifications they get; under **Home page** they order and hide the
-sections of the home page; and under **Chat** they lift the blocks they set.
+sections of the home page; and under **Chat** they lift the blocks they set. When their own order can't be loaded,
+the home page says so above the default order and keeps a change from being saved until it loads.
 :::

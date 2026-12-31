@@ -93,6 +93,7 @@ describe('POST /gaming/tournaments', () => {
       rules: 'Be nice',
       settings: { bestOf: 3 },
       createdAt: new Date('2019-11-22T13:00:00.000Z'),
+      updatedAt: new Date('2019-11-22T13:00:00.000Z'),
     })
   })
 
@@ -191,7 +192,7 @@ describe('POST /gaming/tournaments', () => {
       'a game name longer than its column',
       { gameName: 'x'.repeat(GAME_NAME_MAX_LENGTH + 1) },
     ],
-    ['a mode that does not exist', { mode: 'swiss' }],
+    ['a mode that does not exist', { mode: 'ladder' }],
     ['a start that is not a date-time', { startsAt: 'tonight' }],
     ['a team size of 0', { teamSize: 0 }],
     ['a team size over 16', { teamSize: 17 }],

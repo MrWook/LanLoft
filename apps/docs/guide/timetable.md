@@ -16,6 +16,18 @@ reminder for an entry or subscribe to the whole timetable in their calendar.
 All times are in the time zone of the party (see [Settings](./settings#the-party)), whatever zone a device is set to.
 The calendar shows the days of the party, an entry with a reminder carries a bell.
 
+## Tournaments {#tournaments}
+
+The timetable also lists every [tournament](./tournaments) that has a start and is no longer a draft, with a trophy
+in front of its name. You don't add them here: the timetable takes the name and the start from the tournament, so
+editing the tournament moves its entry, and its name links to the tournament's page. A tournament has no end, so the
+calendar draws it half an hour long. While its check-in is open, it shows **Check-in open**.
+
+**Now & next** and the calendar count a tournament as running while its check-in is open, even before its start, and
+otherwise for the half hour from its start. A tournament you start early runs from then on until you finish it, and a
+finished one is over, whatever its start; neither shows as next. To keep the tournaments out of the timetable, the calendar subscription and the reminders,
+switch off **Tournaments in the timetable** in the [settings](./settings#timetable).
+
 ![The timetable](../../e2e/visual/__screenshots__/darwin/pages/timetable.png)
 
 ## Next party {#next-party}
@@ -31,7 +43,9 @@ The archive dialog lists those entries with their start, so you can add them by 
 
 ## During the party
 
-- Attendees click **Remind me before it starts** on an entry and get a notification shortly before.
+- Attendees click **Remind me before it starts** on an entry or a tournament and get a notification shortly before.
+  A reminder for a tournament follows its start when you move it, and goes in the **Timetable** area of the
+  notifications, like that of an entry. A tournament you start early sends no reminder any more and loses its bell.
 - **Subscribe to calendar** gives attendees a link for their phone's calendar app.
 - **Now & next** on the home page and on the [big screen](./announcements-screen#the-big-screen) shows what runs right
   now and what comes next.

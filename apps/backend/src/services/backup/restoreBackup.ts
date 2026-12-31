@@ -16,6 +16,7 @@ import {
   checkManifest,
   type BackupManifest,
 } from './manifest'
+import { isTransientUploadEntry } from './transientUploadEntries'
 
 interface RestoreBackupOptions {
   connection: DatabaseConnection
@@ -73,15 +74,11 @@ const extract = async (archivePath: string, into: string) => {
   }
 }
 
-const swapUploads = async (
-  uploadDir: string,
-  restoreDir: string,
-  restoreName: string,
-) => {
-  // .incoming holds the upload of the running request, so it stays
-  const keep = new Set(['.incoming', restoreName])
+const swapUploads = async (uploadDir: string, restoreDir: string) => {
+  // .incoming holds the upload of the running request and the restore's own folder is read below, so both stay, and
+  // so does the snapshot of a backup the CLI writes in a process of its own, which would lose its files halfway
   const current = await fs.promises.readdir(uploadDir)
-  for (const entry of current.filter((name) => !keep.has(name))) {
+  for (const entry of current.filter((name) => !isTransientUploadEntry(name))) {
     await fs.promises.rm(path.join(uploadDir, entry), {
       recursive: true,
       force: true,
@@ -94,8 +91,8 @@ const swapUploads = async (
     return
   }
   for (const entry of await fs.promises.readdir(extractedUploads)) {
-    // An archived .incoming never takes the place of the running request's folder
-    if (entry === '.incoming') {
+    // An archived .incoming or snapshot never takes the place of a folder that is in use
+    if (isTransientUploadEntry(entry)) {
       continue
     }
     await fs.promises.rename(
@@ -105,15 +102,20 @@ const swapUploads = async (
   }
 }
 
+// A manifest holds a few short fields. One of a crafted archive could be gigabytes, which reading it whole would hold in
+// the heap until the process dies, so a larger one is refused before it is read.
+export const MANIFEST_MAX_BYTES = 1024 ** 2
+
 const readManifest = async (restoreDir: string, version: string) => {
+  const manifestPath = path.join(restoreDir, 'manifest.json')
   let raw: unknown
   try {
-    raw = JSON.parse(
-      await fs.promises.readFile(
-        path.join(restoreDir, 'manifest.json'),
-        'utf8',
-      ),
-    )
+    const stats = await fs.promises.stat(manifestPath)
+    if (!stats.isFile() || stats.size > MANIFEST_MAX_BYTES) {
+      throw new BackupRefusedError('backupInvalid')
+    }
+    const content = await fs.promises.readFile(manifestPath, 'utf8')
+    raw = JSON.parse(content)
   } catch {
     throw new BackupRefusedError('backupInvalid')
   }
@@ -153,7 +155,7 @@ export const restoreBackup = async ({
     setSessionEpoch(sessionEpoch)
 
     try {
-      await swapUploads(uploadDir, restoreDir, restoreName)
+      await swapUploads(uploadDir, restoreDir)
     } catch (error) {
       throw new RestoreIncompleteError(error)
     }

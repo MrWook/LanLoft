@@ -3,7 +3,9 @@ import {
   chatConversationTypebox,
   createChatGroupBody,
 } from '@repo/shared/src/api/general/chat/chat.schema'
-import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import ChatConversationsRepository, {
+  ChatMemberGone,
+} from '../../../db/repository/chat/ChatConversations'
 import isChatActive from '../../../services/chat/isChatActive'
 import { auditRequest } from '../../../services/auditLog/auditContext'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -43,7 +45,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       await assertChatMembers(fastify, userId, memberIds)
       const conversations = new ChatConversationsRepository(fastify.db)
-      const id = await conversations.createGroup(userId, name, memberIds)
+      const id = await conversations
+        .createGroup(userId, name, memberIds)
+        .catch((error: unknown) => {
+          // A member was removed after the check above
+          throw error instanceof ChatMemberGone
+            ? fastify.customErrors.notFound({ origin: 'chatWrite' })
+            : error
+        })
       auditRequest(request, { targetId: id })
 
       const members = await conversations.findMemberIds(id)

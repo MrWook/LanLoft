@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogDownloads from './DialogDownloads.vue'
 import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
+import type useGames from '~/composables/admin/useGames'
 import type useDownloads from '~/composables/pages/general/useDownloads'
 
 const { apiCreate, apiEdit } = vi.hoisted(() => ({
@@ -13,6 +14,16 @@ const { apiCreate, apiEdit } = vi.hoisted(() => ({
 }))
 vi.mock('~/composables/pages/general/useDownloads', () => ({
   default: () => ({ apiCreate, apiEdit }),
+}))
+
+const { apiGames } = vi.hoisted(() => ({
+  apiGames: vi.fn<ReturnType<typeof useGames>['apiList']>(),
+}))
+const { isAllowedToList } = vi.hoisted(() => ({
+  isAllowedToList: { value: true },
+}))
+vi.mock('~/composables/admin/useGames', () => ({
+  default: () => ({ apiList: apiGames, isAllowedToList }),
 }))
 
 // The answer of the create route; the dialog only reads its id
@@ -78,6 +89,11 @@ const fileDownload: ListDownloadsEntry = {
   checksum: 'b'.repeat(64),
   fileSize: 5,
   fetchCount: null,
+  categoryId: null,
+  categoryName: null,
+  categoryPosition: null,
+  gameName: null,
+  isMustHave: false,
   isAgentFile: false,
   lanUrl: null,
   lanStatus: null,
@@ -96,6 +112,95 @@ describe('DialogDownloads', () => {
   beforeEach(() => {
     apiCreate.mockReset()
     apiEdit.mockReset()
+    apiGames.mockReset()
+    apiGames.mockResolvedValue([])
+    isAllowedToList.value = true
+  })
+
+  it('should send no category, no game and no must-have by default', async () => {
+    apiCreate.mockResolvedValue(created(6))
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await screen.findByText('pages.downloads.dialog.header')
+
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categoryId: null,
+        gameName: null,
+        isMustHave: false,
+      }),
+    )
+  })
+
+  it('should send the must-have switch', async () => {
+    apiCreate.mockResolvedValue(created(6))
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await screen.findByText('pages.downloads.dialog.header')
+
+    await fillForm()
+    await userEvent.click(
+      screen.getByLabelText('pages.downloads.dialog.mustHave'),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ isMustHave: true }),
+    )
+  })
+
+  it('should fill the category, the game and the must-have of a download and send them', async () => {
+    apiEdit.mockResolvedValue({ id: 3, name: 'Game patch' })
+    renderComponent(DialogDownloads, {
+      props: {
+        modelValue: true,
+        categories: [
+          { id: 4, name: 'Patches', position: 0 },
+          { id: 5, name: 'Tools', position: 1 },
+        ],
+        data: {
+          ...fileDownload,
+          categoryId: 5,
+          categoryName: 'Tools',
+          categoryPosition: 1,
+          gameName: 'Quake',
+          isMustHave: true,
+        },
+      },
+    })
+    await screen.findByText('pages.downloads.dialog.editHeader')
+
+    expect(
+      screen.getByLabelText('pages.downloads.dialog.mustHave'),
+    ).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    expect(apiEdit).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({
+        categoryId: 5,
+        gameName: 'Quake',
+        isMustHave: true,
+      }),
+    )
+  })
+
+  it('should keep the game of a download when the editor may not list the games', async () => {
+    isAllowedToList.value = false
+    apiEdit.mockResolvedValue({ id: 3, name: 'Game patch' })
+    renderComponent(DialogDownloads, {
+      props: { modelValue: true, data: { ...fileDownload, gameName: 'Quake' } },
+    })
+    await screen.findByText('pages.downloads.dialog.editHeader')
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    expect(apiGames).not.toHaveBeenCalled()
+    expect(apiEdit).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ gameName: 'Quake' }),
+    )
   })
 
   it('should show an empty form', async () => {
@@ -183,6 +288,9 @@ describe('DialogDownloads', () => {
         description: '',
         image,
         agentFile: { name: 'patch.zip', size: 2048 },
+        categoryId: null,
+        gameName: null,
+        isMustHave: false,
       })
     })
   })
@@ -228,9 +336,23 @@ describe('DialogDownloads', () => {
       description: '',
       file,
       image,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
     })
     expect(view.emitted('save')).toEqual([
-      [{ name: 'Game patch', description: '', file, image, id: 6 }],
+      [
+        {
+          name: 'Game patch',
+          description: '',
+          file,
+          image,
+          categoryId: null,
+          gameName: null,
+          isMustHave: false,
+          id: 6,
+        },
+      ],
     ])
     expect(view.emitted('update:modelValue')).toEqual([[false]])
     expect(screen.getByLabelText('pages.downloads.dialog.name')).toHaveValue('')
@@ -315,6 +437,9 @@ describe('DialogDownloads', () => {
       size: '1024',
       checksum,
       image,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
     })
   })
 
@@ -338,6 +463,9 @@ describe('DialogDownloads', () => {
       size: '',
       checksum: '',
       image,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
     })
   })
 
@@ -361,6 +489,9 @@ describe('DialogDownloads', () => {
       description: '',
       file,
       image,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
     })
   })
 
@@ -490,6 +621,9 @@ describe('DialogDownloads', () => {
         description: 'Version 2',
         file: null,
         image: null,
+        categoryId: null,
+        gameName: null,
+        isMustHave: false,
       })
       expect(apiCreate).not.toHaveBeenCalled()
       expect(view.emitted('edit')).toHaveLength(1)
@@ -518,6 +652,9 @@ describe('DialogDownloads', () => {
         size: '1024',
         checksum: '',
         image: null,
+        categoryId: null,
+        gameName: null,
+        isMustHave: false,
       })
     })
 

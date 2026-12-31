@@ -46,4 +46,17 @@ describe('FailedLogins', () => {
 
     expect(failedLogins.isLocked('ip user')).toBe(false)
   })
+
+  it('should forget the failures of a key whose window began before the given time', () => {
+    const { clock, failedLogins } = setup()
+    clock.now = 100
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      failedLogins.addFailure('ip user')
+    }
+
+    failedLogins.resetIfStartedBefore('ip user', 100)
+    expect(failedLogins.isLocked('ip user')).toBe(true)
+    failedLogins.resetIfStartedBefore('ip user', 101)
+    expect(failedLogins.isLocked('ip user')).toBe(false)
+  })
 })

@@ -21,6 +21,8 @@ import gameServer from './gameServer'
 import poll from './poll'
 import timetable, { SIM_TIMETABLE_TITLES } from './timetable'
 import foodRun from './foodRun'
+import handleOrder from './handleOrder'
+import order, { SIM_OPEN_ORDERS_MAX } from './order'
 import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
 import type { ActionContext, ActionResult } from './types'
 import createServer from '~/src/createServer'
@@ -28,6 +30,7 @@ import BoardPostsRepository from '~/src/db/repository/BoardPosts'
 import DutyShiftsRepository from '~/src/db/repository/DutyShifts'
 import FeedbackRepository from '~/src/db/repository/Feedback'
 import MenuRepository from '~/src/db/repository/Menu'
+import OrdersRepository from '~/src/db/repository/Orders'
 import PollRepository from '~/src/db/repository/Poll'
 import TimetableRepository from '~/src/db/repository/Timetable'
 import UsersRepository from '~/src/db/repository/Users'
@@ -154,6 +157,27 @@ describe('simulation actions', () => {
         userId: dish.addedByUserId,
       }),
     )
+  }, 120_000)
+
+  it('the order action stops at the cap of open orders, and handleOrder finishes them', async () => {
+    const orders = new OrdersRepository(fastify.db)
+    const ids = users.map((user) => user.id)
+    const ownContext = { ...context, random: seededRandom(11) }
+    for (let call = 0; call < 3 * SIM_OPEN_ORDERS_MAX; call++) {
+      const result = await order.run(ownContext)
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const open = await orders.findOpenOfUsers(ids)
+    expect(open.length).toBeGreaterThan(0)
+    expect(open.length).toBeLessThanOrEqual(SIM_OPEN_ORDERS_MAX)
+
+    // every run moves one order a step on, and an order takes three: ready, paid, handed over
+    for (let call = 0; call < 3 * SIM_OPEN_ORDERS_MAX; call++) {
+      const result = await handleOrder.run(ownContext)
+      expect(isServerError(result)).toBe(false)
+    }
+    expect(await orders.findOpenOfUsers(ids)).toEqual([])
   }, 120_000)
 
   it('the poll action leaves a real poll with the title of its own alone', async () => {
@@ -314,6 +338,38 @@ describe('simulation actions', () => {
     expect(real?.userId).toBeNull()
   }, 120_000)
 
+  // An admin deleted the running shift, so the chain starts later than now: a shift behind it never ran, and every
+  // run appended another one
+  it('the duty action stays inside the horizon when its chain has a gap', async () => {
+    const shifts = new DutyShiftsRepository(fastify.db)
+    const isLiveSimTitle = (shift: { title: string; end: Date }) =>
+      SIM_DUTY_TITLES.includes(shift.title) && shift.end > new Date()
+    for (const shift of (await shifts.findAll()).filter(isLiveSimTitle)) {
+      await shifts.remove(shift.id)
+    }
+    // the column keeps whole seconds
+    const start = new Date(Math.floor(Date.now() / 1000) * 1000 + 30 * 60_000)
+    const id = await shifts.create({
+      title: SIM_DUTY_TITLES[2],
+      userId: null,
+      start,
+      end: new Date(start.getTime() + 70 * 60_000),
+      note: null,
+    })
+    rememberSimShift(id)
+
+    for (let call = 0; call < 30; call++) {
+      const result = await duty.run(context)
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const live = (await shifts.findAll()).filter(isLiveSimTitle)
+    expect(live.length).toBeLessThanOrEqual(2)
+    expect(
+      live.every((shift) => shift.start.getTime() < Date.now() + 2 * 3_600_000),
+    ).toBe(true)
+  }, 120_000)
+
   it('the duty swap action offers a held shift and another user takes it', async () => {
     const shifts = new DutyShiftsRepository(fastify.db)
     const holder = users.find((user) => user.role === 'attendee')!
@@ -340,6 +396,37 @@ describe('simulation actions', () => {
     expect(isOffered).toBe(true)
     expect(row?.userId).not.toBe(holder.id)
     expect(row?.offeredAt).toBeNull()
+  }, 120_000)
+
+  // An admin handed a simulated shift to a real user, who offered it: the simulation leaves it alone, and the refusals
+  // of a race (409) count as skips
+  it('the duty swap action never takes a shift a real user holds', async () => {
+    const shifts = new DutyShiftsRepository(fastify.db)
+    const admin = await new UsersRepository(fastify.db).findByUsername('admin')
+    if (!admin) {
+      throw new Error('the seeded admin is missing')
+    }
+    // the column keeps whole seconds
+    const start = new Date(Math.floor(Date.now() / 1000) * 1000 + 3_600_000)
+    const id = await shifts.create({
+      title: SIM_DUTY_TITLES[3],
+      userId: admin.id,
+      start,
+      end: new Date(start.getTime() + 3_600_000),
+      note: null,
+    })
+    rememberSimShift(id)
+    await shifts.offer(id, admin.id, new Date())
+
+    for (let call = 0; call < 40; call++) {
+      const result = await dutySwap.run(context)
+      expect(result).not.toEqual({ statusCode: 409 })
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const row = await shifts.findById(id)
+    expect(row?.userId).toBe(admin.id)
+    expect(row?.offeredAt).not.toBeNull()
   }, 120_000)
 
   it('the feedback action sends feedback', async () => {
@@ -518,6 +605,41 @@ describe('simulation actions', () => {
         realIds.includes(message.replyToMessageId ?? 0),
       ),
     ).toEqual([])
+  }, 120_000)
+
+  it('chat writes and replies into no read-only room', async () => {
+    const [general] = await fastify.db
+      .select()
+      .from(chatConversationsTable)
+      .where(eq(chatConversationsTable.name, 'general'))
+    const countGeneral = async () =>
+      (await fastify.db.select().from(chatMessagesTable)).filter(
+        (message) => message.conversationId === general.id,
+      ).length
+    const before = await countGeneral()
+    await fastify.db
+      .update(chatConversationsTable)
+      .set({ isReadOnly: true })
+      .where(eq(chatConversationsTable.id, general.id))
+    try {
+      const results: ActionResult[] = []
+      for (let call = 0; call < 60; call++) {
+        results.push(await chat.run(context))
+      }
+
+      // a refused send would answer 403 chatRoomReadOnly
+      expect(
+        results.filter(
+          (result) => typeof result === 'object' && result.statusCode === 403,
+        ),
+      ).toEqual([])
+      expect(await countGeneral()).toBe(before)
+    } finally {
+      await fastify.db
+        .update(chatConversationsTable)
+        .set({ isReadOnly: false })
+        .where(eq(chatConversationsTable.id, general.id))
+    }
   }, 120_000)
 
   it('chat skips while the chat is switched off', async () => {

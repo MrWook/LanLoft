@@ -148,6 +148,80 @@ describe('notificationText', () => {
     )
   })
 
+  it.each([
+    ['de', 'Deine Anmeldung wurde freigegeben.'],
+    ['en', 'Your sign-up has been approved.'],
+  ])(
+    'keeps the approval text and the home page without must-haves in %s',
+    (language, expected) => {
+      const params = { mustHaveCount: 0 }
+      expect(
+        notificationText(language, NotificationKey.SIGN_UP_APPROVED, params),
+      ).toBe(expected)
+      expect(notificationPath(NotificationKey.SIGN_UP_APPROVED, params)).toBe(
+        '/',
+      )
+    },
+  )
+
+  it.each([
+    [
+      'de',
+      'Deine Anmeldung wurde freigegeben. Lade vorab die Must-have-Downloads: 3.',
+    ],
+    [
+      'en',
+      'Your sign-up has been approved. Fetch the must-have downloads first: 3.',
+    ],
+  ])(
+    'names the must-haves of the approval in %s and opens the downloads',
+    (language, expected) => {
+      const params = { mustHaveCount: 3 }
+      expect(
+        notificationText(language, NotificationKey.SIGN_UP_APPROVED, params),
+      ).toBe(expected)
+      expect(notificationPath(NotificationKey.SIGN_UP_APPROVED, params)).toBe(
+        '/general/downloads',
+      )
+    },
+  )
+
+  it.each([
+    [
+      'de',
+      'Anna hat das Passwort vergessen: Reihe 3',
+      'Anna hat das Passwort vergessen.',
+    ],
+    [
+      'en',
+      'Anna forgot their password: Reihe 3',
+      'Anna forgot their password.',
+    ],
+  ])(
+    'words the forgotten-password request in %s with and without a place',
+    (language, withText, withoutText) => {
+      const params = { displayName: 'Anna', text: 'Reihe 3' }
+
+      expect(
+        notificationText(
+          language,
+          NotificationKey.HELP_DESK_PASSWORD_REQUEST,
+          params,
+        ),
+      ).toBe(withText)
+      expect(
+        notificationText(
+          language,
+          NotificationKey.HELP_DESK_PASSWORD_REQUEST_NO_TEXT,
+          params,
+        ),
+      ).toBe(withoutText)
+      expect(
+        notificationPath(NotificationKey.HELP_DESK_PASSWORD_REQUEST, params),
+      ).toBe('/general/help-desk')
+    },
+  )
+
   it('links the storage warning to the maintenance tab', () => {
     expect(notificationPath(NotificationKey.STORAGE_LOW, {})).toBe(
       '/admin/settings?tab=maintenance',
@@ -331,6 +405,30 @@ describe('help desk reminder', () => {
         params,
       ),
     ).toBe('A request is still waiting for help: Kein Netz')
+  })
+
+  it('formats the reminder of a password request with and without a place', () => {
+    const params = { displayName: 'Gast42', text: 'Tisch 4' }
+
+    expect(
+      notificationText(
+        'de',
+        NotificationKey.HELP_DESK_PASSWORD_REMINDER,
+        params,
+      ),
+    ).toBe(
+      'Eine Anfrage wartet noch auf Hilfe, Gast42 hat das Passwort vergessen: Tisch 4',
+    )
+    expect(
+      notificationText(
+        'en',
+        NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT,
+        params,
+      ),
+    ).toBe('A request is still waiting for help, Gast42 forgot their password.')
+    expect(
+      notificationPath(NotificationKey.HELP_DESK_PASSWORD_REMINDER, params),
+    ).toBe('/general/help-desk')
   })
 
   it('formats the notices of a followed game', () => {

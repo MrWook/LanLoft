@@ -3,6 +3,7 @@
     <VCol cols="12">
       <TournamentHeader
         :details="details"
+        :is-pending="isPending(OWN_ACTION)"
         @edit="isEditDialogOpen = true"
         @save-as-template="isTemplateDialogOpen = true"
         @delete="askDelete"
@@ -54,6 +55,8 @@
       <TournamentTeams
         v-else-if="activeTab === 'teams'"
         :details="details"
+        :is-own-pending="isPending(OWN_ACTION)"
+        :is-check-in-pending="(team) => isPending(team.id)"
         @join="onJoin"
         @leave="askLeave"
         @rename="openRename"
@@ -62,6 +65,7 @@
         @edit-seeds="isSeedsDialogOpen = true"
         @remove-member="askRemoveMember"
         @remove-team="askRemoveTeam"
+        @withdraw="askWithdraw"
         @add-member="openAddMember"
         @admin-check-in="onAdminCheckIn"
       />
@@ -141,6 +145,7 @@ import { toTemplateBody } from '~/components/pages/gaming/tournaments/tournament
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useSettings from '~/composables/useSettings'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import usePendingIds from '~/composables/utils/usePendingIds'
 import type {
   TournamentDetails,
   TournamentDetailsMatch,
@@ -238,6 +243,13 @@ const reloadAfter = async (request: Promise<unknown>) => {
   }
 }
 
+// The actions without a confirmation send their request on the click, so a second click while the first runs would send
+// it again: a second sign-up or join answers an error after the success, a check-in reloads twice. The user's own
+// sign-up, join and check-in share one key, an admin's check-in is keyed by the team and the status by its own.
+const OWN_ACTION = 'own'
+const STATUS_ACTION = 'status'
+const { isPending, run } = usePendingIds<number | string>()
+
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<Confirmation>()
 const ask = onDelete
@@ -258,7 +270,9 @@ const saveAsTemplate = async (name: string) => {
 }
 
 const setStatus = async (status: TournamentStatusBodySchema['status']) => {
-  await reloadAfter($tournaments.apiSetStatus(id.value, status))
+  await run(STATUS_ACTION, () =>
+    reloadAfter($tournaments.apiSetStatus(id.value, status)),
+  )
 }
 
 // Back to draft hides the tournament from the attendees in the middle of their sign-up or check-in, so it is asked
@@ -350,19 +364,23 @@ const openTeamDialog = (asAdmin: boolean, team?: TournamentDetailsTeam) => {
 
 const onSignUp = async () => {
   if (tournament.value.teamSize === 1) {
-    await reloadAfter($tournaments.apiSignUp(id.value))
+    await run(OWN_ACTION, () => reloadAfter($tournaments.apiSignUp(id.value)))
     return
   }
   openTeamDialog(false)
 }
 
 const onCheckIn = async (checkedIn: boolean) => {
-  await reloadAfter($tournaments.apiCheckIn(id.value, checkedIn))
+  await run(OWN_ACTION, () =>
+    reloadAfter($tournaments.apiCheckIn(id.value, checkedIn)),
+  )
 }
 
 // the teams
 const onJoin = async (team: TournamentDetailsTeam) => {
-  await reloadAfter($tournaments.apiJoinTeam(id.value, team.id))
+  await run(OWN_ACTION, () =>
+    reloadAfter($tournaments.apiJoinTeam(id.value, team.id)),
+  )
 }
 
 // A captain renames through the route of the captain, who may only do that until the start. An admin renames any team.
@@ -416,12 +434,28 @@ const askRemoveTeam = (team: TournamentDetailsTeam) => {
   })
 }
 
+// A team that drops out stays in the table with the rounds it played, and is no longer drawn
+const askWithdraw = (team: TournamentDetailsTeam) => {
+  ask({
+    title: $i18n.t('pages.tournaments.admin.withdrawTeamDialog.header'),
+    text: $i18n.t('pages.tournaments.admin.withdrawTeamDialog.text', {
+      name: team.name,
+    }),
+    confirmText: $i18n.t('pages.tournaments.admin.withdrawTeamDialog.confirm'),
+    action: async () => {
+      await reloadAfter($tournaments.apiWithdrawTeam(id.value, team.id))
+    },
+  })
+}
+
 const onAdminCheckIn = async (
   team: TournamentDetailsTeam,
   checkedIn: boolean,
 ) => {
-  await reloadAfter(
-    $tournaments.apiAdminEditTeam(id.value, team.id, { checkedIn }),
+  await run(team.id, () =>
+    reloadAfter(
+      $tournaments.apiAdminEditTeam(id.value, team.id, { checkedIn }),
+    ),
   )
 }
 

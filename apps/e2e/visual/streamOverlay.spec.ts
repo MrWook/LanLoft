@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { waitForHydration } from '../support/nuxt'
 import { visual } from './env'
+import { routeServerTime } from './serverTime'
 
 // The overlays are laid over the picture of the stream, so they are transparent. A checkered background shows
 // where they are, and a change of it would show in the shots. Seeded tournament 1 is a running single elimination
@@ -16,11 +17,20 @@ const checkered = `
   }
 `
 
-const openOverlay = async (page: Page, path: string): Promise<void> => {
+// An overlay that counts with the server's time waits until the browser got it as of the fixed clock.
+const openOverlay = async (
+  page: Page,
+  path: string,
+  followsServerTime = false,
+): Promise<void> => {
   await page.clock.setFixedTime(visual.fixedTime)
   await page.setViewportSize({ width: 1920, height: 1080 })
+  const serverTime = await (followsServerTime
+    ? routeServerTime(page)
+    : Promise.resolve(null))
   await page.goto(path)
   await waitForHydration(page)
+  await serverTime?.synced
   await page.addStyleTag({ content: checkered })
 }
 
@@ -59,7 +69,7 @@ test('the standings of a tournament on stream look as before', async ({
 
 test('now and next on stream look as before', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a scene of the stream is 1920 by 1080')
-  await openOverlay(page, '/overlay/now-next')
+  await openOverlay(page, '/overlay/now-next', true)
 
   await expect(page.getByTestId('screen-now').first()).toBeVisible()
   await expect(page).toHaveScreenshot(['overlay', 'now-next.png'])
@@ -70,7 +80,7 @@ test('the ticker of the announcements looks as before', async ({
   isMobile,
 }) => {
   test.skip(isMobile, 'a scene of the stream is 1920 by 1080')
-  await openOverlay(page, '/overlay/announcements')
+  await openOverlay(page, '/overlay/announcements', true)
 
   await expect(page.getByTestId('overlay-ticker').first()).toBeVisible()
   // the animation stands still at its start, so the shot is the same every time

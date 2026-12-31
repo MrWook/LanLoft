@@ -54,6 +54,11 @@ export const tournamentsTable = mysqlTable(
     rules: text('rules').notNull(),
     settings: settingsColumn('settings').notNull(),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+    // The last change of the row, which the ics feed hands a calendar client as LAST-MODIFIED. The code sets it on
+    // every update, the routes that create or edit a tournament set it themselves.
+    updatedAt: datetime('updatedAt', { mode: 'date', fsp: 3 })
+      .notNull()
+      .$onUpdate(() => new Date()),
     // the match the stream overlay shows, cleared when the match is deleted (a reset or a reseed)
     streamMatchId: int('streamMatchId').references(
       (): AnyMySqlColumn => tournamentMatchesTable.id,

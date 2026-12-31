@@ -5,8 +5,10 @@ import tournamentTemplatesTable, {
   type TournamentTemplatesTableNew,
 } from '../schema/tournament/tournamentTemplates'
 import isDuplicateEntry from '../isDuplicateEntry'
+import isMissingReference from '../isMissingReference'
 
 const NAME_INDEX = 'tournamentTemplates_name_unique'
+const GAME_FOREIGN_KEY = 'tournamentTemplates_gameName_games_name_fkey'
 
 // What a template holds besides the id and the time it was saved
 export type TournamentTemplateFields = Omit<
@@ -14,11 +16,14 @@ export type TournamentTemplateFields = Omit<
   'id' | 'createdAt'
 >
 
+// gameMissing: the route checks the game unlocked, so a merge can delete it before the write
 export type TournamentTemplateCreateResult =
-  { status: 'created'; id: number } | { status: 'nameTaken' }
+  | { status: 'created'; id: number }
+  | { status: 'nameTaken' }
+  | { status: 'gameMissing' }
 
 export type TournamentTemplateUpdateResult =
-  'updated' | 'nameTaken' | 'notFound'
+  'updated' | 'nameTaken' | 'notFound' | 'gameMissing'
 
 class TournamentTemplatesRepository {
   constructor(protected db: MySql2Database) {
@@ -64,6 +69,9 @@ class TournamentTemplatesRepository {
       if (isDuplicateEntry(error, NAME_INDEX)) {
         return { status: 'nameTaken' }
       }
+      if (isMissingReference(error, GAME_FOREIGN_KEY)) {
+        return { status: 'gameMissing' }
+      }
       throw error
     }
   }
@@ -83,6 +91,9 @@ class TournamentTemplatesRepository {
     } catch (error) {
       if (isDuplicateEntry(error, NAME_INDEX)) {
         return 'nameTaken'
+      }
+      if (isMissingReference(error, GAME_FOREIGN_KEY)) {
+        return 'gameMissing'
       }
       throw error
     }

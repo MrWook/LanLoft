@@ -15,6 +15,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: pushSubscribeBodySchema,
     response: {
       200: pushSubscribePayloadSchema,
+      400: { $ref: 'HttpError' },
     },
   }
 
@@ -27,11 +28,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const { userId } = requireRequestUser(fastify, request, ROUTE_NAME)
       const { endpoint, keys } = request.body
-      await new PushSubscriptionsRepository(fastify.db).upsert(
+      const isStored = await new PushSubscriptionsRepository(fastify.db).upsert(
         userId,
         { endpoint, p256dh: keys.p256dh, auth: keys.auth },
         new Date(),
       )
+      if (!isStored) {
+        throw fastify.customErrors.userNotFound({ origin: ROUTE_NAME })
+      }
     },
   )
 }

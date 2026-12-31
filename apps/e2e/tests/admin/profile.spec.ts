@@ -172,6 +172,9 @@ test('a user changes the password on the profile the header links to', async ({
   await user.getByTestId('profile-button').click()
 
   await expect(user).toHaveURL('/profile')
+  // the header leads to the profile tab, the password sits in the account tab
+  await waitForHydration(user)
+  await user.getByTestId('profile-tab-account').click()
   await expect(user.getByTestId('profile-username')).toContainText(username)
   await expect(user.getByTestId('profile-must-change-password')).toBeHidden()
 

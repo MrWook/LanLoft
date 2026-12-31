@@ -72,7 +72,7 @@ export interface DutySeriesFields {
 }
 
 // A deleted shift with the holder to tell, null for a shift nobody held
-export interface RemovedSeriesShift {
+export interface RemovedShift {
   title: string
   start: Date
   userId: number | null
@@ -87,14 +87,25 @@ export type RemoveSeriesResult =
   | {
       status: 'deleted'
       kept: number
-      removed: RemovedSeriesShift[]
+      removed: RemovedShift[]
     }
 
 export type OfferResult = 'offered' | 'alreadyOffered' | 'notHeld'
 
 export type TakeResult = { previousUserId: number | null } | null
 
-export type UpdateResult = 'updated' | 'notFound' | 'holderChanged'
+// The shift as the update found it under its lock, which the route compares with the new fields to tell the holders
+export interface ShiftBeforeUpdate {
+  userId: number | null
+  title: string
+  start: Date
+  end: Date
+}
+
+export type UpdateResult =
+  | { status: 'updated'; previous: ShiftBeforeUpdate }
+  | { status: 'notFound' }
+  | { status: 'holderChanged' }
 
 class DutyShiftsRepository {
   constructor(protected db: MySql2Database) {
@@ -178,10 +189,12 @@ class DutyShiftsRepository {
     })
   }
 
-  // Deletes the shifts of a series that have not started and keeps the others, which lose their series. The shifts are
-  // locked first, so a take can't change a holder between the check and the delete; a delete confirmed against a list
-  // that changed meanwhile still deletes, as the holders get a notification. Without confirmHeld, held shifts among
-  // the deletable ones stop the delete before anything changed.
+  // Deletes the shifts of a series that have not started and the series itself and keeps the others, which lose their
+  // series. The series row goes too, as the carry-over of the archive rebuilds every series it finds, and would bring
+  // a deleted one back next to the started shifts it carries as single ones. The series row and the shifts are locked
+  // first, so a second delete waits and then finds nothing and a take can't change a holder between the check and the
+  // delete; a delete confirmed against a list that changed meanwhile still deletes, as the holders get a notification.
+  // Without confirmHeld, held shifts among the deletable ones stop the delete before anything changed.
   async removeSeries(
     seriesId: number,
     now: Date,
@@ -192,6 +205,7 @@ class DutyShiftsRepository {
         .select({ id: dutyShiftSeriesTable.id })
         .from(dutyShiftSeriesTable)
         .where(eq(dutyShiftSeriesTable.id, seriesId))
+        .for('update')
         .execute()
       if (!series[0]) {
         return { status: 'notFound' }
@@ -268,6 +282,10 @@ class DutyShiftsRepository {
           )
           .execute()
       }
+      await tx
+        .delete(dutyShiftSeriesTable)
+        .where(eq(dutyShiftSeriesTable.id, seriesId))
+        .execute()
       return {
         status: 'deleted',
         kept: kept.length,
@@ -293,17 +311,20 @@ class DutyShiftsRepository {
       const locked = await tx
         .select({
           userId: dutyShiftsTable.userId,
+          title: dutyShiftsTable.title,
           start: dutyShiftsTable.start,
+          end: dutyShiftsTable.end,
         })
         .from(dutyShiftsTable)
         .where(eq(dutyShiftsTable.id, id))
         .for('update')
         .execute()
-      if (!locked[0]) {
-        return 'notFound'
+      const previous = locked.at(0)
+      if (!previous) {
+        return { status: 'notFound' }
       }
-      if (locked[0].userId !== expectedUserId) {
-        return 'holderChanged'
+      if (previous.userId !== expectedUserId) {
+        return { status: 'holderChanged' }
       }
 
       await tx
@@ -318,7 +339,7 @@ class DutyShiftsRepository {
         .execute()
       // A start moved later gives the reminder and the notice about a missing holder their chance again, as both were
       // sent for the earlier start. An earlier start keeps them, the notification was as early or earlier already.
-      const isMovedLater = fields.start.getTime() > locked[0].start.getTime()
+      const isMovedLater = fields.start.getTime() > previous.start.getTime()
       await tx
         .update(dutyShiftsTable)
         .set(
@@ -328,7 +349,7 @@ class DutyShiftsRepository {
         )
         .where(eq(dutyShiftsTable.id, id))
         .execute()
-      return 'updated'
+      return { status: 'updated', previous }
     })
   }
 
@@ -514,12 +535,31 @@ class DutyShiftsRepository {
     )
   }
 
-  async remove(id: number): Promise<boolean> {
-    const result = await this.db
-      .delete(dutyShiftsTable)
-      .where(eq(dutyShiftsTable.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+  // The row is locked and read in the delete's transaction, so the holder returned is the one the delete took the
+  // shift from, not one a take or an edit replaced after a read before it. Null when the shift is gone.
+  async remove(id: number): Promise<RemovedShift | null> {
+    return await this.db.transaction(async (tx) => {
+      const locked = await tx
+        .select({
+          title: dutyShiftsTable.title,
+          start: dutyShiftsTable.start,
+          userId: dutyShiftsTable.userId,
+        })
+        .from(dutyShiftsTable)
+        .where(eq(dutyShiftsTable.id, id))
+        .for('update')
+        .execute()
+      const shift = locked.at(0)
+      if (!shift) {
+        return null
+      }
+
+      await tx
+        .delete(dutyShiftsTable)
+        .where(eq(dutyShiftsTable.id, id))
+        .execute()
+      return shift
+    })
   }
 }
 

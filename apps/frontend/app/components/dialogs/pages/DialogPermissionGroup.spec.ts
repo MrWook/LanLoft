@@ -116,6 +116,37 @@ describe('DialogPermissionGroup', () => {
     expect(apiCreate).not.toHaveBeenCalled()
   })
 
+  it('should refuse a name of spaces alone', async () => {
+    renderDialog()
+
+    await userEvent.type(
+      await screen.findByLabelText('pages.permissionGroups.dialog.name'),
+      '   ',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
+    expect(apiCreate).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a name longer than the backend stores', async () => {
+    renderDialog()
+
+    const name = await screen.findByLabelText(
+      'pages.permissionGroups.dialog.name',
+    )
+    await userEvent.click(name)
+    await userEvent.paste('x'.repeat(192))
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(
+      await screen.findByText('form.validation.maxLength'),
+    ).toBeInTheDocument()
+    expect(apiCreate).not.toHaveBeenCalled()
+  })
+
   it('should create the group with the checked permissions, emit it and close', async () => {
     apiCreate.mockResolvedValue({ id: 8 })
     const view = renderDialog()
@@ -432,6 +463,33 @@ describe('DialogPermissionGroup', () => {
         'pages.permissionGroups.dialog.fullAdmin',
       ),
     ).toBeNull()
+  })
+
+  // The backup holds every user's password hash as the export does.
+  it('should point out the backup as full admin rights', async () => {
+    renderComponent(DialogPermissionGroup, {
+      props: {
+        modelValue: true,
+        grantablePermissions: [
+          ...grantablePermissions,
+          {
+            name: 'settingsBackup',
+            method: 'GET',
+            url: '/api/admin/settings/backup',
+            area: 'adminSettings',
+          },
+        ],
+      },
+    })
+
+    await userEvent.click(await screen.findByLabelText('settingsBackup'))
+
+    expect(screen.getByLabelText('settingsBackup')).toBeChecked()
+    expect(
+      area('adminSettings').getByText(
+        'pages.permissionGroups.dialog.fullAdmin',
+      ),
+    ).toBeVisible()
   })
 
   // The page opens the same group again without changing data, which a watch on data alone would miss.

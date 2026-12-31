@@ -31,16 +31,26 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Der Poll-Agent der Gameserver meldet sich nicht mehr.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Deine Anmeldung wurde freigegeben.',
     [NotificationKey.TIMETABLE_REMINDER]: '"{title}" beginnt um {time} Uhr.',
+    [NotificationKey.TOURNAMENT_REMINDER]:
+      'Das Turnier "{title}" beginnt um {time} Uhr.',
     [NotificationKey.HELP_DESK_REQUEST]:
       '{displayName} braucht Hilfe am Platz {seat}: {text}',
     [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]:
       '{displayName} braucht Hilfe: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REQUEST]:
+      '{displayName} hat das Passwort vergessen: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REQUEST_NO_TEXT]:
+      '{displayName} hat das Passwort vergessen.',
     [NotificationKey.HELP_DESK_CLAIMED]:
       '{displayName} kümmert sich um deine Anfrage.',
     [NotificationKey.HELP_DESK_CLOSED]:
       'Deine Anfrage an den Helpdesk wurde geschlossen.',
     [NotificationKey.HELP_DESK_CLOSED_ANSWER]:
       'Deine Anfrage an den Helpdesk wurde geschlossen: {answer}',
+    [NotificationKey.HELP_DESK_PASSWORD_CLAIMED]:
+      'Jemand hat beim Helpdesk ein neues Passwort für dein Konto angefragt. {displayName} kümmert sich darum.',
+    [NotificationKey.HELP_DESK_PASSWORD_CLOSED]:
+      'Die Anfrage nach einem neuen Passwort für dein Konto wurde geschlossen, dein Passwort bleibt, wie es war.',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} hat die Anfrage zurückgezogen.',
     [NotificationKey.HELP_DESK_HANDED_BACK]:
@@ -49,6 +59,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Eine Anfrage wartet noch auf Hilfe (Platz {seat}): {text}',
     [NotificationKey.HELP_DESK_REMINDER_NO_SEAT]:
       'Eine Anfrage wartet noch auf Hilfe: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REMINDER]:
+      'Eine Anfrage wartet noch auf Hilfe, {displayName} hat das Passwort vergessen: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT]:
+      'Eine Anfrage wartet noch auf Hilfe, {displayName} hat das Passwort vergessen.',
     [NotificationKey.FOOD_RUN_ARRIVED]: 'Das Essen von "{title}" ist da!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" wurde abgesagt. Bezahltes Guthaben ist zurückgebucht.',
@@ -70,6 +84,12 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Die Schicht "{title}" um {time} Uhr hat noch niemanden.',
     [NotificationKey.DUTY_SHIFT_REMOVED]:
       'Deine Schicht "{title}" um {time} Uhr wurde gestrichen.',
+    [NotificationKey.DUTY_SHIFT_ASSIGNED]:
+      '"{title}" {start}–{end} ist jetzt deine Schicht.',
+    [NotificationKey.DUTY_SHIFT_UNASSIGNED]:
+      'Die Schicht "{title}" {start}–{end} ist nicht mehr deine.',
+    [NotificationKey.DUTY_SHIFT_MOVED]:
+      'Deine Schicht "{title}" wurde auf {start}–{end} verlegt.',
     [NotificationKey.STOCK_LOW]: '{name} geht zur Neige: noch {stock}.',
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:
@@ -100,15 +120,25 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'The poll agent of the game servers no longer reports.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Your sign-up has been approved.',
     [NotificationKey.TIMETABLE_REMINDER]: '"{title}" starts at {time}.',
+    [NotificationKey.TOURNAMENT_REMINDER]:
+      'The tournament "{title}" starts at {time}.',
     [NotificationKey.HELP_DESK_REQUEST]:
       '{displayName} needs help at seat {seat}: {text}',
     [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]:
       '{displayName} needs help: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REQUEST]:
+      '{displayName} forgot their password: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REQUEST_NO_TEXT]:
+      '{displayName} forgot their password.',
     [NotificationKey.HELP_DESK_CLAIMED]:
       '{displayName} is taking care of your request.',
     [NotificationKey.HELP_DESK_CLOSED]: 'Your help desk request was closed.',
     [NotificationKey.HELP_DESK_CLOSED_ANSWER]:
       'Your help desk request was closed: {answer}',
+    [NotificationKey.HELP_DESK_PASSWORD_CLAIMED]:
+      'Someone asked the help desk for a new password for your account. {displayName} is taking care of it.',
+    [NotificationKey.HELP_DESK_PASSWORD_CLOSED]:
+      'The request for a new password for your account was closed, your password stays as it was.',
     [NotificationKey.HELP_DESK_WITHDRAWN]:
       '{displayName} withdrew their request.',
     [NotificationKey.HELP_DESK_HANDED_BACK]:
@@ -117,6 +147,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'A request is still waiting for help (seat {seat}): {text}',
     [NotificationKey.HELP_DESK_REMINDER_NO_SEAT]:
       'A request is still waiting for help: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REMINDER]:
+      'A request is still waiting for help, {displayName} forgot their password: {text}',
+    [NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT]:
+      'A request is still waiting for help, {displayName} forgot their password.',
     [NotificationKey.FOOD_RUN_ARRIVED]: 'The food of "{title}" is here!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" was canceled. Balance payments have been refunded.',
@@ -137,6 +171,12 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'The shift "{title}" at {time} has nobody.',
     [NotificationKey.DUTY_SHIFT_REMOVED]:
       'Your shift "{title}" at {time} was removed.',
+    [NotificationKey.DUTY_SHIFT_ASSIGNED]:
+      '"{title}" {start}–{end} is your shift now.',
+    [NotificationKey.DUTY_SHIFT_UNASSIGNED]:
+      'The shift "{title}" {start}–{end} is no longer yours.',
+    [NotificationKey.DUTY_SHIFT_MOVED]:
+      'Your shift "{title}" was moved to {start}–{end}.',
     [NotificationKey.STOCK_LOW]: '{name} is running low: {stock} left.',
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:
@@ -151,6 +191,26 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
   },
 }
 
+const MUST_HAVES_PATH = '/general/downloads'
+
+// The approval has a second text and path for a party with must-have downloads. Placeholders alone cannot choose
+// between two texts, so the count in the params does.
+function hasMustHaves(
+  key: NotificationKey,
+  params: Record<string, string | number>,
+): boolean {
+  return (
+    key === NotificationKey.SIGN_UP_APPROVED &&
+    'mustHaveCount' in params &&
+    Number(params.mustHaveCount) > 0
+  )
+}
+
+const mustHaveTexts: Record<Language, string> = {
+  de: 'Deine Anmeldung wurde freigegeben. Lade vorab die Must-have-Downloads: {mustHaveCount}.',
+  en: 'Your sign-up has been approved. Fetch the must-have downloads first: {mustHaveCount}.',
+}
+
 // A path whose placeholder is not among the params falls back to the home page, so a caller that forgot the id never
 // sends the attendee to a broken route.
 export function notificationPath(
@@ -159,6 +219,9 @@ export function notificationPath(
 ): string {
   // TypeScript doesn't see the callback clear a let and would keep it narrowed to true, so the flag sits in an object
   const placeholders = { isComplete: true }
+  if (hasMustHaves(key, params)) {
+    return MUST_HAVES_PATH
+  }
   const path = NOTIFICATION_PATHS[key].replace(
     /\{(\w+)\}/g,
     (placeholder, name: string) => {
@@ -180,7 +243,9 @@ export function notificationText(
   // Every language without a text of its own gets the english one.
   const lang: Language = language === 'de' ? 'de' : 'en'
   // A text may end in an optional param (the note of a shift), which leaves a space behind when it is empty.
-  const text = texts[lang][key]
+  const text = (
+    hasMustHaves(key, params) ? mustHaveTexts[lang] : texts[lang][key]
+  )
     .replace(/\{(\w+)\}/g, (placeholder, name: string) =>
       name in params ? String(params[name]) : placeholder,
     )

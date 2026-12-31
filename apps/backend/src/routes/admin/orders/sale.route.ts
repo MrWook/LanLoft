@@ -6,6 +6,8 @@ import {
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
 import { auditRequest } from '../../../services/auditLog/auditContext'
 import OrdersRepository from '../../../db/repository/Orders'
+import SettingsRepository from '../../../db/repository/Settings'
+import readShopSettings from '../../../services/orders/readShopSettings'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
 import notifyLowStock from './helper/notifyLowStock'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -20,6 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: sellPayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.post(
@@ -35,12 +38,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       // the charge on the balance is booked by the staff user
       const user = requireRequestUser(fastify, request, 'ordersAdminSell')
+      // The counter sells while the shop is closed, but its discounts run in the party's zone like the shop's
+      const { timeZone } = await readShopSettings(
+        new SettingsRepository(fastify.db),
+      )
 
       try {
         const sale = await new OrdersRepository(fastify.db).sell(
           user.userId,
           request.body,
           new Date(),
+          timeZone,
         )
         // Only a charge moved a balance: a cash sale has none, and a card paid another way leaves it as it was.
         if (sale.isCharged && sale.balance !== null) {

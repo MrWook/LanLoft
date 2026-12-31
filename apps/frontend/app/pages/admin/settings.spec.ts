@@ -14,10 +14,12 @@ import download from '~/utils/download'
 import { Language } from '~/types'
 import type { VersionPayloadSchema } from '@repo/shared/src/api/admin/settings/version.schema'
 import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useUser from '~/composables/useUser'
 import Settings from './settings.vue'
 import setMenu from '~~/tests/utils/setMenu'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/utils/getMenu')
 vi.mock('~/composables/utils/useApiCall')
@@ -45,6 +47,8 @@ const renderPage = async (
     screenInterval: 20,
     screenQrCorner: false,
     chatFeatureGroups: false,
+    timetableShowTournaments: true,
+    announcementsChatRoomId: '',
     homeSections: [...HOME_SECTIONS],
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
@@ -136,7 +140,7 @@ describe('settings page', () => {
   it('should set the page title', async () => {
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.system.settings' })
+    expect(pageTitle()).toBe('menu.system.settings')
   })
 
   it('should head the page like the other pages', async () => {
@@ -220,6 +224,8 @@ describe('settings page', () => {
           screenInterval: '20',
           screenQrCorner: 'false',
           chatFeatureGroups: 'false',
+          timetableShowTournaments: 'true',
+          announcementsChatRoomId: '',
           homeSections: HOME_SECTIONS.join(','),
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
@@ -254,6 +260,7 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings).toEqual({
+      announcementsChatRoomId: '',
       lanPartyStart: '2026-10-20',
       lanPartyEnd: '2026-10-22',
       language: Language.EN,
@@ -266,6 +273,7 @@ describe('settings page', () => {
       screenInterval: '20',
       screenQrCorner: 'false',
       chatFeatureGroups: 'false',
+      timetableShowTournaments: 'true',
       homeSections: HOME_SECTIONS.join(','),
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
@@ -645,6 +653,72 @@ describe('settings page', () => {
     expect(sentBody().settings.chatFeatureGroups).toBe('true')
   })
 
+  it('should save timetableShowTournaments', async () => {
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.timetableShowTournaments'),
+    )
+    await save()
+
+    expect(sentBody().settings.timetableShowTournaments).toBe('false')
+  })
+
+  it('should list only read-only rooms for the announcement room', async () => {
+    grantPermissions('chatRoomsManage')
+    const chatRoom = (id: number, name: string, isReadOnly: boolean) => ({
+      id,
+      name,
+      position: id,
+      ownerFeature: null,
+      ownerFeatureId: null,
+      lastMessageId: null,
+      isReadOnly,
+      createdAt: '2026-12-22T10:00:00.000Z',
+    })
+    vi.mocked(useApiCall).mockImplementation((url) =>
+      Promise.resolve(
+        url === '/admin/chat-rooms'
+          ? {
+              rooms: [chatRoom(1, 'Hall', false), chatRoom(2, 'News', true)],
+            }
+          : null,
+      ),
+    )
+    await renderPage()
+
+    await userEvent.click(
+      await screen.findByLabelText('pages.settings.announcementsChatRoom'),
+    )
+
+    expect(await screen.findByRole('option', { name: 'News' })).toBeVisible()
+    expect(screen.queryByRole('option', { name: 'Hall' })).toBeNull()
+  })
+
+  it('should show the select as loading until the rooms are there', async () => {
+    grantPermissions('chatRoomsManage')
+    let finishLoad: (value: null) => void = () => undefined
+    vi.mocked(useApiCall).mockImplementation((url) =>
+      url === '/admin/chat-rooms'
+        ? new Promise((resolve) => {
+            finishLoad = resolve
+          })
+        : Promise.resolve(null),
+    )
+    await renderPage()
+    const select = await screen.findByLabelText(
+      'pages.settings.announcementsChatRoom',
+    )
+    const field = select.closest('.v-select')
+    const bar = field?.querySelector('[role="progressbar"]')
+
+    expect(bar).toHaveAttribute('aria-hidden', 'false')
+
+    finishLoad(null)
+
+    await waitFor(() => expect(bar).toHaveAttribute('aria-hidden', 'true'))
+  })
+
   it('should save the screen panels in the order they were selected', async () => {
     await renderPage([], { screenPanels: [] })
 
@@ -673,6 +747,119 @@ describe('settings page', () => {
       await screen.findByText('pages.settings.screenPanelsRequired'),
     ).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  describe('custom panels', () => {
+    const wifi: ScreenPanelItem = {
+      id: 3,
+      title: 'Wi-Fi',
+      markup: 'Network LanLoft',
+      imageUrl: null,
+      showFrom: null,
+      showUntil: null,
+    }
+
+    // answers the list of the panels and a create, and nothing else
+    const answerPanels = (initial: ScreenPanelItem[]) => {
+      const panels = [...initial]
+      vi.mocked(useApiCall).mockImplementation((url, options) => {
+        // the admin route, as the public one leaves out the panels the setting doesn't name yet
+        if (url === '/admin/screen/panels' && options.method === undefined) {
+          return Promise.resolve({ panels: [...panels] })
+        }
+        if (url === '/admin/screen/panels' && options.method === 'post') {
+          panels.push(wifi)
+          return Promise.resolve(wifi)
+        }
+        return Promise.resolve(null)
+      })
+    }
+
+    const panelOptions = async () => {
+      await userEvent.click(
+        screen.getByLabelText('pages.settings.screenPanels'),
+      )
+      const options = await screen.findAllByRole('option')
+      return options.map((option) => option.textContent.trim())
+    }
+
+    it('should create a panel and list it in the picker', async () => {
+      grantPermissions('settingsEdit')
+      answerPanels([])
+      await renderPage()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'pages.settings.customPanels.add' }),
+      )
+      await userEvent.type(
+        await screen.findByLabelText(
+          'pages.settings.customPanels.dialog.title',
+        ),
+        'Wi-Fi',
+      )
+      await userEvent.type(
+        screen.getByLabelText('pages.settings.customPanels.dialog.markup'),
+        'Network LanLoft',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith('/admin/screen/panels', {
+          method: 'post',
+          body: {
+            title: 'Wi-Fi',
+            markup: 'Network LanLoft',
+            showFrom: null,
+            showUntil: null,
+          },
+        })
+      })
+      expect(
+        await screen.findByTestId('custom-panel-title-3'),
+      ).toHaveTextContent('Wi-Fi')
+      expect((await panelOptions()).at(-1)).toBe('Wi-Fi')
+    })
+
+    it('should list the custom panels after the fixed ones by their title', async () => {
+      grantPermissions('settingsEdit')
+      answerPanels([
+        { ...wifi, id: 4, title: 'Quiet hours' },
+        { ...wifi, id: 5, title: 'Hall' },
+      ])
+      await renderPage()
+      await screen.findByTestId('custom-panel-title-4')
+
+      const options = await panelOptions()
+
+      expect(options.slice(-2)).toEqual(['Hall', 'Quiet hours'])
+      expect(options.at(0)).toBe('pages.settings.screenPanel.nowNext')
+    })
+
+    it('should save a custom panel picked in the order it was picked', async () => {
+      grantPermissions('settingsEdit')
+      answerPanels([wifi])
+      await renderPage([], { screenPanels: ['playing'] })
+      await screen.findByTestId('custom-panel-title-3')
+
+      await userEvent.click(
+        screen.getByLabelText('pages.settings.screenPanels'),
+      )
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'Wi-Fi' }),
+      )
+      await save()
+
+      expect(sentBody().settings.screenPanels).toBe('playing,custom:3')
+    })
+
+    it('should keep a custom panel of the setting without the list', async () => {
+      await renderPage([], { screenPanels: ['custom:3', 'playing'] })
+
+      await editName()
+      await save()
+
+      expect(sentBody().settings.screenPanels).toBe('custom:3,playing')
+    })
   })
 
   it('should save the screen interval in seconds', async () => {
@@ -751,6 +938,35 @@ describe('settings page', () => {
     expect(sentBody().settings.livestreamUrl).toBe('')
   })
 
+  it('should warn of an http stream on an https LanLoft', async () => {
+    // a URL has the fields of a location the page and the router read
+    vi.stubGlobal(
+      'location',
+      new URL('https://lanloft.example.org/admin/settings'),
+    )
+    await renderPage()
+
+    expect(screen.getByTestId('livestream-mixed-content')).toHaveTextContent(
+      'pages.settings.livestreamUrlMixedContent',
+    )
+    await userEvent.clear(screen.getByLabelText('pages.settings.livestreamUrl'))
+    await userEvent.type(
+      screen.getByLabelText('pages.settings.livestreamUrl'),
+      'https://stream.example.org/live/lanloft.flv',
+    )
+    expect(
+      screen.queryByTestId('livestream-mixed-content'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should not warn of an http stream on an http LanLoft', async () => {
+    await renderPage()
+
+    expect(
+      screen.queryByTestId('livestream-mixed-content'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should head the general settings in the groups of the docs', async () => {
     await renderPage()
 
@@ -764,6 +980,7 @@ describe('settings page', () => {
       'settings-group-screen',
       'settings-group-shop',
       'settings-group-home',
+      'settings-group-timetable',
       'settings-group-notifications',
       'settings-group-chat',
       'settings-group-integrations',
@@ -944,9 +1161,29 @@ describe('settings page', () => {
     ])
   })
 
+  it('hides the tab without the permission', async () => {
+    grantPermissions('settingsEdit', 'settingsWebhooksEdit')
+    await renderPage()
+
+    expect(tabNames()).not.toContain('pages.settings.tabs.webhooks')
+  })
+
+  it('shows the webhooks on their tab with the permission to list them', async () => {
+    grantPermissions('settingsEdit', 'settingsWebhooksList')
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('tab', { name: 'pages.settings.tabs.webhooks' }),
+    )
+
+    expect(await screen.findByTestId('settings-webhooks')).toBeInTheDocument()
+    expect(useApiCall).toHaveBeenCalledWith('/admin/settings/webhooks', {})
+  })
+
   it('should show every tab with all the permissions', async () => {
     grantPermissions(
       'settingsEdit',
+      'settingsWebhooksList',
       'settingsExportDatabase',
       'settingsVersion',
       'partiesArchive',
@@ -959,6 +1196,7 @@ describe('settings page', () => {
     expect(tabNames()).toEqual([
       'pages.settings.tabs.general',
       'pages.settings.tabs.menu',
+      'pages.settings.tabs.webhooks',
       'pages.settings.tabs.maintenance',
       'pages.settings.tabs.archive',
       'pages.settings.tabs.simulation',

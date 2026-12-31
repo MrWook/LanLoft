@@ -8,11 +8,14 @@ next one".
 
 ## Before you archive
 
-- **Pay out the balances** at the [counter](./orders#balances-and-cards) and settle unpaid orders. The archive deletes
-  open money.
+- **Pay out the balances** at the [counter](./orders#balances-and-cards), settle unpaid orders and finish or cancel the
+  open ones (ordered or ready). The archive deletes open money, and an open order counts as open money too.
 - **Hand back lent things** from the [notice board](./board).
 - Look at **Party → Recap**: below the Hall of Fame of the past parties, **This party so far** shows it as the
   archive will store it.
+- Archive once the attendees have stopped using LanLoft. What somebody writes while the archive runs (a chat message, a
+  vote, an order) waits until the archive is done and then counts for the next party or fails with an error, and if
+  the archive itself fails, nothing is changed and you can start it again.
 
 ## Archive
 
@@ -38,7 +41,7 @@ The recap also carries the averages of the feedback's star ratings. Only those w
 **Deleted:** the tournaments, orders and balances, food runs, polls, announcements, game searches, taken seats, who
 played what, the reminders of the timetable, feedback, the help desk's requests, the notice board, the holders of the duty shifts and the
 availability of the helpers, the chat messages, chat groups and direct messages, and the history of the game servers. Every account's **Checked in** and
-**Paid** is cleared. The attendees and game servers of the [party simulation](./settings#maintenance-and-archive) are
+**Paid** is cleared, and so is every **do not disturb**. The attendees and game servers of the [party simulation](./settings#maintenance-and-archive) are
 deleted too.
 
 **Moved to the next party:** the timetable and the duty rota, see [Timetable](./timetable#next-party) and

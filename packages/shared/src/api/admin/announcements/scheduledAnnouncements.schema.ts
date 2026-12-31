@@ -13,6 +13,9 @@ const scheduledAnnouncementEntry = Type.Object({
   repeatEveryHours: Type.Union([Type.Integer(), Type.Null()]),
   // the last time a repeat may go out, null for the end of the party
   repeatUntil: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  // when the scheduler found it too late to go out and kept it instead of sending it, null while it waits; a missed
+  // entry goes out only by "send now" or after an edit gives it a new time
+  missedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   // the username of the orga member who wrote it, null once that account is deleted
   createdBy: Type.Union([Type.String(), Type.Null()]),
   // false: it goes to everyone. true with no targets listed: all of them were deleted, so it goes to nobody.
@@ -69,6 +72,9 @@ export const editScheduledAnnouncementBodySchema = Type.Object(
     targets: createAnnouncementBodySchema.properties.targets,
     takeoverSeconds: createAnnouncementBodySchema.properties.takeoverSeconds,
     sendAt: Type.String({ format: 'date-time' }),
+    // The time of the entry as the form was loaded with it: a repeating entry moves on after each send, so a form
+    // opened before that would write the sent slot back and send it twice; the edit is refused (409) instead.
+    expectedSendAt: Type.String({ format: 'date-time' }),
     repeatEveryHours: createAnnouncementBodySchema.properties.repeatEveryHours,
     repeatUntil: createAnnouncementBodySchema.properties.repeatUntil,
   },
@@ -82,6 +88,14 @@ export const editScheduledAnnouncementPayloadSchema = emptyResponseTypebox
 export const sendScheduledAnnouncementParamsSchema = Type.Object({
   id: Type.Number(),
 })
+// The time of the entry as the list showed it: a repeating entry moves on after each send, so a second click (or a
+// second admin) that still names the old time is refused instead of sending the next slot as well.
+export const sendScheduledAnnouncementBodySchema = Type.Object({
+  sendAt: Type.String({ format: 'date-time' }),
+})
+export type SendScheduledAnnouncementBodySchema = Static<
+  typeof sendScheduledAnnouncementBodySchema
+>
 // the announcement it became, null when its targets have no recipients left or the scheduler sent it meanwhile
 export const sendScheduledAnnouncementPayloadSchema = Type.Object({
   id: Type.Union([Type.Number(), Type.Null()]),

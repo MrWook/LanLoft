@@ -87,6 +87,22 @@ describe('AdminOrderShoppingList', () => {
     ])
   })
 
+  it('should prefill a shortage above the limit with the limit, so it can be sent', async () => {
+    apiShoppingList.mockResolvedValue({
+      items: [{ ...list.items[0], minStock: 20000, toBuy: 19998 }],
+    })
+    await renderList()
+
+    expect(
+      within(screen.getByTestId('shopping-list-quantity')).getByRole(
+        'spinbutton',
+      ),
+    ).toHaveValue(10000)
+    await userEvent.click(screen.getByTestId('shopping-list-bought'))
+
+    expect(apiRestock).toHaveBeenCalledExactlyOnceWith(1, 10000)
+  })
+
   it('should say that there is nothing to buy', async () => {
     apiShoppingList.mockResolvedValue({ items: [] })
 
@@ -157,6 +173,30 @@ describe('AdminOrderShoppingList', () => {
   })
 
   describe('refreshing', () => {
+    it('should forget what was typed for an item restocked elsewhere', async () => {
+      await renderList()
+      const field = within(
+        screen.getAllByTestId('shopping-list-quantity')[0],
+      ).getByRole('spinbutton')
+      await userEvent.clear(field)
+      await userEvent.type(field, '3')
+      apiShoppingList.mockResolvedValue({ items: [list.items[1]] })
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+      apiShoppingList.mockResolvedValue({
+        items: [{ ...list.items[0], toBuy: 8 }, list.items[1]],
+      })
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(
+        within(screen.getAllByTestId('shopping-list-quantity')[0]).getByRole(
+          'spinbutton',
+        ),
+      ).toHaveValue(8)
+    })
+
     it('should load the list again on a live update of the orders', async () => {
       await renderList()
       apiShoppingList.mockResolvedValue({ items: [list.items[0]] })
@@ -184,6 +224,31 @@ describe('AdminOrderShoppingList', () => {
       publishLiveUpdate(LiveUpdateTopic.ORDERS)
       await flushPromises()
 
+      expect(screen.getAllByTestId('shopping-list-row')).toHaveLength(2)
+    })
+
+    // an empty list would read as nothing to buy
+    it('should show the failed load in place of the list when the first load fails', async () => {
+      apiShoppingList.mockResolvedValue(null)
+
+      await renderList()
+
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+      expect(screen.queryByTestId('shopping-list')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('shopping-list-empty'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show the list after a retry', async () => {
+      apiShoppingList.mockResolvedValue(null)
+      await renderList()
+      apiShoppingList.mockResolvedValue(list)
+
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
       expect(screen.getAllByTestId('shopping-list-row')).toHaveLength(2)
     })
   })

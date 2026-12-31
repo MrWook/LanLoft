@@ -40,11 +40,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           .filter(
             (tournament) => tournament.status === TournamentStatus.RUNNING,
           )
-          .map(async (tournament) => ({
-            tournament,
-            teams: await teamsRepository.findByTournament(tournament.id),
-            matches: await matchesRepository.findByTournament(tournament.id),
-          })),
+          .map(async (tournament) => {
+            const teams = await teamsRepository.findByTournament(tournament.id)
+            const matches = await matchesRepository.findByTournament(
+              tournament.id,
+            )
+            return { tournament, teams, matches }
+          }),
       )
 
       return {

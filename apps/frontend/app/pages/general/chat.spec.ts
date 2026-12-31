@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -12,9 +12,11 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useUser from '~/composables/useUser'
 import useChat from '~/composables/pages/general/useChat'
+import usePresence from '~/composables/usePresence'
 import ChatPage from './chat.vue'
 
 vi.mock('~/composables/pages/general/useChat')
+vi.mock('~/composables/usePresence')
 
 const room: ChatConversation = {
   id: 7,
@@ -23,6 +25,7 @@ const room: ChatConversation = {
   partnerId: null,
   ownerId: null,
   isFeatureOwned: false,
+  isReadOnly: false,
   ownerFeature: null,
   memberIds: [],
   unreadCount: 0,
@@ -36,6 +39,10 @@ const open = vi.fn<(id: number) => Promise<void>>()
 const openId = ref<number | null>(null)
 
 beforeEach(() => {
+  vi.mocked(usePresence).mockReturnValue({
+    presenceOf: () => undefined,
+    onlineIds: computed(() => new Set<number>()),
+  })
   open.mockReset().mockImplementation((id) => {
     openId.value = id
     return Promise.resolve()
@@ -52,10 +59,10 @@ beforeEach(() => {
     pins: ref([]),
     hasOlder: ref(false),
     hasNewer: ref(false),
-    onlineIds: ref(new Set<number>()),
+    onlineIds: computed(() => new Set<number>()),
     users: ref([{ id: 3, nickname: 'Bob' }]),
     viewer: ref(null),
-    blockedIds: ref(new Set<number>()),
+    blockedIds: computed(() => new Set<number>()),
     totalUnread: computed(() => 0),
     ready: Promise.resolve(),
     open,
@@ -116,6 +123,33 @@ describe('chat page', () => {
 
     expect(screen.queryByTestId('chat-composer')).not.toBeInTheDocument()
     expect(screen.getByText('pages.chat.readOnly')).toBeVisible()
+  })
+
+  it('replaces the composer with the read-only line for a non-moderator', async () => {
+    vi.mocked(useChat).mockReturnValue({
+      ...vi.mocked(useChat)(),
+      conversations: ref([{ ...room, isReadOnly: true }]),
+    })
+    useRoute().query.c = '7'
+
+    await renderAsyncComponent(ChatPage)
+
+    expect(screen.queryByTestId('chat-composer')).not.toBeInTheDocument()
+    expect(screen.getByText('pages.chat.roomReadOnly')).toBeVisible()
+  })
+
+  it('keeps the composer for a moderator', async () => {
+    grantPermissions('chatList', 'chatWrite', 'chatModerate')
+    vi.mocked(useChat).mockReturnValue({
+      ...vi.mocked(useChat)(),
+      conversations: ref([{ ...room, isReadOnly: true }]),
+    })
+    useRoute().query.c = '7'
+
+    await renderAsyncComponent(ChatPage)
+
+    expect(screen.getByTestId('chat-composer')).toBeVisible()
+    expect(screen.queryByText('pages.chat.roomReadOnly')).toBeNull()
   })
 
   it('follows a new direct message with ?c', async () => {
@@ -225,7 +259,7 @@ describe('chat page', () => {
             memberIds: [1, 3],
           },
         ]),
-        onlineIds: ref(onlineIds),
+        onlineIds: computed(() => onlineIds),
       })
       useRoute().query.c = '9'
 

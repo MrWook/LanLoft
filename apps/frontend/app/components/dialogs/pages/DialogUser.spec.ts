@@ -117,6 +117,24 @@ describe('DialogUser', () => {
     expect(apiCreate).not.toHaveBeenCalled()
   })
 
+  it('should refuse a username of spaces only', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true } })
+    await screen.findByText('pages.users.dialog.header')
+
+    await userEvent.type(
+      screen.getByLabelText('pages.users.dialog.username'),
+      '   ',
+    )
+    await userEvent.type(
+      screen.getByLabelText('pages.users.dialog.password'),
+      'secret',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(await screen.findByText('form.validation.required')).toBeVisible()
+    expect(apiCreate).not.toHaveBeenCalled()
+  })
+
   it('should refuse a password shorter than 2 characters', async () => {
     renderComponent(DialogUser, { props: { modelValue: true } })
     await screen.findByText('pages.users.dialog.header')

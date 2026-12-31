@@ -5,41 +5,47 @@
 </template>
 
 <script lang="ts" setup>
-import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTimetableLiveUpdates from '~/composables/pages/gaming/useTimetableLiveUpdates'
+import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
-import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import pollInterval from '~/utils/pollInterval'
+import useServerClock from '~/composables/utils/useServerClock'
+import { getTimetableNowNext } from '~/utils/timetableNowNext'
 
 definePageMeta({ layout: 'overlay' })
 
-const timetable = await useAsyncData('overlay-timetable', () =>
-  useTimetable().apiList(),
-)
+// The timetable carries no server time, so the overlay reads it from the public announcement list, the one the big
+// screen and the announcements overlay take it from as well.
+const [timetable, clockList] = await Promise.all([
+  useAsyncData('overlay-timetable', () => useTimetable().apiList()),
+  useAsyncData('overlay-now-next-clock', () =>
+    useAnnouncements().apiList({ publicOnly: true }),
+  ),
+])
 const entries = useLastLoaded(timetable.data, [])
-useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
-
-// a clock, not a refetch: what is running changes without any data changing
-const now = useNow({
-  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+// follows the starts of the tournaments and the setting that lists them as well, and takes the server's time anew
+// with each load
+useTimetableLiveUpdates(async () => {
+  await Promise.all([timetable.refresh(), clockList.refresh()])
 })
 
-const sortedEntries = computed(() =>
-  [...entries.value].sort(
-    (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
-  ),
+// A clock, not a refetch: what is running changes without any data changing. The stream PC's own clock may be off,
+// so it counts with the server's time, as the big screen does; until that arrived, and after a failed load, with the
+// device's clock or the offset taken last.
+const { now, sync } = useServerClock()
+watch(
+  () => clockList.data.value,
+  (list) => {
+    if (list) {
+      sync(list.serverTime)
+    }
+  },
+  { immediate: true },
 )
-// several entries may run side by side, e.g. two tournaments
-const running = computed(() =>
-  sortedEntries.value.filter(
-    (entry) =>
-      new Date(entry.start) <= now.value && now.value <= new Date(entry.end),
-  ),
-)
-const next = computed(
-  () =>
-    sortedEntries.value.find((entry) => new Date(entry.start) > now.value) ??
-    null,
-)
+
+// the entries and the starts of the tournaments, several of which may run side by side
+const nowNext = computed(() => getTimetableNowNext(entries.value, now.value))
+const running = computed(() => nowNext.value.running)
+const next = computed(() => nowNext.value.next)
 </script>

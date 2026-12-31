@@ -9,14 +9,31 @@
       </h2>
       <div
         v-for="entry in shown"
-        :key="entry.id"
+        :key="entryKey(entry)"
         class="screen-slot__entry"
         data-testid="screen-now-entry"
       >
         <p class="screen-slot__time arena-numerals">{{ timeRange(entry) }}</p>
-        <p class="screen-slot__title">{{ entry.title }}</p>
-        <p v-if="entry.details" class="screen-slot__details">
-          {{ entry.details }}
+        <p class="screen-slot__title">
+          <VIcon
+            v-if="entry.kind === 'tournament'"
+            :icon="mdiTrophy"
+            class="screen-slot__trophy"
+            data-testid="screen-tournament"
+            :aria-label="$t('pages.timetable.tournament')"
+            role="img"
+          />
+          {{ entry.title }}
+        </p>
+        <p v-if="description(entry)" class="screen-slot__details">
+          {{ description(entry) }}
+        </p>
+        <!-- the players who still have to check in look for this -->
+        <p
+          v-if="entry.kind === 'tournament' && entry.checkInOpen"
+          class="screen-slot__check-in"
+        >
+          {{ $t('pages.timetable.checkInOpen') }}
         </p>
       </div>
       <p
@@ -30,21 +47,32 @@
     <section v-if="next" class="screen-slot" data-testid="screen-next">
       <h2 class="screen-slot__label">{{ $t('pages.screen.next') }}</h2>
       <p class="screen-slot__time arena-numerals">{{ timeRange(next) }}</p>
-      <p class="screen-slot__title">{{ next.title }}</p>
-      <p v-if="next.details" class="screen-slot__details">
-        {{ next.details }}
+      <p class="screen-slot__title">
+        <VIcon
+          v-if="next.kind === 'tournament'"
+          :icon="mdiTrophy"
+          class="screen-slot__trophy"
+          data-testid="screen-tournament"
+          :aria-label="$t('pages.timetable.tournament')"
+          role="img"
+        />
+        {{ next.title }}
+      </p>
+      <p v-if="description(next)" class="screen-slot__details">
+        {{ description(next) }}
       </p>
     </section>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { mdiTrophy } from '@mdi/js'
 import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import useTimeZone from '~/composables/useTimeZone'
 import formatScreenTimeRange from '~/utils/formatScreenTimeRange'
 
 interface Props {
-  running: TimetableEntry[]
+  running: readonly TimetableEntry[]
   next: TimetableEntry | null
   // the screen's clock, a time of another day gets its day
   now: Date
@@ -60,14 +88,25 @@ const hidden = computed(() => props.running.length - shown.value.length)
 const { inTimeZone } = useTimeZone()
 const { d } = useI18n()
 // with the day when it is not today's, e.g. a night that runs past midnight or a "next" of tomorrow morning
+// a tournament has a start and no end, so its start goes alone
 const timeRange = (entry: TimetableEntry) =>
   formatScreenTimeRange({
     start: entry.start,
-    end: entry.end,
+    end: entry.kind === 'entry' ? entry.end : undefined,
     now: props.now,
     inTimeZone: inTimeZone.value,
     weekday: (date) => d(date, 'weekDayShort'),
   })
+
+// an entry and a tournament can share their id
+const entryKey = (entry: TimetableEntry) =>
+  entry.kind === 'entry'
+    ? `entry-${String(entry.id)}`
+    : `tournament-${String(entry.tournamentId)}`
+
+// the details of an entry, the game of a tournament
+const description = (entry: TimetableEntry) =>
+  entry.kind === 'entry' ? entry.details : (entry.gameName ?? '')
 </script>
 
 <style lang="scss" scoped>
@@ -116,6 +155,19 @@ const timeRange = (entry: TimetableEntry) =>
   color: rgb(var(--v-theme-dim));
   font-size: max(1rem, min(2vw, 3.6vh));
   white-space: pre-line;
+}
+
+.screen-slot__trophy {
+  margin-right: 0.25em;
+  font-size: 0.8em;
+  vertical-align: baseline;
+}
+
+.screen-slot__check-in {
+  margin: 0.5vh 0 0;
+  color: rgb(var(--v-theme-primary));
+  font-size: max(1rem, min(2vw, 3.6vh));
+  font-weight: 600;
 }
 
 .screen-slot__more {

@@ -10,6 +10,7 @@ import {
 } from '~~/tests/utils/tournamentTable'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import { createStandingRow, createTeam } from '~~/tests/utils/tournamentDetails'
+import { TournamentTeamStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import TournamentTable from './TournamentTable.vue'
 import type { TournamentTableColumn } from './tournamentTableColumn'
 
@@ -159,6 +160,30 @@ describe('TournamentTable', () => {
     expect(
       screen.getAllByText('pages.tournaments.table.goesThrough'),
     ).toHaveLength(2)
+  })
+
+  it('should mark the best teams still playing, passing over a team that dropped out', () => {
+    // 1 dropped out on top of the table, so 2 and 3 take the two spots and 4 goes through no more
+    renderTable(
+      [1, 2, 3, 4].map((teamId) =>
+        createStandingRow(teamId, { place: teamId }),
+      ),
+      [],
+      {
+        advanceCount: 2,
+        teams: [
+          createTeam(1, { status: TournamentTeamStatus.WITHDRAWN }),
+          ...[2, 3, 4].map((id) => createTeam(id)),
+        ],
+      },
+    )
+
+    expect(
+      tableRows().map(
+        (row) =>
+          within(row).queryAllByTestId('tournament-table-advancing').length,
+      ),
+    ).toEqual([0, 1, 1, 0])
   })
 
   it('should mark no row that goes through by default', () => {

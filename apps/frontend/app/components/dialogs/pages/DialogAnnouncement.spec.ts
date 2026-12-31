@@ -676,6 +676,7 @@ describe('DialogAnnouncement', () => {
             takeoverSeconds: null,
             repeatEveryHours: 6,
             repeatUntil: '2026-12-02T17:00:00.000Z',
+            missedAt: null,
             isTargeted: false,
             targets: [],
           },
@@ -688,12 +689,17 @@ describe('DialogAnnouncement', () => {
       ).toHaveValue(6)
       await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
 
-      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(4, {
-        message: 'Essen im Saal',
-        sendAt: '2026-12-01T19:30:00.000Z',
-        repeatEveryHours: 6,
-        repeatUntil: '2026-12-02T17:00:00.000Z',
-      })
+      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(
+        4,
+        {
+          message: 'Essen im Saal',
+          sendAt: '2026-12-01T19:30:00.000Z',
+          expectedSendAt: '2026-12-01T19:30:00.000Z',
+          repeatEveryHours: 6,
+          repeatUntil: '2026-12-02T17:00:00.000Z',
+        },
+        expect.any(Function) as unknown,
+      )
     })
 
     it('keeps the end of a series without one empty on an edit', async () => {
@@ -709,6 +715,7 @@ describe('DialogAnnouncement', () => {
             takeoverSeconds: null,
             repeatEveryHours: 24,
             repeatUntil: null,
+            missedAt: null,
             isTargeted: false,
             targets: [],
           },
@@ -718,11 +725,16 @@ describe('DialogAnnouncement', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
 
-      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(4, {
-        message: 'Essen im Saal',
-        sendAt: '2026-12-01T19:30:00.000Z',
-        repeatEveryHours: 24,
-      })
+      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(
+        4,
+        {
+          message: 'Essen im Saal',
+          sendAt: '2026-12-01T19:30:00.000Z',
+          expectedSendAt: '2026-12-01T19:30:00.000Z',
+          repeatEveryHours: 24,
+        },
+        expect.any(Function) as unknown,
+      )
     })
   })
 
@@ -736,6 +748,7 @@ describe('DialogAnnouncement', () => {
       takeoverSeconds: null,
       repeatEveryHours: null,
       repeatUntil: null,
+      missedAt: null,
       isTargeted: true,
       targets: [
         { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },
@@ -776,12 +789,17 @@ describe('DialogAnnouncement', () => {
       await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
 
       // the user stays a recipient even without the permission to list the users
-      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(4, {
-        message: 'Essen im Saal!',
-        userIds: [3],
-        targets: [{ kind: 'seatingPlan', id: 8 }],
-        sendAt: '2026-12-01T19:30:00.000Z',
-      })
+      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(
+        4,
+        {
+          message: 'Essen im Saal!',
+          userIds: [3],
+          targets: [{ kind: 'seatingPlan', id: 8 }],
+          sendAt: '2026-12-01T19:30:00.000Z',
+          expectedSendAt: '2026-12-01T19:30:00.000Z',
+        },
+        expect.any(Function) as unknown,
+      )
       expect(view.emitted('edit')).toHaveLength(1)
       await waitFor(() => {
         expect(getMessageField()).not.toBeVisible()
@@ -814,15 +832,20 @@ describe('DialogAnnouncement', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
 
-      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(4, {
-        message: 'Essen im Saal',
-        targets: [
-          { kind: 'seatingTable', id: 21 },
-          { kind: 'seatingArea', id: 31 },
-          { kind: 'game', id: 41 },
-        ],
-        sendAt: '2026-12-01T19:30:00.000Z',
-      })
+      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(
+        4,
+        {
+          message: 'Essen im Saal',
+          targets: [
+            { kind: 'seatingTable', id: 21 },
+            { kind: 'seatingArea', id: 31 },
+            { kind: 'game', id: 41 },
+          ],
+          sendAt: '2026-12-01T19:30:00.000Z',
+          expectedSendAt: '2026-12-01T19:30:00.000Z',
+        },
+        expect.any(Function) as unknown,
+      )
     })
 
     it('should not save without a send time', async () => {
@@ -853,6 +876,31 @@ describe('DialogAnnouncement', () => {
       expect(view.emitted('edit')).toBeUndefined()
       expect(getMessageField()).toBeVisible()
     })
+
+    it.each(['scheduledAnnouncementMoved', 'notFound'])(
+      'should close and reload when the server refuses the edit with %s',
+      async (code) => {
+        apiScheduledEdit.mockImplementation(
+          (
+            _id: number,
+            _body: unknown,
+            onError: (code: unknown) => boolean,
+          ) => {
+            onError(code)
+            return Promise.resolve(null)
+          },
+        )
+        const view = renderComponent(EditHost, { props: { entry } })
+        await screen.findByText('pages.announcements.dialog.editHeader')
+
+        await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+        expect(view.emitted('edit')).toHaveLength(1)
+        await waitFor(() => {
+          expect(getMessageField()).not.toBeVisible()
+        })
+      },
+    )
 
     it('should warn that an entry whose targets were all deleted goes to everyone', async () => {
       renderComponent(EditHost, {

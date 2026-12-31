@@ -26,18 +26,22 @@ import {
   setResult,
   startTournament,
   toEngineTournament,
+  withdrawTeam,
 } from './stateChanges'
+import { computeStandings } from './standings'
 import type {
   EngineMatch,
   ResultInput,
   StateTeam,
+  StateChange,
   TournamentState,
 } from './types'
 
-const { BRACKET } = TournamentMatchStage
-const { SINGLE_ELIMINATION, GROUPS_PLAYOFFS } = TournamentMode
+const { BRACKET, ROUND, PLAYOFFS } = TournamentMatchStage
+const { SINGLE_ELIMINATION, GROUPS_PLAYOFFS, SWISS } = TournamentMode
 const { DRAFT, REGISTRATION, CHECK_IN, RUNNING, DONE } = TournamentStatus
-const { REGISTERED, CHECKED_IN, PLAYING, NOT_STARTED } = TournamentTeamStatus
+const { REGISTERED, CHECKED_IN, PLAYING, NOT_STARTED, WITHDRAWN } =
+  TournamentTeamStatus
 const { READY, REPORTED, DISPUTED } = TournamentMatchStatus
 
 const never = () => 0
@@ -131,6 +135,19 @@ describe('toEngineTournament', () => {
       ],
       matches: [],
     })
+  })
+
+  it('takes a withdrawn team as one that stays in the standings', () => {
+    const state = openState(
+      [teamOf(1, 2, PLAYING, 1), teamOf(2, 2, WITHDRAWN, 2)],
+      RUNNING,
+      SWISS,
+    )
+
+    expect(toEngineTournament(state).teams).toEqual([
+      { id: 1, seed: 1 },
+      { id: 2, seed: 2, isWithdrawn: true },
+    ])
   })
 })
 
@@ -308,6 +325,41 @@ describe('resetTournament', () => {
       ],
     })
     expect(state).toEqual(before)
+  })
+
+  it('lets a withdrawn team check in again', () => {
+    const state = running()
+
+    expect(
+      resetTournament({
+        ...state,
+        teams: [{ ...state.teams[0], status: WITHDRAWN }],
+      }).teams,
+    ).toEqual([{ id: 101, status: CHECKED_IN, seed: 1 }])
+  })
+
+  it('registers a team that lost members while it played and removes an empty one', () => {
+    const state = openState(
+      [
+        teamOf(101, 2, PLAYING, 1),
+        teamOf(102, 1, PLAYING, 2),
+        teamOf(103, 1, WITHDRAWN, 3),
+        teamOf(104, 0, PLAYING, 4),
+        teamOf(105, 0, NOT_STARTED),
+      ],
+      RUNNING,
+    )
+
+    expect(resetTournament(state)).toEqual({
+      status: CHECK_IN,
+      matches: [],
+      teams: [
+        { id: 101, status: CHECKED_IN, seed: 1 },
+        { id: 102, status: REGISTERED, seed: 2 },
+        { id: 103, status: REGISTERED, seed: 3 },
+      ],
+      removedTeamIds: [104, 105],
+    })
   })
 
   it.each([DRAFT, REGISTRATION, CHECK_IN])(
@@ -911,5 +963,154 @@ describe('the loaded match', () => {
         }),
       ),
     ).toBe(ErrorCodes.tournamentMatchChanged)
+  })
+})
+
+describe('withdrawTeam', () => {
+  // What the repository stores of a change, as the next state
+  const applied = (
+    state: TournamentState,
+    change: StateChange,
+  ): TournamentState => ({
+    ...state,
+    status: change.status ?? state.status,
+    teams: state.teams.map((team) => {
+      const changed = change.teams?.find((entry) => entry.id === team.id)
+
+      return changed ? { ...team, ...changed } : team
+    }),
+    matches: change.matches ?? state.matches,
+  })
+  const playBySeedIn = (state: TournamentState, match: EngineMatch) =>
+    applied(state, setResult(state, match.key, scoreInput(match)))
+  const roundOf = (state: TournamentState, round: number) =>
+    state.matches
+      .filter((match) => match.stage === ROUND && match.round === round)
+      .sort((a, b) => a.position - b.position)
+  // Four teams, 2 rounds: 101 plays 103 and 102 plays 104 in round 1
+  const swissOfFour = (topCut = 0) =>
+    stateOf(tournamentOf(SWISS, 4, { topCut }))
+  // Round 1 played by seed, round 2 pairs 101 v 102 and 103 v 104
+  const afterFirstRound = (topCut = 0) => {
+    const state = swissOfFour(topCut)
+
+    return roundOf(state, 1).reduce(playBySeedIn, state)
+  }
+
+  it('gives the open match to the opponent', () => {
+    const state = swissOfFour()
+    const change = withdrawTeam(state, 103)
+
+    expect(change.teams).toEqual([{ id: 103, status: WITHDRAWN, seed: 3 }])
+    expect(change.status).toBeUndefined()
+    expect(matchOf(change.matches, roundOf(state, 1)[0].key)).toMatchObject({
+      status: TournamentMatchStatus.DONE,
+      teams: [
+        { teamId: 101, score: 1, rank: 1 },
+        { teamId: 103, score: 0, rank: 2 },
+      ],
+    })
+  })
+
+  it('counts the remaining rounds as losses', () => {
+    const withdrawn = applied(swissOfFour(), withdrawTeam(swissOfFour(), 103))
+    const firstDone = playBySeedIn(withdrawn, roundOf(withdrawn, 1)[1])
+    const [final] = roundOf(firstDone, 2).filter((match) => !match.isBye)
+    const done = playBySeedIn(firstDone, final)
+    const row = computeStandings(toEngineTournament(done)).find(
+      (entry) => entry.teamId === 103,
+    )
+
+    expect(done.status).toBe(DONE)
+    expect(row).toMatchObject({
+      played: 2,
+      wins: 0,
+      losses: 2,
+      points: 0,
+      roundValues: [0, 0],
+    })
+  })
+
+  it('gives the bye to another team after a drop-out', () => {
+    const withdrawn = applied(swissOfFour(), withdrawTeam(swissOfFour(), 103))
+    const firstDone = playBySeedIn(withdrawn, roundOf(withdrawn, 1)[1])
+    const second = roundOf(firstDone, 2)
+
+    expect(second.map((match) => [match.isBye, teamsBySlot(match)])).toEqual([
+      [false, [101, 102]],
+      [true, [104]],
+    ])
+  })
+
+  it('keeps a withdrawn team out of the top cut', () => {
+    const paired = afterFirstRound(2)
+    const withdrawn = applied(paired, withdrawTeam(paired, 101))
+    const done = playBySeedIn(withdrawn, roundOf(withdrawn, 2)[1])
+    const topCut = done.matches.filter((match) => match.stage === PLAYOFFS)
+
+    expect(topCut.map(teamsBySlot)).toEqual([[102, 103]])
+  })
+
+  it('refuses a drop-out during the top cut', () => {
+    const paired = afterFirstRound(2)
+    const done = roundOf(paired, 2).reduce(playBySeedIn, paired)
+
+    expect(errorOf(() => withdrawTeam(done, 102))).toBe(
+      ErrorCodes.tournamentWithdrawUnsupported,
+    )
+  })
+
+  it('refuses another mode', () => {
+    expect(errorOf(() => withdrawTeam(fourTeams().state, 101))).toBe(
+      ErrorCodes.tournamentWithdrawUnsupported,
+    )
+  })
+
+  it('refuses a team that is withdrawn already or unknown', () => {
+    const state = swissOfFour()
+    const withdrawn = applied(state, withdrawTeam(state, 103))
+
+    expect(errorOf(() => withdrawTeam(withdrawn, 103))).toBe(
+      ErrorCodes.tournamentWithdrawUnsupported,
+    )
+    expect(errorOf(() => withdrawTeam(state, 999))).toBe(ErrorCodes.notFound)
+  })
+
+  it('refuses a tournament that is not running', () => {
+    expect(
+      errorOf(() => withdrawTeam({ ...swissOfFour(), status: DONE }, 101)),
+    ).toBe(ErrorCodes.tournamentNotRunning)
+  })
+
+  it('finishes the tournament early when a drop-out leaves one team', () => {
+    // 3 rounds, but after 101 and 102 dropped out in round 1 and 103 in round 2 only 104 is left to play
+    const start = stateOf(tournamentOf(SWISS, 4, { rounds: 3 }))
+    const without101 = applied(start, withdrawTeam(start, 101))
+    const without102 = applied(without101, withdrawTeam(without101, 102))
+    const change = withdrawTeam(without102, 103)
+    const done = applied(without102, change)
+
+    expect(roundOf(without102, 2).map(teamsBySlot)).toEqual([[103, 104]])
+    expect(change.status).toBe(DONE)
+    expect(roundOf(done, 3)).toEqual([])
+    // 102 lost to 104, which won twice, so it is ahead of 101 by its Buchholz
+    expect(
+      computeStandings(toEngineTournament(done)).map((row) => [
+        row.teamId,
+        row.place,
+      ]),
+    ).toEqual([
+      [104, 1],
+      [103, 2],
+      [102, 3],
+      [101, 4],
+    ])
+  })
+
+  it('finishes the tournament when the forfeit was the last match', () => {
+    const paired = afterFirstRound()
+    const almost = playBySeedIn(paired, roundOf(paired, 2)[1])
+
+    expect(withdrawTeam(almost, 102).status).toBe(DONE)
   })
 })

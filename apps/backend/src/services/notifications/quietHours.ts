@@ -73,3 +73,15 @@ export function isQuietForUser(
   }
   return isQuietAt(now, resolveQuietHours(user, defaults), timeZone)
 }
+
+// Do not disturb is set by hand and ends at its time, whatever the night says
+export function isDoNotDisturbAt(
+  now: Date,
+  user: { doNotDisturbUntil: Date | null } | undefined,
+): boolean {
+  return (
+    user !== undefined &&
+    user.doNotDisturbUntil !== null &&
+    user.doNotDisturbUntil > now
+  )
+}

@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify'
 import type TimetableRemindersRepository from '../db/repository/TimetableReminders'
+import type TournamentRemindersRepository from '../db/repository/TournamentReminders'
 import type Notifier from '../services/notifications/Notifier'
 import formatTime from '../services/notifications/formatTime'
 import { NotificationKey } from '../services/notifications/messages'
@@ -9,6 +10,12 @@ export const TIMETABLE_REMINDER_INTERVAL_MS = 60_000
 
 interface TimetableReminderOptions {
   repository: Pick<TimetableRemindersRepository, 'findDue' | 'markSent'>
+  tournamentRepository: Pick<
+    TournamentRemindersRepository,
+    'findDue' | 'markSent'
+  >
+  // the setting timetableShowTournaments: while it is off, no tournament start is reminded of, though the reminders stay
+  showTournaments: () => Promise<boolean>
   notifier: Pick<Notifier, 'notify'>
   timeZone: () => Promise<string>
   now?: () => Date
@@ -24,9 +31,15 @@ export default class TimetableReminder {
   constructor(private readonly options: TimetableReminderOptions) {}
 
   private async remind() {
+    const now = (this.options.now ?? (() => new Date()))()
+    // each kind on its own, so a failure of the one doesn't keep the other from its reminders
+    await this.remindEntries(now)
+    await this.remindTournaments(now)
+  }
+
+  private async remindEntries(now: Date) {
     const { repository, notifier, log } = this.options
     try {
-      const now = (this.options.now ?? (() => new Date()))()
       const dueEntries = await repository.findDue(now, REMINDER_LEAD_MINUTES)
       if (dueEntries.length === 0) {
         return
@@ -59,6 +72,53 @@ export default class TimetableReminder {
       }
     } catch (error) {
       log?.error({ err: error }, 'Looking for timetable reminders failed')
+    }
+  }
+
+  private async remindTournaments(now: Date) {
+    const { tournamentRepository, notifier, log } = this.options
+    try {
+      const isShowing = await this.options.showTournaments()
+      if (!isShowing) {
+        return
+      }
+      const dueTournaments = await tournamentRepository.findDue(
+        now,
+        REMINDER_LEAD_MINUTES,
+      )
+      if (dueTournaments.length === 0) {
+        return
+      }
+      const timeZone = await this.options.timeZone()
+      for (const tournament of dueTournaments) {
+        try {
+          const isStored = await notifier.notify(
+            tournament.userIds,
+            NotificationKey.TOURNAMENT_REMINDER,
+            {
+              title: tournament.title,
+              time: formatTime(tournament.start, timeZone),
+              tournamentId: tournament.tournamentId,
+            },
+          )
+          // as with the entries, a notification that wasn't stored is tried again at the next poll
+          if (!isStored) {
+            continue
+          }
+          await tournamentRepository.markSent(
+            tournament.tournamentId,
+            tournament.start,
+            tournament.userIds,
+          )
+        } catch (error) {
+          log?.error(
+            { err: error, tournamentId: tournament.tournamentId },
+            'Sending the tournament reminder failed',
+          )
+        }
+      }
+    } catch (error) {
+      log?.error({ err: error }, 'Looking for tournament reminders failed')
     }
   }
 

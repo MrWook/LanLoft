@@ -14,8 +14,10 @@ const startServer = async () => {
       remindHelpDesk: true,
       remindDuty: true,
       reopenShop: true,
+      sendWebhooks: true,
       sendScheduledAnnouncements: true,
       pruneAuditLog: true,
+      sweepMarkupImages: true,
       watchStorage: true,
       syncLanServer: true,
     })

@@ -11,7 +11,7 @@
       <LayoutWidgetList
         v-if="shownEvents.length"
         :items="shownEvents"
-        item-key="id"
+        item-key="key"
       >
         <template #default="{ item: event }">
           <TimetableAgendaEntry :event="event" :show-day="!isToday(event)" />
@@ -37,10 +37,9 @@ import TimetableAgendaEntry from '~/components/pages/gaming/timetable/TimetableA
 import toTimetableEvent from '~/components/pages/gaming/timetable/toTimetableEvent'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTimetableLiveUpdates from '~/composables/pages/gaming/useTimetableLiveUpdates'
 import useTimeZone from '~/composables/useTimeZone'
 import pollInterval from '~/utils/pollInterval'
-import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 
@@ -59,7 +58,8 @@ const $timetable = useTimetable()
 const { data, refresh } = await useAsyncData('timetable-now-next', async () => {
   return await $timetable.apiList()
 })
-useLiveUpdates(LiveUpdateTopic.TIMETABLE, refresh)
+// follows the starts of the tournaments and the setting that lists them as well
+useTimetableLiveUpdates(refresh)
 // a failed reload keeps the events shown
 const entries = useLastLoaded(data, [])
 const isLoadFailed = useLoadFailed(data)
@@ -68,7 +68,8 @@ const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
 
-// What is running right now first, then what comes next, without the past
+// What is running right now first, then what comes next, without the past. A tournament is now while its check-in is
+// open, so the players see it in time to check in.
 const shownEvents = computed(() => {
   const events = entries.value
     .map((entry) =>

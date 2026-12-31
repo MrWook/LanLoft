@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import type { Config } from '../../fastify/plugins/env'
 import { SESSION_EPOCH_NAME } from '../../fastify/plugins/authenticate/sessionEpoch'
+import { STORAGE_LOW_ALERTED_NAME } from '../../helper/StorageWatcher'
+import { WEBHOOK_MAX_ATTEMPTS } from '../../db/repository/Webhooks'
 
 export interface DatabaseConnection {
   user: string
@@ -172,9 +174,22 @@ export class DatabaseReplaceError extends Error {
 
 export interface ImportOptions {
   // Written into serverSecrets inside the import session, after the dump, so it replaces the epoch the backup carries,
-  // see sessionEpoch.ts
+  // see sessionEpoch.ts. The low storage alert the backup may carry is dropped with it, as it was about the disk of the
+  // backup's time, so the StorageWatcher of the restored server alerts again when this disk is low. So are the webhook
+  // deliveries still on their way, whose announcements and results are days old by now; the failed ones stay for the
+  // admins, as they would without a restore.
   sessionEpoch?: string
 }
+
+// A backup made before the webhooks has no such table, and the migrations create it only on the next start, so the
+// delete runs as a prepared statement only when the dump created the table. Exported for the spec that runs it on MariaDB.
+export const dropPendingWebhookDeliveries = (): string =>
+  [
+    `SET @lanloftPendingDeliveries = IF((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'webhookDeliveries') > 0, ${quoteString(`DELETE FROM webhookDeliveries WHERE attempts < ${String(WEBHOOK_MAX_ATTEMPTS)}`)}, 'DO 0');`,
+    'PREPARE lanloftPendingDeliveries FROM @lanloftPendingDeliveries;',
+    'EXECUTE lanloftPendingDeliveries;',
+    'DEALLOCATE PREPARE lanloftPendingDeliveries;',
+  ].join('\n')
 
 const runImport = async (
   command: ClientCommand,
@@ -202,6 +217,10 @@ const runImport = async (
       child.stdin.write(
         `\nINSERT INTO serverSecrets (name, value) VALUES (${quoteString(SESSION_EPOCH_NAME)}, ${quoteString(sessionEpoch)}) ON DUPLICATE KEY UPDATE value = VALUES(value);`,
       )
+      child.stdin.write(
+        `\nDELETE FROM serverSecrets WHERE name = ${quoteString(STORAGE_LOW_ALERTED_NAME)};`,
+      )
+      child.stdin.write(`\n${dropPendingWebhookDeliveries()}`)
     }
     child.stdin.end('\nSET FOREIGN_KEY_CHECKS=1;\n')
   }

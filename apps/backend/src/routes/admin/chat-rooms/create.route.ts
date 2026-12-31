@@ -29,7 +29,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const name = parseRoomName(fastify, request.body.name, ROUTE_NAME)
       const conversations = new ChatConversationsRepository(fastify.db)
-      const id = await conversations.createRoom(name)
+      const id = await conversations.createRoom(
+        name,
+        request.body.isReadOnly ?? false,
+      )
       auditRequest(request, { targetId: id })
       await publishChatEvent(
         fastify,

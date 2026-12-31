@@ -76,11 +76,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // ends every session from before, e.g. the one on a computer left logged in; this one gets a new token
       const passwordChangedAt = passwordChangedNow(user.passwordChangedAt)
+      const password = await bcrypt.hash(
+        request.body.newPassword,
+        fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
+      )
       await usersRepository.update(user.id, {
-        password: await bcrypt.hash(
-          request.body.newPassword,
-          fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
-        ),
+        password,
         mustChangePassword: false,
         passwordChangedAt,
       })

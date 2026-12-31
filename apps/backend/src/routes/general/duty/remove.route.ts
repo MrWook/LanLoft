@@ -29,16 +29,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const { userId } = requireRequestUser(fastify, request, 'dutyDelete')
       const repository = new DutyShiftsRepository(fastify.db)
-      // Read before the delete, as the holder is told which shift went
-      const shift = await repository.findById(request.params.id)
-      const isRemoved = await repository.remove(request.params.id)
-      if (!isRemoved) {
+      // The delete returns the shift as it locked it, so the holder told is the one who lost it, also when a take
+      // came just before.
+      const removed = await repository.remove(request.params.id)
+      if (!removed) {
         throw fastify.customErrors.notFound({ origin: 'dutyDelete' })
       }
 
-      if (shift) {
-        await notifyRemovedShifts(fastify, request.log, [shift], userId)
-      }
+      await notifyRemovedShifts(fastify, request.log, [removed], userId)
     },
   )
 }

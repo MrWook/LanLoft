@@ -48,6 +48,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           throw fastify.customErrors.tournamentTemplateNotFound({
             origin: 'tournamentTemplateEdit',
           })
+        case 'gameMissing':
+          throw fastify.customErrors.gameDoesNotExists({
+            origin: 'tournamentTemplateEdit',
+          })
         default: {
           const unreachable: never = result
           return unreachable

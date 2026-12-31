@@ -1,7 +1,7 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { UserStatus } from '../../userTypes'
-import { USERNAME_MAX_LENGTH, passwordTypebox } from './createUser.schema'
+import { passwordTypebox, usernameTypebox } from './createUser.schema'
 
 export const editUserParamsSchema = Type.Object({
   id: Type.Number(),
@@ -11,7 +11,7 @@ export const editUserParamsSchema = Type.Object({
 // isSuper, and left out it stays as it is
 export const editUserBodySchema = Type.Object(
   {
-    username: Type.String({ minLength: 1, maxLength: USERNAME_MAX_LENGTH }),
+    username: usernameTypebox,
     // empty keeps the password
     password: Type.Union([Type.Literal(''), passwordTypebox]),
     status: Type.Enum(UserStatus),

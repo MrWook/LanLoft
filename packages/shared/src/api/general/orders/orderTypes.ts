@@ -71,6 +71,13 @@ export const nullableStockTypebox = Type.Unsafe<number | null>({
   maximum: ORDER_STOCK_MAX,
 })
 
+// The name of an item, a bundle, a payment method or a discount: at least one character that is not whitespace
+export const nameTypebox = Type.String({
+  minLength: 1,
+  maxLength: ORDER_NAME_MAX_LENGTH,
+  pattern: '\\S',
+})
+
 // The admin moves an order between its statuses by hand: an open one is ready, done or rejected, a ready one goes back
 // to ordered, a done one goes back to ready. A rejected and a canceled one stay as they are. The attendee's cancel
 // (ordered -> canceled) is not among the admin's changes.

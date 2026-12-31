@@ -260,7 +260,9 @@ export default function useSeatingEditor(planId: number) {
       ? removedOccupiedSeats(saved.value, draft.value)
       : []
     pendingRemovals.value = removals
-    // nobody left to ask about: a plain save goes through now
+    // Only new occupants are worth asking about at once. With the same people as confirmed, or nobody left, the save
+    // failed for another reason (its toast shows) and nothing is saved here; with nobody left, the admin's next save
+    // goes through without the dialog.
     return removals.length && pairsOf(removals) !== pairsOf(confirmed)
       ? 'confirm'
       : 'failed'

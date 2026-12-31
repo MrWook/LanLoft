@@ -46,7 +46,7 @@ import useSettings from '~/composables/useSettings'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.gaming.livestream'),
+  title: computed(() => $i18n.t('menu.gaming.livestream')),
 })
 
 // the stream is a setting of /admin/settings

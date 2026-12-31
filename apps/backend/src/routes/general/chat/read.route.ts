@@ -39,11 +39,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
 
       // The repository keeps the greatest id, so a late request of an older message changes nothing
-      await new ChatConversationsRepository(fastify.db).markRead(
-        conversation.id,
-        userId,
-        message.id,
-      )
+      const isMarked = await new ChatConversationsRepository(
+        fastify.db,
+      ).markRead(conversation, userId, message.id)
+      // A room deleted, or the reader's account removed, while the request was on its way has nothing left to read
+      if (!isMarked) {
+        throw fastify.customErrors.notFound({ origin: 'chat' })
+      }
       // The reader's other devices and tabs lower their badge, nobody else learns what was read
       fastify.liveUpdates.sendToUsers([userId], {
         kind: 'conversation.read',

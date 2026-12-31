@@ -10,7 +10,10 @@ import SettingsRepository, {
 } from '../../../db/repository/Settings'
 import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 import { NotificationArea } from '@repo/shared/src/api/notificationAreas'
-import { isQuietForUser } from '../../../services/notifications/quietHours'
+import {
+  isDoNotDisturbAt,
+  isQuietForUser,
+} from '../../../services/notifications/quietHours'
 import getAnnouncementsSince from './helper/getAnnouncementsSince'
 
 const ANNOUNCEMENTS_LIMIT = 10
@@ -45,9 +48,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // the public ones, and for a logged in user the ones targeted at them as well, unless only the public ones are
       // asked for, so that the limit counts no personal one
-      const user = request.query.publicOnly
+      const user = await (request.query.publicOnly
         ? null
-        : await findRequestUser(fastify.db, request)
+        : findRequestUser(fastify.db, request))
       const now = new Date()
       const announcements = await announcementsRepository.findNewest(
         getAnnouncementsSince(lanPartyStart, now, timeZone),
@@ -69,19 +72,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         isPublicMuted =
           preferences?.mutedAreas.includes(NotificationArea.ANNOUNCEMENTS) ??
           false
-        quiet = isQuietForUser(
-          now,
-          preferences,
-          {
-            start:
-              settings.find((setting) => setting.name === 'quietHoursStart')
-                ?.value ?? null,
-            end:
-              settings.find((setting) => setting.name === 'quietHoursEnd')
-                ?.value ?? null,
-          },
-          timeZone,
-        )
+        quiet =
+          isDoNotDisturbAt(now, preferences) ||
+          isQuietForUser(
+            now,
+            preferences,
+            {
+              start:
+                settings.find((setting) => setting.name === 'quietHoursStart')
+                  ?.value ?? null,
+              end:
+                settings.find((setting) => setting.name === 'quietHoursEnd')
+                  ?.value ?? null,
+            },
+            timeZone,
+          )
       }
 
       return {

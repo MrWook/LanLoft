@@ -191,9 +191,9 @@ describe('ChatSearchRepository', () => {
 
   it('finds a user by nickname', async () => {
     const term = uniqueTerm()
+    const other = await usersRepository.findById(otherId)
     const found = await usersRepository.seedEntry({
-      permissionGroupId: (await usersRepository.findById(otherId))
-        ?.permissionGroupId,
+      permissionGroupId: other?.permissionGroupId,
       nickname: `Nick ${term}`,
     })
     userIds.push(found.id)
@@ -205,9 +205,9 @@ describe('ChatSearchRepository', () => {
 
   it('leaves out a blocked user from the users', async () => {
     const term = uniqueTerm()
+    const other = await usersRepository.findById(otherId)
     const found = await usersRepository.seedEntry({
-      permissionGroupId: (await usersRepository.findById(otherId))
-        ?.permissionGroupId,
+      permissionGroupId: other?.permissionGroupId,
       nickname: `Nick ${term}`,
     })
     userIds.push(found.id)
@@ -239,9 +239,9 @@ describe('ChatSearchRepository', () => {
     for (let index = 0; index < CHAT_SEARCH_PAGE_LIMIT + 2; index++) {
       ids.push(await seedMessage(roomId, `${term} ${index}`))
     }
+    const other = await usersRepository.findById(otherId)
     const found = await usersRepository.seedEntry({
-      permissionGroupId: (await usersRepository.findById(otherId))
-        ?.permissionGroupId,
+      permissionGroupId: other?.permissionGroupId,
       nickname: `Nick ${term}`,
     })
     userIds.push(found.id)

@@ -22,6 +22,8 @@ describe('FirstStepsSection', () => {
     vi.mocked(useHomeLayout).mockResolvedValue({
       layout: ref(defaultHomeLayout()),
       sections: computed(() => []),
+      isLoadFailed: computed(() => false),
+      retry: vi.fn(),
       save: vi.fn(),
       hide,
       reset: vi.fn(),

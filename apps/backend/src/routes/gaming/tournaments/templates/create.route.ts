@@ -34,13 +34,22 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fields,
         new Date(),
       )
-      if (result.status === 'nameTaken') {
-        throw fastify.customErrors.tournamentTemplateNameTaken({
-          origin: 'tournamentTemplateCreate',
-        })
+      switch (result.status) {
+        case 'created':
+          return { id: result.id }
+        case 'nameTaken':
+          throw fastify.customErrors.tournamentTemplateNameTaken({
+            origin: 'tournamentTemplateCreate',
+          })
+        case 'gameMissing':
+          throw fastify.customErrors.gameDoesNotExists({
+            origin: 'tournamentTemplateCreate',
+          })
+        default: {
+          const unreachable: never = result
+          return unreachable
+        }
       }
-
-      return { id: result.id }
     },
   )
 }

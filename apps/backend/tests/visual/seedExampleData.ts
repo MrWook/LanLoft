@@ -58,6 +58,7 @@ import chatMembersTable from '../../src/db/schema/chat/chatMembers'
 import chatMessagesTable from '../../src/db/schema/chat/chatMessages'
 import chatReactionsTable from '../../src/db/schema/chat/chatReactions'
 import chatBlocksTable from '../../src/db/schema/chat/chatBlocks'
+import screenPanelsTable from '../../src/db/schema/screenPanels'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import {
   FoodRunPayment,
@@ -614,6 +615,66 @@ export default async function seedExampleData(
   await seedGameServerHistory(db)
   await seedParties(db)
   await seedAuditLog(db, userId)
+  await seedScreenPanels(db)
+}
+
+// One custom panel of each kind for the big screen: text only, image only, and both. They show when the screenshot
+// puts them into the rotation. The images reuse the game covers, like the downloads' previews.
+const seedScreenPanels = async (db: MySql2Database) => {
+  await db
+    .insert(filesTable)
+    .values([
+      {
+        id: 9,
+        name: 'wc3reforged.webp',
+        filePath: '/images/eti/wc3reforged.webp',
+      },
+      { id: 10, name: 'factorio.webp', filePath: '/images/eti/factorio.webp' },
+    ])
+    .execute()
+  await db
+    .insert(screenPanelsTable)
+    .values([
+      {
+        id: 1,
+        title: 'Wi-Fi',
+        markup: 'Network **LanLoft**\n\nPassword: `frag-the-loft`',
+        imageFileId: null,
+        showFrom: null,
+        showUntil: null,
+        createdAt: new Date('2019-11-21T17:00:00Z'),
+      },
+      {
+        id: 2,
+        title: 'Tonight',
+        markup: null,
+        imageFileId: 9,
+        showFrom: null,
+        showUntil: null,
+        createdAt: new Date('2019-11-21T17:05:00Z'),
+      },
+      {
+        id: 3,
+        title: 'Factorio session',
+        markup:
+          'Saturday from **14:00** in the back row.\n\n- Bring your own blueprints\n- The server runs the whole night\n- Ask at the help desk for the password',
+        imageFileId: 10,
+        showFrom: null,
+        showUntil: null,
+        createdAt: new Date('2019-11-21T17:10:00Z'),
+      },
+    ])
+    .execute()
+  // The public list sends only the panels the setting names, so the rotation names all three after the built-in
+  // panels; the screenshots of the custom panels then pick one of them in the shared state.
+  await db
+    .update(settingsTable)
+    .set({
+      value:
+        'nowNext,announcement,tournaments,playing,custom:1,custom:2,custom:3',
+    })
+    .where(eq(settingsTable.name, 'screenPanels'))
+    .execute()
 }
 
 // A member of an example team: a guest by name or a user by username
@@ -747,8 +808,8 @@ const playTournament = (
   }
 }
 
-// The tournaments, one per mode page of the visual regression tests: 1 to 5 run, 6 takes sign-ups, 7 is over. Every
-// team has a seed (6 only some), so the engine draws the same brackets every time.
+// The tournaments, one per mode page of the visual regression tests: 1 to 5 and 8 run, 6 takes sign-ups, 7 is
+// over. Every team has a seed (6 only some), so the engine draws the same brackets every time.
 const exampleTournaments: (TournamentsTableNew & {
   id: number
   teams: ExampleTeam[]
@@ -929,6 +990,31 @@ const exampleTournaments: (TournamentsTableNew & {
       'Villager Vera',
     ]),
   },
+  {
+    id: 8,
+    name: 'Warcraft 3 – Swiss 1on1',
+    gameName: 'Warcraft 3: The Frozen Throne',
+    mode: TournamentMode.SWISS,
+    teamSize: 1,
+    minTeamSize: 1,
+    maxTeams: 8,
+    startsAt: new Date('2019-11-22T11:00:00Z'),
+    description:
+      'Three Swiss rounds on Turtle Rock, best of 2, the best four play it out.',
+    rules: '',
+    settings: { bestOf: 2, topCut: 4 },
+    createdAt: new Date('2019-11-20T20:00:00Z'),
+    teams: soloTeams(801, [
+      'Footman Frank',
+      'Grunt Greta',
+      'Ghoul Gustav',
+      'Wisp Wanda',
+      'Peasant Paul',
+      'Peon Petra',
+      'Acolyte Anton',
+      'Archer Alma',
+    ]),
+  },
 ]
 
 // The tournaments open their registration with all their teams signed up, then the engine starts and plays them
@@ -942,6 +1028,7 @@ const seedTournaments = async (
       exampleTournaments.map(({ teams: _teams, ...tournament }) => ({
         ...tournament,
         status: TournamentStatus.REGISTRATION,
+        updatedAt: tournament.createdAt,
       })),
     )
     .execute()
@@ -1088,6 +1175,20 @@ const seedTournaments = async (
     ['Mangonel Manni', 2, 1, 'Wololo Willi'],
     ['Trebuchet Trudi', 2, 0, 'Castle Rush Carla'],
     ['Scout Rush Sven', 2, 1, 'Villager Vera'],
+  ])
+
+  // Two of three Swiss rounds are played, with an upset in the first and a draw in the second, so the third is drawn
+  const swiss = play(8, '2019-11-22T13:00:00Z')
+  await swiss.start()
+  await swiss.setScores([
+    ['Footman Frank', 2, 0, 'Peasant Paul'],
+    ['Grunt Greta', 0, 2, 'Peon Petra'],
+    ['Ghoul Gustav', 2, 0, 'Acolyte Anton'],
+    ['Wisp Wanda', 2, 0, 'Archer Alma'],
+    ['Footman Frank', 2, 0, 'Ghoul Gustav'],
+    ['Wisp Wanda', 2, 0, 'Peon Petra'],
+    ['Grunt Greta', 2, 0, 'Peasant Paul'],
+    ['Acolyte Anton', 1, 1, 'Archer Alma'],
   ])
 }
 
@@ -1565,6 +1666,8 @@ const seedOrders = async (
             itemGroupId: 'itemGroupId' in line ? line.itemGroupId : null,
             name: line.name,
             price: line.price,
+            // the example knows no discount
+            listPrice: line.price,
             quantity: line.quantity,
             contents: 'contents' in line ? line.contents : null,
           })),
@@ -2138,8 +2241,8 @@ const seedAuditLog = async (
       routeName: 'tournamentDelete',
       url: '/api/gaming/tournaments/:id',
       scope: 'staff' as const,
-      // a deleted tournament is gone by definition, the seeded ones are 1 to 7
-      targetId: 8,
+      // a deleted tournament is gone by definition, the seeded ones are 1 to 8
+      targetId: 9,
       change: null,
     },
     {

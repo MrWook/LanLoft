@@ -23,6 +23,8 @@ describe('toTicketEntry', () => {
       closedAt: null,
       answer: null,
       imageUrl: null,
+      userId: 5,
+      claimedName: null,
       asker: { id: 5, displayName: 'user1' },
       claimer: null,
       currentSeat: null,
@@ -110,5 +112,22 @@ describe('toTicketEntry', () => {
 
     expect(entry.seat).toBe('A3')
     expect(entry.currentSeat).toEqual({ id: 40, label: 'D3' })
+  })
+
+  it('names the asker of a ticket without a user by the typed name', () => {
+    expect(
+      toTicketEntry(
+        ticketRow({
+          userId: null,
+          claimedName: 'Forgetful',
+          askerUsername: null,
+          askerNickname: null,
+        }),
+      ),
+    ).toMatchObject({
+      userId: null,
+      claimedName: 'Forgetful',
+      asker: { id: null, displayName: 'Forgetful' },
+    })
   })
 })

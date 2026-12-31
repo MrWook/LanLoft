@@ -13,7 +13,9 @@ import sponsorsTable from '../../db/schema/independent/sponsors'
 import itemsTable from '../../db/schema/orders/items'
 import itemGroupsTable from '../../db/schema/orders/itemGroups'
 import helpDeskTicketsTable from '../../db/schema/helpDeskTickets'
+import FilesRepository from '../../db/repository/Files'
 import escapeLike from '../../helper/escapeLike'
+import { isTransientUploadEntry } from '../backup/transientUploadEntries'
 
 const GIB = 1024 ** 3
 const LARGEST_COUNT = 10
@@ -82,8 +84,9 @@ export const readDiskSpace = async (
 const toStoredPath = (uploadDir: string, filePath: string): string =>
   `/${path.relative(uploadDir, filePath).split(path.sep).join('/')}`
 
+// A backup's snapshot holds hard links to the uploads, which would count every file twice
 const isTemporaryEntry = (isRoot: boolean, name: string): boolean =>
-  isRoot && (name === '.incoming' || name.startsWith('.restore-'))
+  isRoot && isTransientUploadEntry(name)
 
 // A missing folder (or one that vanishes while it is walked, like .incoming) counts 0 instead of failing
 export const walkUploads: WalkUploads = async (uploadDir) => {
@@ -273,7 +276,13 @@ const findUse = async (
       .where(like(feedbackTable.feedback, `%/public${escapeLike(filePath)}%`))
       .limit(1),
   )
-  return isFeedback ? { usedBy: 'feedback', link: '/admin/feedback' } : UNUSED
+  if (isFeedback) {
+    return { usedBy: 'feedback', link: '/admin/feedback' }
+  }
+  // The other texts (a tournament's rules, a poll, a chat message, …) and the images of the screen's panels, the same
+  // columns the removal of an image checks, so no file shows as unused that a text or a panel still names
+  const isReferenced = await new FilesRepository(db).isReferenced(filePath, ids)
+  return isReferenced ? { usedBy: 'markup', link: null } : UNUSED
 }
 
 export const createFileUseFinder =

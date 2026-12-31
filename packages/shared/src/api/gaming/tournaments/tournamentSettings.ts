@@ -1,4 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import type { TournamentDetailsSettings } from './tournamentDetails.schema'
 import {
   DEFAULT_POINTS_PER_RANK,
   TournamentMode,
@@ -23,6 +24,8 @@ export const tournamentSettingsTypebox = Type.Object(
     pointsDraw: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
     pointsLoss: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
     rounds: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
+    // The best teams of a Swiss tournament that play a single elimination after its rounds, 0 for none
+    topCut: Type.Optional(Type.Integer({ minimum: 0, maximum: 8 })),
     pointsPerRank: Type.Optional(
       Type.Array(Type.Integer({ minimum: 0, maximum: 1000 }), {
         minItems: 1,
@@ -45,8 +48,10 @@ export interface ResolvedTournamentSettings {
   pointsWin: number
   pointsDraw: number
   pointsLoss: number
+  // 0 in a Swiss tournament whose rounds follow the teams, before the teams are known
   rounds: number
   pointsPerRank: number[]
+  topCut: number
 }
 
 const ELIMINATION_MODES = [
@@ -61,11 +66,41 @@ const ONE_VS_ONE_MODES = [
   TournamentMode.DOUBLE_ELIMINATION,
   TournamentMode.ROUND_ROBIN,
   TournamentMode.GROUPS_PLAYOFFS,
+  TournamentMode.SWISS,
 ]
+
+export const SWISS_TOP_CUTS = [0, 2, 4, 8] as const
+
+// A Swiss tournament plays enough rounds to leave one team without a loss, ⌈log2(teams)⌉, but never more than there
+// are opponents, so no team has to meet another one twice
+const defaultSwissRounds = (teamCount: number) =>
+  Math.max(1, Math.min(Math.ceil(Math.log2(teamCount)), teamCount - 1))
+
+// The rounds a Swiss tournament plays: the ones set, or the default of its teams when none are set (0)
+export const swissRoundCount = (rounds: number, teamCount: number): number =>
+  rounds > 0 ? rounds : defaultSwissRounds(teamCount)
+
+// The rounds of a Swiss tournament follow its teams unless they are set, so without the teams they resolve to 0
+const resolveRounds = (
+  mode: TournamentMode,
+  settings: TournamentSettings,
+  teamCount: number | undefined,
+) => {
+  if (mode !== TournamentMode.SWISS) {
+    return settings.rounds ?? 3
+  }
+
+  if (settings.rounds !== undefined) {
+    return settings.rounds
+  }
+
+  return teamCount === undefined ? 0 : defaultSwissRounds(teamCount)
+}
 
 export const resolveTournamentSettings = (
   mode: TournamentMode,
   settings: TournamentSettings,
+  teamCount?: number,
 ): ResolvedTournamentSettings => {
   const oneVsOne = ONE_VS_ONE_MODES.includes(mode)
   const defaultMatchSize = FFA_MODES.includes(mode) ? null : 2
@@ -80,9 +115,21 @@ export const resolveTournamentSettings = (
     pointsWin: settings.pointsWin ?? 3,
     pointsDraw: settings.pointsDraw ?? 1,
     pointsLoss: settings.pointsLoss ?? 0,
-    rounds: settings.rounds ?? 3,
+    rounds: resolveRounds(mode, settings, teamCount),
     pointsPerRank: [...(settings.pointsPerRank ?? DEFAULT_POINTS_PER_RANK)],
+    topCut: settings.topCut ?? 0,
   }
+}
+
+// The settings as the details serve them: a Swiss tournament whose rounds follow its teams leaves them out, so a form
+// that sends the served settings back (the edit's loaded settings, a template) never sends rounds of 0
+export const toServedTournamentSettings = (
+  mode: TournamentMode,
+  settings: TournamentSettings,
+): TournamentDetailsSettings => {
+  const { rounds, ...resolved } = resolveTournamentSettings(mode, settings)
+
+  return rounds > 0 ? { ...resolved, rounds } : resolved
 }
 
 const isEliminationValid = (
@@ -106,11 +153,24 @@ const isEliminationValid = (
   )
 }
 
+// A Swiss tournament's rounds are checked against its teams only when they are known, the start checks them again
+const isSwissValid = (
+  settings: ResolvedTournamentSettings,
+  teamCount: number | undefined,
+) =>
+  SWISS_TOP_CUTS.some((cut) => cut === settings.topCut) &&
+  (teamCount === undefined || settings.rounds <= teamCount - 1)
+
 export const validateTournamentSettings = (
   mode: TournamentMode,
   settings: TournamentSettings,
+  teamCount?: number,
 ): boolean => {
-  const resolved = resolveTournamentSettings(mode, settings)
+  const resolved = resolveTournamentSettings(mode, settings, teamCount)
+
+  if (mode === TournamentMode.SWISS) {
+    return isSwissValid(resolved, teamCount)
+  }
 
   if (ELIMINATION_MODES.includes(mode)) {
     return isEliminationValid(mode, resolved)
@@ -129,7 +189,7 @@ export const validateTournamentSettings = (
 
 export const getResultKind = (
   mode: TournamentMode,
-  settings: ResolvedTournamentSettings,
+  settings: Pick<ResolvedTournamentSettings, 'matchSize'>,
 ): TournamentResultKind => {
   if (mode === TournamentMode.FFA_RANK_POINTS) {
     return TournamentResultKind.RANK_POINTS

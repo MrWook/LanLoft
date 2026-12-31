@@ -19,6 +19,7 @@ const payload = (balance: number, overrides = {}): OwnBalancePayload => ({
   balance,
   hasCard: true,
   transactions: [],
+  hasMore: false,
   ...overrides,
 })
 
@@ -166,6 +167,7 @@ describe('useOwnBalance', () => {
             kind: 'TOP_UP',
             amount: 500,
             orderId: null,
+            foodRunId: null,
             createdAt: '2019-11-22T21:00:00.000Z',
           },
         ],

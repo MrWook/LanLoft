@@ -12,6 +12,7 @@ import {
 } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
 import RecapPage from './index.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/utils/useApiCall')
 
@@ -43,7 +44,7 @@ describe('recap page', () => {
     mockApi([])
     renderComponent(RecapPage)
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.party.recap' })
+    expect(pageTitle()).toBe('menu.party.recap')
   })
 
   it('should show the running party so far', async () => {
@@ -194,6 +195,8 @@ describe('recap page', () => {
     publishLiveUpdate(LiveUpdateTopic.ORDERS)
     publishLiveUpdate(LiveUpdateTopic.ATTENDEES)
     publishLiveUpdate(LiveUpdateTopic.FEEDBACK)
+    publishLiveUpdate(LiveUpdateTopic.SPONSORS)
+    publishLiveUpdate(LiveUpdateTopic.DOWNLOADS)
     await vi.advanceTimersByTimeAsync(1000)
     expect(useApiCall).not.toHaveBeenCalled()
 
@@ -220,15 +223,35 @@ describe('recap page', () => {
     )
   })
 
+  it.each([LiveUpdateTopic.SPONSORS, LiveUpdateTopic.DOWNLOADS])(
+    'should reload when the %s change',
+    async (topic) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      mockApi([])
+      renderComponent(RecapPage)
+      setLiveUpdatesConnected(true)
+      await flushPromises()
+      vi.mocked(useApiCall).mockClear()
+
+      publishLiveUpdate(topic)
+      await vi.advanceTimersByTimeAsync(2000)
+
+      expect(vi.mocked(useApiCall).mock.calls.map(([url]) => url)).toContain(
+        '/general/parties/live',
+      )
+    },
+  )
+
   it('should not claim an empty Hall of Fame while the list loads', async () => {
     let answerList: ((payload: unknown) => void) | undefined
-    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
-      url === '/general/parties/live'
-        ? { recap }
-        : await new Promise((resolve) => {
-            answerList = resolve
-          }),
-    )
+    vi.mocked(useApiCall).mockImplementation(async (url: string) => {
+      if (url === '/general/parties/live') {
+        return { recap }
+      }
+      return await new Promise((resolve) => {
+        answerList = resolve
+      })
+    })
     renderComponent(RecapPage)
 
     expect(await screen.findByTestId('hall-of-fame-loading')).toBeVisible()

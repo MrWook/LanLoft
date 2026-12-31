@@ -1,15 +1,20 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import { conversationRow } from '../../../../tests/chat/chatRoutes'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
+import ScreenPanelsRepository from '../../../db/repository/ScreenPanels'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import type GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
 import type ShopReopener from '../../../helper/ShopReopener'
+import DownloadAgentState from '../../../helper/DownloadAgentState'
 import editSettingsRoute from './edit.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -22,11 +27,20 @@ const transaction = vi.fn(async (run: (tx: MySql2Database) => Promise<void>) =>
 // mockReset drops a module-level implementation before each test, so every app gets a fresh one
 let agentTokenChanged = vi.fn()
 let rearm = vi.fn()
+let downloadAgent = new DownloadAgentState()
 
 // the shared poll of createServer, which the route only tells of another token
 const setupApp = async () => {
   agentTokenChanged = vi.fn().mockResolvedValue(undefined)
   rearm = vi.fn().mockResolvedValue(undefined)
+  downloadAgent = new DownloadAgentState()
+  downloadAgent.receive({
+    roles: ['downloads'],
+    publicUrl: 'http://10.0.0.5:8080',
+    downloads: [],
+    looseFiles: [],
+    freeBytes: 1,
+  })
   const app = await setupFastify({
     db: { transaction } as unknown as MySql2Database,
   })
@@ -34,6 +48,7 @@ const setupApp = async () => {
     agentTokenChanged,
   } as unknown as GamedigGameServerPoll)
   app.decorate('shopReopener', { rearm } as unknown as ShopReopener)
+  app.decorate('downloadAgent', downloadAgent)
   app.register(editSettingsRoute, { prefix: '/edit' })
   return app
 }
@@ -48,6 +63,11 @@ const edit = async (settings: Record<string, unknown>, menu: number[] = []) => {
 }
 
 describe('PUT /admin/settings/edit', () => {
+  // The save locks the name setting before any write, which the empty transaction above can't run
+  beforeEach(() => {
+    vi.spyOn(SettingsRepository.prototype, 'lock').mockResolvedValue(undefined)
+  })
+
   it('should need a permission and publish the settings topic', async () => {
     expect(await routeConfigsOf(editSettingsRoute)).toEqual([
       {
@@ -200,6 +220,8 @@ describe('PUT /admin/settings/edit', () => {
       )
       // the poll switches between its own polling and the agent's reports at once, not on its next tick
       expect(agentTokenChanged).toHaveBeenCalledOnce()
+      // the downloads report of the old agent is forgotten with its token
+      expect(downloadAgent.publicUrl).toBeNull()
     },
   )
 
@@ -219,6 +241,7 @@ describe('PUT /admin/settings/edit', () => {
 
       expect(response.statusCode).toBe(200)
       expect(agentTokenChanged).not.toHaveBeenCalled()
+      expect(downloadAgent.publicUrl).toBe('http://10.0.0.5:8080')
     },
   )
 
@@ -378,6 +401,100 @@ describe('PUT /admin/settings/edit', () => {
     expect(updateSettingMock).not.toHaveBeenCalled()
   })
 
+  describe('the announcement room', () => {
+    const room = (id: number, isReadOnly: boolean) => ({
+      ...conversationRow(ChatConversationKind.ROOM, id),
+      isReadOnly,
+    })
+
+    it.each([
+      ['a room that is not read-only', '3'],
+      ['a room that does not exist', '8'],
+    ])('should refuse %s', async (_name, announcementsChatRoomId) => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue('4')
+      vi.spyOn(
+        ChatConversationsRepository.prototype,
+        'findRooms',
+      ).mockResolvedValue([room(3, false), room(4, true)])
+      const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+      const response = await edit({ announcementsChatRoomId })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.settingsAnnouncementsRoomInvalid,
+      )
+      expect(updateSettingMock).not.toHaveBeenCalled()
+    })
+
+    it('should save an invalid room that is the stored one', async () => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue('3')
+      const findRoomsMock = vi.spyOn(
+        ChatConversationsRepository.prototype,
+        'findRooms',
+      )
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ announcementsChatRoomId: '3' })
+
+      expect(response.statusCode).toBe(200)
+      expect(findRoomsMock).not.toHaveBeenCalled()
+      expect(updateSettingMock).toHaveBeenCalledWith(
+        'announcementsChatRoomId',
+        '3',
+      )
+    })
+
+    it('should accept a read-only room', async () => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue('')
+      vi.spyOn(
+        ChatConversationsRepository.prototype,
+        'findRooms',
+      ).mockResolvedValue([room(3, false), room(4, true)])
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ announcementsChatRoomId: '4' })
+
+      expect(response.statusCode).toBe(200)
+      expect(updateSettingMock).toHaveBeenCalledWith(
+        'announcementsChatRoomId',
+        '4',
+      )
+    })
+
+    it('should accept empty without looking at the rooms', async () => {
+      const findRoomsMock = vi.spyOn(
+        ChatConversationsRepository.prototype,
+        'findRooms',
+      )
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ announcementsChatRoomId: '' })
+
+      expect(response.statusCode).toBe(200)
+      expect(findRoomsMock).not.toHaveBeenCalled()
+      expect(updateSettingMock).toHaveBeenCalledWith(
+        'announcementsChatRoomId',
+        '',
+      )
+    })
+
+    it('should refuse an id that is no number', async () => {
+      const response = await edit({ announcementsChatRoomId: 'abc' })
+
+      expect(response.statusCode).toBe(400)
+    })
+  })
+
   it.each([
     { settings: { lanPartyStart: '2026-11-23', lanPartyEnd: '2026-11-22' } },
     {
@@ -518,6 +635,75 @@ describe('PUT /admin/settings/edit', () => {
       'screenPanels',
       'nowNext,tournaments',
     )
+  })
+
+  it('accepts an existing custom id', async () => {
+    const lockMock = vi
+      .spyOn(SettingsRepository.prototype, 'lock')
+      .mockResolvedValue(undefined)
+    const existingIdsMock = vi
+      .spyOn(ScreenPanelsRepository.prototype, 'existingIds')
+      .mockResolvedValue([3, 7])
+    const updateSettingMock = vi
+      .spyOn(SettingsRepository.prototype, 'update')
+      .mockResolvedValue(undefined)
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({
+      screenPanels: 'custom:3,nowNext,custom:007',
+    })
+
+    expect(response.statusCode).toBe(200)
+    // the id is read as a number, so a leading zero names the same panel
+    expect(existingIdsMock).toHaveBeenCalledExactlyOnceWith([3, 7])
+    // under the lock a panel's delete takes before it drops its entry, so neither misses the other
+    expect(lockMock.mock.calls).toEqual([['name'], ['screenPanels']])
+    expect(lockMock.mock.invocationCallOrder[1]).toBeLessThan(
+      existingIdsMock.mock.invocationCallOrder[0],
+    )
+    expect(updateSettingMock).toHaveBeenCalledExactlyOnceWith(
+      'screenPanels',
+      'custom:3,nowNext,custom:007',
+    )
+  })
+
+  it('looks up no panel for a setting of fixed panels only', async () => {
+    const lockMock = vi.spyOn(SettingsRepository.prototype, 'lock')
+    const existingIdsMock = vi.spyOn(
+      ScreenPanelsRepository.prototype,
+      'existingIds',
+    )
+    vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+      undefined,
+    )
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({ screenPanels: 'nowNext,tournaments' })
+
+    expect(response.statusCode).toBe(200)
+    expect(existingIdsMock).not.toHaveBeenCalled()
+    // only the name setting the save takes first, never the one of the panels
+    expect(lockMock).toHaveBeenCalledExactlyOnceWith('name')
+  })
+
+  it.each([
+    ['a custom id that does not exist', 'nowNext,custom:3,custom:8'],
+    ['the id 0', 'custom:0,nowNext'],
+  ])('refuses %s', async (_name, screenPanels) => {
+    vi.spyOn(SettingsRepository.prototype, 'lock').mockResolvedValue(undefined)
+    vi.spyOn(ScreenPanelsRepository.prototype, 'existingIds').mockResolvedValue(
+      [3],
+    )
+    const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+    const response = await edit({ screenPanels })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.screenPanelUnknownInSetting,
+    )
+    // the check runs in the save's transaction, which writes nothing once it fails
+    expect(updateSettingMock).not.toHaveBeenCalled()
   })
 
   it.each(['', 'https://stream.lan/live.flv', 'wss://stream.lan/live.flv'])(

@@ -3,8 +3,10 @@ import {
   useHomeLayoutState,
 } from '~/utils/homeLayoutState'
 import useApiCall from '~/composables/utils/useApiCall'
+import usePermissions from '~/composables/usePermissions'
 import useLeaveRouteIfNotAllowed from '~/composables/utils/useLeaveRouteIfNotAllowed'
 import useToast from '~/composables/utils/useToast'
+import { useChatPingPreferences } from '~/composables/utils/useChatPing'
 import {
   dropPushSubscription,
   forgetNotifications,
@@ -35,6 +37,9 @@ import type {
   ChangePasswordBodySchema,
   ChangePasswordPayloadSchema,
 } from '@repo/shared/src/api/profile/changePassword.schema'
+
+// A guest may not open it, though no menu entry guards it
+export const PROFILE_PATH = '/profile'
 
 export interface User {
   username: string | null
@@ -73,6 +78,7 @@ export default () => {
     'gameFollowsCatalog',
     () => [],
   )
+  const chatPingPreferences = useChatPingPreferences()
 
   const resetState = () => {
     user.value.exp = null
@@ -87,6 +93,8 @@ export default () => {
     gameFollows.value = []
     gameFollowsLoadFailed.value = false
     gameFollowsCatalog.value = []
+    // The chat's blip follows the mute and quiet hours of these preferences, which belong to this user only.
+    chatPingPreferences.value = null
     resetHomeLayoutState(homeLayoutState)
   }
 
@@ -106,11 +114,50 @@ export default () => {
     useNuxtApp().$liveUpdates.reconnect()
   }
 
+  // The route middleware runs on a navigation only, so after a logout the open page would keep the data of the user
+  // who left (their direct messages, an admin's user list) on screen for whoever uses the browser next. A page a guest
+  // may not open goes home; the profile has no menu entry, so it is checked by its path, lower-cased like the menu's.
+  // The server renders the page after its checks, which see the reset user already. Resolves whether it left.
+  const leaveRouteOfUser = (
+    currentRoute: ReturnType<typeof useRouter>['currentRoute'],
+    checkIfRouteIsAllowed: ReturnType<
+      typeof usePermissions
+    >['checkIfRouteIsAllowed'],
+  ) => {
+    if (import.meta.server) {
+      return false
+    }
+    const { path } = currentRoute.value
+    if (path.toLowerCase() === PROFILE_PATH || !checkIfRouteIsAllowed(path)) {
+      void navigateTo('/')
+      return true
+    }
+    return false
+  }
+
+  // A page that stays open across a login or a logout shows what the server answered the previous session (the own
+  // team of the start page, the counts and the agent of the downloads), so its data is loaded again for the new one.
+  // The server renders for its request only, and a session that must change the password is sent to the profile, where
+  // every other route refuses it.
+  const refreshPageOfSession = async (
+    nuxtApp: ReturnType<typeof useNuxtApp>,
+  ) => {
+    if (import.meta.server || user.value.mustChangePassword) {
+      return
+    }
+    await nuxtApp.runWithContext(() => refreshNuxtData())
+  }
+
   const logout = async () => {
     const apiConfig = {
       route: '/authenticate/logout',
       method: 'post' as const,
     }
+    // Grabbed before the first await, on the server the Nuxt context is gone after it. The router's route and not
+    // useRoute, which warns when the auth middleware logs out an expired session and would read the page's route there.
+    const nuxtApp = useNuxtApp()
+    const { currentRoute } = useRouter()
+    const { checkIfRouteIsAllowed } = usePermissions()
 
     // the push subscription is deleted on the server while the session still exists
     const wasLoggedIn = user.value.isLoggedIn
@@ -129,6 +176,7 @@ export default () => {
     // and a cookie that survived restores it with the next checkUser.
     resetState()
     renewSocket()
+    const hasLeft = leaveRouteOfUser(currentRoute, checkIfRouteIsAllowed)
     // The cached pages are rendered for this user, the next one on the browser must not open them offline.
     await forgetOfflineUser()
     // A session that is already gone or expired (the one of checkUser and of the auth middleware, which does not wait
@@ -137,6 +185,10 @@ export default () => {
     // lose on the server.
     if (wasLoggedIn && !hasSession) {
       await forgetNotifications(false)
+    }
+    // Last, so the cached pages of the user are gone before the page loads the guest's data.
+    if (!hasLeft) {
+      await refreshPageOfSession(nuxtApp)
     }
   }
 
@@ -258,6 +310,8 @@ export default () => {
       method: 'post' as const,
     }
 
+    // grab the app before the first await, the Nuxt context is gone after it
+    const nuxtApp = useNuxtApp()
     const response = await useApiCall<LoginPayloadSchema>(
       apiConfig.route,
       {
@@ -270,6 +324,7 @@ export default () => {
       return false
     }
     await startSession(response)
+    await refreshPageOfSession(nuxtApp)
     return true
   }
 
@@ -281,6 +336,8 @@ export default () => {
       method: 'post' as const,
     }
 
+    // grab the app before the first await, the Nuxt context is gone after it
+    const nuxtApp = useNuxtApp()
     const response = await useApiCall<RegisterPayloadSchema>(
       apiConfig.route,
       {
@@ -294,6 +351,7 @@ export default () => {
     }
     if (response.session) {
       await startSession(response.session)
+      await refreshPageOfSession(nuxtApp)
     }
     return response.status
   }

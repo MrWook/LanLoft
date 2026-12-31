@@ -158,7 +158,7 @@ const isViewAsAllowed = (group: ListPermissionGroupsEntry) => {
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.system.permissionGroups'),
+  title: computed(() => $i18n.t('menu.system.permissionGroups')),
 })
 
 const headers: DataTableHeader[] = [

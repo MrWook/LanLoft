@@ -38,15 +38,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: 'foodRunsList' })
       }
 
-      return {
-        ...run,
-        // The page shows the host's controls only to someone the write routes let through
-        canManage: await canManageFoodRun(
-          fastify.db,
-          user,
-          run.host?.id ?? null,
-        ),
-      }
+      // The page shows the host's controls only to someone the write routes let through
+      const canManage = await canManageFoodRun(
+        fastify.db,
+        user,
+        run.host?.id ?? null,
+      )
+      return { ...run, canManage }
     },
   )
 }

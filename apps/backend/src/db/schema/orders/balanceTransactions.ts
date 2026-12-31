@@ -42,7 +42,12 @@ export const balanceTransactionsTable = mysqlTable(
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
   },
   (table) => [
-    index('balanceTransactions_userId_idx').on(table.userId),
+    // The user first serves the foreign key; the time and the id then serve the order and the cursor of the history's pages
+    index('balanceTransactions_userId_createdAt_id_idx').on(
+      table.userId,
+      table.createdAt,
+      table.id,
+    ),
     index('balanceTransactions_orderId_idx').on(table.orderId),
     index('balanceTransactions_foodRunId_idx').on(table.foodRunId),
   ],

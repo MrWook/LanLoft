@@ -14,6 +14,11 @@ import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
+import {
+  findMissingPlacement,
+  findVanishedPlacement,
+  readDownloadPlacement,
+} from './helper/readDownloadPlacement'
 import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
 
 const NAME_INDEX = 'downloads_name_unique'
@@ -71,6 +76,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
+      // The form is a full save, so a missing categoryId, gameName or isMustHave resets it.
+      const placement = readDownloadPlacement(request.body)
+      const missingPlacement = await findMissingPlacement(fastify.db, placement)
+      if (missingPlacement === 'category') {
+        throw fastify.customErrors.downloadCategoryInvalid({
+          origin: 'downloadsEdit',
+        })
+      }
+      if (missingPlacement === 'game') {
+        throw fastify.customErrors.downloadGameInvalid({
+          origin: 'downloadsEdit',
+        })
+      }
+
       // Only spares storing files for an unknown download, the files to delete are the ones the edit replaces
       const current = await downloadsRepository.findById(id)
       if (!current) {
@@ -105,10 +124,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       let replaced: DownloadFiles | null
-      const data: Partial<DownloadsTableNew> = { name }
+      const data: Partial<DownloadsTableNew> = { name, ...placement }
       try {
         // the size and checksum of a file are computed while storing it
-        const storedFile = file ? await fastify.createFile(file) : null
+        const storedFile = await (file ? fastify.createFile(file) : null)
         if (storedFile) {
           storedFiles.push(storedFile)
           data.fileId = storedFile.id
@@ -139,6 +158,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         await removeStoredFiles()
         if (isDuplicateEntry(error, NAME_INDEX)) {
           throw downloadNameTaken()
+        }
+        // The category or the game was deleted after the check above, so the foreign key refuses the save.
+        const vanished = findVanishedPlacement(error)
+        if (vanished === 'category') {
+          throw fastify.customErrors.downloadCategoryInvalid({
+            origin: 'downloadsEdit',
+          })
+        }
+        if (vanished === 'game') {
+          throw fastify.customErrors.downloadGameInvalid({
+            origin: 'downloadsEdit',
+          })
         }
         throw error
       }

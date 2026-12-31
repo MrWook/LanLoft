@@ -20,7 +20,6 @@ describe('screen announcement takeover', () => {
       props: {
         announcement,
         now: new Date('2019-11-22T13:00:45.000Z'),
-        clockOffset: 0,
       },
     })
 
@@ -32,27 +31,11 @@ describe('screen announcement takeover', () => {
     )
   })
 
-  it('should count with the clock of the server', () => {
-    renderComponent(ScreenAnnouncementTakeover, {
-      props: {
-        announcement,
-        // the clock of the screen is 2 minutes behind
-        now: new Date('2019-11-22T12:58:30.000Z'),
-        clockOffset: 120_000,
-      },
-    })
-
-    expect(screen.getByTestId('screen-takeover-remaining').style.width).toBe(
-      '50%',
-    )
-  })
-
   it('should shrink a long message', () => {
     renderComponent(ScreenAnnouncementTakeover, {
       props: {
         announcement: { ...announcement, message: 'x'.repeat(120) },
         now: new Date('2019-11-22T13:00:45.000Z'),
-        clockOffset: 0,
       },
     })
 
@@ -66,7 +49,6 @@ describe('screen announcement takeover', () => {
       props: {
         announcement: { ...announcement, message: 'x'.repeat(250) },
         now: new Date('2019-11-22T13:00:45.000Z'),
-        clockOffset: 0,
       },
     })
 
@@ -80,7 +62,6 @@ describe('screen announcement takeover', () => {
       props: {
         announcement,
         now: new Date('2019-11-22T13:00:45.000Z'),
-        clockOffset: 0,
       },
     })
 

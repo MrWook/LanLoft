@@ -119,10 +119,15 @@ export default defineNuxtConfig({
       runtimeCaching: [
         {
           // The plugin precaches no chunk of the app, so a cached page would hydrate only from the browser's HTTP cache,
-          // which lacks a lazy chunk never loaded and the chunks of a build the cache evicted. The files carry a content
-          // hash in their name, so a cached copy never goes stale.
+          // which lacks a lazy chunk never loaded and the chunks of a build the cache evicted. The files of a build carry
+          // a content hash in their name, so a cached copy never goes stale. The dev server's do not, and Vite answers
+          // the same `.css` URL once as a module and once as a stylesheet, so in dev a cache first served a stylesheet
+          // where a module was imported and the app never hydrated after a reload; there the cache is only the fallback.
           urlPattern: /\/_nuxt\/.*\.(?:js|css)$/,
-          handler: 'CacheFirst',
+          handler:
+            process.env.NODE_ENV === 'production'
+              ? 'CacheFirst'
+              : 'NetworkFirst',
           options: {
             cacheName: 'nuxt-assets',
             expiration: { maxEntries: 300 },

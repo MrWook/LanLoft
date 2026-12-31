@@ -6,10 +6,12 @@ import {
 } from '@repo/shared/src/api/admin/settings/restore.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { toDatabaseConnection } from '../../../services/backup/databaseClient'
+import { holdRestoreLock } from '../../../services/backup/databaseLock'
 import { BackupRefusedError } from '../../../services/backup/manifest'
 import { scheduleRestart } from '../../../services/backup/restartServer'
 import {
   acquireRestoreLock,
+  isBackupRunning,
   releaseRestoreLock,
 } from '../../../services/backup/restoreLock'
 import {
@@ -59,10 +61,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!archivePath) {
         throw fastify.customErrors.backupInvalid({ origin })
       }
+      // A running backup would dump tables the import drops and tar a snapshot the swap removes
+      if (isBackupRunning()) {
+        throw fastify.customErrors.backupRunning({ origin })
+      }
       const isLockAcquired = acquireRestoreLock()
       if (!isLockAcquired) {
         throw fastify.customErrors.restoreRunning({ origin })
       }
+      // The lock of the database also sees the backups and restores of the command line. It is released only when
+      // nothing was replaced; after a restore, whole or halfway, the process ends and its connection with it.
+      const connection = toDatabaseConnection(fastify.config)
+      let databaseLock: Awaited<ReturnType<typeof holdRestoreLock>>
+      try {
+        databaseLock = await holdRestoreLock(connection)
+      } catch (error) {
+        releaseRestoreLock()
+        throw error
+      }
+      if (databaseLock.status === 'refused') {
+        releaseRestoreLock()
+        throw fastify.customErrors[databaseLock.reason]({ origin })
+      }
+      const releaseDatabaseLock = databaseLock.release
 
       // The audit row is written after the restore, into a users table that may give the requester's id to someone
       // else or to no one, so it names the requester only by name
@@ -77,16 +98,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.partySimulation.suspend(async (stopSimulation) => {
           await stopSimulation()
           return restoreBackup({
-            connection: toDatabaseConnection(fastify.config),
+            connection,
             uploadDir: fastify.config.APP_STATIC.uploadPaths.uploadPath,
             version: fastify.config.APP_VERSION,
             archivePath,
           })
         })
       try {
-        const manifest = fastify.lanServerSync
-          ? await fastify.lanServerSync.pause(run)
-          : await run()
+        const manifest = await (fastify.lanServerSync
+          ? fastify.lanServerSync.pause(run)
+          : run())
         // Tells every open page to reload, it flushes before the restart closes the server
         fastify.liveUpdates.publish([LiveUpdateTopic.SERVER_RESTART])
         // The users of the backup are others than the ones the sockets were opened for
@@ -106,6 +127,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
         // Nothing was replaced, so the server stays up for the next try
         releaseRestoreLock()
+        await releaseDatabaseLock()
         if (error instanceof BackupRefusedError) {
           throw fastify.customErrors[error.code]({ origin })
         }

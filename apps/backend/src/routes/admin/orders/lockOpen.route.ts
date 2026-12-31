@@ -23,7 +23,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         liveUpdateTopics: [LiveUpdateTopic.ORDERS],
       },
     },
-    async () => ({ locked: await new OrdersRepository(fastify.db).lockOpen() }),
+    async () => {
+      const locked = await new OrdersRepository(fastify.db).lockOpen()
+      return { locked }
+    },
   )
 }
 

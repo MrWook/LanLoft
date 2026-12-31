@@ -31,17 +31,35 @@ const $tournaments = useTournaments()
 const idParam = String(route.params.id)
 const id = /^\d+$/.test(idParam) ? Number(idParam) : 0
 
-// the callback only keeps the toast of a missing tournament from showing on the stream
-const hideNotFound = () => {
-  // nothing else to do, the scene stays empty
+// What a load found: the tournament, or that it is gone (deleted, set back to draft, which viewers can't read, or an id
+// that can't belong to one). null is a failed request.
+type Lookup =
+  { status: 'found'; details: TournamentDetails } | { status: 'gone' }
+
+const gone: Lookup = { status: 'gone' }
+
+const load = async (): Promise<Lookup | null> => {
+  if (id < 1) {
+    return gone
+  }
+  // The callback also keeps the toast of a missing tournament from showing on the stream.
+  const lookup = { isNotFound: false }
+  const details = await $tournaments.apiDetails(id, () => {
+    lookup.isNotFound = true
+  })
+  if (details) {
+    return { status: 'found', details }
+  }
+  return lookup.isNotFound ? gone : null
 }
-const { data, refresh } = await useAsyncData(`overlay-tournament-${id}`, () =>
-  id < 1 ? Promise.resolve(null) : $tournaments.apiDetails(id, hideNotFound),
-)
+const { data, refresh } = await useAsyncData(`overlay-tournament-${id}`, load)
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, refresh)
 
-// a failed reload keeps the last view
-const details = useLastLoaded<TournamentDetails | null>(data, null)
+// A failed reload keeps the last view, a tournament that is gone empties the scene.
+const lastLookup = useLastLoaded<Lookup>(data, gone)
+const details = computed(() =>
+  lastLookup.value.status === 'found' ? lastLookup.value.details : null,
+)
 
 const views = ['match', 'bracket', 'standings'] as const
 type View = (typeof views)[number]

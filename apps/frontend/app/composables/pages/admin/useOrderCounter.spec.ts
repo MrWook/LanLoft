@@ -17,6 +17,7 @@ const base = '/admin/orders/balance'
 const sale: SellBody = {
   paymentMethodId: 3,
   lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 2 }],
+  expectedPrices: { 'item:1': 250 },
   cardUid: 'A1B2C3D4',
 }
 
@@ -29,6 +30,11 @@ const requests: [string, (counter: Counter) => unknown, unknown[]][] = [
     [`${base}/cards/A1B2C3D4`, {}],
   ],
   ['load an account', (c) => c.apiAccount(5), [`${base}/5`, {}]],
+  [
+    'load the older bookings of an account',
+    (c) => c.apiAccount(5, 9),
+    [`${base}/5`, { query: { before: 9 } }],
+  ],
   [
     'link a card',
     (c) => c.apiLinkCard(5, 'A1B2C3D4'),

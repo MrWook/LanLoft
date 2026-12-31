@@ -22,6 +22,25 @@ describe('useFormRules', () => {
     })
   })
 
+  describe('ruleUsername', () => {
+    it.each(['Max', ' Max ', 'Ｍａｘ', 'Zoë'])('should accept %j', (value) => {
+      expect(useFormRules().ruleUsername(value)).toBe(true)
+    })
+
+    it.each(['Ma​x', '‎Max', 'Ma\nx', 'Ma x', 'Ma\tx', '  '])(
+      'should reject %j',
+      (value) => {
+        expect(useFormRules().ruleUsername(value)).toBe(
+          'form.validation.username',
+        )
+      },
+    )
+
+    it('should leave an empty value to ruleFilled', () => {
+      expect(useFormRules().ruleUsername('')).toBe(true)
+    })
+  })
+
   describe('ruleMinLength', () => {
     it.each(['12345678', '123456789'])('should accept %s', (value) => {
       expect(useFormRules().ruleMinLength(8)(value)).toBe(true)
@@ -41,9 +60,25 @@ describe('useFormRules', () => {
     })
   })
 
+  describe('ruleMaxLength', () => {
+    it.each(['', '1234', '12345'])('should accept %j', (value) => {
+      expect(useFormRules().ruleMaxLength(5)(value)).toBe(true)
+    })
+
+    it('should reject a longer value with the maximum length', () => {
+      expect(useFormRules().ruleMaxLength(5)('123456')).toBe(
+        'form.validation.maxLength',
+      )
+      expect(useI18n().t).toHaveBeenCalledWith('form.validation.maxLength', {
+        maxLength: 5,
+      })
+    })
+  })
+
   describe('ruleMinDate', () => {
-    // local time, like the value of a datetime-local input
-    const minDate = new Date(2026, 9, 14, 12, 0)
+    // 12:00 in the party's zone, Europe/Berlin (UTC+2 in October), which the datetime-local value names whatever zone
+    // the machine running the spec is set to (try `TZ=America/New_York`)
+    const minDate = new Date('2026-10-14T10:00:00.000Z')
 
     it.each(['2026-10-14T12:00', '2026-10-14T12:01', '2027-01-01T00:00'])(
       'should accept %s',

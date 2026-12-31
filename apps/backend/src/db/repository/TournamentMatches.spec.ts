@@ -1,4 +1,12 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import TournamentMatchesRepository, {
@@ -21,6 +29,9 @@ import {
   startTournament,
 } from '~/src/services/tournament/stateChanges'
 import { cloneMatches } from '~/src/services/tournament/settle'
+import TournamentFinishedWebhook from '~/src/services/webhooks/TournamentFinishedWebhook'
+import type { WebhookEvent } from '~/src/services/webhooks/formatPayload'
+import { WebhookEventKind } from '@repo/shared/src/api/admin/settings/webhooks.schema'
 import type {
   EngineMatch,
   StateChange,
@@ -452,6 +463,261 @@ describe('TournamentMatchesRepository', () => {
 
       expect(await confirmSecondTeam(firstSemi)).toEqual([])
       expect(await confirmSecondTeam(secondSemi)).toEqual([final.id])
+    })
+  })
+
+  describe('applyChange sending a finished tournament to the webhooks', () => {
+    // A webhook of a change by user 7 whose deliveries land in a list, the events the hook enqueued and the users it
+    // named as their cause
+    const webhookOf = (
+      enqueue: (event: WebhookEvent) => Promise<number> = () =>
+        Promise.resolve(1),
+    ) => {
+      const events: WebhookEvent[] = []
+      const causes: (number | null)[] = []
+      const wake = vi.fn()
+      const log = { warn: vi.fn() }
+      const webhook = new TournamentFinishedWebhook({
+        deliveries: {
+          enqueue: async (_transaction, event, causedBy) => {
+            events.push(event)
+            causes.push(causedBy)
+            return await enqueue(event)
+          },
+        },
+        actorId: 7,
+        wake,
+        log,
+      })
+      return { webhook, events, causes, wake, log }
+    }
+
+    // The admin sets the result of the match, the first team of it wins
+    const firstWins = async (
+      tournamentId: number,
+      match: StoredMatch,
+      webhook: TournamentFinishedWebhook,
+      winner = 0,
+    ) => {
+      const sorted = bySlot(match)
+      return await repository.applyChange(
+        tournamentId,
+        (state) =>
+          setResult(
+            state,
+            match.key,
+            sorted.map((team, index) => ({
+              teamId: team.teamId,
+              score: index === winner ? 2 : 0,
+              rank: null,
+            })),
+          ),
+        CONFIRM,
+        webhook.afterChange,
+      )
+    }
+
+    const roundOf = async (tournamentId: number, round: number) =>
+      (await repository.findByTournament(tournamentId)).filter(
+        (match) => match.round === round,
+      )
+
+    // The semi finals and the final of four teams, each won by the team in the first slot
+    const playOut = async (
+      tournamentId: number,
+      webhook: TournamentFinishedWebhook,
+    ) => {
+      for (const semi of await roundOf(tournamentId, 1)) {
+        await firstWins(tournamentId, semi, webhook)
+      }
+      const [final] = await roundOf(tournamentId, 2)
+      await firstWins(tournamentId, final, webhook)
+      return final
+    }
+
+    const nameOf = (teams: SeededTeam[], teamId: number) =>
+      `team ${teams.find((team) => team.id === teamId)!.seed}`
+
+    it('enqueues the top 3 when the tournament is done', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const { webhook, events, causes, wake } = webhookOf()
+      const semis = await roundOf(tournament.id, 1)
+      const losers = semis.map((semi) => bySlot(semi)[1].teamId)
+
+      const final = await playOut(tournament.id, webhook)
+      const [champion, runnerUp] = bySlot(
+        await findMatch(tournament.id, final.id),
+      )
+
+      expect(events).toHaveLength(1)
+      // the user who finished it, so a simulated one enqueues nothing
+      expect(causes).toEqual([7])
+      const [event] = events
+      expect(event).toMatchObject({
+        kind: WebhookEventKind.TOURNAMENT_FINISHED,
+        name: tournament.name,
+        gameName: null,
+        mode: TournamentMode.SINGLE_ELIMINATION,
+      })
+      // the two losers of the semi finals share the third place, in the order of the standings
+      const top =
+        event.kind === WebhookEventKind.TOURNAMENT_FINISHED ? event.top : []
+      expect(top.slice(0, 2)).toEqual([
+        { place: 1, teamName: nameOf(teams, champion.teamId) },
+        { place: 2, teamName: nameOf(teams, runnerUp.teamId) },
+      ])
+      expect(top.slice(2)).toHaveLength(2)
+      expect(top.slice(2)).toEqual(
+        expect.arrayContaining(
+          losers.map((teamId) => ({
+            place: 3,
+            teamName: nameOf(teams, teamId),
+          })),
+        ),
+      )
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.DONE,
+      })
+      expect(wake).not.toHaveBeenCalled()
+
+      webhook.wakeIfEnqueued()
+
+      expect(wake).toHaveBeenCalledOnce()
+    })
+
+    it('enqueues the top 3 of a round robin by its league table', async () => {
+      const { tournament, teams } = await seedRunning(4, 1, {
+        mode: TournamentMode.ROUND_ROBIN,
+      })
+      const { webhook, events } = webhookOf()
+      const seedOf = (teamId: number) =>
+        teams.find((team) => team.id === teamId)!.seed
+
+      // Every match is won by the team with the better seed, so the seeds are the places
+      for (;;) {
+        const ready = (await repository.findByTournament(tournament.id)).find(
+          (match) => match.status === READY,
+        )
+        if (!ready) {
+          break
+        }
+        const sorted = bySlot(ready)
+        const winner =
+          seedOf(sorted[0].teamId) < seedOf(sorted[1].teamId) ? 0 : 1
+        await firstWins(tournament.id, ready, webhook, winner)
+      }
+
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.DONE,
+      })
+      expect(events).toEqual([
+        expect.objectContaining({
+          kind: WebhookEventKind.TOURNAMENT_FINISHED,
+          mode: TournamentMode.ROUND_ROBIN,
+          top: [
+            { place: 1, teamName: 'team 1' },
+            { place: 2, teamName: 'team 2' },
+            { place: 3, teamName: 'team 3' },
+          ],
+        }) as unknown,
+      ])
+    })
+
+    it('enqueues once per finish', async () => {
+      const { tournament } = await seedRunning(4)
+      const { webhook, events } = webhookOf()
+      const final = await playOut(tournament.id, webhook)
+
+      // A correction of the final keeps the tournament done
+      await firstWins(
+        tournament.id,
+        await findMatch(tournament.id, final.id),
+        webhook,
+        1,
+      )
+      expect(events).toHaveLength(1)
+
+      // A change that reopens it, and the final finishes it again
+      await repository.applyChange(
+        tournament.id,
+        (state) => ({
+          status: TournamentStatus.RUNNING,
+          matches: cloneMatches(state.matches).map((match) =>
+            match.key === final.key
+              ? {
+                  ...match,
+                  status: READY,
+                  teams: match.teams.map((team) => ({
+                    ...team,
+                    score: null,
+                    rank: null,
+                  })),
+                }
+              : match,
+          ),
+        }),
+        at(30),
+        webhook.afterChange,
+      )
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.RUNNING,
+      })
+      expect(events).toHaveLength(1)
+
+      await firstWins(
+        tournament.id,
+        await findMatch(tournament.id, final.id),
+        webhook,
+      )
+
+      expect(events).toHaveLength(2)
+    })
+
+    it('enqueues nothing for a settle that does not finish', async () => {
+      const { tournament } = await seedRunning(4)
+      const { webhook, events, wake } = webhookOf()
+      const [semi] = await roundOf(tournament.id, 1)
+
+      await firstWins(tournament.id, semi, webhook)
+      webhook.wakeIfEnqueued()
+
+      expect(events).toEqual([])
+      expect(wake).not.toHaveBeenCalled()
+    })
+
+    it('should keep the result when enqueueing fails', async () => {
+      const { tournament } = await seedRunning(4)
+      const failure = new Error('Deadlock found')
+      const { webhook, events, wake, log } = webhookOf(() =>
+        Promise.reject(failure),
+      )
+
+      const final = await playOut(tournament.id, webhook)
+      webhook.wakeIfEnqueued()
+
+      expect(events).toHaveLength(1)
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.DONE,
+      })
+      expect(await findMatch(tournament.id, final.id)).toMatchObject({
+        status: DONE,
+      })
+      expect(log.warn).toHaveBeenCalledExactlyOnceWith(
+        { err: failure, tournamentId: tournament.id },
+        expect.any(String),
+      )
+      expect(wake).not.toHaveBeenCalled()
+    })
+
+    it('should not wake the sender when no webhook receives the event', async () => {
+      const { tournament } = await seedRunning(4)
+      const { webhook, events, wake } = webhookOf(() => Promise.resolve(0))
+
+      await playOut(tournament.id, webhook)
+      webhook.wakeIfEnqueued()
+
+      expect(events).toHaveLength(1)
+      expect(wake).not.toHaveBeenCalled()
     })
   })
 
@@ -1022,6 +1288,27 @@ describe('TournamentMatchesRepository', () => {
       ).toEqual(
         teams.map((team) => [TournamentTeamStatus.CHECKED_IN, team.seed]),
       )
+    })
+
+    it('should register an incomplete team and delete an empty one on a reset', async () => {
+      const { tournament, teams } = await seedRunning(4, 2)
+      const [complete, incomplete, empty, other] = teams
+      await usersRepository.deleteEntry(incomplete.userIds[1])
+      await usersRepository.deleteEntry(empty.userIds[0])
+      await usersRepository.deleteEntry(empty.userIds[1])
+
+      await repository.applyChange(tournament.id, resetTournament, CONFIRM)
+
+      expect(
+        (await tournamentRepository.findTeamRows(tournament.id)).map((team) => [
+          team.id,
+          team.status,
+        ]),
+      ).toEqual([
+        [complete.id, TournamentTeamStatus.CHECKED_IN],
+        [incomplete.id, TournamentTeamStatus.REGISTERED],
+        [other.id, TournamentTeamStatus.CHECKED_IN],
+      ])
     })
 
     it('should draw the playoffs again after a correction of a group result and link the new matches', async () => {

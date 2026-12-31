@@ -5,7 +5,10 @@ import {
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import {
+  resolveTournamentSettings,
+  toServedTournamentSettings,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import GamesRepository from '../../../db/repository/Games'
 import TournamentRepository from '../../../db/repository/Tournament'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
@@ -43,7 +46,7 @@ const stored = (overrides: Partial<TournamentsTable> = {}) =>
     ...overrides,
   })
 
-// What the form was filled with: the tournament as the details show it, with the settings resolved
+// What the form was filled with: the tournament as the details show it, with the settings as they are served
 const loadedOf = (tournament: TournamentsTable) => ({
   name: tournament.name,
   gameName: tournament.gameName,
@@ -54,7 +57,7 @@ const loadedOf = (tournament: TournamentsTable) => ({
   maxTeams: tournament.maxTeams,
   description: tournament.description,
   rules: tournament.rules,
-  settings: resolveTournamentSettings(tournament.mode, tournament.settings),
+  settings: toServedTournamentSettings(tournament.mode, tournament.settings),
 })
 
 // The tournament the form of the next request was filled with, the one the update finds unless a test says otherwise
@@ -146,7 +149,27 @@ describe('PUT /gaming/tournaments/:id', () => {
         description: 'Bring your own mouse',
         rules: 'Be nice',
         settings: { bestOf: 3 },
+        updatedAt: expect.any(Date) as Date,
       },
+    ])
+  })
+
+  it('sets updatedAt', async () => {
+    vi.useFakeTimers({
+      now: new Date('2026-11-21T12:00:00Z'),
+      toFake: ['Date'],
+    })
+    mockGame()
+    const { changes } = mockUpdate(stored({ name: 'LAN Cup' }))
+
+    const response = await inject(body)
+    vi.useRealTimers()
+
+    expect(response.statusCode).toBe(200)
+    expect(changes).toEqual([
+      expect.objectContaining({
+        updatedAt: new Date('2026-11-21T12:00:00Z'),
+      }),
     ])
   })
 
@@ -208,6 +231,24 @@ describe('PUT /gaming/tournaments/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(changes).toHaveLength(1)
+  })
+
+  it('should take a Swiss tournament as the details show it, whose rounds follow its teams', async () => {
+    mockGame()
+    const swiss = stored({ mode: TournamentMode.SWISS, settings: {} })
+    const { changes } = mockUpdate(swiss)
+
+    const response = await inject({
+      ...body,
+      mode: TournamentMode.SWISS,
+      settings: {},
+      loaded: loadedOf(swiss),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(changes).toEqual([
+      expect.objectContaining({ mode: TournamentMode.SWISS, settings: {} }),
+    ])
   })
 
   it('should reject an edit without the loaded tournament', async () => {

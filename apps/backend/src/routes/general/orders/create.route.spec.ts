@@ -21,6 +21,7 @@ const payload = {
   paymentMethodId: 1,
   note: 'ohne Zwiebeln',
   lines: [line],
+  expectedPrices: { 'item:3': 250 },
 }
 
 const create = async (body: object = payload) =>
@@ -70,8 +71,10 @@ describe('POST /general/orders', () => {
         paymentMethodId: 1,
         note: 'ohne Zwiebeln',
         lines: [{ kind: 'item', id: 3, quantity: 2 }],
+        expectedPrices: { 'item:3': 250 },
       },
       expect.any(Date),
+      'Europe/Berlin',
     )
   })
 
@@ -138,6 +141,11 @@ describe('POST /general/orders', () => {
     ['an unknown kind', { ...payload, lines: [{ ...line, kind: 'drink' }] }],
     ['no payment method', { ...payload, paymentMethodId: undefined }],
     ['a note that is too long', { ...payload, note: 'x'.repeat(192) }],
+    ['no expected prices', { ...payload, expectedPrices: undefined }],
+    [
+      'a negative expected price',
+      { ...payload, expectedPrices: { 'item:3': -1 } },
+    ],
   ])('should reject %s', async (_name, body) => {
     const placeMock = vi.spyOn(OrdersRepository.prototype, 'place')
 
@@ -178,6 +186,28 @@ describe('POST /general/orders', () => {
       expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
+
+  it('refuses an order with a changed price with 409', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'place').mockRejectedValue(
+      new OrderError(ErrorCodes.orderPriceChanged),
+    )
+
+    const response = await create()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.orderPriceChanged)
+  })
+
+  it('prices the order in the time zone of the party', async () => {
+    stubSettings({ timeZone: 'America/New_York' })
+    const placeMock = vi
+      .spyOn(OrdersRepository.prototype, 'place')
+      .mockResolvedValue({ id: 9, lowStock: [] })
+
+    await create()
+
+    expect(placeMock.mock.calls[0][3]).toBe('America/New_York')
+  })
 
   it('refuses an order while closed with 409 shopClosed', async () => {
     stubSettings({ shopClosed: 'true', shopClosedReason: 'Fryer broken' })

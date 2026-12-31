@@ -157,7 +157,8 @@ test.describe('the count of the sign-ups', () => {
     await expect
       .poll(async () => {
         const count = await pendingCount()
-        const shown = (await badge.count()) > 0 ? await badge.innerText() : '0'
+        const isShown = (await badge.count()) > 0
+        const shown = await (isShown ? badge.innerText() : '0')
         return shown.trim() === String(count)
       })
       .toBe(true)

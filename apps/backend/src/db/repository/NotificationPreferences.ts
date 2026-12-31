@@ -17,6 +17,11 @@ export interface NotificationPreferences {
 const AREAS = Object.values(NotificationArea)
 const MODES = Object.values(QuietHoursMode)
 
+// What the notifications read: the saved preferences and the do not disturb the user set by hand
+export interface NotificationRecipient extends NotificationPreferences {
+  doNotDisturbUntil: Date | null
+}
+
 class NotificationPreferencesRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
@@ -25,8 +30,8 @@ class NotificationPreferencesRepository {
   // The preferences of the users that exist; one without mutes has an empty list.
   async findByUserIds(
     userIds: number[],
-  ): Promise<Map<number, NotificationPreferences>> {
-    const preferences = new Map<number, NotificationPreferences>()
+  ): Promise<Map<number, NotificationRecipient>> {
+    const preferences = new Map<number, NotificationRecipient>()
     if (userIds.length === 0) {
       return preferences
     }
@@ -37,6 +42,7 @@ class NotificationPreferencesRepository {
         quietHoursMode: usersTable.quietHoursMode,
         quietHoursStart: usersTable.quietHoursStart,
         quietHoursEnd: usersTable.quietHoursEnd,
+        doNotDisturbUntil: usersTable.doNotDisturbUntil,
       })
       .from(usersTable)
       .where(inArray(usersTable.id, userIds))
@@ -46,6 +52,7 @@ class NotificationPreferencesRepository {
         mutedAreas: [],
         quietHoursStart: hours.quietHoursStart,
         quietHoursEnd: hours.quietHoursEnd,
+        doNotDisturbUntil: hours.doNotDisturbUntil,
         quietHoursMode:
           MODES.find((mode) => mode === hours.quietHoursMode) ??
           QuietHoursMode.DEFAULT,

@@ -234,6 +234,12 @@
               {{ $t('pages.settings.openScreen') }}
             </VBtn>
           </VCol>
+          <VCol v-if="canEditScreenPanels" cols="12">
+            <SettingsScreenPanels
+              @update:panels="customPanels = $event"
+              @removed="onScreenPanelRemoved"
+            />
+          </VCol>
           <VCol cols="12">
             <h2 class="settings-group" data-testid="settings-group-shop">
               {{ $t('pages.settings.groups.shop') }}
@@ -315,6 +321,21 @@
             </VBtn>
           </VCol>
           <VCol cols="12">
+            <h2 class="settings-group" data-testid="settings-group-timetable">
+              {{ $t('pages.settings.groups.timetable') }}
+            </h2>
+          </VCol>
+          <VCol cols="12" md="8">
+            <VSwitch
+              v-model="form.timetableShowTournaments"
+              name="timetableShowTournaments"
+              color="primary"
+              :label="$t('pages.settings.timetableShowTournaments')"
+              :hint="$t('pages.settings.timetableShowTournamentsHint')"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12">
             <h2
               class="settings-group"
               data-testid="settings-group-notifications"
@@ -386,6 +407,17 @@
               persistent-hint
             />
           </VCol>
+          <VCol v-if="canManageChatRooms" cols="12" md="8">
+            <VSelect
+              v-model="form.announcementsChatRoomId"
+              name="announcementsChatRoom"
+              :items="announcementRoomItems"
+              :loading="isLoadingChatRooms"
+              :label="$t('pages.settings.announcementsChatRoom')"
+              :hint="$t('pages.settings.announcementsChatRoomHint')"
+              persistent-hint
+            />
+          </VCol>
           <VCol cols="12">
             <h2
               class="settings-group"
@@ -402,6 +434,15 @@
               :hint="$t('pages.settings.livestreamUrlHint')"
               persistent-hint
             />
+          </VCol>
+          <VCol v-if="isLivestreamBlocked" cols="12">
+            <VAlert
+              type="warning"
+              variant="tonal"
+              data-testid="livestream-mixed-content"
+            >
+              {{ $t('pages.settings.livestreamUrlMixedContent') }}
+            </VAlert>
           </VCol>
           <VCol cols="12">
             <!-- editable, so a token kept from an earlier party can be pasted; the button generates a new one -->
@@ -484,6 +525,10 @@
         <TreeMenu v-model="selectedMenuEntries" />
       </LayoutWidgetForm>
     </VCol>
+    <!-- the receivers outside LanLoft, which have their own permission -->
+    <VCol v-if="activeTab === 'webhooks'" cols="12">
+      <SettingsWebhooks />
+    </VCol>
     <!-- the version, the full backup and the SQL export, the restore is for super users only -->
     <VCol v-if="activeTab === 'maintenance'" cols="12">
       <div class="d-flex flex-column ga-4">
@@ -564,9 +609,15 @@ import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue
 import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.vue'
 import HomeSectionOrderList from '~/components/pages/profile/HomeSectionOrderList.vue'
 import SettingsStorage from '~/components/pages/admin/settings/SettingsStorage.vue'
+import SettingsWebhooks from '~/components/pages/admin/settings/SettingsWebhooks.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
+import SettingsScreenPanels from '~/components/pages/admin/settings/SettingsScreenPanels.vue'
+import useScreenPanelsAdmin from '~/composables/pages/admin/useScreenPanelsAdmin'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 import {
+  customPanelId,
   HOME_SECTIONS,
+  isCustomPanel,
   type HomeSection,
   type OpeningWindow,
   openingHoursOverlap,
@@ -574,6 +625,7 @@ import {
 } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
+import { isBlockedAsMixedContent } from '~/utils/isBlockedAsMixedContent'
 import {
   activeMenuIds,
   activeMenuKeys,
@@ -582,6 +634,10 @@ import {
   mergeMenuSelection,
 } from '~/utils/menuSelection'
 import { loadSimulationStatus } from '~/composables/pages/admin/usePartySimulation'
+import type {
+  ChatRoom,
+  ChatRoomsPayload,
+} from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import {
@@ -593,7 +649,7 @@ const { ruleRequire } = useFormRules()
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.system.settings'),
+  title: computed(() => $i18n.t('menu.system.settings')),
 })
 
 const { settings, menu, getSettings } = useSettings()
@@ -642,6 +698,9 @@ const loadedSimulationStatus = computed(() =>
   simulation.value.state === 'loaded' ? simulation.value.status : null,
 )
 onMounted(async () => {
+  if (canManageChatRooms.value) {
+    void loadChatRooms()
+  }
   if (!canSimulate.value) {
     return
   }
@@ -652,10 +711,42 @@ const isSimulationShown = computed(
   () => canSimulate.value && wasSimulationShown.value,
 )
 
+// The rooms come from the room admin's list, so the select shows only for whoever may manage rooms. A room that a
+// feature owns is never read-only.
+const canManageChatRooms = computed(() =>
+  checkPermissionByRouteName('chatRoomsManage'),
+)
+const readOnlyRooms = shallowRef<ChatRoom[]>([])
+// Until the rooms are there (or when the load failed) the select could only show the raw id of the stored room.
+const isLoadingChatRooms = ref(false)
+const announcementRoomItems = computed(() => [
+  { title: $i18n.t('pages.settings.announcementsChatRoomNone'), value: '' },
+  ...readOnlyRooms.value.map((room) => ({
+    title: room.name ?? '',
+    value: String(room.id),
+  })),
+])
+const loadChatRooms = async () => {
+  isLoadingChatRooms.value = true
+  try {
+    const response = await useApiCall<ChatRoomsPayload>('/admin/chat-rooms', {})
+    readOnlyRooms.value = (response?.rooms ?? []).filter(
+      (room) => room.isReadOnly && room.ownerFeature === null,
+    )
+  } finally {
+    isLoadingChatRooms.value = false
+  }
+}
+
+const canSeeWebhooks = computed(() =>
+  checkPermissionByRouteName('settingsWebhooksList'),
+)
+
 // The tabs, each shown with the permission its card needs. The general settings and the menu come with the page.
 const tabNames = [
   'general',
   'menu',
+  'webhooks',
   'maintenance',
   'archive',
   'simulation',
@@ -667,6 +758,8 @@ const isAllowed = (tab: TabName) => {
     case 'general':
     case 'menu':
       return true
+    case 'webhooks':
+      return canSeeWebhooks.value
     case 'maintenance':
       return canMaintain.value
     case 'archive':
@@ -701,11 +794,43 @@ const languages = Object.values(Language).map((language) => ({
 // the zones the browser knows, the server checks the chosen one against its own
 const timeZones = Intl.supportedValuesOf('timeZone')
 
-// the select keeps the order the panels were clicked in, which is the order the screen rotates in
-const screenPanelItems = SCREEN_PANELS.map((panel) => ({
-  title: $i18n.t(`pages.settings.screenPanel.${panel}`),
-  value: panel,
-}))
+const { isAllowedToEdit: canEditScreenPanels } = useScreenPanelsAdmin()
+// the custom panels as the section below the picker loaded them, empty without the right to edit them
+const customPanels = ref<readonly ScreenPanelItem[]>([])
+// The select keeps the order the panels were clicked in, which is the order the screen rotates in. The custom panels
+// follow the fixed ones by their title. An entry of the setting the list doesn't know (no right to the list, or a
+// panel deleted meanwhile) keeps a name of its own, so the form never drops it unseen.
+const screenPanelItems = computed(() => {
+  const titles = new Map(
+    customPanels.value.map((panel) => [panel.id, panel.title]),
+  )
+  const custom = [...customPanels.value]
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .map((panel) => ({ title: panel.title, value: `custom:${panel.id}` }))
+  const unknown = form.value.screenPanels
+    .filter(isCustomPanel)
+    .filter((entry) => !titles.has(customPanelId(entry)))
+    .map((entry) => ({
+      title: $i18n.t('pages.settings.customPanels.unknown', {
+        id: customPanelId(entry),
+      }),
+      value: entry,
+    }))
+  return [
+    ...SCREEN_PANELS.map((panel) => ({
+      title: $i18n.t(`pages.settings.screenPanel.${panel}`),
+      value: panel,
+    })),
+    ...custom,
+    ...unknown,
+  ]
+})
+// the backend dropped the panel from the stored setting, the form drops it as well
+const onScreenPanelRemoved = (id: number) => {
+  form.value.screenPanels = form.value.screenPanels.filter(
+    (entry) => !isCustomPanel(entry) || customPanelId(entry) !== id,
+  )
+}
 
 // The big screen with no panel would show nothing but its idle heading, so the selection keeps at least one.
 const screenPanelsRule = (value: unknown[]) =>
@@ -843,6 +968,14 @@ type SettingsForm = Omit<
   shopWindows: OpeningWindow[]
 }
 const form = ref<SettingsForm>(copySettings())
+// Read once mounted, as the server renders without a window
+const pageProtocol = ref('')
+onMounted(() => {
+  pageProtocol.value = window.location.protocol
+})
+const isLivestreamBlocked = computed(() =>
+  isBlockedAsMixedContent(form.value.livestreamUrl, pageProtocol.value),
+)
 
 // A rule that compares two fields runs only on the field that changed, so the other one would keep its stale error
 // until the save. Once the other field has been checked, a change of its partner checks it again.
@@ -1055,6 +1188,8 @@ const isUnsaved = (tab: TabName) => {
       return isGeneralUnsaved.value
     case 'menu':
       return isMenuUnsaved.value
+    // the webhooks save in their dialog
+    case 'webhooks':
     case 'maintenance':
     case 'archive':
     case 'simulation':
@@ -1086,6 +1221,8 @@ const save = async () => {
         screenInterval: String(form.value.screenInterval),
         screenQrCorner: String(form.value.screenQrCorner),
         chatFeatureGroups: String(form.value.chatFeatureGroups),
+        timetableShowTournaments: String(form.value.timetableShowTournaments),
+        announcementsChatRoomId: form.value.announcementsChatRoomId,
         homeSections: form.value.homeSections.join(','),
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,

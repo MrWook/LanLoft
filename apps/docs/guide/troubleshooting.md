@@ -19,7 +19,8 @@ An [update](./update) replaces `docker-compose.yml`. Repeat these steps afterwar
 
 ## A login is locked for everyone
 
-After 10 wrong passwords within 15 minutes LanLoft locks the tries of that name from that address. Out of the box the
+After 10 wrong passwords within 15 minutes LanLoft locks the tries of that name from that address, until the 15 minutes
+are over or the password is changed (for example by the [help desk](./help-desk#forgotten-passwords)). Out of the box the
 address is the attendee's own: the backend trusts the proxy of `docker-compose.yml` (`APP_TRUST_PROXY`) to name it.
 
 If you put another proxy in front of LanLoft, for example one for HTTPS, every request comes from that proxy, and wrong
@@ -97,11 +98,14 @@ the admin area or `setup.sh backup` writes there. Old backups you keep on the se
 
 LanLoft keeps a reserve free (the larger of 1 GiB and 5 % of the disk). Once the free space drops below the larger of
 10 % of the disk and 5 GiB, every admin gets a notification, once, and the **Storage space** card in the settings (Maintenance
-tab) shows a warning. It sends the notification again only after the free space recovered and dropped again.
+tab) shows a warning. It sends the notification again only after the free space climbed 1 GiB above that limit and dropped again,
+so a disk that hovers around the limit warns once. A LanLoft that starts on a disk that is already low warns too,
+unless it had warned before the restart.
 
 Once an upload, a restore or a backup would eat into the reserve, LanLoft refuses it with "There is not enough free
 storage space for this", before anything is written. An upload that arrives in chunks without a stated length can't be
-checked up front, only by the limits of the upload itself. Nothing is deleted on its own.
+checked up front, only by the limits of the upload itself. Apart from a picture pasted into a text that no text shows
+any more, which LanLoft removes three days later, nothing is deleted on its own.
 
 To free space:
 

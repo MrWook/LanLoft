@@ -5,6 +5,7 @@ import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import wipeParty from './wipeParty'
+import TournamentRemindersRepository from '~/src/db/repository/TournamentReminders'
 import sponsorsTable from '~/src/db/schema/independent/sponsors'
 import sponsorClicksTable from '~/src/db/schema/sponsorClicks'
 import SponsorClicksRepository from '~/src/db/repository/SponsorClicks'
@@ -24,6 +25,10 @@ import etiGameSessionsTable from '~/src/db/schema/independent/etiGameSessions'
 import etiPlayerLinksTable from '~/src/db/schema/independent/etiPlayerLinks'
 import ordersTable from '~/src/db/schema/orders/orders'
 import orderItemsTable from '~/src/db/schema/orders/orderItems'
+import discountsTable from '~/src/db/schema/orders/discounts'
+import discountTargetsTable from '~/src/db/schema/orders/discountTargets'
+import DiscountsTestRepository from '~/tests/db/repositories/DiscountsTest'
+import { DiscountTargetKind } from '@repo/shared/src/api/admin/orders/discounts.schema'
 import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
 import seatingOccupantsTable from '~/src/db/schema/seating/seatingOccupants'
 import tournamentsTable from '~/src/db/schema/tournament/tournaments'
@@ -31,6 +36,7 @@ import tournamentTeamsTable from '~/src/db/schema/tournament/tournamentTeams'
 import tournamentTeamMembersTable from '~/src/db/schema/tournament/tournamentTeamMembers'
 import tournamentMatchesTable from '~/src/db/schema/tournament/tournamentMatches'
 import tournamentMatchTeamsTable from '~/src/db/schema/tournament/tournamentMatchTeams'
+import tournamentRemindersTable from '~/src/db/schema/tournamentReminders'
 import announcementsTable from '~/src/db/schema/independent/announcements'
 import announcementUsersTable from '~/src/db/schema/announcementUsers'
 import scheduledAnnouncementsTable, {
@@ -99,6 +105,11 @@ import DutyShiftsTestRepository from '~/tests/db/repositories/DutyShiftsTest'
 import GameServersTestRepository from '~/tests/db/repositories/GameServersTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
+import ScreenPanelsTestRepository from '~/tests/db/repositories/ScreenPanelsTest'
+import screenPanelsTable from '~/src/db/schema/screenPanels'
+import WebhooksTestRepository from '~/tests/db/repositories/WebhooksTest'
+import WebhookDeliveriesTestRepository from '~/tests/db/repositories/WebhookDeliveriesTest'
+import webhooksTable from '~/src/db/schema/webhooks'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -113,6 +124,8 @@ const WIPED: Record<string, MySqlTable> = {
   etiPlayers: etiPlayersTable,
   orders: ordersTable,
   orderItems: orderItemsTable,
+  discounts: discountsTable,
+  discountTargets: discountTargetsTable,
   balanceTransactions: balanceTransactionsTable,
   seatingOccupants: seatingOccupantsTable,
   tournaments: tournamentsTable,
@@ -120,6 +133,7 @@ const WIPED: Record<string, MySqlTable> = {
   tournamentTeamMembers: tournamentTeamMembersTable,
   tournamentMatches: tournamentMatchesTable,
   tournamentMatchTeams: tournamentMatchTeamsTable,
+  tournamentReminders: tournamentRemindersTable,
   announcements: announcementsTable,
   announcementUsers: announcementUsersTable,
   scheduledAnnouncements: scheduledAnnouncementsTable,
@@ -149,6 +163,7 @@ const WIPED: Record<string, MySqlTable> = {
   chatReactions: chatReactionsTable,
   chatMentions: chatMentionsTable,
   gameFollows: gameFollowsTable,
+  screenPanels: screenPanelsTable,
 }
 
 // What outlives the party
@@ -306,6 +321,9 @@ describe('wipeParty', () => {
     const catalog = new OrderCatalogTestRepository(db)
     const itemId = await catalog.seedItem({ restockAlertedAt: NOW })
     const paymentMethodId = await catalog.seedPaymentMethod()
+    await new DiscountsTestRepository(db).seedEntry({
+      targets: [{ kind: DiscountTargetKind.ITEM, targetId: itemId }],
+    })
     const { id: orderId } = await new OrdersTestRepository(db).place(
       userId,
       {
@@ -330,6 +348,7 @@ describe('wipeParty', () => {
     const tournament = await tournaments.seedEntry()
     const team = await tournaments.seedTeam(tournament.id, {}, [{ userId }])
     await tournaments.seedMatch(tournament.id, {}, [{ teamId: team.id }])
+    await new TournamentRemindersRepository(db).set(tournament.id, userId)
 
     await new TournamentTemplatesTestRepository(db).seedEntry()
 
@@ -441,6 +460,7 @@ describe('wipeParty', () => {
       .execute()
 
     await seedChat()
+    await new ScreenPanelsTestRepository(db).seedEntry()
 
     await new SettingsTestRepository(db).seedEntry({
       name: 'name',
@@ -448,7 +468,11 @@ describe('wipeParty', () => {
     })
     await db
       .update(usersTable)
-      .set({ paidAt: NOW, checkedInAt: NOW })
+      .set({
+        paidAt: NOW,
+        checkedInAt: NOW,
+        doNotDisturbUntil: new Date('2999-01-01T00:00:00Z'),
+      })
       .where(eq(usersTable.id, userId))
       .execute()
 
@@ -503,17 +527,27 @@ describe('wipeParty', () => {
       .select({
         paidAt: usersTable.paidAt,
         checkedInAt: usersTable.checkedInAt,
+        doNotDisturbUntil: usersTable.doNotDisturbUntil,
       })
       .from(usersTable)
       .execute()
     expect(users).toEqual([
-      { paidAt: null, checkedInAt: null },
-      { paidAt: null, checkedInAt: null },
+      { paidAt: null, checkedInAt: null, doNotDisturbUntil: null },
+      { paidAt: null, checkedInAt: null, doNotDisturbUntil: null },
     ])
+  })
+
+  it('empties the tournament reminders', async () => {
+    expect(await countRows(tournamentRemindersTable)).toBe(0)
   })
 
   it('deletes the series', async () => {
     expect(await countRows(dutyShiftSeriesTable)).toBe(0)
+  })
+
+  it('deletes the discounts', async () => {
+    expect(await countRows(discountsTable)).toBe(0)
+    expect(await countRows(discountTargetsTable)).toBe(0)
   })
 
   it('deletes the availabilities and preferences', async () => {
@@ -563,6 +597,26 @@ describe('wipeParty', () => {
 
     expect(await clicks.list()).toEqual([])
     expect(await countRows(sponsorsTable)).toBe(sponsorsBefore)
+  })
+
+  // The admins set the webhooks up once, while the messages waiting for them belong to the party
+  it('deletes the deliveries and keeps the webhooks', async () => {
+    const webhooks = new WebhooksTestRepository(isolated.db)
+    const deliveries = new WebhookDeliveriesTestRepository(isolated.db)
+    const webhook = await webhooks.seedEntry({ name: 'Kept webhook' })
+    await deliveries.seedEntry({ webhookId: webhook.id })
+    await deliveries.seedEntry({ webhookId: webhook.id, attempts: 4 })
+    const webhooksBefore = await countRows(webhooksTable)
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await deliveries.findAll()).toEqual([])
+    expect(await countRows(webhooksTable)).toBe(webhooksBefore)
+    expect(await webhooks.findRow(webhook.id)).toMatchObject({
+      name: 'Kept webhook',
+    })
   })
 
   // the link names the machine by its source and key, so it finds the player again once it reports at the next party
@@ -623,6 +677,64 @@ describe('wipeParty', () => {
     expect(
       await db.select().from(filesTable).where(eq(filesTable.id, fileId)),
     ).toEqual([])
+  })
+
+  it('deletes the panels and their images on wipe', async () => {
+    const { db } = isolated
+    const [{ insertId: fileId }] = await db
+      .insert(filesTable)
+      .values({ name: 'hall.png', filePath: '/files/hall.png' })
+      .execute()
+    await new ScreenPanelsTestRepository(db).seedEntry({ imageFileId: fileId })
+
+    const paths = await isolated.db.transaction(
+      async (tx) => await wipeParty(tx),
+    )
+
+    expect(paths).toEqual(['/files/hall.png'])
+    expect(await db.select().from(screenPanelsTable)).toEqual([])
+    expect(
+      await db.select().from(filesTable).where(eq(filesTable.id, fileId)),
+    ).toEqual([])
+  })
+
+  it('drops the custom entries from the setting', async () => {
+    const { db } = isolated
+    const panel = await new ScreenPanelsTestRepository(db).seedEntry()
+    const settings = new SettingsTestRepository(db)
+    await settings.deleteEntry('screenPanels')
+    await settings.seedEntry({
+      name: 'screenPanels',
+      value: `nowNext,custom:${panel.id},tournaments`,
+    })
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await settings.findValue('screenPanels')).toBe('nowNext,tournaments')
+  })
+
+  it('removes a forgotten-password ticket without a user', async () => {
+    const { db } = isolated
+    await db
+      .insert(helpDeskTicketsTable)
+      .values({
+        userId: null,
+        claimedName: 'Forgetful',
+        category: HelpDeskCategory.PASSWORD,
+        text: 'At the corner table',
+        seatLabel: null,
+        createdAt: NOW,
+        queuedAt: NOW,
+      })
+      .execute()
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await db.select().from(helpDeskTicketsTable)).toEqual([])
   })
 
   it('resets balance cards to 0', async () => {

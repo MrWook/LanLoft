@@ -6,6 +6,16 @@
           <ButtonBack to="/gaming/gameInformation" />
         </template>
         <template #actions>
+          <!-- the downloads page searches by the name of the games list, which the guide's own name need not match -->
+          <VBtn
+            v-if="downloadsGameName"
+            :to="`/general/downloads?game=${encodeURIComponent(downloadsGameName)}`"
+            :prepend-icon="mdiDownload"
+            variant="text"
+            data-testid="game-downloads-link"
+          >
+            {{ $t('pages.games.guide.downloads') }}
+          </VBtn>
           <GameFollowToggle v-if="data" :eti-id="data.etiId" />
         </template>
       </LayoutWidgetPageHeader>
@@ -62,6 +72,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiDownload } from '@mdi/js'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import MarkdownView from '~/components/common/MarkdownView.vue'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
@@ -85,6 +96,10 @@ const $gameInformation = useGameInformation()
 const { settings } = useSettings()
 
 const $gameFollows = useGameFollows()
+// The catalog of the games list names the game that the guide's ETI ID belongs to, as the follow toggle reads it.
+const downloadsGameName = computed(() =>
+  $gameFollows.gameNameOf(data.value?.etiId ?? null),
+)
 onMounted(() => {
   Promise.all([$gameFollows.load(), $gameFollows.loadCatalog()]).catch(
     (error: unknown) => {

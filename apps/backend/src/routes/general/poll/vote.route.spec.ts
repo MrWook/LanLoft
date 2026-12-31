@@ -129,6 +129,16 @@ describe('POST /general/poll/:id/vote', () => {
     expect(response.json<ErrorBody>().code).toBe('paramsInvalid')
   })
 
+  it('should answer userNotFound when the voter was deleted meanwhile', async () => {
+    vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
+    vi.spyOn(PollRepository.prototype, 'vote').mockResolvedValue('userMissing')
+
+    const response = await vote([8])
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
+  })
+
   it('should answer 404 when the poll was removed meanwhile', async () => {
     vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
     vi.spyOn(PollRepository.prototype, 'vote').mockResolvedValue('notFound')

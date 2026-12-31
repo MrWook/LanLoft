@@ -35,9 +35,13 @@ const toTicketEntry = (row: HelpDeskTicketRow): HelpDeskTicketEntry => {
       row.imageFileId === null
         ? null
         : `/api/general/help-desk/${row.id.toString()}/image`,
+    userId: row.userId,
+    claimedName: row.claimedName,
     asker: {
       id: row.userId,
-      displayName: row.askerNickname ?? row.askerUsername,
+      // Without a user, the name typed into the forgotten-password request is all there is.
+      displayName:
+        row.askerNickname ?? row.askerUsername ?? row.claimedName ?? '',
     },
     claimer,
     currentSeat:

@@ -42,6 +42,7 @@ const api = vi.hoisted(() => ({
   apiAdminEditTeam: vi.fn(),
   apiAdminRemoveTeam: vi.fn(),
   apiAdminRemoveMember: vi.fn(),
+  apiWithdrawTeam: vi.fn(),
   apiTemplateCreate: vi.fn(),
 }))
 // The requests are mocked, the permissions follow the logged in user like in the app
@@ -146,6 +147,7 @@ const TournamentTeams = defineComponent({
     'removeTeam',
     'addMember',
     'adminCheckIn',
+    'withdraw',
   ],
   setup:
     (props, { emit }) =>
@@ -186,6 +188,9 @@ const TournamentTeams = defineComponent({
         }),
         button('teams admin check in', () => {
           emit('adminCheckIn', team, true)
+        }),
+        button('teams withdraw', () => {
+          emit('withdraw', team)
         }),
       ])
     },
@@ -422,6 +427,7 @@ describe('tournament page', () => {
       api.apiAdminEditTeam,
       api.apiAdminRemoveTeam,
       api.apiAdminRemoveMember,
+      api.apiWithdrawTeam,
     ]) {
       request.mockResolvedValue(true)
     }
@@ -1013,6 +1019,79 @@ describe('tournament page', () => {
     })
   })
 
+  describe('a second click while the request runs', () => {
+    // The request answers only once the test lets it, so the second click comes while the first one runs
+    const holdRequest = (request: (typeof api)[keyof typeof api]) => {
+      const answer = { resolve: (_value: boolean): void => undefined }
+      request.mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          answer.resolve = resolve
+        }),
+      )
+      return answer
+    }
+
+    it.each([
+      {
+        button: 'header sign up',
+        request: api.apiSignUp,
+        status: REGISTRATION,
+        tab: null,
+      },
+      {
+        button: 'header check in',
+        request: api.apiCheckIn,
+        status: CHECK_IN,
+        tab: null,
+      },
+      {
+        button: 'header status',
+        request: api.apiSetStatus,
+        status: REGISTRATION,
+        tab: null,
+      },
+      {
+        button: 'teams join',
+        request: api.apiJoinTeam,
+        status: REGISTRATION,
+        tab: 'teams',
+      },
+      {
+        button: 'teams admin check in',
+        request: api.apiAdminEditTeam,
+        status: CHECK_IN,
+        tab: 'teams',
+      },
+    ])(
+      'should send $button once and reload once',
+      async ({ button: name, request, status, tab }) => {
+        api.apiDetails.mockResolvedValue(
+          createDetails({
+            tournament: { status, teamSize: 1, minTeamSize: 1 },
+            teams: [crowd],
+          }),
+        )
+        const answer = holdRequest(request)
+        await renderPage()
+        if (tab) {
+          await userEvent.click(tabButton(tab))
+        }
+
+        await click(name)
+        await click(name)
+        answer.resolve(true)
+        await flushPromises()
+
+        expect(request).toHaveBeenCalledOnce()
+        expect(api.apiDetails).toHaveBeenCalledTimes(2)
+
+        // once it answered, the button sends again
+        await click(name)
+        expect(request).toHaveBeenCalledTimes(2)
+      },
+    )
+  })
+
   describe('the team actions', () => {
     const withTeams = async (status = REGISTRATION) => {
       api.apiDetails.mockResolvedValue(
@@ -1093,6 +1172,22 @@ describe('tournament page', () => {
       await confirm('pages.tournaments.admin.removeTeamDialog.confirm')
 
       expect(api.apiAdminRemoveTeam).toHaveBeenCalledExactlyOnceWith(7, 3)
+      expect(api.apiDetails).toHaveBeenCalledTimes(2)
+    })
+
+    it('drops out a team after asking', async () => {
+      await withTeams(RUNNING)
+
+      await click('teams withdraw')
+      expect(
+        await screen.findByText(
+          'pages.tournaments.admin.withdrawTeamDialog.header',
+        ),
+      ).toBeInTheDocument()
+      expect(api.apiWithdrawTeam).not.toHaveBeenCalled()
+      await confirm('pages.tournaments.admin.withdrawTeamDialog.confirm')
+
+      expect(api.apiWithdrawTeam).toHaveBeenCalledExactlyOnceWith(7, 3)
       expect(api.apiDetails).toHaveBeenCalledTimes(2)
     })
 

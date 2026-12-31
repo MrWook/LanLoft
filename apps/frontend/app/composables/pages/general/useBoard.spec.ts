@@ -241,6 +241,21 @@ describe('useBoard', () => {
     expect($board.isBorrowRequested(4)).toBe(false)
   })
 
+  it('should forget the borrow requests of another user of the tab', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(true)
+    await useBoard().requestBorrow(3)
+
+    useUser().user.value.userId = 2
+    const $board = useBoard()
+    expect($board.isBorrowRequested(3)).toBe(false)
+
+    await $board.requestBorrow(5)
+    expect($board.isBorrowRequested(5)).toBe(true)
+    useUser().user.value.userId = 1
+    expect(useBoard().isBorrowRequested(3)).toBe(false)
+    expect(useBoard().isBorrowRequested(5)).toBe(false)
+  })
+
   it('should send a borrow request only once while the first one runs', async () => {
     vi.mocked(useApiCall).mockResolvedValue(true)
     const $board = useBoard()

@@ -4,6 +4,7 @@ import type { Language } from '@repo/shared/src/api/language.schema'
 import helpDeskRepliesTable, {
   type HelpDeskRepliesTable,
 } from '../schema/independent/helpDeskReplies'
+import locksTable, { HELP_DESK_REPLIES_LOCK } from '../schema/independent/locks'
 
 export type HelpDeskReplyInput = Pick<
   HelpDeskRepliesTable,
@@ -25,28 +26,40 @@ class HelpDeskRepliesRepository {
       .execute()
   }
 
-  // A new answer goes to the end of its language.
+  // A new answer goes to the end of its language. Without a row of the language, a locking read of its rows would only
+  // lock the gap where they go: two creates at once both get that gap lock (they don't conflict), and each insert then
+  // waits for the other's, so MariaDB rolls one back as a deadlock. Every create locks the row of the lock table first
+  // instead, which always exists, so the creates run one after the other; the language's rows stay locked too, so a
+  // reorder finishes first. Read committed lets the position see the answer the create before just committed.
   async create(input: HelpDeskReplyInput): Promise<HelpDeskRepliesTable> {
-    return await this.db.transaction(async (transaction) => {
-      // The language's rows are locked, so two creates at once don't take the same position.
-      await transaction
-        .select({ id: helpDeskRepliesTable.id })
-        .from(helpDeskRepliesTable)
-        .where(eq(helpDeskRepliesTable.language, input.language))
-        .for('update')
-        .execute()
-      const lastRows = await transaction
-        .select({ position: max(helpDeskRepliesTable.position) })
-        .from(helpDeskRepliesTable)
-        .where(eq(helpDeskRepliesTable.language, input.language))
-        .execute()
-      const position = (lastRows.at(0)?.position ?? -1) + 1
-      const result = await transaction
-        .insert(helpDeskRepliesTable)
-        .values({ ...input, position })
-        .execute()
-      return { ...input, position, id: result[0].insertId }
-    })
+    return await this.db.transaction(
+      async (transaction) => {
+        await transaction
+          .select({ name: locksTable.name })
+          .from(locksTable)
+          .where(eq(locksTable.name, HELP_DESK_REPLIES_LOCK))
+          .for('update')
+          .execute()
+        await transaction
+          .select({ id: helpDeskRepliesTable.id })
+          .from(helpDeskRepliesTable)
+          .where(eq(helpDeskRepliesTable.language, input.language))
+          .for('update')
+          .execute()
+        const lastRows = await transaction
+          .select({ position: max(helpDeskRepliesTable.position) })
+          .from(helpDeskRepliesTable)
+          .where(eq(helpDeskRepliesTable.language, input.language))
+          .execute()
+        const position = (lastRows.at(0)?.position ?? -1) + 1
+        const result = await transaction
+          .insert(helpDeskRepliesTable)
+          .values({ ...input, position })
+          .execute()
+        return { ...input, position, id: result[0].insertId }
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   // The language stays, as the order is kept per language.

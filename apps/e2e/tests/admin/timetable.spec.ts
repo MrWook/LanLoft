@@ -105,10 +105,23 @@ test.describe('reminders', () => {
     return ((await response.json()) as TimetableEntry).id
   }
 
+  const isReminderList = (
+    payload: unknown,
+  ): payload is { timetableIds: number[] } =>
+    typeof payload === 'object' &&
+    payload !== null &&
+    'timetableIds' in payload &&
+    Array.isArray(payload.timetableIds) &&
+    payload.timetableIds.every((id) => typeof id === 'number')
+
   const reminders = async (request: APIRequestContext) => {
     const response = await request.get(apiUrl('/gaming/timetable/reminders'))
     expect(response.status()).toBe(200)
-    return (await response.json()) as number[]
+    const payload: unknown = await response.json()
+    if (!isReminderList(payload)) {
+      throw new Error('The reminders answer has no list of timetable ids')
+    }
+    return payload.timetableIds
   }
 
   // The calendar of a desktop shows only the days of the party from the settings, which a test may not change in the

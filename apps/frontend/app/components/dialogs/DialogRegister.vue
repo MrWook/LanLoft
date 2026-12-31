@@ -3,10 +3,27 @@
     v-model="isDialogOpen"
     :title="$t('register.title')"
     :btn-primary-text="$t('register.signUp')"
+    :btn-primary-show="!isConfirmed"
+    :btn-secondary-text="isConfirmed ? $t('register.close') : undefined"
+    :is-loading="isSaving"
     @save="save"
   >
     <template #default>
-      <VRow>
+      <VAlert
+        v-if="isConfirmed"
+        type="success"
+        data-testid="register-must-haves"
+      >
+        <p>{{ $t('register.mustHaves') }}</p>
+        <ul class="ps-4">
+          <li v-for="download in mustHaves" :key="download.id">
+            <NuxtLink to="/general/downloads" @click="isDialogOpen = false">
+              {{ download.name }}
+            </NuxtLink>
+          </li>
+        </ul>
+      </VAlert>
+      <VRow v-else>
         <VCol v-if="settings.config.selfRegistrationApproval" cols="12">
           <VAlert type="info" data-testid="register-approval-info">
             {{ $t('register.approvalInfo') }}
@@ -18,7 +35,7 @@
             name="username"
             autocomplete="username"
             :label="$t('login.username')"
-            :rules="[ruleRequire]"
+            :rules="[ruleFilled, ruleUsername]"
             :maxlength="USERNAME_MAX_LENGTH"
           />
         </VCol>
@@ -62,14 +79,27 @@ import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useUser from '~/composables/useUser'
 import useSettings from '~/composables/useSettings'
+import useDownloads from '~/composables/pages/general/useDownloads'
+import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 
-const { ruleMinLength, ruleRequire } = useFormRules()
+const { ruleFilled, ruleMinLength, ruleRequire, ruleUsername } = useFormRules()
 
 const isDialogOpen = defineModel<boolean>({ required: true })
 
 const $i18n = useI18n()
 const { settings } = useSettings()
 const { register } = useUser()
+const { apiMustHaves } = useDownloads()
+
+// The downloads a new user should fetch, shown instead of the form once the sign-up succeeded.
+const mustHaves = ref<readonly ListDownloadsEntry[]>([])
+const isConfirmed = computed(() => mustHaves.value.length > 0)
+
+watch(isDialogOpen, (isOpen) => {
+  if (!isOpen) {
+    mustHaves.value = []
+  }
+})
 
 const emptyModel = () => ({
   username: '',
@@ -99,7 +129,7 @@ watch(
   },
 )
 
-const save = async () => {
+const signUp = async () => {
   const status = await register(
     { username: model.value.username, password: model.value.password },
     settings.value.config.selfRegistrationApproval,
@@ -108,10 +138,29 @@ const save = async () => {
     return
   }
   model.value = emptyModel()
-  isDialogOpen.value = false
+  mustHaves.value = await apiMustHaves()
+  // Without must-haves there is nothing to read, so the dialog closes as before.
+  if (!isConfirmed.value) {
+    isDialogOpen.value = false
+  }
   // an active account is logged in already, its profile shows it worked
   if (status === UserStatus.ACTIVE) {
     await navigateTo('/profile')
+  }
+}
+
+// A second click while the sign-up runs would be refused as a taken name, whose toast reads as if the sign-up failed
+const isSaving = ref(false)
+
+const save = async () => {
+  if (isSaving.value) {
+    return
+  }
+  isSaving.value = true
+  try {
+    await signUp()
+  } finally {
+    isSaving.value = false
   }
 }
 </script>

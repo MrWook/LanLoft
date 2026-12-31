@@ -19,6 +19,7 @@ import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembe
 import gamesTable from '../schema/independent/games'
 import TournamentError from '../../services/tournament/TournamentError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
+import isMissingReference from '../isMissingReference'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
@@ -53,6 +54,15 @@ const refuseLimitsBelowSignUps = async (
   }
 }
 
+// The routes check the game unlocked, so a merge can delete it before the write, whose foreign key check then waits
+// for the merge and fails once it commits. Such a write is refused as gameDoesNotExists.
+const refuseMissingGame = (error: unknown): never => {
+  if (isMissingReference(error, 'tournaments_gameName_games_name_fkey')) {
+    throw new TournamentError(ErrorCodes.gameDoesNotExists)
+  }
+  throw error
+}
+
 export interface TournamentListRow extends TournamentsTable {
   // the ETI id of the tournament's game, which the playing list is keyed by
   gameEtiId: string | null
@@ -62,6 +72,12 @@ export interface TournamentListRow extends TournamentsTable {
 // A draft is not public yet; every other status shows on the tournaments page
 export const isNotDraft = () =>
   ne(tournamentsTable.status, TournamentStatus.DRAFT)
+
+// The fields of a tournament that the timetable and its ics feed show
+export type TimetableTournamentRow = Pick<
+  TournamentsTable,
+  'id' | 'name' | 'startsAt' | 'status' | 'gameName' | 'updatedAt'
+>
 
 class TournamentRepository {
   constructor(protected db: MySql2Database) {
@@ -84,6 +100,24 @@ class TournamentRepository {
       )
       .where(includeDrafts ? undefined : isNotDraft())
       .groupBy(tournamentsTable.id, gamesTable.etiId)
+      .orderBy(asc(tournamentsTable.startsAt), asc(tournamentsTable.id))
+      .execute()
+  }
+
+  // The tournaments the timetable lists: every one but the drafts, a finished one included, so the timetable keeps
+  // what took place
+  async listForTimetable(): Promise<TimetableTournamentRow[]> {
+    return await this.db
+      .select({
+        id: tournamentsTable.id,
+        name: tournamentsTable.name,
+        startsAt: tournamentsTable.startsAt,
+        status: tournamentsTable.status,
+        gameName: tournamentsTable.gameName,
+        updatedAt: tournamentsTable.updatedAt,
+      })
+      .from(tournamentsTable)
+      .where(isNotDraft())
       .orderBy(asc(tournamentsTable.startsAt), asc(tournamentsTable.id))
       .execute()
   }
@@ -142,10 +176,16 @@ class TournamentRepository {
   }
 
   async create(entry: TournamentsTableNew): Promise<{ id: number }> {
-    const [{ id }] = await this.db
-      .insert(tournamentsTable)
-      .values(entry)
-      .$returningId()
+    let inserted: { id: number }[]
+    try {
+      inserted = await this.db
+        .insert(tournamentsTable)
+        .values(entry)
+        .$returningId()
+    } catch (error) {
+      return refuseMissingGame(error)
+    }
+    const [{ id }] = inserted
     return { id }
   }
 
@@ -175,11 +215,15 @@ class TournamentRepository {
         // without the undefined a computed change may still hold
         const values: readonly unknown[] = Object.values(changes)
         if (values.some((value) => value !== undefined)) {
-          await transaction
-            .update(tournamentsTable)
-            .set(changes)
-            .where(eq(tournamentsTable.id, id))
-            .execute()
+          try {
+            await transaction
+              .update(tournamentsTable)
+              .set(changes)
+              .where(eq(tournamentsTable.id, id))
+              .execute()
+          } catch (error) {
+            refuseMissingGame(error)
+          }
         }
         return true
       },

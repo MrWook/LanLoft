@@ -4,7 +4,7 @@
       `agenda-entry--${status}`,
       { 'is-highlighted': event.highlighted },
     ]"
-    :data-highlight-id="event.id"
+    :data-highlight-id="event.kind === 'entry' ? event.id : undefined"
     class="agenda-entry"
     data-testid="timetable-agenda-entry"
   >
@@ -20,15 +20,43 @@
         <span class="agenda-entry__start arena-numerals">
           {{ format(event.start, 'HH:mm', { in: inTimeZone }) }}
         </span>
-        <span class="agenda-entry__end">
+        <!-- a tournament has a start and no end -->
+        <span v-if="event.kind === 'entry'" class="agenda-entry__end">
           – {{ format(event.end, 'HH:mm', { in: inTimeZone }) }}
         </span>
       </div>
       <div class="agenda-entry__headline">
-        <span class="agenda-entry__title">{{ event.title }}</span>
+        <template v-if="event.kind === 'tournament'">
+          <VIcon
+            :icon="mdiTrophy"
+            size="small"
+            data-testid="timetable-agenda-trophy"
+            :aria-label="$t('pages.timetable.tournament')"
+            role="img"
+          />
+          <!-- the tournament's page holds its brackets and the check-in -->
+          <NuxtLink
+            :to="`/gaming/tournaments/${event.tournamentId}`"
+            class="agenda-entry__title agenda-entry__link"
+          >
+            {{ event.title }}
+          </NuxtLink>
+          <!-- the check-in is what the players have to act on, so it takes the place of the status -->
+          <VChip
+            v-if="isCheckInOpen"
+            :color="timetableEventColors.running"
+            data-testid="timetable-agenda-check-in"
+            label
+            size="small"
+            variant="flat"
+          >
+            {{ $t('pages.timetable.checkInOpen') }}
+          </VChip>
+        </template>
+        <span v-else class="agenda-entry__title">{{ event.title }}</span>
         <!-- upcoming is the usual case, only the others are named -->
         <VChip
-          v-if="status !== 'upcoming'"
+          v-if="status !== 'upcoming' && !isCheckInOpen"
           :color="timetableEventColors[status]"
           data-testid="timetable-agenda-status"
           label
@@ -39,40 +67,53 @@
         </VChip>
       </div>
       <p
-        v-if="event.content"
+        v-if="event.kind === 'entry' && event.content"
         class="agenda-entry__content text-body-2 text-medium-emphasis"
       >
         {{ event.content }}
+      </p>
+      <p
+        v-if="event.kind === 'tournament' && event.gameName"
+        class="agenda-entry__content text-body-2 text-medium-emphasis"
+      >
+        {{ event.gameName }}
       </p>
     </div>
     <div
       v-if="event.remindable || event.editable || event.deletable"
       class="agenda-entry__actions"
     >
+      <!-- a tournament is edited on its own page, so only an entry has the buttons -->
       <TimetableRemindButton
         v-if="event.remindable"
         :reminded="Boolean(event.reminded)"
         @toggle="$emit('remind', event)"
       />
-      <ButtonEdit
-        v-if="event.editable"
-        :label="event.title"
-        @click="$emit('edit', event)"
-      />
-      <ButtonDelete
-        v-if="event.deletable"
-        :label="event.title"
-        @click="$emit('delete', event)"
-      />
+      <template v-if="event.kind === 'entry'">
+        <ButtonEdit
+          v-if="event.editable"
+          :label="event.title"
+          @click="$emit('edit', event)"
+        />
+        <ButtonDelete
+          v-if="event.deletable"
+          :label="event.title"
+          @click="$emit('delete', event)"
+        />
+      </template>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { format } from 'date-fns'
+import { mdiTrophy } from '@mdi/js'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
-import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import type {
+  TimetableEntryEvent,
+  TimetableEvent,
+} from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import TimetableRemindButton from '~/components/pages/gaming/timetable/TimetableRemindButton.vue'
 import timetableEventColors from '~/components/pages/gaming/timetable/timetableEventColors'
 import useTimeZone from '~/composables/useTimeZone'
@@ -88,12 +129,15 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineEmits<{
-  edit: [event: TimetableEvent]
-  delete: [event: TimetableEvent]
+  edit: [event: TimetableEntryEvent]
+  delete: [event: TimetableEntryEvent]
   remind: [event: TimetableEvent]
 }>()
 
 const status = computed(() => props.event.status ?? 'upcoming')
+const isCheckInOpen = computed(
+  () => props.event.kind === 'tournament' && props.event.checkInOpen,
+)
 const { inTimeZone } = useTimeZone()
 </script>
 
@@ -149,6 +193,10 @@ const { inTimeZone } = useTimeZone()
 .agenda-entry__title {
   font-size: 1.125rem;
   font-weight: 600;
+}
+
+.agenda-entry__link {
+  color: inherit;
 }
 
 .agenda-entry__content {

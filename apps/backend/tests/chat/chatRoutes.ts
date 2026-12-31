@@ -27,6 +27,7 @@ export const conversationRow = (
   lastMessageId: null,
   ownerFeature: null,
   ownerFeatureId: null,
+  isReadOnly: false,
 })
 
 // A stored message row

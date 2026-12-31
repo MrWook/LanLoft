@@ -1,5 +1,13 @@
 import { addMinutes } from 'date-fns'
-import type { ListTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import { Value } from 'typebox/value'
+import {
+  isTimetableActivity,
+  type ListTimetablePayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import {
+  listTimetableRemindersPayloadSchema,
+  type ListTimetableRemindersPayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/listTimetableReminders.schema'
 import type { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import {
   isSuccess,
@@ -32,6 +40,11 @@ export const SIM_TIMETABLE_TITLES = [
 // until the next party archive wipes them.
 const createdIds = new Set<number>()
 
+const isReminderList = (
+  data: unknown,
+): data is ListTimetableRemindersPayloadSchema =>
+  Value.Check(listTimetableRemindersPayloadSchema, data)
+
 // One step of the timetable: the orga keeps entries coming up, then moves, clears or an attendee reminds of one
 const timetable: SimulationAction = {
   name: 'timetable',
@@ -47,7 +60,9 @@ const timetable: SimulationAction = {
     }
 
     const now = new Date()
+    // The list also holds the starts of the tournaments, which the simulation does not plan
     const own = (list.data as ListTimetablePayloadSchema)
+      .filter(isTimetableActivity)
       .filter(
         (entry) =>
           SIM_TIMETABLE_TITLES.includes(entry.title) &&
@@ -126,7 +141,10 @@ const timetable: SimulationAction = {
         if ('result' in reminders) {
           return reminders.result
         }
-        const isReminded = (reminders.data as number[]).includes(target.id)
+        if (!isReminderList(reminders.data)) {
+          return 'skipped'
+        }
+        const isReminded = reminders.data.timetableIds.includes(target.id)
         return await send(context, attendee, {
           method: 'PUT',
           url: `${BASE_URL}/${String(target.id)}/remind`,
@@ -136,7 +154,7 @@ const timetable: SimulationAction = {
     }
 
     const move = pick(context.random, moves)
-    return move ? await move() : 'skipped'
+    return await (move ? move() : 'skipped')
   },
 }
 

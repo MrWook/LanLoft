@@ -77,6 +77,27 @@ describe('usePasteFile', () => {
     expect(model.value).toContain('![second.png](/public/images/second.png)')
   })
 
+  it('should upload every file after the browser emptied the clipboard data', async () => {
+    vi.mocked(useApiCall)
+      .mockResolvedValueOnce({ filename: 'first.png' })
+      .mockResolvedValueOnce({ filename: 'second.png' })
+    const model = ref('')
+    const files = [new File(['1'], 'first.png'), new File(['2'], 'second.png')]
+    const event = createPasteEvent(files, {
+      selectionStart: 0,
+      selectionEnd: 0,
+    })
+
+    const pasting = paste(event, model)
+    // the browser's protected mode once the paste event is over
+    queueMicrotask(() => files.splice(0))
+    await pasting
+
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+    expect(model.value).toContain('![first.png](/public/images/first.png)')
+    expect(model.value).toContain('![second.png](/public/images/second.png)')
+  })
+
   it('should keep the text when the upload failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
     const model = ref('unchanged')

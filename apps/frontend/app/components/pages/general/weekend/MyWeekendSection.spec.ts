@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { screen, within } from '@testing-library/vue'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import {
   TournamentMatchStage,
@@ -25,7 +25,7 @@ vi.mock('~/composables/pages/general/useMyWeekend', () => ({
 
 interface Content {
   matches: TournamentMatchSummary[]
-  reminders: TimetableEntry[]
+  reminders: TimetableActivity[]
   orders: OrderEntry[]
   balance: number
   showBalance: boolean
@@ -62,7 +62,8 @@ const match: TournamentMatchSummary = {
   ],
 }
 
-const reminder: TimetableEntry = {
+const reminder: TimetableActivity = {
+  kind: 'entry',
   id: 3,
   title: 'Dinner',
   details: '',

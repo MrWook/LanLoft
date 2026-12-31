@@ -26,6 +26,7 @@ import seatingElementsTable from '../../db/schema/seating/seatingElements'
 import seatingPlansTable from '../../db/schema/seating/seatingPlans'
 import timetableRemindersTable from '../../db/schema/timetableReminders'
 import timetableTable from '../../db/schema/independent/timetable'
+import tournamentRemindersTable from '../../db/schema/tournamentReminders'
 import auditLogTable from '../../db/schema/auditLog'
 import dutyShiftsTable from '../../db/schema/dutyShifts'
 import balanceCardsTable from '../../db/schema/orders/balanceCards'
@@ -33,14 +34,28 @@ import etiPlayerLinksTable from '../../db/schema/independent/etiPlayerLinks'
 import notificationMutesTable from '../../db/schema/notificationMutes'
 import gameFollowsTable from '../../db/schema/gameFollows'
 import HomeLayoutsRepository from '../../db/repository/HomeLayouts'
+import feedbackTable from '../../db/schema/independent/feedback'
+import chatMessagesTable from '../../db/schema/chat/chatMessages'
+import chatConversationsTable from '../../db/schema/chat/chatConversations'
+import chatMembersTable from '../../db/schema/chat/chatMembers'
+import chatReactionsTable from '../../db/schema/chat/chatReactions'
+import chatBlocksTable from '../../db/schema/chat/chatBlocks'
+import dutyAvailabilitiesTable from '../../db/schema/dutyAvailabilities'
+import dutyPreferencesTable from '../../db/schema/dutyPreferences'
+import pushSubscriptionsTable from '../../db/schema/pushSubscriptions'
+import announcementUsersTable from '../../db/schema/announcementUsers'
+import announcementsTable from '../../db/schema/independent/announcements'
 
 const toIso = (date: Date) => date.toISOString()
 const toNullableIso = (date: Date | null) => (date ? toIso(date) : null)
 
 // Everything the app keeps about one user, for the download of the profile page. Rows of other users are left out
 // even where they share a table (the lines of a run belong to the participant), and so are the password hash, the
-// staff audit rows (what the user did to others) and the feedback, whose name anyone may type into the public form.
-// Returns null for a user that doesn't exist.
+// staff audit rows (what the user did to others), the keys of the push subscriptions, the address a feedback came
+// from, who blocked the user (that is the blocker's to know) and the mentions of the user (they sit in the messages of
+// others). What the user did as staff (claimed tickets, bookings, pins) is staff work, not data about them. The
+// feedback is the one sent while logged in, found by its user id, as the name in the form anyone may type. Returns
+// null for a user that doesn't exist.
 const exportUserData = async (
   db: MySql2Database,
   userId: number,
@@ -76,14 +91,14 @@ const exportUserData = async (
     .orderBy(asc(ordersTable.id))
     .execute()
   const orderIds = orders.map((order) => order.id)
-  const orderItems = orderIds.length
-    ? await db
+  const orderItems = await (orderIds.length
+    ? db
         .select()
         .from(orderItemsTable)
         .where(inArray(orderItemsTable.orderId, orderIds))
         .orderBy(asc(orderItemsTable.id))
         .execute()
-    : []
+    : [])
 
   const balanceTransactions = await db
     .select()
@@ -176,6 +191,19 @@ const exportUserData = async (
     .orderBy(asc(boardPostsTable.id))
     .execute()
 
+  // A lend post belongs to its author, the user only borrowed the thing
+  const borrowedBoardPosts = await db
+    .select({
+      id: boardPostsTable.id,
+      title: boardPostsTable.title,
+      lentAt: boardPostsTable.lentAt,
+      resolvedAt: boardPostsTable.resolvedAt,
+    })
+    .from(boardPostsTable)
+    .where(eq(boardPostsTable.borrowerUserId, userId))
+    .orderBy(asc(boardPostsTable.id))
+    .execute()
+
   const helpDeskTickets = await db
     .select({
       id: helpDeskTicketsTable.id,
@@ -246,6 +274,28 @@ const exportUserData = async (
     )
     .where(eq(timetableRemindersTable.userId, userId))
     .orderBy(asc(timetableTable.start))
+    .execute()
+
+  // Only the reminders the user set: an implicit row was written for a team member who set none, to remember the start
+  // the reminder went out for.
+  const tournamentReminders = await db
+    .select({
+      tournamentId: tournamentsTable.id,
+      name: tournamentsTable.name,
+      sentForStart: tournamentRemindersTable.sentForStart,
+    })
+    .from(tournamentRemindersTable)
+    .innerJoin(
+      tournamentsTable,
+      eq(tournamentsTable.id, tournamentRemindersTable.tournamentId),
+    )
+    .where(
+      and(
+        eq(tournamentRemindersTable.userId, userId),
+        eq(tournamentRemindersTable.isImplicit, false),
+      ),
+    )
+    .orderBy(asc(tournamentsTable.startsAt), asc(tournamentsTable.id))
     .execute()
 
   const auditEntries = await db
@@ -329,6 +379,128 @@ const exportUserData = async (
     .execute()
   const homeLayout = await new HomeLayoutsRepository(db).find(userId)
 
+  const feedback = await db
+    .select({
+      id: feedbackTable.id,
+      username: feedbackTable.username,
+      feedback: feedbackTable.feedback,
+      ratingFood: feedbackTable.ratingFood,
+      ratingNetwork: feedbackTable.ratingNetwork,
+      ratingOrganisation: feedbackTable.ratingOrganisation,
+      ratingOverall: feedbackTable.ratingOverall,
+      createdAt: feedbackTable.createdAt,
+      handledAt: feedbackTable.handledAt,
+    })
+    .from(feedbackTable)
+    .where(eq(feedbackTable.userId, userId))
+    .orderBy(asc(feedbackTable.id))
+    .execute()
+
+  const chatMessages = await db
+    .select({
+      id: chatMessagesTable.id,
+      conversationId: chatMessagesTable.conversationId,
+      conversationKind: chatConversationsTable.kind,
+      conversationName: chatConversationsTable.name,
+      body: chatMessagesTable.body,
+      replyToMessageId: chatMessagesTable.replyToMessageId,
+      createdAt: chatMessagesTable.createdAt,
+      editedAt: chatMessagesTable.editedAt,
+      deletedAt: chatMessagesTable.deletedAt,
+    })
+    .from(chatMessagesTable)
+    .innerJoin(
+      chatConversationsTable,
+      eq(chatConversationsTable.id, chatMessagesTable.conversationId),
+    )
+    .where(eq(chatMessagesTable.authorId, userId))
+    .orderBy(asc(chatMessagesTable.id))
+    .execute()
+
+  const chatMemberships = await db
+    .select({
+      conversationId: chatConversationsTable.id,
+      conversationKind: chatConversationsTable.kind,
+      conversationName: chatConversationsTable.name,
+      ownerId: chatConversationsTable.ownerId,
+      joinedAt: chatMembersTable.joinedAt,
+    })
+    .from(chatMembersTable)
+    .innerJoin(
+      chatConversationsTable,
+      eq(chatConversationsTable.id, chatMembersTable.conversationId),
+    )
+    .where(eq(chatMembersTable.userId, userId))
+    .orderBy(asc(chatConversationsTable.id))
+    .execute()
+
+  const chatReactions = await db
+    .select({
+      messageId: chatReactionsTable.messageId,
+      emoji: chatReactionsTable.emoji,
+    })
+    .from(chatReactionsTable)
+    .where(eq(chatReactionsTable.userId, userId))
+    .orderBy(asc(chatReactionsTable.messageId), asc(chatReactionsTable.emoji))
+    .execute()
+
+  const chatBlocks = await db
+    .select({
+      blockedUserId: chatBlocksTable.blockedId,
+      blockedUsername: usersTable.username,
+      createdAt: chatBlocksTable.createdAt,
+    })
+    .from(chatBlocksTable)
+    .innerJoin(usersTable, eq(usersTable.id, chatBlocksTable.blockedId))
+    .where(eq(chatBlocksTable.blockerId, userId))
+    .orderBy(asc(chatBlocksTable.createdAt), asc(chatBlocksTable.blockedId))
+    .execute()
+
+  const dutyAvailabilities = await db
+    .select({
+      start: dutyAvailabilitiesTable.start,
+      end: dutyAvailabilitiesTable.end,
+      note: dutyAvailabilitiesTable.note,
+    })
+    .from(dutyAvailabilitiesTable)
+    .where(eq(dutyAvailabilitiesTable.userId, userId))
+    .orderBy(
+      asc(dutyAvailabilitiesTable.start),
+      asc(dutyAvailabilitiesTable.id),
+    )
+    .execute()
+  const dutyPreferences = await db
+    .select({ text: dutyPreferencesTable.text })
+    .from(dutyPreferencesTable)
+    .where(eq(dutyPreferencesTable.userId, userId))
+    .execute()
+
+  const pushSubscriptions = await db
+    .select({
+      endpoint: pushSubscriptionsTable.endpoint,
+      createdAt: pushSubscriptionsTable.createdAt,
+    })
+    .from(pushSubscriptionsTable)
+    .where(eq(pushSubscriptionsTable.userId, userId))
+    .orderBy(asc(pushSubscriptionsTable.id))
+    .execute()
+
+  const targetedAnnouncements = await db
+    .select({
+      announcementId: announcementsTable.id,
+      message: announcementsTable.message,
+      createdAt: announcementsTable.createdAt,
+      isSilent: announcementUsersTable.isSilent,
+    })
+    .from(announcementUsersTable)
+    .innerJoin(
+      announcementsTable,
+      eq(announcementsTable.id, announcementUsersTable.announcementId),
+    )
+    .where(eq(announcementUsersTable.userId, userId))
+    .orderBy(asc(announcementsTable.createdAt), asc(announcementsTable.id))
+    .execute()
+
   return {
     exportedAt: toIso(new Date()),
     profile: {
@@ -380,6 +552,11 @@ const exportUserData = async (
       lentAt: toNullableIso(post.lentAt),
       createdAt: toIso(post.createdAt),
     })),
+    borrowedBoardPosts: borrowedBoardPosts.map((post) => ({
+      ...post,
+      lentAt: toNullableIso(post.lentAt),
+      resolvedAt: toNullableIso(post.resolvedAt),
+    })),
     helpDeskTickets: helpDeskTickets.map((ticket) => ({
       ...ticket,
       createdAt: toIso(ticket.createdAt),
@@ -397,6 +574,10 @@ const exportUserData = async (
     timetableReminders: timetableReminders.map((reminder) => ({
       ...reminder,
       startsAt: toIso(reminder.startsAt),
+    })),
+    tournamentReminders: tournamentReminders.map((reminder) => ({
+      ...reminder,
+      sentForStart: toNullableIso(reminder.sentForStart),
     })),
     dutyShifts: dutyShifts.map((shift) => ({
       ...shift,
@@ -421,6 +602,43 @@ const exportUserData = async (
     notificationMutes: notificationMutes.map((mute) => mute.area),
     gameFollows: gameFollows.map((follow) => follow.gameName),
     homeLayout,
+    feedback: feedback.map((entry) => ({
+      ...entry,
+      createdAt: toIso(entry.createdAt),
+      handledAt: toNullableIso(entry.handledAt),
+    })),
+    chatMessages: chatMessages.map((message) => ({
+      ...message,
+      createdAt: toIso(message.createdAt),
+      editedAt: toNullableIso(message.editedAt),
+      deletedAt: toNullableIso(message.deletedAt),
+    })),
+    chatMemberships: chatMemberships.map(
+      ({ ownerId, joinedAt, ...membership }) => ({
+        ...membership,
+        isOwner: ownerId === userId,
+        joinedAt: toIso(joinedAt),
+      }),
+    ),
+    chatReactions,
+    chatBlocks: chatBlocks.map((block) => ({
+      ...block,
+      createdAt: toIso(block.createdAt),
+    })),
+    dutyAvailabilities: dutyAvailabilities.map((range) => ({
+      ...range,
+      start: toIso(range.start),
+      end: toIso(range.end),
+    })),
+    dutyPreference: dutyPreferences.at(0)?.text ?? null,
+    pushSubscriptions: pushSubscriptions.map((subscription) => ({
+      endpoint: subscription.endpoint,
+      createdAt: toIso(subscription.createdAt),
+    })),
+    targetedAnnouncements: targetedAnnouncements.map((announcement) => ({
+      ...announcement,
+      createdAt: toIso(announcement.createdAt),
+    })),
     auditEntries: auditEntries.map((entry) => ({
       createdAt: toIso(entry.createdAt),
       method: entry.method,

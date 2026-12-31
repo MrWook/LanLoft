@@ -42,7 +42,9 @@ poll role.
    node lanloft-agent.mjs --url https://<address of the LanLoft> --token <agent token>
    ```
 
-Keep it running for the whole party. It logs how many servers answer.
+Keep it running for the whole party. It logs how many servers answer. The agent follows no redirect of the LanLoft:
+when the `--url` redirects (`http://` to `https://`, say), it logs "The LanLoft redirects to …, start the agent with
+that URL"; start it again with that address.
 
 While no agent reports, the servers page says "The poll agent does not report". **Clear token** in the settings stops
 the agent and lets LanLoft ask the servers itself again.

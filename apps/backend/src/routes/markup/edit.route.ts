@@ -9,6 +9,10 @@ import MarkupContentRepository, {
   type UpdateResult,
 } from '../../db/repository/MarkupContent'
 import isDuplicateEntry from '../../db/isDuplicateEntry'
+import {
+  findDroppedImagePaths,
+  markUnnamedMarkupImages,
+} from '../../services/markup/markupImages'
 
 const NAME_LANGUAGE_INDEX = 'uniqueNameLanguage'
 
@@ -40,6 +44,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 
       const { version, ...fields } = request.body
+      // The text before the save names the images it may drop; the check after the commit decides, so an older read
+      // only adds a path to look at.
+      const before = await markupContentRepository.findById(request.params.id)
       // the unique index decides, so two edits at the same time can't both take a name and language
       let result: UpdateResult
       try {
@@ -62,6 +69,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (result === 'changed') {
         throw fastify.customErrors.markupChanged({ origin: 'markupEdit' })
       }
+      await markUnnamedMarkupImages(
+        fastify,
+        findDroppedImagePaths(before?.content, fields.content),
+      )
 
       return { id: request.params.id, version: version + 1 }
     },

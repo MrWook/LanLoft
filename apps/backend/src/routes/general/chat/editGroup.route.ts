@@ -5,6 +5,7 @@ import {
   editChatGroupBody,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatConversationsRepository, {
+  ChatMemberGone,
   type ChatGroupChange,
 } from '../../../db/repository/chat/ChatConversations'
 import isChatActive from '../../../services/chat/isChatActive'
@@ -69,7 +70,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (memberIds !== undefined) {
         change.memberIds = memberIds
       }
-      await conversations.editGroup(id, change)
+      await conversations.editGroup(id, change).catch((error: unknown) => {
+        // A member was removed after the check above
+        throw error instanceof ChatMemberGone
+          ? fastify.customErrors.notFound({ origin: 'chatWrite' })
+          : error
+      })
       auditRequest(request, { targetId: id })
 
       // The members who were removed learn of it too, so the group leaves their sidebar

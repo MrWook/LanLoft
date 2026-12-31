@@ -2,12 +2,17 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
-import { CHAT_REACTION_EMOJI_LIMIT } from '@repo/shared/src/api/general/chat/chat.schema'
+import {
+  CHAT_REACTION_EMOJI_LIMIT,
+  ChatConversationKind,
+} from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatConversationsTestRepository from '~/tests/db/repositories/ChatConversationsTest'
 import ChatMessagesTestRepository from '~/tests/db/repositories/ChatMessagesTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import UsersRepository from '../Users'
+import ChatConversationsRepository from './ChatConversations'
 import ChatMessagesRepository from './ChatMessages'
 
 describe('ChatMessagesRepository', () => {
@@ -32,8 +37,10 @@ describe('ChatMessagesRepository', () => {
     return user.id
   }
 
-  const seedConversation = async () => {
-    const conversation = await conversationsRepository.seedEntry()
+  const seedConversation = async (
+    overwriteEntry?: Parameters<typeof conversationsRepository.seedEntry>[0],
+  ) => {
+    const conversation = await conversationsRepository.seedEntry(overwriteEntry)
     conversationIds.push(conversation.id)
     return conversation.id
   }
@@ -229,13 +236,15 @@ describe('ChatMessagesRepository', () => {
       const conversationId = await seedConversation()
       await conversationsRepository.seedMember(conversationId, author)
 
-      const id = await repository.create({
+      const created = await repository.create({
         conversationId,
         authorId: author,
         body: 'hello <@1>',
         replyToMessageId: null,
         mentionedUserIds: [mentioned, mentioned],
       })
+      expect(created.status).toBe('created')
+      const id = created.status === 'created' ? created.id : 0
 
       expect(await repository.findById(id)).toMatchObject({
         conversationId,
@@ -258,23 +267,74 @@ describe('ChatMessagesRepository', () => {
       ).toBe(id)
     })
 
-    it('should give an author without a member row (a room) a marker', async () => {
+    it('should give an author without a member row of a room a marker', async () => {
       const author = await seedUser()
-      const conversationId = await seedConversation()
+      const conversationId = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+      })
 
-      const id = await repository.create({
+      const created = await repository.create({
         conversationId,
         authorId: author,
         body: 'hello',
         replyToMessageId: null,
         mentionedUserIds: [],
       })
+      const id = created.status === 'created' ? created.id : 0
 
       expect(
         (await conversationsRepository.findMembers(conversationId)).map(
           (member) => [member.userId, member.lastReadMessageId],
         ),
       ).toEqual([[author, id]])
+    })
+  })
+
+  describe('create after a removal', () => {
+    it.each([ChatConversationKind.GROUP, ChatConversationKind.DIRECT])(
+      'should refuse the message of an author removed from a %s after the check and bring no member row back',
+      async (kind) => {
+        const [author, other] = [await seedUser(), await seedUser()]
+        const conversationId = await seedConversation({ kind })
+        await conversationsRepository.seedMember(conversationId, other)
+        // The author's row was there when the route checked it, and the removal deleted it before the write.
+
+        const created = await repository.create({
+          conversationId,
+          authorId: author,
+          body: 'hello',
+          replyToMessageId: null,
+          mentionedUserIds: [],
+        })
+
+        expect(created).toEqual({ status: 'notFound' })
+        expect(
+          await repository.findPage(conversationId, { limit: 50 }, other),
+        ).toEqual([])
+        expect(
+          (await conversationsRepository.findMembers(conversationId)).map(
+            (member) => member.userId,
+          ),
+        ).toEqual([other])
+        expect(
+          (await conversationsRepository.findEntry(conversationId))
+            ?.lastMessageId,
+        ).toBeNull()
+      },
+    )
+
+    it('should answer notFound for a conversation removed meanwhile', async () => {
+      const author = await seedUser()
+
+      expect(
+        await repository.create({
+          conversationId: 2_000_000_000,
+          authorId: author,
+          body: 'hello',
+          replyToMessageId: null,
+          mentionedUserIds: [],
+        }),
+      ).toEqual({ status: 'notFound' })
     })
   })
 
@@ -307,7 +367,7 @@ describe('ChatMessagesRepository', () => {
 
       // A single pair rarely meets the deadlock, so several rounds make it certain.
       for (let round = 0; round < 10; round++) {
-        const ids = await Promise.all(
+        const results = await Promise.all(
           [first, second].map((authorId) =>
             poolRepository.create({
               conversationId,
@@ -318,7 +378,11 @@ describe('ChatMessagesRepository', () => {
             }),
           ),
         )
+        const ids = results.map((result) =>
+          result.status === 'created' ? result.id : 0,
+        )
 
+        expect(ids).not.toContain(0)
         expect(
           (await conversationsRepository.findEntry(conversationId))
             ?.lastMessageId,
@@ -328,6 +392,115 @@ describe('ChatMessagesRepository', () => {
       expect(
         await repository.findPage(conversationId, { limit: 50 }, first),
       ).toHaveLength(20)
+    })
+  })
+
+  describe('create while a user of the message is being removed', () => {
+    // the removal and the send each need a connection of their own
+    let pool: Pool
+    let poolDb: ReturnType<typeof drizzle>
+
+    beforeAll(() => {
+      pool = mysql.createPool({
+        host: process.env.TEST_DB_HOST!,
+        port: Number(process.env.TEST_DB_PORT),
+        user: process.env.TEST_DB_USER!,
+        password: process.env.TEST_DB_PASSWORD!,
+        database: process.env.TEST_DB_NAME!,
+        connectionLimit: 2,
+      })
+      poolDb = drizzle({ client: pool })
+    })
+
+    afterAll(async () => {
+      await pool.end()
+    })
+
+    it.each([
+      ['their own direct message', 'author'],
+      ['a direct message with a mentioned partner', 'partner'],
+    ] as const)(
+      'should neither deadlock nor fail when a message goes into %s',
+      async (_, removed) => {
+        const [author, partner] = [await seedUser(), await seedUser()]
+        const removedId = removed === 'author' ? author : partner
+        const conversationId = await seedConversation({
+          kind: ChatConversationKind.DIRECT,
+          name: null,
+          directKey: `${Math.min(author, partner)}:${Math.max(author, partner)}`,
+        })
+        await conversationsRepository.seedMember(conversationId, author)
+        await conversationsRepository.seedMember(conversationId, partner)
+        const sending: { result?: Promise<unknown> } = {}
+
+        // The removal holds the user's row when the message starts, and the message's transaction takes its locks
+        // while the removal waits, before the removal deletes the direct message.
+        const removal = new UsersRepository(poolDb).remove(
+          removedId,
+          async () => {
+            sending.result = new ChatMessagesRepository(poolDb).create({
+              conversationId,
+              authorId: author,
+              body: 'hello <@partner>',
+              replyToMessageId: null,
+              mentionedUserIds: [partner],
+            })
+            await new Promise((resolve) => setTimeout(resolve, 500))
+          },
+          async (transaction) => {
+            await new ChatConversationsRepository(poolDb).removeOfUser(
+              removedId,
+              transaction,
+            )
+          },
+        )
+
+        expect(await removal).toBe('removed')
+        expect(await sending.result).toEqual({ status: 'notFound' })
+        expect(
+          await conversationsRepository.findEntry(conversationId),
+        ).toBeNull()
+      },
+    )
+
+    it('should neither deadlock nor fail when the reacting user is removed meanwhile', async () => {
+      const [reactor, partner] = [await seedUser(), await seedUser()]
+      const conversationId = await seedConversation({
+        kind: ChatConversationKind.DIRECT,
+        name: null,
+        directKey: `${Math.min(reactor, partner)}:${Math.max(reactor, partner)}`,
+      })
+      await conversationsRepository.seedMember(conversationId, reactor)
+      await conversationsRepository.seedMember(conversationId, partner)
+      const message = await repository.seedEntry({
+        conversationId,
+        authorId: partner,
+      })
+      const reacting: { result?: Promise<unknown> } = {}
+
+      // The reaction locks the message while the removal holds the reactor's row, and the removal then deletes the
+      // direct message with its messages.
+      const removal = new UsersRepository(poolDb).remove(
+        reactor,
+        async () => {
+          reacting.result = new ChatMessagesRepository(poolDb).addReaction(
+            message.id,
+            reactor,
+            'e',
+          )
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        },
+        async (transaction) => {
+          await new ChatConversationsRepository(poolDb).removeOfUser(
+            reactor,
+            transaction,
+          )
+        },
+      )
+
+      expect(await removal).toBe('removed')
+      expect(await reacting.result).toBe('notFound')
+      expect(await conversationsRepository.findEntry(conversationId)).toBeNull()
     })
   })
 
@@ -385,8 +558,9 @@ describe('ChatMessagesRepository', () => {
   describe('reactions', () => {
     it('should add, list and remove a reaction, and add the same one twice without a duplicate', async () => {
       const [author, other] = [await seedUser(), await seedUser()]
+      const messageConversationId = await seedConversation()
       const message = await repository.seedEntry({
-        conversationId: await seedConversation(),
+        conversationId: messageConversationId,
         authorId: author,
       })
 
@@ -411,8 +585,9 @@ describe('ChatMessagesRepository', () => {
 
     it('should keep emojis that differ in a variation selector apart', async () => {
       const author = await seedUser()
+      const messageConversationId = await seedConversation()
       const message = await repository.seedEntry({
-        conversationId: await seedConversation(),
+        conversationId: messageConversationId,
         authorId: author,
       })
 
@@ -424,8 +599,9 @@ describe('ChatMessagesRepository', () => {
 
     it('should refuse a new emoji at the limit but still take a known one', async () => {
       const [author, other] = [await seedUser(), await seedUser()]
+      const messageConversationId = await seedConversation()
       const message = await repository.seedEntry({
-        conversationId: await seedConversation(),
+        conversationId: messageConversationId,
         authorId: author,
       })
       for (let index = 0; index < CHAT_REACTION_EMOJI_LIMIT; index++) {
@@ -467,8 +643,9 @@ describe('ChatMessagesRepository', () => {
           await seedUser(),
           await seedUser(),
         ]
+        const messageConversationId = await seedConversation()
         const message = await repository.seedEntry({
-          conversationId: await seedConversation(),
+          conversationId: messageConversationId,
           authorId: author,
         })
         for (let index = 0; index < CHAT_REACTION_EMOJI_LIMIT - 1; index++) {

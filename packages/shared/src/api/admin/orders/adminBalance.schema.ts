@@ -1,6 +1,9 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
-import { balanceTransactionTypebox } from '../../general/orders/balance.schema'
-import { requestedOrderLineTypebox } from '../../general/orders/placeOrder.schema'
+import { balanceTransactionsPageTypebox } from '../../general/orders/balance.schema'
+import {
+  expectedPricesTypebox,
+  requestedOrderLineTypebox,
+} from '../../general/orders/placeOrder.schema'
 import {
   BALANCE_AMOUNT_MAX,
   ORDER_MAX_LINES,
@@ -26,7 +29,7 @@ export const balanceAccountsPayloadSchema = Type.Array(balanceAccountTypebox)
 
 export const balanceAccountDetailsPayloadSchema = Type.Object({
   ...balanceAccountTypebox.properties,
-  transactions: Type.Array(balanceTransactionTypebox),
+  ...balanceTransactionsPageTypebox.properties,
 })
 
 // Who a card belongs to, null for a card nobody holds
@@ -56,10 +59,11 @@ export const sellBodySchema = Type.Object({
     minItems: 1,
     maxItems: ORDER_MAX_LINES,
   }),
+  expectedPrices: expectedPricesTypebox,
   cardUid: Type.Optional(cardUidTypebox),
 })
 
-// The new order and the balance that is left, null for an order that wasn't paid from a balance
+// The new order and the card holder's balance after the sale, whatever the method, null for a sale without a card
 export const sellPayloadSchema = Type.Object({
   id: Type.Integer(),
   balance: Type.Union([Type.Integer(), Type.Null()]),

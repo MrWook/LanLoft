@@ -3,23 +3,31 @@ import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { languageTypebox } from '../../language.schema'
 import { PARTY_NAME_MAX_LENGTH } from '../parties/archiveParty.schema'
 import {
+  CUSTOM_PANEL_PREFIX,
   HOME_SECTIONS,
   OPENING_HOURS_PATTERN,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
   TIME_PATTERN,
+  customPanelId,
+  isCustomPanel,
   type HomeSection,
   type ScreenPanel,
+  type ScreenPanelEntry,
 } from './settingsTypes'
 
 export {
+  CUSTOM_PANEL_PREFIX,
+  customPanelId,
+  isCustomPanel,
   HOME_SECTIONS,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
   type HomeSection,
   type ScreenPanel,
+  type ScreenPanelEntry,
 }
 
 // The seed stores a day as yyyy-MM-dd, the settings page sends the ISO time of its midnight UTC
@@ -39,7 +47,7 @@ const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
 
 const QUIET_HOURS_PATTERN = `^$|^${TIME_PATTERN}$`
 
-const screenPanelPattern = `(${SCREEN_PANELS.join('|')})`
+const screenPanelPattern = `(${SCREEN_PANELS.join('|')}|${CUSTOM_PANEL_PREFIX}\\d+)`
 const homeSectionPattern = `(${HOME_SECTIONS.join('|')})`
 
 // Every setting is optional, so a client may save one of them. An unknown key fails instead of being stripped by
@@ -87,6 +95,13 @@ export const editableSettingsTypebox = Type.Object(
     screenQrCorner: Type.Optional(flagTypebox),
     // whether a team of a tournament and a game search get a chat group of their members
     chatFeatureGroups: Type.Optional(flagTypebox),
+    // whether the timetable lists the starts of the tournaments next to its own entries
+    timetableShowTournaments: Type.Optional(flagTypebox),
+    // the id of the read-only chat room that announcements to everyone are posted into, empty for none; the route
+    // refuses a room that doesn't exist or is not read-only
+    announcementsChatRoomId: Type.Optional(
+      Type.String({ pattern: '^$|^[1-9][0-9]*$' }),
+    ),
     // the minutes an open help request waits before it reminds the duty, the orga after twice as many; 0 switches the
     // reminders off
     helpDeskReminderMinutes: Type.Optional(

@@ -5,6 +5,7 @@
     <h1 class="d-sr-only" data-testid="home-title">
       {{ $settings.settings.value.config.name }}
     </h1>
+    <HomeLayoutLoadFailed v-if="isLoadFailed" :on-retry="retry" />
     <section
       v-for="element in activeElements"
       :key="element.name"
@@ -23,6 +24,7 @@ import useSettings from '~/composables/useSettings'
 import { homeSectionPages } from '~/utils/homeSectionPages'
 import AnnouncementsSection from '~/components/pages/general/AnnouncementsSection.vue'
 import FirstStepsSection from '~/components/pages/general/FirstStepsSection.vue'
+import HomeLayoutLoadFailed from '~/components/pages/general/HomeLayoutLoadFailed.vue'
 import MyWeekendSection from '~/components/pages/general/weekend/MyWeekendSection.vue'
 import SponsorsSection from '~/components/pages/general/SponsorsSection.vue'
 
@@ -139,8 +141,9 @@ const movableElements: Record<HomeSection, HomeElement> = {
   },
 }
 
-// Awaited so that the server renders the page in the viewer's layout.
-const { sections } = await useHomeLayout()
+// Awaited so that the server renders the page in the viewer's layout. A layout that could not be loaded shows the
+// default order with a hint, so the viewer doesn't take it for their own.
+const { sections, isLoadFailed, retry } = await useHomeLayout()
 
 // The announcements first and the thank-you for the sponsors last, which hides itself without any.
 const activeElements = computed(() => [

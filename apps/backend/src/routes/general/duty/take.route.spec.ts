@@ -12,6 +12,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import takeDutyRoute from './take.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { missingReferenceError } from '~/tests/utils/missingReferenceError'
 
 const shiftOf = (userId: number | null) => ({
   id: 3,
@@ -132,6 +133,18 @@ describe('POST /general/duty/:id/take', () => {
 
     expect(response.statusCode).toBe(409)
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.dutyShiftTaken)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer userNotFound and stay quiet when the taker is deleted mid-request', async () => {
+    takeMock.mockRejectedValue(
+      missingReferenceError('dutyShifts', 'dutyShifts_userId_users_id_fkey'),
+    )
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 

@@ -7,6 +7,10 @@ import {
 import archiveParty from '../../../services/parties/archiveParty'
 import { removeHelpDeskImages } from '../../../services/helpDesk/helpDeskImages'
 import PartyArchiveError from '../../../services/parties/PartyArchiveError'
+import {
+  findPartyTextImagePaths,
+  markUnnamedMarkupImages,
+} from '../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -51,6 +55,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           LiveUpdateTopic.SETTINGS,
           LiveUpdateTopic.SPONSORS,
           LiveUpdateTopic.DOWNLOADS,
+          LiveUpdateTopic.SCREEN_PANELS,
         ],
       },
     },
@@ -69,6 +74,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // back after it, so the archive runs while the sync is paused.
       // A retried transaction would call the callback again, so each run starts with an empty list.
       let imagePaths: readonly string[] = []
+      // The images pasted into the texts the wipe empties (the feedback, the panels, the tournaments) are read before
+      // it; one pasted into a text saved after this read stays behind as an orphan.
+      const textImagePaths = await findPartyTextImagePaths(fastify.db)
       const run = () =>
         fastify.partySimulation.suspend((stopSimulation) =>
           archiveParty(fastify.db, request.body, stopSimulation, (paths) => {
@@ -76,11 +84,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           }),
         )
       try {
-        const result = fastify.lanServerSync
-          ? await fastify.lanServerSync.pause(run)
-          : await run()
-        // The pictures of the help requests went with the rows, so their files go once the commit holds.
+        const result = await (fastify.lanServerSync
+          ? fastify.lanServerSync.pause(run)
+          : run())
+        // The pictures of the help requests and the images of the screen's panels went with the rows, so their files
+        // go once the commit holds.
         await removeHelpDeskImages(fastify, imagePaths)
+        await markUnnamedMarkupImages(fastify, textImagePaths)
+        // The wipe ended every do not disturb in the column, so the copy for the presence follows.
+        fastify.liveUpdates.clearDoNotDisturb()
         // The wipe changed every conversation, which no topic stands for. The event goes out once the transaction
         // committed, so a client that reloads at once reads the empty chat.
         fastify.liveUpdates.sendToHolders('chatList', {

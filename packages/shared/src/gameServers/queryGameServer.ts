@@ -1,5 +1,6 @@
 import { GameDig } from 'gamedig'
 import type { Player, QueryOptions } from 'gamedig'
+import { GAME_SERVER_PLAYERS_MAX_ITEMS } from '../api/gaming/gameServer/listGameServer.schema'
 
 // A server that was just started shows up within this time. A query of an unreachable server gives up after
 // GameDig's attempt timeout of 10 s, and a poll that still runs skips the next one
@@ -58,8 +59,8 @@ export async function queryGameServer(
       name: toColumnLength(result.name),
       map: toColumnLength(result.map),
       maxPlayers: result.maxplayers,
-      players: result.players,
-      bots: result.bots,
+      players: result.players.slice(0, GAME_SERVER_PLAYERS_MAX_ITEMS),
+      bots: result.bots.slice(0, GAME_SERVER_PLAYERS_MAX_ITEMS),
     }
   } catch (error) {
     onError?.(error)

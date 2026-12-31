@@ -37,6 +37,7 @@ describe('POST /admin/games/merge', () => {
             LiveUpdateTopic.GAME_SERVERS,
             LiveUpdateTopic.TOURNAMENTS,
             LiveUpdateTopic.GAME_SEARCH,
+            LiveUpdateTopic.DOWNLOADS,
           ],
         },
       },

@@ -28,6 +28,16 @@
                 })
           }}
         </div>
+        <!-- The scheduler kept it rather than send it this late: an edit sets a new time, send now sends it, delete
+          dismisses it -->
+        <div
+          v-if="item.missedAt !== null"
+          class="d-flex align-center ga-1 text-caption text-error"
+          data-testid="scheduled-missed"
+        >
+          <VIcon :icon="mdiAlertCircleOutline" size="x-small" />
+          {{ $t('pages.announcementsAdmin.missed') }}
+        </div>
       </template>
       <template #[`item.message`]="{ item }">
         <!-- typed into a textarea, so it keeps its line breaks -->
@@ -71,6 +81,8 @@
             data-testid="scheduled-send-now"
             density="compact"
             variant="plain"
+            :loading="isSendPending(item.id)"
+            :disabled="isSendPending(item.id)"
             @click.stop="openSendNow(item)"
           />
           <ButtonEdit :label="item.message" @click.stop="$emit('edit', item)" />
@@ -109,7 +121,7 @@
 
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
-import { mdiRepeat, mdiSend } from '@mdi/js'
+import { mdiAlertCircleOutline, mdiRepeat, mdiSend } from '@mdi/js'
 import { REPEAT_MAX_HOURS } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
@@ -118,6 +130,7 @@ import type { DataTableHeader } from '~/types'
 import type { ScheduledAnnouncementEntry } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import usePendingIds from '~/composables/utils/usePendingIds'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 interface Props {
@@ -128,6 +141,9 @@ defineProps<Props>()
 const $emit = defineEmits<{
   deleted: []
   sent: []
+  // A send or delete the server refused: the entry was sent, moved on or deleted meanwhile, so the page reloads the
+  // list at once rather than wait for the live update, which a dropped connection may never bring.
+  refused: []
   edit: [announcement: ScheduledAnnouncementEntry]
 }>()
 
@@ -174,6 +190,8 @@ const onConfirmRemove = async (announcement: ScheduledAnnouncementEntry) => {
   const success = await $announcements.apiScheduledDelete(announcement.id)
   if (success) {
     $emit('deleted')
+  } else {
+    $emit('refused')
   }
 }
 
@@ -183,10 +201,22 @@ const openSendNow = (announcement: ScheduledAnnouncementEntry) => {
   sendNowData.value = announcement
   isSendNowOpen.value = true
 }
+// The button waits for its request, so the entry is not sent again before the list shows its next time. The request
+// names the time the row showed, and the server refuses it once a repeating entry moved on (another admin's click).
+const { isPending: isSendPending, run: runSend } = usePendingIds<number>()
 const onConfirmSendNow = async (announcement: ScheduledAnnouncementEntry) => {
-  const response = await $announcements.apiScheduledSend(announcement.id)
+  const response = await runSend(announcement.id, () =>
+    $announcements.apiScheduledSend(announcement.id, announcement.sendAt),
+  )
+  // A second confirm while the send runs sent nothing (the dialog closes and the row's button waits, so it is only a
+  // guard), the running one tells the page
+  if (response === false) {
+    return
+  }
   if (response) {
     $emit('sent')
+  } else {
+    $emit('refused')
   }
 }
 </script>

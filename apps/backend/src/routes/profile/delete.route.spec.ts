@@ -58,6 +58,7 @@ const storedUser = () => ({
   quietHoursMode: QuietHoursMode.DEFAULT,
   quietHoursStart: null,
   quietHoursEnd: null,
+  doNotDisturbUntil: null,
   nickname: null,
   clanTag: null,
   steam: null,
@@ -298,6 +299,7 @@ describe('DELETE /profile', () => {
   it.each([
     ['hasBalance', 'accountHasBalance'],
     ['hasFoodRunShare', 'accountHasFoodRunShare'],
+    ['hasChargedOrder', 'accountHasChargedOrder'],
     ['hasLentPost', 'accountHasLentPost'],
   ] as const)(
     'should answer %s with %s and keep the session',

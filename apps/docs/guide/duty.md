@@ -34,7 +34,7 @@ A shift of a series carries a repeat icon.
 
 **Delete series** (in the row of such a shift, for who may, `dutySeriesRemove`) deletes the shifts of the series that
 have not started. If some of them have a holder, a list shows them first and the holders are told once you confirm.
-Shifts that have already started stay.
+Shifts that have already started stay as single shifts, and the series is gone, so the next party does not get it again.
 
 ![The duty rota](../../e2e/visual/__screenshots__/darwin/pages/duty.png)
 
@@ -61,6 +61,9 @@ Helpers enter when they can help, so the holder of a shift is easier to find.
   until someone clicks **Take** or it starts. **Withdraw** takes the offer back.
 - The running shifts are marked **Running now**, the ones that are over **Ended**.
 - When someone takes a shift, the previous holder and the `orga` group get a notification.
+- When an organizer edits a shift, the helpers it concerns get a notification: the new holder that the shift is
+  theirs now, the previous holder that it is not any more, and a holder who keeps it when its start or end moved. A
+  change of the title or the note alone tells nobody, and neither is the organizer who edits it.
 - The [big screen](./announcements-screen#the-big-screen) can show who is on duty now and next.
 
 ## Reminders

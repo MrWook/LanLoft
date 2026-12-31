@@ -38,6 +38,7 @@ const report: OrderReportPayload = {
       orders: 4,
       total: 1050,
       unpaidTotal: 250,
+      discountGiven: 0,
     },
     {
       paymentMethodId: 2,
@@ -45,8 +46,11 @@ const report: OrderReportPayload = {
       orders: 2,
       total: 600,
       unpaidTotal: 600,
+      discountGiven: 0,
     },
   ],
+  discounts: [],
+  totalGiven: 0,
   balance: {
     topUps: 5000,
     payouts: 1000,
@@ -113,6 +117,8 @@ describe('AdminOrderReport', () => {
       apiReport.mockResolvedValue({
         itemTotals: [],
         revenue: [],
+        discounts: [],
+        totalGiven: 0,
         balance: noBalance,
       })
 
@@ -142,6 +148,7 @@ describe('AdminOrderReport', () => {
         'pages.ordersAdmin.report.orders',
         'pages.ordersAdmin.report.total',
         'pages.ordersAdmin.report.unpaid',
+        'pages.ordersAdmin.report.discount',
       ])
     })
 
@@ -149,8 +156,8 @@ describe('AdminOrderReport', () => {
       await renderReport()
 
       expect(screen.getAllByTestId('report-revenue-row').map(cells)).toEqual([
-        ['Bar', '4', 'currency 10.5', 'currency 2.5'],
-        ['PayPal', '2', 'currency 6', 'currency 6'],
+        ['Bar', '4', 'currency 10.5', 'currency 2.5', 'currency 0'],
+        ['PayPal', '2', 'currency 6', 'currency 6', 'currency 0'],
       ])
     })
 
@@ -162,6 +169,7 @@ describe('AdminOrderReport', () => {
         '6',
         'currency 16.5',
         'currency 8.5',
+        'currency 0',
       ])
     })
 
@@ -169,6 +177,8 @@ describe('AdminOrderReport', () => {
       apiReport.mockResolvedValue({
         itemTotals: [],
         revenue: [],
+        discounts: [],
+        totalGiven: 0,
         balance: noBalance,
       })
 
@@ -177,6 +187,7 @@ describe('AdminOrderReport', () => {
       expect(cells(screen.getByTestId('report-revenue-sum'))).toEqual([
         'pages.ordersAdmin.report.total',
         '0',
+        'currency 0',
         'currency 0',
         'currency 0',
       ])
@@ -238,6 +249,8 @@ describe('AdminOrderReport', () => {
           { itemId: 1, name: 'Cola', ordered: 9, ready: 0, done: 0 },
         ],
         revenue: [],
+        discounts: [],
+        totalGiven: 0,
         balance: noBalance,
       })
 

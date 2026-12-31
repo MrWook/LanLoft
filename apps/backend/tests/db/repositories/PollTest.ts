@@ -24,7 +24,8 @@ class PollTestRepository extends PollRepository {
       .values(itemNames.map((name) => ({ pollId: id, name })))
       .execute()
 
-    return { ...values, id, items: await this.findItems(id) }
+    const items = await this.findItems(id)
+    return { ...values, id, items }
   }
 
   async findItems(pollId: number) {

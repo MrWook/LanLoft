@@ -19,6 +19,7 @@ import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useUser from '~/composables/useUser'
 import Tournaments from './index.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/gaming/useTournaments', () => ({
   default: vi.fn(),
@@ -143,7 +144,7 @@ describe('tournaments page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.gaming.tournaments' })
+    expect(pageTitle()).toBe('menu.gaming.tournaments')
   })
 
   it('should show the header of the page', async () => {

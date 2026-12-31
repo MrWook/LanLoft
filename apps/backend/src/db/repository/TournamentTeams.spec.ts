@@ -44,6 +44,9 @@ describe('TournamentTeamsRepository', () => {
     return user
   }
 
+  const memberIdOf = async (tournamentId: number, userId: number) =>
+    (await repository.findMembership(tournamentId, userId))!.memberId
+
   const expectTournamentError = async (
     promise: Promise<unknown>,
     code: ErrorCodes,
@@ -721,9 +724,6 @@ describe('TournamentTeamsRepository', () => {
   })
 
   describe('removeMember', () => {
-    const memberIdOf = async (tournamentId: number, userId: number) =>
-      (await repository.findMembership(tournamentId, userId))!.memberId
-
     it('should hand the captain over to the member who joined next', async () => {
       const tournament = await seedTournament({ teamSize: 3 })
       const [captain, second, third] = [
@@ -1157,6 +1157,52 @@ describe('TournamentTeamsRepository', () => {
       )
 
       await repository.setCheckedIn(tournament.id, team.id, false, OPEN)
+
+      const [found] = await repository.findByTournament(tournament.id)
+      expect(found.status).toBe(TournamentTeamStatus.REGISTERED)
+    })
+
+    it('should refuse a member who was removed before the change, and leave the team checked in', async () => {
+      const tournament = await seedTournament({ teamSize: 3, minTeamSize: 1 })
+      const captain = await seedUser()
+      const member = await seedUser()
+      const team = await tournamentRepository.seedTeam(
+        tournament.id,
+        { status: TournamentTeamStatus.CHECKED_IN },
+        [{ userId: captain.id }, { userId: member.id }],
+      )
+      await repository.removeMember(
+        tournament.id,
+        await memberIdOf(tournament.id, member.id),
+        OPEN,
+      )
+
+      await expectTournamentError(
+        repository.setCheckedIn(tournament.id, team.id, false, OPEN, member.id),
+        ErrorCodes.tournamentNotSignedUp,
+      )
+
+      const [found] = await repository.findByTournament(tournament.id)
+      expect(found.status).toBe(TournamentTeamStatus.CHECKED_IN)
+    })
+
+    it('should let a member of the team check it out', async () => {
+      const tournament = await seedTournament({ teamSize: 3, minTeamSize: 1 })
+      const captain = await seedUser()
+      const member = await seedUser()
+      const team = await tournamentRepository.seedTeam(
+        tournament.id,
+        { status: TournamentTeamStatus.CHECKED_IN },
+        [{ userId: captain.id }, { userId: member.id }],
+      )
+
+      await repository.setCheckedIn(
+        tournament.id,
+        team.id,
+        false,
+        OPEN,
+        member.id,
+      )
 
       const [found] = await repository.findByTournament(tournament.id)
       expect(found.status).toBe(TournamentTeamStatus.REGISTERED)

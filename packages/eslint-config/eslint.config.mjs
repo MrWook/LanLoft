@@ -9,6 +9,18 @@ import eslintConfigPrettier from 'eslint-config-prettier/flat'
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended'
 import prettierConfig from './prettier.config.mjs'
 
+// The selector of an await that is the given node or sits up to three levels below it without a function between them,
+// as esquery has no descendant combinator that stops at a function.
+const awaitWithin = (node) => {
+  const level = ':not(:function)'
+  return [
+    `${node}:matches(AwaitExpression)`,
+    `${node}${level} > AwaitExpression`,
+    `${node}${level} > ${level} > AwaitExpression`,
+    `${node}${level} > ${level} > ${level} > AwaitExpression`,
+  ].join(', ')
+}
+
 export default defineConfig([
   globalIgnores([
     '**/node_modules',
@@ -63,6 +75,18 @@ export default defineConfig([
             'IfStatement > AwaitExpression.test, IfStatement > .test AwaitExpression',
           message:
             'Await into a const before the if, never inside its condition.',
+        },
+        // A value of an object literal or a branch of a ternary, down to three levels below it (`(await x) ?? ''`,
+        // `toDay('end', await x)`). The levels stop at a function, so an async callback's body stays allowed.
+        {
+          selector: awaitWithin('Property > .value'),
+          message:
+            'Await into a const before the object literal, never inside one of its values.',
+        },
+        {
+          selector: awaitWithin('ConditionalExpression > *'),
+          message:
+            'Await into a const before the ternary, never inside it.',
         },
       ],
       'arrow-body-style': 0,

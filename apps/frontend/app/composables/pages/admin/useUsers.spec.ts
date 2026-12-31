@@ -161,7 +161,7 @@ describe('useUsers', () => {
     expect(vi.mocked(useApiCall).mock.calls).toEqual(
       [3, 4, 5].map((id) => [
         `/admin/users/${id}`,
-        { method: 'delete' },
+        { method: 'delete', query: { pendingOnly: true } },
         'pages.users.rejectMessage',
       ]),
     )

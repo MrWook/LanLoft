@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import HelpDeskRepliesRepository from '../../../src/db/repository/HelpDeskReplies'
 import helpDeskRepliesTable, {
   HelpDeskRepliesTableNew,
@@ -23,6 +24,12 @@ class HelpDeskRepliesTestRepository extends HelpDeskRepliesRepository {
   async deleteAll() {
     // eslint-disable-next-line drizzle/enforce-delete-with-where
     await this.db.delete(helpDeskRepliesTable).execute()
+  }
+
+  // Unlike a delete, it leaves no delete-marked rows behind until the purge, whose record locks would make two locking
+  // reads of the language wait for each other where the gap locks of an empty table don't.
+  async truncate() {
+    await this.db.execute(sql`TRUNCATE TABLE ${helpDeskRepliesTable}`)
   }
 }
 

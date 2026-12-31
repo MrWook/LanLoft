@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { Config } from '../fastify/plugins/env'
 import { createBackup } from '../services/backup/createBackup'
 import { toDatabaseConnection } from '../services/backup/databaseClient'
+import { holdBackupLock } from '../services/backup/databaseLock'
 import {
   assertBackupFits,
   StorageFullError,
@@ -15,10 +16,11 @@ export interface RunCreateBackupDependencies {
   log?: (message: string) => void
   assertFits?: typeof assertBackupFits
   create?: typeof createBackup
+  lock?: typeof holdBackupLock
 }
 
 // The command line backup without its process handling, so the exit code is testable: 0 for an archive, 1 for one that
-// would not fit
+// would not fit or that a restore (of the server or of the command line) refuses
 export const runCreateBackup = async (
   target: string,
   {
@@ -27,6 +29,7 @@ export const runCreateBackup = async (
     log = console.error,
     assertFits = assertBackupFits,
     create = createBackup,
+    lock = holdBackupLock,
   }: RunCreateBackupDependencies,
 ): Promise<number> => {
   const targetPath = path.resolve(target)
@@ -47,12 +50,28 @@ export const runCreateBackup = async (
     }
     throw error
   }
-  await create({
-    connection: toDatabaseConnection(config),
-    uploadDir,
-    version: config.APP_VERSION,
-    target: targetPath,
-    now: new Date(),
-  })
+  // A restore would drop the tables the dump reads and swap the uploads the archive takes, so the backup holds the lock
+  // of the database that every restore checks, and refuses while one runs
+  const connection = toDatabaseConnection(config)
+  const databaseLock = await lock(connection)
+  if (databaseLock.status === 'refused') {
+    log(
+      databaseLock.reason === 'restoreRunning'
+        ? 'A backup is being restored, try again once it is finished.'
+        : 'Too many backups are being created at once, try again once one is finished.',
+    )
+    return 1
+  }
+  try {
+    await create({
+      connection,
+      uploadDir,
+      version: config.APP_VERSION,
+      target: targetPath,
+      now: new Date(),
+    })
+  } finally {
+    await databaseLock.release()
+  }
   return 0
 }

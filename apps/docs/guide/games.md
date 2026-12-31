@@ -18,7 +18,8 @@ Usually you don't need to change anything here. Two buttons help when something 
 - **Update** (under **Update game data**) loads the newest game lists of GameDig and ETI and adds new games. Existing
   games stay as they are. This needs internet.
 - **Merge:** sometimes one game shows up twice, once with only a GameDig ID and once with only an ETI ID. Tick both and
-  click **Merge**. **Only games without both ids** finds such pairs.
+  click **Merge**. **Only games without both ids** finds such pairs. The merged game takes over the tournaments,
+  tournament templates, downloads, game searches and follows of the other one.
 
 ![The games list](../../e2e/visual/__screenshots__/darwin/pages/admin-games.png)
 

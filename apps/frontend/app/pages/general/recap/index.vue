@@ -99,7 +99,7 @@ const RELOAD_DELAY = 1500
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.party.recap'),
+  title: computed(() => $i18n.t('menu.party.recap')),
 })
 const { locale } = $i18n
 
@@ -107,9 +107,9 @@ const { live, parties, isListLoaded, isListLoadFailed, load } = useParties()
 
 // The money of the recap depends on the login, so the browser loads it.
 onMounted(load)
-// The recap reads these tables (the ratings of the feedback too), and the archive empties them and adds a party to the Hall of Fame. Every change of the
-// ETI or an order would rebuild the whole recap, and the archive publishes all topics at once, so the changes of a
-// moment load it once.
+// The recap reads these tables (the ratings of the feedback, the sponsors and the downloads too), and the archive
+// empties them and adds a party to the Hall of Fame. Every change of the ETI or an order would rebuild the whole recap,
+// and the archive publishes all topics at once, so the changes of a moment load it once.
 const reload = useDebounceFn(load, RELOAD_DELAY)
 useLiveUpdates(
   [
@@ -119,6 +119,8 @@ useLiveUpdates(
     LiveUpdateTopic.ORDERS,
     LiveUpdateTopic.ATTENDEES,
     LiveUpdateTopic.FEEDBACK,
+    LiveUpdateTopic.SPONSORS,
+    LiveUpdateTopic.DOWNLOADS,
   ],
   reload,
 )

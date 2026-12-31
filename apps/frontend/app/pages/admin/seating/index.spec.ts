@@ -11,6 +11,7 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useSeatingPlans from '~/composables/pages/admin/useSeatingPlans'
 import SeatingAdmin from './index.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/admin/useSeatingPlans', () => ({
   default: vi.fn(),
@@ -115,7 +116,7 @@ describe('seating plans admin page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.seatingAdmin' })
+    expect(pageTitle()).toBe('menu.admin.seatingAdmin')
   })
 
   it('should list the plans with their hall, seats and which one is active', async () => {

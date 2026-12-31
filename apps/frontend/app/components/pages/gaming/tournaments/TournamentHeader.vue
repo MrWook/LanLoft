@@ -10,6 +10,8 @@
           :prepend-icon="mdiAccountPlus"
           color="primary"
           variant="flat"
+          :loading="isPending"
+          :disabled="isPending"
           data-testid="tournament-sign-up"
           @click="$emit('signUp')"
         >
@@ -22,6 +24,8 @@
           "
           :color="isOwnTeamCheckedIn ? undefined : 'primary'"
           :variant="isOwnTeamCheckedIn ? 'tonal' : 'flat'"
+          :loading="isPending"
+          :disabled="isPending"
           data-testid="tournament-check-in"
           @click="$emit('checkIn', !isOwnTeamCheckedIn)"
         >
@@ -37,6 +41,7 @@
           v-if="canLeave"
           :prepend-icon="mdiLogout"
           variant="tonal"
+          :disabled="isPending"
           data-testid="tournament-leave"
           @click="$emit('leave')"
         >
@@ -187,6 +192,8 @@ import {
 
 interface Props {
   details: TournamentDetails
+  // the user's own sign-up or check-in is running, so its buttons wait for it
+  isPending?: boolean
 }
 
 interface StatusMove {
@@ -195,7 +202,7 @@ interface StatusMove {
   icon: string
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { isPending: false })
 defineEmits<{
   edit: []
   saveAsTemplate: []

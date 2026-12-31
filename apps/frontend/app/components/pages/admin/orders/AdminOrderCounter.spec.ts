@@ -7,6 +7,10 @@ import type {
   BalanceAccount,
   BalanceAccountDetails,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import {
+  DiscountKind,
+  DiscountTargetKind,
+} from '@repo/shared/src/api/admin/orders/discounts.schema'
 import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   BalanceTransactionKind,
@@ -83,11 +87,17 @@ const anna: BalanceAccountDetails = {
       kind: BalanceTransactionKind.TOP_UP,
       amount: 2000,
       orderId: null,
+      foodRunId: null,
       createdAt: '2019-11-22T12:00:00.000Z',
     },
   ],
+  hasMore: false,
 }
-const ben: BalanceAccountDetails = { ...accounts[1], transactions: [] }
+const ben: BalanceAccountDetails = {
+  ...accounts[1],
+  transactions: [],
+  hasMore: false,
+}
 const detailsOf: Record<number, BalanceAccountDetails> = { 5: anna, 6: ben }
 
 const offer: OrderCatalogPayload = {
@@ -97,6 +107,8 @@ const offer: OrderCatalogPayload = {
       name: 'Cola',
       description: '',
       price: 250,
+      listPrice: 250,
+      discountId: null,
       stock: null,
       imagePath: null,
       tagIds: [],
@@ -106,6 +118,8 @@ const offer: OrderCatalogPayload = {
       name: 'Chips',
       description: '',
       price: 300,
+      listPrice: 300,
+      discountId: null,
       stock: 5,
       imagePath: null,
       tagIds: [],
@@ -116,6 +130,8 @@ const offer: OrderCatalogPayload = {
     { id: 1, name: 'Bar', kind: PaymentMethodKind.MANUAL },
     { id: 3, name: 'Guthaben', kind: PaymentMethodKind.BALANCE },
   ],
+  discounts: [],
+  serverNow: '',
 }
 
 const counter = 'pages.ordersAdmin.counter'
@@ -270,6 +286,56 @@ describe('AdminOrderCounter', () => {
       expect(apiAccounts).toHaveBeenCalledOnce()
     })
 
+    it('should load the older bookings of the account shown', async () => {
+      const newer = {
+        ...anna.transactions[0],
+        id: 2,
+        createdAt: '2019-11-22T13:00:00.000Z',
+      }
+      apiAccount
+        .mockResolvedValueOnce({
+          ...anna,
+          transactions: [newer],
+          hasMore: true,
+        })
+        .mockResolvedValueOnce(anna)
+      await renderCounter()
+      await scan('A1B2C3D4')
+
+      await userEvent.click(account().getByTestId('order-balance-load-more'))
+      await flushPromises()
+
+      expect(apiAccount).toHaveBeenLastCalledWith(5, 2)
+      expect(
+        account().getAllByTestId('order-balance-transaction'),
+      ).toHaveLength(2)
+      expect(
+        account().queryByTestId('order-balance-load-more'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should leave the older bookings of an account out of the next account picked meanwhile', async () => {
+      const older = Promise.withResolvers<BalanceAccountDetails>()
+      apiAccount
+        .mockResolvedValueOnce({ ...anna, hasMore: true })
+        .mockReturnValueOnce(older.promise)
+      await renderCounter()
+      await scan('A1B2C3D4')
+
+      await userEvent.click(account().getByTestId('order-balance-load-more'))
+      await pick('ben')
+      older.resolve({
+        ...anna,
+        transactions: [{ ...anna.transactions[0], id: 99 }],
+      })
+      await flushPromises()
+
+      expect(apiAccount).toHaveBeenLastCalledWith(6)
+      expect(
+        account().queryAllByTestId('order-balance-transaction'),
+      ).toHaveLength(0)
+    })
+
     // e.g. an attendee who signed up after the counter was opened
     it('should load the accounts again for the card of an attendee who is not listed, to show their name', async () => {
       const carla: BalanceAccountDetails = {
@@ -278,6 +344,7 @@ describe('AdminOrderCounter', () => {
         cardUid: 'C0C0C0C0',
         balance: 0,
         transactions: [],
+        hasMore: false,
       }
       apiAccounts
         .mockResolvedValueOnce(accounts)
@@ -569,6 +636,16 @@ describe('AdminOrderCounter', () => {
         ).not.toBeInTheDocument()
       })
 
+      // a payout of a debt has no amount the dialog could accept
+      it('should offer no payout for an account in debt', async () => {
+        apiAccount.mockResolvedValue({ ...anna, balance: -500 })
+        await renderCounter()
+
+        await scan('A1B2C3D4')
+
+        expect(account().getByTestId('counter-payout')).toBeDisabled()
+      })
+
       it('should top up 20 € and show the account again', async () => {
         await renderCounter()
         await scan('A1B2C3D4')
@@ -690,6 +767,39 @@ describe('AdminOrderCounter', () => {
           `${counter}.sale`,
         )
         expect(screen.getAllByTestId('order-offer-card')).toHaveLength(2)
+      })
+
+      it('should mark a discounted item as the shop does', async () => {
+        apiCatalog.mockResolvedValue({
+          ...offer,
+          items: [{ ...offer.items[0], price: 200, discountId: 4 }],
+          discounts: [
+            {
+              id: 4,
+              name: 'Happy hour',
+              kind: DiscountKind.PERCENT,
+              value: 20,
+              startsAt: '2000-01-01T00:00:00.000Z',
+              endsAt: '2100-01-01T00:00:00.000Z',
+              dailyFrom: null,
+              dailyUntil: null,
+              isActive: true,
+              targets: [{ kind: DiscountTargetKind.ITEM, targetId: 1 }],
+            },
+          ],
+        })
+
+        await renderCounter()
+
+        expect(screen.getByTestId('order-offer-price')).toHaveTextContent(
+          'currency 2',
+        )
+        expect(screen.getByTestId('order-offer-list-price')).toHaveTextContent(
+          'currency 2.5',
+        )
+        expect(screen.getByTestId('order-offer-discount')).toHaveTextContent(
+          'Happy hour',
+        )
       })
 
       it('should show no tags on the cards of the counter', async () => {
@@ -928,6 +1038,7 @@ describe('AdminOrderCounter', () => {
         expect(apiSell).toHaveBeenCalledExactlyOnceWith({
           paymentMethodId: 3,
           lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          expectedPrices: { 'item:1': 250 },
           cardUid: 'A1B2C3D4',
         })
       })
@@ -957,7 +1068,37 @@ describe('AdminOrderCounter', () => {
         expect(apiSell).toHaveBeenCalledExactlyOnceWith({
           paymentMethodId: 1,
           lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          expectedPrices: { 'item:1': 250 },
         })
+      })
+
+      // useApiCall resolves null for the 409 orderPriceChanged, after its toast
+      it('should load the offer again after a refused sale and keep the cart', async () => {
+        await renderCounter()
+        await addToSale('Cola')
+        await addToSale('Chips')
+        apiSell.mockResolvedValue(null)
+        apiCatalog.mockResolvedValue({
+          ...offer,
+          items: [
+            { ...offer.items[0], price: 200, listPrice: 200 },
+            offer.items[1],
+          ],
+        })
+
+        await sellWith(1)
+
+        expect(apiCatalog).toHaveBeenCalledTimes(2)
+        expect(apiSell.mock.invocationCallOrder[0]).toBeLessThan(
+          apiCatalog.mock.invocationCallOrder[1],
+        )
+        expect(screen.getAllByTestId('order-cart-row')).toHaveLength(2)
+        expect(screen.getByTestId('order-cart-total')).toHaveTextContent(
+          'currency 5',
+        )
+        expect(
+          screen.queryByTestId('counter-sale-empty'),
+        ).not.toBeInTheDocument()
       })
 
       it('should sell for cash to nobody for an account picked by name', async () => {
@@ -980,6 +1121,7 @@ describe('AdminOrderCounter', () => {
         expect(apiSell).toHaveBeenCalledExactlyOnceWith({
           paymentMethodId: 1,
           lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          expectedPrices: { 'item:1': 250 },
           cardUid: 'A1B2C3D4',
         })
       })
@@ -1128,6 +1270,7 @@ describe('AdminOrderCounter', () => {
         expect(apiSell.mock.calls[1][0]).toEqual({
           paymentMethodId: 3,
           lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          expectedPrices: { 'item:1': 250 },
           cardUid: 'B0B0B0B0',
         })
       })

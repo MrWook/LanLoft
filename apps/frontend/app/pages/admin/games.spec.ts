@@ -9,6 +9,7 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import translateWithParams from '~~/tests/utils/translateWithParams'
 import useGames from '~/composables/admin/useGames'
 import Games from './games.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/admin/useGames', () => ({
   default: vi.fn(),
@@ -50,6 +51,7 @@ const mockGames = (permissions: Permissions = {}) => {
     apiList: vi.fn().mockResolvedValue(games),
     apiUpdateData: vi.fn(),
     apiMerge: vi.fn().mockResolvedValue({ success: true }),
+    isAllowedToList: computed(() => true),
     isAllowedToUpdateData: computed(
       () => permissions.isAllowedToUpdateData ?? false,
     ),
@@ -94,7 +96,7 @@ describe('games page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.games' })
+    expect(pageTitle()).toBe('menu.admin.games')
   })
 
   it.each([true, false])(

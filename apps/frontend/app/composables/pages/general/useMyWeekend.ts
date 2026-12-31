@@ -1,5 +1,8 @@
 import type { Ref } from 'vue'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import {
+  isTimetableActivity,
+  type TimetableActivity,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
@@ -71,20 +74,29 @@ export default async function useMyWeekend() {
     return payload?.ownMatches
   })
   const remindersLoad = useAsyncData('weekend-reminders', async () => {
-    return remindersAvailable() ? await $timetable.apiListReminders() : []
+    if (!remindersAvailable()) {
+      return []
+    }
+    const payload = await $timetable.apiListReminders()
+    return payload?.timetableIds
   })
   // The timetable is public, but only the reminded entries are shown, so it is needed with reminders only.
+  // The block lists the reminded entries alone, the reminders of the tournaments are not among its reminders.
   const timetableLoad = useAsyncData('weekend-timetable', async () => {
-    return remindersAvailable() ? await $timetable.apiList() : []
+    if (!remindersAvailable()) {
+      return []
+    }
+    const payload = await $timetable.apiList()
+    return payload ? payload.filter(isTimetableActivity) : null
   })
   // The balance shares the permission and the page of the orders, so it loads along with them and shares their gate.
   // It loads only while missing, since the balance's own subscription reloads it on a message, which should make one
   // request.
   const ordersLoad = useAsyncData('weekend-orders', async () => {
     const balanceLoad = ownBalance.loadMissing()
-    const orders = ownBalance.isAvailable.value
-      ? await $orders.apiOwnOrders()
-      : []
+    const orders = await (ownBalance.isAvailable.value
+      ? $orders.apiOwnOrders()
+      : [])
     await balanceLoad
     return orders
   })
@@ -118,7 +130,7 @@ export default async function useMyWeekend() {
     [],
   )
   const reminderIds = useLastLoaded<number[]>(remindersLoad.data, [])
-  const timetable = useLastLoaded<TimetableEntry[]>(timetableLoad.data, [])
+  const timetable = useLastLoaded<TimetableActivity[]>(timetableLoad.data, [])
   const ordersData = useLastLoaded<OrderEntry[]>(ordersLoad.data, [])
   const shifts = useLastLoaded<DutyShiftEntry[]>(dutyLoad.data, [])
   const posts = useLastLoaded<BoardPostEntry[]>(boardLoad.data, [])

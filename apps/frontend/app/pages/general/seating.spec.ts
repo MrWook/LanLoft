@@ -26,6 +26,7 @@ import useSeating from '~/composables/pages/general/useSeating'
 import useUser from '~/composables/useUser'
 import type { DraftSeat } from '~/utils/seating/draft'
 import Seating from './seating.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/general/useSeating', () => ({
   default: vi.fn(),
@@ -175,6 +176,8 @@ const ticket = (
   claimedAt: null,
   closedAt: null,
   answer: null,
+  userId: 4,
+  claimedName: null,
   asker: { id: 4, displayName: 'anna' },
   claimer: null,
   imageUrl: null,
@@ -217,7 +220,7 @@ describe('seating page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.seating' })
+    expect(pageTitle()).toBe('menu.general.seating')
   })
 
   it('should tell that there is no plan yet', async () => {

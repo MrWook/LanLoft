@@ -17,6 +17,7 @@ const body: PlaceOrderBody = {
   paymentMethodId: 1,
   note: 'ohne Zwiebeln',
   lines: [{ kind: OrderLineKind.ITEM, id: 3, quantity: 2 }],
+  expectedPrices: { 'item:3': 250 },
 }
 
 // Every call with the request it sends, the message path is the third argument
@@ -27,6 +28,11 @@ const requests: [string, (orders: Orders) => unknown, unknown[]][] = [
     'load the own balance',
     (o) => o.apiBalance(),
     ['/general/orders/balance', {}],
+  ],
+  [
+    'load the older bookings of the own balance',
+    (o) => o.apiBalance(9),
+    ['/general/orders/balance', { query: { before: 9 } }],
   ],
   [
     'place an order',

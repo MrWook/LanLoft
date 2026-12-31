@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import {
   ChatConversationKind,
@@ -7,7 +8,10 @@ import {
   type ChatConversation,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
+import usePresence from '~/composables/usePresence'
 import ChatSidebar from './ChatSidebar.vue'
+
+vi.mock('~/composables/usePresence')
 
 const conversation = (
   overrides: Partial<ChatConversation> = {},
@@ -18,6 +22,7 @@ const conversation = (
   partnerId: null,
   ownerId: null,
   isFeatureOwned: false,
+  isReadOnly: false,
   ownerFeature: null,
   memberIds: [],
   unreadCount: 0,
@@ -30,18 +35,30 @@ const conversation = (
 const renderSidebar = (
   conversations: ChatConversation[],
   onlineIds: number[] = [],
-) =>
-  renderComponent(ChatSidebar, {
+) => {
+  vi.mocked(usePresence).mockReturnValue({
+    presenceOf: (userId) => ({
+      userId,
+      state: onlineIds.includes(userId) ? 'online' : 'offline',
+      doNotDisturb: false,
+    }),
+    onlineIds: computed(() => new Set(onlineIds)),
+  })
+  return renderComponent(ChatSidebar, {
     props: {
       conversations,
       openId: null,
-      onlineIds: new Set(onlineIds),
       nicknameOf: (id: number) => (id === 8 ? 'Bert' : undefined),
       canWrite: true,
     },
   })
+}
 
 describe('ChatSidebar', () => {
+  beforeEach(() => {
+    vi.mocked(usePresence).mockReset()
+  })
+
   it('shows the unread badge as 10+ above 10 and the mention badge as @2', () => {
     renderSidebar([
       conversation({ id: 1, unreadCount: 11 }),
@@ -58,6 +75,24 @@ describe('ChatSidebar', () => {
     const crew = within(screen.getByTestId('chat-conversation-2'))
     expect(crew.getByText('3')).toBeVisible()
     expect(crew.getByText('@2')).toBeVisible()
+  })
+
+  it('shows a megaphone for a read-only room', () => {
+    renderSidebar([
+      conversation({ id: 1, isReadOnly: true }),
+      conversation({ id: 2, name: 'Lan' }),
+    ])
+
+    expect(
+      within(screen.getByTestId('chat-conversation-1')).getByTestId(
+        'chat-read-only-icon',
+      ),
+    ).toBeVisible()
+    expect(
+      within(screen.getByTestId('chat-conversation-2')).queryByTestId(
+        'chat-read-only-icon',
+      ),
+    ).toBeNull()
   })
 
   it("shows the tournament icon for a team's group", () => {
@@ -107,10 +142,12 @@ describe('ChatSidebar', () => {
 
     const direct = within(screen.getByTestId('chat-conversation-3'))
     expect(direct.getByText('Bert')).toBeVisible()
-    expect(direct.getByTestId('chat-online-dot')).toBeVisible()
+    expect(direct.getByTestId('presence-dot')).toHaveClass(
+      'presence-dot--online',
+    )
   })
 
-  it('shows no dot for an offline partner', () => {
+  it('shows the dot of an offline partner in red', () => {
     renderSidebar([
       conversation({
         id: 3,
@@ -120,7 +157,9 @@ describe('ChatSidebar', () => {
       }),
     ])
 
-    expect(screen.queryByTestId('chat-online-dot')).not.toBeInTheDocument()
+    expect(screen.getByTestId('presence-dot')).toHaveClass(
+      'presence-dot--offline',
+    )
   })
 
   it('says so below each empty section of chat groups and direct messages', () => {

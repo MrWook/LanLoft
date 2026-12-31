@@ -100,6 +100,12 @@ The set of navigation entries controlling which sections are shown to visitors.
 **Download**:
 A named, public download entry pointing to a stored file and an optional thumbnail image.
 
+**Download category**:
+A named section of the downloads page that the organizers order. A download has at most one; those without one are listed last under "Other", which is no category.
+
+**Must-have**:
+A download that every attendee should have before the party. It is listed first with a badge and named at the sign-up.
+
 **Feedback**:
 A message, ratings or both that an attendee submits, tied to the IP and username they submitted it under.
 
@@ -127,6 +133,14 @@ _Avoid_: Statistics, summary
 **Announcement**:
 A message the orga sends to everyone or to chosen Users, Tournaments, Permission groups, Seating plans, seating tables, seating areas or Games, as a push and in the app; a Scheduled announcement goes out at a set time.
 _Avoid_: Broadcast, news
+
+**Webhook**:
+A receiver outside LanLoft (a Discord channel or any service that takes JSON) that the admins set up in the settings to get the public Announcements and the results of the Tournaments; its URL is a secret.
+_Avoid_: Integration, hook, callback
+
+**Delivery**:
+One event on its way to one Webhook, tried up to four times; one that failed every try stays as failed until an admin clears it.
+_Avoid_: Message, job
 
 **Takeover**:
 An Announcement to everyone that holds the big screen for 30 seconds to 10 minutes with its message in large type and a chime, until it runs out or the orga ends it; a newer Takeover replaces the running one.
@@ -167,7 +181,7 @@ A vote for a Poll item, cast by a logged in User. A User votes once per Poll (on
 ### Tournaments
 
 **Tournament**:
-A competition run in one of seven modes (single elimination, elimination with placements, double elimination, groups + playoffs, round robin, free for all by rank points or by in-game score), going from draft through registration and an optional check-in to running and done.
+A competition run in one of eight modes (single elimination, elimination with placements, double elimination, groups + playoffs, round robin, Swiss, free for all by rank points or by in-game score), going from draft through registration and an optional check-in to running and done.
 _Avoid_: Bracket (only the elimination Matches of a Tournament, which may have several), cup, league
 
 **Tournament template**:
@@ -191,7 +205,7 @@ A Tournament team's position in the draw, 1 the best; it decides who meets whom 
 _Avoid_: Rank (a position within one Match), rating, and the database seed (`db:seed`, `seedExampleData.ts`)
 
 **Bye**:
-A Match that finishes on its own instead of being played: once the Matches feeding it are done, it holds no more teams than move on, so they all move on at once. A team that drops out does not make a Bye: an admin enters a result in which it loses.
+A Match that finishes on its own instead of being played: once the Matches feeding it are done, it holds no more teams than move on, so they all move on at once. In a Swiss round with an odd number of teams, the last team of the table without one so far gets the Bye, which counts as a win. A team that drops out does not make a Bye: an admin enters a result in which it loses, or, in a Swiss round, takes the team out (Withdrawn team).
 _Avoid_: Free win, walkover
 
 **Match**:
@@ -210,8 +224,24 @@ _Avoid_: Losers bracket (double elimination's second chance), consolation bracke
 In double elimination, the second grand final, played only when the losers bracket's champion wins the first one: both teams have then lost once, so the second one decides.
 _Avoid_: Rematch, second final
 
+**Swiss round**:
+One round of a Swiss Tournament: every team meets a team with the same points or close to them that it has not met yet, paired from the table once the round before is done. A win counts 1, a draw ½ (only a Swiss round allows one), a loss 0.
+_Avoid_: Group stage, matchday
+
+**Buchholz**:
+The tiebreak of the Swiss table: the sum of the points of a team's opponents. Ties after it go to the median Buchholz (without the best and the worst opponent), then Sonneborn-Berger (the points of the beaten opponents, half of those of a draw), then the Seed.
+_Avoid_: Strength of schedule, SoS
+
+**Top cut**:
+The single elimination the best 2, 4 or 8 teams of the Swiss table play after the last Swiss round, seeded by the table; it decides the first places.
+_Avoid_: Playoffs (the knockout of groups + playoffs), final round
+
+**Withdrawn team**:
+A Tournament team an admin took out of a running Swiss Tournament: its open Match goes to the opponent, it is drawn no more, and each round it misses counts as a loss.
+_Avoid_: Disqualified, dropped (alone), forfeit
+
 **Standings**:
-The places of a Tournament's teams, best first, computed from its Matches whenever they are read and never stored; equal teams share a place.
+The places of a Tournament's teams, best first, computed from its Matches whenever they are read and never stored; equal teams share a place, except in Swiss, whose tiebreaks decide every place.
 _Avoid_: Ranking, leaderboard (the free-for-all view), table (a group's or the round robin's points table)
 
 ### Orders (Concessions)
@@ -233,6 +263,10 @@ An attendee's purchase of Items and/or Item groups, tracked through a status lif
 
 **Order item**:
 A single line (an Item or Item group, with quantity and price) within an Order; a snapshot that keeps its name, price and contents when the catalog changes.
+
+**Discount**:
+A lower price for everyone on chosen Items, Item groups or Item tags, a share off or a fixed price, between a start and an end and optionally only in a daily window; an Order item keeps the list price next to the price charged.
+_Avoid_: Promotion, coupon (a sale is one at the counter)
 
 **Payment method**:
 How an Order is paid: manual (cash or whatever the counter takes) or balance.

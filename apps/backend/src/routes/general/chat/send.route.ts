@@ -16,6 +16,9 @@ import pingChatMessage from '../../../services/chat/pingChatMessage'
 import publishChatEvent from '../../../services/chat/publishChatEvent'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 import assertNoDirectBlock from './helper/assertNoDirectBlock'
+import canModerateChat, {
+  CHAT_MODERATE_PERMISSION,
+} from './helper/canModerateChat'
 import loadReadableConversation from './helper/loadReadableConversation'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -28,6 +31,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: chatMessageTypebox,
       400: { $ref: 'HttpError' },
+      403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
       429: { $ref: 'HttpError' },
     },
@@ -41,6 +45,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         name: 'chatWrite',
         // Private messages are no admin record
         audit: false,
+        // Only a moderator writes into a read-only room
+        checkedPermissions: [CHAT_MODERATE_PERMISSION],
         // A chat is quick, but a script posting into a room would flood every phone and every socket
         rateLimit: {
           max: 20,
@@ -68,6 +74,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const conversations = new ChatConversationsRepository(fastify.db)
       const blocks = new ChatBlocksRepository(fastify.db)
       const messages = new ChatMessagesRepository(fastify.db)
+
+      // A reply is a send as well, so one check before both
+      if (conversation.isReadOnly) {
+        const isModerator = await canModerateChat(fastify.db, request.user)
+        if (!isModerator) {
+          throw fastify.customErrors.chatRoomReadOnly({
+            origin: 'chatWrite',
+          })
+        }
+      }
 
       await assertNoDirectBlock(fastify, conversation, userId)
 
@@ -112,14 +128,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         )
       }
 
-      const messageId = await messages.create({
+      // The repository checks the membership again under the conversation's lock, as the viewer may have been
+      // removed from the chat group since loadReadableConversation.
+      const created = await messages.create({
         conversationId: conversation.id,
         authorId: userId,
         body,
         replyToMessageId: replyToMessageId ?? null,
         mentionedUserIds,
       })
-      const message = await messages.toChatMessage(messageId)
+      if (created.status === 'notFound') {
+        throw fastify.customErrors.notFound({ origin: 'chatWrite' })
+      }
+      const message = await messages.toChatMessage(created.id)
       if (!message) {
         throw fastify.customErrors.notFound({ origin: 'chatWrite' })
       }

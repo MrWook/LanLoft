@@ -18,6 +18,7 @@ import usePolls from '~/composables/pages/general/usePolls'
 import useUser from '~/composables/useUser'
 import pollInterval from '~/utils/pollInterval'
 import Poll from './poll.vue'
+import { pageTitle } from '~~/tests/utils/pageTitle'
 
 vi.mock('~/composables/pages/general/usePolls', () => ({
   default: vi.fn(),
@@ -190,7 +191,7 @@ describe('poll page', () => {
 
     await renderPage()
 
-    expect(useHead).toHaveBeenCalledWith({ title: 'menu.party.poll' })
+    expect(pageTitle()).toBe('menu.party.poll')
   })
 
   it('should show the open polls ending first first, then the closed ones ended last first', async () => {

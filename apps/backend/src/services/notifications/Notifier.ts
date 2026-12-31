@@ -10,7 +10,7 @@ import type NotificationPreferencesRepository from '../../db/repository/Notifica
 import type SettingsRepository from '../../db/repository/Settings'
 import { DEFAULT_TIME_ZONE } from '../../db/repository/Settings'
 import { NotificationKey, notificationPath, notificationText } from './messages'
-import { isQuietForUser } from './quietHours'
+import { isDoNotDisturbAt, isQuietForUser } from './quietHours'
 
 export interface AnnouncementResult {
   outcome: 'sent' | 'nobody' | 'recipientGone' | 'failed'
@@ -159,8 +159,9 @@ export default class Notifier {
         return { outcome: 'nobody', id: null }
       }
 
-      const pushUserIds =
-        userIds === null ? await this.dependencies.activeUserIds() : targets
+      const pushUserIds = await (userIds === null
+        ? this.dependencies.activeUserIds()
+        : targets)
       return await this.deliver(
         message,
         NotificationArea.ANNOUNCEMENTS,
@@ -262,8 +263,9 @@ export default class Notifier {
     return { outcome: 'sent', id: created.id }
   }
 
-  // A recipient is silent when they muted the area of the notification or it is night for them; the night counts for
-  // every notification, MATCH_READY and ORDER_READY included, except the keys that break through it.
+  // A recipient is silent when they muted the area of the notification, it is night for them or they set do not
+  // disturb; the night and do not disturb count for every notification, MATCH_READY and ORDER_READY included, except
+  // the keys that break through them.
   private async findSilentUserIds(
     recipients: number[],
     area: NotificationArea,
@@ -271,10 +273,9 @@ export default class Notifier {
   ): Promise<number[]> {
     const { settings, preferences } = this.dependencies
     const timeZone = (await settings.findValue('timeZone')) ?? DEFAULT_TIME_ZONE
-    const defaults = {
-      start: await settings.findValue('quietHoursStart'),
-      end: await settings.findValue('quietHoursEnd'),
-    }
+    const start = await settings.findValue('quietHoursStart')
+    const end = await settings.findValue('quietHoursEnd')
+    const defaults = { start, end }
     const byUser = await preferences.findByUserIds(recipients)
     const now = this.now()
     return recipients.filter((id) => {
@@ -282,7 +283,9 @@ export default class Notifier {
       const user = byUser.get(id)
       return (
         (user?.mutedAreas.includes(area) ?? false) ||
-        (!isQuietHoursExempt && isQuietForUser(now, user, defaults, timeZone))
+        (!isQuietHoursExempt &&
+          (isQuietForUser(now, user, defaults, timeZone) ||
+            isDoNotDisturbAt(now, user)))
       )
     })
   }

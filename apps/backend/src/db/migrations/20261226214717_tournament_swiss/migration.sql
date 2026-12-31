@@ -1,0 +1,3 @@
+ALTER TABLE `tournaments` MODIFY COLUMN `mode` enum('singleElimination','placementElimination','doubleElimination','groupsPlayoffs','ffaRankPoints','ffaScore','roundRobin','swiss') NOT NULL;--> statement-breakpoint
+ALTER TABLE `tournamentTeams` MODIFY COLUMN `status` enum('registered','checkedIn','playing','notStarted','withdrawn') DEFAULT 'registered' NOT NULL;--> statement-breakpoint
+ALTER TABLE `tournamentTemplates` MODIFY COLUMN `mode` enum('singleElimination','placementElimination','doubleElimination','groupsPlayoffs','ffaRankPoints','ffaScore','roundRobin','swiss') NOT NULL;

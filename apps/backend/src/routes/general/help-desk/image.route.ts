@@ -36,11 +36,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
       const token = await verify()
-      const session =
-        token === null || typeof token.exp !== 'number'
-          ? null
-          : await findSessionUser(fastify.db, token)
-      if (token === null || session === null) {
+      const session = await (token === null || typeof token.exp !== 'number'
+        ? null
+        : findSessionUser(fastify.db, token))
+      // A user who must change the password is refused every protected route, as findRequestUser refuses them, so
+      // the picture of a ticket stays held back from them too.
+      if (token === null || session === null || session.mustChangePassword) {
         throw fastify.customErrors.authenticationNeeded({
           origin: 'helpDeskImage',
         })

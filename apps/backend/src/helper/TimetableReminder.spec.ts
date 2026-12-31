@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TimetableReminder, { REMINDER_LEAD_MINUTES } from './TimetableReminder'
 import { NotificationKey } from '../services/notifications/messages'
 import type { DueTimetableReminder } from '../db/repository/TimetableReminders'
+import type { DueTournamentReminder } from '../db/repository/TournamentReminders'
 
 const now = new Date('2026-11-20T12:00:00Z')
 const due = (
@@ -20,12 +21,38 @@ const markSent =
   vi.fn<
     (timetableId: number, start: Date, userIds: number[]) => Promise<void>
   >()
+const dueTournament = (
+  overrides: Partial<DueTournamentReminder>,
+): DueTournamentReminder => ({
+  tournamentId: 3,
+  title: 'LAN Cup',
+  start: new Date('2026-11-20T12:08:00Z'),
+  userIds: [5, 9],
+  ...overrides,
+})
+
+const findDueTournaments =
+  vi.fn<(now: Date, lead: number) => Promise<DueTournamentReminder[]>>()
+const markSentTournament =
+  vi.fn<
+    (
+      tournamentId: number,
+      start: Date,
+      userIds: readonly number[],
+    ) => Promise<void>
+  >()
+const showTournaments = vi.fn<() => Promise<boolean>>()
 const notify = vi.fn()
 const log = { error: vi.fn() }
 
 const createReminder = () =>
   new TimetableReminder({
     repository: { findDue, markSent },
+    tournamentRepository: {
+      findDue: findDueTournaments,
+      markSent: markSentTournament,
+    },
+    showTournaments,
     notifier: { notify },
     timeZone: async () => 'Europe/Berlin',
     now: () => now,
@@ -37,6 +64,9 @@ describe('TimetableReminder', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     findDue.mockReset().mockResolvedValue([])
     markSent.mockReset().mockResolvedValue()
+    findDueTournaments.mockReset().mockResolvedValue([])
+    markSentTournament.mockReset().mockResolvedValue()
+    showTournaments.mockReset().mockResolvedValue(true)
     notify.mockReset().mockResolvedValue(true)
     log.error.mockReset()
   })
@@ -131,5 +161,73 @@ describe('TimetableReminder', () => {
     await reminder.stop()
     await vi.advanceTimersByTimeAsync(120_000)
     expect(findDue).toHaveBeenCalledTimes(2)
+  })
+
+  describe('tournament starts', () => {
+    it('reminds the setters and the team members', async () => {
+      findDueTournaments.mockResolvedValue([dueTournament({})])
+
+      await createReminder().runNow()
+
+      expect(findDueTournaments).toHaveBeenCalledExactlyOnceWith(
+        now,
+        REMINDER_LEAD_MINUTES,
+      )
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        [5, 9],
+        NotificationKey.TOURNAMENT_REMINDER,
+        { title: 'LAN Cup', time: '13:08', tournamentId: 3 },
+      )
+      expect(markSentTournament).toHaveBeenCalledExactlyOnceWith(
+        3,
+        new Date('2026-11-20T12:08:00Z'),
+        [5, 9],
+      )
+    })
+
+    it('reminds of the tournaments when no entry is due', async () => {
+      findDue.mockResolvedValue([])
+      findDueTournaments.mockResolvedValue([dueTournament({})])
+
+      await createReminder().runNow()
+
+      expect(notify).toHaveBeenCalledOnce()
+    })
+
+    it('leaves a tournament unsent when its notification could not be stored', async () => {
+      findDueTournaments.mockResolvedValue([
+        dueTournament({}),
+        dueTournament({ tournamentId: 4 }),
+      ])
+      notify.mockResolvedValueOnce(false)
+
+      await createReminder().runNow()
+
+      expect(markSentTournament).toHaveBeenCalledExactlyOnceWith(
+        4,
+        expect.any(Date),
+        expect.any(Array),
+      )
+    })
+
+    it('reminds of the tournaments when the entries fail', async () => {
+      findDue.mockRejectedValue(new Error('db down'))
+      findDueTournaments.mockResolvedValue([dueTournament({})])
+
+      await createReminder().runNow()
+
+      expect(log.error).toHaveBeenCalledOnce()
+      expect(notify).toHaveBeenCalledOnce()
+    })
+
+    it('does not remind when the setting is off', async () => {
+      showTournaments.mockResolvedValue(false)
+      findDueTournaments.mockResolvedValue([dueTournament({})])
+
+      await createReminder().runNow()
+
+      expect(findDueTournaments).not.toHaveBeenCalled()
+      expect(notify).not.toHaveBeenCalled()
+    })
   })
 })

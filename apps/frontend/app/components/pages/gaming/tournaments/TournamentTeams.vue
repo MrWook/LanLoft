@@ -92,6 +92,16 @@
               data-testid="team-remove"
               @click="$emit('removeTeam', team)"
             />
+            <VBtn
+              v-if="canWithdraw(team)"
+              :icon="mdiFlagOutline"
+              :aria-label="$t('pages.tournaments.admin.withdrawTeam')"
+              :title="$t('pages.tournaments.admin.withdrawTeam')"
+              density="compact"
+              variant="plain"
+              data-testid="team-withdraw"
+              @click="$emit('withdraw', team)"
+            />
           </template>
           <template #widget-content>
             <div class="team-card__chips">
@@ -164,6 +174,11 @@
                   size="small"
                 />
                 <span class="team-card__member-name">{{ member.name }}</span>
+                <!-- a guest has no account, so no presence -->
+                <PresenceDot
+                  v-if="member.userId !== null"
+                  :user-id="member.userId"
+                />
                 <VChip
                   v-if="member.isCaptain"
                   :prepend-icon="mdiCrown"
@@ -210,6 +225,8 @@
               :prepend-icon="mdiAccountPlusOutline"
               color="primary"
               variant="tonal"
+              :loading="isOwnPending"
+              :disabled="isOwnPending"
               data-testid="team-join"
               @click="$emit('join', team)"
             >
@@ -241,6 +258,8 @@
                     : mdiCheckCircleOutline
                 "
                 variant="text"
+                :loading="isCheckInPending(team)"
+                :disabled="isCheckInPending(team)"
                 data-testid="team-check-in"
                 @click="$emit('adminCheckIn', team, !isCheckedIn(team))"
               >
@@ -256,6 +275,7 @@
                 v-if="canLeave(team)"
                 :prepend-icon="mdiLogout"
                 variant="text"
+                :disabled="isOwnPending"
                 data-testid="team-leave"
                 @click="$emit('leave')"
               >
@@ -280,11 +300,13 @@ import {
   mdiCloseCircleOutline,
   mdiCrown,
   mdiDeleteOutline,
+  mdiFlagOutline,
   mdiFormatListNumbered,
   mdiLogout,
   mdiPencil,
   mdiPlus,
 } from '@mdi/js'
+import PresenceDot from '~/components/PresenceDot.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import { teamStatusColors } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import { sortTeamsBySeed } from '~/components/pages/gaming/tournaments/tournamentTeamOrder'
@@ -295,6 +317,8 @@ import type {
   TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
+  TournamentMatchStage,
+  TournamentMode,
   TournamentStatus,
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -303,9 +327,16 @@ type Member = TournamentDetailsTeam['members'][number]
 
 interface Props {
   details: TournamentDetails
+  // the user's own join is running, so the buttons of their membership wait for it
+  isOwnPending?: boolean
+  // an admin's check-in of the team is running
+  isCheckInPending?: (team: TournamentDetailsTeam) => boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  isOwnPending: false,
+  isCheckInPending: () => false,
+})
 defineEmits<{
   join: [team: TournamentDetailsTeam]
   leave: []
@@ -315,6 +346,7 @@ defineEmits<{
   editSeeds: []
   removeMember: [team: TournamentDetailsTeam, member: Member]
   removeTeam: [team: TournamentDetailsTeam]
+  withdraw: [team: TournamentDetailsTeam]
   addMember: [team: TournamentDetailsTeam]
   adminCheckIn: [team: TournamentDetailsTeam, checkedIn: boolean]
 }>()
@@ -374,6 +406,17 @@ const canEditSeeds = computed(
 const canRemoveTeam = computed(
   () => isBeforeStart.value && $tournaments.isAllowedToRemoveTeam.value,
 )
+
+// A team drops out of a running Swiss tournament only during its rounds: the top cut is a bracket, where a team that
+// stops playing loses its match instead
+const canWithdraw = (team: TournamentDetailsTeam) =>
+  props.details.tournament.mode === TournamentMode.SWISS &&
+  status.value === TournamentStatus.RUNNING &&
+  team.status === TournamentTeamStatus.PLAYING &&
+  !props.details.matches.some(
+    (match) => match.stage === TournamentMatchStage.PLAYOFFS,
+  ) &&
+  $tournaments.isAllowedToWithdraw.value
 
 const hasFreeSlot = (team: TournamentDetailsTeam) =>
   team.members.length < teamSize.value

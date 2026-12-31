@@ -188,7 +188,7 @@ interface Row {
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.system.launcher'),
+  title: computed(() => $i18n.t('menu.system.launcher')),
 })
 
 const $launcher = useLauncherSettings()

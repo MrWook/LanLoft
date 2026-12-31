@@ -49,6 +49,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           user.userId,
           { ...request.body, note: request.body.note.trim() },
           new Date(),
+          shop.timeZone,
         )
       } catch (error) {
         return rethrowOrderError(fastify, error, 'ordersCreate')

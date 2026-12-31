@@ -8,6 +8,7 @@ const toChatRoom = (row: ChatConversationsTable): ChatRoom => ({
   ownerFeature: row.ownerFeature,
   ownerFeatureId: row.ownerFeatureId,
   lastMessageId: row.lastMessageId,
+  isReadOnly: row.isReadOnly,
   createdAt: row.createdAt.toISOString(),
 })
 

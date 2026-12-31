@@ -6,6 +6,7 @@ import {
   editUserBodySchema,
   editUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
+import DownloadsRepository from '../../../db/repository/Downloads'
 import UsersRepository from '../../../db/repository/Users'
 import type { UsersTable } from '../../../db/schema/users'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
@@ -50,8 +51,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           LiveUpdateTopic.USERS,
           LiveUpdateTopic.SEATING,
           LiveUpdateTopic.HELP_DESK,
-          // the group and isSuper decide what the user holds
+          // the username shows on these pages too (the announcements name their recipients and the scheduler of a
+          // planned one), and a linked player of a user who isn't active falls back to the name the ETI reports
+          LiveUpdateTopic.ANNOUNCEMENTS,
+          LiveUpdateTopic.BOARD,
+          LiveUpdateTopic.DUTY,
+          LiveUpdateTopic.FOOD_RUNS,
+          LiveUpdateTopic.PLAYING,
+          LiveUpdateTopic.GAME_SEARCH,
+          LiveUpdateTopic.TOURNAMENTS,
+          LiveUpdateTopic.ORDERS,
+          // the group and isSuper decide what the user holds, and the group list counts the users of each group
           LiveUpdateTopic.PERMISSIONS,
+          LiveUpdateTopic.PERMISSION_GROUPS,
         ],
       },
     },
@@ -71,16 +83,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const passwordChangedAt = request.body.password
         ? passwordChangedNow(userData.passwordChangedAt)
         : null
-      const password = request.body.password
-        ? await bcrypt.hash(
+      const password = await (request.body.password
+        ? bcrypt.hash(
             request.body.password,
             fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
           )
-        : null
+        : null)
       // the fields this route edits, never the whole body; the flag and the password only when the body has them, so
       // an edit without them never writes back a flag or a hash it read before a change
+      // The collation ignores trailing spaces only, so a leading one would let a name pass the check next to the same
+      // name without it
+      const username = request.body.username.trim()
       const values = {
-        username: request.body.username,
+        username,
         status: request.body.status,
         permissionGroupId: request.body.permissionGroupId,
         mustChangePassword: request.body.mustChangePassword,
@@ -153,11 +168,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
         // the username index doesn't know the nicknames, so a new name is checked and taken under the name lock;
         // the user may keep their own
-        if (request.body.username !== current.username) {
-          const isTaken = await users.isNameTaken(
-            request.body.username,
-            current.id,
-          )
+        if (username !== current.username) {
+          const isTaken = await users.isNameTaken(username, current.id)
           if (isTaken) {
             throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
           }
@@ -184,6 +196,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           throw error
         }
       }
+      // The push names the must-have downloads, so a new user knows what to fetch before the party. The count is read
+      // before the update, so a failing read fails the request while the user is still registered and the push is not
+      // lost with an activation that is already saved. The locked row equals what the form loaded, or the update fails.
+      const isActivation =
+        loaded.status === UserStatus.REGISTERED &&
+        request.body.status === UserStatus.ACTIVE
+      let mustHaveCount = 0
+      if (isActivation) {
+        mustHaveCount = await new DownloadsRepository(
+          fastify.db,
+        ).countMustHaves()
+      }
       // a user deleted since the read is neither updated nor told about an approval
       const updatedUser = await updateUser()
       if (!updatedUser) {
@@ -207,7 +231,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         await fastify.notifier.notify(
           [userData.id],
           NotificationKey.SIGN_UP_APPROVED,
-          {},
+          { mustHaveCount },
           request.user?.userId,
         )
       }
@@ -219,7 +243,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           reply,
           {
             id: userData.id,
-            username: request.body.username,
+            username,
             permissionGroupId: request.body.permissionGroupId,
             isSuper,
             passwordChangedAt,

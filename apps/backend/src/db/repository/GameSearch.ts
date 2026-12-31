@@ -5,6 +5,7 @@ import gameSearchTable, { type GameSearchTable } from '../schema/gameSearch'
 import gameSearchUsersTable from '../schema/gameSearchUsers'
 import gamesTable from '../schema/independent/games'
 import usersTable from '../schema/users'
+import isMissingReference from '../isMissingReference'
 import syncSearchGroup from '../../services/chat/syncSearchGroup'
 import {
   type FeatureGroupChange,
@@ -142,18 +143,31 @@ class GameSearchRepository {
           throw new GameSearchError(ErrorCodes.gameSearchAlreadyCreated)
         }
 
-        const [{ id }] = await transaction
-          .insert(gameSearchTable)
-          .values({
-            gameName: games[0].name,
-            note: search.note,
-            maxPlayers: search.maxPlayers,
-            status: GameSearchStatus.OPEN,
-            creatorUserId: userId,
-            createdAt: now,
-            statusChangedAt: now,
-          })
-          .$returningId()
+        // The read above locks nothing, so a merge can delete the game before the insert, whose foreign key check then
+        // waits for the merge and fails once it commits
+        let inserted: { id: number }[]
+        try {
+          inserted = await transaction
+            .insert(gameSearchTable)
+            .values({
+              gameName: games[0].name,
+              note: search.note,
+              maxPlayers: search.maxPlayers,
+              status: GameSearchStatus.OPEN,
+              creatorUserId: userId,
+              createdAt: now,
+              statusChangedAt: now,
+            })
+            .$returningId()
+        } catch (error) {
+          if (
+            isMissingReference(error, 'gameSearch_gameName_games_name_fkey')
+          ) {
+            throw new GameSearchError(ErrorCodes.gameDoesNotExists)
+          }
+          throw error
+        }
+        const [{ id }] = inserted
         await transaction
           .insert(gameSearchUsersTable)
           .values({ gameSearchId: id, userId, joinedAt: now })

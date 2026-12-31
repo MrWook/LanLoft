@@ -102,6 +102,72 @@ describe('usePermissions', () => {
       expect(keys(userMenu.value)).toEqual([{ general: ['rules'] }])
     })
 
+    // A group that needs no permission itself, whose only active child is gated: the spread of the entry kept the
+    // unfiltered children, switched-off pages included
+    it('should drop a group the user may see none of the children of', () => {
+      setMenu([
+        {
+          id: 1,
+          key: 'party',
+          isActive: true,
+          children: [
+            {
+              id: 2,
+              key: 'duty',
+              isActive: true,
+              needPermission: true,
+              permissionRouteName: 'dutyList',
+              props: { to: '/general/duty' },
+            },
+            {
+              id: 3,
+              key: 'poll',
+              isActive: false,
+              props: { to: '/general/poll' },
+            },
+          ],
+        },
+        { id: 4, key: 'home', isActive: true, props: { to: '/home' } },
+      ])
+      const { userMenu } = usePermissions()
+
+      expect(keys(userMenu.value)).toEqual(['home'])
+
+      grantPermissions('dutyList')
+
+      expect(keys(userMenu.value)).toEqual([{ party: ['duty'] }, 'home'])
+    })
+
+    // The sidebar reads an entry with children as a heading, so a page whose children are all hidden has to lose them
+    // to stay a link
+    it('should keep a group that is a page of its own as a link without children', () => {
+      setMenu([
+        {
+          id: 1,
+          key: 'party',
+          isActive: true,
+          props: { to: '/general/party' },
+          children: [
+            {
+              id: 2,
+              key: 'duty',
+              isActive: true,
+              needPermission: true,
+              permissionRouteName: 'dutyList',
+              props: { to: '/general/duty' },
+            },
+          ],
+        },
+      ])
+      const { userMenu } = usePermissions()
+
+      expect(keys(userMenu.value)).toEqual(['party'])
+
+      grantPermissions('dutyList')
+
+      expect(keys(userMenu.value)).toEqual([{ party: ['duty'] }])
+    })
+
     it('should update the menu after login', async () => {
       const { userMenu } = usePermissions()
       const { user } = useUser()

@@ -62,6 +62,15 @@
         </td>
         <td class="tournament-table__team">
           {{ entry.name ?? $t('pages.tournaments.match.unknownTeam') }}
+          <VChip
+            v-if="entry.isWithdrawn"
+            class="tournament-table__withdrawn"
+            size="x-small"
+            variant="tonal"
+            data-testid="tournament-table-withdrawn"
+          >
+            {{ $t('pages.tournaments.table.withdrawn') }}
+          </VChip>
           <span v-if="entry.isOwn" class="d-sr-only">
             {{ $t('pages.tournaments.teams.ownTeam') }}
           </span>
@@ -84,6 +93,7 @@ import { mdiArrowRightBold } from '@mdi/js'
 import type { TournamentTableColumn } from '~/components/pages/gaming/tournaments/tournamentTableColumn'
 import type { TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
+import { TournamentTeamStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 interface Props {
   // best first
@@ -103,12 +113,34 @@ const props = withDefaults(defineProps<Props>(), {
   compact: false,
 })
 
+const withdrawnTeamIds = computed(
+  () =>
+    new Set(
+      props.teams
+        .filter(({ status }) => status === TournamentTeamStatus.WITHDRAWN)
+        .map(({ id }) => id),
+    ),
+)
+
+// The best teams still playing go through: a team that dropped out keeps its row but takes no spot
+const advancingTeamIds = computed(
+  () =>
+    new Set(
+      props.rows
+        .filter(({ teamId }) => !withdrawnTeamIds.value.has(teamId))
+        .slice(0, props.advanceCount)
+        .map(({ teamId }) => teamId),
+    ),
+)
+
 const entries = computed(() =>
-  props.rows.map((row, index) => ({
+  props.rows.map((row) => ({
     row,
-    name: props.teams.find((team) => team.id === row.teamId)?.name,
+    name: props.teams.find(({ id }) => id === row.teamId)?.name,
     isOwn: row.teamId === props.ownTeamId,
-    isAdvancing: index < props.advanceCount,
+    isAdvancing: advancingTeamIds.value.has(row.teamId),
+    // A team that dropped out of a Swiss tournament keeps its row, the rounds it missed count as lost
+    isWithdrawn: withdrawnTeamIds.value.has(row.teamId),
   })),
 )
 </script>
@@ -162,6 +194,10 @@ $place-width: 5rem;
   overflow-wrap: break-word;
   hyphens: auto;
   border-inline-end: var(--arena-seam);
+}
+
+.tournament-table__withdrawn {
+  margin-inline-start: 4px;
 }
 
 .tournament-table__total {

@@ -25,13 +25,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'gamesMerge',
-        // the players of the ETI id, the servers of the GameDig id and the tournaments and game searches of the
-        // source now show the merged game
+        // the players of the ETI id, the servers of the GameDig id and the tournaments, game searches and downloads
+        // of the source now show the merged game
         liveUpdateTopics: [
           LiveUpdateTopic.PLAYING,
           LiveUpdateTopic.GAME_SERVERS,
           LiveUpdateTopic.TOURNAMENTS,
           LiveUpdateTopic.GAME_SEARCH,
+          LiveUpdateTopic.DOWNLOADS,
         ],
       },
     },

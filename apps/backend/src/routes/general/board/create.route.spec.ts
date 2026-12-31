@@ -7,6 +7,9 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import createBoardPostRoute from './create.route'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import type { ErrorBody } from '~/tests/utils/errorBody'
+import { missingReferenceError } from '~/tests/utils/missingReferenceError'
 
 const post = (payload: object) =>
   injectAs(createBoardPostRoute, {
@@ -54,6 +57,17 @@ describe('POST /general/board', () => {
       body: 'Black, left cup broken',
       createdAt: new Date('2026-11-21T12:00:00.000Z'),
     })
+  })
+
+  it('should answer userNotFound when the author is deleted mid-request', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'create').mockRejectedValue(
+      missingReferenceError('boardPosts', 'boardPosts_userId_users_id_fkey'),
+    )
+
+    const response = await post({ kind: 'lost', title: 'Headset', body: '' })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
   })
 
   it('should store an empty body as none', async () => {

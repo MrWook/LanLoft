@@ -100,7 +100,11 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
     ),
   )
 
-  const isAllowed = () => $permissions.checkPermissionByRouteName('chatList')
+  // Nor while the viewer has to change the password: the backend refuses everything but that change until then, and
+  // the toast of that refusal would cover the one of the login.
+  const isAllowed = () =>
+    !user.value.mustChangePassword &&
+    $permissions.checkPermissionByRouteName('chatList')
 
   // One load runs at a time and at most one more waits behind it, however many events ask for one meanwhile.
   const queue = { isRunning: false, isPending: false, withBlocks: false }

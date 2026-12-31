@@ -34,6 +34,19 @@ class SettingsRepository {
       .execute()
   }
 
+  // Locks the row like lock and reads its value with the same statement. A locking read sees the newest committed
+  // value, while a plain read in a repeatable-read transaction (the archive of a party) sees its snapshot, which may be
+  // older than the row it just locked.
+  async lockValue(name: string): Promise<string | null> {
+    const result = await this.db
+      .select({ value: settingsTable.value })
+      .from(settingsTable)
+      .where(eq(settingsTable.name, name))
+      .for('update')
+      .execute()
+    return result.at(0)?.value ?? null
+  }
+
   // Sets the value only when it differs and resolves whether this call changed the row, so of several callers racing
   // for the same change only one gets true
   async change(name: string, value: string): Promise<boolean> {

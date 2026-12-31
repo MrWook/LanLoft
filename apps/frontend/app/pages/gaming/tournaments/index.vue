@@ -85,7 +85,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.gaming.tournaments'),
+  title: computed(() => $i18n.t('menu.gaming.tournaments')),
 })
 
 const $tournaments = useTournaments()
@@ -107,9 +107,10 @@ watch(
 const { data: templateData, refresh: refreshTemplates } = await useAsyncData(
   'tournament-templates',
   async () => {
-    return $tournaments.isAllowedToListTemplates.value
-      ? await $tournaments.apiTemplateList()
-      : null
+    if (!$tournaments.isAllowedToListTemplates.value) {
+      return null
+    }
+    return await $tournaments.apiTemplateList()
   },
 )
 const templates = useLastLoaded<TournamentTemplate[]>(templateData, [])

@@ -22,6 +22,7 @@ const updatedUser = {
   quietHoursMode: QuietHoursMode.DEFAULT,
   quietHoursStart: null,
   quietHoursEnd: null,
+  doNotDisturbUntil: null,
   nickname: null,
   clanTag: null,
   steam: null,

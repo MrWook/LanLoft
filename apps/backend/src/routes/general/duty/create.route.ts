@@ -33,7 +33,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const fields = await parseShift(fastify, request.body, 'dutyCreate')
       try {
-        return { id: await new DutyShiftsRepository(fastify.db).create(fields) }
+        const id = await new DutyShiftsRepository(fastify.db).create(fields)
+        return { id }
       } catch (error) {
         if (isMissingShiftUser(error)) {
           throw fastify.customErrors.userNotFound({ origin: 'dutyCreate' })

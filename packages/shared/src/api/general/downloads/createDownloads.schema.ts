@@ -48,6 +48,20 @@ export const createDownloadsBodySchema = Type.Object({
       value: Type.String(),
     }),
   ),
+  // The id of a download category, empty for none. The route checks that the category exists.
+  categoryId: Type.Optional(
+    Type.Object({ value: Type.String({ pattern: '^\\d{0,10}$' }) }),
+  ),
+  // The name of a game of the party, empty for none. The route checks that the game exists.
+  gameName: Type.Optional(
+    Type.Object({
+      value: Type.String({ maxLength: DOWNLOAD_NAME_MAX_LENGTH }),
+    }),
+  ),
+  // a form field is text, a missing field counts as false
+  isMustHave: Type.Optional(
+    Type.Object({ value: Type.String({ pattern: '^(true|false)?$' }) }),
+  ),
 })
 
 export const createDownloadsPayloadSchema = Type.Object({

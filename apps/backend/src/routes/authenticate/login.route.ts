@@ -26,9 +26,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       fastify.config.APP_STATIC.password.bcryptCost,
     ))
 
-  // The name about as the collation compares it: without accents, case and trailing spaces
+  // The name about as the collation compares it: without accents, case, the spaces around it and the invisible format
+  // characters the collation ignores, so a zero-width space doesn't start a count of its own
   const normalizeUsername = (username: string) =>
-    username.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trimEnd()
+    username
+      .normalize('NFKD')
+      .replace(/[\p{M}\p{Cf}]/gu, '')
+      .toLowerCase()
+      .trim()
 
   // A try counts for the user's id, since the database finds a user by every spelling its collation takes for the
   // same name, which would each get tries of their own; and for the normalized name, known or not, so whether a lock
@@ -67,11 +72,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const { username, password } = request.body
+      const { password } = request.body
+      // the names are stored trimmed, and the collation ignores only the trailing spaces
+      const username = request.body.username.trim()
       const usersRepository = new UsersRepository(fastify.db)
       const user = await usersRepository.findByUsername(username)
 
       const attemptsKeys = attemptsKeysOf(request.ip, username, user)
+      // A password changed since the first failure lifts the lock, so the one the help desk reset for a guest who
+      // locked themselves out works at once
+      const passwordChangedAt = user?.passwordChangedAt
+      if (passwordChangedAt) {
+        attemptsKeys.forEach((key) => {
+          failedLogins.resetIfStartedBefore(key, passwordChangedAt.getTime())
+        })
+      }
       if (attemptsKeys.some((key) => failedLogins.isLocked(key))) {
         throw fastify.customErrors.tooManyRequests({ origin: 'login' })
       }

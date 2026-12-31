@@ -141,4 +141,33 @@ describe('useGlobalSearch', () => {
 
     expect(search.groups.value).toEqual(payload('wifi').groups)
   })
+
+  it('should ask again in the language switched to', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload('wifi'))
+    const { locale } = useI18n()
+    const { search } = setup()
+    search.text.value = 'wifi'
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
+
+    locale.value = 'en'
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
+
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+    expect(useApiCall).toHaveBeenLastCalledWith('/search', {
+      query: { q: 'wifi', language: 'en' },
+    })
+  })
+
+  it('should ask nothing on a switch of the language without a text', async () => {
+    const { locale } = useI18n()
+    setup()
+
+    locale.value = 'en'
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
+
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
 })

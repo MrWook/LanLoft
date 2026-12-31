@@ -121,7 +121,12 @@
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useOrders from '~/composables/pages/general/useOrders'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { type CartRow, cartTotal, toRequestLines } from '~/utils/orderCart'
+import {
+  type CartRow,
+  cartTotal,
+  toExpectedPrices,
+  toRequestLines,
+} from '~/utils/orderCart'
 import type { OfferPaymentMethod } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   ORDER_NOTE_MAX_LENGTH,
@@ -225,6 +230,7 @@ const onSave = async () => {
         // the backend counts the length of the untrimmed note, the field is limited to it
         note: note.value.trim(),
         lines: toRequestLines(props.rows),
+        expectedPrices: toExpectedPrices(props.rows),
       },
       (code) => {
         refusal.code = typeof code === 'string' ? code : null

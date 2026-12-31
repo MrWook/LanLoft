@@ -65,10 +65,12 @@ const FALLBACK_EMOJIS = [
 ] as const
 
 const isGerman = () => locale.value.startsWith('de')
+// Counts the mounts, so a switch of the language made while a picker loads keeps only the picker of the latest one
+let mounts = 0
 
 // The picker is a custom element that needs the DOM, so it loads on the client only, and its emoji data is a local
 // asset of the build instead of a CDN request.
-const mountPicker = async () => {
+const mountPicker = async (mount: number) => {
   const [
     { default: Picker },
     { default: Database },
@@ -89,6 +91,9 @@ const mountPicker = async () => {
   // crypto.subtle (plain http) on a server that sends no ETag. A database of the same locale shares the picker's
   // IndexedDB, so loading it first costs nothing and lets a failure fall back to the short list.
   await new Database({ dataSource, locale: pickerLocale }).ready()
+  if (mount !== mounts) {
+    return
+  }
   const picker = new Picker({ dataSource, i18n, locale: pickerLocale })
   picker.addEventListener('emoji-click', (event) => {
     const { unicode } = event.detail
@@ -96,16 +101,27 @@ const mountPicker = async () => {
       emit('pick', unicode)
     }
   })
-  host.value?.append(picker)
+  isFallback.value = false
+  // a switch of the language replaces the picker of the language before
+  host.value?.replaceChildren(picker)
 }
 
-onMounted(async () => {
+const showPicker = async () => {
+  mounts += 1
+  const mount = mounts
   try {
-    await mountPicker()
+    await mountPicker(mount)
   } catch {
-    isFallback.value = true
+    // A failure of a mount the next one overtook must not put the short list next to that one's picker
+    if (mount === mounts) {
+      isFallback.value = true
+    }
   }
-})
+}
+
+onMounted(showPicker)
+// The picker's texts, its search and the names of its emojis are those of the language it was built with
+watch(locale, showPicker)
 </script>
 
 <style scoped>

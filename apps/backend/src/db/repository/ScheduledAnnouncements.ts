@@ -44,9 +44,20 @@ export interface DueScheduledAnnouncement {
   message: string
   takeoverSeconds: number | null
   targets: AnnouncementTarget[]
+  // null once the user who scheduled it is deleted
+  createdBy: number | null
   // null for an entry that is sent once
-  repeat?: { everyHours: number; until: Date | null; sendAt: Date } | null
+  repeat?: {
+    everyHours: number
+    until: Date | null
+    sendAt: Date
+    // the time the repeats derive from (see the column `repeatAnchorAt`)
+    anchorAt: Date
+  } | null
 }
+
+// A due entry with the time it was due at, which tells the scheduler how late it is
+export type DueScheduledEntry = DueScheduledAnnouncement & { sendAt: Date }
 
 export interface PendingScheduledAnnouncement {
   id: number
@@ -55,6 +66,8 @@ export interface PendingScheduledAnnouncement {
   takeoverSeconds: number | null
   repeatEveryHours: number | null
   repeatUntil: Date | null
+  // when the scheduler found it too late to go out, null while it waits
+  missedAt: Date | null
   createdBy: string | null
   // whether the entry has targets at all, which tells everyone from targets that are all gone
   isTargeted: boolean
@@ -73,10 +86,13 @@ const toDue = (entry: {
   sendAt: Date
   repeatEveryHours: number | null
   repeatUntil: Date | null
+  repeatAnchorAt: Date | null
+  createdBy: number | null
 }) => ({
   id: entry.id,
   message: entry.message,
   takeoverSeconds: entry.takeoverSeconds,
+  createdBy: entry.createdBy,
   repeat:
     entry.repeatEveryHours === null
       ? null
@@ -84,6 +100,8 @@ const toDue = (entry: {
           everyHours: entry.repeatEveryHours,
           until: entry.repeatUntil,
           sendAt: entry.sendAt,
+          // an entry without one repeats from its own time
+          anchorAt: entry.repeatAnchorAt ?? entry.sendAt,
         },
 })
 
@@ -126,6 +144,7 @@ class ScheduledAnnouncementsRepository {
       takeoverSeconds?: number
       repeatEveryHours?: number
       repeatUntil?: Date
+      repeatAnchorAt?: Date
       createdAt: Date
       createdBy: number
     },
@@ -153,7 +172,9 @@ class ScheduledAnnouncementsRepository {
   }
 
   // Replaces the message, the time, the repeat and the targets in one go, so the scheduler never sees the new message
-  // with the old targets. False when the entry is gone, as it was sent or deleted meanwhile.
+  // with the old targets. `expectedSendAt` is the time the edit form was loaded with: a repeating entry that the
+  // scheduler sent and moved on since (or one another admin gave a new time) is `moved`, as writing the form's old time
+  // back would send that slot again. `notFound` when the entry is gone, as it was sent or deleted meanwhile.
   async update(
     id: number,
     entry: {
@@ -162,22 +183,32 @@ class ScheduledAnnouncementsRepository {
       takeoverSeconds: number | null
       repeatEveryHours?: number | null
       repeatUntil?: Date | null
+      repeatAnchorAt?: Date | null
     },
-    targets: AnnouncementTarget[],
-  ): Promise<boolean> {
+    targets: readonly AnnouncementTarget[],
+    expectedSendAt: Date,
+  ): Promise<'updated' | 'notFound' | 'moved'> {
     return await this.db.transaction(async (transaction) => {
       const rows = await transaction
-        .select({ id: scheduledAnnouncementsTable.id })
+        .select({
+          id: scheduledAnnouncementsTable.id,
+          sendAt: scheduledAnnouncementsTable.sendAt,
+        })
         .from(scheduledAnnouncementsTable)
         .where(eq(scheduledAnnouncementsTable.id, id))
         .for('update')
         .execute()
-      if (!rows.length) {
-        return false
+      const stored = rows.at(0)
+      if (!stored) {
+        return 'notFound'
       }
+      if (stored.sendAt.getTime() !== expectedSendAt.getTime()) {
+        return 'moved'
+      }
+      // A new time or message makes a missed entry wait again; one whose time is still past goes out at the next run.
       await transaction
         .update(scheduledAnnouncementsTable)
-        .set(entry)
+        .set({ ...entry, missedAt: null })
         .where(eq(scheduledAnnouncementsTable.id, id))
         .execute()
       await transaction
@@ -198,7 +229,7 @@ class ScheduledAnnouncementsRepository {
           )
           .execute()
       }
-      return true
+      return 'updated'
     })
   }
 
@@ -212,6 +243,8 @@ class ScheduledAnnouncementsRepository {
         sendAt: scheduledAnnouncementsTable.sendAt,
         repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
         repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+        repeatAnchorAt: scheduledAnnouncementsTable.repeatAnchorAt,
+        createdBy: scheduledAnnouncementsTable.createdBy,
       })
       .from(scheduledAnnouncementsTable)
       .where(eq(scheduledAnnouncementsTable.id, id))
@@ -231,7 +264,7 @@ class ScheduledAnnouncementsRepository {
   }
 
   // The entries whose time has come, the longest waiting first.
-  async findDue(now: Date): Promise<DueScheduledAnnouncement[]> {
+  async findDue(now: Date): Promise<DueScheduledEntry[]> {
     const entries = await this.db
       .select({
         id: scheduledAnnouncementsTable.id,
@@ -240,9 +273,17 @@ class ScheduledAnnouncementsRepository {
         sendAt: scheduledAnnouncementsTable.sendAt,
         repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
         repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+        repeatAnchorAt: scheduledAnnouncementsTable.repeatAnchorAt,
+        createdBy: scheduledAnnouncementsTable.createdBy,
       })
       .from(scheduledAnnouncementsTable)
-      .where(lte(scheduledAnnouncementsTable.sendAt, now))
+      // a missed entry waits for the orga, not for the scheduler
+      .where(
+        and(
+          lte(scheduledAnnouncementsTable.sendAt, now),
+          isNull(scheduledAnnouncementsTable.missedAt),
+        ),
+      )
       .orderBy(
         asc(scheduledAnnouncementsTable.sendAt),
         asc(scheduledAnnouncementsTable.id),
@@ -251,6 +292,7 @@ class ScheduledAnnouncementsRepository {
     const targets = await this.findTargets(entries.map(({ id }) => id))
     return entries.map((entry) => ({
       ...toDue(entry),
+      sendAt: entry.sendAt,
       targets: (targets.get(entry.id) ?? []).map(({ kind, id }) => ({
         kind,
         id,
@@ -268,6 +310,7 @@ class ScheduledAnnouncementsRepository {
         takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
         repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
         repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+        missedAt: scheduledAnnouncementsTable.missedAt,
         createdBy: usersTable.username,
       })
       .from(scheduledAnnouncementsTable)
@@ -313,6 +356,25 @@ class ScheduledAnnouncementsRepository {
         return false
       }
       return await settleScheduledAnnouncement(transaction, claim)
+    })
+  }
+
+  // Keeps an entry the scheduler found too late as missed at `missedAt`, or moves a repeating one with a next time
+  // there, only when it is still what the caller read, like `settleUnchanged`. False when it was gone, changed or not
+  // due.
+  async skipUnchanged(
+    claim: ScheduledAnnouncementClaim,
+    missedAt: Date,
+  ): Promise<boolean> {
+    return await this.db.transaction(async (transaction) => {
+      const isUnchanged = await lockUnchangedScheduledAnnouncement(
+        transaction,
+        claim,
+      )
+      if (!isUnchanged) {
+        return false
+      }
+      return await settleScheduledAnnouncement(transaction, claim, missedAt)
     })
   }
 

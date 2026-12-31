@@ -1,12 +1,19 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { CHAT_PIN_LIMIT } from '@repo/shared/src/api/general/chat/chat.schema'
+import mysql, { type Pool } from 'mysql2/promise'
+import { drizzle } from 'drizzle-orm/mysql2'
+import {
+  CHAT_PIN_LIMIT,
+  ChatConversationKind,
+} from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatConversationsTestRepository from '~/tests/db/repositories/ChatConversationsTest'
 import ChatMessagesTestRepository from '~/tests/db/repositories/ChatMessagesTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import chatMessagesTable from '../../schema/chat/chatMessages'
+import UsersRepository from '../Users'
+import ChatConversationsRepository from './ChatConversations'
 import ChatPinsRepository from './ChatPins'
 
 describe('ChatPinsRepository', () => {
@@ -17,6 +24,7 @@ describe('ChatPinsRepository', () => {
   let usersRepository: UsersTestRepository
   let authorId: number
   let pinnerId: number
+  let permissionGroupId: number
   const userIds: number[] = []
   const conversationIds: number[] = []
 
@@ -40,6 +48,7 @@ describe('ChatPinsRepository', () => {
     const permissionGroup = await new PermissionGroupsTestRepository(
       drizzleSetup.db,
     ).seedEntry()
+    permissionGroupId = permissionGroup.id
     const author = await usersRepository.seedEntry({
       permissionGroupId: permissionGroup.id,
       nickname: 'author',
@@ -198,5 +207,68 @@ describe('ChatPinsRepository', () => {
       .execute()
 
     expect(await repository.findForConversation(conversationId)).toEqual([])
+  })
+
+  describe('pin while the pinner is being removed', () => {
+    // the removal and the pin each need a connection of their own
+    let pool: Pool
+    let poolDb: ReturnType<typeof drizzle>
+
+    beforeAll(() => {
+      pool = mysql.createPool({
+        host: process.env.TEST_DB_HOST!,
+        port: Number(process.env.TEST_DB_PORT),
+        user: process.env.TEST_DB_USER!,
+        password: process.env.TEST_DB_PASSWORD!,
+        database: process.env.TEST_DB_NAME!,
+        connectionLimit: 2,
+      })
+      poolDb = drizzle({ client: pool })
+    })
+
+    afterAll(async () => {
+      await pool.end()
+    })
+
+    it('should neither deadlock nor fail when the pin is in a direct message of the pinner', async () => {
+      const removed = await usersRepository.seedEntry({
+        permissionGroupId,
+        nickname: 'removed',
+      })
+      const conversation = await conversationsRepository.seedEntry({
+        kind: ChatConversationKind.DIRECT,
+        name: null,
+        directKey: `${Math.min(authorId, removed.id)}:${Math.max(authorId, removed.id)}`,
+      })
+      conversationIds.push(conversation.id)
+      await conversationsRepository.seedMember(conversation.id, authorId)
+      await conversationsRepository.seedMember(conversation.id, removed.id)
+      const messageId = await seedMessage(conversation.id)
+      const pinning: { result?: Promise<unknown> } = {}
+
+      // The pin locks the conversation while the removal holds the pinner's row, and the removal then deletes the
+      // direct message.
+      const removal = new UsersRepository(poolDb).remove(
+        removed.id,
+        async () => {
+          pinning.result = new ChatPinsRepository(poolDb).pin(
+            conversation.id,
+            messageId,
+            removed.id,
+          )
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        },
+        async (transaction) => {
+          await new ChatConversationsRepository(poolDb).removeOfUser(
+            removed.id,
+            transaction,
+          )
+        },
+      )
+
+      expect(await removal).toBe('removed')
+      expect(await pinning.result).toBe('notFound')
+      expect(await repository.findForConversation(conversation.id)).toEqual([])
+    })
   })
 })

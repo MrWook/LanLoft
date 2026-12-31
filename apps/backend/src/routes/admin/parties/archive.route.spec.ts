@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import archiveParty from '../../../services/parties/archiveParty'
@@ -7,10 +7,18 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import type LanServerSync from '../../../helper/LanServerSync'
 import LiveUpdatesService from '../../../services/LiveUpdates'
+import {
+  findPartyTextImagePaths,
+  markUnnamedMarkupImages,
+} from '../../../services/markup/markupImages'
 import archiveRoute from './archive.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
 vi.mock('../../../services/parties/archiveParty', () => ({ default: vi.fn() }))
+vi.mock('../../../services/markup/markupImages', () => ({
+  findPartyTextImagePaths: vi.fn(),
+  markUnnamedMarkupImages: vi.fn(),
+}))
 
 const NO_CARRY_OVER = {
   carriedOver: { timetable: 0, dutyShifts: 0, dutySeries: 0 },
@@ -53,6 +61,10 @@ const archive = async (
 }
 
 describe('POST /admin/parties/archive', () => {
+  beforeEach(() => {
+    vi.mocked(findPartyTextImagePaths).mockResolvedValue([])
+  })
+
   it('needs a permission and publishes every topic the wipe touches', async () => {
     expect(await routeConfigsOf(archiveRoute)).toEqual([
       {
@@ -80,6 +92,7 @@ describe('POST /admin/parties/archive', () => {
             LiveUpdateTopic.SETTINGS,
             LiveUpdateTopic.SPONSORS,
             LiveUpdateTopic.DOWNLOADS,
+            LiveUpdateTopic.SCREEN_PANELS,
           ],
         },
       },
@@ -99,6 +112,16 @@ describe('POST /admin/parties/archive', () => {
       expect.any(Function),
       expect.any(Function),
     )
+  })
+
+  it('ends every do not disturb once the archive committed', async () => {
+    vi.mocked(archiveParty).mockResolvedValue({ id: 4, ...NO_CARRY_OVER })
+    const liveUpdates = new LiveUpdatesService()
+    const clear = vi.spyOn(liveUpdates, 'clearDoNotDisturb')
+
+    await archive(NEXT_PARTY, null, undefined, undefined, liveUpdates)
+
+    expect(clear).toHaveBeenCalledTimes(1)
   })
 
   it('answers what the next party took over and what it left out', async () => {
@@ -162,6 +185,29 @@ describe('POST /admin/parties/archive', () => {
 
     expect(response.statusCode).toBe(500)
     expect(removeFile).not.toHaveBeenCalled()
+  })
+
+  it('removes the images pasted into the wiped texts once the archive committed', async () => {
+    vi.mocked(findPartyTextImagePaths).mockResolvedValue(['/images/a.png'])
+    vi.mocked(archiveParty).mockResolvedValue({ id: 4, ...NO_CARRY_OVER })
+
+    const response = await archive(NEXT_PARTY)
+
+    expect(response.statusCode).toBe(200)
+    expect(markUnnamedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ['/images/a.png'],
+    )
+  })
+
+  it('keeps the images of the texts when the archive fails', async () => {
+    vi.mocked(findPartyTextImagePaths).mockResolvedValue(['/images/a.png'])
+    vi.mocked(archiveParty).mockRejectedValue(new Error('rolled back'))
+
+    const response = await archive(NEXT_PARTY)
+
+    expect(response.statusCode).toBe(500)
+    expect(markUnnamedMarkupImages).not.toHaveBeenCalled()
   })
 
   // A tick of the lan-server sync that overlapped the wipe would copy the wiped players and sessions back.

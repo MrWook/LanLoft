@@ -3,7 +3,9 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import {
   removeUserParamsSchema,
   removeUserPayloadSchema,
+  removeUserQuerySchema,
 } from '@repo/shared/src/api/admin/users/removeUser.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
 import prepareHelpDeskImageRemoval from '../../../services/helpDesk/prepareHelpDeskImageRemoval'
@@ -14,11 +16,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     description: 'Remove user entry',
     tags: ['Users'],
     params: removeUserParamsSchema,
+    querystring: removeUserQuerySchema,
     response: {
       200: removeUserPayloadSchema,
       400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
 
@@ -58,6 +62,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const result = await new UsersRepository(fastify.db).remove(
         request.params.id,
         async (user) => {
+          // A rejection checks the status on the locked row, so an approval committed meanwhile keeps the account
+          if (
+            request.query.pendingOnly === true &&
+            user.status !== UserStatus.REGISTERED
+          ) {
+            throw fastify.customErrors.userNotPending({
+              origin: 'usersDelete',
+            })
+          }
           await requireHeldGroup(
             fastify,
             request,
@@ -90,6 +103,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // their lines in an open run or the cash they still owe a host would go with them, so the run is settled first
       if (result === 'hasFoodRunShare') {
         throw fastify.customErrors.userHasFoodRunShare({
+          origin: 'usersDelete',
+        })
+      }
+      // the refund of an open order paid from the balance would belong to nobody, so the order is closed first
+      if (result === 'hasChargedOrder') {
+        throw fastify.customErrors.userHasChargedOrder({
           origin: 'usersDelete',
         })
       }

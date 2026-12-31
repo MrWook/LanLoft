@@ -7,6 +7,7 @@ import {
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import TournamentRepository from '../../../db/repository/Tournament'
 import prepareTournamentFields from './helper/prepareTournamentFields'
+import rethrowTournamentError from './helper/rethrowTournamentError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -15,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createTournamentBodySchema,
     response: {
       200: createTournamentPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -37,11 +39,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         'tournamentCreate',
       )
 
-      return await tournamentRepository.create({
-        ...fields,
-        status: TournamentStatus.DRAFT,
-        createdAt: new Date(),
-      })
+      const now = new Date()
+      try {
+        return await tournamentRepository.create({
+          ...fields,
+          status: TournamentStatus.DRAFT,
+          createdAt: now,
+          updatedAt: now,
+        })
+      } catch (error) {
+        // a game merged away after the check above
+        return rethrowTournamentError(fastify, error, 'tournamentCreate')
+      }
     },
   )
 }

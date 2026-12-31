@@ -15,6 +15,10 @@ FLV over HTTP, and a program like OBS that sends to it.
    `http://stream.lan/live/lanloft.flv`.
 3. Save.
 
+When your LanLoft runs over HTTPS, the stream has to come over `https://` (or `wss://`) too: the browser blocks an
+`http://` or `ws://` stream on an HTTPS page, and the page then only says the stream is not available. The settings
+show a warning under the field when that happens.
+
 Without a URL, the page says "There is no livestream yet", and shows whoever may edit the settings a button that leads
 there. When the stream stops, it says it's not available and offers **Try again**.
 
@@ -34,7 +38,7 @@ background, and they need no login. Each one is a **Browser** source in OBS:
 | Overlay | Address | Shows |
 | --- | --- | --- |
 | Match | `/overlay/tournaments/<id>` | The tournament's match on stream with the teams and the score. |
-| Bracket | `/overlay/tournaments/<id>?view=bracket` | The bracket. A bracket of more than 16 teams shows its last three rounds. |
+| Bracket | `/overlay/tournaments/<id>?view=bracket` | The bracket, with the grand final or the match for third place next to it. A bracket of more than 16 teams shows its last three rounds. |
 | Standings | `/overlay/tournaments/<id>?view=standings` | The table or the places of the tournament. |
 | Now and next | `/overlay/now-next` | What runs on the timetable and what comes next. |
 | Ticker | `/overlay/announcements` | The public announcements of the last 6 hours, newest first, scrolling in a loop. |
@@ -42,7 +46,8 @@ background, and they need no login. Each one is a **Browser** source in OBS:
 The `<id>` is the number at the end of the tournament's address. The overlays follow changes by themselves, so you
 never reload them. A tournament that is still a draft, or that doesn't exist, shows nothing; one in registration or check-in shows
 the waiting line of the match view, and nothing in the bracket and standings views. The ticker shows nothing
-without an announcement, and leaves out those that go to chosen attendees only.
+without an announcement, and leaves out those that go to chosen attendees only. Now and next and the ticker go by the
+server's time, so a stream PC whose clock is off still shows what runs.
 
 Add these to the address to change the look:
 

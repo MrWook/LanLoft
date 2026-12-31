@@ -5,6 +5,7 @@ import {
   datetime,
   mysqlEnum,
   index,
+  boolean,
 } from 'drizzle-orm/mysql-core'
 import {
   CHAT_NAME_MAX_LENGTH,
@@ -36,6 +37,8 @@ const chatConversationsTable = mysqlTable(
     // a room that another feature owns (for example a tournament) names it here
     ownerFeature: varchar('ownerFeature', { length: 32 }),
     ownerFeatureId: int('ownerFeatureId'),
+    // only the holders of chatModerate write into a read-only room, everyone who may list the chat still reads it
+    isReadOnly: boolean('isReadOnly').notNull().default(false),
   },
   // the sync and the rename of a feature group look the group up by this pair, and lock the row they find
   (table) => [

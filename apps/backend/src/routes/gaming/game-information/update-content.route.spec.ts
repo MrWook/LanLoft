@@ -1,10 +1,55 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import { markUnnamedMarkupImages } from '../../../services/markup/markupImages'
 import updateContentRoute from './update-content.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
+vi.mock('../../../services/markup/markupImages', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../services/markup/markupImages')
+  >()),
+  markUnnamedMarkupImages: vi.fn(),
+}))
+
+const SAVED = {
+  id: 5,
+  name: 'Age of Empires II',
+  slug: 'Age-of-Empires-II',
+  content: '![](/public/images/a.png) ![](/public/images/b.png)',
+  language: 'en',
+  etiId: null,
+  version: 2,
+}
+
 describe('PUT /gaming/game-information/:id/content', () => {
+  beforeEach(() => {
+    vi.spyOn(GameInformationRepository.prototype, 'findById').mockResolvedValue(
+      SAVED,
+    )
+  })
+
+  it('should remove the images the save dropped once it is stored', async () => {
+    vi.spyOn(
+      GameInformationRepository.prototype,
+      'updateContent',
+    ).mockResolvedValue('updated')
+
+    const app = await setupFastify()
+    app.register(updateContentRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/game-information/5/content',
+      payload: { content: '![](/public/images/b.png)', version: 2 },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(markUnnamedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ['/images/a.png'],
+    )
+  })
+
   it('should update the content and return the id from the params', async () => {
     const updateContentMock = vi
       .spyOn(GameInformationRepository.prototype, 'updateContent')
@@ -103,6 +148,7 @@ describe('PUT /gaming/game-information/:id/content', () => {
 
     expect(response.statusCode).toBe(409)
     expect(response.json<ErrorBody>().code).toBe('gameInformationChanged')
+    expect(markUnnamedMarkupImages).not.toHaveBeenCalled()
   })
 
   it('should reject a body without the version', async () => {

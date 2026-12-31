@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import {
+  TournamentMatchStage,
+  TournamentMode,
   TournamentStatus,
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -14,6 +16,7 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import {
   createDetails,
+  createMatch,
   createMember,
   createTeam,
 } from '~~/tests/utils/tournamentDetails'
@@ -247,6 +250,21 @@ describe('TournamentTeams', () => {
         ),
       }),
     ]
+
+    it('should hold the join while the own action runs', () => {
+      logInAs(5, 'tournamentTeamJoin')
+      renderComponent(TournamentTeams, {
+        props: {
+          details: createDetails({
+            tournament: { status: REGISTRATION },
+            teams: openTeams,
+          }),
+          isOwnPending: true,
+        },
+      })
+
+      expect(within(cardOf('Open')).getByTestId('team-join')).toBeDisabled()
+    })
 
     it.each([[REGISTRATION], [CHECK_IN]])(
       'should offer a user without a team to join a team with a free slot during %s',
@@ -688,6 +706,26 @@ describe('TournamentTeams', () => {
       },
     )
 
+    it('should hold the check-in of a team while it runs', () => {
+      logInAs(1, ...adminPermissions)
+      const team = crowdedTeam()
+      renderComponent(TournamentTeams, {
+        props: {
+          details: createDetails({
+            tournament: { status: CHECK_IN },
+            teams: [team, createTeam(4, { name: 'Other' })],
+          }),
+          isCheckInPending: (pending: TournamentDetailsTeam) =>
+            pending.id === team.id,
+        },
+      })
+
+      expect(
+        within(cardOf('Crowd')).getByTestId('team-check-in'),
+      ).toBeDisabled()
+      expect(within(cardOf('Other')).getByTestId('team-check-in')).toBeEnabled()
+    })
+
     it('should not offer to check a team in while the tournament is a draft', () => {
       logInAs(1, ...adminPermissions)
       renderTeams(
@@ -698,6 +736,61 @@ describe('TournamentTeams', () => {
       )
 
       expect(screen.queryByTestId('team-check-in')).not.toBeInTheDocument()
+    })
+
+    describe('dropping a team out', () => {
+      const playing = crowdedTeam({ status: TournamentTeamStatus.PLAYING })
+      const swissDetails = (
+        overrides: Parameters<typeof createDetails>[0] = {},
+      ) =>
+        createDetails({
+          tournament: { mode: TournamentMode.SWISS, status: RUNNING },
+          teams: [playing],
+          ...overrides,
+        })
+
+      it('should drop out a playing team of a running Swiss tournament', async () => {
+        logInAs(1, 'tournamentTeamWithdraw')
+        const view = renderTeams(swissDetails())
+
+        await userEvent.click(
+          within(cardOf('Crowd')).getByTestId('team-withdraw'),
+        )
+
+        expect(view.emitted('withdraw')).toEqual([[playing]])
+      })
+
+      it.each([
+        ['another mode', { tournament: { status: RUNNING } }],
+        [
+          'a tournament that is not running',
+          { tournament: { mode: TournamentMode.SWISS, status: DONE } },
+        ],
+        [
+          'a team that dropped out',
+          {
+            teams: [crowdedTeam({ status: TournamentTeamStatus.WITHDRAWN })],
+          },
+        ],
+        [
+          'the top cut',
+          {
+            matches: [createMatch(1, { stage: TournamentMatchStage.PLAYOFFS })],
+          },
+        ],
+      ])('should not offer it in %s', (_name, overrides) => {
+        logInAs(1, 'tournamentTeamWithdraw')
+        renderTeams(swissDetails(overrides))
+
+        expect(screen.queryByTestId('team-withdraw')).not.toBeInTheDocument()
+      })
+
+      it('should not offer it without the permission', () => {
+        logInAs(1, ...adminPermissions)
+        renderTeams(swissDetails())
+
+        expect(screen.queryByTestId('team-withdraw')).not.toBeInTheDocument()
+      })
     })
   })
 })

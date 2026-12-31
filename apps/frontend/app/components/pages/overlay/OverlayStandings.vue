@@ -1,6 +1,6 @@
 <template>
   <div class="overlay-standings" data-testid="overlay-standings">
-    <TournamentStandings :details="details" compact />
+    <TournamentStandings :details="broadcastDetails" compact />
   </div>
 </template>
 
@@ -12,7 +12,10 @@ interface Props {
   details: TournamentDetails
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+
+// The stream shows every team alike, whoever is logged in on the streaming PC, the same as the bracket overlay
+const broadcastDetails = computed(() => ({ ...props.details, ownTeamId: null }))
 </script>
 
 <style lang="scss" scoped>

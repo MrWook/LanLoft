@@ -2,11 +2,12 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { ArchivePartyBody } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import PartiesRepository from '../../db/repository/Parties'
+import OrdersRepository from '../../db/repository/Orders'
 import SettingsRepository, {
   DEFAULT_TIME_ZONE,
 } from '../../db/repository/Settings'
 import buildRecap from './buildRecap'
-import wipeParty from './wipeParty'
+import wipeParty, { WIPE_TRANSACTION_CONFIG } from './wipeParty'
 import deleteSimulatedUsers from './deleteSimulatedUsers'
 import deleteSimulatedGameServers from './deleteSimulatedGameServers'
 import {
@@ -43,8 +44,10 @@ const archiveParty = async (
       const settings = new SettingsRepository(tx)
       const parties = new PartiesRepository(tx)
 
-      // Two archives sent at once both find no recent row while the table is empty, and read committed takes no gap
-      // locks; the name setting is always there, so its lock makes the second wait and then see the first one's row.
+      // Two archives sent at once both find no recent row while the table is empty; the name setting is always
+      // there, so its lock makes the second wait and then see the first one's row. The snapshot of the plain reads
+      // below starts with the first of them (in buildRecap), so it is taken after this lock and sees the first
+      // archive's commit.
       await settings.lock('name')
       const isJustArchived = await parties.lockArchivedWithinAMinute()
       if (isJustArchived) {
@@ -53,11 +56,15 @@ const archiveParty = async (
 
       const recap = await buildRecap(tx)
       const { balance, revenue } = recap.money
-      // A debt is open money as well: a host below 0 after a canceled food run owes what another attendee holds
+      // A debt is open money as well: a host below 0 after a canceled food run owes what another attendee holds. So is
+      // an order still ordered or ready: the revenue counts only the done ones, while an open one may be paid at the
+      // counter or charged to a balance already, and the wipe would leave that money without an order.
+      const openOrders = await new OrdersRepository(tx).countOpen()
       const hasOpenMoney =
         balance.outstanding !== 0 ||
         balance.debt !== 0 ||
-        revenue.some((method) => method.unpaidTotal !== 0)
+        revenue.some((method) => method.unpaidTotal !== 0) ||
+        openOrders > 0
       // The money is read without locking the order and balance tables, so an order or top-up committed between this
       // check and the wipe is deleted unannounced. That is accepted: the admin archives once at the end of the party,
       // when the counter is closed, and a lock on every money table would stall the whole app for a rare race.
@@ -65,13 +72,13 @@ const archiveParty = async (
         throw new PartyArchiveError(ErrorCodes.partyOpenMoney)
       }
 
+      const name = await settings.findValue('name')
+      const start = await settings.findValue('lanPartyStart')
+      const end = await settings.findValue('lanPartyEnd')
       const party = {
-        name: (await settings.findValue('name')) ?? '',
-        start: toDay(
-          'lanPartyStart',
-          await settings.findValue('lanPartyStart'),
-        ),
-        end: toDay('lanPartyEnd', await settings.findValue('lanPartyEnd')),
+        name: name ?? '',
+        start: toDay('lanPartyStart', start),
+        end: toDay('lanPartyEnd', end),
         recap,
       }
 
@@ -103,7 +110,8 @@ const archiveParty = async (
       })
       return { id, ...carryOver }
     },
-    { isolationLevel: 'read committed' },
+    // See WIPE_TRANSACTION_CONFIG: repeatable read keeps the writes out of the wiped tables until the commit
+    WIPE_TRANSACTION_CONFIG,
   )
 
 export default archiveParty

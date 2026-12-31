@@ -12,8 +12,14 @@ themselves, and the players report their results.
 3. Set the **Players per team** (1 for a tournament of single players) and, if you like, a **Minimum players per team**
    and a **Maximum number of teams**.
 4. Add a **Description** and the **Rules** (in Markdown).
-5. Under **Settings**, set what the mode offers: best of how many games, a third place match, the groups, the points.
+5. Under **Settings**, set what the mode offers: best of how many games, a third place match, the groups, the points,
+   the rounds and the top cut of a Swiss tournament.
 6. Save. The tournament starts as a **Draft**, which only your team sees.
+
+Once it is no longer a draft, its start shows in the [timetable](./timetable#tournaments), the calendar subscription and
+**Now & next**, with a link to its page; moving the start moves it there too. Attendees can set a reminder for the start
+there, and the players of its teams get one without asking, unless you start the tournament early. **Tournaments in the timetable** in the
+[settings](./settings#timetable) turns this off.
 
 ## Templates
 
@@ -46,6 +52,9 @@ and offers to try again.
 - **Free-for-all with points per rank:** many teams per match (racing, battle royale), points for each rank in a match.
 - **Free-for-all by score:** like above, but the score of the game counts.
 - **Round robin:** everyone plays everyone.
+- **Swiss system:** a few rounds in which every team meets a team with the same points that it hasn't played yet. The
+  table decides, or, with a **Top cut**, the best teams play a knockout after the last round (see
+  [Swiss tournaments](#swiss-tournaments)).
   :::
 
 ## Run it
@@ -60,12 +69,42 @@ tournament moves it on:
 
 **Add team** adds a team yourself, e.g. for a guest without an account. **Back to draft** and **Reset** undo a step;
 **Back to draft** asks first, since attendees then no longer see the tournament. The teams and their check-ins stay.
+After **Reset**, a team that lost players during the tournament (an account was deleted) has to check in again, and a
+team left without players is removed.
 
 A team with fewer players than the minimum is marked **Incomplete** and says how many it needs; it isn't drawn into the
 bracket. Until the tournament starts, the **Matches** and **Standings** tabs are off, and the page says they follow
 once it starts.
 
 ![A bracket](../../e2e/visual/__screenshots__/darwin/pages/tournament-bracket.png)
+
+## Swiss tournaments
+
+A Swiss tournament suits many teams and little time: nobody is out after a loss, yet it needs far fewer rounds than a
+round robin.
+
+- **Rounds:** leave the field empty and the tournament plays as many rounds as it takes to leave one team without a
+  loss (3 for 8 teams, 4 for 16), never more than each team has opponents. A set number is checked against the teams at
+  the start.
+- **Pairing:** the first round pairs the upper half of the seeds with the lower half (seed 1 against 5 of 8). Once every
+  match of a round has its result, the next round is paired from the table: teams with the same points, best first,
+  and never two teams that already met if it can be avoided. With an odd number of teams, the last team of the table
+  that hasn't had one gets a bye, which counts as a win.
+- **Draws:** only a Swiss round allows a draw. A win counts 1 point, a draw ½, a loss 0.
+- **The table:** the **Standings** order the teams by points, then by **Buchholz** (the points of their opponents), the
+  median Buchholz (without the best and the worst opponent), Sonneborn-Berger (the points of the opponents they beat,
+  half of those they drew against) and finally the seed, so every place is decided. The table shows the round results
+  and the tiebreaks next to the points.
+- **Top cut:** with a top cut of 2, 4 or 8, the best teams of the table play a single elimination after the last
+  round, seeded by the table. They take the first places, the others keep their place in the table.
+- **Correcting a result:** correcting a round that the next one was already paired from pairs the next one again, as
+  long as nothing of it has a result. Once a later match has one, the correction is refused.
+- **Drop out:** if a player has to leave, **Drop out** on the team in the **Teams** tab takes it out after asking. Its
+  open match of the running round goes to the opponent as a 1:0 forfeit, even when a result was already reported or
+  disputed, it isn't paired any more, and every round it misses counts as a loss. Only a team of a running Swiss round
+  can drop out, not during the top cut.
+
+![A Swiss tournament](../../e2e/visual/__screenshots__/darwin/pages/tournament-swiss-standings.png)
 
 ## Chat groups of teams
 

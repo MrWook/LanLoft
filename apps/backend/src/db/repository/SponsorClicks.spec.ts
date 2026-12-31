@@ -57,6 +57,14 @@ describe('SponsorClicksRepository', () => {
     expect(await repository.list()).toEqual([])
   })
 
+  it('counts nothing for a sponsor deleted after its link was read', async () => {
+    const sponsor = await sponsors.seedEntry()
+    await sponsors.deleteEntry(sponsor.id)
+
+    expect(await repository.count(sponsor.id)).toBe(false)
+    expect(await repository.list()).toEqual([])
+  })
+
   it('clears every count', async () => {
     const first = await sponsors.seedEntry({ name: 'First' })
     const second = await sponsors.seedEntry({ name: 'Second' })

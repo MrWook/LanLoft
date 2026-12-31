@@ -110,7 +110,7 @@ describe('DialogFoodRun', () => {
       {
         title: 'Pizza',
         description: '',
-        deadline: new Date('2026-11-25T20:00').toISOString(),
+        deadline: '2026-11-25T19:00:00.000Z',
         menu: [{ name: 'Margherita', price: 950 }],
       },
       expect.any(Function),
@@ -215,6 +215,35 @@ describe('DialogFoodRun', () => {
 
     expect(await screen.findByText(`${labels}.deadlineFuture`)).toBeTruthy()
     expect(create).not.toHaveBeenCalled()
+  })
+
+  // The field takes the wall clock of the party's zone, Europe/Berlin (UTC+1 in November), whatever zone the machine
+  // running the spec is set to (try `TZ=America/New_York`).
+  it('the dialog reads the deadline in the party zone', async () => {
+    renderComponent(DialogFoodRun, { props: { modelValue: true } })
+
+    // 12:00Z is 13:00 in Berlin, so a new run starts with the next full hour there.
+    expect(screen.getByLabelText(`${labels}.deadline`)).toHaveValue(
+      '2026-11-24T14:00',
+    )
+    // 12:30 in Berlin passed at 11:30Z, though it is still ahead in New York.
+    await fillCreateForm('2026-11-24T12:30')
+    await userEvent.type(
+      screen.getAllByLabelText(`${labels}.itemPrice`)[0],
+      '9,50',
+    )
+    await submit()
+
+    expect(await screen.findByText(`${labels}.deadlineFuture`)).toBeTruthy()
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('the dialog shows the deadline of a run in the party zone', () => {
+    renderComponent(DialogFoodRun, { props: { modelValue: true, data: run } })
+
+    expect(screen.getByLabelText(`${labels}.deadline`)).toHaveValue(
+      '2026-11-24T12:00',
+    )
   })
 
   it('edits a run with its menu ids and keeps a deadline that passed', async () => {
@@ -350,7 +379,7 @@ describe('DialogFoodRun', () => {
       expect(edit).toHaveBeenCalledTimes(1)
     })
     expect(edit.mock.calls[0][1]).toMatchObject({
-      deadline: new Date('2026-11-25T20:00').toISOString(),
+      deadline: '2026-11-25T19:00:00.000Z',
       addedMenuItems: [],
       changedMenuItems: [],
       removedMenuItemIds: [],

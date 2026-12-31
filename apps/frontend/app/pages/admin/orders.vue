@@ -52,6 +52,10 @@
         :catalog="catalog"
         @changed="refreshCatalog()"
       />
+      <AdminOrderDiscounts
+        v-else-if="activeTab === 'discounts'"
+        :catalog="catalog"
+      />
       <AdminOrderReport v-else-if="activeTab === 'report'" />
       <AdminOrderShoppingList v-else-if="activeTab === 'shoppingList'" />
     </VCol>
@@ -61,6 +65,7 @@
 <script lang="ts" setup>
 import LoadFailed from '~/components/common/LoadFailed.vue'
 import AdminOrderBundles from '~/components/pages/admin/orders/AdminOrderBundles.vue'
+import AdminOrderDiscounts from '~/components/pages/admin/orders/AdminOrderDiscounts.vue'
 import AdminOrderCounter from '~/components/pages/admin/orders/AdminOrderCounter.vue'
 import AdminOrderItems from '~/components/pages/admin/orders/AdminOrderItems.vue'
 import AdminOrderPaymentMethods from '~/components/pages/admin/orders/AdminOrderPaymentMethods.vue'
@@ -79,20 +84,23 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.ordersAdmin'),
+  title: computed(() => $i18n.t('menu.admin.ordersAdmin')),
 })
 
 const $orders = useOrdersAdmin()
 const $catalog = useOrderCatalogAdmin()
 const $counter = useOrderCounter()
 
-// The three tabs of the catalog share one load, which is the page's: they show the same catalog and each reloads it
+// The tabs of the catalog share one load, which is the page's: they show the same catalog and each reloads it
 // after a change. The queue, the counter and the report load their own data once their tab is open. Only whoever may
 // list the catalog asks for it.
 const { data: catalogData, refresh: refreshCatalog } = await useAsyncData(
   'admin-orders-catalog',
   async () => {
-    return $catalog.isAllowedToList.value ? await $catalog.apiCatalog() : null
+    if (!$catalog.isAllowedToList.value) {
+      return null
+    }
+    return await $catalog.apiCatalog()
   },
 )
 
@@ -112,6 +120,7 @@ const tabNames = [
   'items',
   'bundles',
   'paymentMethods',
+  'discounts',
   'report',
   'shoppingList',
 ] as const
@@ -128,6 +137,8 @@ const isAllowed = (tab: TabName) => {
       return $orders.isAllowedToReport.value
     case 'shoppingList':
       return $orders.isAllowedToShoppingList.value
+    // The discounts' list is a route of the catalog's readers like the other catalog tabs, the tab itself shows its
+    // buttons and its dialog only to whoever may edit the catalog
     default:
       return $catalog.isAllowedToList.value
   }
@@ -135,7 +146,10 @@ const isAllowed = (tab: TabName) => {
 const { tabs, activeTab, selectTab } = useQueryTab(tabNames, isAllowed)
 // Only the tabs of the catalog show it: a live update elsewhere doesn't load it, opening one of them loads it again
 const isCatalogTab = (tab: TabName | null) =>
-  tab === 'items' || tab === 'bundles' || tab === 'paymentMethods'
+  tab === 'items' ||
+  tab === 'bundles' ||
+  tab === 'paymentMethods' ||
+  tab === 'discounts'
 useLiveUpdates(LiveUpdateTopic.ORDERS, async () => {
   if (isCatalogTab(activeTab.value)) {
     await refreshCatalog()

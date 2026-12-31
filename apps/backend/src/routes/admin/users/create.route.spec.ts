@@ -94,6 +94,49 @@ describe('POST /admin/users/create', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
+  it('should check and store the username trimmed', async () => {
+    const takenMock = vi
+      .spyOn(UsersRepository.prototype, 'isNameTaken')
+      .mockImplementation(async (name) => name === 'Max')
+    const createMock = vi
+      .spyOn(UsersRepository.prototype, 'create')
+      .mockRejectedValue(new Error('stop after the insert'))
+    const app = await setupApp()
+
+    const taken = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { ...newUser, username: ' Max' },
+    })
+    await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { ...newUser, username: ' Moritz ' },
+    })
+
+    expect(takenMock).toHaveBeenNthCalledWith(1, 'Max')
+    expect(taken.statusCode).toBe(400)
+    expect(taken.json<ErrorBody>().code).toBe('usernameTaken')
+    expect(createMock).toHaveBeenCalledOnce()
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'Moritz' }) as unknown,
+    )
+  })
+
+  it('should refuse a blank username', async () => {
+    const createMock = vi.spyOn(UsersRepository.prototype, 'create')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { ...newUser, username: ' ' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
   it('should store a hashed password and only the fields of the form', async () => {
     const createMock = vi
       .spyOn(UsersRepository.prototype, 'create')
@@ -109,6 +152,7 @@ describe('POST /admin/users/create', () => {
         quietHoursMode: QuietHoursMode.DEFAULT,
         quietHoursStart: null,
         quietHoursEnd: null,
+        doNotDisturbUntil: null,
         nickname: null,
         clanTag: null,
         steam: null,
@@ -180,6 +224,7 @@ describe('POST /admin/users/create', () => {
         quietHoursMode: QuietHoursMode.DEFAULT,
         quietHoursStart: null,
         quietHoursEnd: null,
+        doNotDisturbUntil: null,
         nickname: null,
         clanTag: null,
         steam: null,

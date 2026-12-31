@@ -5,7 +5,9 @@ import {
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import AttendeesRepository from '../../../db/repository/Attendees'
 import ChatBlocksRepository from '../../../db/repository/chat/ChatBlocks'
-import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import ChatConversationsRepository, {
+  ChatMemberGone,
+} from '../../../db/repository/chat/ChatConversations'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import {
   ATTENDEE,
@@ -29,6 +31,7 @@ const group = (
   partnerId: null,
   ownerId: 5,
   isFeatureOwned: false,
+  isReadOnly: false,
   ownerFeature: null,
   memberIds: [5, 6],
   unreadCount: 0,
@@ -165,6 +168,15 @@ describe('POST /general/chat/groups', () => {
 
     expect(response.statusCode).toBe(404)
     expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('answers notFound for a member removed after the check', async () => {
+    const { createMock } = setup()
+    createMock.mockRejectedValue(new ChatMemberGone())
+
+    const response = await create({ name: 'squad', memberIds: [6] })
+
+    expect(response.statusCode).toBe(404)
   })
 
   it('answers notFound while the chat menu entry is inactive', async () => {

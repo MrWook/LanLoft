@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import type { TournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMode,
   TournamentStatus,
@@ -27,6 +27,7 @@ const {
   DOUBLE_ELIMINATION,
   GROUPS_PLAYOFFS,
   ROUND_ROBIN,
+  SWISS,
   FFA_RANK_POINTS,
   FFA_SCORE,
 } = TournamentMode
@@ -44,7 +45,7 @@ const renderStandings = (
         tournament: {
           mode,
           status: TournamentStatus.DONE,
-          settings: resolveTournamentSettings(mode, settings),
+          settings: toServedTournamentSettings(mode, settings),
         },
         teams,
         ...overrides,
@@ -153,7 +154,7 @@ describe('TournamentStandings', () => {
           tournament: {
             mode: SINGLE_ELIMINATION,
             status: TournamentStatus.RUNNING,
-            settings: resolveTournamentSettings(SINGLE_ELIMINATION, {}),
+            settings: toServedTournamentSettings(SINGLE_ELIMINATION, {}),
           },
           teams,
           standings: [],
@@ -215,6 +216,35 @@ describe('TournamentStandings', () => {
 
       expect(screen.getByText(hint)).toBeInTheDocument()
       expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('swiss', () => {
+    it('should show the Swiss table with its tiebreaks once a team has a place', () => {
+      renderStandings(SWISS, {
+        standings: [
+          createStandingRow(2, {
+            place: 1,
+            played: 1,
+            wins: 1,
+            points: 1,
+            tiebreaks: { buchholz: 0, medianBuchholz: 0, sonnebornBerger: 0 },
+          }),
+          createStandingRow(1, {
+            place: 2,
+            played: 1,
+            losses: 1,
+            points: 0,
+            tiebreaks: { buchholz: 1, medianBuchholz: 1, sonnebornBerger: 0 },
+          }),
+        ],
+      })
+
+      expect(headerTexts()).toContain('pages.tournaments.table.buchholz')
+      expect(tableRows().map((row) => cellTexts(row).slice(0, 2))).toEqual([
+        ['1', 'Team 2'],
+        ['2', 'Team 1'],
+      ])
     })
   })
 

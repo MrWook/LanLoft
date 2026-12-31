@@ -212,13 +212,10 @@ const rename = async (name: string) => {
     dialogClose()
     return
   }
-  finish(
-    props.asAdmin
-      ? await $tournaments.apiAdminEditTeam(props.tournamentId, team.id, {
-          name,
-        })
-      : await $tournaments.apiRenameTeam(props.tournamentId, team.id, name),
-  )
+  const result = await (props.asAdmin
+    ? $tournaments.apiAdminEditTeam(props.tournamentId, team.id, { name })
+    : $tournaments.apiRenameTeam(props.tournamentId, team.id, name))
+  finish(result)
 }
 
 const addTeam = async (name: string) => {
@@ -232,11 +229,10 @@ const addTeam = async (name: string) => {
 }
 
 const signUp = async (name: string) => {
-  finish(
-    isSolo.value
-      ? await $tournaments.apiSignUp(props.tournamentId)
-      : await $tournaments.apiSignUp(props.tournamentId, name),
-  )
+  const result = await (isSolo.value
+    ? $tournaments.apiSignUp(props.tournamentId)
+    : $tournaments.apiSignUp(props.tournamentId, name))
+  finish(result)
 }
 
 // a second click while the call runs would add the team twice

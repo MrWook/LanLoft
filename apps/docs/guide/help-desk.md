@@ -4,7 +4,7 @@ The help desk is where attendees ask the orga for help: a broken network cable, 
 start. Your team sees the requests in a queue and takes them one by one. Feedback is a short message for after the
 party: what was good, what was not.
 
-**Who can do it:** every attendee asks. The `orga` group (and `admin`) works the queue and reads the feedback.
+**Who can do it:** every attendee asks, and someone who forgot their password asks from the login dialog. The `orga` group (and `admin`) works the queue and reads the feedback.
 
 ## Asking for help
 
@@ -33,13 +33,39 @@ If the answer helps others too, click **Close and add to FAQ** instead. Write th
 the end of the FAQ. The dialog has the same list of saved answers, and what you write is also the answer of the closed
 request.
 
+## Forgotten passwords
+
+Someone who can't log in has no way to open the help desk, so the login dialog has **Forgot password?** while the
+**Help desk** page is switched on in the menu. They type their username or nickname and, if they like, where to find
+them (a seat or a room), and click **Ask for help**. LanLoft always answers "Someone of the orga will come to you", whether
+the name belongs to an account or not, so nobody can find out which names exist. Three requests from one address in 15
+minutes are the limit, and at most 20 of these requests wait in the queue at once: beyond that, LanLoft answers that
+too many requests are open and asks the person to come to the help desk in person.
+
+The request shows in the queue as **Forgotten password** with the typed name and the place. If the name matches exactly
+one active account, the request shows it ("Account found") together with that account's seat. Otherwise it says that no
+account was found, and you ask the person who they are. Take the request, go to the person and make sure it is really
+them. Then click **Generate new password**: LanLoft shows a new 12-character password once, large, with a **Copy**
+button. Tell it to them in person. The request closes, the person's open sessions end, and they choose their own
+password at the next login. The new password works at once, even when ten wrong ones had locked their login.
+
+As anyone can type any name, the account found may belong to someone who didn't ask. Its holder is therefore told only
+that someone asked for a new password for their account and who of the orga takes care of it, and, when you close the
+request without a new password, that their password stays as it was. An answer you type when closing it doesn't reach
+them.
+
+Only the orga member who took the request can generate the password, and only for an account whose permissions their own
+group also holds: an `orga` member can't reset the password of an `admin`. The reset is in the
+[audit log](./audit-log), without the password.
+
 ## Reminders
 
 A request nobody takes doesn't stay forgotten. After the delay set in the [settings](./settings#notifications) (10 minutes
 by default) LanLoft reminds the people on [duty](./duty) once; after twice the delay it reminds the `orga` group once.
 Then it stays quiet. A request someone took or closed gets no reminder, and when someone hands a request back, the wait
 starts again. The reminder follows the usual [push notification](./announcements-screen#push-notifications) rules: quiet hours and muted areas hold the push back. Set the
-delay to 0 to switch the reminders off.
+delay to 0 to switch the reminders off. While the help desk's menu entry is switched off, no reminder goes out
+either; the requests still open remind again once it is on.
 
 The asker never gets a reminder about their own request, even when they are on duty or in the `orga` group. The
 second reminder counts from the moment the request entered the queue, not from the first reminder: a request that is

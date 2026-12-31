@@ -8,7 +8,8 @@ import {
   TournamentTeamStatus,
 } from './tournamentTypes'
 
-// The settings with every default filled in
+// The settings with every default filled in, but the rounds of a Swiss tournament that follow its teams, which are left
+// out until the tournament has started and the teams are known
 const tournamentDetailsSettings = Type.Object({
   matchSize: Type.Union([Type.Number(), Type.Null()]),
   advancePerMatch: Type.Number(),
@@ -19,9 +20,12 @@ const tournamentDetailsSettings = Type.Object({
   pointsWin: Type.Number(),
   pointsDraw: Type.Number(),
   pointsLoss: Type.Number(),
-  rounds: Type.Number(),
+  rounds: Type.Optional(Type.Number()),
   pointsPerRank: Type.Array(Type.Number()),
+  topCut: Type.Number(),
 })
+
+export type TournamentDetailsSettings = Static<typeof tournamentDetailsSettings>
 
 const tournamentDetailsTournament = Type.Object({
   id: Type.Number(),

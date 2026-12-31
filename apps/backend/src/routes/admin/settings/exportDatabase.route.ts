@@ -7,6 +7,7 @@ import {
   dumpDatabase,
   toDatabaseConnection,
 } from '../../../services/backup/databaseClient'
+import { startSharedBackup } from '../../../services/backup/restoreLock'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -15,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: exportDatabasePayloadSchema,
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.get(
@@ -38,11 +40,24 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       const filePath = path.join(dumpDirectory, 'dump.sql')
 
+      // A restore drops the tables the dump reads, and the guard of the restore lets reads through, so the route
+      // checks itself; a restore asked for while the dump runs is refused in turn, one of the command line too
+      const connection = toDatabaseConnection(fastify.config)
+      const backup = await startSharedBackup(connection)
+      if (backup.status === 'refused') {
+        await removeDump()
+        throw fastify.customErrors[backup.reason]({
+          origin: 'settingsExportDatabase',
+        })
+      }
       try {
-        await dumpDatabase(toDatabaseConnection(fastify.config), filePath)
+        await dumpDatabase(connection, filePath)
       } catch (error) {
         await removeDump()
         throw error
+      } finally {
+        // The finished dump lies in the temporary folder, which a restore never touches
+        await backup.finish()
       }
 
       const dumpStream = fs.createReadStream(filePath)

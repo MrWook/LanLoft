@@ -18,12 +18,24 @@ const download = (id: number) => ({
   checksum: null,
   agentFileName: null,
   agentFileSize: null,
+  categoryId: null,
+  categoryName: null,
+  categoryPosition: null,
+  gameName: null,
+  isMustHave: false,
   fetchCount: 0,
   filename: null,
   imageName: 'image.png',
   filePath: null,
   imagePath: '/images/image.png',
 })
+
+// what each entry was made for: the link of every download of the list
+const source = {
+  name: 'a.iso',
+  source: 'https://example.com/a.iso',
+  checksum: null,
+}
 
 describe('GET /general/downloads/agent/status', () => {
   afterEach(() => {
@@ -47,9 +59,9 @@ describe('GET /general/downloads/agent/status', () => {
         roles: ['downloads'],
         publicUrl: 'http://192.168.0.5:8080',
         downloads: [
-          { downloadId: 1, status: 'ready', bytes: 5 },
-          { downloadId: 2, status: 'failed', bytes: 0 },
-          { downloadId: 3, status: 'noSpace', bytes: 0 },
+          { downloadId: 1, status: 'ready', bytes: 5, ...source },
+          { downloadId: 2, status: 'failed', bytes: 0, ...source },
+          { downloadId: 3, status: 'noSpace', bytes: 0, ...source },
         ],
         looseFiles: [{ name: 'extra.zip', size: 5 }],
         freeBytes: 4096,

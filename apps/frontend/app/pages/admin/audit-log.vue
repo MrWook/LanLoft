@@ -140,7 +140,7 @@ import { fromWallClock } from '~/utils/wallClock'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.system.auditLog'),
+  title: computed(() => $i18n.t('menu.system.auditLog')),
 })
 
 const {

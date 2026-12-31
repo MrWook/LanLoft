@@ -131,6 +131,40 @@ describe('TournamentRepository', () => {
     })
   })
 
+  describe('listForTimetable', () => {
+    it('leaves out a draft', async () => {
+      const draft = await seedTournament({ status: TournamentStatus.DRAFT })
+      const open = await seedTournament({ status: TournamentStatus.CHECK_IN })
+      const done = await seedTournament({ status: TournamentStatus.DONE })
+
+      const tournaments = ownRows(await repository.listForTimetable())
+
+      expect(tournaments.map(({ id }) => id).sort()).toEqual(
+        [open.id, done.id].sort(),
+      )
+      expect(tournaments.map(({ id }) => id)).not.toContain(draft.id)
+    })
+
+    it('hands out the fields the timetable needs', async () => {
+      const tournament = await seedTournament({
+        name: 'LAN Cup',
+        startsAt: new Date('2026-11-21T18:00:00.000Z'),
+        updatedAt: new Date('2026-11-20T09:00:00.123Z'),
+      })
+
+      const [row] = ownRows(await repository.listForTimetable())
+
+      expect(row).toEqual({
+        id: tournament.id,
+        name: 'LAN Cup',
+        startsAt: new Date('2026-11-21T18:00:00.000Z'),
+        status: TournamentStatus.REGISTRATION,
+        gameName: null,
+        updatedAt: new Date('2026-11-20T09:00:00.123Z'),
+      })
+    })
+  })
+
   describe('create and findById', () => {
     it('should keep the settings as an object', async () => {
       const { id } = await repository.create({
@@ -149,6 +183,7 @@ describe('TournamentRepository', () => {
           pointsPerRank: [5, 3, 1],
         },
         createdAt: new Date('2025-10-10T10:00:00.000Z'),
+        updatedAt: new Date('2025-10-10T10:00:00.000Z'),
       })
       createdTournamentIds.push(id)
 
@@ -167,6 +202,7 @@ describe('TournamentRepository', () => {
         rules: 'someRules',
         settings: { groupCount: 4, matchSize: null, pointsPerRank: [5, 3, 1] },
         createdAt: new Date('2025-10-10T10:00:00.000Z'),
+        updatedAt: new Date('2025-10-10T10:00:00.000Z'),
         streamMatchId: null,
       })
     })
@@ -180,6 +216,32 @@ describe('TournamentRepository', () => {
         gameName: game.name,
         gameEtiId: 'someEtiId',
       })
+    })
+
+    it('should refuse a game that is gone as gameDoesNotExists', async () => {
+      const error = await repository
+        .create({
+          name: 'someTournament',
+          gameName: `gone-${crypto.randomUUID()}`,
+          mode: TournamentMode.SINGLE_ELIMINATION,
+          status: TournamentStatus.DRAFT,
+          teamSize: 1,
+          minTeamSize: 1,
+          maxTeams: 8,
+          startsAt: new Date('2026-11-21T18:00:00.000Z'),
+          description: '',
+          rules: '',
+          settings: {},
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .then(
+          () => null,
+          (reason: unknown) => reason,
+        )
+
+      expect(error).toBeInstanceOf(TournamentError)
+      expect(error).toMatchObject({ code: ErrorCodes.gameDoesNotExists })
     })
 
     it('should find no tournament that does not exist', async () => {
@@ -235,6 +297,16 @@ describe('TournamentRepository', () => {
       expect(await repository.findById(tournament.id)).toMatchObject({
         name: 'someTournament',
       })
+    })
+
+    it('should refuse a game that is gone as gameDoesNotExists', async () => {
+      const tournament = await seedTournament()
+
+      await expect(
+        repository.update(tournament.id, () => ({
+          gameName: `gone-${crypto.randomUUID()}`,
+        })),
+      ).rejects.toMatchObject({ code: ErrorCodes.gameDoesNotExists })
     })
 
     it('should return false for a tournament that does not exist', async () => {
@@ -333,6 +405,20 @@ describe('TournamentRepository', () => {
       )
 
       expect(changed).toBe(true)
+    })
+
+    it('should answer false for an open sign-up when the open sign-up is not a given status', async () => {
+      const tournament = await seedTournament({
+        status: TournamentStatus.REGISTRATION,
+      })
+
+      const changed = await repository.setStatus(
+        tournament.id,
+        [TournamentStatus.DRAFT, TournamentStatus.CHECK_IN],
+        TournamentStatus.REGISTRATION,
+      )
+
+      expect(changed).toBe(false)
     })
 
     it('should change nothing from a status that is not one of the given ones', async () => {

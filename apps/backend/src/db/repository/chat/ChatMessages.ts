@@ -2,6 +2,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm'
 import {
   CHAT_REACTION_EMOJI_LIMIT,
+  ChatConversationKind,
   type ChatMessage,
   type ChatReaction,
 } from '@repo/shared/src/api/general/chat/chat.schema'
@@ -12,7 +13,9 @@ import chatMessagesTable, {
 import chatMentionsTable from '../../schema/chat/chatMentions'
 import chatReactionsTable from '../../schema/chat/chatReactions'
 import usersTable from '../../schema/users'
-import { upsertReadMarker } from './ChatConversations'
+import chatMembersTable from '../../schema/chat/chatMembers'
+import { lockUsersForShare } from '../../lockUsersForShare'
+import { moveReadMarker } from './ChatConversations'
 
 export interface ChatPageQuery {
   before?: number
@@ -29,7 +32,10 @@ export interface NewChatMessage {
   mentionedUserIds: readonly number[]
 }
 
-export type ChatReactionResult = 'added' | 'limit'
+export type ChatMessageCreateResult =
+  { status: 'created'; id: number } | { status: 'notFound' }
+
+export type ChatReactionResult = 'added' | 'limit' | 'notFound'
 
 // The nickname is optional, the username stands in for it as everywhere else.
 const nicknameOf = sql<string>`coalesce(${usersTable.nickname}, ${usersTable.username})`
@@ -136,13 +142,13 @@ class ChatMessagesRepository {
     const replyIds = rows.flatMap((row) =>
       row.replyToMessageId === null ? [] : [row.replyToMessageId],
     )
-    const originals = replyIds.length
-      ? await this.db
+    const originals = await (replyIds.length
+      ? this.db
           .select()
           .from(chatMessagesTable)
           .where(inArray(chatMessagesTable.id, replyIds))
           .execute()
-      : []
+      : [])
     const originalById = new Map(originals.map((row) => [row.id, row]))
 
     const authorIds = [
@@ -221,16 +227,54 @@ class ChatMessagesRepository {
     })
   }
 
-  async create(message: NewChatMessage): Promise<number> {
+  async create(message: NewChatMessage): Promise<ChatMessageCreateResult> {
     return await this.db.transaction(async (transaction) => {
+      // The author and the mentioned users are locked before the conversation, in the removal's order (see
+      // `lockUsersForShare`): a removed author answers notFound and a removed mentioned user is left out.
+      const existingUserIds = await lockUsersForShare(transaction, [
+        message.authorId,
+        ...message.mentionedUserIds,
+      ])
+      if (!existingUserIds.has(message.authorId)) {
+        return { status: 'notFound' }
+      }
       // The insert's foreign key check takes a shared lock on the conversation, which two senders would then both
       // hold while each waits to update it. Taking the exclusive lock first makes the sends run one after the other.
-      await transaction
-        .select({ id: chatConversationsTable.id })
-        .from(chatConversationsTable)
-        .where(eq(chatConversationsTable.id, message.conversationId))
-        .for('update')
-        .execute()
+      const conversation = (
+        await transaction
+          .select({
+            id: chatConversationsTable.id,
+            kind: chatConversationsTable.kind,
+          })
+          .from(chatConversationsTable)
+          .where(eq(chatConversationsTable.id, message.conversationId))
+          .for('update')
+          .execute()
+      ).at(0)
+      if (!conversation) {
+        return { status: 'notFound' }
+      }
+      // The route checked the membership before, but the owner's edit, a feature group's sync or a leave may have
+      // removed the author since. Each of them takes this lock, so the row read now is the current one, and a removed
+      // member's message is refused instead of slipping in.
+      if (conversation.kind !== ChatConversationKind.ROOM) {
+        const membership = (
+          await transaction
+            .select({ userId: chatMembersTable.userId })
+            .from(chatMembersTable)
+            .where(
+              and(
+                eq(chatMembersTable.conversationId, conversation.id),
+                eq(chatMembersTable.userId, message.authorId),
+              ),
+            )
+            .for('update')
+            .execute()
+        ).at(0)
+        if (!membership) {
+          return { status: 'notFound' }
+        }
+      }
       const [{ insertId }] = await transaction
         .insert(chatMessagesTable)
         .values({
@@ -241,7 +285,10 @@ class ChatMessagesRepository {
           createdAt: new Date(),
         })
         .execute()
-      const mentionedUserIds = [...new Set(message.mentionedUserIds)]
+      // A mentioned user removed since the route read the attendees is left out, as their row is gone
+      const mentionedUserIds = [...new Set(message.mentionedUserIds)].filter(
+        (userId) => existingUserIds.has(userId),
+      )
       if (mentionedUserIds.length) {
         await transaction
           .insert(chatMentionsTable)
@@ -258,13 +305,13 @@ class ChatMessagesRepository {
         .where(eq(chatConversationsTable.id, message.conversationId))
         .execute()
       // One's own message is never unread.
-      await upsertReadMarker(
+      await moveReadMarker(
         transaction,
-        message.conversationId,
+        conversation,
         message.authorId,
         insertId,
       )
-      return insertId
+      return { status: 'created', id: insertId }
     })
   }
 
@@ -302,13 +349,24 @@ class ChatMessagesRepository {
     emoji: string,
   ): Promise<ChatReactionResult> {
     return await this.db.transaction(async (transaction) => {
+      // The reactor's row is locked before the message, in the order of a user's removal (see `lockUsersForShare`),
+      // which deletes their direct messages and their own messages; a reactor removed meanwhile reacts no more.
+      const existingUserIds = await lockUsersForShare(transaction, [userId])
+      if (!existingUserIds.has(userId)) {
+        return 'notFound'
+      }
       // The lock makes two reactions on one message run one after the other, so both can't see room for the last one.
-      await transaction
-        .select({ id: chatMessagesTable.id })
-        .from(chatMessagesTable)
-        .where(eq(chatMessagesTable.id, messageId))
-        .for('update')
-        .execute()
+      const lockedMessage = (
+        await transaction
+          .select({ id: chatMessagesTable.id })
+          .from(chatMessagesTable)
+          .where(eq(chatMessagesTable.id, messageId))
+          .for('update')
+          .execute()
+      ).at(0)
+      if (!lockedMessage) {
+        return 'notFound'
+      }
       const emojis = await transaction
         .selectDistinct({ emoji: chatReactionsTable.emoji })
         .from(chatReactionsTable)

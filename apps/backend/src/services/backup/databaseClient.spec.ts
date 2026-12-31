@@ -290,4 +290,47 @@ describe('importDatabase', () => {
       session.stdin.indexOf('SET FOREIGN_KEY_CHECKS=1;'),
     )
   })
+
+  it('should drop the low storage alert the backup carries', async () => {
+    mockProcess('users\n')
+    const session = mockSession()
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(
+      sqlPath,
+      "INSERT INTO `serverSecrets` VALUES ('storageLowAlertedAt','2026-12-01');",
+    )
+
+    await importDatabase(connection, sqlPath, { sessionEpoch: 'new-epoch' })
+
+    const alertDelete =
+      "DELETE FROM serverSecrets WHERE name = 'storageLowAlertedAt';"
+    expect(session.stdin.indexOf("'2026-12-01'")).toBeLessThan(
+      session.stdin.indexOf(alertDelete),
+    )
+    expect(session.stdin.indexOf(alertDelete)).toBeLessThan(
+      session.stdin.indexOf('SET FOREIGN_KEY_CHECKS=1;'),
+    )
+  })
+
+  it('should drop the webhook deliveries the backup still had on their way, if it has the table', async () => {
+    mockProcess('users\n')
+    const session = mockSession()
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(
+      sqlPath,
+      "INSERT INTO `webhookDeliveries` VALUES (1,1,'announcement','{}',0,0,'2026-12-01',NULL,'2026-12-01');",
+    )
+
+    await importDatabase(connection, sqlPath, { sessionEpoch: 'new-epoch' })
+
+    const deliveriesDelete =
+      "SET @lanloftPendingDeliveries = IF((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'webhookDeliveries') > 0, 'DELETE FROM webhookDeliveries WHERE attempts < 4', 'DO 0');\nPREPARE lanloftPendingDeliveries FROM @lanloftPendingDeliveries;\nEXECUTE lanloftPendingDeliveries;\nDEALLOCATE PREPARE lanloftPendingDeliveries;"
+    expect(session.stdin).toContain(deliveriesDelete)
+    expect(session.stdin.indexOf("'announcement'")).toBeLessThan(
+      session.stdin.indexOf(deliveriesDelete),
+    )
+    expect(session.stdin.indexOf(deliveriesDelete)).toBeLessThan(
+      session.stdin.indexOf('SET FOREIGN_KEY_CHECKS=1;'),
+    )
+  })
 })

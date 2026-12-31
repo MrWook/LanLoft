@@ -16,6 +16,33 @@ describe('GET /general/chat', () => {
     ])
   })
 
+  it('returns isReadOnly per room', async () => {
+    const conversations = [
+      {
+        ...chatConversation(1, ChatConversationKind.ROOM, []),
+        isReadOnly: true,
+      },
+      chatConversation(2, ChatConversationKind.ROOM, []),
+    ]
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue(conversations)
+
+    const response = await injectAs(
+      listChatRoute,
+      { method: 'GET', url: '/chat' },
+      ATTENDEE,
+      '/chat',
+    )
+
+    expect(
+      response
+        .json<{ conversations: { isReadOnly: boolean }[] }>()
+        .conversations.map((conversation) => conversation.isReadOnly),
+    ).toEqual([true, false])
+  })
+
   it("lists the viewer's conversations", async () => {
     const conversations = [
       chatConversation(1, ChatConversationKind.ROOM, []),

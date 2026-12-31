@@ -12,8 +12,10 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import { ticketRow } from '../../../../tests/helpDesk/fixtures'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import claimRoute from './claim.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { missingReferenceError } from '~/tests/utils/missingReferenceError'
 
 const ORGA = { ...ATTENDEE, userId: 6, username: 'orga' }
 
@@ -69,6 +71,22 @@ describe('POST /general/help-desk/:id/claim', () => {
     )
   })
 
+  it('tells the account holder of a password request what was asked for their account', async () => {
+    findByIdMock.mockResolvedValue(
+      ticketRow({ category: HelpDeskCategory.PASSWORD }),
+    )
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [5],
+      NotificationKey.HELP_DESK_PASSWORD_CLAIMED,
+      { displayName: 'Two' },
+      6,
+    )
+  })
+
   it('refuses a ticket claimed in between', async () => {
     claimMock.mockResolvedValue(false)
 
@@ -76,6 +94,21 @@ describe('POST /general/help-desk/:id/claim', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.helpDeskTicketTaken)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('answers userNotFound when the claimer was deleted meanwhile', async () => {
+    claimMock.mockRejectedValue(
+      missingReferenceError(
+        'helpDeskTickets',
+        'helpDeskTickets_claimedByUserId_users_id_fkey',
+      ),
+    )
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 

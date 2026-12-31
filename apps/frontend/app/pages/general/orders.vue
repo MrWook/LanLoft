@@ -13,7 +13,7 @@
     </VCol>
 
     <VCol v-if="shownBalance" cols="12">
-      <OrderBalance :balance="shownBalance" />
+      <OrderBalance :balance="shownBalance" :load-older="$orders.apiBalance" />
     </VCol>
 
     <VCol v-if="canOrder && rows.length" cols="12">
@@ -66,6 +66,7 @@
           :key="`bundle-${bundle.id}`"
           :entry="bundle"
           :kind="OrderLineKind.BUNDLE"
+          :discount="discountOf(catalog, bundle)"
           :can-order="canOrder"
           @add="onAdd(OrderLineKind.BUNDLE, bundle)"
         />
@@ -74,6 +75,7 @@
           :key="`item-${item.id}`"
           :entry="item"
           :kind="OrderLineKind.ITEM"
+          :discount="discountOf(catalog, item)"
           :can-order="canOrder"
           @add="onAdd(OrderLineKind.ITEM, item)"
         />
@@ -163,12 +165,14 @@ import OrderCart from '~/components/pages/general/orders/OrderCart.vue'
 import OrderCartBar from '~/components/pages/general/orders/OrderCartBar.vue'
 import OrderOfferCard from '~/components/pages/general/orders/OrderOfferCard.vue'
 import OrderTagFilter from '~/components/pages/general/orders/OrderTagFilter.vue'
+import useCurrentOffer from '~/composables/pages/general/useCurrentOffer'
 import useOrders from '~/composables/pages/general/useOrders'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useShopStatus from '~/composables/pages/general/useShopStatus'
+import useServerClock from '~/composables/utils/useServerClock'
 import useUser from '~/composables/useUser'
 import {
   EMPTY_TAG_FILTER,
@@ -181,6 +185,7 @@ import {
   cartRows,
   setCartQuantity,
 } from '~/utils/orderCart'
+import { discountOf } from '~/utils/orderDiscounts'
 import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
 import type {
   OfferBundle,
@@ -200,10 +205,12 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.party.orders'),
+  title: computed(() => $i18n.t('menu.party.orders')),
 })
 
 const $orders = useOrders()
+// The server's time, which the catalog carries: the prices and the opening hours both go by it
+const serverClock = useServerClock()
 const {
   isClosed: isShopClosed,
   reason: shopReason,
@@ -211,7 +218,7 @@ const {
   nextOpening: shopNextOpening,
   markRefused,
   clearRefused,
-} = useShopStatus()
+} = useShopStatus(serverClock)
 const { user } = useUser()
 const canOrder = computed(() => $orders.isAllowedToOrder.value)
 
@@ -227,9 +234,10 @@ const catalogLoad = useAsyncData('orders-catalog', async () => {
   return await $orders.apiCatalog()
 })
 const ownLoad = useAsyncData('orders-own', async () => {
-  return $orders.isAllowedToListOwn.value
-    ? await $orders.apiOwnOrders()
-    : ([] as OrderListPayload)
+  if (!$orders.isAllowedToListOwn.value) {
+    return [] as OrderListPayload
+  }
+  return await $orders.apiOwnOrders()
 })
 const balanceLoad = useAsyncData<ViewerBalance | null>(
   'orders-balance',
@@ -257,11 +265,17 @@ const refresh = async () => {
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
 // the active bundles, then the active items, each by name, as the route sends them
-const catalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
+const loadedCatalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
   items: [],
   bundles: [],
   paymentMethods: [],
+  discounts: [],
+  // No moment of the server yet, so the prices go by the device's clock until the offer arrives
+  serverNow: '',
 })
+// The prices of the current moment, checked every few seconds, so a discount starts and ends on the cards and in the
+// cart without a reload
+const catalog = useCurrentOffer(loadedCatalog, serverClock)
 // the newest first
 const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])
 // The open orders are what the attendee waits for, so they come before the offer; the done, rejected and canceled ones
@@ -339,7 +353,7 @@ const cart = computed<CartLine[]>({
 const rows = computed(() => cartRows(cart.value, catalog.value))
 
 const onAdd = (kind: OrderLineKind, entry: OfferItem | OfferBundle) => {
-  cart.value = addToCart(cart.value, kind, entry)
+  cart.value = addToCart(cart.value, kind, entry, catalog.value)
 }
 const onQuantity = (kind: OrderLineKind, id: number, quantity: number) => {
   cart.value = setCartQuantity(cart.value, kind, id, quantity)

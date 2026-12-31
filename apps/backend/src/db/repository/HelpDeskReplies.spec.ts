@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import mysql from 'mysql2/promise'
+import { drizzle } from 'drizzle-orm/mysql2'
+import HelpDeskRepliesRepository from '~/src/db/repository/HelpDeskReplies'
 import HelpDeskRepliesTestRepository from '~/tests/db/repositories/HelpDeskRepliesTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
@@ -49,6 +52,51 @@ describe('HelpDeskRepliesRepository', () => {
     expect(
       (await repository.findByLanguage('de')).map(({ title }) => title),
     ).toEqual(['A', 'B'])
+  })
+
+  it('gives first replies of a language created at once their own positions', async () => {
+    const pool = mysql.createPool({
+      host: process.env.TEST_DB_HOST!,
+      port: Number(process.env.TEST_DB_PORT),
+      user: process.env.TEST_DB_USER!,
+      password: process.env.TEST_DB_PASSWORD!,
+      database: process.env.TEST_DB_NAME!,
+      connectionLimit: 3,
+    })
+    // opens the connections up front, so the creates start together
+    const connections = await Promise.all(
+      Array.from({ length: 3 }, () => pool.getConnection()),
+    )
+    for (const connection of connections) {
+      connection.release()
+    }
+    const poolRepository = new HelpDeskRepliesRepository(
+      drizzle({ client: pool }),
+    )
+
+    try {
+      // Without a row of the language, a locking read of its rows only locks the gap where they would go, and the
+      // inserts after two such reads deadlock; with an empty table and with a reply of the other language on either
+      // side of the gap. The table is truncated, as the delete-marked rows of a delete would hide the race.
+      for (const other of [null, 'de', 'en'] as const) {
+        await repository.truncate()
+        if (other !== null) {
+          await repository.seedEntry({ language: other })
+        }
+        const language = other === 'de' ? 'en' : 'de'
+        const created = await Promise.all(
+          ['A', 'B', 'C'].map((title) =>
+            poolRepository.create({ language, title, text: title }),
+          ),
+        )
+
+        expect(created.map(({ position }) => position).toSorted()).toEqual([
+          0, 1, 2,
+        ])
+      }
+    } finally {
+      await pool.end()
+    }
   })
 
   it('updates and removes a reply, false for an unknown one', async () => {

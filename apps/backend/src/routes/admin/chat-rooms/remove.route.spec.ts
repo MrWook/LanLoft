@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import {
   ATTENDEE,
@@ -20,7 +21,7 @@ const setup = (rooms = [conversationRow(ChatConversationKind.ROOM, 8)]) => {
   ).mockResolvedValue(rooms)
   return vi
     .spyOn(ChatConversationsRepository.prototype, 'removeRoom')
-    .mockResolvedValue(true)
+    .mockResolvedValue({ isRemoved: true, isAnnouncementsRoomCleared: false })
 }
 
 const remove = async (prepare = chatLiveUpdates().prepare) =>
@@ -62,6 +63,29 @@ describe('DELETE /admin/chat-rooms/:id', () => {
       conversationId: 8,
     })
     expect(audits[0]).toMatchObject({ targetId: 8 })
+  })
+
+  it('publishes the settings topic when the room was the announcement room', async () => {
+    setup().mockResolvedValue({
+      isRemoved: true,
+      isAnnouncementsRoomCleared: true,
+    })
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const publishMock = vi.spyOn(liveUpdates, 'publish')
+
+    await remove(prepare)
+
+    expect(publishMock).toHaveBeenCalledWith([LiveUpdateTopic.SETTINGS])
+  })
+
+  it('publishes no settings topic when the setting stays', async () => {
+    setup()
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const publishMock = vi.spyOn(liveUpdates, 'publish')
+
+    await remove(prepare)
+
+    expect(publishMock).not.toHaveBeenCalled()
   })
 
   it('answers notFound for a missing room and for a room a feature owns', async () => {
