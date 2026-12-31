@@ -21,7 +21,7 @@ A click on a sponsor's logo or name on the home page is counted for that sponsor
 shows the count for the running party. A visitor who clicks the same sponsor again within a minute counts once, and
 nothing is stored about who clicked. The big screen has no links, so it counts nothing.
 
-After the [archive](./after-the-party) the counts start at 0 again. The recap keeps them by name, in a **Sponsors'
-links** section that only those who may open the sponsors page see.
+After the [archive](./after-the-party) the counts start at 0 again. The recap keeps them by name, in a **Clicks on the
+sponsors' links** section that only those who may open the sponsors page see.
 
 Sponsors survive the [archive](./after-the-party), so next year's party starts with them.
