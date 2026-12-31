@@ -63,10 +63,16 @@ const CHARCODE_BEFORE_A = 64
 export const groupName = (group: number): string =>
   String.fromCharCode(CHARCODE_BEFORE_A + group)
 
-const roundLabelOfBracket = (round: number, roundCount: number) => {
+// The last rounds of a bracket by their names. A grand final follows the winners bracket of a double elimination, so
+// its last round is not the final but the winners final.
+const roundLabelOfBracket = (
+  round: number,
+  roundCount: number,
+  hasGrandFinal = false,
+): TournamentLabel => {
   switch (roundCount - round) {
     case 0:
-      return { key: `${stageKey}.final` }
+      return { key: `${stageKey}.${hasGrandFinal ? 'winnersFinal' : 'final'}` }
     case 1:
       return { key: `${stageKey}.semiFinal` }
     case 2:
@@ -116,17 +122,23 @@ export const roundLabel = (
   return { key: `${stageKey}.round`, params: { n: round } }
 }
 
-// What a match of the home page summary is called. The summary has no round count, so the rounds of a bracket are
-// numbered, a final cannot be told from a semi final.
+// What a match of the home page summary is called: the last rounds of a bracket by their names, like the bracket calls
+// them. The rounds of the placement brackets, which the summary can't tell apart, are numbered.
 export const summaryRoundLabel = ({
   stage,
   round,
   group,
+  roundCount,
+  hasGrandFinal,
 }: Pick<
   TournamentMatchSummary,
-  'stage' | 'round' | 'group'
+  'stage' | 'round' | 'group' | 'roundCount' | 'hasGrandFinal'
 >): TournamentLabel => {
   switch (stage) {
+    case TournamentMatchStage.BRACKET:
+      return roundLabelOfBracket(round, roundCount, hasGrandFinal)
+    case TournamentMatchStage.PLAYOFFS:
+      return roundLabelOfBracket(round, roundCount)
     case TournamentMatchStage.LOSERS:
       return { key: `${stageKey}.losersRound`, params: { n: round } }
     case TournamentMatchStage.GRAND_FINAL:
@@ -161,6 +173,32 @@ export const placementPlaces = (
   return { from: group, to: group + teamIds.size - 1 }
 }
 
+// Only a double elimination has one
+export const hasGrandFinal = (matches: TournamentDetailsMatch[]): boolean =>
+  matches.some(({ stage }) => stage === TournamentMatchStage.GRAND_FINAL)
+
+// What a column of a bracket is called, under the heading of its bracket: the rounds of a losers bracket and of a
+// placement bracket are numbered, since the heading names the bracket or its places
+export const bracketColumnLabel = (
+  match: TournamentDetailsMatch,
+  roundCount: number,
+  isFollowedByGrandFinal: boolean,
+): TournamentLabel => {
+  switch (match.stage) {
+    case TournamentMatchStage.BRACKET:
+      return roundLabelOfBracket(
+        match.round,
+        roundCount,
+        isFollowedByGrandFinal,
+      )
+    case TournamentMatchStage.LOSERS:
+    case TournamentMatchStage.PLACEMENT:
+      return { key: `${stageKey}.round`, params: { n: match.round } }
+    default:
+      return roundLabel(match.stage, match.round, roundCount, match.group)
+  }
+}
+
 // What a match is called among the matches of its tournament: the rounds of its stage tell which one is the final, the
 // teams of a placement bracket which places it plays for
 export const matchLabel = (
@@ -174,6 +212,9 @@ export const matchLabel = (
       .map(({ round }) => round),
   )
 
+  if (match.stage === TournamentMatchStage.BRACKET) {
+    return roundLabelOfBracket(match.round, roundCount, hasGrandFinal(matches))
+  }
   if (match.stage === TournamentMatchStage.PLACEMENT && match.group !== null) {
     const { from, to } = placementPlaces(match.group, matches)
     return roundLabel(match.stage, match.round, roundCount, from, to)

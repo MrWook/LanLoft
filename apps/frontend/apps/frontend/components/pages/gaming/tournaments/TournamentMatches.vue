@@ -23,6 +23,7 @@
         "
         :match-size="bracket.matchSize"
         :show-round-labels="bracket.showRoundLabels"
+        :has-grand-final="bracket.hasGrandFinal"
         @select="$emit('select', $event)"
       />
       <TournamentLeagueTable
@@ -59,6 +60,7 @@ import TournamentLeagueTable from '~/components/pages/gaming/tournaments/Tournam
 import TournamentMatchList from '~/components/pages/gaming/tournaments/TournamentMatchList.vue'
 import {
   groupName,
+  hasGrandFinal,
   placementPlaces,
   roundLabel,
   type TournamentLabel,
@@ -82,6 +84,8 @@ interface BracketView {
   title?: TournamentLabel
   // false for a single match, whose column heading would repeat the heading of its section
   showRoundLabels: boolean
+  // the winners bracket of a double elimination, whose last round is the winners final
+  hasGrandFinal: boolean
 }
 
 // A part of the tab under a level 2 heading: brackets, a table and the matches that go with it
@@ -151,6 +155,7 @@ const bracketOf = (
     advanceCount: isSettingsBracket ? settings.value.advancePerMatch : 1,
     matchSize: isSettingsBracket ? (settings.value.matchSize ?? 2) : 2,
     showRoundLabels: !SINGLE_MATCH_STAGES.includes(stage),
+    hasGrandFinal: stage === BRACKET && hasGrandFinal(props.details.matches),
   }
 }
 

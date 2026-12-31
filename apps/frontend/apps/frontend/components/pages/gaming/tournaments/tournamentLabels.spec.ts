@@ -130,60 +130,92 @@ describe('summaryRoundLabel', () => {
   const { BRACKET, PLAYOFFS, PLACEMENT, ROUND, LOSERS, GRAND_FINAL } =
     TournamentMatchStage
 
-  // the summary has no round count, so a final cannot be told from a semi final
-  it.each([BRACKET, PLAYOFFS, PLACEMENT, ROUND])(
-    'should number a round of the %s stage',
+  // A match of the summary, of 5 rounds without a grand final unless it says otherwise
+  const summaryOf = (
+    stage: TournamentMatchStage,
+    round: number,
+    overrides: Partial<Parameters<typeof summaryRoundLabel>[0]> = {},
+  ) => ({
+    stage,
+    round,
+    group: null,
+    roundCount: 5,
+    hasGrandFinal: false,
+    ...overrides,
+  })
+
+  it.each([BRACKET, PLAYOFFS])(
+    'should name the last rounds of the %s stage like the bracket does',
     (stage) => {
-      expect(summaryRoundLabel({ stage, round: 3, group: null })).toEqual({
+      expect(
+        [1, 2, 3, 4, 5].map((round) =>
+          summaryRoundLabel(summaryOf(stage, round)),
+        ),
+      ).toEqual([
+        { key: `${stages}.round`, params: { n: 1 } },
+        { key: `${stages}.round`, params: { n: 2 } },
+        { key: `${stages}.quarterFinal` },
+        { key: `${stages}.semiFinal` },
+        { key: `${stages}.final` },
+      ])
+    },
+  )
+
+  it('should call the last round of a bracket a grand final follows the winners final', () => {
+    expect(
+      summaryRoundLabel(summaryOf(BRACKET, 5, { hasGrandFinal: true })),
+    ).toEqual({ key: `${stages}.winnersFinal` })
+    expect(
+      summaryRoundLabel(summaryOf(BRACKET, 4, { hasGrandFinal: true })),
+    ).toEqual({ key: `${stages}.semiFinal` })
+  })
+
+  it.each([PLACEMENT, ROUND])(
+    'should number every round of the %s stage, the last one too',
+    (stage) => {
+      expect(summaryRoundLabel(summaryOf(stage, 5))).toEqual({
         key: `${stages}.round`,
-        params: { n: 3 },
+        params: { n: 5 },
       })
     },
   )
 
   it('should number a round of a placement bracket whatever place it starts at', () => {
-    expect(summaryRoundLabel({ stage: PLACEMENT, round: 2, group: 5 })).toEqual(
-      { key: `${stages}.round`, params: { n: 2 } },
-    )
+    expect(summaryRoundLabel(summaryOf(PLACEMENT, 2, { group: 5 }))).toEqual({
+      key: `${stages}.round`,
+      params: { n: 2 },
+    })
   })
 
-  it('should number the rounds of the losers bracket', () => {
-    expect(summaryRoundLabel({ stage: LOSERS, round: 2, group: null })).toEqual(
-      { key: `${stages}.losersRound`, params: { n: 2 } },
-    )
+  it('should number the rounds of the losers bracket, the last one too', () => {
+    expect(
+      summaryRoundLabel(summaryOf(LOSERS, 5, { hasGrandFinal: true })),
+    ).toEqual({ key: `${stages}.losersRound`, params: { n: 5 } })
   })
 
   it('should name the stages that are one match', () => {
     expect(
-      summaryRoundLabel({ stage: GRAND_FINAL, round: 1, group: null }),
+      summaryRoundLabel(
+        summaryOf(GRAND_FINAL, 1, { roundCount: 1, hasGrandFinal: true }),
+      ),
     ).toEqual({ key: `${stages}.grandFinal` })
     expect(
-      summaryRoundLabel({
-        stage: TournamentMatchStage.THIRD_PLACE,
-        round: 1,
-        group: null,
-      }),
+      summaryRoundLabel(
+        summaryOf(TournamentMatchStage.THIRD_PLACE, 1, { roundCount: 1 }),
+      ),
     ).toEqual({ key: `${stages}.thirdPlace` })
   })
 
   it('should name the group by its letter', () => {
     expect(
-      summaryRoundLabel({
-        stage: TournamentMatchStage.GROUP,
-        round: 2,
-        group: 2,
-      }),
+      summaryRoundLabel(summaryOf(TournamentMatchStage.GROUP, 2, { group: 2 })),
     ).toEqual({ key: `${stages}.group`, params: { name: 'B' } })
   })
 
   it('should fall back to the round for a group match without a group', () => {
-    expect(
-      summaryRoundLabel({
-        stage: TournamentMatchStage.GROUP,
-        round: 2,
-        group: null,
-      }),
-    ).toEqual({ key: `${stages}.round`, params: { n: 2 } })
+    expect(summaryRoundLabel(summaryOf(TournamentMatchStage.GROUP, 2))).toEqual(
+      { key: `${stages}.round`, params: { n: 2 } },
+    )
   })
 })
 
@@ -237,20 +269,46 @@ describe('placementPlaces', () => {
 })
 
 describe('matchLabel', () => {
-  const { BRACKET, PLACEMENT, GROUP, GRAND_FINAL } = TournamentMatchStage
+  const { BRACKET, LOSERS, PLACEMENT, GROUP, GRAND_FINAL, THIRD_PLACE } =
+    TournamentMatchStage
 
   it('should count the rounds of the stage of the match', () => {
     const matches = [
       createMatch(1, { stage: BRACKET, round: 1 }),
       createMatch(2, { stage: BRACKET, round: 2 }),
       createMatch(3, { stage: BRACKET, round: 3 }),
-      createMatch(4, { stage: GRAND_FINAL, round: 9 }),
+      createMatch(4, { stage: THIRD_PLACE, round: 9 }),
     ]
 
     expect(matchLabel(matches[1], matches)).toEqual({
       key: `${stages}.semiFinal`,
     })
     expect(matchLabel(matches[2], matches)).toEqual({ key: `${stages}.final` })
+  })
+
+  it('should call the last round of the bracket the winners final when a grand final follows it', () => {
+    const matches = [
+      createMatch(1, { stage: BRACKET, round: 1 }),
+      createMatch(2, { stage: BRACKET, round: 2 }),
+      createMatch(3, { stage: LOSERS, round: 1 }),
+      createMatch(4, { stage: LOSERS, round: 2 }),
+      createMatch(5, { stage: GRAND_FINAL, round: 1 }),
+    ]
+
+    expect(matchLabel(matches[0], matches)).toEqual({
+      key: `${stages}.semiFinal`,
+    })
+    expect(matchLabel(matches[1], matches)).toEqual({
+      key: `${stages}.winnersFinal`,
+    })
+    // without the heading of its bracket, the dialog names the losers bracket
+    expect(matchLabel(matches[3], matches)).toEqual({
+      key: `${stages}.losersRound`,
+      params: { n: 2 },
+    })
+    expect(matchLabel(matches[4], matches)).toEqual({
+      key: `${stages}.grandFinal`,
+    })
   })
 
   it('should name the group of a group match', () => {

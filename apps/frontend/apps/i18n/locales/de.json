@@ -236,6 +236,7 @@
       },
       "stages": {
         "final": "Finale",
+        "winnersFinal": "Gewinner-Finale",
         "semiFinal": "Halbfinale",
         "quarterFinal": "Viertelfinale",
         "round": "Runde {n}",

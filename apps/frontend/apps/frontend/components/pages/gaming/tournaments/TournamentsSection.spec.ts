@@ -181,6 +181,29 @@ describe('TournamentsSection', () => {
       ).toHaveTextContent(`${home}.server {"address":"10.0.0.5:27015"}`)
     })
 
+    it('should name the final of a bracket and the winners final of a bracket a grand final follows', async () => {
+      mockCurrent({
+        ...empty,
+        ownMatches: [
+          createSummary({ round: 5 }),
+          createSummary({
+            tournamentId: 8,
+            matchId: 5,
+            round: 3,
+            roundCount: 3,
+            hasGrandFinal: true,
+          }),
+        ],
+      })
+
+      await renderSection()
+
+      const [final, winnersFinal] =
+        within(ownCard()).getAllByTestId('tournaments-match')
+      expect(final).toHaveTextContent(`${stages}.final`)
+      expect(winnersFinal).toHaveTextContent(`${stages}.winnersFinal`)
+    })
+
     it('should name no opponent while the match has none yet', async () => {
       mockCurrent({
         ...empty,

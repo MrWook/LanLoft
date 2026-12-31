@@ -129,17 +129,28 @@ describe('TournamentBracket', () => {
       ])
     })
 
-    it('should name the rounds of a losers bracket', () => {
+    it('should number the rounds of a losers bracket, whose heading names the bracket', () => {
       renderBracket(
         eliminationMatches(2).map((match) => ({
           ...match,
           stage: TournamentMatchStage.LOSERS,
         })),
+        { hasGrandFinal: true },
       )
 
       expect(labels()).toEqual([
-        'pages.tournaments.stages.losersRound {"n":1}',
-        'pages.tournaments.stages.losersRound {"n":2}',
+        'pages.tournaments.stages.round {"n":1}',
+        'pages.tournaments.stages.round {"n":2}',
+      ])
+    })
+
+    it('should call the last round the winners final when a grand final follows the bracket', () => {
+      renderBracket(eliminationMatches(3), { hasGrandFinal: true })
+
+      expect(labels()).toEqual([
+        'pages.tournaments.stages.quarterFinal',
+        'pages.tournaments.stages.semiFinal',
+        'pages.tournaments.stages.winnersFinal',
       ])
     })
 

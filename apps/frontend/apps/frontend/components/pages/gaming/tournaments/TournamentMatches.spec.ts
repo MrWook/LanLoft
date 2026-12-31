@@ -428,11 +428,14 @@ describe('TournamentMatches', () => {
         roundLabelsOf(sectionOf('pages.tournaments.brackets.winners')),
       ).toEqual([
         'pages.tournaments.stages.semiFinal',
-        'pages.tournaments.stages.final',
+        'pages.tournaments.stages.winnersFinal',
       ])
       expect(
         roundLabelsOf(sectionOf('pages.tournaments.brackets.losers')),
-      ).toHaveLength(2)
+      ).toEqual([
+        'pages.tournaments.stages.round {"n":1}',
+        'pages.tournaments.stages.round {"n":2}',
+      ])
       expect(
         roundLabelsOf(sectionOf('pages.tournaments.stages.grandFinal')),
       ).toEqual([])

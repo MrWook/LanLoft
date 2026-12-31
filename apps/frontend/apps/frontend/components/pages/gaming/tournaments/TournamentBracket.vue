@@ -73,15 +73,11 @@
 
 <script lang="ts" setup>
 import TournamentMatchCard from '~/components/pages/gaming/tournaments/TournamentMatchCard.vue'
-import {
-  roundLabel,
-  type TournamentLabel,
-} from '~/components/pages/gaming/tournaments/tournamentLabels'
+import { bracketColumnLabel } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import {
   type TournamentDetailsMatch,
   type TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { TournamentMatchStage } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 type Join = 'first' | 'middle' | 'last'
 
@@ -106,12 +102,15 @@ interface Props {
   matchSize?: number
   // The heading of a column, e.g. "Final". A bracket of a single match under a heading of the same name leaves it out.
   showRoundLabels?: boolean
+  // a grand final follows the bracket, so its last round is the winners final
+  hasGrandFinal?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   title: undefined,
   matchSize: 2,
   showRoundLabels: true,
+  hasGrandFinal: false,
 })
 defineEmits<{
   select: [match: TournamentDetailsMatch]
@@ -129,14 +128,6 @@ const joinOf = (index: number, count: number): Join | null => {
   }
   return index === count - 1 ? 'last' : 'middle'
 }
-
-const labelOf = (
-  match: TournamentDetailsMatch,
-  roundCount: number,
-): TournamentLabel =>
-  match.stage === TournamentMatchStage.PLACEMENT
-    ? { key: 'pages.tournaments.stages.round', params: { n: match.round } }
-    : roundLabel(match.stage, match.round, roundCount, match.group)
 
 // A column holds its matches top to bottom. The matches that feed the same next match sit next to each other and are
 // joined by a vertical line from the middle of the first to the middle of the last one. A match that is alone in feeding
@@ -173,7 +164,7 @@ const columns = computed(() => {
 
     return {
       round,
-      label: labelOf(matches[0], roundCount),
+      label: bracketColumnLabel(matches[0], roundCount, props.hasGrandFinal),
       slots: feedingTheSame.flatMap((group) =>
         group.map((match, index): BracketSlot => {
           const isEmpty = match.isBye && match.teams.length === 0
