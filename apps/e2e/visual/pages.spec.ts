@@ -108,6 +108,18 @@ const pages: {
       await expect(page.getByTestId('party-days')).toBeVisible()
     },
   },
+  // the open food run of seedExampleData.ts, which the admin ordered from; the list loads in the browser
+  {
+    name: 'food-runs',
+    path: '/general/food-runs',
+    readyTestId: 'food-run-card',
+  },
+  // the sheet of that run for the courier, without the layout; the run loads in the browser
+  {
+    name: 'food-run-print',
+    path: '/general/food-runs/9001/print',
+    readyTestId: 'food-run-person',
+  },
   { name: 'admin-settings', path: '/admin/settings' },
   { name: 'admin-games', path: '/admin/games' },
   { name: 'admin-users', path: '/admin/users' },

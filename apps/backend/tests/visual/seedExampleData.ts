@@ -44,6 +44,14 @@ import balanceTransactionsTable from '../../src/db/schema/orders/balanceTransact
 import boardPostsTable from '../../src/db/schema/boardPosts'
 import dutyShiftsTable from '../../src/db/schema/dutyShifts'
 import helpDeskTicketsTable from '../../src/db/schema/helpDeskTickets'
+import foodRunsTable from '../../src/db/schema/foodRuns/foodRuns'
+import foodRunMenuItemsTable from '../../src/db/schema/foodRuns/foodRunMenuItems'
+import foodRunParticipantsTable from '../../src/db/schema/foodRuns/foodRunParticipants'
+import foodRunLinesTable from '../../src/db/schema/foodRuns/foodRunLines'
+import {
+  FoodRunPayment,
+  FoodRunStatus,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import gameServerStatusEventsTable from '../../src/db/schema/gameServerStatusEvents'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
@@ -530,6 +538,7 @@ export default async function seedExampleData(
   await seedBoard(db, userId)
   await seedDuty(db, userId)
   await seedHelpDesk(db, userId)
+  await seedFoodRuns(db, userId)
   await seedGameServerHistory(db)
   await seedParties(db)
 }
@@ -1744,6 +1753,75 @@ const seedHelpDesk = async (
         claimedByUserId: userId('orga'),
         claimedAt: new Date('2019-11-22T10:05:00Z'),
         closedAt: new Date('2019-11-22T10:30:00Z'),
+      },
+    ])
+    .execute()
+}
+
+// An open food run of orga: started before the fixed clock of the screenshots, with a deadline far ahead, since the
+// backend runs on the real clock and would close a run whose deadline passed. Three dishes and two people, the admin
+// paying from the balance, so the list shows the admin's share, and anna paying cash with a note.
+const seedFoodRuns = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  const runId = 9001
+  await db
+    .insert(foodRunsTable)
+    .values({
+      id: runId,
+      title: 'Pizza bei Luigi',
+      description: 'Abholung gegen 19 Uhr, bitte passend zahlen.',
+      hostUserId: userId('orga'),
+      deadline: new Date('2099-11-22T17:00:00Z'),
+      status: FoodRunStatus.OPEN,
+      createdAt: new Date('2019-11-22T12:30:00Z'),
+    })
+    .execute()
+  await db
+    .insert(foodRunMenuItemsTable)
+    .values([
+      { id: 9001, foodRunId: runId, name: 'Pizza Margherita', price: 750 },
+      { id: 9002, foodRunId: runId, name: 'Pizza Salami', price: 850 },
+      { id: 9003, foodRunId: runId, name: 'Tiramisu', price: 400 },
+    ])
+    .execute()
+  await db
+    .insert(foodRunParticipantsTable)
+    .values([
+      {
+        foodRunId: runId,
+        userId: userId('admin'),
+        payment: FoodRunPayment.BALANCE,
+      },
+      {
+        foodRunId: runId,
+        userId: userId('anna'),
+        payment: FoodRunPayment.CASH,
+      },
+    ])
+    .execute()
+  await db
+    .insert(foodRunLinesTable)
+    .values([
+      {
+        foodRunId: runId,
+        userId: userId('admin'),
+        menuItemId: 9002,
+        quantity: 1,
+      },
+      {
+        foodRunId: runId,
+        userId: userId('admin'),
+        menuItemId: 9003,
+        quantity: 1,
+      },
+      {
+        foodRunId: runId,
+        userId: userId('anna'),
+        menuItemId: 9001,
+        quantity: 2,
+        note: 'eine ohne Basilikum',
       },
     ])
     .execute()
