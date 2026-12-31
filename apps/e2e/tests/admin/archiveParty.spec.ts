@@ -167,7 +167,9 @@ test('admin archives the party in the dialog, which lists the open loans and ask
   expect((await download).suggestedFilename()).toMatch(
     /^lanloft-\d{4}-\d{2}-\d{2}\.sql$/,
   )
-  await expect(page.getByTestId('toast')).toContainText(labels.success)
+  // the dialog stays open with what the archive carried over until it is closed
+  await expect(dialog.getByTestId('archive-done')).toContainText(labels.done)
+  await dialog.getByRole('button', { name: de.form.close }).click()
   await expect(dialog).toBeHidden()
   expect(archiveBody).toEqual({
     name: nextName,
