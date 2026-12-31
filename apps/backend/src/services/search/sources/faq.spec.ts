@@ -3,7 +3,7 @@ import { markdownHeadingSections } from '@repo/shared/src/markdown/headingIds'
 import MarkupContentTestRepository from '~/tests/db/repositories/MarkupContentTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import faqSource from './faq'
-import { toQuery } from './helpers'
+import { toQuery } from '~/tests/utils/searchHelpers'
 
 // The language is one of its own, as the page is unique by name and language and the other specs share the table.
 const LANGUAGE = 'qa'

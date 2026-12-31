@@ -3,7 +3,7 @@ import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
 import FilesTestRepository from '~/tests/db/repositories/FilesTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import downloadSource from './downloads'
-import { toQuery, uniqueWord } from './helpers'
+import { toQuery, uniqueWord } from '~/tests/utils/searchHelpers'
 
 describe('downloadSource', () => {
   let drizzleSetup: DrizzleSetup

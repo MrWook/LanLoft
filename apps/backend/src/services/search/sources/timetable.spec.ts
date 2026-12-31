@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import TimetableTestRepository from '~/tests/db/repositories/TimetableTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import timetableSource from './timetable'
-import { toQuery, uniqueWord } from './helpers'
+import { toQuery, uniqueWord } from '~/tests/utils/searchHelpers'
 
 describe('timetableSource', () => {
   let drizzleSetup: DrizzleSetup

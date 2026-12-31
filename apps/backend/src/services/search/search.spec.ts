@@ -25,7 +25,7 @@ import MenuRepository from '../../db/repository/Menu'
 import holdsPermission from '../../fastify/plugins/authenticate/holdsPermission'
 import search from './search'
 import SEARCH_SOURCES from './sources'
-import { uniqueWord } from './sources/helpers'
+import { uniqueWord } from '~/tests/utils/searchHelpers'
 
 vi.mock('../../fastify/plugins/authenticate/holdsPermission')
 

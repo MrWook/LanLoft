@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import GameInformationTestRepository from '~/tests/db/repositories/GameInformationTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import gameSource from './games'
-import { toQuery, uniqueWord } from './helpers'
+import { toQuery, uniqueWord } from '~/tests/utils/searchHelpers'
 
 describe('gameSource', () => {
   let drizzleSetup: DrizzleSetup

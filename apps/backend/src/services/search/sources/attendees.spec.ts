@@ -4,7 +4,7 @@ import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGr
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import attendeeSource from './attendees'
-import { toQuery, uniqueWord } from './helpers'
+import { toQuery, uniqueWord } from '~/tests/utils/searchHelpers'
 
 describe('attendeeSource', () => {
   let drizzleSetup: DrizzleSetup
