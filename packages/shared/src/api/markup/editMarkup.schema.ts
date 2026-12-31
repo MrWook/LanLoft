@@ -1,7 +1,7 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const editMarkupParamsSchema = Type.Object({
-  id: Type.Number(),
+  id: Type.Integer({ minimum: 1 }),
 })
 
 export const editMarkupBodySchema = Type.Object({

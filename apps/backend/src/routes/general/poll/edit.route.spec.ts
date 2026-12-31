@@ -58,7 +58,7 @@ describe('PUT /general/poll/:id', () => {
     vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
     const updateMock = vi
       .spyOn(PollRepository.prototype, 'update')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue('updated')
 
     const response = await inject(body)
 
@@ -100,12 +100,28 @@ describe('PUT /general/poll/:id', () => {
     expect(updateMock).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['notFound', 404, 'notFound'],
+    ['multiSelectLocked', 400, 'pollMultiSelectLocked'],
+  ] as const)(
+    'should answer %s when the locked poll refuses the update',
+    async (result, statusCode, code) => {
+      vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
+      vi.spyOn(PollRepository.prototype, 'update').mockResolvedValue(result)
+
+      const response = await inject(body)
+
+      expect(response.statusCode).toBe(statusCode)
+      expect(response.json().code).toBe(code)
+    },
+  )
+
   it('should let a poll with votes change everything else', async () => {
     vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue({
       ...poll,
       voters: 1,
     })
-    vi.spyOn(PollRepository.prototype, 'update').mockResolvedValue(undefined)
+    vi.spyOn(PollRepository.prototype, 'update').mockResolvedValue('updated')
 
     const response = await inject({ ...body, multiSelect: false })
 

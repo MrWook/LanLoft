@@ -4,7 +4,9 @@ import {
   createDutyShiftBodySchema,
   createDutyShiftPayloadSchema,
 } from '@repo/shared/src/api/general/duty/createDutyShift.schema'
-import DutyShiftsRepository from '../../../db/repository/DutyShifts'
+import DutyShiftsRepository, {
+  isMissingShiftUser,
+} from '../../../db/repository/DutyShifts'
 import parseShift from './helper/parseShift'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -30,7 +32,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const fields = await parseShift(fastify, request.body, 'dutyCreate')
-      return { id: await new DutyShiftsRepository(fastify.db).create(fields) }
+      try {
+        return { id: await new DutyShiftsRepository(fastify.db).create(fields) }
+      } catch (error) {
+        if (isMissingShiftUser(error)) {
+          throw fastify.customErrors.userNotFound({ origin: 'dutyCreate' })
+        }
+        throw error
+      }
     },
   )
 }

@@ -4,6 +4,7 @@ import {
   removeFilePayloadSchema,
 } from '@repo/shared/src/api/files/removeFile.schema'
 import FilesRepository from '../../db/repository/Files'
+import isReferencedRow from '../../db/isReferencedRow'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -12,6 +13,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     params: removeFileParamsSchema,
     response: {
       200: removeFilePayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -21,10 +23,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const filesRepository = new FilesRepository(fastify.db)
       const file = await filesRepository.findById(request.params.id)
-      if (file) {
-        fastify.removeFile(file.filePath)
-        await filesRepository.remove(request.params.id)
+      if (!file) {
+        return
       }
+      // the row goes first: downloads and the catalog restrict its delete, and a file they use has to stay on disk
+      try {
+        await filesRepository.remove(request.params.id)
+      } catch (error) {
+        if (isReferencedRow(error)) {
+          throw fastify.customErrors.fileInUse({ origin: 'filesDelete' })
+        }
+        throw error
+      }
+      fastify.removeFile(file.filePath)
     },
   )
 }

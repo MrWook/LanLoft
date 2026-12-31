@@ -10,6 +10,15 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import createDutyRoute from './create.route'
 
+// The driver's error when the user was deleted between the route's check and the write
+const missingUserError = () =>
+  Object.assign(
+    new Error(
+      'Cannot add or update a child row: a foreign key constraint fails (`dutyShifts`, CONSTRAINT `dutyShifts_userId_users_id_fkey`)',
+    ),
+    { code: 'ER_NO_REFERENCED_ROW_2' },
+  )
+
 const validBody = {
   title: ' Entrance desk ',
   userId: 5,
@@ -84,6 +93,17 @@ describe('POST /general/duty', () => {
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe(ErrorCodes.userNotFound)
     expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer userNotFound when the user is deleted before the write', async () => {
+    vi.spyOn(DutyShiftsRepository.prototype, 'create').mockRejectedValue(
+      missingUserError(),
+    )
+
+    const response = await post(validBody)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.userNotFound)
   })
 
   it.each([

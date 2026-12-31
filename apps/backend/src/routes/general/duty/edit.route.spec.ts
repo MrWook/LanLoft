@@ -8,8 +8,16 @@ import {
   routeConfigsOf,
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
-import { dutyShiftRow } from '../../../../tests/duty/fixtures'
 import editDutyRoute from './edit.route'
+
+// The driver's error when the user was deleted between the route's check and the write
+const missingUserError = () =>
+  Object.assign(
+    new Error(
+      'Cannot add or update a child row: a foreign key constraint fails (`dutyShifts`, CONSTRAINT `dutyShifts_userId_users_id_fkey`)',
+    ),
+    { code: 'ER_NO_REFERENCED_ROW_2' },
+  )
 
 const validBody = {
   title: ' Bar ',
@@ -47,12 +55,9 @@ describe('PUT /general/duty/:id', () => {
   })
 
   it('should update the shift', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(
-      dutyShiftRow(),
-    )
     const updateMock = vi
       .spyOn(DutyShiftsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await put(validBody)
 
@@ -91,12 +96,34 @@ describe('PUT /general/duty/:id', () => {
   })
 
   it('should answer 404 for an unknown shift', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(null)
-    const updateMock = vi.spyOn(DutyShiftsRepository.prototype, 'update')
+    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(false)
 
     const response = await put(validBody, 99)
 
     expect(response.statusCode).toBe(404)
+  })
+
+  it('should answer userNotFound when the user is deleted before the write', async () => {
+    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockRejectedValue(
+      missingUserError(),
+    )
+
+    const response = await put({ ...validBody, userId: 21 })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+  })
+
+  it.each(['1.5', '0', '-1'])('should reject the id %s', async (id) => {
+    const updateMock = vi.spyOn(DutyShiftsRepository.prototype, 'update')
+
+    const response = await injectAs(editDutyRoute, {
+      method: 'PUT',
+      url: `/tournaments/${id}`,
+      payload: validBody,
+    })
+
+    expect(response.statusCode).toBe(400)
     expect(updateMock).not.toHaveBeenCalled()
   })
 })

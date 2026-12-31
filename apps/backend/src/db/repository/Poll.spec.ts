@@ -201,6 +201,44 @@ describe('PollRepository', () => {
     expect(votes.map((vote) => vote.itemId)).toEqual([kept.id])
   })
 
+  it('should refuse to change multiSelect of a poll with votes', async () => {
+    const poll = await repository.seedEntry({ multiSelect: false })
+    const user = await seedUser()
+    await repository.vote(poll.id, user, [poll.items[0].id])
+
+    const result = await repository.update(
+      poll.id,
+      { title: 'renamed', multiSelect: true },
+      poll.items,
+    )
+
+    expect(result).toBe('multiSelectLocked')
+    const details = await repository.findDetails(poll.id)
+    expect(details).toMatchObject({ multiSelect: false })
+    expect(details!.title).not.toBe('renamed')
+  })
+
+  it('should change multiSelect of a poll without votes', async () => {
+    const poll = await repository.seedEntry({ multiSelect: false })
+
+    const result = await repository.update(
+      poll.id,
+      { multiSelect: true },
+      poll.items,
+    )
+
+    expect(result).toBe('updated')
+    expect(await repository.findDetails(poll.id)).toMatchObject({
+      multiSelect: true,
+    })
+  })
+
+  it('should answer notFound for a poll that does not exist', async () => {
+    expect(await repository.update(999999, { title: 'gone' }, [])).toBe(
+      'notFound',
+    )
+  })
+
   it('should not touch the items of another poll when updating', async () => {
     const poll = await repository.seedEntry()
     const other = await repository.seedEntry({}, ['foreign', 'item'])

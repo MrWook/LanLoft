@@ -13,6 +13,7 @@ import {
 } from '@repo/shared/src/api/general/seating/seatingTypes'
 import type { SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import type { EditSeatingPlanBodySchema } from '@repo/shared/src/api/admin/seating/editSeatingPlan.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -68,8 +69,8 @@ describe('SeatingRepository', () => {
     return plan
   }
 
-  const seedUser = async () => {
-    const user = await usersRepository.seedEntry({ permissionGroupId })
+  const seedUser = async (status = UserStatus.ACTIVE) => {
+    const user = await usersRepository.seedEntry({ permissionGroupId, status })
     createdUserIds.push(user.id)
     return user
   }
@@ -723,6 +724,20 @@ describe('SeatingRepository', () => {
             repository.assignSeat(s1, 999999),
             ErrorCodes.userNotFound,
           )
+        })
+
+        it.each([
+          UserStatus.REGISTERED,
+          UserStatus.BLOCKED,
+          UserStatus.DELETED,
+        ])('should refuse a user who is %s', async (status) => {
+          const u = await seedUser(status)
+
+          await expectSeatingError(
+            repository.assignSeat(s1, u.id),
+            ErrorCodes.userNotFound,
+          )
+          expect(await occupants()).toEqual({})
         })
 
         it('should refuse a seat of an inactive plan', async () => {

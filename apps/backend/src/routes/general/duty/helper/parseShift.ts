@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import type { CreateDutyShiftBodySchema } from '@repo/shared/src/api/general/duty/createDutyShift.schema'
 import UsersRepository from '../../../../db/repository/Users'
 import type { DutyShiftFields } from '../../../../db/repository/DutyShifts'
@@ -21,12 +22,13 @@ const parseShift = async (
     throw fastify.customErrors.dutyShiftInvalid({ origin })
   }
 
-  // an unknown user would fail on the foreign key and answer 500
-  if (
-    body.userId !== null &&
-    !(await new UsersRepository(fastify.db).findById(body.userId))
-  ) {
-    throw fastify.customErrors.userNotFound({ origin })
+  // an unknown user would fail on the foreign key and answer 500, and one who is not active can't do the shift but
+  // would still show on the big screen
+  if (body.userId !== null) {
+    const user = await new UsersRepository(fastify.db).findById(body.userId)
+    if (user?.status !== UserStatus.ACTIVE) {
+      throw fastify.customErrors.userNotFound({ origin })
+    }
   }
 
   return {

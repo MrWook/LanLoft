@@ -5,13 +5,9 @@ import editMarkupRoute from './edit.route'
 
 describe('PUT /markup/:id', () => {
   it('should update the markup content with the given id', async () => {
-    vi.spyOn(
-      MarkupContentRepository.prototype,
-      'findByNameAndLanguage',
-    ).mockResolvedValue({ id: 4, name: 'home', language: 'de', content: '' })
     const updateMock = vi
       .spyOn(MarkupContentRepository.prototype, 'update')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(editMarkupRoute, { prefix: '/markup' })
@@ -22,6 +18,7 @@ describe('PUT /markup/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 4 })
     expect(updateMock).toHaveBeenCalledWith(4, {
       name: 'home',
       language: 'de',
@@ -30,11 +27,12 @@ describe('PUT /markup/:id', () => {
   })
 
   it('should not rename into the name and language of another entry', async () => {
-    vi.spyOn(
-      MarkupContentRepository.prototype,
-      'findByNameAndLanguage',
-    ).mockResolvedValue({ id: 7, name: 'home', language: 'de', content: '' })
-    const updateMock = vi.spyOn(MarkupContentRepository.prototype, 'update')
+    vi.spyOn(MarkupContentRepository.prototype, 'update').mockRejectedValue(
+      Object.assign(
+        new Error("Duplicate entry 'home-de' for key 'uniqueNameLanguage'"),
+        { code: 'ER_DUP_ENTRY' },
+      ),
+    )
 
     const app = await setupFastify()
     app.register(editMarkupRoute, { prefix: '/markup' })
@@ -48,6 +46,36 @@ describe('PUT /markup/:id', () => {
     expect(response.json().message).toBe(
       'Markup content with this name and language already exists',
     )
+  })
+
+  it('should answer 404 for an entry that does not exist', async () => {
+    vi.spyOn(MarkupContentRepository.prototype, 'update').mockResolvedValue(
+      false,
+    )
+
+    const app = await setupFastify()
+    app.register(editMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/markup/99',
+      payload: { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it.each(['1.5', '0', '-1'])('should reject the id %s', async (id) => {
+    const updateMock = vi.spyOn(MarkupContentRepository.prototype, 'update')
+
+    const app = await setupFastify()
+    app.register(editMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/markup/${id}`,
+      payload: { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+    })
+
+    expect(response.statusCode).toBe(400)
     expect(updateMock).not.toHaveBeenCalled()
   })
 

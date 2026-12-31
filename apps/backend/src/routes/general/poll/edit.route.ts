@@ -15,6 +15,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: editPollBodySchema,
     response: {
       200: editPollPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -53,7 +54,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.paramsInvalid({ origin: 'pollEdit' })
       }
 
-      await pollRepository.update(
+      // Checked again under the poll's lock, a vote or a removal can come in since the read above
+      const result = await pollRepository.update(
         poll.id,
         {
           title: request.body.title.trim(),
@@ -63,6 +65,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         },
         request.body.items.map((item) => ({ ...item, name: item.name.trim() })),
       )
+      if (result === 'notFound') {
+        throw fastify.customErrors.notFound({ origin: 'pollEdit' })
+      }
+      if (result === 'multiSelectLocked') {
+        throw fastify.customErrors.pollMultiSelectLocked({
+          origin: 'pollEdit',
+        })
+      }
 
       return { id: poll.id }
     },

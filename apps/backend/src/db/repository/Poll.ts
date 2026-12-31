@@ -26,6 +26,8 @@ export interface PollDetails extends PollTable {
   voters: number
 }
 
+export type PollUpdateResult = 'updated' | 'notFound' | 'multiSelectLocked'
+
 export interface PollItemChange {
   id?: number
   name: string
@@ -135,55 +137,89 @@ class PollRepository {
   }
 
   // Items with an id are renamed and the ones without are added, the items of the poll that are missing are
-  // removed together with their votes
+  // removed together with their votes. The poll stays locked like in `vote`, so a first vote can't arrive between
+  // the check of the votes and a change of multiSelect.
   async update(
     id: number,
     poll: Partial<PollTableNew>,
     items: PollItemChange[],
-  ): Promise<void> {
-    await this.db.transaction(async (transaction) => {
-      await transaction
-        .update(pollTable)
-        .set(poll)
-        .where(eq(pollTable.id, id))
-        .execute()
+  ): Promise<PollUpdateResult> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const [locked] = await transaction
+          .select({ multiSelect: pollTable.multiSelect })
+          .from(pollTable)
+          .where(eq(pollTable.id, id))
+          .for('update')
+          .execute()
+        if (!locked) {
+          return 'notFound'
+        }
 
-      const keptIds = items.flatMap((item) =>
-        item.id === undefined ? [] : [item.id],
-      )
-      await transaction
-        .delete(pollItemsTable)
-        .where(
-          and(
-            eq(pollItemsTable.pollId, id),
-            keptIds.length ? notInArray(pollItemsTable.id, keptIds) : undefined,
-          ),
+        // the votes of a multiple choice poll would not fit a single choice one and the other way round
+        if (
+          poll.multiSelect !== undefined &&
+          poll.multiSelect !== locked.multiSelect
+        ) {
+          const votes = await transaction
+            .select({ id: pollVotesTable.id })
+            .from(pollVotesTable)
+            .where(eq(pollVotesTable.pollId, id))
+            .limit(1)
+            .execute()
+          if (votes.length) {
+            return 'multiSelectLocked'
+          }
+        }
+
+        await transaction
+          .update(pollTable)
+          .set(poll)
+          .where(eq(pollTable.id, id))
+          .execute()
+
+        const keptIds = items.flatMap((item) =>
+          item.id === undefined ? [] : [item.id],
         )
-        .execute()
+        await transaction
+          .delete(pollItemsTable)
+          .where(
+            and(
+              eq(pollItemsTable.pollId, id),
+              keptIds.length
+                ? notInArray(pollItemsTable.id, keptIds)
+                : undefined,
+            ),
+          )
+          .execute()
 
-      for (const item of items) {
-        if (item.id !== undefined) {
+        for (const item of items) {
+          if (item.id !== undefined) {
+            await transaction
+              .update(pollItemsTable)
+              .set({ name: item.name })
+              .where(
+                and(
+                  eq(pollItemsTable.id, item.id),
+                  eq(pollItemsTable.pollId, id),
+                ),
+              )
+              .execute()
+          }
+        }
+
+        const newItems = items.filter((item) => item.id === undefined)
+        if (newItems.length) {
           await transaction
-            .update(pollItemsTable)
-            .set({ name: item.name })
-            .where(
-              and(
-                eq(pollItemsTable.id, item.id),
-                eq(pollItemsTable.pollId, id),
-              ),
-            )
+            .insert(pollItemsTable)
+            .values(newItems.map(({ name }) => ({ pollId: id, name })))
             .execute()
         }
-      }
 
-      const newItems = items.filter((item) => item.id === undefined)
-      if (newItems.length) {
-        await transaction
-          .insert(pollItemsTable)
-          .values(newItems.map(({ name }) => ({ pollId: id, name })))
-          .execute()
-      }
-    })
+        return 'updated'
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   // Ends the poll now, a poll that is closed already keeps its end

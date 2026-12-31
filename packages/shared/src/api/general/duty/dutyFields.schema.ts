@@ -20,7 +20,7 @@ export const dutyNoteTypebox = Type.String({
 export const dutyDateTypebox = Type.String({ format: 'date-time' })
 
 export const dutyShiftParamsSchema = Type.Object({
-  id: Type.Number(),
+  id: Type.Integer({ minimum: 1 }),
 })
 
 // The fields an admin sends to plan a shift, the user is null while nobody is assigned

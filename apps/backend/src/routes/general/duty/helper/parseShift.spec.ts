@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CreateDutyShiftBodySchema } from '@repo/shared/src/api/general/duty/createDutyShift.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../../db/repository/Users'
 import setupFastify from '../../../../../tests/setup/setupFastify'
 import { storedUser } from '../../../../../tests/tournament/routeHarness'
@@ -64,4 +65,18 @@ describe('parseShift', () => {
       code: 'userNotFound',
     })
   })
+
+  it.each([UserStatus.REGISTERED, UserStatus.BLOCKED, UserStatus.DELETED])(
+    'should refuse a user who is %s',
+    async (status) => {
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+        storedUser({ id: 5, status }),
+      )
+
+      await expect(parse(bodyOf())).rejects.toMatchObject({
+        statusCode: 400,
+        code: 'userNotFound',
+      })
+    },
+  )
 })

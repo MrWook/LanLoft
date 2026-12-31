@@ -24,6 +24,7 @@ export enum ErrorCodes {
   routeConfigNotFound = 'routeConfigNotFound',
   userNotFound = 'userNotFound',
   fileAlreadyExists = 'fileAlreadyExists',
+  fileInUse = 'fileInUse',
   gamesNotMergeable = 'gamesNotMergeable',
   markupAlreadyExists = 'markupAlreadyExists',
   gameInformationAlreadyExists = 'gameInformationAlreadyExists',
@@ -62,6 +63,7 @@ export enum ErrorCodes {
   settingsTimeZoneInvalid = 'settingsTimeZoneInvalid',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
+  orderLineTooLarge = 'orderLineTooLarge',
   orderPaymentMethodUnavailable = 'orderPaymentMethodUnavailable',
   orderNotCancelable = 'orderNotCancelable',
   orderStatusInvalid = 'orderStatusInvalid',
@@ -166,6 +168,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.fileAlreadyExists]: {
     message: 'The file already exists',
+  },
+  [ErrorCodes.fileInUse]: {
+    message: 'A download, catalog item or bundle uses the file',
   },
   [ErrorCodes.gamesNotMergeable]: {
     message:
@@ -285,6 +290,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.orderOutOfStock]: {
     message: 'Not enough in stock',
+  },
+  [ErrorCodes.orderLineTooLarge]: {
+    message: 'An item or bundle is ordered more often than one line allows',
   },
   [ErrorCodes.orderPaymentMethodUnavailable]: {
     message: "The payment method isn't available",

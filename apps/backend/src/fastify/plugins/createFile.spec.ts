@@ -160,6 +160,29 @@ describe('createFile plugin', () => {
     )
   })
 
+  it.each(['???', '..', '.'])(
+    'should store a file named %s under a generated name',
+    async (name) => {
+      const createMock = vi
+        .spyOn(FilesRepository.prototype, 'create')
+        .mockResolvedValue({ id: 6, name: '', filePath: '' })
+      const app = await setupApp()
+
+      const response = await upload(app, name, 'zip')
+
+      expect(response.statusCode).toBe(200)
+      const { filename } = response.json()
+      expect(filename).toMatch(/^[0-9a-f-]{36}$/)
+      expect(createMock).toHaveBeenCalledWith({
+        name: filename,
+        filePath: `/files/${filename}`,
+      })
+      expect(
+        fs.readFileSync(path.join(uploadPath, 'files', filename), 'utf8'),
+      ).toBe('zip')
+    },
+  )
+
   it('should refuse to overwrite an existing file', async () => {
     const createMock = vi.spyOn(FilesRepository.prototype, 'create')
     const app = await setupApp()

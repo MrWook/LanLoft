@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import FilesTestRepository from '~/tests/db/repositories/FilesTest'
+import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
+import isReferencedRow from '../isReferencedRow'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { randomUUID } from 'node:crypto'
 
@@ -64,5 +66,21 @@ describe('FilesRepository', () => {
     expect(removed).toBe(true)
     const file = await repository.findById(seeded.id)
     expect(file).toBeNull()
+  })
+
+  it('should refuse to remove a file a download uses with a referenced row error', async () => {
+    const seeded = await repository.seedEntry()
+    const downloads = new DownloadsTestRepository(drizzleSetup.db)
+    const download = await downloads.seedEntry({
+      fileId: seeded.id,
+      imageId: seeded.id,
+    })
+
+    const error = await repository.remove(seeded.id).catch((e: unknown) => e)
+    expect(isReferencedRow(error)).toBe(true)
+    expect(await repository.findById(seeded.id)).not.toBeNull()
+
+    await downloads.deleteEntry(download.id)
+    expect(await repository.remove(seeded.id)).toBe(true)
   })
 })

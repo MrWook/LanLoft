@@ -142,13 +142,16 @@ describe('DutyShiftsRepository', () => {
       note: null,
     })
 
-    await repository.update(id, {
+    const shift = {
       title: 'Bar',
       userId: null,
       start: at('11:00'),
       end: at('13:00'),
       note: 'Cash only',
-    })
+    }
+    expect(await repository.update(id, shift)).toBe(true)
+    // the connection counts matched rows, so saving the same values again still finds the shift
+    expect(await repository.update(id, shift)).toBe(true)
     expect(await repository.findById(id)).toMatchObject({
       title: 'Bar',
       userId: null,
@@ -159,5 +162,6 @@ describe('DutyShiftsRepository', () => {
 
     expect(await repository.remove(id)).toBe(true)
     expect(await repository.remove(id)).toBe(false)
+    expect(await repository.update(id, shift)).toBe(false)
   })
 })

@@ -71,6 +71,34 @@ describe('DELETE /files/:id', () => {
     expect(removeMock).toHaveBeenCalledWith(5)
   })
 
+  it('should keep the file on disk and answer fileInUse when a download still uses it', async () => {
+    const storedFile = path.join(publicPath, 'files', 'banner.png')
+    fs.writeFileSync(storedFile, 'png-bytes')
+    vi.spyOn(FilesRepository.prototype, 'findById').mockResolvedValue({
+      id: 5,
+      name: 'banner.png',
+      filePath: '/files/banner.png',
+    })
+    vi.spyOn(FilesRepository.prototype, 'remove').mockRejectedValue(
+      Object.assign(
+        new Error(
+          'Cannot delete or update a parent row: a foreign key constraint fails',
+        ),
+        { code: 'ER_ROW_IS_REFERENCED_2' },
+      ),
+    )
+
+    const app = await setupApp()
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/files/5',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('fileInUse')
+    expect(fs.existsSync(storedFile)).toBe(true)
+  })
+
   it('should do nothing when the file does not exist', async () => {
     const findByIdMock = vi
       .spyOn(FilesRepository.prototype, 'findById')

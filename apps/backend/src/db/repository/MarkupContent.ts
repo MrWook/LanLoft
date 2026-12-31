@@ -53,11 +53,14 @@ class MarkupContentRepository {
     return result[0]
   }
 
-  async update(id: number, listEntry: MarkupContentTableNew) {
-    await this.db
+  // False when the entry is gone. The connection counts the matched rows, so a save without a change still finds it.
+  async update(id: number, listEntry: MarkupContentTableNew): Promise<boolean> {
+    const result = await this.db
       .update(markupContentTable)
       .set(listEntry)
       .where(eq(markupContentTable.id, id))
+      .execute()
+    return result[0].affectedRows > 0
   }
 }
 

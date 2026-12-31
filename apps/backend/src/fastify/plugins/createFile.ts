@@ -105,7 +105,9 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     }
     const filesRepository = new FilesRepository(fastify.db)
     const usedPath = isFile ? uploadPaths.filesPath : uploadPaths.imagesPath
-    const filename = slugify(part.filename)
+    const slug = slugify(part.filename)
+    // a name of symbols slugifies to "" and a name of dots stays one, both would point at the folder or its parent
+    const filename = /^\.*$/.test(slug) ? randomUUID() : slug
     const filePath = path.join(usedPath, filename)
     const storedPath = `/${path
       .relative(uploadPaths.uploadPath, filePath)

@@ -225,9 +225,13 @@ describe('POST /authenticate/login', () => {
     expect(response.cookies).toHaveLength(0)
   })
 
-  it.each([UserStatus.REGISTERED, UserStatus.BLOCKED, UserStatus.DELETED])(
+  it.each([
+    [UserStatus.REGISTERED, 'The user is disabled'],
+    [UserStatus.BLOCKED, 'Username or password wrong'],
+    [UserStatus.DELETED, 'Username or password wrong'],
+  ])(
     'should reject a %s user with valid credentials',
-    async (status) => {
+    async (status, message) => {
       vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
         createUser(status),
       )
@@ -240,7 +244,7 @@ describe('POST /authenticate/login', () => {
       })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().message).toBe('The user is disabled')
+      expect(response.json().message).toBe(message)
       expect(response.cookies).toHaveLength(0)
     },
   )

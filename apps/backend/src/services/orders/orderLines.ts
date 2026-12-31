@@ -1,4 +1,5 @@
 import {
+  ORDER_LINE_MAX_QUANTITY,
   OrderLineKind,
   OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
@@ -83,6 +84,11 @@ export const priceOrder = (
   const demand = new Map<number, number>()
 
   for (const line of mergeLines(lines)) {
+    // The schema caps each requested line, but merging adds up the lines of one item or bundle
+    if (line.quantity > ORDER_LINE_MAX_QUANTITY) {
+      throw new OrderError(ErrorCodes.orderLineTooLarge)
+    }
+
     if (line.kind === OrderLineKind.ITEM) {
       const item = itemsById.get(line.id)
 

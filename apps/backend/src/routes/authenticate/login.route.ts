@@ -74,7 +74,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         password,
         user?.password ?? (await getDummyHash()),
       )
-      if (!user || !compared) {
+      // A blocked or deleted account answers like a wrong password, so a guess can't be confirmed on it. A registered
+      // one still learns that it waits for its approval.
+      if (
+        !user ||
+        !compared ||
+        user.status === UserStatus.BLOCKED ||
+        user.status === UserStatus.DELETED
+      ) {
         throw fastify.customErrors.loginInvalid({ origin: 'login' })
       }
       if (user.status !== UserStatus.ACTIVE) {

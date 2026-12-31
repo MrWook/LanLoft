@@ -10,6 +10,7 @@ import usersTable from '../schema/users'
 import isDuplicateEntry from '../isDuplicateEntry'
 import SeatingError from '../../services/seating/SeatingError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import validateLayout from '../../services/seating/validateLayout'
 import type { EditSeatingPlanBodySchema } from '@repo/shared/src/api/admin/seating/editSeatingPlan.schema'
 import type {
@@ -352,12 +353,13 @@ class SeatingRepository {
         return null
       }
 
+      // only an active user takes a seat, a disabled or deleted one could not use it and would show on the plan
       const users = await transaction
-        .select({ id: usersTable.id })
+        .select({ status: usersTable.status })
         .from(usersTable)
         .where(eq(usersTable.id, userId))
         .execute()
-      if (!users.length) {
+      if (users[0]?.status !== UserStatus.ACTIVE) {
         throw new SeatingError(ErrorCodes.userNotFound)
       }
       const current = await transaction

@@ -60,13 +60,24 @@ describe('MarkupContentRepository', () => {
 
   it('should update a markup content entry', async () => {
     const seeded = await repository.seedEntry({ content: 'old' })
-    await repository.update(seeded.id, {
-      name: seeded.name,
-      language: 'de',
-      content: 'new',
-    })
+    const fields = { name: seeded.name, language: 'de', content: 'new' }
+    expect(await repository.update(seeded.id, fields)).toBe(true)
     const entry = await repository.findById(seeded.id)
     expect(entry?.content).toBe('new')
+    // a save without a change still finds the entry
+    expect(await repository.update(seeded.id, fields)).toBe(true)
+  })
+
+  it('should resolve false when updating an entry that does not exist', async () => {
+    const seeded = await repository.seedEntry()
+    await repository.remove(seeded.id)
+    expect(
+      await repository.update(seeded.id, {
+        name: seeded.name,
+        language: 'de',
+        content: 'new',
+      }),
+    ).toBe(false)
   })
 
   it('should remove a markup content entry', async () => {

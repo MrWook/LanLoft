@@ -193,6 +193,21 @@ describe('priceOrder', () => {
     expect(priced.demand.get(1)).toBe(5)
   })
 
+  it.each([
+    ['an item', [item(2, 20), item(2, 1)]],
+    ['a bundle', [bundle(10, 15), bundle(10, 6)]],
+  ])('refuses the merged lines of %s above the line cap', (_name, lines) => {
+    expect(codeOfRefusal(() => priceOrder(lines, items, bundles))).toBe(
+      ErrorCodes.orderLineTooLarge,
+    )
+  })
+
+  it('accepts merged lines that reach the line cap', () => {
+    const priced = priceOrder([item(2, 12), item(2, 8)], items, bundles)
+
+    expect(priced.lines[0].quantity).toBe(20)
+  })
+
   it('counts the lines of one item merged against its stock', () => {
     expect(
       codeOfRefusal(() => priceOrder([item(1, 3), item(1, 3)], items, bundles)),
@@ -200,13 +215,9 @@ describe('priceOrder', () => {
   })
 
   it('does not limit an item without a stock', () => {
-    const priced = priceOrder(
-      [item(2, 20), item(2, 20), item(2, 20)],
-      items,
-      bundles,
-    )
+    const priced = priceOrder([item(2, 20)], items, bundles)
 
-    expect(priced.demand.get(2)).toBe(60)
+    expect(priced.demand.get(2)).toBe(20)
   })
 
   it('refuses a bundle holding an inactive item that is sold out as out of stock', () => {

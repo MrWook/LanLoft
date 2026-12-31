@@ -2,6 +2,11 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { and, asc, eq, gt, lte } from 'drizzle-orm'
 import dutyShiftsTable, { type DutyShiftsTable } from '../schema/dutyShifts'
 import usersTable from '../schema/users'
+import isMissingReference from '../isMissingReference'
+
+// Whether a write failed as its user was deleted after the route checked them
+export const isMissingShiftUser = (error: unknown): boolean =>
+  isMissingReference(error, 'dutyShifts_userId_users_id_fkey')
 
 export interface DutyShiftFields {
   title: string
@@ -83,12 +88,14 @@ class DutyShiftsRepository {
     return result[0].insertId
   }
 
-  async update(id: number, fields: DutyShiftFields): Promise<void> {
-    await this.db
+  // False when the shift is gone, e.g. removed after the route read it
+  async update(id: number, fields: DutyShiftFields): Promise<boolean> {
+    const result = await this.db
       .update(dutyShiftsTable)
       .set(fields)
       .where(eq(dutyShiftsTable.id, id))
       .execute()
+    return result[0].affectedRows > 0
   }
 
   async remove(id: number): Promise<boolean> {
