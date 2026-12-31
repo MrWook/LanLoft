@@ -2,9 +2,23 @@
 // shadows, and lit colours that each have one job (amber the time and the announcements, red what is live, green
 // what is ready or won). Unlayered, so it wins over Vuetify's cascade layers without !important.
 
+// Stands in for Barlow Condensed until it is loaded (on a first visit, and in dev whenever Vite swaps the font
+// stylesheets): a local Arial shrunk to the condensed width, so a page title takes the same space and does not push
+// the buttons next to it onto a line of their own on a phone, which shifts the whole page once the font arrives. The
+// shrinking would shorten its lines too, so the overrides give it the height and baseline of Barlow Condensed (they
+// count before the size-adjust, hence 100% / 0.68).
+@font-face {
+  font-family: 'Barlow Condensed Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 68%;
+  ascent-override: 147%;
+  descent-override: 29.4%;
+  line-gap-override: 0%;
+}
+
 :root {
   --v-font-body: 'Barlow', system-ui, sans-serif;
-  --v-font-heading: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  --v-font-heading: 'Barlow Condensed', 'Barlow Condensed Fallback', 'Barlow', system-ui, sans-serif;
   // dot-matrix numerals, only for numbers big enough to read their dots: the clock, times and scores
   --arena-font-numerals: 'Doto Variable', 'Barlow', monospace;
   --arena-seam: 1px solid rgb(var(--v-theme-seam));
