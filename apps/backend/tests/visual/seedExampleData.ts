@@ -1931,7 +1931,8 @@ const seedAuditLog = async (
       routeName: 'tournamentDelete',
       url: '/api/gaming/tournaments/:id',
       scope: 'staff' as const,
-      targetId: 9,
+      // a deleted tournament is gone by definition, the seeded ones are 1 to 7
+      targetId: 8,
       change: null,
     },
     {

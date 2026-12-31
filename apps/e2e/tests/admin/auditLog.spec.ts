@@ -51,8 +51,14 @@ test.afterEach(async () => {
   ).finally(() => adminRequest.dispose())
 })
 
-// The audit row is written after the answer has gone out, so the page is reloaded until the row shows up
-const expectRow = async (page: Page, text: string[]) => {
+// The log of a shared environment fills with the rows of other tests, so a row is looked for under the target filter
+// and not among the newest rows of everyone. The audit row is written after the answer has gone out, so the page is
+// reloaded until the row shows up.
+const expectRow = async (page: Page, targetId: number, text: string[]) => {
+  await page
+    .getByTestId('audit-log-target-id')
+    .locator('input')
+    .fill(String(targetId))
   const row = page.getByRole('row')
   let match = row
   for (const part of text) {
@@ -91,10 +97,9 @@ test("shows an admin's write in the audit log", async ({ page }) => {
   await page.goto(pagePath)
   await waitForHydration(page)
 
-  const row = await expectRow(page, [
+  const row = await expectRow(page, id, [
     env.adminUsername,
     de.pages.permissionGroups.permissions.usersCreate,
-    String(id),
   ])
   // the summary names the new user and keeps the password out of the log
   await expect(row).toContainText(username)
@@ -127,7 +132,6 @@ test("shows an attendee's action only after switching the scope to attendee or a
   const parts = [
     login.username,
     de.pages.permissionGroups.permissions.boardCreate,
-    String(id),
   ]
   // the default scope is the staff, so wait for the row in the other scope first and look back afterwards
   await selectOption(
@@ -135,7 +139,7 @@ test("shows an attendee's action only after switching the scope to attendee or a
     labels.filter.scope,
     labels.scope.attendee,
   )
-  const row = await expectRow(page, parts)
+  const row = await expectRow(page, id, parts)
   await expect(row.getByTestId('audit-log-attendee-chip')).toHaveText(
     labels.attendeeChip,
   )
@@ -145,7 +149,7 @@ test("shows an attendee's action only after switching the scope to attendee or a
     labels.filter.scope,
     labels.scope.all,
   )
-  await expectRow(page, parts)
+  await expectRow(page, id, parts)
 
   await selectOption(
     page.getByTestId('audit-log-scope'),
@@ -185,8 +189,10 @@ test('filters the audit log by username', async ({ browser, page }) => {
     labels.filter.scope,
     labels.scope.all,
   )
-  await expectRow(page, [env.adminUsername, String(created)])
-  await expectRow(page, [login.username, String(id)])
+  await expectRow(page, created, [env.adminUsername])
+  await expectRow(page, id, [login.username])
+  // without the target filter the log holds the rows of both again, which the username filter has to tell apart
+  await page.getByTestId('audit-log-target-id').locator('input').fill('')
 
   await typeOption(
     page.getByRole('combobox', { name: labels.filter.username }),

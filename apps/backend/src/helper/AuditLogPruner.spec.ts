@@ -43,6 +43,25 @@ describe('AuditLogPruner', () => {
     expect(deleteOlderThan).toHaveBeenCalledTimes(2)
   })
 
+  it('moves the cutoff on with every tick', async () => {
+    vi.setSystemTime(new Date('2026-11-24T12:00:00Z'))
+    const pruner = createPruner()
+    pruner.start()
+
+    await vi.advanceTimersByTimeAsync(AUDIT_LOG_PRUNE_INTERVAL_MS)
+    await vi.advanceTimersByTimeAsync(AUDIT_LOG_PRUNE_INTERVAL_MS)
+
+    expect(deleteOlderThan).toHaveBeenNthCalledWith(
+      1,
+      new Date('2025-11-25T12:00:00Z'),
+    )
+    expect(deleteOlderThan).toHaveBeenNthCalledWith(
+      2,
+      new Date('2025-11-26T12:00:00Z'),
+    )
+    await pruner.stop()
+  })
+
   it('reports a failure to onError and keeps going', async () => {
     const error = new Error('gone away')
     deleteOlderThan.mockRejectedValueOnce(error)

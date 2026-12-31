@@ -1,9 +1,10 @@
 import type AuditLogRepository from '../db/repository/AuditLog'
 
 export const AUDIT_LOG_RETENTION_DAYS = 365
-export const AUDIT_LOG_PRUNE_INTERVAL_MS = 86_400_000
 
 const DAY_MS = 86_400_000
+
+export const AUDIT_LOG_PRUNE_INTERVAL_MS = DAY_MS
 
 export default class AuditLogPruner {
   private intervalId: NodeJS.Timeout | null = null
