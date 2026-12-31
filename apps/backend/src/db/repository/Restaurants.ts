@@ -17,7 +17,7 @@ type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
 const NAME_INDEX = 'restaurants_name_unique'
 
-// The column holds whole seconds and the list hands it out as stored, so an unchanged restaurant compares equal
+// The column holds milliseconds (datetime(3)) and the list hands it out as stored, so an unchanged restaurant compares equal
 const isLoadedVersion = (stored: Date, loadedUpdatedAt: string) =>
   stored.getTime() === new Date(loadedUpdatedAt).getTime()
 

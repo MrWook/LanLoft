@@ -203,7 +203,8 @@ the password right after the first start. To update the lan-server, pull the new
 
 A lan-server that runs elsewhere on the same machine works too: in `docker-compose.yml`, replace the volume
 `lan_server_data` under `volumes` of the backend with the lan-server's data folder, and set `LAN_SERVER_DB_PATH` without
-the profile. Don't make the folder read-only: the database needs to write its `-shm` file next to it.
+the profile. An [update](./update) replaces `docker-compose.yml`: repeat this edit afterwards, the old file is kept as
+`docker-compose.yml.old`. Don't make the folder read-only: the database needs to write its `-shm` file next to it.
 
 LanLoft only reads that database and never changes it. Both kinds of client can run at the same time, but they don't
 know each other: someone who runs both on one PC counts as two players.

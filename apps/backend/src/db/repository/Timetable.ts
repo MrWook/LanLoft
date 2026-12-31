@@ -50,7 +50,8 @@ class TimetableRepository {
   }
 
   // The entry the form was loaded with is compared with the locked row, so an edit that runs meanwhile is never
-  // overwritten unseen; the table has no updatedAt to compare instead.
+  // overwritten unseen. The form sends the entry it was loaded with, so the whole entry is compared field by field,
+  // although the table has an updatedAt.
   async update(
     id: number,
     listEntry: Partial<TimetableTableNew>,
