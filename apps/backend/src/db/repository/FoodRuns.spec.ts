@@ -474,6 +474,67 @@ describe('FoodRunRepository', () => {
     )
   })
 
+  it('send lets a balance payer the balance does not cover pay cash', async () => {
+    const host = await seedUser()
+    const short = await seedUser()
+    const covered = await seedUser()
+    await balances.seedTransaction(short.id, 900)
+    await balances.seedTransaction(covered.id, 950)
+    const { id, items } = await seedRun(host.id)
+    const [pizza] = items
+    for (const userId of [short.id, covered.id]) {
+      await repository.setOwnLines(
+        id,
+        userId,
+        { payment: FoodRunPayment.BALANCE, lines: lines([pizza.id, 1]) },
+        NOW,
+      )
+    }
+
+    const result = await repository.send(id, host.id, SENT_AT)
+
+    expect(result).toEqual({
+      cash: [short.id],
+      participantIds: [short.id, covered.id],
+      bookings: [
+        { userId: covered.id, amount: -950, balance: { from: 950, to: 0 } },
+        { userId: host.id, amount: 950, balance: { from: 0, to: 950 } },
+      ],
+    })
+    expect(await balances.balanceOf(short.id)).toBe(900)
+    expect(
+      (await repository.findParticipants(id)).map(
+        ({ userId, chargedAmount }) => ({ userId, chargedAmount }),
+      ),
+    ).toEqual([
+      { userId: short.id, chargedAmount: null },
+      { userId: covered.id, chargedAmount: 950 },
+    ])
+  })
+
+  // Without a host there is nobody to credit, so the run is sent with everyone paying cash and nothing booked
+  it('send of a run whose host was deleted books nothing and lets everyone pay cash', async () => {
+    const { id, host, a, b, c } = await seedSentScenario()
+    const staff = await seedUser()
+    await usersRepository.deleteEntry(host.id)
+
+    const result = await repository.send(id, staff.id, SENT_AT)
+
+    expect(result).toEqual({
+      cash: [a.id, b.id, c.id],
+      participantIds: [a.id, b.id, c.id],
+      bookings: [],
+    })
+    expect(await repository.findTransactionsOfRun(id)).toEqual([])
+    expect(await balances.balanceOf(a.id)).toBe(5000)
+    expect(await balances.balanceOf(b.id)).toBe(800)
+    expect(await repository.findRun(id)).toMatchObject({
+      hostUserId: null,
+      status: FoodRunStatus.ORDERED,
+      orderedAt: SENT_AT,
+    })
+  })
+
   it('send refuses an empty run', async () => {
     const host = await seedUser()
     const { id } = await seedRun(host.id)
