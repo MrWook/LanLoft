@@ -57,25 +57,16 @@ export default function useGames() {
   const canMergeGames = (
     game1: ListGamesPayloadSchema[0],
     game2: ListGamesPayloadSchema[0],
-  ): boolean => {
+  ) => {
     const game1HasOnlyGamedig = game1.gamedigId && !game1.etiId
     const game1HasOnlyEti = !game1.gamedigId && game1.etiId
     const game2HasOnlyGamedig = game2.gamedigId && !game2.etiId
     const game2HasOnlyEti = !game2.gamedigId && game2.etiId
 
     return (
-      (game1HasOnlyGamedig && game2HasOnlyEti) ||
+      (game1HasOnlyGamedig && game2HasOnlyEti) ??
       (game1HasOnlyEti && game2HasOnlyGamedig)
     )
-  }
-
-  const getGameStatus = (
-    game: ListGamesPayloadSchema[0],
-  ): 'complete' | 'gamedig-only' | 'eti-only' => {
-    if (game.gamedigId && game.etiId) return 'complete'
-    if (game.gamedigId && !game.etiId) return 'gamedig-only'
-    if (!game.gamedigId && game.etiId) return 'eti-only'
-    return 'complete' // fallback, shouldn't happen
   }
 
   return {
@@ -91,6 +82,5 @@ export default function useGames() {
 
     // Utility methods
     canMergeGames,
-    getGameStatus,
   }
 }

@@ -9,9 +9,37 @@ type GamedigGames = Record<
   {
     name: string
     release_year: number
-    options: { port: number; protocol: string }
+    options: { port: number; port_query: number; protocol: string }
   }
 >
+
+const parseGamedigGames = (code: string) => {
+  // Remove comments
+  let objectCode = code
+    .replace(/\/\/.*$/gm, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+
+  // Remove functions (replace function definitions with null)
+  objectCode = objectCode
+    .replace(/:[ \t]*function\s*\([^\)]*\)\s*\{[\s\S]*?\}/g, ': null')
+    .replace(/:[ \t]*\([^\)]*\)\s*=>\s*\{[\s\S]*?\}/g, ': null')
+    .replace(/:[ \t]*\([^\)]*\)\s*=>\s*[^\{][^\n,]*/g, ': null')
+
+  // add double qoutes
+  objectCode = objectCode
+    .replace('export const games =', '')
+    .replace(/(^\s*)([a-zA-Z0-9_]+):\s*/gm, '$1"$2": ')
+    .split('\n')
+    .map((line) => {
+      if (line.endsWith('",')) {
+        return line
+      }
+      return line.replace(/'(.*)'/, '"$1"')
+    })
+    .join('\n')
+
+  return JSON.parse(objectCode) as GamedigGames
+}
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -42,17 +70,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         )
         const gamedigText = await gamedigResponse.text()
 
-        // Parse the games.js file (it's a module.exports object)
-        const gamedigMatch = /module\.exports\s*=\s*({[\s\S]*?});?\s*$/.exec(
-          gamedigText,
-        )
-        if (!gamedigMatch) {
-          throw new Error('Could not parse Gamedig games.js file')
-        }
-
-        // Use eval to parse the object (in a controlled environment)
-        const gamedigGames: GamedigGames = eval(`(${gamedigMatch[1]})`)
-
+        const gamedigGames = parseGamedigGames(gamedigText)
         // Fetch ETI data (list of image files)
         const etiResponse = await fetch(
           'https://api.github.com/repos/eti-lan/LANPage/contents/assets/games',
@@ -75,7 +93,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const gamesToInsert: GamesTableNew[] = []
 
         for (const [gamedigId, gameData] of Object.entries(gamedigGames)) {
-          gamedigEntries++
+          gamedigEntries = +1
 
           // Check if this gamedigId already exists
           if (await gamesRepository.existsByGamedigId(gamedigId)) {
@@ -96,7 +114,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               skipped++
               continue
             }
-            mergedEntries++
+            mergedEntries = +1
           }
 
           gamesToInsert.push({
@@ -108,7 +126,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
         // Process remaining ETI entries (those not matched with Gamedig)
         for (const etiId of etiIds) {
-          etiEntries++
+          etiEntries = +1
 
           // Skip if already processed in Gamedig loop
           const alreadyProcessed = gamesToInsert.some(
@@ -118,7 +136,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
           // Check if this etiId already exists
           if (await gamesRepository.existsByEtiId(etiId)) {
-            skipped++
+            skipped = +1
             continue
           }
 
