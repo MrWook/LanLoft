@@ -103,7 +103,9 @@
                               <template
                                 v-if="$playing.isAllowedToEditLink.value"
                               >
-                                <VListItem>
+                                <!-- no VListItem: its content clips what overflows it, and the field floats its
+                                     label above its own top once a user is picked -->
+                                <div class="px-4 pt-3 pb-1">
                                   <VAutocomplete
                                     data-testid="playing-link-picker"
                                     :model-value="player.userId"
@@ -118,7 +120,7 @@
                                         onSetLink(player, userId)
                                     "
                                   />
-                                </VListItem>
+                                </div>
                                 <VListItem
                                   v-if="player.userId !== null"
                                   data-testid="playing-link-clear"
