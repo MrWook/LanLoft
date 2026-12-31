@@ -68,6 +68,13 @@ the reminders off.
 **Duty shift reminder before the start (minutes)** is how long before a [duty shift](./duty#reminders) starts its holder
 gets a reminder. The default is 15, up to 240 is allowed, and 0 switches the reminders off.
 
+## Chat
+
+**Chat groups for teams and game searches** opens a [chat group](./chat#chat-groups-of-teams-and-searches) for every team
+of a [tournament](./tournaments#chat-groups-of-teams) and every [game search](./game-search#chat-group) as soon as it
+has a second member. It is off by default. Switching it on creates the chat groups of the teams and searches that exist
+already only at their next change (someone joins or leaves, the team is renamed …), not at once.
+
 ## Integrations
 
 - **Livestream URL:** the address of your stream. See [Livestream](./livestream).

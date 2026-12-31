@@ -47,7 +47,7 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 ## Party
 
 - **[Chat](./chat):** chat rooms for everyone, chat groups and direct messages, with mentions, replies, reactions,
-  emojis and blocking.
+  emojis and blocking. Teams and game searches can get a chat group of their own.
 - **[Polls](./polls)** with one or several choices and a deadline.
 - **[Notice board](./board):** lost, found, offers, wanted and things to lend, with the loans tracked.
 - **[Help desk](./help-desk):** requests for the orga in a queue, with an optional picture and suggestions from the FAQ; an answer can go into

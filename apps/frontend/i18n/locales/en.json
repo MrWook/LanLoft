@@ -930,6 +930,8 @@
       "screenIntervalRange": "Enter a whole number from 5 to 300.",
       "screenQrCorner": "QR code in the corner",
       "screenQrCornerHint": "Shows a small QR code of LanLoft in the bottom right corner of every panel. While self registration is on, it leads to the sign-up.",
+      "chatFeatureGroups": "Chat groups for teams and game searches",
+      "chatFeatureGroupsHint": "Opens a chat group for every team of a tournament and every game search as soon as it has a second member. Its members are the team's or the search's, nobody edits them by hand. Teams and searches that exist when you switch this on get their chat group at their next change.",
       "screenPanel": {
         "nowNext": "Now and next",
         "announcement": "Announcement",
@@ -1090,6 +1092,7 @@
         "accounts": "Accounts",
         "screen": "Big screen",
         "notifications": "Notifications",
+        "chat": "Chat",
         "integrations": "Integrations",
         "shop": "Shop"
       },

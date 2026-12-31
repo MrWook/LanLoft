@@ -43,6 +43,7 @@ const renderPage = async (
     screenPanels: ['nowNext', 'playing'],
     screenInterval: 20,
     screenQrCorner: false,
+    chatFeatureGroups: false,
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
     helpDeskReminderMinutes: 10,
@@ -216,6 +217,7 @@ describe('settings page', () => {
           screenPanels: 'nowNext,playing',
           screenInterval: '20',
           screenQrCorner: 'false',
+          chatFeatureGroups: 'false',
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
           helpDeskReminderMinutes: '10',
@@ -260,6 +262,7 @@ describe('settings page', () => {
       screenPanels: 'nowNext,playing',
       screenInterval: '20',
       screenQrCorner: 'false',
+      chatFeatureGroups: 'false',
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
       helpDeskReminderMinutes: '10',
@@ -627,6 +630,17 @@ describe('settings page', () => {
     expect(sentBody().settings.screenQrCorner).toBe('true')
   })
 
+  it('should save chatFeatureGroups', async () => {
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.chatFeatureGroups'),
+    )
+    await save()
+
+    expect(sentBody().settings.chatFeatureGroups).toBe('true')
+  })
+
   it('should save the screen panels in the order they were selected', async () => {
     await renderPage([], { screenPanels: [] })
 
@@ -746,6 +760,7 @@ describe('settings page', () => {
       'settings-group-screen',
       'settings-group-shop',
       'settings-group-notifications',
+      'settings-group-chat',
       'settings-group-integrations',
     ])
   })
@@ -1066,6 +1081,7 @@ describe('settings page', () => {
         screenPanels: 'nowNext,playing',
         screenInterval: '20',
         screenQrCorner: 'false',
+        chatFeatureGroups: 'false',
         quietHoursStart: '01:00',
         quietHoursEnd: '09:00',
         gameServerPollAgentToken: '',

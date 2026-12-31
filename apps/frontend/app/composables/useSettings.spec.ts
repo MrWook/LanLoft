@@ -18,6 +18,7 @@ const settingsResponse = {
     screenPanels: 'livestream,nowNext',
     screenInterval: '45',
     screenQrCorner: 'true',
+    chatFeatureGroups: 'true',
   },
   menu: ['general', 'rules', 'downloads', 'admin', 'settings'],
 }
@@ -49,6 +50,7 @@ describe('useSettings', () => {
       screenPanels: ['nowNext', 'announcement', 'tournaments', 'playing'],
       screenInterval: 20,
       screenQrCorner: false,
+      chatFeatureGroups: false,
     })
     expect(menu.value).toEqual([])
   })
@@ -75,6 +77,7 @@ describe('useSettings', () => {
         screenPanels: ['livestream', 'nowNext'],
         screenInterval: 45,
         screenQrCorner: true,
+        chatFeatureGroups: true,
         // the default night is no public setting, so a visitor's response has none
         quietHoursStart: '',
         quietHoursEnd: '',

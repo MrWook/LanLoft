@@ -5,6 +5,7 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import {
   ChatConversationKind,
+  ChatOwnerFeature,
   type ChatConversation,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
@@ -136,6 +137,28 @@ describe('chat page', () => {
       expect(screen.getByTestId('chat-leave-group')).toBeVisible()
     },
   )
+
+  it('hides the edit action of a feature group but keeps leaving', async () => {
+    const group: ChatConversation = {
+      ...room,
+      id: 8,
+      kind: ChatConversationKind.GROUP,
+      name: 'Red · Cup',
+      ownerId: 1,
+      isFeatureOwned: true,
+      ownerFeature: ChatOwnerFeature.TOURNAMENT_TEAM,
+    }
+    vi.mocked(useChat).mockReturnValue({
+      ...vi.mocked(useChat)(),
+      conversations: ref([group]),
+    })
+    useRoute().query.c = '8'
+
+    await renderAsyncComponent(ChatPage)
+
+    expect(screen.queryByTestId('chat-edit-group')).not.toBeInTheDocument()
+    expect(screen.getByTestId('chat-leave-group')).toBeVisible()
+  })
 
   it('shows no subtitle above a chat room', async () => {
     useRoute().query.c = '7'

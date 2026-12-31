@@ -30,6 +30,13 @@
             @click="emit('select', conversation.id)"
           >
             <ChatOnlineDot v-if="isPartnerOnline(conversation)" />
+            <VIcon
+              v-else-if="featureIconOf(conversation)"
+              :icon="featureIconOf(conversation)"
+              size="small"
+              class="chat-sidebar-feature-icon"
+              data-testid="chat-feature-icon"
+            />
             <span class="chat-sidebar-name">{{ nameOf(conversation) }}</span>
             <span
               v-if="conversation.mentionCount > 0"
@@ -73,10 +80,11 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiPlus } from '@mdi/js'
+import { mdiAccountSearch, mdiPlus, mdiTournament } from '@mdi/js'
 import {
   CHAT_UNREAD_CAP,
   ChatConversationKind,
+  ChatOwnerFeature,
   type ChatConversation,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
@@ -152,6 +160,18 @@ const nameOf = (conversation: ChatConversation) => {
   return conversation.name ?? ''
 }
 
+// A chat group of a team or a search shows the feature it belongs to
+const featureIconOf = (conversation: ChatConversation) => {
+  switch (conversation.ownerFeature) {
+    case ChatOwnerFeature.TOURNAMENT_TEAM:
+      return mdiTournament
+    case ChatOwnerFeature.GAME_SEARCH:
+      return mdiAccountSearch
+    default:
+      return undefined
+  }
+}
+
 const isPartnerOnline = (conversation: ChatConversation) =>
   conversation.kind === ChatConversationKind.DIRECT &&
   conversation.partnerId !== null &&
@@ -210,6 +230,11 @@ const unreadText = (count: number) =>
 .chat-sidebar-row--open:hover {
   background: rgba(var(--v-theme-primary), 0.08);
   color: rgb(var(--v-theme-primary));
+}
+
+.chat-sidebar-feature-icon {
+  flex: none;
+  color: rgb(var(--v-theme-dim));
 }
 
 .chat-sidebar-name {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import {
   ChatConversationKind,
+  ChatOwnerFeature,
   type ChatConversation,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -57,6 +58,32 @@ describe('ChatSidebar', () => {
     const crew = within(screen.getByTestId('chat-conversation-2'))
     expect(crew.getByText('3')).toBeVisible()
     expect(crew.getByText('@2')).toBeVisible()
+  })
+
+  it("shows the tournament icon for a team's group", () => {
+    renderSidebar([
+      conversation({
+        id: 4,
+        kind: ChatConversationKind.GROUP,
+        name: 'Red · Cup',
+        isFeatureOwned: true,
+        ownerFeature: ChatOwnerFeature.TOURNAMENT_TEAM,
+      }),
+    ])
+
+    expect(
+      within(screen.getByTestId('chat-conversation-4')).getByTestId(
+        'chat-feature-icon',
+      ),
+    ).toBeVisible()
+  })
+
+  it('shows no feature icon for a chat group of people', () => {
+    renderSidebar([
+      conversation({ id: 4, kind: ChatConversationKind.GROUP, name: 'Crew' }),
+    ])
+
+    expect(screen.queryByTestId('chat-feature-icon')).not.toBeInTheDocument()
   })
 
   it('shows no badge without unread messages', () => {

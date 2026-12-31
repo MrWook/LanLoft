@@ -103,6 +103,7 @@ const renderDialog = async ({ withDates = true } = {}) => {
     screenPanels: ['nowNext'],
     screenInterval: 20,
     screenQrCorner: false,
+    chatFeatureGroups: false,
     quietHoursStart: '',
     quietHoursEnd: '',
     helpDeskReminderMinutes: 10,

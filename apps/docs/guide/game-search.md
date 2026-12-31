@@ -21,6 +21,13 @@ A search closes on its own: an open one after 2 hours, a running one after 6.
 
 ![The game search](../../e2e/visual/__screenshots__/darwin/pages/game-search.png)
 
+## Chat group
+
+With **Chat groups for teams and game searches** on in [the settings](./settings#chat), a search gets a
+[chat group](./chat#chat-groups-of-teams-and-searches) once a second player joined, and whoever joins or leaves the
+search joins or leaves it. The chat groups of searches that exist when the setting is switched on follow at the search's
+next change. A closed search keeps its chat group until the archive, and a player who left it isn't added again.
+
 ## During the party
 
 Delete a search that doesn't belong there with **Delete**; the question names the game and who posted it. On a search

@@ -24,6 +24,25 @@ The chat rooms stay for the next party, empty.
   one who made a chat group renames it and changes its members, and every member can leave it.
 - Only the members see a chat group or a direct message. Nobody else, the organizers included, can read them.
 
+## Chat groups of teams and searches
+
+With **Chat groups for teams and game searches** switched on in [the settings](./settings#chat), every team of a
+tournament and every game search gets a chat group of its own, as soon as it has a second member. It is named
+`<team name> · <tournament name>` or `<game name> · search of <name of who searched>`, in English whatever the language
+of the party, and cut to the length a chat group's name may have.
+
+- The members are the team's or the search's: joining adds, leaving the team or the search removes. Blocks don't keep
+  anyone out of it.
+- Nobody edits the members or the name of such a chat group by hand. A member can leave it, which doesn't take them out
+  of the team or the search, and they aren't added again afterwards.
+- Tournaments of single players (1 player per team) have no teams and so no chat group.
+- Switching the setting on creates the chat groups of the teams and searches that exist already only at their next
+  change (someone joins or leaves, the team is renamed …).
+- A removed team, a finished tournament and a closed search keep their chat group as it is. It goes with the
+  [archive](./after-the-party), like every chat group.
+- While the chat is switched off, nothing is created or changed; the members join on the next change of their team or
+  search after it is on again.
+
 ## Blocking
 
 An attendee blocks another one from the menu of one of their chat messages. In place of the blocked attendee's chat

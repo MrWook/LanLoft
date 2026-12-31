@@ -351,6 +351,21 @@
             />
           </VCol>
           <VCol cols="12">
+            <h2 class="settings-group" data-testid="settings-group-chat">
+              {{ $t('pages.settings.groups.chat') }}
+            </h2>
+          </VCol>
+          <VCol cols="12" md="8">
+            <VSwitch
+              v-model="form.chatFeatureGroups"
+              name="chatFeatureGroups"
+              color="primary"
+              :label="$t('pages.settings.chatFeatureGroups')"
+              :hint="$t('pages.settings.chatFeatureGroupsHint')"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12">
             <h2
               class="settings-group"
               data-testid="settings-group-integrations"
@@ -1025,6 +1040,7 @@ const save = async () => {
         screenPanels: form.value.screenPanels.join(','),
         screenInterval: String(form.value.screenInterval),
         screenQrCorner: String(form.value.screenQrCorner),
+        chatFeatureGroups: String(form.value.chatFeatureGroups),
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
         helpDeskReminderMinutes: String(form.value.helpDeskReminderMinutes),

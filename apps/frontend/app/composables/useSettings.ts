@@ -30,6 +30,8 @@ export interface Config {
   screenInterval: number
   // every panel of the big screen carries a small QR code of LanLoft in its corner
   screenQrCorner: boolean
+  // the teams of a tournament and the searches of a game open a chat group of their own
+  chatFeatureGroups: boolean
   // the default night of the push notifications as HH:mm, both empty while there is none
   quietHoursStart: string
   quietHoursEnd: string
@@ -82,6 +84,7 @@ interface SettingsResponse {
     screenPanels?: string
     screenInterval?: string
     screenQrCorner?: string
+    chatFeatureGroups?: string
     quietHoursStart?: string
     quietHoursEnd?: string
     helpDeskReminderMinutes?: string
@@ -112,6 +115,7 @@ export default () => {
         screenPanels: parseScreenPanels(undefined),
         screenInterval: parseScreenInterval(undefined),
         screenQrCorner: false,
+        chatFeatureGroups: false,
         quietHoursStart: '',
         quietHoursEnd: '',
         helpDeskReminderMinutes: DEFAULT_HELP_DESK_REMINDER_MINUTES,
@@ -193,6 +197,8 @@ export default () => {
       )
       settings.value.config.screenQrCorner =
         response.settings.screenQrCorner === 'true'
+      settings.value.config.chatFeatureGroups =
+        response.settings.chatFeatureGroups === 'true'
 
       settings.value.config.quietHoursStart =
         response.settings.quietHoursStart ?? ''

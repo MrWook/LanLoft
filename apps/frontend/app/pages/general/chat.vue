@@ -51,7 +51,7 @@
                 {{ openSubtitle }}
               </p>
             </div>
-            <template v-if="isEditableGroup">
+            <template v-if="isLeavableGroup">
               <VBtn
                 v-if="isEditableByViewer"
                 icon
@@ -315,17 +315,18 @@ const openSubtitle = computed(() => {
   return isPartnerOnline.value ? $i18n.t('pages.chat.online') : ''
 })
 
-// Only a chat group is edited or left by hand, a chat room belongs to the admin and a feature's group to the feature
-const isEditableGroup = computed(
+// Every member leaves a chat group, a feature's one included; a chat room belongs to the admin
+const isLeavableGroup = computed(
   () =>
     canWrite.value &&
-    openConversation.value?.kind === ChatConversationKind.GROUP &&
-    !openConversation.value.isFeatureOwned,
+    openConversation.value?.kind === ChatConversationKind.GROUP,
 )
-// Leaving is open to every member, but the backend lets only the owner change the name and the members
+// Only the owner changes the name and the members, and a feature's group has no owner but its team or search
 const isEditableByViewer = computed(
   () =>
-    isEditableGroup.value && openConversation.value?.ownerId === viewerId.value,
+    isLeavableGroup.value &&
+    !openConversation.value?.isFeatureOwned &&
+    openConversation.value?.ownerId === viewerId.value,
 )
 
 const openDirectAndSelect = async (userId: number) => {

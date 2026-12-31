@@ -67,6 +67,15 @@ once it starts.
 
 ![A bracket](../../e2e/visual/__screenshots__/darwin/pages/tournament-bracket.png)
 
+## Chat groups of teams
+
+With **Chat groups for teams and game searches** on in [the settings](./settings#chat), a team gets a
+[chat group](./chat#chat-groups-of-teams-and-searches) once it has a second member. Players who join or leave the team,
+or whom you add or remove, join or leave it too, and renaming the team renames the chat group. A tournament of single
+players (1 player per team) has none. The chat groups of teams that exist when the setting is switched on follow at the
+team's next change, and a removed team or a finished tournament keeps its chat group until the archive. A player who
+left it isn't added again.
+
 ## During the party
 
 - Players **Report result** of their match, and the other team clicks **Confirm** or **Dispute**. A disputed result is

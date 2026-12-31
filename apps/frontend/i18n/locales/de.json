@@ -862,6 +862,8 @@
       "screenIntervalRange": "Bitte eine ganze Zahl von 5 bis 300 angeben.",
       "screenQrCorner": "QR-Code in der Ecke",
       "screenQrCornerHint": "Zeigt auf jedem Panel unten rechts einen kleinen QR-Code von LanLoft. Solange die Selbstregistrierung an ist, führt er zur Registrierung.",
+      "chatFeatureGroups": "Chatgruppen für Teams und Spielsuchen",
+      "chatFeatureGroupsHint": "Öffnet für jedes Team eines Turniers und jede Spielsuche eine Chatgruppe, sobald sie ein zweites Mitglied haben. Die Mitglieder sind die des Teams oder der Suche, niemand ändert sie von Hand. Teams und Suchen, die es beim Einschalten schon gibt, bekommen ihre Chatgruppe erst bei ihrer nächsten Änderung.",
       "screenPanel": {
         "nowNext": "Jetzt und als Nächstes",
         "announcement": "Ansage",
@@ -1022,6 +1024,7 @@
         "accounts": "Konten",
         "screen": "Großbildschirm",
         "notifications": "Benachrichtigungen",
+        "chat": "Chat",
         "integrations": "Integrationen",
         "shop": "Shop"
       },
