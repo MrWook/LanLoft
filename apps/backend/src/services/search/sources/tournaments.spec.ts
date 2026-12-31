@@ -4,7 +4,7 @@ import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import tournamentSource from './tournaments'
-import { toQuery, uniqueWord } from './helpers'
+import { toQuery, uniqueWord } from '~/tests/utils/searchHelpers'
 
 describe('tournamentSource', () => {
   let drizzleSetup: DrizzleSetup
@@ -29,7 +29,7 @@ describe('tournamentSource', () => {
     await drizzleSetup.stop()
   })
 
-  it('should find a tournament by its name or its game, but not an unlisted one', async () => {
+  it('should find a tournament by its name or its game, and a finished one, but not a draft', async () => {
     const word = uniqueWord()
     const game = await games.seedEntry({ name: `Game ${word}` })
     gameNames.push(game.name)
@@ -54,12 +54,13 @@ describe('tournamentSource', () => {
 
     const hits = await tournamentSource.find(drizzleSetup.db, toQuery(word))
 
-    // the name match first
+    // the name matches first, by name, then the match by the game
     expect(hits.map((hit) => hit.id)).toEqual([
       String(byName.id),
+      String(finished.id),
       String(byGame.id),
     ])
     expect(hits[0].path).toBe(`/gaming/tournaments/${byName.id}`)
-    expect(hits[1].excerpt).toBe(`Game ${word}`)
+    expect(hits[2].excerpt).toBe(`Game ${word}`)
   })
 })

@@ -16,7 +16,7 @@ import tournamentsTable from '../schema/tournament/tournaments'
 import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembers'
 
 // A draft is not public yet and a finished tournament is over, so neither belongs on a card
-export const LISTED_TOURNAMENT_STATUSES = [
+const LISTED_TOURNAMENT_STATUSES = [
   TournamentStatus.REGISTRATION,
   TournamentStatus.CHECK_IN,
   TournamentStatus.RUNNING,

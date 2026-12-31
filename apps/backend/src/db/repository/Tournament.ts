@@ -59,6 +59,10 @@ export interface TournamentListRow extends TournamentsTable {
   teamCount: number
 }
 
+// A draft is not public yet; every other status shows on the tournaments page
+export const isNotDraft = () =>
+  ne(tournamentsTable.status, TournamentStatus.DRAFT)
+
 class TournamentRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
@@ -78,11 +82,7 @@ class TournamentRepository {
         tournamentTeamsTable,
         eq(tournamentTeamsTable.tournamentId, tournamentsTable.id),
       )
-      .where(
-        includeDrafts
-          ? undefined
-          : ne(tournamentsTable.status, TournamentStatus.DRAFT),
-      )
+      .where(includeDrafts ? undefined : isNotDraft())
       .groupBy(tournamentsTable.id, gamesTable.etiId)
       .orderBy(asc(tournamentsTable.startsAt), asc(tournamentsTable.id))
       .execute()

@@ -1,10 +1,10 @@
-import { and, asc, inArray, like, or } from 'drizzle-orm'
-import { LISTED_TOURNAMENT_STATUSES } from '../../../db/repository/Attendees'
+import { and, asc, like, or } from 'drizzle-orm'
+import { isNotDraft } from '../../../db/repository/Tournament'
 import tournamentsTable from '../../../db/schema/tournament/tournaments'
 import type { SearchSource } from '../types'
 import titleMatchFirst from './titleMatchFirst'
 
-// The tournaments the attendee list links to, found by their name or their game.
+// The tournaments the tournaments page lists (every one but a draft), found by their name or their game.
 const tournamentSource: SearchSource = {
   kind: 'tournament',
   permission: null,
@@ -19,7 +19,7 @@ const tournamentSource: SearchSource = {
       .from(tournamentsTable)
       .where(
         and(
-          inArray(tournamentsTable.status, LISTED_TOURNAMENT_STATUSES),
+          isNotDraft(),
           or(
             like(tournamentsTable.name, query.pattern),
             like(tournamentsTable.gameName, query.pattern),
