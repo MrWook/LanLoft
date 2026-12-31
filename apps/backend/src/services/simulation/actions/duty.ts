@@ -1,0 +1,148 @@
+import { addMinutes } from 'date-fns'
+import type { ListDutyPayloadSchema } from '@repo/shared/src/api/general/duty/listDuty.schema'
+import type { DutyUsersPayloadSchema } from '@repo/shared/src/api/general/duty/dutyUsers.schema'
+import type { createDutyShiftPayloadSchema } from '@repo/shared/src/api/general/duty/createDutyShift.schema'
+import type { Static } from '@fastify/type-provider-typebox'
+import {
+  isSuccess,
+  liveUsers,
+  pick,
+  randomInt,
+  read,
+  send,
+  staffUser,
+  toResult,
+} from './helpers'
+import { nextStart } from './rollingWindow'
+import type { ActionResult, SimulationAction } from './types'
+
+const BASE_URL = '/api/general/duty'
+const HORIZON_MS = 2 * 3_600_000
+// Now and then a shift has nobody, so the roster shows an open shift that the orga fills later
+const UNASSIGNED_CHANCE = 0.2
+
+export const SIM_DUTY_TITLES = ['Einlass', 'Theke', 'Technik', 'Aufräumen']
+// A shift has no author column, so the simulation knows its own shifts by these titles and by the ids it got when it
+// created them; a real shift with the same title is left alone. Kept across runs, as the shifts of an earlier run
+// stay in the roster.
+const createdIds = new Set<number>()
+
+// One step of the duty roster: the orga keeps a shift running and a next one coming, then staffs or clears shifts
+const duty: SimulationAction = {
+  name: 'duty',
+  weight: 2,
+  async run(context) {
+    const orga = await staffUser(context, 'orga')
+    if (!orga) {
+      return 'skipped'
+    }
+    const list = await read(context, orga, BASE_URL)
+    if ('result' in list) {
+      return list.result
+    }
+    const dutyUsers = await read(context, orga, `${BASE_URL}/users`)
+    if ('result' in dutyUsers) {
+      return dutyUsers.result
+    }
+
+    // Only a simulated user with a staff role takes a shift
+    const staffIds = new Set(
+      (await liveUsers(context))
+        .filter((user) => user.role !== 'attendee')
+        .map((user) => user.id),
+    )
+    const assignable = (dutyUsers.data as DutyUsersPayloadSchema).users.filter(
+      (user) => staffIds.has(user.id),
+    )
+
+    const now = new Date()
+    const own = (list.data as ListDutyPayloadSchema).shifts
+      .filter(
+        (shift) =>
+          SIM_DUTY_TITLES.includes(shift.title) && createdIds.has(shift.id),
+      )
+      .map((shift) => ({
+        ...shift,
+        start: new Date(shift.start),
+        end: new Date(shift.end),
+      }))
+
+    const isRunning = own.some((shift) => shift.start <= now && shift.end > now)
+    const isNextComing = own.some(
+      (shift) =>
+        shift.start > now && shift.start.getTime() < now.getTime() + HORIZON_MS,
+    )
+    if (!isRunning || !isNextComing) {
+      // The column keeps whole seconds, so the start is cut to one to count as running right away
+      const start = nextStart(
+        own,
+        new Date(Math.floor(now.getTime() / 1000) * 1000),
+      )
+      const person = pick(context.random, assignable)
+      const isUnassigned = context.random() < UNASSIGNED_CHANCE
+      const created = await context.client.request(orga, {
+        method: 'POST',
+        url: BASE_URL,
+        body: {
+          title: pick(context.random, SIM_DUTY_TITLES),
+          userId: isUnassigned || !person ? null : person.id,
+          start: start.toISOString(),
+          end: addMinutes(
+            start,
+            randomInt(context.random, 60, 120),
+          ).toISOString(),
+          note: '',
+        },
+      })
+      if (isSuccess(created.statusCode)) {
+        createdIds.add(
+          (created.json as Static<typeof createDutyShiftPayloadSchema>).id,
+        )
+      }
+      return toResult(created.statusCode)
+    }
+
+    const moves: (() => Promise<ActionResult>)[] = []
+    const open = pick(
+      context.random,
+      own.filter((shift) => shift.user === null && shift.end > now),
+    )
+    const person = pick(context.random, assignable)
+    if (open && person) {
+      moves.push(() =>
+        send(context, orga, {
+          method: 'PUT',
+          url: `${BASE_URL}/${String(open.id)}`,
+          body: {
+            title: open.title,
+            userId: person.id,
+            start: open.start.toISOString(),
+            end: open.end.toISOString(),
+            note: open.note ?? '',
+          },
+        }),
+      )
+    }
+    const old = pick(
+      context.random,
+      own.filter((shift) => shift.end <= now),
+    )
+    if (old) {
+      moves.push(async () => {
+        const result = await send(context, orga, {
+          method: 'DELETE',
+          url: `${BASE_URL}/${String(old.id)}`,
+        })
+        if (result === 'done') {
+          createdIds.delete(old.id)
+        }
+        return result
+      })
+    }
+
+    const move = pick(context.random, moves)
+    return move ? await move() : 'skipped'
+  },
+}
+
+export default duty

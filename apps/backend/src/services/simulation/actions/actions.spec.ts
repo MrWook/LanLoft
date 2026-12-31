@@ -9,12 +9,14 @@ import type { SimUser } from '../simulatedUsers'
 import { SIMULATION_ACTIONS } from './index'
 import board from './board'
 import checkIn from './checkIn'
+import duty, { SIM_DUTY_TITLES } from './duty'
 import poll from './poll'
 import timetable, { SIM_TIMETABLE_TITLES } from './timetable'
 import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
 import type { ActionContext, ActionResult } from './types'
 import createServer from '~/src/createServer'
 import BoardPostsRepository from '~/src/db/repository/BoardPosts'
+import DutyShiftsRepository from '~/src/db/repository/DutyShifts'
 import PollRepository from '~/src/db/repository/Poll'
 import TimetableRepository from '~/src/db/repository/Timetable'
 import UsersRepository from '~/src/db/repository/Users'
@@ -211,6 +213,35 @@ describe('simulation actions', () => {
     const real = entries.find((entry) => entry.id === realId)
     expect(real?.start).toEqual(start)
     expect(real?.end).toEqual(end)
+  }, 120_000)
+
+  it('the duty action keeps a shift running and a next one', async () => {
+    const shifts = new DutyShiftsRepository(fastify.db)
+    // the column keeps whole seconds
+    const wholeSecond = Math.floor(Date.now() / 1000) * 1000
+    const realId = await shifts.create({
+      title: SIM_DUTY_TITLES[0],
+      userId: null,
+      start: new Date(wholeSecond),
+      end: new Date(wholeSecond + 2 * 3_600_000),
+      note: null,
+    })
+
+    for (let call = 0; call < 30; call++) {
+      const result = await duty.run(context)
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const { running, next } = await shifts.findRunningAndNext(new Date())
+    expect(
+      running.some(
+        (shift) => shift.id !== realId && SIM_DUTY_TITLES.includes(shift.title),
+      ),
+    ).toBe(true)
+    expect(next).not.toBeNull()
+    expect(next?.id).not.toBe(realId)
+    const real = (await shifts.findAll()).find((shift) => shift.id === realId)
+    expect(real?.userId).toBeNull()
   }, 120_000)
 
   it('an action skips when its user was deleted meanwhile', async () => {
