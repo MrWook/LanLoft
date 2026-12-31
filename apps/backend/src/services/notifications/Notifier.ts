@@ -84,9 +84,7 @@ export default class Notifier {
         notificationPath(key, params),
         recipients,
         recipients,
-        undefined,
-        undefined,
-        QUIET_HOURS_EXEMPT_KEYS.has(key),
+        { isQuietHoursExempt: QUIET_HOURS_EXEMPT_KEYS.has(key) },
       )
       return true
     } catch (error) {
@@ -169,9 +167,11 @@ export default class Notifier {
         '/',
         pushUserIds,
         targets,
-        scheduled,
-        // only a public announcement takes the big screen over, whatever the caller asks
-        userIds === null ? takeoverSeconds : undefined,
+        {
+          scheduled,
+          // only a public announcement takes the big screen over, whatever the caller asks
+          takeoverSeconds: userIds === null ? takeoverSeconds : undefined,
+        },
       )
     } catch (error) {
       this.dependencies.log.error(
@@ -207,9 +207,15 @@ export default class Notifier {
     path: string,
     audience: number[],
     stored: number[],
-    scheduled?: ScheduledAnnouncementClaim,
-    takeoverSeconds?: number | null,
-    isQuietHoursExempt = false,
+    {
+      scheduled,
+      takeoverSeconds,
+      isQuietHoursExempt = false,
+    }: {
+      scheduled?: ScheduledAnnouncementClaim
+      takeoverSeconds?: number | null
+      isQuietHoursExempt?: boolean
+    } = {},
   ): Promise<AnnouncementResult> {
     const { announcements, publish } = this.dependencies
     const silentUserIds = await this.findSilentUserIds(

@@ -50,6 +50,8 @@ export default class DutyShiftReminder {
     if (!isStored) {
       return
     }
+    // The guard of markReminded protects the mark, not the send: its result is ignored, as a lost race only means that
+    // the next tick looks at the shift again.
     await shifts.markReminded(shift.id, userId, shift.remindedUserId)
   }
 
@@ -64,6 +66,7 @@ export default class DutyShiftReminder {
     if (!isStored) {
       return
     }
+    // As above, the result is ignored on purpose.
     await shifts.markUnheldNotified(shift.id)
   }
 

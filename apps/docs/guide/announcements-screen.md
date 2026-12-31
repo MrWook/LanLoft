@@ -42,9 +42,9 @@ gets it too.
 ## Push notifications
 
 A new announcement shows in a strip at the top of LanLoft, and the newest ones stay on the home page. Attendees can also
-get them as a notification on their phone or PC, even with LanLoft closed. Each attendee picks what to get under **Profile → Notifications**, which lists the kinds of
-notifications of the pages they can open, and can set quiet hours for the night; the reminder before a [duty shift](./duty#reminders) comes through them.
-Attendees can also
+get them as a notification on their phone or PC, even with LanLoft closed. Each attendee picks what to get under
+**Profile → Notifications**, which lists the kinds of notifications of the pages they can open, and can set quiet
+hours for the night; the reminder before a [duty shift](./duty#reminders) comes through them. Attendees can also
 [follow a game](./games#following-a-game) to hear when a game search or a tournament of it opens.
 
 Push notifications need LanLoft to run over **HTTPS**. Browsers don't allow them over plain `http://` (except on

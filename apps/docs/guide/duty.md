@@ -26,9 +26,10 @@ For a desk that is staffed all weekend, create the shifts at once instead of one
 4. Choose how the series ends: with a **Last start** or with a **Number of shifts**.
 5. Check the preview, which lists the shifts in the zone of the party, and save.
 
-A series has at most 100 shifts, and its last shift has to end inside the party. The starts and the ends keep their clock time across
-the change to and from daylight saving time, so back to back shifts still abut (a shift across the change lasts an hour
-more or less). The preview warns when the last shift would end after the party. The shifts are ordinary shifts afterwards: edit, assign or delete each one.
+A series has at most 100 shifts, and its last shift has to end inside the party. The starts and the ends keep their
+clock time across the change to and from daylight saving time, so back to back shifts still abut (a shift across the
+change lasts an hour more or less). The preview warns when the last shift would end after the party. The shifts are
+ordinary shifts afterwards: edit, assign or delete each one.
 A shift of a series carries a repeat icon.
 
 **Delete series** (in the row of such a shift, for who may, `dutySeriesRemove`) deletes the shifts of the series that
@@ -64,9 +65,9 @@ Helpers enter when they can help, so the holder of a shift is easier to find.
 
 ## Reminders
 
-A set time before a shift starts, its holder gets a notification with the title, the start time and the note of the shift. The lead time is
-the setting **Duty shift reminder before the start (minutes)** (default 15, 0 switches it off, see
-[Settings](./settings#notifications)).
+A set time before a shift starts, its holder gets a notification with the title, the start time and the note of the
+shift. The lead time is the setting **Duty shift reminder before the start (minutes)** (default 15, 0 switches it off,
+see [Settings](./settings#notifications)).
 
 - The reminder comes through the quiet hours, so a helper who sleeps in the night is still woken for the shift. Muting
   the duty notifications in the profile still silences it.
