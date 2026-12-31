@@ -24,6 +24,29 @@
                   : $t('pages.downloads.agent.offline')
               }}
             </VChip>
+            <p class="text-body-2 mt-4" data-testid="agent-roles">
+              {{
+                agentStatus.roles.length === 0
+                  ? $t('pages.downloads.agent.rolesUnknown')
+                  : $t('pages.downloads.agent.roles', {
+                      roles: agentStatus.roles
+                        .map((role) => $t(`pages.downloads.agent.role.${role}`))
+                        .join(', '),
+                    })
+              }}
+            </p>
+            <!-- the reported address, so an editor sees where the download links lead -->
+            <p
+              v-if="agentStatus.publicUrl !== null"
+              class="text-body-2 mt-2"
+              data-testid="agent-address"
+            >
+              {{
+                $t('pages.downloads.agent.address', {
+                  address: agentStatus.publicUrl,
+                })
+              }}
+            </p>
             <p
               v-if="agentStatus.freeBytes !== null"
               class="text-body-2 mt-4"
@@ -482,10 +505,17 @@ const reload = async () => {
 }
 // a failed reload keeps the downloads shown
 const downloads = useLastLoaded(data, [])
-// The card shows once an agent with the downloads role reported, so a party without one sees nothing of it.
+// The card shows for an agent with the downloads role, and for one that is online but sent no downloads report yet,
+// as its roles are unknown then; a party without an agent sees nothing of it.
 const agentStatus = computed(() => {
   const status = agentData.value
-  return status?.roles.includes('downloads') ? status : null
+  if (!status) {
+    return null
+  }
+  const isUnknownButOnline = status.online && status.roles.length === 0
+  return status.roles.includes('downloads') || isUnknownButOnline
+    ? status
+    : null
 })
 const refusedNames = computed(() =>
   (agentStatus.value?.refused ?? []).map(

@@ -35,7 +35,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         : []
       return {
         online: isOnline,
-        roles: isOnline ? fastify.downloadAgent.roles() : [],
+        roles: fastify.downloadAgent.roles(),
+        publicUrl: fastify.downloadAgent.publicUrl,
         freeBytes: isOnline ? fastify.downloadAgent.freeBytes() : null,
         looseFiles: isOnline ? [...fastify.downloadAgent.looseFiles()] : [],
         refused,

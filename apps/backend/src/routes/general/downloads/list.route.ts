@@ -5,6 +5,21 @@ import DownloadsRepository from '../../../db/repository/Downloads'
 import agentFetchName from './helper/agentFetchName'
 import holdsPermission from '../../../fastify/plugins/authenticate/holdsPermission'
 
+// The report's schema already limits the address to http(s), but a link on the page is no place to rely on one check.
+const readLanBase = (publicUrl: string | null): string | null => {
+  if (publicUrl === null) {
+    return null
+  }
+  try {
+    const { protocol } = new URL(publicUrl)
+    return protocol === 'http:' || protocol === 'https:'
+      ? publicUrl.replace(/\/+$/, '')
+      : null
+  } catch {
+    return null
+  }
+}
+
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'List downloads',
@@ -33,7 +48,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const getLanUrl = (
     download: Awaited<ReturnType<DownloadsRepository['findAll']>>[number],
   ) => {
-    const { publicUrl } = fastify.downloadAgent
+    const publicUrl = readLanBase(fastify.downloadAgent.publicUrl)
     if (publicUrl === null || !fastify.gameServerPoll.isAgentOnline()) {
       return null
     }
@@ -46,12 +61,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     if (!isReady) {
       return null
     }
-    const base = publicUrl.replace(/\/+$/, '')
     // the agent serves a loose file from the top of its folder, and a fetched download under the id of its download
     if (download.agentFileName !== null) {
-      return `${base}/files/${encodeURIComponent(download.agentFileName)}`
+      return `${publicUrl}/files/${encodeURIComponent(download.agentFileName)}`
     }
-    return `${base}/files/${download.id}/${encodeURIComponent(agentFetchName(download))}`
+    return `${publicUrl}/files/${download.id}/${encodeURIComponent(agentFetchName(download))}`
   }
 
   // a download of the agent itself is no fetch, so it has no progress

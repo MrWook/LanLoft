@@ -1,5 +1,6 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { agentDownloadReportBodySchema } from '@repo/shared/src/api/general/downloads/agent/agentDownloadReport.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   agentTokenPreHandler,
   sentAgentToken,
@@ -36,7 +37,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!isTouched) {
         throw fastify.customErrors.agentTokenInvalid()
       }
-      fastify.downloadAgent.receive(request.body)
+      const isChanged = fastify.downloadAgent.receive(request.body)
+      if (isChanged) {
+        fastify.liveUpdates.publish([LiveUpdateTopic.DOWNLOADS])
+      }
       return reply.code(204).send()
     },
   )

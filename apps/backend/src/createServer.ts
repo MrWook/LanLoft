@@ -12,6 +12,7 @@ import GameServersRepository from './db/repository/GameServers'
 import GameSearchRepository from './db/repository/GameSearch'
 import DownloadAgentState from './helper/DownloadAgentState'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
+import watchAgentOnline from './helper/watchAgentOnline'
 import gameServerStatusOptions from './helper/gameServerStatusOptions'
 import GameSearchCloser from './helper/GameSearchCloser'
 import LanServerSync from './helper/LanServerSync'
@@ -124,6 +125,13 @@ const createServer = async ({
     fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
   })
 
+  // The downloads page links to the agent's copy only while the agent is online, so its flips are news to it too.
+  const checkAgentOnline = watchAgentOnline(
+    () => gamedigGameServerPoll.isAgentOnline(),
+    () => {
+      fastify.liveUpdates.publish([LiveUpdateTopic.DOWNLOADS])
+    },
+  )
   // The one poll of the servers, which the routes ask to run now after a change, so a click never queries every
   // server on its own. It always exists, as the agent's report and pollNow go through it too; only the running app
   // starts its interval.
@@ -134,6 +142,7 @@ const createServer = async ({
       ...gameServerStatusOptions(fastify),
       onPolled: () => {
         fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
+        checkAgentOnline()
       },
       readAgentToken: () =>
         new SettingsRepository(fastify.db)

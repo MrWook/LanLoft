@@ -11,8 +11,12 @@ export default class DownloadAgentState {
   public get publicUrl() {
     return this.report?.publicUrl ?? null
   }
+  // Answers whether the report differs from the one before, so the pages are told only when they would show something
+  // else, and an idle agent's report every 30 s costs no update.
   public receive(report: AgentDownloadReportBody) {
+    const isChanged = JSON.stringify(this.report) !== JSON.stringify(report)
     this.report = report
+    return isChanged
   }
 
   public statusOf(

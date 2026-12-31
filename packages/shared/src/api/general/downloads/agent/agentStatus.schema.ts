@@ -4,7 +4,13 @@ import { agentDownloadReportBodySchema } from './agentDownloadReport.schema'
 export const agentStatusPayloadSchema = Type.Object({
   // whether the agent's heartbeat is recent
   online: Type.Boolean(),
+  // the last reported ones, kept while the agent is offline; empty until the agent reported
   roles: agentDownloadReportBodySchema.properties.roles,
+  // where the links of the page point at, null until the agent reported
+  publicUrl: Type.Union([
+    agentDownloadReportBodySchema.properties.publicUrl,
+    Type.Null(),
+  ]),
   // null until the agent reported once
   freeBytes: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
   looseFiles: agentDownloadReportBodySchema.properties.looseFiles,

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import GameServersRepository from '../../../../db/repository/GameServers'
 import SettingsRepository from '../../../../db/repository/Settings'
+import GamedigGameServerPoll from '../../../../helper/GamedigGameServerPoll'
+import LiveUpdatesService from '../../../../services/LiveUpdates'
 import DownloadAgentState from '../../../../helper/DownloadAgentState'
 import setupFastify from '../../../../../tests/setup/setupFastify'
 import reportRoute from './report.route'
@@ -21,12 +25,19 @@ describe('POST /general/downloads/agent/report', () => {
 
   const setupApp = async (isTouched = true) => {
     vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue(TOKEN)
-    const touchAgent = vi.fn().mockResolvedValue(isTouched)
     const app = await setupFastify()
-    app.decorate('gameServerPoll', { touchAgent } as never)
+    const poll = new GamedigGameServerPoll(new GameServersRepository(app.db), {
+      log: app.log,
+    })
+    const touchAgent = vi.spyOn(poll, 'touchAgent').mockResolvedValue(isTouched)
+    app.decorate('gameServerPoll', poll)
     app.decorate('downloadAgent', new DownloadAgentState())
+    app.decorate('liveUpdates', new LiveUpdatesService())
+    const publish = vi
+      .spyOn(app.liveUpdates, 'publish')
+      .mockReturnValue(undefined)
     app.register(reportRoute, { prefix: '/agent' })
-    return { app, touchAgent }
+    return { app, touchAgent, publish }
   }
 
   const post = (
@@ -53,6 +64,69 @@ describe('POST /general/downloads/agent/report', () => {
     expect(app.downloadAgent.looseFiles()).toEqual(body.looseFiles)
     expect(app.downloadAgent.freeBytes()).toBe(1000)
     expect(app.downloadAgent.publicUrl).toBe(body.publicUrl)
+  })
+
+  it.each([
+    'javascript:alert(1)',
+    'data:text/html,x',
+    'ftp://192.168.0.5/',
+    `http://${'a'.repeat(2050)}`,
+  ])('should refuse the address %s', async (publicUrl) => {
+    const { app } = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/agent/report',
+      headers: { authorization: `Bearer ${TOKEN}` },
+      payload: { ...body, publicUrl },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(app.downloadAgent.publicUrl).toBeNull()
+  })
+
+  it('should publish the downloads when the report changed something', async () => {
+    const { app, publish } = await setupApp()
+
+    await post(app)
+
+    expect(publish).toHaveBeenCalledExactlyOnceWith([LiveUpdateTopic.DOWNLOADS])
+  })
+
+  it('should publish nothing when the report is the one before', async () => {
+    const { app, publish } = await setupApp()
+    await post(app)
+    publish.mockClear()
+
+    await post(app)
+
+    expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('should publish the progress of a fetch', async () => {
+    const { app, publish } = await setupApp()
+    await post(app)
+    publish.mockClear()
+
+    await app.inject({
+      method: 'POST',
+      url: '/agent/report',
+      headers: { authorization: `Bearer ${TOKEN}` },
+      payload: {
+        ...body,
+        downloads: [{ downloadId: 3, status: 'fetching', bytes: 20 }],
+      },
+    })
+
+    expect(publish).toHaveBeenCalledExactlyOnceWith([LiveUpdateTopic.DOWNLOADS])
+  })
+
+  it('should publish nothing for a refused report', async () => {
+    const { app, publish } = await setupApp(false)
+
+    await post(app)
+
+    expect(publish).not.toHaveBeenCalled()
   })
 
   it('should count a downloads report as the heartbeat', async () => {

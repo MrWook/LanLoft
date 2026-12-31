@@ -174,10 +174,11 @@ describe('GET /general/downloads/list', () => {
         bytes: number
       }[],
       looseFiles: { name: string; size: number }[] = [],
+      publicUrl = 'http://192.168.0.5:8080/',
     ) => {
       agent.receive({
         roles: ['downloads'],
-        publicUrl: 'http://192.168.0.5:8080/',
+        publicUrl,
         downloads,
         looseFiles,
         freeBytes: 1,
@@ -204,6 +205,18 @@ describe('GET /general/downloads/list', () => {
       expect(entry.lanUrl).toBe('http://192.168.0.5:8080/files/1/my%20game.zip')
       expect(entry.lanStatus).toEqual({ status: 'ready', percent: 100 })
     })
+
+    it.each(['javascript:alert(1)', 'data:text/html,x', 'not a url'])(
+      'should return no lanUrl for the address %s',
+      async (publicUrl) => {
+        isAgentOnline = true
+        report([{ downloadId: 1, status: 'ready', bytes: 3 }], [], publicUrl)
+
+        const entry = await listOne(createDownload(1, 'file.zip'))
+
+        expect(entry.lanUrl).toBeNull()
+      },
+    )
 
     it('should return no lanUrl while the agent is offline', async () => {
       report([{ downloadId: 1, status: 'ready', bytes: 3 }])

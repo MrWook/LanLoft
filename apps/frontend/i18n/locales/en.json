@@ -131,6 +131,13 @@
         "title": "LAN agent",
         "online": "Online",
         "offline": "Offline",
+        "roles": "Roles: {roles}",
+        "rolesUnknown": "Roles: unknown, the agent has sent no downloads report yet",
+        "role": {
+          "poll": "Game server poll",
+          "downloads": "Downloads"
+        },
+        "address": "The links point to {address}",
         "freeSpace": "Free space on the agent: {size}",
         "refused": "The agent did not fetch these downloads:",
         "loose": "In the agent's folder",

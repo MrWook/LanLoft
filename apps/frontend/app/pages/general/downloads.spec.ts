@@ -60,7 +60,8 @@ const downloads: ListDownloadsEntry[] = [
 
 const agentStatus: AgentStatusPayload = {
   online: true,
-  roles: ['downloads'],
+  roles: ['poll', 'downloads'],
+  publicUrl: 'http://192.168.0.5:8080',
   freeBytes: 5_368_709_120,
   looseFiles: [{ name: 'patch.zip', size: 2048 }],
   refused: [2],
@@ -759,6 +760,53 @@ describe('downloads page with the LAN agent', () => {
     expect(screen.getByTestId('dialog-downloads')).toHaveAttribute(
       'data-agent-file',
       'patch.zip',
+    )
+  })
+
+  it('should show the reported roles and address on the agent card', async () => {
+    const $downloads = mockDownloads({ isAllowedToEdit: true })
+    $downloads.apiAgentStatus.mockResolvedValue(agentStatus)
+
+    await renderPage()
+
+    expect(screen.getByTestId('agent-roles')).toHaveTextContent(
+      'pages.downloads.agent.roles',
+    )
+    expect(screen.getByTestId('agent-address')).toHaveTextContent(
+      'pages.downloads.agent.address',
+    )
+  })
+
+  it('should show unknown roles for an online agent without a report', async () => {
+    const $downloads = mockDownloads({ isAllowedToEdit: true })
+    $downloads.apiAgentStatus.mockResolvedValue({
+      ...agentStatus,
+      roles: [],
+      publicUrl: null,
+      freeBytes: null,
+      looseFiles: [],
+      refused: [],
+    })
+
+    await renderPage()
+
+    expect(screen.getByTestId('agent-roles')).toHaveTextContent(
+      'pages.downloads.agent.rolesUnknown',
+    )
+    expect(screen.queryByTestId('agent-address')).not.toBeInTheDocument()
+  })
+
+  it('should show an offline agent with its last known roles', async () => {
+    const $downloads = mockDownloads({ isAllowedToEdit: true })
+    $downloads.apiAgentStatus.mockResolvedValue({
+      ...agentStatus,
+      online: false,
+    })
+
+    await renderPage()
+
+    expect(screen.getByTestId('agent-online')).toHaveTextContent(
+      'pages.downloads.agent.offline',
     )
   })
 

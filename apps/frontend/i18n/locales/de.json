@@ -131,6 +131,13 @@
         "title": "LAN-Agent",
         "online": "Online",
         "offline": "Offline",
+        "roles": "Aufgaben: {roles}",
+        "rolesUnknown": "Aufgaben: unbekannt, der Agent hat noch keinen Download-Bericht gesendet",
+        "role": {
+          "poll": "Gameserver-Abfrage",
+          "downloads": "Downloads"
+        },
+        "address": "Die Links zeigen auf {address}",
         "freeSpace": "Freier Platz auf dem Agenten: {size}",
         "refused": "Der Agent hat diese Downloads nicht geholt:",
         "loose": "Im Ordner des Agenten",

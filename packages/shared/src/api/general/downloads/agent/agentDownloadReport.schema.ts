@@ -5,8 +5,9 @@ export const agentDownloadReportBodySchema = Type.Object({
     Type.Union([Type.Literal('poll'), Type.Literal('downloads')]),
     { maxItems: 2 },
   ),
-  // the address of the agent's file server in the LAN, as configured with --public-url
-  publicUrl: Type.String(),
+  // The address of the agent's file server in the LAN, as configured with --public-url. The download links of the page
+  // are built from it, so only an http(s) address is taken.
+  publicUrl: Type.String({ pattern: '^https?://[^\\s]+$', maxLength: 2048 }),
   downloads: Type.Array(
     Type.Object({
       downloadId: Type.Integer(),
