@@ -40,14 +40,18 @@ const renderSidebar = (
   })
 
 describe('ChatSidebar', () => {
-  it('shows the unread badge as 99+ above 99 and the mention badge as @2', () => {
+  it('shows the unread badge as 10+ above 10 and the mention badge as @2', () => {
     renderSidebar([
-      conversation({ id: 1, unreadCount: 100 }),
+      conversation({ id: 1, unreadCount: 11 }),
+      conversation({ id: 3, name: 'Lan', unreadCount: 10 }),
       conversation({ id: 2, name: 'Crew', unreadCount: 3, mentionCount: 2 }),
     ])
 
     expect(
-      within(screen.getByTestId('chat-conversation-1')).getByText('99+'),
+      within(screen.getByTestId('chat-conversation-1')).getByText('10+'),
+    ).toBeVisible()
+    expect(
+      within(screen.getByTestId('chat-conversation-3')).getByText('10'),
     ).toBeVisible()
     const crew = within(screen.getByTestId('chat-conversation-2'))
     expect(crew.getByText('3')).toBeVisible()

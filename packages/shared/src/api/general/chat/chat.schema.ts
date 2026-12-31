@@ -5,8 +5,9 @@ export const CHAT_PAGE_LIMIT = 50
 // Different emojis on one message, not reactions: many users may react with the same one
 export const CHAT_REACTION_EMOJI_LIMIT = 20
 export const CHAT_EMOJI_MAX_BYTES = 32
-// The backend counts one above the cap, so the clients show "99+"
-export const CHAT_UNREAD_CAP = 99
+// The backend counts one above the cap, so the clients show "10+", as an exact count above it tells a busy chat room
+// nothing more
+export const CHAT_UNREAD_CAP = 10
 export const CHAT_PUSH_TEXT_LENGTH = 100
 // A user whose last socket closed stays online this long, so a reload doesn't flicker the presence
 export const CHAT_PRESENCE_GRACE_MS = 30_000

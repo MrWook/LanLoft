@@ -40,7 +40,7 @@ blocked under **System → Users**.
 
 While the chat is open in a tab, a new chat message in a chat group or a direct message plays a short sound, unless
 the attendee is looking at that conversation. In a chat room only a mention or a reply that pings the attendee does, so
-a busy chat room stays quiet. The **Chat** entry of the menu counts the unread chat messages (**99+** above 99). An
+a busy chat room stays quiet. The **Chat** entry of the menu counts the unread chat messages (**10+** above 10). An
 attendee who is mentioned with `@nickname` gets a separate notification. While no tab of the app is open the notification arrives as a push, see [Settings](./settings). Every attendee turns
 the sound and the **Chat** area off in their profile, and the quiet hours apply.
 

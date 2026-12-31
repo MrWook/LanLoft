@@ -114,7 +114,7 @@ describe('Sidebar', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('should show the unread chat messages on the chat entry, capped at 99+', async () => {
+  it('should show the unread chat messages on the chat entry, capped at 10+', async () => {
     const chatMenu: MenuRoutes[] = [
       {
         id: 44,
@@ -136,9 +136,13 @@ describe('Sidebar', () => {
 
     expect(screen.getByTestId('sidebar-chat-badge')).toHaveTextContent('5')
 
-    chatUnread.value = 100
+    chatUnread.value = 10
     await nextTick()
-    expect(screen.getByTestId('sidebar-chat-badge')).toHaveTextContent('99+')
+    expect(screen.getByTestId('sidebar-chat-badge')).toHaveTextContent(/^10$/)
+
+    chatUnread.value = 11
+    await nextTick()
+    expect(screen.getByTestId('sidebar-chat-badge')).toHaveTextContent('10+')
 
     chatUnread.value = 0
     await nextTick()

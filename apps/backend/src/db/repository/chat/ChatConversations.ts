@@ -170,7 +170,7 @@ class ChatConversationsRepository {
 
   // One grouped query for all conversations of the list, as the sidebar and the badge reload it. The marker comes from
   // the same member row the list reads (a room without one counts from the start). Both counts stop one above the cap,
-  // so the badge can show "99+": the messages are ranked per conversation and per mention, and only the first ranks
+  // so the badge can show "10+": the messages are ranked per conversation and per mention, and only the first ranks
   // above the cap are counted. Ranking mentions apart keeps a mention behind more than the cap of other messages, and
   // the capped sum of both ranks is the capped total.
   private async countUnread(
