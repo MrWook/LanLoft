@@ -1,6 +1,8 @@
 <template>
   <VRow>
-    <ButtonBack to="/gaming/games" />
+    <VCol cols="12">
+      <ButtonBack to="/gaming/gameInformation" />
+    </VCol>
     <VCol cols="12" :lg="viewSize">
       <LayoutWidget :enable-header="false">
         <template #widget-content>

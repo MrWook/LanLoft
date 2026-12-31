@@ -98,7 +98,7 @@ const onConfirmRemove = async (event: ListGameInformationPayloadSchema) => {
 
 const navigateToGame = (slug: string) => {
   // eslint-disable-next-line @typescript-eslint/no-floating-promises
-  navigateTo(`/gaming/games/${slug}`)
+  navigateTo(`/gaming/gameInformation/${slug}`)
 }
 </script>
 
