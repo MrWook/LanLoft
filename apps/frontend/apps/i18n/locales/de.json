@@ -1586,7 +1586,8 @@
           "refunded": "Dem Guthaben erstattet",
           "balance": "Vom Guthaben",
           "cashPaid": "Bar bezahlt",
-          "cashOpen": "Zahlt bar"
+          "cashOpen": "Zahlt bar",
+          "cashHandBack": "Bar bezahlt, zurückgeben"
         },
         "markPaid": "Als bezahlt markieren",
         "markUnpaid": "Als unbezahlt markieren"

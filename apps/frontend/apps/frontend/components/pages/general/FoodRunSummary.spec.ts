@@ -193,6 +193,27 @@ describe('FoodRunSummary', () => {
     )
   })
 
+  it('names the cash a canceled run has to hand back and offers no marking', () => {
+    renderComponent(FoodRunSummary, {
+      props: {
+        run: createRun({
+          status: FoodRunStatus.CANCELED,
+          people: [
+            person(2, 'Anna', { paidAt: '2026-11-24T19:30:00.000Z' }),
+            person(4, 'Bob'),
+          ],
+        }),
+        canMarkPaid: true,
+      },
+    })
+
+    const states = screen.getAllByTestId('food-run-person-payment')
+    expect(states[0]).toHaveTextContent(`${payment}.cashHandBack`)
+    // Bob paid nothing, so nothing is owed either way.
+    expect(states[1].textContent?.trim()).toBe('')
+    expect(screen.queryByTestId('food-run-mark-paid')).toBeNull()
+  })
+
   it('offers to mark a cash share paid only when asked to', async () => {
     const view = renderComponent(FoodRunSummary, {
       props: { run: createRun() },

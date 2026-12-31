@@ -112,7 +112,13 @@ import {
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 
 type PaymentState =
-  'host' | 'charged' | 'refunded' | 'balance' | 'cashPaid' | 'cashOpen'
+  | 'host'
+  | 'charged'
+  | 'refunded'
+  | 'balance'
+  | 'cashPaid'
+  | 'cashOpen'
+  | 'cashHandBack'
 
 interface Props {
   run: GetFoodRunResponse
@@ -132,9 +138,10 @@ const paymentStateOf = (person: FoodRunPerson): PaymentState | null => {
   if (person.chargedAmount > 0) {
     return run.status === FoodRunStatus.CANCELED ? 'refunded' : 'charged'
   }
-  // Nothing was charged on a canceled run, so nobody owes anything.
+  // Nobody owes anything on a canceled run, but cash already paid to the host has to be handed back by hand, so the
+  // host needs to see whom to pay. Nothing can be marked anymore, so the state is no cash state.
   if (run.status === FoodRunStatus.CANCELED) {
-    return null
+    return person.paidAt ? 'cashHandBack' : null
   }
   // The balance is charged when the order goes out. A balance payer whom nothing was charged by then fell back to
   // cash, since the balance did not cover the share.

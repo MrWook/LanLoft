@@ -1586,7 +1586,8 @@
           "refunded": "Refunded to the balance",
           "balance": "From the balance",
           "cashPaid": "Paid in cash",
-          "cashOpen": "Pays in cash"
+          "cashOpen": "Pays in cash",
+          "cashHandBack": "Paid in cash, hand back"
         },
         "markPaid": "Mark paid",
         "markUnpaid": "Mark unpaid"
