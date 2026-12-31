@@ -9,9 +9,6 @@ describe('PUT /admin/settings/edit', () => {
     const updateSettingMock = vi
       .spyOn(SettingsRepository.prototype, 'update')
       .mockResolvedValue(undefined)
-    const findAllMenuMock = vi
-      .spyOn(MenuRepository.prototype, 'findAll')
-      .mockResolvedValue([{ id: 1, titleKey: 'home', isActive: true }])
     const activateMenuMock = vi
       .spyOn(MenuRepository.prototype, 'activateEntry')
       .mockResolvedValue(undefined)

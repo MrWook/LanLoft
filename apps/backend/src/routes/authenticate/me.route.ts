@@ -6,9 +6,9 @@ import getPermissionsPerRoute from './helper/getPermissionPerRoute'
 import { JwtContent } from '../../types'
 
 enum MeStatus {
-  'NOT_LOGGED_IN' = 'notLoggedIn',
-  'LOGGED_IN' = 'loggedIn',
-  'INVALID' = 'invalid',
+  NOT_LOGGED_IN = 'notLoggedIn',
+  LOGGED_IN = 'loggedIn',
+  INVALID = 'invalid',
 }
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {

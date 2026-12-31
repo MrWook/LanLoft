@@ -1,4 +1,4 @@
-ARG NODE_VERSION=24.13.0
+ARG NODE_VERSION=24.21.0
 FROM node:${NODE_VERSION}-slim
 
 LABEL org.opencontainers.image.source=https://github.com/MrWook/LanLoft/tree/main/apps/frontend

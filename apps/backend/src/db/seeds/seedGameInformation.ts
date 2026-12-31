@@ -58,7 +58,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         name: 'Call of Duty 4 Modern Warfare',
         slug: 'Call-of-Duty-4-Modern-Warfare',
         content:
-          '# Call of Duty 4 Modern Warfare\nZunächst einmal muss das spiel installiert und einmal gestartet worden sein, wobei ihr euch ein eigenes Profil angelegt habt.\nUm level 55 für die Lan zu sein kann man sich [hier][/static/markdown/2b74ba84-e789-432d-8698-d2ee1e4eb983.zip] ein Profile und key code runterladen.\nDen Content von `userName` in folgenden Pfad werfen `YOUR_PATH\\cod4\\local\\players\\profiles\\YOUR_PROFILE_NAME`.\nDen keycode könnt kann man im Spiel unter `Einstellungen/Multiplayer Einstellungen` hinterlegen',
+          '# Call of Duty 4 Modern Warfare\nZunächst einmal muss das spiel installiert und einmal gestartet worden sein, wobei ihr euch ein eigenes Profil angelegt habt.\nUm level 55 für die Lan zu sein kann man sich [hier][/static/markdown/2b74ba84-e789-432d-8698-d2ee1e4eb983.zip] ein Profile und key code runterladen.\nDen Content von `userName` in folgenden Pfad werfen `YOUR_PATH\\cod4\\local\\players\\profiles\\YOUR_PROFILE_NAME`.\nDen keycode könnt kann man im Spiel unter `Einstellungen/Multiplayer Einstellungen` hinterlegen \n\n Bei Start problemen: Es muss zwingend ein Mikrofon angeschlossen sein.',
         language: 'de',
       },
       {
@@ -91,6 +91,14 @@ export default async function seedGameInformation(db: MySql2Database) {
         slug: 'Counter-Strike-1.6',
         content:
           '# Counter Strike 1.6\n\nMit der ETI version landet der Server nicht in der Browser liste diese muss mit der console aufgerufen werden. `connect 192.168.3.225:27015`.\n\nUm die Fun maps schneller runterzuladen gibt es [hier][/downloads] die Dateien die man unter folgenden ordner packen muss: `YOUR_PATH\\goldsrc\\local\\ls-cs16\\cstrike_downloads`',
+        language: 'de',
+      },
+      {
+        id: 12,
+        name: 'Worms World Party',
+        slug: 'worm-world-party',
+        content:
+          '# Worms World Party\n\n Wenn das Rendering kaputt ist, deaktivieren Sie die Vollbildoptimierungen für die exe',
         language: 'de',
       },
     ])

@@ -26,6 +26,11 @@ export default async function setup() {
   process.env.TEST_DB_NAME = container.getDatabase()
   process.env.TEST_DB_USER = container.getUsername()
   process.env.TEST_DB_PASSWORD = container.getUserPassword()
+  process.env.APP_MYSQL_DATABASE = process.env.TEST_DB_NAME
+  process.env.APP_MYSQL_HOST = process.env.TEST_DB_HOST
+  process.env.APP_MYSQL_USER = process.env.TEST_DB_USER
+  process.env.APP_MYSQL_PASSWORD = process.env.TEST_DB_PASSWORD
+  process.env.APP_MYSQL_PORT = process.env.TEST_DB_PORT
 
   return async () => {
     await container.stop()

@@ -19,6 +19,7 @@ class MenuTestRepository extends MenuRepository {
   }
 
   async deleteAll() {
+    // eslint-disable-next-line drizzle/enforce-delete-with-where
     await this.db.delete(menuTable).execute()
   }
 }

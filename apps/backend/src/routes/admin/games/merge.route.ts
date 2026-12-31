@@ -43,12 +43,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const sourceHasOnlyGamedig = sourceGame.gamedigId && !sourceGame.etiId
         const sourceHasOnlyEti = !sourceGame.gamedigId && sourceGame.etiId
 
-        if (
-          !(
-            (targetHasOnlyGamedig && sourceHasOnlyEti) ||
-            (targetHasOnlyEti && sourceHasOnlyGamedig)
-          )
-        ) {
+        if (!(
+          (targetHasOnlyGamedig && sourceHasOnlyEti) ||
+          (targetHasOnlyEti && sourceHasOnlyGamedig)
+        )) {
           return {
             success: false,
             message:
