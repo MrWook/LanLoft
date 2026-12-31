@@ -7,6 +7,8 @@ import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useUsers from '~/composables/pages/admin/useUsers'
 import useTypes from '~/composables/useTypes'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import Users from './users.vue'
 
 vi.mock('~/composables/pages/admin/useUsers', () => ({
@@ -397,6 +399,17 @@ describe('users page', () => {
         screen.queryByRole('cell', { name: 'gamer' }),
       ).not.toBeInTheDocument()
       expect(getRow('newbie')).toBeInTheDocument()
+    })
+  })
+
+  it('should reload the users on a users update', async () => {
+    const $users = mockUsers()
+    await renderPage()
+
+    publishLiveUpdate(LiveUpdateTopic.USERS)
+
+    await vi.waitFor(() => {
+      expect($users.apiList).toHaveBeenCalledTimes(2)
     })
   })
 })

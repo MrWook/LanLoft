@@ -115,6 +115,8 @@ import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { mdiCheck, mdiClose } from '@mdi/js'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const statusColors: Record<UserStatus, string> = {
@@ -143,6 +145,9 @@ const { data, refresh, status } = await useAsyncData(
     },
   },
 )
+
+// another admin may approve or reject while this page is open
+useLiveUpdates(LiveUpdateTopic.USERS, refresh)
 
 const isPending = (item: ListUserEntry) => item.status === UserStatus.REGISTERED
 const pendingCount = computed(
