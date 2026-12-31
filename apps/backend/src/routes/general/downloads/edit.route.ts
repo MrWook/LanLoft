@@ -12,6 +12,7 @@ import DownloadsRepository, {
 import type { DownloadsTableNew } from '../../../db/schema/independent/downloads'
 import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
+import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
 
 const NAME_INDEX = 'downloads_name_unique'
@@ -58,6 +59,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const source = readDownloadSource(request.body, Boolean(file))
       if (!source) {
         throw downloadSourceInvalid()
+      }
+      // Served from the public folder like the other images, so a zip or an svg is refused before anything is stored
+      if (image && !isCatalogImage(image)) {
+        throw fastify.customErrors.orderImageType({
+          origin: 'downloadsEdit',
+        })
       }
 
       // Only spares storing files for an unknown download, the files to delete are the ones the edit replaces

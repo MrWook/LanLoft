@@ -50,7 +50,11 @@ function editForm({
     form.append('checksum', checksum)
   }
   if (withImage) {
-    form.append('image', new Blob(['png-bytes']), 'cover.png')
+    form.append(
+      'image',
+      new Blob(['png-bytes'], { type: 'image/png' }),
+      'cover.png',
+    )
   }
   form.append('name', name)
   if (description !== undefined) {
@@ -290,6 +294,30 @@ describe('PUT /general/downloads/:id', () => {
     expect(response.json<ErrorBody>().code).toBe('downloadSourceInvalid')
     expect(editMock).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['a zip', 'cover.zip', 'application/zip'],
+    ['an svg that claims to be a png', 'cover.svg', 'image/png'],
+    ['a png extension with a text type', 'cover.png', 'text/plain'],
+  ])(
+    'should refuse %s as the new image before storing anything',
+    async (_name, filename, type) => {
+      const editMock = vi.spyOn(DownloadsRepository.prototype, 'edit')
+      const form = editForm()
+      form.set('image', new Blob(['bytes'], { type }), filename)
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/general/downloads/3',
+        payload: form,
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe('orderImageType')
+      expect(createFile).not.toHaveBeenCalled()
+      expect(editMock).not.toHaveBeenCalled()
+    },
+  )
 
   it('should reject a name another download holds', async () => {
     vi.spyOn(DownloadsRepository.prototype, 'findByName').mockResolvedValue({

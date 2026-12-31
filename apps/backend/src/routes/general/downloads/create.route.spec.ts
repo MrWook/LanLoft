@@ -52,7 +52,11 @@ function createForm({
     form.append('checksum', checksum)
   }
   if (withImage) {
-    form.append('image', new Blob(['png-bytes']), 'cover.png')
+    form.append(
+      'image',
+      new Blob(['png-bytes'], { type: 'image/png' }),
+      'cover.png',
+    )
   }
   if (withName) {
     form.append('name', name)
@@ -372,6 +376,30 @@ describe('POST /general/downloads', () => {
     expect(createFile).not.toHaveBeenCalled()
     expect(createMock).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['a zip', 'cover.zip', 'application/zip'],
+    ['an svg that claims to be a png', 'cover.svg', 'image/png'],
+    ['a png extension with a text type', 'cover.png', 'text/plain'],
+  ])(
+    'should refuse %s as the image before storing anything',
+    async (_name, filename, type) => {
+      const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
+      const form = createForm()
+      form.set('image', new Blob(['bytes'], { type }), filename)
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/general/downloads',
+        payload: form,
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe('orderImageType')
+      expect(createFile).not.toHaveBeenCalled()
+      expect(createMock).not.toHaveBeenCalled()
+    },
+  )
 
   it('should reject a request without a name', async () => {
     const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')

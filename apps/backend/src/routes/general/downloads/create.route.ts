@@ -8,6 +8,7 @@ import {
 import DownloadsRepository from '../../../db/repository/Downloads'
 import FilesRepository from '../../../db/repository/Files'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
+import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
 
 const NAME_INDEX = 'downloads_name_unique'
@@ -54,13 +55,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw downloadSourceInvalid()
       }
 
+      const image = request.body.image as MultipartFile
+      // Served from the public folder like the other images, so a zip or an svg is refused before anything is stored
+      if (!isCatalogImage(image)) {
+        throw fastify.customErrors.orderImageType({
+          origin: 'downloadsCreate',
+        })
+      }
+
       // before the files are stored, the insert below still catches a download of the same name created meanwhile
       const existing = await downloadsRepository.findByName(name)
       if (existing) {
         throw downloadNameTaken()
       }
 
-      const image = request.body.image as MultipartFile
       // A step that fails takes the files stored before it along, as they would block the next try of the same file.
       // A failed cleanup is logged and leaves the file behind, it must not hide the error that made it necessary
       const storedFiles: { id: number; filePath: string }[] = []

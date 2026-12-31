@@ -1,27 +1,54 @@
-import { describe, expect, it, vi } from 'vitest'
+import type { FastifyInstance } from 'fastify'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import type { MultipartFile } from '@fastify/multipart'
 import setupFastify from '../../../tests/setup/setupFastify'
 import registerMultipart from '../../../tests/setup/registerMultipart'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 import createMarkupFileRoute from './createFile.route'
 
 describe('POST /markup/file', () => {
-  it('stores the uploaded file and returns its name and id', async () => {
-    const createFile = vi
-      .fn()
-      .mockResolvedValue({ id: 7, filename: 'banner.png' })
+  // One app for all tests: ajvFilePlugin rewrites the `isFile` schemas it compiles into plain strings, and the route
+  // schema is a module-level object, so a second app would reject every file
+  const createFile = vi.fn()
+  let app: FastifyInstance
 
-    const app = await setupFastify()
+  beforeAll(async () => {
+    app = await setupFastify()
     await registerMultipart(app)
     app.decorate('createFile', createFile)
     app.register(createMarkupFileRoute)
+    await app.ready()
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  beforeEach(() => {
+    createFile.mockReset()
+  })
+
+  const postFile = async (payload: FormData) =>
+    await app.inject({ method: 'POST', url: '/file', payload })
+
+  it('stores the uploaded file and returns its name and id', async () => {
+    createFile.mockResolvedValue({ id: 7, filename: 'banner.png' })
 
     const form = new FormData()
-    form.append('file', new Blob(['image-bytes']), 'banner.png')
-    const response = await app.inject({
-      method: 'POST',
-      url: '/file',
-      payload: form,
-    })
+    form.append(
+      'file',
+      new Blob(['image-bytes'], { type: 'image/png' }),
+      'banner.png',
+    )
+    const response = await postFile(form)
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ filename: 'banner.png', fileId: 7 })
@@ -34,20 +61,23 @@ describe('POST /markup/file', () => {
   })
 
   it('rejects a request without a file', async () => {
-    const createFile = vi.fn()
-
-    const app = await setupFastify()
-    await registerMultipart(app)
-    app.decorate('createFile', createFile)
-    app.register(createMarkupFileRoute)
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/file',
-      payload: new FormData(),
-    })
+    const response = await postFile(new FormData())
 
     expect(response.statusCode).toBe(400)
+    expect(createFile).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a zip', 'archive.zip', 'application/zip'],
+    ['an svg that claims to be a png', 'logo.svg', 'image/png'],
+    ['a png extension with a text type', 'banner.png', 'text/plain'],
+  ])('refuses %s before storing it', async (_name, filename, type) => {
+    const form = new FormData()
+    form.append('file', new Blob(['bytes'], { type }), filename)
+    const response = await postFile(form)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe('orderImageType')
     expect(createFile).not.toHaveBeenCalled()
   })
 })
