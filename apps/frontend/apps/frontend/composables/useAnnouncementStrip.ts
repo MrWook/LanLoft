@@ -101,9 +101,16 @@ export default function useAnnouncementStrip() {
       !isFocused.value
     )
   })
+  // Counts down the time that passed since the last tick rather than a fixed step: a sleeping machine runs no
+  // timers, and not every browser reports the tab hidden meanwhile, so the first tick after waking ends the strip
+  // instead of resuming an old one. A fresh one still gets its full time, even when it turns too old meanwhile.
+  let countedUntil = 0
   const countdown = useIntervalFn(
     () => {
-      remaining.value -= ANNOUNCEMENT_TICK_MS
+      const now = Date.now()
+      // a clock set back gives no time
+      remaining.value -= Math.max(0, now - countedUntil)
+      countedUntil = now
       if (remaining.value <= 0) {
         showNext()
       }
@@ -116,6 +123,8 @@ export default function useAnnouncementStrip() {
     isCountingDown,
     (isCounting) => {
       if (isCounting) {
+        // the time while paused, hidden or between two announcements doesn't count
+        countedUntil = Date.now()
         countdown.resume()
       } else {
         countdown.pause()

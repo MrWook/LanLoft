@@ -9,7 +9,9 @@ import {
   publishLiveUpdate,
   setLiveUpdatesConnected,
 } from '~~/tests/utils/liveUpdates'
-import useAnnouncementStrip from './useAnnouncementStrip'
+import useAnnouncementStrip, {
+  ANNOUNCEMENT_TICK_MS,
+} from './useAnnouncementStrip'
 
 vi.mock('~/composables/utils/useApiCall')
 
@@ -19,11 +21,16 @@ let serverClockAhead: number
 
 const serverNow = () => Date.now() + serverClockAhead
 
-const entry = (id: number, minutesAgo: number): AnnouncementEntry => ({
+// Posted at the given time on the server's clock
+const entryAt = (id: number, createdAt: number): AnnouncementEntry => ({
   id,
   message: `Ansage ${id}`,
-  createdAt: new Date(serverNow() - minutesAgo * 60_000).toISOString(),
+  createdAt: new Date(createdAt).toISOString(),
 })
+
+const entry = (id: number, minutesAgo: number): AnnouncementEntry => {
+  return entryAt(id, serverNow() - minutesAgo * 60_000)
+}
 
 // What the list route answers from now on, newest first, with the server's time of each request
 const respond = (...announcements: AnnouncementEntry[]) => {
@@ -314,6 +321,43 @@ describe('useAnnouncementStrip', () => {
     await setVisible(false)
     await vi.advanceTimersByTimeAsync(10 * 60_000 + 1)
     await setVisible(true)
+
+    expect(strip.current.value).toBeNull()
+  })
+
+  // A sleeping machine runs no timers, and not every browser reports the tab hidden meanwhile
+  it('should end the shown one at the first tick after a sleep and skip the waiting ones that got too old', async () => {
+    const strip = await setupShowingWithWaiting()
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    await vi.advanceTimersByTimeAsync(ANNOUNCEMENT_TICK_MS)
+
+    expect(strip.current.value).toBeNull()
+    expect(strip.waitingCount.value).toBe(0)
+  })
+
+  it('should give a shown one its full 10 seconds when it gets older than 10 minutes meanwhile', async () => {
+    respond(entry(1, 11))
+    const strip = await setup()
+    // 5 seconds short of 10 minutes old when it shows
+    respond(entryAt(2, serverNow() - 10 * 60_000 + 5_000), entry(1, 11))
+    await publish()
+
+    await vi.advanceTimersByTimeAsync(9_900)
+    expect(strip.current.value?.id).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should not show the shown one longer when the clock is set back', async () => {
+    const strip = await setupShowing()
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    vi.setSystemTime(Date.now() - 60 * 60_000)
+    // the rest of its time, and the tick that saw the clock go back
+    await vi.advanceTimersByTimeAsync(7_000 + ANNOUNCEMENT_TICK_MS)
 
     expect(strip.current.value).toBeNull()
   })
