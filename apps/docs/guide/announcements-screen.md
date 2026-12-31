@@ -116,9 +116,12 @@ A custom panel shows what the fixed panels don't: the Wi-Fi password, the rules 
   keep it open. Outside the window the panel is skipped, like an empty one.
 
 A new panel does not show by itself: pick it in **Big screen panels** and save. Deleting a panel takes it out of the
-rotation as well. Archiving the party deletes the custom panels and their images. Adding, editing and deleting them
-needs the permission **Create, edit and delete the custom panels of the big screen** (`screenPanelsEdit`), which every group with the settings
-permission got.
+rotation as well. Archiving the party deletes the custom panels and their images. The panels have no permission of
+their own: whoever may change the settings adds, edits and deletes them.
+
+The panels are public: the big screen is logged out, so anyone who opens LanLoft's address can read every panel, its
+text, image and window, before its window starts and after it ended as well. Keep what only the hall may see, a
+password for instance, off a panel until the party starts, and delete it afterwards.
 
 ![A custom panel with an image and a text](../../e2e/visual/__screenshots__/darwin/pages/screenCustomMixed.png)
 
