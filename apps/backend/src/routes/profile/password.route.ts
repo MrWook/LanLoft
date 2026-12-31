@@ -18,7 +18,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: changePasswordBodySchema,
     response: {
       200: changePasswordPayloadSchema,
-      404: { $ref: 'HttpError' },
+      400: { $ref: 'HttpError' },
     },
   }
 

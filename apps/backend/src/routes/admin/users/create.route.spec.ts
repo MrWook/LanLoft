@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import mockNameLock from '../../../../tests/users/mockNameLock'
 import bcrypt from 'bcrypt'
 import pluginRoutes from '@fastify/routes'
 import type { RouteOptions } from 'fastify'
@@ -43,8 +44,11 @@ const newUser = {
 }
 
 describe('POST /admin/users/create', () => {
+  let nameLockMock: ReturnType<typeof mockNameLock>
+
   beforeEach(() => {
     vi.spyOn(UsersRepository.prototype, 'isNameTaken').mockResolvedValue(false)
+    nameLockMock = mockNameLock()
   })
 
   it('should publish the attendees topic', async () => {
@@ -78,6 +82,7 @@ describe('POST /admin/users/create', () => {
     })
 
     expect(takenMock).toHaveBeenCalledWith('newUser')
+    expect(nameLockMock).toHaveBeenCalledOnce()
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('usernameTaken')
     expect(createMock).not.toHaveBeenCalled()

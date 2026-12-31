@@ -1,15 +1,16 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import { nullableString } from '../../nullableString.schema'
 
 const attendeeEntry = Type.Object({
   id: Type.Number(),
   // the nickname, or the username without one
   displayName: Type.String(),
   username: Type.String(),
-  clanTag: Type.Union([Type.String(), Type.Null()]),
-  steam: Type.Union([Type.String(), Type.Null()]),
-  discord: Type.Union([Type.String(), Type.Null()]),
-  battleNet: Type.Union([Type.String(), Type.Null()]),
-  epic: Type.Union([Type.String(), Type.Null()]),
+  clanTag: nullableString(),
+  steam: nullableString(),
+  discord: nullableString(),
+  battleNet: nullableString(),
+  epic: nullableString(),
   seat: Type.Union([
     Type.Object({ id: Type.Number(), label: Type.String() }),
     Type.Null(),

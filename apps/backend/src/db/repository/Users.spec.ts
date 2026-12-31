@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise'
+import { drizzle } from 'drizzle-orm/mysql2'
+import UsersRepository from './Users'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
@@ -331,6 +334,152 @@ describe('UsersRepository', () => {
           nickname: name,
         }),
       ).toBe('ok')
+    })
+  })
+
+  describe('name claims at the same time', () => {
+    // the claims on their own connections, the shared client has a single one
+    let pool: Pool
+    let poolRepository: UsersRepository
+
+    const emptyFields = {
+      nickname: null,
+      clanTag: null,
+      steam: null,
+      discord: null,
+      battleNet: null,
+      epic: null,
+    }
+
+    // Waits until the transaction of the connection with this thread id waits for a lock. InnoDB refreshes the table
+    // only when nobody read it for 0.1 s, so it is read more rarely than that.
+    const waitForLockWait = async (threadId: number) => {
+      const deadline = Date.now() + 3000
+      while (Date.now() < deadline) {
+        const [transactions] = await pool.query<RowDataPacket[]>(
+          'SELECT trx_state FROM information_schema.INNODB_TRX WHERE trx_mysql_thread_id = ?',
+          [threadId],
+        )
+        if (transactions[0]?.trx_state === 'LOCK WAIT') {
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+      throw new Error(
+        `The transaction of thread ${threadId} never waited for a lock`,
+      )
+    }
+
+    // A new user under the name lock, as the registration and the user administration create one
+    const createNamed = async (
+      users: UsersRepository,
+      username: string,
+    ): Promise<'ok' | 'usernameTaken'> =>
+      await users.withNameLock(async (locked) => {
+        if (await locked.isNameTaken(username)) {
+          return 'usernameTaken'
+        }
+        await locked.create({
+          username,
+          password: 'somePassword',
+          status: UserStatus.ACTIVE,
+          isSuper: false,
+          permissionGroupId: permissionGroup.id,
+        })
+        return 'ok'
+      })
+
+    const countHolders = async (name: string) =>
+      (await usersRepository.findAll()).filter(
+        (user) =>
+          user.nickname?.toLowerCase() === name.toLowerCase() ||
+          user.username.toLowerCase() === name.toLowerCase(),
+      ).length
+
+    beforeAll(async () => {
+      pool = mysql.createPool({
+        host: process.env.TEST_DB_HOST!,
+        port: Number(process.env.TEST_DB_PORT),
+        user: process.env.TEST_DB_USER!,
+        password: process.env.TEST_DB_PASSWORD!,
+        database: process.env.TEST_DB_NAME!,
+        connectionLimit: 4,
+      })
+      // opens every connection up front, so the claims of a test start together instead of one after the other as
+      // each connection finishes its handshake
+      const connections = await Promise.all(
+        Array.from({ length: 4 }, () => pool.getConnection()),
+      )
+      for (const connection of connections) {
+        connection.release()
+      }
+      poolRepository = new UsersRepository(drizzle({ client: pool }))
+    })
+
+    afterAll(async () => {
+      await pool.end()
+    })
+
+    // The first claim holds the name lock while the second comes in. With the lock, the second waits and then finds
+    // the nickname taken. Without it, the second would find the nickname free, as the first hasn't committed yet.
+    it('should refuse a nickname claim that waited for another claim of it', async () => {
+      const name = `Race${randomUUID().slice(0, 8)}`
+      const first = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const second = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      // the second claim's own connection, so its thread can be watched
+      const connection = await pool.getConnection()
+      let claimed: Promise<string> | undefined
+
+      try {
+        await poolRepository.withNameLock(async (users) => {
+          expect(await users.isNameTaken(name, first.id)).toBe(false)
+          claimed = new UsersRepository(
+            drizzle({ client: connection }),
+          ).updateProfile(second.id, { ...emptyFields, nickname: name })
+          await waitForLockWait(connection.threadId)
+          await users.update(first.id, { nickname: name })
+        })
+
+        expect(await claimed).toBe('nicknameTaken')
+      } finally {
+        // the claim may still run when the test failed before the first claim ended
+        await claimed?.catch(() => undefined)
+        connection.release()
+      }
+      expect((await usersRepository.findById(second.id))?.nickname).toBeNull()
+    })
+
+    // The race itself, without a fixed order; the test above proves the order
+    it('should give a name to only one of four claims at once, as nickname or as username', async () => {
+      for (let round = 0; round < 5; round++) {
+        const name = `Race${randomUUID().slice(0, 8)}`
+        const first = await usersRepository.seedEntry({
+          permissionGroupId: permissionGroup.id,
+        })
+        const second = await usersRepository.seedEntry({
+          permissionGroupId: permissionGroup.id,
+        })
+
+        const results = await Promise.all([
+          poolRepository.updateProfile(first.id, {
+            ...emptyFields,
+            nickname: name,
+          }),
+          poolRepository.updateProfile(second.id, {
+            ...emptyFields,
+            nickname: name.toUpperCase(),
+          }),
+          createNamed(poolRepository, name.toLowerCase()),
+          createNamed(poolRepository, name),
+        ])
+
+        expect(results.filter((result) => result === 'ok')).toHaveLength(1)
+        expect(await countHolders(name)).toBe(1)
+      }
     })
   })
 

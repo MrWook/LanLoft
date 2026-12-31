@@ -59,7 +59,10 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
         config: {
           name: 'tournamentTeamKick',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+          liveUpdateTopics: [
+            LiveUpdateTopic.TOURNAMENTS,
+            LiveUpdateTopic.ATTENDEES,
+          ],
         },
       },
     ])

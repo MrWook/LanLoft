@@ -1,15 +1,30 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
+import { nullableString } from '../nullableString.schema'
 
-const nullableString = (maxLength: number) =>
-  Type.Union([Type.String({ maxLength }), Type.Null()])
+// the lengths of the columns, the profile card counts against them too
+export const PROFILE_FIELD_MAX_LENGTHS = {
+  nickname: 32,
+  clanTag: 8,
+  steam: 64,
+  discord: 64,
+  battleNet: 64,
+  epic: 64,
+} as const
+
+// The backend stores the value trimmed, so the limit counts only what lies between the surrounding whitespace: up to
+// maxLength characters that start and end with a non-space. maxLength itself would count the spaces as well.
+const trimmedString = (maxLength: number) =>
+  nullableString({
+    pattern: `^\\s*(?:\\S(?:[\\s\\S]{0,${maxLength - 2}}\\S)?)?\\s*$`,
+  })
 
 export const profileFieldsSchema = Type.Object({
-  nickname: nullableString(32),
-  clanTag: nullableString(8),
-  steam: nullableString(64),
-  discord: nullableString(64),
-  battleNet: nullableString(64),
-  epic: nullableString(64),
+  nickname: trimmedString(PROFILE_FIELD_MAX_LENGTHS.nickname),
+  clanTag: trimmedString(PROFILE_FIELD_MAX_LENGTHS.clanTag),
+  steam: trimmedString(PROFILE_FIELD_MAX_LENGTHS.steam),
+  discord: trimmedString(PROFILE_FIELD_MAX_LENGTHS.discord),
+  battleNet: trimmedString(PROFILE_FIELD_MAX_LENGTHS.battleNet),
+  epic: trimmedString(PROFILE_FIELD_MAX_LENGTHS.epic),
 })
 export type ProfileFields = Static<typeof profileFieldsSchema>
 

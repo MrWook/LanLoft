@@ -5,6 +5,7 @@ import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
 import permissionGroupsTable from '../schema/permissionGroups'
+import locksTable, { USER_NAMES_LOCK } from '../schema/independent/locks'
 
 // A blank value is no value
 const toNullable = (value: string | null): string | null => {
@@ -78,18 +79,14 @@ class UsersRepository {
   }
 
   // A username and a nickname share one namespace, so that no one can pass for another user in the lists. The
-  // comparison ignores the case, like the collation of the username index.
-  async isNameTaken(
-    name: string,
-    exceptUserId?: number,
-    executor: Pick<MySql2Database, 'select'> = this.db,
-  ): Promise<boolean> {
-    const lowered = name.toLowerCase()
+  // comparison goes through the collation of the columns, which ignores the case like the username index does, and
+  // so can use the indexes. Call it inside withNameLock when the name is about to be claimed.
+  async isNameTaken(name: string, exceptUserId?: number): Promise<boolean> {
     const matches = or(
-      sql`LOWER(${usersTable.nickname}) = ${lowered}`,
-      sql`LOWER(${usersTable.username}) = ${lowered}`,
+      eq(usersTable.nickname, name),
+      eq(usersTable.username, name),
     )
-    const taken = await executor
+    const taken = await this.db
       .select({ id: usersTable.id })
       .from(usersTable)
       .where(
@@ -102,9 +99,30 @@ class UsersRepository {
     return taken.length > 0
   }
 
-  // The nickname must differ from every other nickname and username, whatever the case. A lock on the matching rows
-  // would only lock rows that exist, so two claims of a free nickname would both find none and both succeed. Locking
-  // every user row first makes the claims of a nickname run one after the other.
+  // Runs the check and the write of a username or nickname as one claim. A lock on the matching user rows would only
+  // lock rows that exist, so two claims of a free name would both find none and both succeed; every claim locks the
+  // one row of the name lock first instead, so the claims run one after the other. It can't deadlock: only the claims
+  // take that row, always before any user row, so no transaction holds a user row while it waits for it. Read
+  // committed lets the check see the name the claim before it just committed.
+  async withNameLock<T>(
+    claim: (users: UsersRepository) => Promise<T>,
+  ): Promise<T> {
+    return await this.db.transaction(
+      async (transaction) => {
+        await transaction
+          .select({ name: locksTable.name })
+          .from(locksTable)
+          .where(eq(locksTable.name, USER_NAMES_LOCK))
+          .for('update')
+          .execute()
+        return await claim(new UsersRepository(transaction))
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // The nickname must differ from every other nickname and username, whatever the case. Without a nickname there is
+  // nothing to claim, so the update skips the name lock.
   async updateProfile(
     id: number,
     fields: ProfileFields,
@@ -118,29 +136,18 @@ class UsersRepository {
       epic: toNullable(fields.epic),
     }
 
-    return await this.db.transaction(
-      async (transaction) => {
-        if (values.nickname !== null) {
-          await transaction
-            .select({ id: usersTable.id })
-            .from(usersTable)
-            .for('update')
-            .execute()
-          const taken = await this.isNameTaken(values.nickname, id, transaction)
-          if (taken) {
-            return 'nicknameTaken'
-          }
-        }
-
-        await transaction
-          .update(usersTable)
-          .set(values)
-          .where(eq(usersTable.id, id))
-          .execute()
-        return 'ok'
-      },
-      { isolationLevel: 'read committed' },
-    )
+    if (values.nickname === null) {
+      await this.update(id, values)
+      return 'ok'
+    }
+    const { nickname } = values
+    return await this.withNameLock(async (users) => {
+      if (await users.isNameTaken(nickname, id)) {
+        return 'nicknameTaken'
+      }
+      await users.update(id, values)
+      return 'ok'
+    })
   }
 
   async findByStatus(status: UserStatus): Promise<UsersTable[]> {

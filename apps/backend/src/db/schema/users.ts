@@ -35,8 +35,8 @@ const usersTable = mysqlTable(
     // the tokens carry it from their login, one from before the last change of the password no longer counts; null for
     // a password never changed since the column came
     passwordChangedAt: datetime('passwordChangedAt', { mode: 'date' }),
-    // shown instead of the username; its uniqueness is checked in the profile service, as the collation decides how
-    // names compare
+    // shown instead of the username; its uniqueness against the nicknames and the usernames is checked in
+    // UsersRepository, under the name lock, as no index spans both columns
     nickname: varchar('nickname', { length: 32 }),
     clanTag: varchar('clanTag', { length: 8 }),
     // the handles other attendees find the user by in the games
@@ -60,6 +60,8 @@ const usersTable = mysqlTable(
       index('status').on(table.status),
       index('permissionGroupId').on(table.permissionGroupId),
       unique('username').on(table.username),
+      // the name checks compare through the collation, so they find a nickname by this index
+      index('nickname').on(table.nickname),
     ]
   },
 )

@@ -25,7 +25,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: editUserBodySchema,
     response: {
       200: editUserPayloadSchema,
-      404: { $ref: 'HttpError' },
+      400: { $ref: 'HttpError' },
     },
   }
 
@@ -84,31 +84,36 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         )
       }
 
-      // the username index doesn't know the nicknames, and the user may keep their own
-      if (
-        request.body.username !== userData.username &&
-        (await usersRepository.isNameTaken(request.body.username, userData.id))
-      ) {
-        throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
-      }
-
-      // the user is logged out everywhere, whoever knew the old password
+      // the user is logged out everywhere, whoever knew the old password; hashed before the name lock, which other
+      // claims wait for
       const passwordChangedAt = request.body.password
         ? passwordChangedNow()
         : null
+      const password = request.body.password
+        ? await bcrypt.hash(
+            request.body.password,
+            fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
+          )
+        : userData.password
+      const values = {
+        ...request.body,
+        password,
+        ...(passwordChangedAt ? { passwordChangedAt } : {}),
+      }
+      // the username index doesn't know the nicknames, so a new name is checked and taken under the name lock; the
+      // user may keep their own
+      const hasNewName = request.body.username !== userData.username
       try {
-        await usersRepository.update(userData.id, {
-          ...request.body,
-          ...(request.body.password
-            ? {
-                password: await bcrypt.hash(
-                  request.body.password,
-                  fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
-                ),
-                passwordChangedAt,
-              }
-            : { password: userData.password }),
-        })
+        if (hasNewName) {
+          await usersRepository.withNameLock(async (users) => {
+            if (await users.isNameTaken(request.body.username, userData.id)) {
+              throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
+            }
+            await users.update(userData.id, values)
+          })
+        } else {
+          await usersRepository.update(userData.id, values)
+        }
       } catch (error) {
         if (isDuplicateEntry(error, USERNAME_INDEX)) {
           throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })

@@ -46,16 +46,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         request.body.password,
         fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
       )
-      // the username index doesn't know the nicknames
-      if (await usersRepository.isNameTaken(request.body.username)) {
-        throw fastify.customErrors.usernameTaken({ origin: 'usersCreate' })
-      }
+      // the username index doesn't know the nicknames, so the name is checked and taken under the name lock
       try {
         // the response schema leaves out the password hash
-        return await usersRepository.create({
-          ...request.body,
-          password: passwordHashed,
-          isSuper: false,
+        return await usersRepository.withNameLock(async (users) => {
+          if (await users.isNameTaken(request.body.username)) {
+            throw fastify.customErrors.usernameTaken({ origin: 'usersCreate' })
+          }
+          return await users.create({
+            ...request.body,
+            password: passwordHashed,
+            isSuper: false,
+          })
         })
       } catch (error) {
         if (isDuplicateEntry(error, USERNAME_INDEX)) {

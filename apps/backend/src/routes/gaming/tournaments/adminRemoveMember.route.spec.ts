@@ -21,7 +21,10 @@ describe('DELETE /gaming/tournaments/:id/admin/members/:memberId', () => {
         config: {
           name: 'tournamentMemberRemove',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+          liveUpdateTopics: [
+            LiveUpdateTopic.TOURNAMENTS,
+            LiveUpdateTopic.ATTENDEES,
+          ],
         },
       },
     ])

@@ -181,7 +181,8 @@ describe('AttendeesRepository', () => {
     expect((await findOne(user.id))?.playing).toEqual(['Attendees Quake'])
   })
 
-  it('should prefer the nickname for the ETI match', async () => {
+  // the ETI client may run under either name, and the two share one namespace, so a name belongs to one user only
+  it('should match ETI players by nickname or username', async () => {
     const withNickname = await seedUser({
       username: 'eti-user',
       nickname: 'EtiNick',
@@ -193,12 +194,22 @@ describe('AttendeesRepository', () => {
     await seedPlaying('ETI-USER', nameGame.etiId)
     await seedPlaying('eti-plain', nameGame.etiId)
 
-    expect((await findOne(withNickname.id))?.playing).toEqual([
+    expect((await findOne(withNickname.id))?.playing.sort()).toEqual([
+      'Attendees Name Game',
       'Attendees Nick Game',
     ])
     expect((await findOne(withoutNickname.id))?.playing).toEqual([
       'Attendees Name Game',
     ])
+  })
+
+  // the collation decides, as it does for the name check, so the match can't differ from it on an accent
+  it('should match ETI players through the collation', async () => {
+    const user = await seedUser({ username: 'eti-accent', nickname: 'Zoë' })
+    const game = await seedGame('Attendees Accent')
+    await seedPlaying('ZOE', game.etiId)
+
+    expect((await findOne(user.id))?.playing).toEqual(['Attendees Accent'])
   })
 
   it('should list a game once and leave out unknown games', async () => {

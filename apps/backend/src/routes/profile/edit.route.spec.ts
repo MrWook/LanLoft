@@ -91,15 +91,8 @@ describe('PUT /profile', () => {
       battleNet: null,
       epic: null,
     })
-    // AJV coerces a null of the union to an empty string, which the repository stores as null
-    expect(updateMock).toHaveBeenCalledWith(5, {
-      nickname: 'Nick',
-      clanTag: '',
-      steam: 'steamid',
-      discord: '',
-      battleNet: '',
-      epic: '',
-    })
+    // the nulls arrive as they were sent, the schema doesn't coerce them to empty strings
+    expect(updateMock).toHaveBeenCalledWith(5, payload)
   })
 
   it('should answer nicknameTaken for a taken nickname', async () => {
@@ -114,7 +107,12 @@ describe('PUT /profile', () => {
     expect(response.json().code).toBe('nicknameTaken')
   })
 
-  it('should refuse a nickname over 32 characters', async () => {
+  it.each([
+    ['nickname', 'x'.repeat(33)],
+    ['nickname', `  ${'x'.repeat(33)}  `],
+    ['clanTag', 'x'.repeat(9)],
+    ['steam', 'x'.repeat(65)],
+  ])('should refuse a %s over its limit (%s)', async (field, value) => {
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'updateProfile')
       .mockResolvedValue('ok')
@@ -123,12 +121,42 @@ describe('PUT /profile', () => {
     const response = await app.inject({
       method: 'PUT',
       url: '/',
-      payload: { ...payload, nickname: 'x'.repeat(33) },
+      payload: { ...payload, [field]: value },
     })
 
     expect(response.statusCode).toBe(400)
     expect(updateMock).not.toHaveBeenCalled()
   })
+
+  // the repository stores the trimmed value, so only that counts against the limit
+  it.each([
+    ['nickname', `  ${'x'.repeat(32)}  `],
+    ['nickname', `\t${'x'.repeat(30)} y\n`],
+    ['clanTag', ` ${'x'.repeat(8)} `],
+    ['clanTag', ' x '],
+    ['clanTag', '   '],
+    ['steam', ''],
+  ])(
+    'should accept a %s within its limit once trimmed (%j)',
+    async (field, value) => {
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(null)
+      const updateMock = vi
+        .spyOn(UsersRepository.prototype, 'updateProfile')
+        .mockResolvedValue('ok')
+      const app = await setupApp()
+
+      await app.inject({
+        method: 'PUT',
+        url: '/',
+        payload: { ...payload, [field]: value },
+      })
+
+      expect(updateMock).toHaveBeenCalledWith(5, {
+        ...payload,
+        [field]: value,
+      })
+    },
+  )
 
   it('should answer 401 without a login', async () => {
     const updateMock = vi

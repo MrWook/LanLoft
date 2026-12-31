@@ -31,7 +31,10 @@ describe('POST /gaming/tournaments/:id/admin/teams/:teamId/members', () => {
         config: {
           name: 'tournamentMemberAdd',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+          liveUpdateTopics: [
+            LiveUpdateTopic.TOURNAMENTS,
+            LiveUpdateTopic.ATTENDEES,
+          ],
         },
       },
     ])

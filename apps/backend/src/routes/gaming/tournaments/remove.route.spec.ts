@@ -26,7 +26,10 @@ describe('DELETE /gaming/tournaments/:id', () => {
         config: {
           name: 'tournamentDelete',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+          liveUpdateTopics: [
+            LiveUpdateTopic.TOURNAMENTS,
+            LiveUpdateTopic.ATTENDEES,
+          ],
         },
       },
     ])

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import mockNameLock from '../../../../tests/users/mockNameLock'
 import bcrypt from 'bcrypt'
 import pluginRoutes from '@fastify/routes'
 import type { RouteOptions } from 'fastify'
@@ -73,8 +74,11 @@ const body = {
 }
 
 describe('PUT /admin/users/edit/:id', () => {
+  let nameLockMock: ReturnType<typeof mockNameLock>
+
   beforeEach(() => {
     vi.spyOn(UsersRepository.prototype, 'isNameTaken').mockResolvedValue(false)
+    nameLockMock = mockNameLock()
     vi.spyOn(
       PermissionsRepository.prototype,
       'findByGroupId',
@@ -563,6 +567,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(takenMock).toHaveBeenCalledWith('Nick', 3)
+    expect(nameLockMock).toHaveBeenCalledOnce()
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('usernameTaken')
     expect(updateMock).not.toHaveBeenCalled()
@@ -586,6 +591,7 @@ describe('PUT /admin/users/edit/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(takenMock).not.toHaveBeenCalled()
+    expect(nameLockMock).not.toHaveBeenCalled()
   })
 
   it('should refuse a new password shorter than 2 characters', async () => {

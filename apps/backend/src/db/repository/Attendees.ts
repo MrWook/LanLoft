@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, or } from 'drizzle-orm'
 import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -64,10 +64,21 @@ class AttendeesRepository {
       .where(eq(seatingPlansTable.isActive, true))
       .execute()
 
+    // The ETI knows a person by the name typed into the client, which may be the nickname or the username. The join
+    // compares through the collation, like the check that keeps the nicknames and usernames apart, so a name belongs
+    // to one user at most and the case doesn't matter.
     const playing = await this.db
-      .select({ player: playingTable.player, gameName: gamesTable.name })
+      .selectDistinct({ userId: usersTable.id, gameName: gamesTable.name })
       .from(playingTable)
       .innerJoin(gamesTable, eq(playingTable.etiGameId, gamesTable.etiId))
+      .innerJoin(
+        usersTable,
+        or(
+          eq(playingTable.player, usersTable.nickname),
+          eq(playingTable.player, usersTable.username),
+        ),
+      )
+      .where(eq(usersTable.status, UserStatus.ACTIVE))
       .execute()
 
     const memberships = await this.db
@@ -86,13 +97,12 @@ class AttendeesRepository {
 
     const seatByUser = new Map(seats.map((seat) => [seat.userId, seat]))
 
-    // the ETI knows a person by the name typed into the client, so the match is by name and without regard to case
-    const gamesByPlayer = new Map<string, Set<string>>()
+    const gamesByUser = new Map<number, string[]>()
     for (const row of playing) {
-      const key = row.player.toLowerCase()
-      const games = gamesByPlayer.get(key) ?? new Set<string>()
-      games.add(row.gameName)
-      gamesByPlayer.set(key, games)
+      gamesByUser.set(row.userId, [
+        ...(gamesByUser.get(row.userId) ?? []),
+        row.gameName,
+      ])
     }
 
     const tournamentsByUser = new Map<number, { id: number; name: string }[]>()
@@ -118,7 +128,7 @@ class AttendeesRepository {
           battleNet: user.battleNet,
           epic: user.epic,
           seat: seat ? { id: seat.id, label: seat.label } : null,
-          playing: [...(gamesByPlayer.get(displayName.toLowerCase()) ?? [])],
+          playing: gamesByUser.get(user.id) ?? [],
           tournaments: tournamentsByUser.get(user.id) ?? [],
         }
       })

@@ -67,19 +67,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const status =
         needsApproval === 'false' ? UserStatus.ACTIVE : UserStatus.REGISTERED
       const usersRepository = new UsersRepository(fastify.db)
-      // the username index doesn't know the nicknames
-      if (await usersRepository.isNameTaken(request.body.username)) {
-        throw fastify.customErrors.usernameTaken({ origin: 'register' })
-      }
+      // the username index doesn't know the nicknames, so the name is checked and taken under the name lock
       let user
       try {
-        user = await usersRepository.create({
-          username: request.body.username,
-          password: passwordHashed,
-          status,
-          isSuper: false,
-          mustChangePassword: false,
-          permissionGroupId: group.id,
+        user = await usersRepository.withNameLock(async (users) => {
+          if (await users.isNameTaken(request.body.username)) {
+            throw fastify.customErrors.usernameTaken({ origin: 'register' })
+          }
+          return await users.create({
+            username: request.body.username,
+            password: passwordHashed,
+            status,
+            isSuper: false,
+            mustChangePassword: false,
+            permissionGroupId: group.id,
+          })
         })
       } catch (error) {
         if (isDuplicateEntry(error, USERNAME_INDEX)) {
