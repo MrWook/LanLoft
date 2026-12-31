@@ -167,6 +167,7 @@ describe('TournamentRepository', () => {
         rules: 'someRules',
         settings: { groupCount: 4, matchSize: null, pointsPerRank: [5, 3, 1] },
         createdAt: new Date('2025-10-10T10:00:00.000Z'),
+        streamMatchId: null,
       })
     })
 
