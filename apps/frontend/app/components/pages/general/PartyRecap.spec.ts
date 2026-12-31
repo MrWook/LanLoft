@@ -331,14 +331,15 @@ describe('PartyRecap', () => {
           ],
         },
       },
+      ...withNamed,
     })
 
     const rows = screen.getAllByTestId('recap-download')
     expect(
       rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      '1. Map Packpages.recap.fetches',
-      '2. Voice Clientpages.recap.fetches',
+      '1. Map Packpages.recap.fetches 12',
+      '2. Voice Clientpages.recap.fetches 3',
     ])
   })
 
