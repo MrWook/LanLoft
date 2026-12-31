@@ -25,6 +25,10 @@ const runDump = async (
     command,
     [
       ...flags,
+      // A consistent snapshot of the InnoDB tables instead of the --lock-tables of --opt, so orders, votes and check-ins
+      // don't wait for the dump, and the database user needs no LOCK TABLES privilege.
+      '--single-transaction',
+      '--skip-lock-tables',
       `--user=${config.APP_MYSQL_USER}`,
       `--host=${config.APP_MYSQL_HOST}`,
       `--port=${config.APP_MYSQL_PORT.toString()}`,

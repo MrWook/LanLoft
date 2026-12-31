@@ -107,6 +107,8 @@ describe('GET /admin/settings/export-database', () => {
     const [command, args, options] = spawnMock.mock.calls[0]
     expect(command).toBe('mariadb-dump')
     expect(args).toEqual([
+      '--single-transaction',
+      '--skip-lock-tables',
       '--user=test',
       '--host=127.0.0.1',
       '--port=3306',
