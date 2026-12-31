@@ -10,7 +10,7 @@ interface PushPayload {
 }
 
 interface TestEvent {
-  data?: { json: () => PushPayload }
+  data?: { json: () => PushPayload | null; text: () => string }
   notification?: { close: () => void; data: { url: string } }
   waitUntil: (promise: Promise<unknown>) => void
 }
@@ -76,6 +76,7 @@ describe('push-sw', () => {
     await dispatch('push', {
       data: {
         json: () => ({ title: 'LAN', body: 'Your match is ready.', url: '/' }),
+        text: () => '',
       },
     })
 
@@ -96,6 +97,64 @@ describe('push-sw', () => {
       'LanLoft',
       expect.objectContaining({ data: { url: '/' } }),
     )
+  })
+
+  it('shows plain text data as the body', async () => {
+    await dispatch('push', {
+      data: {
+        json: () => {
+          throw new SyntaxError('Unexpected token')
+        },
+        text: () => 'Hello there',
+      },
+    })
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'LanLoft',
+      expect.objectContaining({ body: 'Hello there', data: { url: '/' } }),
+    )
+  })
+
+  it('shows the defaults for JSON null', async () => {
+    await dispatch('push', { data: { json: () => null, text: () => 'null' } })
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'LanLoft',
+      expect.objectContaining({ data: { url: '/' } }),
+    )
+  })
+
+  it('opens a window when navigating the client rejects', async () => {
+    const client: TestClient = {
+      url: 'https://lan.example/timetable',
+      focus: vi.fn(),
+      navigate: vi.fn(),
+    }
+    vi.mocked(client.focus).mockResolvedValue(client)
+    vi.mocked(client.navigate).mockRejectedValue(new TypeError('Not allowed'))
+    matchAll.mockResolvedValue([client])
+
+    await dispatch('notificationclick', {
+      notification: { close: vi.fn(), data: { url: '/orders' } },
+    })
+
+    expect(openWindow).toHaveBeenCalledWith('https://lan.example/orders')
+  })
+
+  it('does not reuse a client of a lookalike origin', async () => {
+    const client: TestClient = {
+      url: 'https://lan.example.evil/timetable',
+      focus: vi.fn(),
+      navigate: vi.fn(),
+    }
+    matchAll.mockResolvedValue([client])
+
+    await dispatch('notificationclick', {
+      notification: { close: vi.fn(), data: { url: '/orders' } },
+    })
+
+    expect(client.focus).not.toHaveBeenCalled()
+    expect(openWindow).toHaveBeenCalledWith('https://lan.example/orders')
   })
 
   it('closes the notification and focuses an open client of the app', async () => {

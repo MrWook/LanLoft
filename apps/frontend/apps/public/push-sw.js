@@ -1,11 +1,22 @@
 // Loaded by the generated service worker through importScripts, so this is a classic script without imports.
 // The shape of the payload is set by WebPushSender of the backend.
 self.addEventListener('push', (event) => {
-  // A push without data (e.g. sent from the dev tools) still has to show a notification, or the browser shows a generic one.
-  const payload = event.data ? event.data.json() : {}
+  // A push without JSON (e.g. plain text from the dev tools) still has to show a notification, or the browser shows a generic one.
+  let payload = {}
+  let text
+  if (event.data) {
+    try {
+      const parsed = event.data.json()
+      if (parsed && typeof parsed === 'object') {
+        payload = parsed
+      }
+    } catch {
+      text = event.data.text()
+    }
+  }
   event.waitUntil(
     self.registration.showNotification(payload.title || 'LanLoft', {
-      body: payload.body,
+      body: payload.body || text,
       icon: '/android-chrome-192x192.png?v=3',
       data: { url: payload.url || '/' },
     }),
@@ -25,14 +36,20 @@ self.addEventListener('notificationclick', (event) => {
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
       .then((clients) => {
-        // Reuse a tab of the app instead of piling up new ones.
-        const client = clients.find((candidate) =>
-          candidate.url.startsWith(self.location.origin),
+        // Reuse a tab of the app instead of piling up new ones. The origin is compared exactly, a prefix would match lookalike hosts.
+        const client = clients.find(
+          // eslint-disable-next-line compat/compat
+          (candidate) => new URL(candidate.url).origin === self.location.origin,
         )
         if (!client) {
           return self.clients.openWindow(url)
         }
-        return client.navigate(url).then(() => client.focus())
+        // Navigating rejects for clients this worker does not control, and the click must still end in a visible window.
+        return client
+          .focus()
+          .then(() => client.navigate(url))
+          .then((navigated) => navigated || self.clients.openWindow(url))
+          .catch(() => self.clients.openWindow(url))
       }),
   )
 })
