@@ -63,7 +63,7 @@ export const sellBodySchema = Type.Object({
   cardUid: Type.Optional(cardUidTypebox),
 })
 
-// The new order and the balance that is left, null for an order that wasn't paid from a balance
+// The new order and the card holder's balance after the sale, whatever the method, null for a sale without a card
 export const sellPayloadSchema = Type.Object({
   id: Type.Integer(),
   balance: Type.Union([Type.Integer(), Type.Null()]),

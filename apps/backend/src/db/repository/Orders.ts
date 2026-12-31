@@ -911,8 +911,9 @@ class OrdersRepository {
   }
 
   // Pays the order from the user's balance with a payment the booker booked; refused when the balance is below the
-  // amount. The caller locked the user's row, so no other booking of the user changes the balance before this
-  // transaction ends. Resolves the balance after the payment.
+  // amount. A free order books nothing, so the history shows no payment of 0; with no transaction it is refunded
+  // nothing and setPaid may change its flag, which moves no money either. The caller locked the user's row, so no
+  // other booking of the user changes the balance before this transaction ends. Resolves the balance after the payment.
   private async chargeBalance(
     transaction: Transaction,
     payment: {
@@ -929,6 +930,9 @@ class OrdersRepository {
     )
     if (balance < payment.amount) {
       throw new OrderError(ErrorCodes.orderBalanceInsufficient)
+    }
+    if (payment.amount === 0) {
+      return balance
     }
 
     await transaction

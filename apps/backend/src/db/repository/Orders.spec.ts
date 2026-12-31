@@ -705,6 +705,24 @@ describe('OrdersRepository', () => {
         expect(await catalog.findItemStock(colaId)).toBe(3)
       })
 
+      it('should book no payment for a free order of a balance method', async () => {
+        const user = await seedUser()
+        const paymentMethodId = await seedPaymentMethod({
+          kind: PaymentMethodKind.BALANCE,
+        })
+        const waterId = await seedItem({ price: 0, stock: 5 })
+
+        const { id } = await place(
+          user.id,
+          { paymentMethodId, note: '', lines: [item(waterId, 2)] },
+          nowInSeconds(),
+        )
+
+        expect(await repository.findOrder(id)).toMatchObject({ isPaid: true })
+        expect(await transactionsOfOrder(id)).toEqual([])
+        expect(await balances.balanceOf(user.id)).toBe(0)
+      })
+
       it('should refuse an order above the balance and change nothing', async () => {
         const user = await seedUser()
         await balances.seedTransaction(user.id, 1000)
@@ -2026,6 +2044,29 @@ describe('OrdersRepository', () => {
       ])
       expect(await balances.balanceOf(user.id)).toBe(400)
       expect(await catalog.findItemStock(colaId)).toBe(3)
+    })
+
+    it("should book no payment for a free sale to the card's user with a balance method", async () => {
+      const user = await seedUser()
+      const uid = uniqueCardUid()
+      await balances.linkCard(user.id, uid, nowInSeconds())
+      await balances.seedTransaction(user.id, 300)
+      const paymentMethodId = await seedPaymentMethod({
+        kind: PaymentMethodKind.BALANCE,
+      })
+      const waterId = await seedItem({ price: 0, stock: 5 })
+
+      const { id, balance, isCharged } = await sell(
+        staff.id,
+        { paymentMethodId, lines: [item(waterId, 1)], cardUid: uid },
+        nowInSeconds(),
+      )
+
+      expect(balance).toBe(300)
+      expect(isCharged).toBe(true)
+      expect(await repository.findOrder(id)).toMatchObject({ isPaid: true })
+      expect(await transactionsOfOrder(id)).toEqual([])
+      expect(await balances.findTransactionsOf(user.id)).toHaveLength(1)
     })
 
     it.each([
