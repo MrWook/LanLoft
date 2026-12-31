@@ -70,10 +70,7 @@
 <script lang="ts" setup>
 import { defineAsyncComponent } from 'vue'
 import { format, isSameDay } from 'date-fns'
-import {
-  type AnnouncementEntry,
-  type ListAnnouncementsPayloadSchema,
-} from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
@@ -98,15 +95,8 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const $announcements = useAnnouncements()
-// apiList resolves null when a request fails, e.g. while the backend restarts. Keep the last announcements then,
-// so that one failed refresh neither hides the section nor claims that there are none.
-let lastSuccessful: ListAnnouncementsPayloadSchema | null = null
-const { data, refresh } = await useAsyncData('announcements', async () => {
-  const result = await $announcements.apiList()
-  if (result) {
-    lastSuccessful = result
-  }
-  return lastSuccessful
+const { data, refresh } = await useAsyncData('announcements', () => {
+  return $announcements.apiList()
 })
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, refresh)
 // Whether an announcement is from today follows the clock, so the weekday appears after midnight without a reload
@@ -114,9 +104,24 @@ const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
 
+// apiList resolves null when a request fails, e.g. while the backend restarts. Keep the announcements shown then,
+// so that one failed refresh neither hides the section nor claims that there are none. Watching the data covers
+// the ones the server delivered as well, which the browser does not load itself while hydrating.
+const announcements = ref<AnnouncementEntry[]>([])
+watch(
+  data,
+  (newData) => {
+    if (!newData) {
+      return
+    }
+    announcements.value = newData.announcements
+  },
+  { immediate: true },
+)
+
 // the api sends the newest first
 const shownEntries = computed(() => {
-  return (data.value?.announcements ?? [])
+  return announcements.value
     .slice(0, props.maxEntries)
     .map((entry) => ({ ...entry, date: new Date(entry.createdAt) }))
 })

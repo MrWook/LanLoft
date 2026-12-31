@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
@@ -243,6 +243,55 @@ describe('AnnouncementsSection', () => {
 
     expect(apiList).toHaveBeenCalledTimes(2)
     expect(getEntries()).toHaveLength(5)
+  })
+
+  // Nuxt does not run the handler of useAsyncData in the browser while hydrating the page, the server delivered the data
+  describe('after the server delivered the announcements', () => {
+    const hydrateWith = (hydrated: ListAnnouncementsPayloadSchema) => {
+      vi.stubGlobal(
+        'useAsyncData',
+        vi.fn(async (_key: string, handler: () => Promise<unknown>) => {
+          const data = ref<unknown>(hydrated)
+          return {
+            data,
+            status: ref('success'),
+            refresh: vi.fn(async () => {
+              data.value = await handler()
+            }),
+          }
+        }),
+      )
+      apiList.mockResolvedValue(null)
+    }
+
+    it('should keep them when the first live update refresh fails', async () => {
+      hydrateWith(payload())
+      setLiveUpdatesConnected(true)
+      await renderAsyncComponent(AnnouncementsSection)
+      expect(apiList).not.toHaveBeenCalled()
+      expect(getEntries()).toHaveLength(5)
+
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await flushPromises()
+
+      expect(apiList).toHaveBeenCalledOnce()
+      expect(getEntries()).toHaveLength(5)
+    })
+
+    it('should keep them when the first poll fails while the live updates are down', async () => {
+      vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+      hydrateWith(payload())
+      grantPermissions('announcementsCreate')
+      await renderAsyncComponent(AnnouncementsSection)
+
+      await vi.advanceTimersByTimeAsync(pollInterval)
+
+      expect(apiList).toHaveBeenCalledOnce()
+      expect(getEntries()).toHaveLength(5)
+      expect(
+        screen.queryByText('pages.announcements.empty'),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('should not tell organizers there are no announcements when a refresh fails', async () => {
