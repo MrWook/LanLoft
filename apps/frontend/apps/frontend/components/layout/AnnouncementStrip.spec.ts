@@ -31,6 +31,7 @@ const showAnnouncement = (announcement: Partial<AnnouncementEntry> = {}) => {
     message: 'Pizza is here',
     createdAt: '2019-11-22T12:02:00.000Z',
     personal: false,
+    silent: false,
     ...announcement,
   }
 }

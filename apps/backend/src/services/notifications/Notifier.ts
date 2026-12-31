@@ -1,9 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import {
-  NOTIFICATION_AREAS,
-  QuietHoursMode,
-} from '@repo/shared/src/api/notificationAreas'
+import { NOTIFICATION_AREAS } from '@repo/shared/src/api/notificationAreas'
 import type AnnouncementsRepository from '../../db/repository/Announcements'
 import type NotificationPreferencesRepository from '../../db/repository/NotificationPreferences'
 import type SettingsRepository from '../../db/repository/Settings'
@@ -13,7 +10,7 @@ import {
   notificationPath,
   notificationText,
 } from './messages'
-import { isQuietAt, resolveQuietHours } from './quietHours'
+import { isQuietForUser } from './quietHours'
 
 export interface PushSender {
   // The path is the page of the app a click on the notification opens.
@@ -107,15 +104,10 @@ export default class Notifier {
     const now = this.now()
     return recipients.filter((id) => {
       // A recipient that is gone from the table by now has nothing muted and follows the defaults.
-      const user = byUser.get(id) ?? {
-        mutedAreas: [],
-        quietHoursMode: QuietHoursMode.DEFAULT,
-        quietHoursStart: null,
-        quietHoursEnd: null,
-      }
+      const user = byUser.get(id)
       return (
-        user.mutedAreas.includes(NOTIFICATION_AREAS[key]) ||
-        isQuietAt(now, resolveQuietHours(user, defaults), timeZone)
+        (user?.mutedAreas.includes(NOTIFICATION_AREAS[key]) ?? false) ||
+        isQuietForUser(now, user, defaults, timeZone)
       )
     })
   }

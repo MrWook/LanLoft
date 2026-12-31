@@ -15,6 +15,8 @@ const announcementEntry = Type.Object({
   createdAt: Type.String({ format: 'date-time' }),
   // targeted at the requesting user, false for a public one
   personal: Type.Boolean(),
+  // not to chime or notify: the user muted its area, or it was sent at night; false for a public one
+  silent: Type.Boolean(),
 })
 export type AnnouncementEntry = Static<typeof announcementEntry>
 
@@ -22,6 +24,9 @@ export type AnnouncementEntry = Static<typeof announcementEntry>
 export const listAnnouncementsPayloadSchema = Type.Object({
   serverTime: Type.String({ format: 'date-time' }),
   announcements: Type.Array(announcementEntry),
+  // it is night for the requesting user, so not even a public announcement chimes; always false for a guest and for
+  // the public ones only
+  quiet: Type.Boolean(),
 })
 export type ListAnnouncementsPayloadSchema = Static<
   typeof listAnnouncementsPayloadSchema

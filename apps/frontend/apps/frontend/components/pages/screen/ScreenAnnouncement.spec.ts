@@ -13,6 +13,7 @@ describe('screen announcement', () => {
           message: 'Pizza is here',
           createdAt: '2019-11-22T13:05:00.000Z',
           personal: false,
+          silent: false,
         },
         now: new Date('2019-11-22T18:00:00.000Z'),
       },
@@ -33,6 +34,7 @@ describe('screen announcement', () => {
           message: 'Pizza is here',
           createdAt: '2019-11-21T20:00:00.000Z',
           personal: false,
+          silent: false,
         },
         now: new Date('2019-11-22T09:00:00.000Z'),
       },
@@ -52,6 +54,7 @@ describe('screen announcement', () => {
           // still the 21st in UTC, already the 22nd in Berlin
           createdAt: '2019-11-21T23:30:00.000Z',
           personal: false,
+          silent: false,
         },
         now: new Date('2019-11-22T09:00:00.000Z'),
       },

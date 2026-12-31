@@ -44,6 +44,7 @@ const announcement = (id: number, message: string): AnnouncementEntry => ({
   message,
   createdAt: '2019-11-22T12:00:00.000Z',
   personal: false,
+  silent: false,
 })
 
 const match = (
@@ -113,6 +114,7 @@ const mockApi = () => {
       '/general/announcements': {
         serverTime: now.toISOString(),
         announcements: data.announcements,
+        quiet: false,
       },
       '/gaming/tournaments/current': data.tournaments,
       '/gaming/playing/games': data.playing,

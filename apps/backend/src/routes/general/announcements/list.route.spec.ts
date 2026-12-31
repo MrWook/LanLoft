@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
 import SettingsRepository from '../../../db/repository/Settings'
+import NotificationPreferencesRepository from '../../../db/repository/NotificationPreferences'
 import UsersRepository from '../../../db/repository/Users'
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
@@ -75,8 +77,10 @@ describe('GET /general/announcements', () => {
           message: 'Pizza ist da',
           createdAt: '2019-11-22T12:00:00.000Z',
           personal: true,
+          silent: false,
         },
       ],
+      quiet: false,
     })
     expect(findNewestMock).toHaveBeenCalledOnce()
     // 00:00 of the start day in the party's default time zone (Europe/Berlin), whatever the zone of the machine
@@ -103,6 +107,7 @@ describe('GET /general/announcements', () => {
     expect(response.json()).toEqual({
       serverTime: '2019-11-22T13:00:00.000Z',
       announcements: [],
+      quiet: false,
     })
     expect(findNewestMock).toHaveBeenCalledWith(null, 10, null)
   })
@@ -113,6 +118,10 @@ describe('GET /general/announcements', () => {
       .spyOn(AnnouncementsRepository.prototype, 'findNewest')
       .mockResolvedValue([])
     mockSession()
+    vi.spyOn(
+      NotificationPreferencesRepository.prototype,
+      'findByUserIds',
+    ).mockResolvedValue(new Map())
     const app = await setupApp()
 
     const response = await app.inject({
@@ -175,5 +184,115 @@ describe('GET /general/announcements', () => {
 
     expect(response.statusCode).toBe(200)
     expect(findNewestMock).toHaveBeenCalledWith(null, 10, null)
+  })
+
+  describe('quiet', () => {
+    // 13:00 UTC is 14:00 in the default time zone Europe/Berlin
+    const nightAroundNow = [
+      { name: 'quietHoursStart', value: '13:30' },
+      { name: 'quietHoursEnd', value: '14:30' },
+    ]
+
+    const mockLists = () => {
+      vi.spyOn(
+        AnnouncementsRepository.prototype,
+        'findNewest',
+      ).mockResolvedValue([])
+    }
+
+    it('should be quiet for a logged in user at night', async () => {
+      vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue(
+        nightAroundNow,
+      )
+      mockLists()
+      mockSession()
+      const preferencesMock = vi
+        .spyOn(NotificationPreferencesRepository.prototype, 'findByUserIds')
+        .mockResolvedValue(new Map())
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/announcements',
+        cookies: { authorization: tokenOf(app) },
+      })
+
+      expect(response.json().quiet).toBe(true)
+      expect(preferencesMock).toHaveBeenCalledWith([5])
+    })
+
+    it('should follow the own hours of the user', async () => {
+      vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue(
+        nightAroundNow,
+      )
+      mockLists()
+      mockSession()
+      vi.spyOn(
+        NotificationPreferencesRepository.prototype,
+        'findByUserIds',
+      ).mockResolvedValue(
+        new Map([
+          [
+            5,
+            {
+              mutedAreas: [],
+              quietHoursMode: QuietHoursMode.OFF,
+              quietHoursStart: null,
+              quietHoursEnd: null,
+            },
+          ],
+        ]),
+      )
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/announcements',
+        cookies: { authorization: tokenOf(app) },
+      })
+
+      expect(response.json().quiet).toBe(false)
+    })
+
+    it('should never be quiet for a guest, who has no preferences', async () => {
+      vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue(
+        nightAroundNow,
+      )
+      mockLists()
+      const preferencesMock = vi.spyOn(
+        NotificationPreferencesRepository.prototype,
+        'findByUserIds',
+      )
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/announcements',
+      })
+
+      expect(response.json().quiet).toBe(false)
+      expect(preferencesMock).not.toHaveBeenCalled()
+    })
+
+    it('should never be quiet for the public ones only, even with a token', async () => {
+      vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue(
+        nightAroundNow,
+      )
+      mockLists()
+      const preferencesMock = vi.spyOn(
+        NotificationPreferencesRepository.prototype,
+        'findByUserIds',
+      )
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/announcements?publicOnly=true',
+        cookies: { authorization: tokenOf(app) },
+      })
+
+      expect(response.json().quiet).toBe(false)
+      expect(preferencesMock).not.toHaveBeenCalled()
+    })
   })
 })

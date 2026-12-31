@@ -4,10 +4,12 @@ import {
   listAnnouncementsQuerystringSchema,
 } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
+import NotificationPreferencesRepository from '../../../db/repository/NotificationPreferences'
 import SettingsRepository, {
   DEFAULT_TIME_ZONE,
 } from '../../../db/repository/Settings'
 import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
+import { isQuietForUser } from '../../../services/notifications/quietHours'
 import getAnnouncementsSince from './helper/getAnnouncementsSince'
 
 const ANNOUNCEMENTS_LIMIT = 10
@@ -52,7 +54,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         user?.userId ?? null,
       )
 
-      return { serverTime: now.toISOString(), announcements }
+      // Only a logged in user has a night: a guest and the big screen follow nobody's preferences, so those are not
+      // read for them. The mutes are already part of the silent flag of each announcement.
+      let quiet = false
+      if (user) {
+        const preferences = await new NotificationPreferencesRepository(
+          fastify.db,
+        ).findByUserIds([user.userId])
+        quiet = isQuietForUser(
+          now,
+          preferences.get(user.userId),
+          {
+            start:
+              settings.find((setting) => setting.name === 'quietHoursStart')
+                ?.value ?? null,
+            end:
+              settings.find((setting) => setting.name === 'quietHoursEnd')
+                ?.value ?? null,
+          },
+          timeZone,
+        )
+      }
+
+      return { serverTime: now.toISOString(), announcements, quiet }
     },
   )
 }

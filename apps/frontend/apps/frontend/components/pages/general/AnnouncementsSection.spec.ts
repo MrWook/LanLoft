@@ -75,6 +75,7 @@ const announcement = (
   message,
   createdAt,
   personal: false,
+  silent: false,
 })
 
 // the api sends the newest first
@@ -92,6 +93,7 @@ const payload = (
 ): ListAnnouncementsPayloadSchema => ({
   serverTime: now.toISOString(),
   announcements: entries,
+  quiet: false,
 })
 
 const renderSection = (

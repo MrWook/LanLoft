@@ -29,6 +29,8 @@ const notify = vi.fn<(text: string) => void>()
 let scope: EffectScope
 // How far the server's clock is ahead of the browser's
 let serverClockAhead: number
+// Whether the list route says that it is night for the user
+let isQuiet: boolean
 
 const serverNow = () => Date.now() + serverClockAhead
 
@@ -46,12 +48,19 @@ const entryAt = (id: number, createdAt: number): AnnouncementEntry => ({
   message: `Ansage ${id}`,
   createdAt: new Date(createdAt).toISOString(),
   personal: false,
+  silent: false,
 })
 
 // Targeted at the logged in user
 const personalEntry = (id: number, minutesAgo: number): AnnouncementEntry => ({
   ...entry(id, minutesAgo),
   personal: true,
+})
+
+// Muted or sent while it is night for the user
+const silentEntry = (id: number, minutesAgo: number): AnnouncementEntry => ({
+  ...personalEntry(id, minutesAgo),
+  silent: true,
 })
 
 const entry = (id: number, minutesAgo: number): AnnouncementEntry => {
@@ -63,6 +72,7 @@ const respond = (...announcements: AnnouncementEntry[]) => {
   vi.mocked(useApiCall).mockImplementation(async () => ({
     serverTime: new Date(serverNow()).toISOString(),
     announcements,
+    quiet: isQuiet,
   }))
 }
 
@@ -75,6 +85,7 @@ const respondLater = (...announcements: AnnouncementEntry[]) => {
   const answer = {
     serverTime: new Date(serverNow()).toISOString(),
     announcements,
+    quiet: isQuiet,
   }
   let release: () => void = vi.fn()
   vi.mocked(useApiCall).mockReturnValueOnce(
@@ -157,6 +168,7 @@ describe('useAnnouncementStrip', () => {
     // The page loaded a second before the strip mounts, by the browser's clock
     loadPageAt(Date.now() - 1_000)
     serverClockAhead = 0
+    isQuiet = false
     await setVisible(true)
     vi.mocked(useAnnouncementSound).mockReturnValue({
       isEnabled: ref(true),
@@ -660,6 +672,65 @@ describe('useAnnouncementStrip', () => {
       await mountAgain()
 
       expect(announce).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('silence', () => {
+    it('should neither chime nor notify for a loud one while it is night', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      isQuiet = true
+      respond(personalEntry(2, 0), entry(1, 1))
+      await publish()
+
+      expect(announce).not.toHaveBeenCalled()
+      expect(notify).not.toHaveBeenCalled()
+    })
+
+    it('should still show a loud one while it is night', async () => {
+      respond(entry(1, 1))
+      const strip = await setup()
+
+      isQuiet = true
+      respond(entry(2, 0), entry(1, 1))
+      await publish()
+
+      expect(strip.current.value?.id).toBe(2)
+    })
+
+    it('should neither chime nor notify for a silent one, but queue and show it', async () => {
+      respond(entry(1, 1))
+      const strip = await setup()
+
+      respond(silentEntry(2, 0), entry(1, 1))
+      await publish()
+
+      expect(announce).not.toHaveBeenCalled()
+      expect(notify).not.toHaveBeenCalled()
+      expect(strip.current.value?.id).toBe(2)
+    })
+
+    it('should chime and notify once for the loud one arriving with a silent one', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      respond(personalEntry(3, 0), silentEntry(2, 0), entry(1, 1))
+      await publish()
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith(3)
+      expect(notify).toHaveBeenCalledExactlyOnceWith('Ansage 3')
+    })
+
+    it('should chime for the loud one when the silent one is newer', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      respond(silentEntry(3, 0), personalEntry(2, 0), entry(1, 1))
+      await publish()
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith(2)
+      expect(notify).toHaveBeenCalledExactlyOnceWith('Ansage 2')
     })
   })
 

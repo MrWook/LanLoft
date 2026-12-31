@@ -127,14 +127,20 @@ export default function useAnnouncementStrip() {
       .sort((first, second) => first.id - second.id)
     queue.value.push(...newOnes)
     lastSeenId.value = Math.max(lastSeenId.value ?? 0, ...ids)
+    // A silent one (muted by the user, or sent at night) and every one while it is night for the user stays with the
+    // strip: it is queued and shown, but neither chimes nor notifies.
+    const loudOnes = response.quiet
+      ? []
+      : newOnes.filter((announcement) => {
+          return isFresh(announcement) && !announcement.silent
+        })
     // one chime for all that arrived together, also while the tab is hidden: it calls the user back to the strip
-    const freshOnes = newOnes.filter(isFresh)
-    if (freshOnes.length > 0) {
-      void announce(freshOnes.at(-1)!.id)
+    if (loudOnes.length > 0) {
+      void announce(loudOnes.at(-1)!.id)
     }
     // The ones targeted at the user also reach them as system notification while the tab is hidden, since the
     // strip waits for them to come back. The public ones stay with the strip and the chime.
-    for (const { message } of freshOnes.filter(({ personal }) => personal)) {
+    for (const { message } of loudOnes.filter(({ personal }) => personal)) {
       notify(message)
     }
     if (current.value === null) {

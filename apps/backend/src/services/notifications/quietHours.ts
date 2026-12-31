@@ -52,3 +52,24 @@ export function isQuietAt(
   }
   return minuteOfDay >= start || minuteOfDay < end
 }
+
+interface QuietPreferences {
+  quietHoursMode: QuietHoursMode
+  quietHoursStart: string | null
+  quietHoursEnd: string | null
+}
+
+// A user without a row of preferences follows the defaults, like one in mode default.
+export function isQuietForUser(
+  now: Date,
+  preferences: QuietPreferences | undefined,
+  defaults: { start: string | null; end: string | null },
+  timeZone: string,
+): boolean {
+  const user = preferences ?? {
+    quietHoursMode: QuietHoursMode.DEFAULT,
+    quietHoursStart: null,
+    quietHoursEnd: null,
+  }
+  return isQuietAt(now, resolveQuietHours(user, defaults), timeZone)
+}
