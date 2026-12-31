@@ -1,16 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import buildBaseSet from '../buildBaseSet'
 import SimulationClient from '../SimulationClient'
 import type { SimUser } from '../simulatedUsers'
 import { SIMULATION_ACTIONS } from './index'
+import board from './board'
 import checkIn from './checkIn'
 import poll from './poll'
 import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
 import type { ActionContext, ActionResult } from './types'
 import createServer from '~/src/createServer'
+import BoardPostsRepository from '~/src/db/repository/BoardPosts'
 import PollRepository from '~/src/db/repository/Poll'
 import UsersRepository from '~/src/db/repository/Users'
 import TournamentRepository from '~/src/db/repository/Tournament'
@@ -142,6 +145,32 @@ describe('simulation actions', () => {
     )
     expect(unchecked).toEqual([])
   })
+
+  it('the board action resolves posts and leaves a real post alone', async () => {
+    const admin = await new UsersRepository(fastify.db).findByUsername('admin')
+    if (!admin) {
+      throw new Error('the seeded admin is missing')
+    }
+    const boardPosts = new BoardPostsRepository(fastify.db)
+    const realId = await boardPosts.create(admin.id, {
+      kind: BoardPostKind.LOST,
+      title: 'Real hoodie',
+      body: null,
+      createdAt: new Date(),
+    })
+
+    for (let call = 0; call < 80; call++) {
+      const result = await board.run(context)
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const posts = await boardPosts.findVisible(new Date())
+    const real = posts.find((entry) => entry.id === realId)
+    expect(real?.resolvedAt).toBeNull()
+    expect(real?.borrowerId).toBeNull()
+    const simulated = posts.filter((entry) => entry.id !== realId)
+    expect(simulated.some((entry) => entry.resolvedAt !== null)).toBe(true)
+  }, 120_000)
 
   it('an action skips when its user was deleted meanwhile', async () => {
     await isolated.db

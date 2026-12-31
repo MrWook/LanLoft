@@ -4,7 +4,7 @@ import type {
   ListBoardPayloadSchema,
 } from '@repo/shared/src/api/general/board/listBoard.schema'
 import { liveUsers, pick, presentAttendees, read, send } from './helpers'
-import type { ActionResult, SimulationAction } from './types'
+import type { SimulationAction } from './types'
 
 const BASE_URL = '/api/general/board'
 
@@ -41,8 +41,30 @@ const POSTS: { kind: BoardPostKind; title: string; body: string }[] = [
   },
 ]
 
-// One move on the board: a post goes up, a borrower asks for a lend post, its owner lends or takes it back, or the
-// owner marks a post as done
+export type BoardMove = 'post' | 'borrow' | 'return' | 'resolve'
+
+// The fuller the board, the likelier a post is dealt with instead of a new one opened, so the open posts settle around
+// half the cap. At the cap the chance reaches 1 and nobody posts.
+export const boardMove = (
+  openCount: number,
+  roll: number,
+  post: { kind: BoardPostKind; borrower: unknown } | undefined,
+): BoardMove => {
+  if (openCount === 0 || post === undefined) {
+    return 'post'
+  }
+  if (roll >= openCount / MAX_OPEN_POSTS) {
+    return 'post'
+  }
+  if (post.kind === BoardPostKind.LEND) {
+    return post.borrower ? 'return' : 'borrow'
+  }
+  return 'resolve'
+}
+
+// One move on the board: a post goes up, a lend post is borrowed and lent or taken back, or the owner marks a post as
+// done. The borrow is the one move with two requests, since the borrow request is only a notification and nothing
+// stores it, so the owner has to lend in a second request.
 const board: SimulationAction = {
   name: 'board',
   weight: 2,
@@ -64,67 +86,68 @@ const board: SimulationAction = {
     const open = (list.data as ListBoardPayloadSchema).posts.filter(
       (post) => post.resolvedAt === null && ownerOf(post) !== undefined,
     )
-    // Each move is only built here and sent once it was picked, so one call sends one request
-    const moves: (() => Promise<ActionResult>)[] = []
 
     const post = pick(context.random, open)
+    const move = boardMove(open.length, context.random(), post)
+
+    if (move === 'post') {
+      const template = pick(context.random, POSTS)
+      if (!template) {
+        return 'skipped'
+      }
+      return await send(context, reader, {
+        method: 'POST',
+        url: `${BASE_URL}/`,
+        body: template,
+      })
+    }
+
     const owner = post && ownerOf(post)
-    if (post && owner) {
-      const postUrl = `${BASE_URL}/${String(post.id)}`
-      const others = present.filter((user) => user.id !== owner.id)
-      const borrower = pick(context.random, others)
-      if (post.kind === BoardPostKind.LEND && post.borrower) {
-        moves.push(() =>
-          send(context, owner, {
-            method: 'PUT',
-            url: `${postUrl}/lend`,
-            body: { borrowerUserId: null },
-          }),
-        )
-      } else if (post.kind === BoardPostKind.LEND && borrower) {
-        moves.push(
-          () =>
-            send(context, borrower, {
-              method: 'POST',
-              url: `${postUrl}/borrow-request`,
-            }),
-          () =>
-            send(context, owner, {
-              method: 'PUT',
-              url: `${postUrl}/lend`,
-              body: { borrowerUserId: borrower.id },
-            }),
-        )
-      }
-      if (!post.borrower) {
-        moves.push(() =>
-          send(context, owner, {
-            method: 'PUT',
-            url: postUrl,
-            body: {
-              kind: post.kind,
-              title: post.title,
-              body: post.body ?? '',
-              resolved: true,
-            },
-          }),
-        )
-      }
+    if (!post || !owner) {
+      return 'skipped'
     }
+    const postUrl = `${BASE_URL}/${String(post.id)}`
 
-    const template = pick(context.random, POSTS)
-    if (open.length < MAX_OPEN_POSTS && template) {
-      moves.push(() =>
-        send(context, reader, {
-          method: 'POST',
-          url: `${BASE_URL}/`,
-          body: template,
-        }),
+    if (move === 'borrow') {
+      const borrower = pick(
+        context.random,
+        present.filter((user) => user.id !== owner.id),
       )
+      if (!borrower) {
+        return 'skipped'
+      }
+      const requested = await send(context, borrower, {
+        method: 'POST',
+        url: `${postUrl}/borrow-request`,
+      })
+      if (requested !== 'done') {
+        return requested
+      }
+      return await send(context, owner, {
+        method: 'PUT',
+        url: `${postUrl}/lend`,
+        body: { borrowerUserId: borrower.id },
+      })
     }
 
-    const move = pick(context.random, moves)
-    return move ? await move() : 'skipped'
+    if (move === 'return') {
+      return await send(context, owner, {
+        method: 'PUT',
+        url: `${postUrl}/lend`,
+        body: { borrowerUserId: null },
+      })
+    }
+
+    return await send(context, owner, {
+      method: 'PUT',
+      url: postUrl,
+      body: {
+        kind: post.kind,
+        title: post.title,
+        body: post.body ?? '',
+        resolved: true,
+      },
+    })
   },
 }
 
