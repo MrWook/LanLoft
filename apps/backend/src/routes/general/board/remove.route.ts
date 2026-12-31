@@ -4,6 +4,7 @@ import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { boardPostParamsSchema } from '@repo/shared/src/api/general/board/boardFields.schema'
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import loadPostOf from './helper/loadPostOf'
+import { BOARD_MODERATE_PERMISSION } from './helper/canModerateBoard'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -24,6 +25,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'boardDelete',
+        checkedPermissions: [BOARD_MODERATE_PERMISSION],
         liveUpdateTopics: [LiveUpdateTopic.BOARD],
       },
     },

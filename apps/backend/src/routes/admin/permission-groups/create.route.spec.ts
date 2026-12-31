@@ -30,6 +30,18 @@ const setupApp = async ({ isSuper = true } = {}) => {
     { config: { name: 'timetableList', isPermissionNeeded: false } },
     async () => 'ok',
   )
+  // like the board routes, whose handlers check boardModerate
+  app.put(
+    '/timetable',
+    {
+      config: {
+        name: 'timetableEdit',
+        isPermissionNeeded: true,
+        checkedPermissions: ['timetableModerate'],
+      },
+    },
+    async () => 'ok',
+  )
   await app.ready()
   return app
 }
@@ -85,6 +97,26 @@ describe('POST /admin/permission-groups', () => {
     expect(createMock).toHaveBeenCalledWith({ name: 'Helpers' }, [
       'timetableCreate',
       'permissionGroupsCreate',
+    ])
+  })
+
+  it('should grant a permission that a route checks by name', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findByName',
+    ).mockResolvedValue(null)
+    const createMock = vi
+      .spyOn(PermissionGroupsRepository.prototype, 'create')
+      .mockResolvedValue({ id: 5 })
+
+    const response = await inject({
+      name: 'Moderators',
+      routeNames: ['timetableModerate'],
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith({ name: 'Moderators' }, [
+      'timetableModerate',
     ])
   })
 

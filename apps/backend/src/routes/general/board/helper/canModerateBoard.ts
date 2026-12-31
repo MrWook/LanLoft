@@ -4,6 +4,9 @@ import PermissionsRepository from '../../../../db/repository/Permissions'
 
 type RequestUser = FastifyRequest['user']
 
+// No route carries this name, so the routes that moderate list it in `config.checkedPermissions` to make it grantable
+export const BOARD_MODERATE_PERMISSION = 'boardModerate'
+
 // Whoever may moderate the board handles any post: a super user, or a user whose group got the boardModerate permission
 const canModerateBoard = async (
   db: MySql2Database,
@@ -19,7 +22,7 @@ const canModerateBoard = async (
 
   const permission = await new PermissionsRepository(db).findRoutePermission(
     user.permissionGroupId,
-    'boardModerate',
+    BOARD_MODERATE_PERMISSION,
   )
 
   return permission !== null

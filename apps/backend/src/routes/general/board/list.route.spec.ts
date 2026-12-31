@@ -48,7 +48,11 @@ describe('GET /general/board', () => {
     // fastify also registers a HEAD route for a GET route
     expect(routes.map(({ method }) => method)).toContain('GET')
     for (const { config } of routes) {
-      expect(config).toEqual({ name: 'boardList', isPermissionNeeded: true })
+      expect(config).toEqual({
+        name: 'boardList',
+        isPermissionNeeded: true,
+        checkedPermissions: ['boardModerate'],
+      })
     }
   })
 

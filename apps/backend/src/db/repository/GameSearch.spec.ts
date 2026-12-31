@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise'
 import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
-import GameSearchRepository from './GameSearch'
+import GameSearchRepository, { type ClosedGameSearch } from './GameSearch'
 import GameSearchTestRepository from '~/tests/db/repositories/GameSearchTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
@@ -868,7 +868,7 @@ describe('GameSearchRepository', () => {
       })
       // the closer's own connection, so its thread can be watched
       const connection = await pool.getConnection()
-      let closing: Promise<unknown> | undefined
+      let closing: Promise<ClosedGameSearch[]> | undefined
 
       try {
         await poolDb.transaction(
@@ -892,7 +892,9 @@ describe('GameSearchRepository', () => {
           { isolationLevel: 'read committed' },
         )
 
-        await expect(closing).resolves.toEqual(expect.any(Array))
+        // the members of the reopened search must not hear that it closed
+        const closed = await closing
+        expect(closed?.map((search) => search.id)).not.toContain(id)
       } finally {
         // the closer may still run when the test failed before the reopen ended
         await closing?.catch(() => undefined)

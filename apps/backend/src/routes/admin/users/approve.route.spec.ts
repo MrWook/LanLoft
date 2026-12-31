@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import UsersRepository from '../../../db/repository/Users'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import approveRoute from './approve.route'
 
@@ -42,6 +44,38 @@ describe('POST /admin/users/approve', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ approved: [2] })
     expect(approveMock).toHaveBeenCalledWith([2, 3])
+  })
+
+  it('should tell only the users it approved', async () => {
+    vi.spyOn(UsersRepository.prototype, 'approve').mockResolvedValue([2])
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue()
+
+    const app = await setupFastify()
+    app.addHook('onRequest', async (request) => {
+      request.user = {
+        userId: 1,
+        username: 'admin',
+        permissionGroupId: 1,
+        isSuper: true,
+        exp: new Date(),
+      }
+    })
+    app.register(approveRoute)
+    const response = await app.inject({
+      method: 'POST',
+      url: '/approve',
+      payload: { userIds: [2, 3] },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledWith(
+      [2],
+      NotificationKey.SIGN_UP_APPROVED,
+      {},
+      1,
+    )
   })
 
   it.each([[[]], [Array.from({ length: 201 }, (_, index) => index + 1)]])(

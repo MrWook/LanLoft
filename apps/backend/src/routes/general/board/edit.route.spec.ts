@@ -39,6 +39,7 @@ describe('PUT /general/board/:id', () => {
         config: {
           name: 'boardEdit',
           isPermissionNeeded: true,
+          checkedPermissions: ['boardModerate'],
           liveUpdateTopics: [LiveUpdateTopic.BOARD],
         },
       },

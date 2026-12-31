@@ -5,6 +5,7 @@ import {
   approveUsersPayloadSchema,
 } from '@repo/shared/src/api/admin/users/approveUsers.schema'
 import UsersRepository from '../../../db/repository/Users'
+import { NotificationKey } from '../../../services/notifications/messages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -31,7 +32,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const usersRepository = new UsersRepository(fastify.db)
 
-      return { approved: await usersRepository.approve(request.body.userIds) }
+      const approved = await usersRepository.approve(request.body.userIds)
+      // only the users this request approved, so a second click or another desk tells nobody twice
+      await fastify.notifier.notify(
+        approved,
+        NotificationKey.SIGN_UP_APPROVED,
+        {},
+        request.user?.userId,
+      )
+
+      return { approved }
     },
   )
 }

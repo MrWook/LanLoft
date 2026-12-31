@@ -12,6 +12,8 @@ import { EnvironmentKey } from '../../../fastify/plugins/env'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
 import { passwordChangedNow } from '../../../fastify/plugins/authenticate/passwordChangedAt'
 import setSessionCookie from '../../authenticate/helper/setSessionCookie'
+import { NotificationKey } from '../../../services/notifications/messages'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 
 const USERNAME_INDEX = 'username'
 
@@ -112,6 +114,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
         }
         throw error
+      }
+
+      // activating a registered user approves their sign-up, as the approve route does
+      if (
+        userData.status === UserStatus.REGISTERED &&
+        request.body.status === UserStatus.ACTIVE
+      ) {
+        await fastify.notifier.notify(
+          [userData.id],
+          NotificationKey.SIGN_UP_APPROVED,
+          {},
+          request.user?.userId,
+        )
       }
 
       // an admin who sets their own password here stays logged in in this session, like on the profile

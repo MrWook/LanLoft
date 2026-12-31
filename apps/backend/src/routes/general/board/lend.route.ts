@@ -10,6 +10,7 @@ import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import UsersRepository from '../../../db/repository/Users'
 import loadPostOf from './helper/loadPostOf'
+import { BOARD_MODERATE_PERMISSION } from './helper/canModerateBoard'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -32,6 +33,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'boardLend',
+        checkedPermissions: [BOARD_MODERATE_PERMISSION],
         liveUpdateTopics: [LiveUpdateTopic.BOARD],
       },
     },

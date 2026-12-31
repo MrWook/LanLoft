@@ -254,28 +254,31 @@ class GameSearchRepository {
     // started or reopened in between stays as it is.
     // the rows are read before the update, as reading them back by the change time would never match: the database
     // stores whole seconds, and now carries milliseconds
-    const closed = await this.db
+    const stale = await this.db
       .select({ id: gameSearchTable.id, game: gameSearchTable.gameName })
       .from(gameSearchTable)
       .where(isStale)
       .execute()
-    if (!closed.length) {
+    if (!stale.length) {
       return []
     }
 
-    await this.db
-      .update(gameSearchTable)
-      .set({ status: GameSearchStatus.DONE, statusChangedAt: now })
-      .where(
-        and(
-          inArray(
-            gameSearchTable.id,
-            closed.map((search) => search.id),
-          ),
-          isStale,
-        ),
-      )
-      .execute()
+    // one update per search, as only its affected rows tell whether this one closed it or whether it was started or
+    // reopened in between, whose players must not hear that it closed
+    const updated = await Promise.all(
+      stale.map(async (search) => {
+        const result = await this.db
+          .update(gameSearchTable)
+          .set({ status: GameSearchStatus.DONE, statusChangedAt: now })
+          .where(and(eq(gameSearchTable.id, search.id), isStale))
+          .execute()
+        return result[0].affectedRows > 0
+      }),
+    )
+    const closed = stale.filter((_, index) => updated[index])
+    if (!closed.length) {
+      return []
+    }
 
     const players = await this.db
       .select({

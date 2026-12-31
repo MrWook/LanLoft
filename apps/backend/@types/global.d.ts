@@ -35,6 +35,9 @@ declare module 'fastify' {
     name: string
     // published to the clients of the live updates once the route succeeded, see plugins/liveUpdates.ts
     liveUpdateTopics?: LiveUpdateTopic[]
+    // the permissions the handler checks by name, which no route carries, so a group can be granted them, see
+    // getGrantablePermissions.ts
+    checkedPermissions?: string[]
   }
 }
 declare global {

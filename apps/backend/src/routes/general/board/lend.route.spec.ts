@@ -37,6 +37,7 @@ describe('PUT /general/board/:id/lend', () => {
         config: {
           name: 'boardLend',
           isPermissionNeeded: true,
+          checkedPermissions: ['boardModerate'],
           liveUpdateTopics: [LiveUpdateTopic.BOARD],
         },
       },

@@ -26,6 +26,7 @@ describe('DELETE /general/board/:id', () => {
         config: {
           name: 'boardDelete',
           isPermissionNeeded: true,
+          checkedPermissions: ['boardModerate'],
           liveUpdateTopics: [LiveUpdateTopic.BOARD],
         },
       },

@@ -85,4 +85,71 @@ describe('getGrantablePermissions', () => {
       },
     ])
   })
+
+  it('should list the permissions a route checks by name, in the area of that route', async () => {
+    const app = await setupFastify()
+    await app.register(pluginRoutes)
+    await app.register(
+      async (board) => {
+        board.put(
+          '/:id',
+          {
+            config: {
+              name: 'boardEdit',
+              isPermissionNeeded: true,
+              checkedPermissions: ['boardModerate'],
+            },
+          },
+          async () => 'ok',
+        )
+        board.delete(
+          '/:id',
+          {
+            config: {
+              name: 'boardDelete',
+              isPermissionNeeded: true,
+              // a route's own name stays with that route
+              checkedPermissions: ['boardModerate', 'boardEdit'],
+            },
+          },
+          async () => 'ok',
+        )
+        // a public route grants nothing it checks
+        board.get(
+          '',
+          {
+            config: {
+              name: 'boardPublic',
+              isPermissionNeeded: false,
+              checkedPermissions: ['boardSecret'],
+            },
+          },
+          async () => 'ok',
+        )
+      },
+      { prefix: '/api/general/board' },
+    )
+    await app.ready()
+
+    expect(getGrantablePermissions(app.routes)).toEqual([
+      {
+        name: 'boardDelete',
+        method: 'DELETE',
+        url: '/api/general/board/:id',
+        area: 'generalBoard',
+      },
+      {
+        name: 'boardEdit',
+        method: 'PUT',
+        url: '/api/general/board/:id',
+        area: 'generalBoard',
+      },
+      {
+        name: 'boardModerate',
+        method: 'PUT',
+        url: '/api/general/board/:id',
+        area: 'generalBoard',
+      },
+    ])
+  })
 })

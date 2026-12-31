@@ -9,6 +9,8 @@ import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import editUserRoute from './edit.route'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
@@ -175,6 +177,57 @@ describe('PUT /admin/users/edit/:id', () => {
       username: 'admin',
       passwordChangedAt: passwordChangedAt!.getTime() / 1000,
     })
+  })
+
+  it('should tell a registered user that they were activated', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      ...existingUser,
+      status: UserStatus.REGISTERED,
+    })
+    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: body,
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledWith(
+      [3],
+      NotificationKey.SIGN_UP_APPROVED,
+      {},
+      1,
+    )
+  })
+
+  it.each([
+    ['an active user is edited', UserStatus.ACTIVE, UserStatus.ACTIVE],
+    ['a registered user is blocked', UserStatus.REGISTERED, UserStatus.BLOCKED],
+    ['a blocked user is activated', UserStatus.BLOCKED, UserStatus.ACTIVE],
+  ])('should tell nobody when %s', async (_, before, after) => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      ...existingUser,
+      status: before,
+    })
+    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, status: after },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).not.toHaveBeenCalled()
   })
 
   it('should keep the existing password when none is sent', async () => {

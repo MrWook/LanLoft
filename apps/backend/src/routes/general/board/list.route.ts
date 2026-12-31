@@ -1,7 +1,9 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { listBoardPayloadSchema } from '@repo/shared/src/api/general/board/listBoard.schema'
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
-import canModerateBoard from './helper/canModerateBoard'
+import canModerateBoard, {
+  BOARD_MODERATE_PERMISSION,
+} from './helper/canModerateBoard'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -19,6 +21,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'boardList',
+        checkedPermissions: [BOARD_MODERATE_PERMISSION],
       },
     },
     async (request) => {

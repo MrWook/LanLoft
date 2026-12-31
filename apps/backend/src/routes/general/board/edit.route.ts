@@ -9,6 +9,7 @@ import { editBoardPostBodySchema } from '@repo/shared/src/api/general/board/edit
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import emptyToNull from './helper/emptyToNull'
 import loadPostOf from './helper/loadPostOf'
+import { BOARD_MODERATE_PERMISSION } from './helper/canModerateBoard'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -31,6 +32,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'boardEdit',
+        checkedPermissions: [BOARD_MODERATE_PERMISSION],
         liveUpdateTopics: [LiveUpdateTopic.BOARD],
       },
     },

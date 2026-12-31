@@ -9,6 +9,7 @@ import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import Notifier from './services/notifications/Notifier'
 import { NotificationKey } from './services/notifications/messages'
 
@@ -46,8 +47,9 @@ describe('routes', () => {
     await app.close()
   })
 
-  // a user of the seeded user group, which the status check of the authentication hook finds in the database
-  const attendeeCookie = async () => {
+  // a user of the seeded user group by default, which the status check of the authentication hook finds in the
+  // database
+  const attendeeCookie = async (permissionGroupId = 2) => {
     const username = `attendee-${Date.now()}-${Math.floor(Math.random() * 1000)}`
     const result = await app.db
       .insert(usersTable)
@@ -56,7 +58,7 @@ describe('routes', () => {
         password: 'somePassword',
         status: UserStatus.ACTIVE,
         isSuper: false,
-        permissionGroupId: 2,
+        permissionGroupId,
       })
       .execute()
     return {
@@ -64,7 +66,7 @@ describe('routes', () => {
         {
           userId: result[0].insertId,
           username,
-          permissionGroupId: 2,
+          permissionGroupId,
           isSuper: false,
         },
         { expiresIn: '1h' },
@@ -81,23 +83,25 @@ describe('routes', () => {
   })
 
   describe('permission groups', () => {
+    const adminCookie = () => ({
+      [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
+        {
+          userId: 1,
+          username: 'admin',
+          permissionGroupId: 1,
+          isSuper: true,
+        },
+        { expiresIn: '1h' },
+      ),
+    })
+
     const listPermissionGroups = async (): Promise<
       ListPermissionGroupsPayloadSchema & { statusCode: number }
     > => {
       const response = await app.inject({
         method: 'GET',
         url: '/api/admin/permission-groups',
-        cookies: {
-          [app.config.APP_STATIC.jwt.cookieName]: app.jwt.sign(
-            {
-              userId: 1,
-              username: 'admin',
-              permissionGroupId: 1,
-              isSuper: true,
-            },
-            { expiresIn: '1h' },
-          ),
-        },
+        cookies: adminCookie(),
       })
       return {
         ...response.json<ListPermissionGroupsPayloadSchema>(),
@@ -139,6 +143,58 @@ describe('routes', () => {
           routeNames: expect.arrayContaining(['pollVote', 'profileUpdate']),
         }),
       )
+    })
+
+    // boardModerate names no route, the board routes list it as a permission their handlers check
+    it('should grant boardModerate through a group, whose members then moderate the board', async () => {
+      const { grantablePermissions } = await listPermissionGroups()
+      expect(grantablePermissions).toContainEqual(
+        expect.objectContaining({
+          name: 'boardModerate',
+          area: 'generalBoard',
+        }),
+      )
+
+      const group = await app.inject({
+        method: 'POST',
+        url: '/api/admin/permission-groups',
+        cookies: adminCookie(),
+        payload: {
+          name: `Moderators ${Date.now()}`,
+          routeNames: ['boardDelete', 'boardModerate'],
+        },
+      })
+      expect(group.statusCode).toBe(200)
+
+      const post = await app.inject({
+        method: 'POST',
+        url: '/api/general/board',
+        cookies: await attendeeCookie(),
+        payload: { kind: BoardPostKind.FOUND, title: 'Headset', body: '' },
+      })
+      expect(post.statusCode).toBe(200)
+      const url = `/api/general/board/${post.json<{ id: number }>().id}`
+
+      // another attendee may not remove it, a member of the new group may
+      const asAttendee = await app.inject({
+        method: 'DELETE',
+        url,
+        cookies: await attendeeCookie(),
+      })
+      const asModerator = await app.inject({
+        method: 'DELETE',
+        url,
+        cookies: await attendeeCookie(group.json<{ id: number }>().id),
+      })
+
+      expect(asAttendee.statusCode).toBe(403)
+      expect(asModerator.statusCode).toBe(200)
+      // the board topic goes out in a batch a second later, which must not reach the live update specs below
+      const socket = await app.injectWS('/api/live-updates')
+      await new Promise((resolve) => {
+        socket.once('message', resolve)
+      })
+      socket.terminate()
     })
 
     // the admin page shows the name of a permission or an area when it has no label, a new route gets one here

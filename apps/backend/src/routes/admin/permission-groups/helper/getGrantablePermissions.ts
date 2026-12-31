@@ -18,28 +18,45 @@ const toAreaKey = (prefix: string) =>
     .join('')
 
 // The permissions to choose from are the names of the routes that need one, the routes table of earlier versions
-// is gone. A name that several routes share is one permission for all of them, so it is listed once
+// is gone. A name that several routes share is one permission for all of them, so it is listed once. A route also
+// lists the permissions its handler checks by name in `config.checkedPermissions` (boardModerate), as no route
+// carries those names and they could not be granted otherwise; they belong to the area of that route
 const getGrantablePermissions = (
   fastifyRoutes: FastifyRoutes,
 ): GrantablePermissionEntry[] => {
   const grantablePermissions = new Map<string, GrantablePermissionEntry>()
+  const add = (name: string, route: RouteOptions) => {
+    if (!grantablePermissions.has(name)) {
+      grantablePermissions.set(name, {
+        name,
+        method: route.method as string,
+        url: route.url,
+        area: toAreaKey((route as RegisteredRoute).prefix),
+      })
+    }
+  }
+  const permissionRoutes: RouteOptions[] = []
   fastifyRoutes.forEach((routes) => {
     routes.forEach((route) => {
-      const name = route.config?.name
       if (
-        name &&
         route.config?.isPermissionNeeded &&
         // the implicit HEAD route of a GET route
-        route.method !== 'HEAD' &&
-        !grantablePermissions.has(name)
+        route.method !== 'HEAD'
       ) {
-        grantablePermissions.set(name, {
-          name,
-          method: route.method as string,
-          url: route.url,
-          area: toAreaKey((route as RegisteredRoute).prefix),
-        })
+        permissionRoutes.push(route)
       }
+    })
+  })
+  // the own names first, so a name that is also a route's keeps the method and url of that route
+  permissionRoutes.forEach((route) => {
+    const name: unknown = route.config?.name
+    if (typeof name === 'string' && name) {
+      add(name, route)
+    }
+  })
+  permissionRoutes.forEach((route) => {
+    route.config?.checkedPermissions?.forEach((name) => {
+      add(name, route)
     })
   })
   return [...grantablePermissions.values()].sort((a, b) =>
