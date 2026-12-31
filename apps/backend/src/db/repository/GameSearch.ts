@@ -225,25 +225,46 @@ class GameSearchRepository {
   // Sets the open searches whose status last changed more than GAME_SEARCH_OPEN_HOURS ago, and the running ones more
   // than GAME_SEARCH_RUNNING_HOURS ago, to done; resolves how many it closed
   async closeStale(now: Date): Promise<number> {
+    const isStale = or(
+      and(
+        eq(gameSearchTable.status, GameSearchStatus.OPEN),
+        lt(
+          gameSearchTable.statusChangedAt,
+          subHours(now, GAME_SEARCH_OPEN_HOURS),
+        ),
+      ),
+      and(
+        eq(gameSearchTable.status, GameSearchStatus.RUNNING),
+        lt(
+          gameSearchTable.statusChangedAt,
+          subHours(now, GAME_SEARCH_RUNNING_HOURS),
+        ),
+      ),
+    )
+
+    // finds the stale searches without locking and updates them by id, so the update locks the rows before their
+    // status index records, as the status changes do; an update that went through the status index would lock in the
+    // reverse order and could deadlock with them. The update checks the staleness again under the lock, so a search
+    // started or reopened in between stays as it is.
+    const staleSearches = await this.db
+      .select({ id: gameSearchTable.id })
+      .from(gameSearchTable)
+      .where(isStale)
+      .execute()
+    if (!staleSearches.length) {
+      return 0
+    }
+
     const result = await this.db
       .update(gameSearchTable)
       .set({ status: GameSearchStatus.DONE, statusChangedAt: now })
       .where(
-        or(
-          and(
-            eq(gameSearchTable.status, GameSearchStatus.OPEN),
-            lt(
-              gameSearchTable.statusChangedAt,
-              subHours(now, GAME_SEARCH_OPEN_HOURS),
-            ),
+        and(
+          inArray(
+            gameSearchTable.id,
+            staleSearches.map((search) => search.id),
           ),
-          and(
-            eq(gameSearchTable.status, GameSearchStatus.RUNNING),
-            lt(
-              gameSearchTable.statusChangedAt,
-              subHours(now, GAME_SEARCH_RUNNING_HOURS),
-            ),
-          ),
+          isStale,
         ),
       )
       .execute()

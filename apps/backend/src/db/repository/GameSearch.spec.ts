@@ -805,5 +805,54 @@ describe('GameSearchRepository', () => {
         ]).toContain(outcome)
       }
     })
+
+    // The reopen holds the search's row, as a status change does, while the closer comes in. The closer finds the search
+    // stale, waits for the row and then finds it reopened. A closer that locked the search's status index record before
+    // the row would hold the record the reopen has to change, and the two would deadlock.
+    it('should leave a search that is reopened while the stale searches close', async () => {
+      const now = nowInSeconds()
+      const creator = await seedUser()
+      const id = await seedSearch(creator.id, {
+        status: GameSearchStatus.RUNNING,
+        statusChangedAt: secondsBefore(now, 6 * 60 * 60 + 1),
+      })
+      // the closer's own connection, so its thread can be watched
+      const connection = await pool.getConnection()
+      let closing: Promise<number> | undefined
+
+      try {
+        await poolDb.transaction(
+          async (transaction) => {
+            await transaction
+              .select({ id: gameSearchTable.id })
+              .from(gameSearchTable)
+              .where(eq(gameSearchTable.id, id))
+              .for('update')
+              .execute()
+            closing = new GameSearchRepository(
+              drizzle({ client: connection }),
+            ).closeStale(now)
+            await waitForLockWait(connection.threadId)
+            await transaction
+              .update(gameSearchTable)
+              .set({ status: GameSearchStatus.OPEN, statusChangedAt: now })
+              .where(eq(gameSearchTable.id, id))
+              .execute()
+          },
+          { isolationLevel: 'read committed' },
+        )
+
+        await expect(closing).resolves.toEqual(expect.any(Number))
+      } finally {
+        // the closer may still run when the test failed before the reopen ended
+        await closing?.catch(() => undefined)
+        connection.release()
+      }
+      const search = await repository.findSearch(id)
+      expect({
+        status: search?.status,
+        statusChangedAt: search?.statusChangedAt,
+      }).toEqual({ status: GameSearchStatus.OPEN, statusChangedAt: now })
+    })
   })
 })
