@@ -128,6 +128,45 @@ describe('PUT /profile', () => {
     expect(updateMock).not.toHaveBeenCalled()
   })
 
+  // The trim pattern backtracks over long runs of whitespace, so a huge value has to be refused before it runs.
+  it.each(['nickname', 'steam'])(
+    'should refuse a %s of 100k spaces quickly',
+    async (field) => {
+      const updateMock = vi
+        .spyOn(UsersRepository.prototype, 'updateProfile')
+        .mockResolvedValue('ok')
+      const app = await setupApp()
+      const startedAt = performance.now()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/',
+        payload: { ...payload, [field]: `${' '.repeat(100_000)}x x` },
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(performance.now() - startedAt).toBeLessThan(1000)
+      expect(updateMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should accept a nickname with the whole whitespace allowance', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(null)
+    const updateMock = vi
+      .spyOn(UsersRepository.prototype, 'updateProfile')
+      .mockResolvedValue('ok')
+    const app = await setupApp()
+    const nickname = `${' '.repeat(32)}${'x'.repeat(32)}${' '.repeat(32)}`
+
+    await app.inject({
+      method: 'PUT',
+      url: '/',
+      payload: { ...payload, nickname },
+    })
+
+    expect(updateMock).toHaveBeenCalledWith(5, { ...payload, nickname })
+  })
+
   // the repository stores the trimmed value, so only that counts against the limit
   it.each([
     ['nickname', `  ${'x'.repeat(32)}  `],

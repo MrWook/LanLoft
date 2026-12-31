@@ -13,8 +13,12 @@ export const PROFILE_FIELD_MAX_LENGTHS = {
 
 // The backend stores the value trimmed, so the limit counts only what lies between the surrounding whitespace: up to
 // maxLength characters that start and end with a non-space. maxLength itself would count the spaces as well.
+// The pattern backtracks over long runs of whitespace in time that grows with the square of the length, so the raw
+// value is capped first (AJV checks maxLength before the pattern), with room for the spaces a paste brings along.
+const WHITESPACE_ALLOWANCE = 64
 const trimmedString = (maxLength: number) =>
   nullableString({
+    maxLength: maxLength + WHITESPACE_ALLOWANCE,
     pattern: `^\\s*(?:\\S(?:[\\s\\S]{0,${maxLength - 2}}\\S)?)?\\s*$`,
   })
 
