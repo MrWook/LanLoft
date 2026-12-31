@@ -64,6 +64,7 @@
                     v-if="canOffer(shift)"
                     size="small"
                     variant="tonal"
+                    :loading="$duty.isSwapping(shift.id)"
                     data-testid="duty-offer"
                     @click="$duty.offer(shift)"
                   >
@@ -73,6 +74,7 @@
                     v-if="canWithdraw(shift)"
                     size="small"
                     variant="tonal"
+                    :loading="$duty.isSwapping(shift.id)"
                     data-testid="duty-withdraw"
                     @click="$duty.withdraw(shift)"
                   >
@@ -83,6 +85,7 @@
                     size="small"
                     color="primary"
                     variant="tonal"
+                    :loading="$duty.isSwapping(shift.id)"
                     data-testid="duty-take"
                     @click="$duty.take(shift)"
                   >

@@ -103,19 +103,31 @@ export default function useDuty() {
     )
   }
 
+  // The shifts whose swap request is running, so a double click sends one request and the buttons can show it.
+  const swappingIds = ref<number[]>([])
+  const isSwapping = (id: number) => swappingIds.value.includes(id)
+
   // A refused swap (taken meanwhile, started) leaves the list stale, so it reloads whatever the answer was.
   const swapAndReload = async (
     shift: DutyShiftEntry,
     method: 'post' | 'delete',
     path: 'offer' | 'take',
   ) => {
-    const result = await useApiCall(
-      `${apiBasePath}/${shift.id}/${path}`,
-      { method },
-      `pages.duty.toast.${method === 'delete' ? 'withdraw' : path}`,
-    )
-    await load()
-    return Boolean(result)
+    if (isSwapping(shift.id)) {
+      return false
+    }
+    swappingIds.value.push(shift.id)
+    try {
+      const result = await useApiCall(
+        `${apiBasePath}/${shift.id}/${path}`,
+        { method },
+        `pages.duty.toast.${method === 'delete' ? 'withdraw' : path}`,
+      )
+      await load()
+      return Boolean(result)
+    } finally {
+      swappingIds.value = swappingIds.value.filter((id) => id !== shift.id)
+    }
   }
 
   const offer = async (shift: DutyShiftEntry) =>
@@ -155,6 +167,7 @@ export default function useDuty() {
     create,
     update,
     remove,
+    isSwapping,
     offer,
     withdraw,
     take,

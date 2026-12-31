@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/vue'
+import { fireEvent, screen, within } from '@testing-library/vue'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
-import { fireEvent } from '@testing-library/vue'
 import useUser from '~/composables/useUser'
 import DutyPage from './duty.vue'
 
@@ -114,6 +113,29 @@ describe('duty page', () => {
       )
       expect(screen.queryByTestId('duty-take')).toBeNull()
       expect(screen.queryByTestId('duty-withdraw')).toBeNull()
+    })
+
+    it('sends one request when a swap button is clicked twice', async () => {
+      const list = [shift(3, ...upcoming)]
+      let answerOffer: (value: unknown) => void = vi.fn()
+      vi.mocked(useApiCall).mockImplementation(async (url) => {
+        if (url === '/general/duty/3/offer') {
+          return await new Promise((resolve) => {
+            answerOffer = resolve
+          })
+        }
+        return { shifts: list }
+      })
+      await renderAsyncComponent(DutyPage)
+      const button = await screen.findByTestId('duty-offer')
+      await fireEvent.click(button)
+      await fireEvent.click(button)
+      answerOffer(true)
+
+      const offerCalls = vi
+        .mocked(useApiCall)
+        .mock.calls.filter(([url]) => url === '/general/duty/3/offer')
+      expect(offerCalls).toHaveLength(1)
     })
 
     it('withdraws an own offered shift', async () => {

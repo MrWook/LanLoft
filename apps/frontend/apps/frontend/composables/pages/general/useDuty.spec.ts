@@ -206,6 +206,27 @@ describe('useDuty', () => {
     ])
   })
 
+  it('refuses a second swap of a shift while its first one runs', async () => {
+    let answer: (value: unknown) => void = vi.fn()
+    vi.mocked(useApiCall).mockImplementation(async (url) =>
+      url === '/general/duty/1/offer'
+        ? // eslint-disable-next-line compat/compat
+          await new Promise((resolve) => {
+            answer = resolve
+          })
+        : { shifts: [evening] },
+    )
+    const $duty = useDuty()
+
+    const first = $duty.offer(evening)
+    expect($duty.isSwapping(1)).toBe(true)
+    expect(await $duty.withdraw(evening)).toBe(false)
+    answer(true)
+    expect(await first).toBe(true)
+
+    expect($duty.isSwapping(1)).toBe(false)
+  })
+
   it('reloads and reports false when a swap is refused', async () => {
     vi.mocked(useApiCall).mockImplementation(async (url) =>
       url === '/general/duty/1/take' ? null : { shifts: [evening] },
