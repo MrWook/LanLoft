@@ -100,11 +100,11 @@ describe('Notifier', () => {
     const { notifier, create, findValue } = setup()
     findValue.mockResolvedValue('de')
 
-    await notifier.notify([3], NotificationKey.SIGN_UP_APPROVED)
+    await notifier.notify([3], NotificationKey.SEAT_ASSIGNED, { seat: 'A1' })
 
     expect(findValue).toHaveBeenCalledWith('language')
     expect(create).toHaveBeenCalledWith(
-      { message: 'Deine Anmeldung wurde freigegeben.', createdAt: NOW },
+      { message: 'Dir wurde der Platz A1 zugewiesen.', createdAt: NOW },
       [3],
     )
   })

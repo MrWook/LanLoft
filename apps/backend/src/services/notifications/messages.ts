@@ -8,7 +8,6 @@ export enum NotificationKey {
   RESULT_SETTLED = 'resultSettled',
   GAME_SEARCH_CLOSED = 'gameSearchClosed',
   SEAT_ASSIGNED = 'seatAssigned',
-  SIGN_UP_APPROVED = 'signUpApproved',
 }
 
 type Language = 'de' | 'en'
@@ -27,7 +26,6 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.GAME_SEARCH_CLOSED]:
       'Die Spielersuche für {game} ist geschlossen.',
     [NotificationKey.SEAT_ASSIGNED]: 'Dir wurde der Platz {seat} zugewiesen.',
-    [NotificationKey.SIGN_UP_APPROVED]: 'Deine Anmeldung wurde freigegeben.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -40,7 +38,6 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.GAME_SEARCH_CLOSED]:
       'The player search for {game} is closed.',
     [NotificationKey.SEAT_ASSIGNED]: 'You have been assigned seat {seat}.',
-    [NotificationKey.SIGN_UP_APPROVED]: 'Your sign-up has been approved.',
   },
 }
 
