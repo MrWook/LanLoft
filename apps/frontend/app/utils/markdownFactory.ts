@@ -1,14 +1,42 @@
-import { Marked, type Tokens } from 'marked'
-import xss from 'xss'
+import { Marked, type TokenizerAndRendererExtension, type Tokens } from 'marked'
+import xss, { getDefaultWhiteList } from 'xss'
 import {
   createHeadingIdCounter,
   HEADING_CUSTOM_ID_REGEX,
   toHeadingId,
 } from '@repo/shared/src/markdown/headingIds'
 
+export interface ChatMarkdownOptions {
+  readonly nicknameOf: (userId: number) => string | undefined
+  readonly viewerId: number | null
+  // shown after the @ for an id without a nickname, an i18n text of the caller
+  readonly unknownName: string
+}
+
+const MENTION_CLASS = 'chat-mention'
+const MENTION_SELF_CLASS = 'chat-mention chat-mention--self'
+
 // siehe https://github.com/leizongmin/js-xss für options
-const sanitizeInput = (text: string) =>
+const sanitizeInput = (text: string, isChat: boolean) =>
   xss(text, {
+    // a span exists only for the mention chips, never for typed html
+    whiteList: isChat
+      ? {
+          ...getDefaultWhiteList(),
+          span: ['class', 'data-user-id'],
+        }
+      : getDefaultWhiteList(),
+    onTagAttr(tag, name, value) {
+      if (tag !== 'span') {
+        return undefined // default behaviour
+      }
+      // only the values the mention renderer writes survive, anything else is dropped
+      const isAllowed =
+        (name === 'class' &&
+          (value === MENTION_CLASS || value === MENTION_SELF_CLASS)) ||
+        (name === 'data-user-id' && /^\d+$/.test(value))
+      return isAllowed ? `${name}="${value}"` : ''
+    },
     onIgnoreTagAttr(tag, name, value) {
       if (name === 'id' && /^h\d$/.test(tag)) {
         return `id="${toHeadingId(value)}"`
@@ -32,10 +60,40 @@ const escapeHtml = (text: string) =>
 const autoLinkRegex =
   /^<(?:(?:https?|ftp|dict):\/\/|(?:mailto:)?[-.\w]+@[-a-z0-9]+(?:\.[-a-z0-9]+)*\.[a-z]+>)/i
 
+// a mention token, digits only: <@123>
+const mentionRegex = /^<@(\d+)>/
+
 // <www.…> links, CommonMark autolinks need a scheme
 const wwwLinkRegex = /^<(www\.[^'"<>\s]+)>/
 
-export default function markdownFactory(api: string) {
+// extensions run before the built-in html and autolink tokenizers, so <@123> never reaches them
+const mentionExtension = (
+  chat: ChatMarkdownOptions,
+): TokenizerAndRendererExtension => ({
+  name: 'chatMention',
+  level: 'inline',
+  start: (src) => src.indexOf('<@'),
+  tokenizer(src) {
+    const match = mentionRegex.exec(src)
+    return match
+      ? { type: 'chatMention', raw: match[0], text: match[1] }
+      : undefined
+  },
+  renderer: (token) => {
+    // the id is parsed to an integer, so no typed text reaches the attribute
+    const userId = Number.parseInt(String(token.text), 10)
+    const nickname = chat.nicknameOf(userId) ?? chat.unknownName
+    const cssClass =
+      userId === chat.viewerId ? MENTION_SELF_CLASS : MENTION_CLASS
+    return `<span class="${cssClass}" data-user-id="${userId}">@${escapeHtml(nickname)}</span>`
+  },
+})
+
+export default function markdownFactory(
+  api: string,
+  options?: { readonly chat?: ChatMarkdownOptions },
+): (markdown: string) => string {
+  const chat = options?.chat
   let uniqueHeadingId = createHeadingIdCounter()
 
   const marked = new Marked({
@@ -68,6 +126,11 @@ export default function markdownFactory(api: string) {
         return `<h${depth} id="${uniqueHeadingId(id)}">${content}</h${depth}>\n`
       },
       image({ href, title, text }) {
+        if (chat) {
+          // chat shows no images, the link leaves the choice to open it; the sanitizer drops an unsafe href
+          const label = text === '' ? href : text
+          return `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`
+        }
         // an upload of the API, stored without its url
         const src =
           href.startsWith('/static') || href.startsWith('/public/')
@@ -97,11 +160,15 @@ export default function markdownFactory(api: string) {
           return `<a href="http://${text}">${text}</a>`
         },
       },
+      ...(chat ? [mentionExtension(chat)] : []),
     ],
   })
 
   return (markdown: string) => {
     uniqueHeadingId = createHeadingIdCounter()
-    return sanitizeInput(marked.parse(markdown, { async: false }).trim())
+    return sanitizeInput(
+      marked.parse(markdown, { async: false }).trim(),
+      chat !== undefined,
+    )
   }
 }

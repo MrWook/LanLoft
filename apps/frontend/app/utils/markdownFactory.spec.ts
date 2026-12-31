@@ -205,3 +205,113 @@ describe('markdownFactory heading ids', () => {
     expect(ids).toEqual(['wi-fi-', 'wi-fi-1', 'break'])
   })
 })
+
+describe('markdownFactory in chat mode', () => {
+  const nicknames: Record<number, string> = {
+    1: 'Anna',
+    2: '<img src=x onerror=alert(1)>',
+  }
+  const renderChat = (viewerId: number | null = null) =>
+    markdownFactory('http://api.test', {
+      chat: {
+        nicknameOf: (userId) => nicknames[userId],
+        viewerId,
+        unknownName: 'unknown',
+      },
+    })
+
+  it('renders a mention token as a chip with the current nickname', () => {
+    expect(renderChat()('hi <@1>!')).toBe(
+      '<p>hi <span class="chat-mention" data-user-id="1">@Anna</span>!</p>',
+    )
+  })
+
+  it('shows an unknown id as the unknown text', () => {
+    expect(renderChat()('<@99>')).toBe(
+      '<p><span class="chat-mention" data-user-id="99">@unknown</span></p>',
+    )
+  })
+
+  it('marks a mention of the viewer', () => {
+    expect(renderChat(1)('<@1> <@3>')).toContain(
+      '<span class="chat-mention chat-mention--self" data-user-id="1">@Anna</span>',
+    )
+  })
+
+  it.each(['<@abc>', '<@>', '<@1a>', '<@-1>'])(
+    'keeps %s as literal text',
+    (markdown) => {
+      const html = renderChat()(markdown)
+
+      expect(html).not.toContain('<span')
+      expect(html).toContain('&lt;@')
+    },
+  )
+
+  it('escapes a nickname that contains html', () => {
+    const html = renderChat()('<@2>')
+
+    expect(html).not.toContain('<img')
+    expect(html).toContain('&lt;img')
+  })
+
+  it('renders an image as its link', () => {
+    expect(renderChat()('![a cat](https://example.com/cat.png)')).toBe(
+      '<p><a href="https://example.com/cat.png">a cat</a></p>',
+    )
+  })
+
+  it('uses the href as the label of an image without alt text', () => {
+    expect(renderChat()('![](https://example.com/cat.png)')).toBe(
+      '<p><a href="https://example.com/cat.png">https://example.com/cat.png</a></p>',
+    )
+  })
+
+  it('never renders an image with a javascript src as a link or image', () => {
+    const html = renderChat()('![x](javascript:alert(1))')
+
+    expect(html).not.toContain('<img')
+    expect(html).not.toContain('href="javascript')
+    expect(html).not.toContain('javascript:alert(1)">')
+  })
+
+  it('does not make a javascript link clickable', () => {
+    const html = renderChat()('[x](javascript:alert(1))')
+
+    expect(html).not.toMatch(/href=["']?javascript/i)
+  })
+
+  it('escapes a script tag', () => {
+    const html = renderChat()('<script>alert(1)</script>')
+
+    expect(html).not.toContain('<script')
+    expect(html).toContain('&lt;script&gt;')
+  })
+
+  it('does not let a typed span keep its handler or style', () => {
+    const html = renderChat()(
+      '<span class="chat-mention" data-user-id="1" onclick="alert(1)" style="x:y">hi</span>',
+    )
+
+    expect(html).not.toContain('<span')
+    expect(html).toContain('&lt;span')
+  })
+
+  it('keeps bold, strike, code blocks, quotes and lists', () => {
+    const html = renderChat()(
+      '**b** ~~s~~\n\n```\ncode\n```\n\n> quote\n\n- one\n- two',
+    )
+
+    expect(html).toContain('<strong>b</strong>')
+    expect(html).toContain('<del>s</del>')
+    expect(html).toContain('<pre><code>code\n</code></pre>')
+    expect(html).toContain('<blockquote>')
+    expect(html).toContain('<li>two</li>')
+  })
+
+  it('keeps images as images outside of chat mode', () => {
+    expect(
+      markdownFactory('http://api.test')('![a](https://x.test/a.png)'),
+    ).toContain('<img')
+  })
+})
