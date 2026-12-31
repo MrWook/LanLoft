@@ -187,6 +187,11 @@ export const exportProfilePayloadSchema = Type.Object({
   etiPlayerLinks: Type.Array(exportEtiPlayerLinkSchema),
   // The areas the user turned off
   notificationMutes: Type.Array(Type.String()),
+  // The user's own order of the home page's sections (null follows the party's default) and the ones they hid
+  homeLayout: Type.Object({
+    order: Type.Union([Type.Array(Type.String()), Type.Null()]),
+    hiddenSections: Type.Array(Type.String()),
+  }),
   auditEntries: Type.Array(exportAuditEntrySchema),
 })
 

@@ -43,6 +43,7 @@ const payload = {
   balanceCard: null,
   etiPlayerLinks: [],
   notificationMutes: [],
+  homeLayout: { order: null, hiddenSections: [] },
   auditEntries: [],
 }
 

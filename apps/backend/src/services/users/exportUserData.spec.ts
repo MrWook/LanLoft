@@ -12,6 +12,8 @@ import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
 import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
 import etiPlayerLinksTable from '~/src/db/schema/independent/etiPlayerLinks'
 import notificationMutesTable from '~/src/db/schema/notificationMutes'
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import homeLayoutsTable from '~/src/db/schema/homeLayouts'
 import { EtiPlayerSource } from '~/src/db/schema/independent/etiPlayers'
 import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import ordersTable from '~/src/db/schema/orders/orders'
@@ -109,6 +111,11 @@ describe('exportUserData', () => {
     await db
       .insert(notificationMutesTable)
       .values({ userId, area: `${label}-area` })
+    await db.insert(homeLayoutsTable).values({
+      userId,
+      sectionOrder: [...HOME_SECTIONS].reverse().join(','),
+      hiddenSections: label === 'first' ? 'server' : 'weekend',
+    })
   }
 
   it('should export only the rows of the user', async () => {
@@ -151,6 +158,8 @@ describe('exportUserData', () => {
       'first-machine',
     ])
     expect(result!.notificationMutes).toEqual(['first-area'])
+    expect(result!.homeLayout.hiddenSections).toEqual(['server'])
+    expect(result!.homeLayout.order).toEqual([...HOME_SECTIONS].reverse())
     expect(JSON.stringify(result)).not.toContain('second')
   })
 
@@ -211,6 +220,7 @@ describe('exportUserData', () => {
       balanceCard: null,
       etiPlayerLinks: [],
       notificationMutes: [],
+      homeLayout: { order: null, hiddenSections: [] },
       auditEntries: [],
     })
     expect(new Date(result!.exportedAt).getTime()).not.toBeNaN()

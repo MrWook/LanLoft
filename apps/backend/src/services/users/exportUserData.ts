@@ -31,6 +31,7 @@ import dutyShiftsTable from '../../db/schema/dutyShifts'
 import balanceCardsTable from '../../db/schema/orders/balanceCards'
 import etiPlayerLinksTable from '../../db/schema/independent/etiPlayerLinks'
 import notificationMutesTable from '../../db/schema/notificationMutes'
+import HomeLayoutsRepository from '../../db/repository/HomeLayouts'
 
 const toIso = (date: Date) => date.toISOString()
 const toNullableIso = (date: Date | null) => (date ? toIso(date) : null)
@@ -318,6 +319,8 @@ const exportUserData = async (
     .orderBy(asc(notificationMutesTable.area))
     .execute()
 
+  const homeLayout = await new HomeLayoutsRepository(db).find(userId)
+
   return {
     exportedAt: toIso(new Date()),
     profile: {
@@ -408,6 +411,7 @@ const exportUserData = async (
       linkedAt: toIso(link.linkedAt),
     })),
     notificationMutes: notificationMutes.map((mute) => mute.area),
+    homeLayout,
     auditEntries: auditEntries.map((entry) => ({
       createdAt: toIso(entry.createdAt),
       method: entry.method,

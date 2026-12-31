@@ -1,6 +1,7 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import settingsTable from '../schema/independent/settings'
 import { DEFAULT_TIME_ZONE } from '../repository/Settings'
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 
 export default async function seedSettings(db: MySql2Database) {
   await db
@@ -70,6 +71,11 @@ export default async function seedSettings(db: MySql2Database) {
       {
         name: 'quietHoursEnd',
         value: '09:00',
+      },
+      {
+        // the default order of the movable sections of the home page; a player may use their own
+        name: 'homeSections',
+        value: HOME_SECTIONS.join(','),
       },
     ])
     .execute()
