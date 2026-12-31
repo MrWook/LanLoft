@@ -9,26 +9,45 @@ const SECRET_KEY = /password|token|secret|p256dh|^auth$|^keys$/i
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+interface Limits {
+  maxDepth: number
+  maxArrayEntries: number
+}
+
+const BODY_LIMITS: Limits = {
+  maxDepth: MAX_DEPTH,
+  maxArrayEntries: MAX_ARRAY_ENTRIES,
+}
+// The explicit change is never cut, so only its secrets are replaced.
+const CHANGE_LIMITS: Limits = {
+  maxDepth: Infinity,
+  maxArrayEntries: Infinity,
+}
+
 const redact = (
   value: unknown,
   depth: number,
   seen: WeakSet<object>,
+  limits: Limits,
 ): unknown => {
   if (value === null || value === undefined) return value
   if (typeof value === 'bigint') return value.toString()
   if (typeof value === 'function' || typeof value === 'symbol') return undefined
   if (typeof value !== 'object') return value
-  if (value instanceof Date) return value.toISOString()
+  // An invalid date would throw in toISOString, and JSON shows it as null as well.
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString()
+  }
   if (seen.has(value)) return '[circular]'
-  if (depth >= MAX_DEPTH) return '…'
+  if (depth >= limits.maxDepth) return '…'
   seen.add(value)
   try {
     if (Array.isArray(value)) {
       const entries = value
-        .slice(0, MAX_ARRAY_ENTRIES)
-        .map((entry) => redact(entry, depth + 1, seen))
-      if (value.length > MAX_ARRAY_ENTRIES) {
-        entries.push(`…+${value.length - MAX_ARRAY_ENTRIES}`)
+        .slice(0, limits.maxArrayEntries)
+        .map((entry) => redact(entry, depth + 1, seen, limits))
+      if (value.length > limits.maxArrayEntries) {
+        entries.push(`…+${value.length - limits.maxArrayEntries}`)
       }
       return entries
     }
@@ -39,13 +58,13 @@ const redact = (
       return part.filename
     }
     if (part.type === 'field' && 'value' in part) {
-      return redact(part.value, depth + 1, seen)
+      return redact(part.value, depth + 1, seen, limits)
     }
     const result: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(part)) {
       result[key] = SECRET_KEY.test(key)
         ? REDACTED
-        : redact(entry, depth + 1, seen)
+        : redact(entry, depth + 1, seen, limits)
     }
     return result
   } finally {
@@ -66,10 +85,21 @@ export const summarizeChange = (
   body: unknown,
   change?: Record<string, unknown>,
 ): string | null => {
-  const redactedBody = redact(body, 0, new WeakSet())
-  const bodyPart = isRecord(redactedBody) ? redactedBody : {}
-  const hasBody = Object.keys(bodyPart).length > 0
-  const hasChange = change !== undefined && Object.keys(change).length > 0
+  const redactedBody = redact(body, 0, new WeakSet(), BODY_LIMITS)
+  const bodyPart =
+    isRecord(redactedBody) || Array.isArray(redactedBody) ? redactedBody : {}
+  const hasBody = Array.isArray(bodyPart)
+    ? bodyPart.length > 0
+    : Object.keys(bodyPart).length > 0
+  const redactedChange =
+    change === undefined
+      ? undefined
+      : (redact(change, 0, new WeakSet(), CHANGE_LIMITS) as Record<
+          string,
+          unknown
+        >)
+  const hasChange =
+    redactedChange !== undefined && Object.keys(redactedChange).length > 0
 
   if (!hasBody && !hasChange) {
     return null
@@ -78,9 +108,13 @@ export const summarizeChange = (
   if (!hasChange) return capBody(safeStringify(bodyPart))
 
   // The change is never cut: when it does not fit beside the body, the body gives way.
-  const merged = safeStringify({ ...bodyPart, ...change })
+  const merged = safeStringify(
+    Array.isArray(bodyPart)
+      ? { body: bodyPart, ...redactedChange }
+      : { ...bodyPart, ...redactedChange },
+  )
   if (merged.length <= AUDIT_CHANGE_MAX_LENGTH || !hasBody) return merged
-  return safeStringify({ body: '…', ...change })
+  return safeStringify({ body: '…', ...redactedChange })
 }
 
 const capBody = (json: string): string =>

@@ -86,6 +86,39 @@ describe('summarizeChange', () => {
     expect(parsed.text).toBeUndefined()
   })
 
+  it('redacts secrets in the explicit change without cutting it', () => {
+    const bookings = Array.from({ length: 30 }, (_, i) => ({ userId: i }))
+    const parsed = JSON.parse(
+      summarizeChange(
+        {},
+        { token: 'abc', nested: { newPassword: 'x' }, bookings },
+      )!,
+    )
+    expect(parsed.token).toBe(REDACTED)
+    expect(parsed.nested.newPassword).toBe(REDACTED)
+    expect(parsed.bookings).toHaveLength(30)
+  })
+
+  it('shows an invalid date as null instead of throwing', () => {
+    const parsed = JSON.parse(
+      summarizeChange({ at: new Date('nope'), on: new Date(0) })!,
+    )
+    expect(parsed).toEqual({ at: null, on: '1970-01-01T00:00:00.000Z' })
+  })
+
+  it('keeps an array body as a capped array', () => {
+    const body = Array.from({ length: 25 }, (_, i) => ({ id: i }))
+    const parsed = JSON.parse(summarizeChange(body)!)
+    expect(parsed).toHaveLength(21)
+    expect(parsed[0]).toEqual({ id: 0 })
+    expect(parsed[20]).toBe('…+5')
+  })
+
+  it('puts an array body beside the explicit change under body', () => {
+    const parsed = JSON.parse(summarizeChange([{ id: 1 }], { note: 'n' })!)
+    expect(parsed).toEqual({ body: [{ id: 1 }], note: 'n' })
+  })
+
   it('caps an array at 20 entries', () => {
     const parsed = JSON.parse(
       summarizeChange({ ids: Array.from({ length: 25 }, (_, i) => i) })!,

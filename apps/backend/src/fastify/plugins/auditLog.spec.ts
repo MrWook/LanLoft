@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import setupFastify from '../../../tests/setup/setupFastify'
 import registerMultipart from '../../../tests/setup/registerMultipart'
 import AuditLogRepository from '../../db/repository/AuditLog'
@@ -29,9 +29,20 @@ const permission = (name: string) => ({
   config: { name, isPermissionNeeded: true },
 })
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
+// A request is answered before its insert starts, so a test that expects no row first waits for a row it does expect.
+const foreignKeyError = () =>
+  Object.assign(
+    new Error(
+      'Cannot add or update a child row: CONSTRAINT `auditLog_userId_users_id_fkey` FOREIGN KEY (`userId`)',
+    ),
+    { code: 'ER_NO_REFERENCED_ROW_2' },
+  )
 
 describe('auditLog plugin', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it("logs a permission route's write with user, route pattern, target and change", async () => {
     const { app, createMock } = await setupApp()
     app.put('/items/:id', permission('itemsEdit'), async () => ({ ok: true }))
@@ -103,12 +114,18 @@ describe('auditLog plugin', () => {
       async () => ({}),
     )
 
+    app.post('/sentinel', permission('sentinel'), async () => ({}))
+
     await app.inject({ method: 'GET', url: '/read' })
     await app.inject({ method: 'POST', url: '/open' })
     await app.inject({ method: 'POST', url: '/optout' })
-    await settle()
+    await app.inject({ method: 'POST', url: '/sentinel' })
 
-    expect(createMock).not.toHaveBeenCalled()
+    // the sentinel's row is written last, so nothing of the others is on its way anymore
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(1)
+    })
+    expect(createMock.mock.calls[0][0].routeName).toBe('sentinel')
   })
 
   it('logs a GET with `audit: true`', async () => {
@@ -155,13 +172,18 @@ describe('auditLog plugin', () => {
       throw new Error('boom')
     })
 
+    app.post('/sentinel', permission('sentinel'), async () => ({}))
+
     const denied = await app.inject({ method: 'POST', url: '/denied' })
     const broken = await app.inject({ method: 'POST', url: '/broken' })
-    await settle()
+    await app.inject({ method: 'POST', url: '/sentinel' })
 
     expect(denied.statusCode).toBeGreaterThanOrEqual(400)
     expect(broken.statusCode).toBe(500)
-    expect(createMock).not.toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(1)
+    })
+    expect(createMock.mock.calls[0][0].routeName).toBe('sentinel')
   })
 
   it('answers unchanged when the write fails', async () => {
@@ -171,11 +193,12 @@ describe('auditLog plugin', () => {
     app.post('/items', permission('itemsCreate'), async () => ({ id: 1 }))
 
     const response = await app.inject({ method: 'POST', url: '/items' })
-    await settle()
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: 1 })
-    expect(errorSpy).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('logs an upload without touching the stream', async () => {
@@ -205,16 +228,102 @@ describe('auditLog plugin', () => {
     expect(createMock.mock.calls[0][0].change).toBe('{"file":"a.png"}')
   })
 
-  it('does not wait for the write', async () => {
+  it('answers while the write never finishes', async () => {
     const { app, createMock } = await setupApp()
     createMock.mockReturnValue(new Promise<void>(() => undefined))
-    app.post('/items', permission('itemsCreate'), async () => ({}))
+    app.post('/items', permission('itemsCreate'), async () => ({ ok: true }))
 
-    const response = await app.inject({ method: 'POST', url: '/items' })
+    // an insert awaited before the answer would leave this call pending, so the race fails it
+    const response = await Promise.race([
+      app.inject({ method: 'POST', url: '/items' }),
+      new Promise<never>((_resolve, reject) =>
+        setTimeout(() => {
+          reject(new Error('the answer waited for the insert'))
+        }, 1000),
+      ),
+    ])
 
     expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ ok: true })
     await vi.waitFor(() => {
       expect(createMock).toHaveBeenCalledTimes(1)
     })
+  })
+
+  it('waits for a pending write when the server closes', async () => {
+    const { app, createMock } = await setupApp()
+    let finish: () => void = () => undefined
+    createMock.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+    )
+    app.post('/items', permission('itemsCreate'), async () => ({}))
+    await app.inject({ method: 'POST', url: '/items' })
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(1)
+    })
+
+    let isClosed = false
+    const closing = app.close().then(() => {
+      isClosed = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(isClosed).toBe(false)
+
+    finish()
+    await closing
+    expect(isClosed).toBe(true)
+  })
+
+  it('writes the row of a user who deleted themselves without the user and with the name', async () => {
+    const { app, createMock } = await setupApp()
+    createMock
+      .mockRejectedValueOnce(foreignKeyError())
+      .mockResolvedValueOnce(undefined)
+    const errorSpy = vi.spyOn(app.log, 'error').mockReturnValue(undefined)
+    app.delete('/users/:id', permission('usersDelete'), async () => ({}))
+
+    const response = await app.inject({ method: 'DELETE', url: '/users/7' })
+
+    expect(response.statusCode).toBe(200)
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(2)
+    })
+    expect(createMock.mock.calls[0][0].userId).toBe(7)
+    expect(createMock.mock.calls[1][0]).toMatchObject({
+      userId: null,
+      username: 'alice',
+      routeName: 'usersDelete',
+      targetId: 7,
+      change: '{"deletedUser":"alice"}',
+    })
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('retries a foreign key failure once and logs a second failure', async () => {
+    const { app, createMock } = await setupApp()
+    createMock.mockRejectedValue(foreignKeyError())
+    const errorSpy = vi.spyOn(app.log, 'error').mockReturnValue(undefined)
+    app.post('/items', permission('itemsCreate'), async () => ({}))
+
+    await app.inject({ method: 'POST', url: '/items' })
+
+    await vi.waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+    })
+    expect(createMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('stores the pattern of the route without the query string', async () => {
+    const { app, createMock } = await setupApp()
+    app.put('/items/:id', permission('itemsEdit'), async () => ({}))
+
+    await app.inject({ method: 'PUT', url: '/items/5?secret=1' })
+
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(1)
+    })
+    expect(createMock.mock.calls[0][0].url).toBe('/items/:id')
   })
 })
