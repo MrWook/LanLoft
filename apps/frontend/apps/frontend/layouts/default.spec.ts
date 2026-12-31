@@ -34,7 +34,7 @@ const isSidebarBesideContent = () => {
     .classList.contains('v-navigation-drawer--temporary')
 }
 
-// jsdom's window is 1024px wide, below Vuetify's lg breakpoint (1280px) where
+// jsdom's window is 1024px wide, below Vuetify's lg breakpoint (1145px) where
 // the sidebar moves next to the content
 const jsdomWidth = window.innerWidth
 const setWindowWidth = (width: number) => {

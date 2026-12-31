@@ -18,14 +18,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.delete(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'userDelete' } },
+    { schema, config: { isPermissionNeeded: true, name: 'usersDelete' } },
     async (request) => {
       const usersRepository = new UsersRepository(fastify.db)
 
       const userData = await usersRepository.findById(request.params.id)
       if (userData?.isSuper) {
         throw fastify.customErrors.superUserDelete({
-          origin: 'userDelete',
+          origin: 'usersDelete',
         })
       }
 

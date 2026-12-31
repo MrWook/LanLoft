@@ -47,7 +47,9 @@ describe('DialogUser', () => {
     expect(screen.getByLabelText('pages.users.dialog.username')).toHaveValue('')
     expect(screen.getByLabelText('pages.users.dialog.password')).toHaveValue('')
     expect(screen.getByText('Admin')).toBeInTheDocument()
-    expect(screen.getByText(UserStatus.REGISTERED)).toBeInTheDocument()
+    expect(
+      screen.getByText(`pages.users.status.${UserStatus.REGISTERED}`),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'form.submit' }),
     ).toBeInTheDocument()
@@ -63,7 +65,10 @@ describe('DialogUser', () => {
 
   it.each([
     ['pages.users.dialog.permissionGroupId', ['Admin', 'Helper']],
-    ['pages.users.dialog.status', Object.values(UserStatus)],
+    [
+      'pages.users.dialog.status',
+      Object.values(UserStatus).map((status) => `pages.users.status.${status}`),
+    ],
   ])('should offer the options of %s', async (label, expected) => {
     renderComponent(DialogUser, { props: { modelValue: true } })
     await screen.findByText('pages.users.dialog.header')
@@ -101,7 +106,10 @@ describe('DialogUser', () => {
       'secret',
     )
     await selectOption('pages.users.dialog.permissionGroupId', 'Helper')
-    await selectOption('pages.users.dialog.status', UserStatus.ACTIVE)
+    await selectOption(
+      'pages.users.dialog.status',
+      `pages.users.status.${UserStatus.ACTIVE}`,
+    )
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
     const body = {
@@ -149,7 +157,9 @@ describe('DialogUser', () => {
     ).toHaveValue('gordon')
     expect(screen.getByLabelText('pages.users.dialog.password')).toHaveValue('')
     expect(screen.getByText('Helper')).toBeInTheDocument()
-    expect(screen.getByText(UserStatus.ACTIVE)).toBeInTheDocument()
+    expect(
+      screen.getByText(`pages.users.status.${UserStatus.ACTIVE}`),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'form.edit' }),
     ).toBeInTheDocument()
@@ -161,7 +171,10 @@ describe('DialogUser', () => {
       props: { modelValue: true, data: user },
     })
 
-    await selectOption('pages.users.dialog.status', UserStatus.BLOCKED)
+    await selectOption(
+      'pages.users.dialog.status',
+      `pages.users.status.${UserStatus.BLOCKED}`,
+    )
     await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
 
     const body = {
@@ -219,7 +232,9 @@ describe('DialogUser', () => {
     await view.rerender({ modelValue: true, data: undefined })
 
     expect(usernameField).toHaveValue('')
-    expect(screen.getByText(UserStatus.REGISTERED)).toBeInTheDocument()
+    expect(
+      screen.getByText(`pages.users.status.${UserStatus.REGISTERED}`),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'form.submit' }),
     ).toBeInTheDocument()

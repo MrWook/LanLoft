@@ -6,8 +6,18 @@ import pluginAutoload from '@fastify/autoload'
 import pluginRegister from './fastify/plugins'
 import PlayingService from './services/Playing'
 import PlayingRepository from './db/repository/Playing'
+import GameServersRepository from './db/repository/GameServers'
+import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 
-const createServer = async () => {
+interface CreateServerOptions {
+  // Only the running app (src/startServer.ts) polls the game servers, the tests and the
+  // visual regression tests keep the server info they stored
+  pollGameServers?: boolean
+}
+
+const createServer = async ({
+  pollGameServers = false,
+}: CreateServerOptions = {}) => {
   const formatters = {
     level(label: string) {
       return { level: label }
@@ -52,6 +62,28 @@ const createServer = async () => {
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function
   fastify.get('/.well-known/server-health', async () => {})
+
+  if (pollGameServers) {
+    const gamedigGameServerPoll = new GamedigGameServerPoll(
+      new GameServersRepository(fastify.db),
+    )
+    let firstPoll: Promise<void> | undefined
+    fastify.addHook('onListen', async () => {
+      // the stored info is from before the start, not awaited as unreachable servers take a while
+      firstPoll = gamedigGameServerPoll
+        .handlePolling()
+        .catch((error: unknown) => {
+          fastify.log.error({ err: error }, 'Polling the game servers failed')
+        })
+      await gamedigGameServerPoll.startPoll()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a
+    // running poll still needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await gamedigGameServerPoll.stopPoll()
+      await firstPoll
+    })
+  }
 
   // setTimeout(() => {
   // const someRoutes = Array.from(fastify.routes)

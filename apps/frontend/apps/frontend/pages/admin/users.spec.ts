@@ -102,6 +102,16 @@ describe('users page', () => {
     expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.users' })
   })
 
+  it('should show the translated status of every user', async () => {
+    mockUsers()
+
+    await renderPage()
+
+    expect(getRow('gamer')).toHaveTextContent(
+      `pages.users.status.${UserStatus.ACTIVE}`,
+    )
+  })
+
   it('should show the permission group of every user', async () => {
     useTypes().types.value.permissionGroups = [
       { id: 1, name: 'Admins' },

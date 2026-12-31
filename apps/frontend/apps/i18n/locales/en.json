@@ -202,6 +202,12 @@
         "status": "Status",
         "permissionGroupId": "Permission group",
         "password": "Password"
+      },
+      "status": {
+        "registered": "Registered",
+        "active": "Active",
+        "blocked": "Blocked",
+        "deleted": "Deleted"
       }
     }
   },

@@ -154,7 +154,11 @@ const permissionGroups = computed(() => {
   return $types.types.value.permissionGroups || []
 })
 
+const $i18n = useI18n()
 const statusOptions = computed(() => {
-  return $types.types.value.userStatus || []
+  return ($types.types.value.userStatus || []).map((status) => ({
+    id: status,
+    name: $i18n.t(`pages.users.status.${status}`),
+  }))
 })
 </script>

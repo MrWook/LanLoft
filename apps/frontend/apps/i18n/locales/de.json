@@ -154,6 +154,12 @@
         "status": "Status",
         "permissionGroupId": "Berechtigungsgruppe",
         "password": "Passwort"
+      },
+      "status": {
+        "registered": "Registriert",
+        "active": "Aktiv",
+        "blocked": "Gesperrt",
+        "deleted": "Gelöscht"
       }
     },
     "ordersAdmin": {

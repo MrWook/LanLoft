@@ -11,11 +11,13 @@ interface LayoutShiftWindow {
 }
 
 // The server renders without knowing the viewport, Vuetify measures it after hydration.
-// The page must not jump once it did, on either side of Vuetify's lg breakpoint (1280px)
+// The page must not jump once it did, on either side of Vuetify's lg breakpoint (1145px)
 // where the sidebar switches between permanent and temporary.
 const viewports = [
   // Lighthouse's desktop preset, shows the sidebar next to the content
   { name: 'desktop', width: 1350, height: 940 },
+  // just above the breakpoint, a laptop with a scaled display
+  { name: 'small desktop', width: 1200, height: 800 },
   // below the breakpoint, e.g. a browser window with docked devtools
   { name: 'narrow desktop', width: 975, height: 940 },
   { name: 'phone', width: 390, height: 844 },

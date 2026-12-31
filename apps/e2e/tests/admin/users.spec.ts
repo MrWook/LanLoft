@@ -92,21 +92,31 @@ test('a registered user can log in after an admin activated them', async ({
 
   const row = page.getByRole('row').filter({ hasText: username })
   await expect(
-    row.getByRole('cell', { name: 'registered', exact: true }),
+    row.getByRole('cell', {
+      name: de.pages.users.status.registered,
+      exact: true,
+    }),
   ).toBeVisible()
   await row.getByTestId('button-edit').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel(de.pages.users.dialog.username)).toHaveValue(
     username,
   )
-  await selectOption(dialog, de.pages.users.dialog.status, 'active')
+  await selectOption(
+    dialog,
+    de.pages.users.dialog.status,
+    de.pages.users.status.active,
+  )
   await dialog.getByRole('button', { name: de.form.edit }).click()
 
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_PUT_SUCCEED,
   )
   await expect(
-    row.getByRole('cell', { name: 'active', exact: true }),
+    row.getByRole('cell', {
+      name: de.pages.users.status.active,
+      exact: true,
+    }),
   ).toBeVisible()
 
   const visitorContext = await browser.newContext({

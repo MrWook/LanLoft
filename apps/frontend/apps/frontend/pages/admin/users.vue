@@ -14,6 +14,9 @@
         item-value="id"
         :loading="status === 'pending'"
       >
+        <template #[`item.status`]="{ item }">
+          {{ $t(`pages.users.status.${item.status}`) }}
+        </template>
         <template #[`item.permissionGroupId`]="{ item }">
           {{ getPermissionGroup(item) }}
         </template>

@@ -48,8 +48,9 @@ const isViewportMeasured = computed(() => width.value > 0)
 
 <style lang="scss">
 // Mirrors the layout Vuetify computes on the client: the app bar (64px high by
-// default) is not measured during SSR, and from the lg breakpoint (1280px) on
-// the sidebar (256px wide by default) is permanent instead of temporary.
+// default) is not measured during SSR, and from the lg breakpoint (1145px, the
+// thresholds in vuetify/lib/composables/display.js) on the sidebar (256px wide
+// by default) is permanent instead of temporary.
 // !important because Vuetify sets the inline layout styles on mount, a render
 // before it measured the viewport.
 .layout--unmeasured {
@@ -57,7 +58,7 @@ const isViewportMeasured = computed(() => width.value > 0)
     --v-layout-top: 64px !important;
   }
 
-  @media (min-width: 1280px) {
+  @media (min-width: 1145px) {
     .v-main {
       --v-layout-left: 256px !important;
     }

@@ -70,6 +70,7 @@ test('admin creates game information, edits its content and deletes it again', a
     de.server.API_PUT_SUCCEED,
   )
   await page.reload()
+  await waitForHydration(page)
   await expect(
     content.getByText(addedText, { exact: true }).first(),
   ).toBeVisible()
