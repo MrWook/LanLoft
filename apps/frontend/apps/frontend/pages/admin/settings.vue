@@ -111,7 +111,7 @@ watch(lanPartyEnd, (newValue) => {
 const isExportLoading = ref(false)
 const exportDatabase = async () => {
   isExportLoading.value = true
-  const file = await useApiCall<Blob>('/admin/settings/exportDatabase', {
+  const file = await useApiCall<Blob>('/admin/settings/export-database', {
     method: 'get',
     responseType: 'blob',
   })

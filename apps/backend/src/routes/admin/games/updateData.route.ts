@@ -128,7 +128,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           gamesToInsert.push({
             name: gameData.name,
             gamedigId,
-            etiId: matchingEtigame.gameId || null,
+            etiId: matchingEtigame?.gameId || null,
           })
         }
 
@@ -161,6 +161,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           imported = gamesToInsert.length
         }
       } catch (error) {
+        console.log(error)
         errors.push(
           `Failed to fetch or process external data: ${error.message}`,
         )
