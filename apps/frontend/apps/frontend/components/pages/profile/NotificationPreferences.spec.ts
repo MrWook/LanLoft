@@ -163,6 +163,80 @@ describe('NotificationPreferences', () => {
     ).toHaveValue('06:00')
   })
 
+  it('should keep the newest hours when the answers arrive out of order', async () => {
+    await render()
+    await userEvent.click(
+      screen.getByRole('radio', {
+        name: 'pages.profile.notifications.quietCustom',
+      }),
+    )
+    const answers: ((value: NotificationPreferencesPayload) => void)[] = []
+    vi.mocked(useApiCall).mockImplementation(
+      () =>
+        // eslint-disable-next-line compat/compat
+        new Promise((resolve) => {
+          answers.push(resolve)
+        }),
+    )
+    const start = screen.getByLabelText(
+      'pages.profile.notifications.quietStart',
+    )
+    const end = screen.getByLabelText('pages.profile.notifications.quietEnd')
+    await fireEvent.update(start, '22:00')
+    await fireEvent.update(end, '06:00')
+    await fireEvent.update(end, '07:00')
+    expect(answers).toHaveLength(2)
+
+    const custom = (to: string) =>
+      payload({
+        quietHours: { mode: QuietHoursMode.CUSTOM, start: '22:00', end: to },
+      })
+    answers[1](custom('07:00'))
+    answers[0](custom('06:00'))
+
+    await waitFor(() => {
+      expect(end).toHaveValue('07:00')
+    })
+    expect(start).toHaveValue('22:00')
+  })
+
+  it('should keep the own hours choice when an area is toggled meanwhile', async () => {
+    await render()
+    await userEvent.click(
+      screen.getByRole('radio', {
+        name: 'pages.profile.notifications.quietCustom',
+      }),
+    )
+    await fireEvent.update(
+      screen.getByLabelText('pages.profile.notifications.quietStart'),
+      '22:00',
+    )
+    vi.mocked(useApiCall).mockResolvedValue(
+      payload({ mutedAreas: [NotificationArea.ORDERS] }),
+    )
+
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.areas.orders',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(lastPut()).toEqual({
+        mutedAreas: [NotificationArea.ORDERS],
+        quietHours: { mode: QuietHoursMode.DEFAULT },
+      })
+    })
+    expect(
+      screen.getByRole('radio', {
+        name: 'pages.profile.notifications.quietCustom',
+      }),
+    ).toBeChecked()
+    expect(
+      screen.getByLabelText('pages.profile.notifications.quietStart'),
+    ).toHaveValue('22:00')
+  })
+
   it('should not load nor show anything without the permission', () => {
     grantPermissions()
     renderComponent(NotificationPreferences)

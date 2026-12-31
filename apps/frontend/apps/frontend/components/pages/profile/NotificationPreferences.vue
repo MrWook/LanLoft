@@ -85,6 +85,7 @@ import {
   QUIET_TIME_PATTERN,
   QuietHoursMode,
 } from '@repo/shared/src/api/notificationAreas'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 
@@ -140,18 +141,29 @@ const load = async () => {
   }
 }
 
+// Only the answer to the newest request counts: an older one arriving late would put stale values over the newer edit.
+const newestRequest = useNewestRequest()
 const save = async (body: NotificationPreferencesBody) => {
   isSaving.value = true
-  try {
-    const response = await useApiCall<NotificationPreferencesPayload>(
+  const response = await newestRequest(() =>
+    useApiCall<NotificationPreferencesPayload>(
       apiPath,
       { method: 'put', body },
       messagePath,
-    )
-    apply(response ?? stored.value!)
-  } finally {
-    isSaving.value = false
+    ),
+  )
+  // an older request, whose answer is of no use
+  if (response === undefined) {
+    return
   }
+  isSaving.value = false
+  if (response) {
+    // The fields already show what was sent. Taking the mode and times of the answer would reset an own-hours choice
+    // that is not complete, and so not stored, yet.
+    stored.value = response
+    return
+  }
+  apply(stored.value!)
 }
 
 const toggleArea = async (area: NotificationArea, isOn: boolean | null) => {
