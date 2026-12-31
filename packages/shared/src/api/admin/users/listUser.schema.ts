@@ -1,10 +1,11 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import { UserStatus } from '../../typeList.schema'
 
 export const listUserEntry = Type.Object({
   id: Type.Number(),
   username: Type.String(),
-  status: Type.String(),
-  isSuper: Type.String(),
+  status: Type.Enum(UserStatus),
+  isSuper: Type.Boolean(),
   permissionGroupId: Type.Number(),
 })
 

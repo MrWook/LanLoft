@@ -8,7 +8,7 @@ export const editGameServerBodySchema = Type.Object({
   gamedigId: Type.String(),
   ip: Type.String(),
   port: Type.String(),
-  customServer: Type.String(),
+  customServer: Type.Boolean(),
 })
 
 export const editGameServerPayloadSchema = Type.Object({ id: Type.Number() })

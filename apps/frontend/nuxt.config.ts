@@ -74,6 +74,7 @@ export default defineNuxtConfig({
   app: {
     head,
   },
+  // @ts-expect-error because for some reason it's not typed
   pwa: {
     devOptions: {
       enabled: true, // test PWA in dev

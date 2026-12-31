@@ -166,7 +166,7 @@ const serversFiltered = computed(() => {
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListGameServerEntry>()
 const onConfirmRemove = async (server: ListGameServerEntry) => {
-  const success = await $gameServers.apiDelete(server.id!)
+  const success = await $gameServers.apiDelete(server.id)
   if (success) {
     await refresh()
   }

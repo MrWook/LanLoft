@@ -55,11 +55,13 @@ const dialogClose = () => {
 
 const model = ref<CreateGameInformationBodySchema>({
   name: '',
+  language: settings.value.config.language,
 })
 
 const resetForm = () => {
   model.value = {
     name: '',
+    language: settings.value.config.language,
   }
 }
 
@@ -67,7 +69,6 @@ const resetForm = () => {
 const onSave = async () => {
   const response = await $gameInformation.apiCreate({
     ...model.value,
-    language: settings.value.config.language,
   })
   if (response) {
     $emit('save', {

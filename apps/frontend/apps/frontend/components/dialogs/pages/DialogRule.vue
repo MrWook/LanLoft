@@ -104,7 +104,10 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await $rules.apiUpdate(props.data!.id, model.value)
+  const success = await $rules.apiUpdate(props.data!.id, {
+    ...model.value,
+    type: 'rule',
+  })
 
   if (success) {
     $emit('edit', {

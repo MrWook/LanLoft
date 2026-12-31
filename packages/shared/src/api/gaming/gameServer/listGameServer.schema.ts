@@ -19,6 +19,11 @@ const gameServerInfo = Type.Object({
 })
 
 const gameServerEntry = Type.Object({
+  id: Type.Number(),
+  gamedigId: Type.String(),
+  ip: Type.String(),
+  port: Type.String(),
+  customServer: Type.Boolean(),
   info: gameServerInfo,
   gameName: Type.String(),
 })

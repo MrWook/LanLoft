@@ -75,7 +75,6 @@ watch(
   (newValue) => {
     if (newValue.day && newValue.time) {
       stopWatching.value = true
-      console.log('HELLO_SUCH_WATCHERING', newValue)
       model.value = new Date(
         `${newValue.day}T${newValue.time}:00.000`,
       ).toISOString()

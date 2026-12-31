@@ -12,8 +12,8 @@ export const createUserPayloadSchema = Type.Object({
   id: Type.Number(),
   username: Type.String(),
   password: Type.String(),
-  status: Type.String(),
-  isSuper: Type.String(),
+  status: Type.Enum(UserStatus),
+  isSuper: Type.Boolean(),
   permissionGroupId: Type.Number(),
 })
 
