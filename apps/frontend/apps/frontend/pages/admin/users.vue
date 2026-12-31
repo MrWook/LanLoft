@@ -53,11 +53,10 @@ import type { ListUserEntry } from '@repo/db/src/schema/users'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useUsers from '~/composables/pages/admin/useUsers'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
-import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import useTypes from '~/composables/useTypes'
-import ButtonEdit from '~/components/common/buttons/ButtonEdit.vuee'
+import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 
 const $types = useTypes()
 const getPermissionGroup = (item: ListUserEntry) => {
@@ -67,17 +66,9 @@ const getPermissionGroup = (item: ListUserEntry) => {
   return $types.getPermissionName(item.permissionGroupId)
 }
 const $users = useUsers()
-const { data, refresh, status } = await useAsyncData(
-  'user-list',
-  async () => {
-    return await $users.apiList()
-  },
-  {
-    default() {
-      return []
-    },
-  },
-)
+const { data, refresh, status } = await useAsyncData('user-list', async () => {
+  return await $users.apiList()
+})
 
 const $i18n = useI18n()
 useHead({
@@ -106,8 +97,8 @@ const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListUserEntry>()
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
-  useConfirmationDialog<TimetableEvent>()
-const onConfirmRemove = async (event: TimetableEvent) => {
+  useConfirmationDialog<ListUserEntry>()
+const onConfirmRemove = async (event: ListUserEntry) => {
   const success = await $users.apiDelete(event.id)
   if (success) {
     await refresh()

@@ -1,26 +1,23 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import { type ApiAddResponse } from '~/types'
-import type {
-  TimetableEntry,
-  TimetablePayload,
-} from '@repo/db/src/schema/independent/timetable'
 import usePermissions from '~/composables/usePermissions'
+import { ListUserEntry, ListUsersPayload } from '@repo/db/src/schema/users'
 
 export default function useTimetable() {
   const apiBasePath = '/admin/users'
 
   const apiList = async () => {
-    return await useApiCall<TimetablePayload>(apiBasePath, {})
+    return await useApiCall<ListUsersPayload>(apiBasePath, {})
   }
 
-  const apiCreate = async (body: Omit<TimetableEntry, 'id'>) => {
+  const apiCreate = async (body: Omit<ListUserEntry, 'id'>) => {
     return await useApiCall<ApiAddResponse>(apiBasePath, {
       method: 'post',
       body,
     })
   }
 
-  const apiUpdate = async (id: number, body: Omit<TimetableEntry, 'id'>) => {
+  const apiUpdate = async (id: number, body: Omit<ListUserEntry, 'id'>) => {
     return await useApiCall(`${apiBasePath}/${id}`, {
       method: 'put',
       body,

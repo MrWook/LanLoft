@@ -60,22 +60,9 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useTypes from '~/composables/useTypes'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useUsers from '~/composables/pages/admin/useUsers'
+import { type ListUserEntry, UserStatus } from '@repo/db/src/schema/users'
 
-export interface EditData {
-  id: number
-  username: string
-  permissionGroupId: number
-  status: number
-  isSuper: boolean
-}
-
-export interface ModelEdit {
-  id: number
-  username: string
-  password: string
-  permissionGroupId: number | null
-  status: number
-}
+export type ModelEdit = Omit<ListUserEntry, 'isSuper'>
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
@@ -99,15 +86,15 @@ const dialogClose = () => {
 const model = ref<Omit<ModelEdit, 'id'>>({
   username: '',
   password: '',
-  permissionGroupId: null,
-  status: 0,
+  permissionGroupId: 1,
+  status: UserStatus.REGISTERED,
 })
 
 const resetForm = () => {
   model.value = {
     username: '',
     password: '',
-    permissionGroupId: null,
+    permissionGroupId: 1,
     status: $types.types.value.userStatus?.[0].id,
   }
 }
@@ -129,7 +116,7 @@ const onSave = async () => {
 // Edit
 watch(
   () => props.data!,
-  async (newModelData: EditData) => {
+  async (newModelData: ListUserEntry) => {
     if (newModelData) {
       const newModel: Omit<ModelEdit, 'id'> = {
         username: newModelData.username,

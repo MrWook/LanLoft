@@ -69,7 +69,9 @@ export const insertUsersSchema = createInsertSchema(usersTable)
 // Schema for updating a user - can be used to validate API responses
 export const updateUsersSchema = createUpdateSchema(usersTable)
 // Schema for selecting a user - can be used to validate API responses
-const userSelectEntry = createSelectSchema(usersTable)
+const userSelectEntry = createSelectSchema(usersTable, {
+  status: Type.Enum(UserStatus),
+})
 
 export const listUserEntry = Type.Omit(userSelectEntry, ['password'])
 export type ListUserEntry = Static<typeof listUserEntry>
