@@ -476,7 +476,8 @@ describe('launcher settings page', () => {
     expect(edited.defaultPrevented).toBe(true)
   })
 
-  it('offers no further entry at the limit', async () => {
+  // 200 rows of fields take about two seconds to render alone, more while the whole suite runs on the CI
+  it('offers no further entry at the limit', { timeout: 15_000 }, async () => {
     const full = Array.from({ length: LAUNCHER_MAX_ENTRIES }, (_, index) => ({
       key: `key_${index}`,
       value: 'x',
@@ -487,7 +488,7 @@ describe('launcher settings page', () => {
     expect(screen.getByTestId('launcher-add')).toBeDisabled()
   })
 
-  it('offers an entry one below the limit', async () => {
+  it('offers an entry one below the limit', { timeout: 15_000 }, async () => {
     apiList.mockResolvedValue(
       Array.from({ length: LAUNCHER_MAX_ENTRIES - 1 }, (_, index) => ({
         key: `key_${index}`,
