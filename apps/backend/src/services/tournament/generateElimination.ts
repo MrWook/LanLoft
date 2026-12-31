@@ -88,8 +88,9 @@ export const addThirdPlaceMatch = (
 ): EngineMatch[] => {
   const rounds = Math.max(...matches.map((match) => match.round))
 
+  // Without semi finals there are no losers to play for the third place
   if (rounds < 2) {
-    throw new Error('A third place match needs a bracket of two rounds')
+    return [...matches]
   }
 
   const semiFinals = matches.filter((match) => match.round === rounds - 1)

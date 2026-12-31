@@ -278,7 +278,15 @@ describe('addThirdPlaceMatch', () => {
     expect(thirdPlace?.placeFrom).toBe(7)
   })
 
-  it('needs at least two rounds', () => {
-    expect(() => addThirdPlaceMatch(generate(2), 1)).toThrow()
+  it('adds nothing to a bracket without semi finals', () => {
+    const bracket = generate(2)
+    const matches = addThirdPlaceMatch(bracket, 1)
+
+    expect(matches).toEqual(bracket)
+    expect(matches).not.toBe(bracket)
+    expect(
+      matches.some((match) => match.stage === TournamentMatchStage.THIRD_PLACE),
+    ).toBe(false)
+    expect(matches.every((match) => match.loserNextKey === null)).toBe(true)
   })
 })
