@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, aliasedTable } from 'drizzle-orm'
+import { eq, aliasedTable, inArray } from 'drizzle-orm'
 import type {
   DownloadsTable,
   DownloadsTableNew,
@@ -99,12 +99,25 @@ class DownloadsRepository {
     return await this.findById(id)
   }
 
-  async remove(id: number): Promise<boolean> {
-    const result = await this.db
-      .delete(downloadsTable)
-      .where(eq(downloadsTable.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+  // Removes the download and its file rows together, the download first, since it references them. False when the
+  // download is gone already, which leaves the file rows alone.
+  async remove(id: number, fileIds: number[]): Promise<boolean> {
+    return await this.db.transaction(async (transaction) => {
+      const result = await transaction
+        .delete(downloadsTable)
+        .where(eq(downloadsTable.id, id))
+        .execute()
+      if (result[0].affectedRows === 0) {
+        return false
+      }
+      if (fileIds.length) {
+        await transaction
+          .delete(filesTable)
+          .where(inArray(filesTable.id, fileIds))
+          .execute()
+      }
+      return true
+    })
   }
 }
 

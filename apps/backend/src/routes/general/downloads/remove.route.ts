@@ -5,7 +5,6 @@ import {
   removeDownloadsPayloadSchema,
 } from '@repo/shared/src/api/general/downloads/removeDownloads.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
-import FilesRepository from '../../../db/repository/Files'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -29,11 +28,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const downloadsRepository = new DownloadsRepository(fastify.db)
-      const filesRepository = new FilesRepository(fastify.db)
 
       const downloadData = await downloadsRepository.findById(request.params.id)
       if (!downloadData) {
-        return
+        throw fastify.customErrors.notFound({ origin: 'downloadsDelete' })
+      }
+      // The rows go first, in one transaction, so a failure leaves no row that points at a file already gone from disk.
+      // A link download has no file row.
+      const fileIds = [downloadData.fileId, downloadData.imageId].filter(
+        (fileId) => fileId !== null,
+      )
+      if (!(await downloadsRepository.remove(request.params.id, fileIds))) {
+        throw fastify.customErrors.notFound({ origin: 'downloadsDelete' })
       }
       if (downloadData.filePath) {
         fastify.removeFile(downloadData.filePath)
@@ -41,12 +47,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (downloadData.imagePath) {
         fastify.removeFile(downloadData.imagePath)
       }
-      await downloadsRepository.remove(request.params.id)
-      // a link download has no file row
-      if (downloadData.fileId !== null) {
-        await filesRepository.remove(downloadData.fileId)
-      }
-      await filesRepository.remove(downloadData.imageId)
     },
   )
 }

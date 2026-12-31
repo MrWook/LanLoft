@@ -112,15 +112,27 @@ describe('DownloadsRepository', () => {
     expect(newData?.name).toBe(newName)
   })
 
-  it('should remove a download', async () => {
+  it('should remove a download with its file rows', async () => {
     const file = await filesRepository.seedEntry()
+    const image = await filesRepository.seedEntry()
     const seeded = await downloadsRepository.seedEntry({
       fileId: file.id,
-      imageId: file.id,
+      imageId: image.id,
     })
-    const removed = await downloadsRepository.remove(seeded.id)
+    const removed = await downloadsRepository.remove(seeded.id, [
+      file.id,
+      image.id,
+    ])
     expect(removed).toBe(true)
-    const entry = await downloadsRepository.findById(seeded.id)
-    expect(entry).toBeNull()
+    expect(await downloadsRepository.findById(seeded.id)).toBeNull()
+    expect(await filesRepository.findById(file.id)).toBeNull()
+    expect(await filesRepository.findById(image.id)).toBeNull()
+  })
+
+  it('should leave the file rows when the download is gone', async () => {
+    const file = await filesRepository.seedEntry()
+    const removed = await downloadsRepository.remove(2_000_000_000, [file.id])
+    expect(removed).toBe(false)
+    expect(await filesRepository.findById(file.id)).not.toBeNull()
   })
 })

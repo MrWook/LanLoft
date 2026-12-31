@@ -3,7 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DownloadsRepository from '../../../db/repository/Downloads'
-import FilesRepository from '../../../db/repository/Files'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import createFilePlugin from '../../../fastify/plugins/createFile'
@@ -54,17 +53,19 @@ describe('DELETE /general/downloads/:id', () => {
     return app
   }
 
-  it('should delete file and image from disk and remove all database rows', async () => {
+  it('should remove the rows in one call, then the file and image from disk', async () => {
     writeStoredFiles()
     const findByIdMock = vi
       .spyOn(DownloadsRepository.prototype, 'findById')
       .mockResolvedValue(download)
-    const removeDownloadMock = vi
+    const removeMock = vi
       .spyOn(DownloadsRepository.prototype, 'remove')
-      .mockResolvedValue(true)
-    const removeFileMock = vi
-      .spyOn(FilesRepository.prototype, 'remove')
-      .mockResolvedValue(true)
+      .mockImplementation(async () => {
+        // The files are still on disk while the rows go
+        expect(fs.existsSync(storedFile)).toBe(true)
+        expect(fs.existsSync(storedImage)).toBe(true)
+        return true
+      })
 
     const app = await createApp()
     const response = await app.inject({
@@ -74,17 +75,29 @@ describe('DELETE /general/downloads/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(findByIdMock).toHaveBeenCalledWith(3)
+    expect(removeMock).toHaveBeenCalledExactlyOnceWith(3, [11, 12])
     expect(fs.existsSync(storedFile)).toBe(false)
     expect(fs.existsSync(storedImage)).toBe(false)
-    expect(removeDownloadMock).toHaveBeenCalledWith(3)
-    expect(removeFileMock).toHaveBeenCalledTimes(2)
-    expect(removeFileMock).toHaveBeenNthCalledWith(1, 11)
-    expect(removeFileMock).toHaveBeenNthCalledWith(2, 12)
-    // downloads.fileId/imageId reference files with ON DELETE RESTRICT,
-    // so the downloads row has to go first
-    expect(removeDownloadMock.mock.invocationCallOrder[0]).toBeLessThan(
-      removeFileMock.mock.invocationCallOrder[0],
+  })
+
+  it('should keep the files on disk when removing the rows fails', async () => {
+    writeStoredFiles()
+    vi.spyOn(DownloadsRepository.prototype, 'findById').mockResolvedValue(
+      download,
     )
+    vi.spyOn(DownloadsRepository.prototype, 'remove').mockRejectedValue(
+      new Error('database down'),
+    )
+
+    const app = await createApp()
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/general/downloads/3',
+    })
+
+    expect(response.statusCode).toBe(500)
+    expect(fs.existsSync(storedFile)).toBe(true)
+    expect(fs.existsSync(storedImage)).toBe(true)
   })
 
   it('should remove a link download without touching files', async () => {
@@ -96,11 +109,8 @@ describe('DELETE /general/downloads/:id', () => {
       filePath: null,
       url: 'smb://nas/games',
     })
-    const removeDownloadMock = vi
+    const removeMock = vi
       .spyOn(DownloadsRepository.prototype, 'remove')
-      .mockResolvedValue(true)
-    const removeFileMock = vi
-      .spyOn(FilesRepository.prototype, 'remove')
       .mockResolvedValue(true)
 
     const app = await createApp()
@@ -112,15 +122,13 @@ describe('DELETE /general/downloads/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(fs.existsSync(storedFile)).toBe(true)
     expect(fs.existsSync(storedImage)).toBe(false)
-    expect(removeDownloadMock).toHaveBeenCalledWith(3)
-    expect(removeFileMock).toHaveBeenCalledExactlyOnceWith(12)
+    expect(removeMock).toHaveBeenCalledExactlyOnceWith(3, [12])
   })
 
-  it('should remove nothing when the download does not exist', async () => {
+  it('should answer 404 and remove nothing when the download does not exist', async () => {
     writeStoredFiles()
     vi.spyOn(DownloadsRepository.prototype, 'findById').mockResolvedValue(null)
-    const removeDownloadMock = vi.spyOn(DownloadsRepository.prototype, 'remove')
-    const removeFileMock = vi.spyOn(FilesRepository.prototype, 'remove')
+    const removeMock = vi.spyOn(DownloadsRepository.prototype, 'remove')
 
     const app = await createApp()
     const response = await app.inject({
@@ -128,22 +136,36 @@ describe('DELETE /general/downloads/:id', () => {
       url: '/general/downloads/3',
     })
 
-    expect(response.statusCode).toBe(200)
+    expect(response.statusCode).toBe(404)
     expect(fs.existsSync(storedFile)).toBe(true)
     expect(fs.existsSync(storedImage)).toBe(true)
-    expect(removeDownloadMock).not.toHaveBeenCalled()
-    expect(removeFileMock).not.toHaveBeenCalled()
+    expect(removeMock).not.toHaveBeenCalled()
   })
 
-  it('should still remove the database rows when the files are already gone from disk', async () => {
+  it('should answer 404 and keep the files when the download went in between', async () => {
+    writeStoredFiles()
     vi.spyOn(DownloadsRepository.prototype, 'findById').mockResolvedValue(
       download,
     )
-    const removeDownloadMock = vi
+    vi.spyOn(DownloadsRepository.prototype, 'remove').mockResolvedValue(false)
+
+    const app = await createApp()
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/general/downloads/3',
+    })
+
+    expect(response.statusCode).toBe(404)
+    expect(fs.existsSync(storedFile)).toBe(true)
+    expect(fs.existsSync(storedImage)).toBe(true)
+  })
+
+  it('should still answer 200 when the files are already gone from disk', async () => {
+    vi.spyOn(DownloadsRepository.prototype, 'findById').mockResolvedValue(
+      download,
+    )
+    const removeMock = vi
       .spyOn(DownloadsRepository.prototype, 'remove')
-      .mockResolvedValue(true)
-    const removeFileMock = vi
-      .spyOn(FilesRepository.prototype, 'remove')
       .mockResolvedValue(true)
 
     const app = await createApp()
@@ -153,9 +175,7 @@ describe('DELETE /general/downloads/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(removeDownloadMock).toHaveBeenCalledWith(3)
-    expect(removeFileMock).toHaveBeenCalledWith(11)
-    expect(removeFileMock).toHaveBeenCalledWith(12)
+    expect(removeMock).toHaveBeenCalledExactlyOnceWith(3, [11, 12])
   })
 
   it('should reject a non-numeric id', async () => {
