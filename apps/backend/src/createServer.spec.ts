@@ -358,6 +358,14 @@ describe('routes', () => {
       })
 
       expect(response.statusCode).toBe(403)
+      // the route exists, so the 403 is the permission and not a missing route
+      const asAdmin = await app.inject({
+        method: 'GET',
+        url: '/api/admin/audit-log',
+        cookies: adminCookie(),
+      })
+      expect(asAdmin.statusCode).toBe(200)
+      expect(asAdmin.json()).toHaveProperty('entries')
     })
 
     it('the admin group holds auditLogList', async () => {

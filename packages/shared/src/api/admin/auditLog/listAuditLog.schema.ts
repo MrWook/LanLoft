@@ -37,8 +37,9 @@ export type AuditLogEntry = Static<typeof auditLogEntrySchema>
 export const listAuditLogPayloadSchema = Type.Object({
   entries: Type.Array(auditLogEntrySchema),
   hasMore: Type.Boolean(),
-  usernames: Type.Array(Type.String()),
-  routeNames: Type.Array(Type.String()),
+  // only the first page (no beforeId) brings the filter options, as finding them scans the whole table
+  usernames: Type.Optional(Type.Array(Type.String())),
+  routeNames: Type.Optional(Type.Array(Type.String())),
 })
 
 export type ListAuditLogPayload = Static<typeof listAuditLogPayloadSchema>

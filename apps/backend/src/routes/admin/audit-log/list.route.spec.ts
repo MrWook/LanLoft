@@ -27,10 +27,6 @@ describe('GET /admin/audit-log', () => {
     const find = vi
       .spyOn(AuditLogRepository.prototype, 'find')
       .mockResolvedValue({ entries: [], hasMore: false })
-    vi.spyOn(
-      AuditLogRepository.prototype,
-      'findFilterOptions',
-    ).mockResolvedValue({ usernames: [], routeNames: [] })
     const app = await setup()
 
     const response = await app.inject({
@@ -85,6 +81,34 @@ describe('GET /admin/audit-log', () => {
       hasMore: true,
       usernames: ['admin'],
       routeNames: ['tournamentDelete'],
+    })
+  })
+
+  it('asks for the filter options on the first page only', async () => {
+    vi.spyOn(AuditLogRepository.prototype, 'find').mockResolvedValue({
+      entries: [],
+      hasMore: false,
+    })
+    const options = vi
+      .spyOn(AuditLogRepository.prototype, 'findFilterOptions')
+      .mockResolvedValue({ usernames: ['admin'], routeNames: ['a'] })
+    const app = await setup()
+
+    const next = await app.inject({
+      method: 'GET',
+      url: '/audit-log?beforeId=50',
+    })
+
+    expect(options).not.toHaveBeenCalled()
+    expect(next.json()).not.toHaveProperty('usernames')
+    expect(next.json()).not.toHaveProperty('routeNames')
+
+    const first = await app.inject({ method: 'GET', url: '/audit-log' })
+
+    expect(options).toHaveBeenCalledOnce()
+    expect(first.json()).toMatchObject({
+      usernames: ['admin'],
+      routeNames: ['a'],
     })
   })
 

@@ -99,16 +99,16 @@ describe('AuditLogRepository', () => {
   })
 
   it('pages with beforeId and tells hasMore', async () => {
-    await repository.seedEntry()
-    await repository.seedEntry()
-    await repository.seedEntry()
+    const oldest = await repository.seedEntry()
+    const middle = await repository.seedEntry()
+    const newest = await repository.seedEntry()
 
     const first = await repository.find({}, 2)
-    expect(first.entries).toHaveLength(2)
+    expect(first.entries.map((row) => row.id)).toEqual([newest.id, middle.id])
     expect(first.hasMore).toBe(true)
 
     const second = await repository.find({ beforeId: first.entries[1].id }, 2)
-    expect(second.entries).toHaveLength(1)
+    expect(second.entries.map((row) => row.id)).toEqual([oldest.id])
     expect(second.hasMore).toBe(false)
   })
 

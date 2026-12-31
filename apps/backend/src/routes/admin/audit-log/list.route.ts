@@ -25,8 +25,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         request.query,
         AUDIT_LOG_PAGE_SIZE,
       )
-      const { usernames, routeNames } =
-        await auditLogRepository.findFilterOptions()
+      // The options do not depend on the page, and finding them scans the whole table, so only the first page
+      // brings them.
+      const options =
+        request.query.beforeId === undefined
+          ? await auditLogRepository.findFilterOptions()
+          : {}
 
       return {
         entries: entries.map((entry) => ({
@@ -41,8 +45,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           change: entry.change,
         })),
         hasMore,
-        usernames,
-        routeNames,
+        ...options,
       }
     },
   )
