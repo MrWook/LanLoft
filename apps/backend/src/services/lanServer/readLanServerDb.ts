@@ -30,6 +30,8 @@ export interface LanServerSession {
   startedAt: Date
   endedAt: Date | null
   durationSeconds: number
+  // the start of the player's next session by id, read for an open session only, null when there is none
+  nextStartedAt: Date | null
 }
 
 type Row = Record<string, unknown>
@@ -138,7 +140,15 @@ export default function readLanServerDb(
         : 'id > ?'
     const sessionRows = db
       .prepare(
-        `SELECT id, uid, game_id, started_at, ended_at, duration_s FROM game_sessions WHERE ${where} ORDER BY id`,
+        // The lan-server leaves a session open for good when it misses its end, so the start of the player's next
+        // session tells the sync when an open one ended. The ids grow with the time, so the next id is the next session.
+        `SELECT id, uid, game_id, started_at, ended_at, duration_s,
+          CASE WHEN ended_at IS NULL THEN (
+            SELECT next.started_at FROM game_sessions AS next
+            WHERE next.uid = game_sessions.uid AND next.id > game_sessions.id
+            ORDER BY next.id LIMIT 1
+          ) END AS next_started_at
+        FROM game_sessions WHERE ${where} ORDER BY id`,
       )
       .all(query.afterSessionId, ...query.openSessionIds) as Row[]
     const sessions: LanServerSession[] = []
@@ -149,6 +159,10 @@ export default function readLanServerDb(
         skippedRows += 1
         continue
       }
+      // An unreadable next start only leaves the session open, it is the next session's own row that counts as skipped.
+      const nextStartedAt = parseLanServerTime(
+        row.next_started_at as string | null,
+      )
       sessions.push({
         id: Number(row.id),
         uid: text(row.uid),
@@ -156,6 +170,7 @@ export default function readLanServerDb(
         startedAt,
         endedAt,
         durationSeconds: numberOrZero(row.duration_s),
+        nextStartedAt: nextStartedAt instanceof Date ? nextStartedAt : null,
       })
     }
 

@@ -6,7 +6,7 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core'
-import etiPlayersTable from './etiPlayers'
+import etiPlayersTable, { ETI_TEXT_LENGTH } from './etiPlayers'
 
 // One stretch of a player in one game. It is open while endedAt is null; a player has at most one open session.
 export const etiGameSessionsTable = mysqlTable(
@@ -19,7 +19,7 @@ export const etiGameSessionsTable = mysqlTable(
         onDelete: 'cascade',
         onUpdate: 'restrict',
       }),
-    etiGameId: varchar('etiGameId', { length: 191 }).notNull(),
+    etiGameId: varchar('etiGameId', { length: ETI_TEXT_LENGTH }).notNull(),
     startedAt: datetime('startedAt', { mode: 'date', fsp: 3 }).notNull(),
     endedAt: datetime('endedAt', { mode: 'date', fsp: 3 }),
     durationSeconds: int('durationSeconds'),

@@ -53,6 +53,7 @@ describe('readLanServerDb', () => {
       startedAt: new Date('2026-11-26T08:26:21.634Z'),
       endedAt: new Date('2026-11-26T09:00:00.500Z'),
       durationSeconds: 30,
+      nextStartedAt: null,
     })
     expect(result.skippedRows).toBe(0)
   })
@@ -67,6 +68,39 @@ describe('readLanServerDb', () => {
 
     expect(result.sessions.map((session) => session.id)).toEqual([1, 4])
     expect(result.sessions[0].endedAt).toBeNull()
+  })
+
+  it("should give an open session the start of the player's next session", () => {
+    const path = create({
+      sessions: [
+        { id: 1, uid: 'a', startedAt: '2026-11-26 08:00:00' },
+        { id: 2, uid: 'b', startedAt: '2026-11-26 08:10:00' },
+        {
+          id: 3,
+          uid: 'a',
+          startedAt: '2026-11-26 08:20:00',
+          endedAt: '2026-11-26 08:30:00',
+        },
+        {
+          id: 4,
+          uid: 'a',
+          startedAt: '2026-11-26 08:40:00',
+          endedAt: '2026-11-26 08:50:00',
+        },
+      ],
+    })
+
+    const result = readLanServerDb(path, {
+      afterSessionId: 0,
+      openSessionIds: [],
+    })
+
+    expect(result.sessions.map((session) => session.nextStartedAt)).toEqual([
+      new Date('2026-11-26T08:20:00Z'),
+      null,
+      null,
+      null,
+    ])
   })
 
   it('should report the highest session id', () => {

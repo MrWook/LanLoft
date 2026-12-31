@@ -288,6 +288,134 @@ describe('LanServerSync', () => {
     ).toBeUndefined()
   })
 
+  it('should copy a player last seen before the archive whose open session started after it', async () => {
+    cutoff = new Date('2026-11-26T09:00:00Z')
+    const path = fixture({
+      players: [
+        { uid: 'uid-1', nickname: 'Anna', lastSeen: '2026-11-26 08:30:00' },
+      ],
+      sessions: [
+        {
+          id: 1,
+          uid: 'uid-1',
+          gameId: 'ROCKET',
+          startedAt: '2026-11-26 09:10:00',
+        },
+      ],
+    })
+
+    await createSync(path).syncNow()
+
+    const summary = await sessions.findOpenSummary()
+    expect(summary).toHaveLength(1)
+    expect(summary[0]).toMatchObject({ player: 'Anna', etiGameId: 'ROCKET' })
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('should end an old open session that newer ended ones follow at the next start', async () => {
+    const path = fixture({
+      players: [{ uid: 'uid-1' }],
+      sessions: [
+        {
+          id: 1,
+          uid: 'uid-1',
+          gameId: 'WC3',
+          startedAt: '2026-11-26 08:00:00',
+        },
+        {
+          id: 2,
+          uid: 'uid-1',
+          gameId: 'ROCKET',
+          startedAt: '2026-11-26 08:30:00',
+          endedAt: '2026-11-26 08:40:00',
+          durationSeconds: 600,
+        },
+        {
+          id: 3,
+          uid: 'uid-1',
+          gameId: 'CSGO',
+          startedAt: '2026-11-26 08:45:00',
+          endedAt: '2026-11-26 08:50:00',
+          durationSeconds: 300,
+        },
+      ],
+    })
+
+    await createSync(path).syncNow()
+
+    expect(await sessions.findOpenSummary()).toEqual([])
+    const wc3 = await findSession(1)
+    expect(wc3.endedAt).toEqual(new Date('2026-11-26T08:30:00Z'))
+    expect(wc3.durationSeconds).toBe(1800)
+  })
+
+  it('should not copy an old open session after an archive when newer sessions before it followed', async () => {
+    cutoff = new Date('2026-11-26T09:00:00Z')
+    const path = fixture({
+      players: [{ uid: 'uid-1', lastSeen: '2026-11-26 09:30:00' }],
+      sessions: [
+        {
+          id: 1,
+          uid: 'uid-1',
+          gameId: 'WC3',
+          startedAt: '2026-11-26 08:00:00',
+        },
+        {
+          id: 2,
+          uid: 'uid-1',
+          gameId: 'ROCKET',
+          startedAt: '2026-11-26 08:30:00',
+          endedAt: '2026-11-26 08:40:00',
+          durationSeconds: 600,
+        },
+      ],
+    })
+
+    await createSync(path).syncNow()
+
+    expect(await allSessions()).toEqual([])
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('should cut the texts of a player and a game to the length of their columns', async () => {
+    const long = 'x'.repeat(300)
+    const path = fixture({
+      players: [
+        {
+          uid: 'uid-1',
+          nickname: long,
+          hostname: long,
+          ipAddress: '1'.repeat(60),
+          macAddress: long,
+          cpu: long,
+          gpu: long,
+          mainboard: long,
+          osEdition: long,
+        },
+      ],
+      sessions: [{ id: 1, uid: 'uid-1', gameId: long }],
+    })
+
+    await createSync(path).syncNow()
+
+    expect(log.warn).not.toHaveBeenCalled()
+    const player = await players.findBySourceKey(
+      EtiPlayerSource.LAN_SERVER,
+      'uid-1',
+    )
+    expect(player).toMatchObject({
+      name: 'x'.repeat(191),
+      ip: '1'.repeat(45),
+      hostname: 'x'.repeat(191),
+      macAddress: 'x'.repeat(191),
+      cpu: 'x'.repeat(191),
+      gpu: 'x'.repeat(191),
+      mainboard: 'x'.repeat(191),
+      osEdition: 'x'.repeat(191),
+    })
+    expect((await findSession(1)).etiGameId).toBe('x'.repeat(191))
+  })
+
   it('should warn once for a missing file and sync once it exists', async () => {
     const path = fixture({
       players: [{ uid: 'uid-1' }],

@@ -79,6 +79,26 @@ describe('GET /eti', () => {
     await app.close()
   })
 
+  it('should cut a mainboard longer than its column', async () => {
+    const { app, add } = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/eti',
+      query: {
+        player_name: 'PlayerOne',
+        ...hardware,
+        board_manufacturer: 'm'.repeat(191),
+        baseboard: 'b'.repeat(191),
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(add.mock.calls[0][0].hardware.mainboard).toBe('m'.repeat(191))
+
+    await app.close()
+  })
+
   it('keeps the address of the connection rather than the one the client claims', async () => {
     const { app, add } = await setupApp()
 

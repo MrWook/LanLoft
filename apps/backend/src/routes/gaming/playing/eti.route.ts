@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import {
+  ETI_FIELD_MAX_LENGTH,
   etiQuerystringSchema,
   etiPayloadSchema,
   type EtiQuerystringSchema,
@@ -49,7 +50,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           hostname: query.hostname ?? null,
           macAddress: query.macaddr1,
           cpu: query.cpu,
-          mainboard: `${query.board_manufacturer} ${query.baseboard}`.trim(),
+          // two fields of the column's length joined, so the column could refuse it
+          mainboard: `${query.board_manufacturer} ${query.baseboard}`
+            .trim()
+            .slice(0, ETI_FIELD_MAX_LENGTH),
           osEdition: query.windows_edition,
           systemProductName: query.system_product_name,
           biosRelease: query.bios_release,

@@ -4,9 +4,14 @@ import type EtiGameSessionsRepository from '../db/repository/EtiGameSessions'
 import type { OpenSessionSummary } from '../db/repository/EtiGameSessions'
 import type PartiesRepository from '../db/repository/Parties'
 import type { EtiGameSessionNew } from '../db/schema/independent/etiGameSessions'
-import { EtiPlayerSource } from '../db/schema/independent/etiPlayers'
+import {
+  ETI_IP_LENGTH,
+  ETI_TEXT_LENGTH,
+  EtiPlayerSource,
+} from '../db/schema/independent/etiPlayers'
 import readLanServerDb, {
   type LanServerPlayer,
+  type LanServerSession,
 } from '../services/lanServer/readLanServerDb'
 
 export const LAN_SERVER_SYNC_INTERVAL_MS = 5_000
@@ -21,15 +26,18 @@ interface LanServerSyncDeps {
   read?: typeof readLanServerDb
 }
 
+// The lan-server's texts have no length limit, and one over the column's would make every tick fail.
+const cut = (value: string, length = ETI_TEXT_LENGTH) => value.slice(0, length)
+
 // The lan-server leaves a field it doesn't know empty, which LanLoft stores as unknown.
-const orNull = (value: string) => (value === '' ? null : value)
+const orNull = (value: string) => (value === '' ? null : cut(value))
 
 const toPlayer = (player: LanServerPlayer) => ({
   source: EtiPlayerSource.LAN_SERVER,
   sourceKey: player.uid,
   // the page needs a name, so a player without a nickname shows its machine
-  name: player.nickname || player.hostname || player.uid,
-  ip: player.ipAddress,
+  name: cut(player.nickname || player.hostname || player.uid),
+  ip: cut(player.ipAddress, ETI_IP_LENGTH),
   hostname: orNull(player.hostname),
   macAddress: orNull(player.macAddress),
   cpu: orNull(player.cpu),
@@ -40,6 +48,22 @@ const toPlayer = (player: LanServerPlayer) => ({
   firstSeenAt: player.firstSeen,
   lastSeenAt: player.lastSeen,
 })
+
+// The lan-server leaves a session open for good when it misses its end, so an open one that the player's next
+// session follows ends at that one's start. It happens before the archive check, so such a session of an archived
+// party is not copied as open again.
+const withEnd = (session: LanServerSession) => {
+  if (session.endedAt !== null || session.nextStartedAt === null) {
+    return session
+  }
+  const durationSeconds = Math.max(
+    0,
+    Math.round(
+      (session.nextStartedAt.getTime() - session.startedAt.getTime()) / 1000,
+    ),
+  )
+  return { ...session, endedAt: session.nextStartedAt, durationSeconds }
+}
 
 // Compared as a sorted list of keys, so the same sessions in another order count as unchanged.
 const snapshotKey = (summary: OpenSessionSummary[]) =>
@@ -99,28 +123,38 @@ export default class LanServerSync {
 
     const before = snapshotKey(await sessions.findOpenSummary())
 
+    // A session that ended before the last archive belongs to the archived party, one still open at it is copied
+    // with its real start, so whoever plays through the archive shows again.
+    const keptSessions = source.sessions
+      .map(withEnd)
+      .filter(
+        (session) =>
+          cutoff === null ||
+          session.endedAt === null ||
+          session.endedAt >= cutoff,
+      )
+    const keptUids = new Set(keptSessions.map((session) => session.uid))
+
+    // last_seen only drops a player of the archived party, a player with a kept session plays now, whenever the
+    // lan-server saw it last.
     const playerIds = new Map<string, number>()
     for (const player of source.players) {
-      if (cutoff && player.lastSeen < cutoff) {
+      if (cutoff && player.lastSeen < cutoff && !keptUids.has(player.uid)) {
         continue
       }
       const id = await players.upsert(toPlayer(player))
       playerIds.set(player.uid, id)
     }
 
-    // A session that ended before the last archive belongs to the archived party, one still open at it is copied
-    // with its real start, so whoever plays through the archive shows again.
     const copied: (EtiGameSessionNew & { lanServerSessionId: number })[] = []
-    for (const session of source.sessions) {
+    for (const session of keptSessions) {
       const playerId = playerIds.get(session.uid)
-      const isArchived =
-        cutoff !== null && session.endedAt !== null && session.endedAt < cutoff
-      if (playerId === undefined || isArchived) {
+      if (playerId === undefined) {
         continue
       }
       copied.push({
         playerId,
-        etiGameId: session.gameId,
+        etiGameId: cut(session.gameId),
         startedAt: session.startedAt,
         endedAt: session.endedAt,
         // an open session has no duration yet, the source reports 0 for it
