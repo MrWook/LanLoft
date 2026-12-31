@@ -36,6 +36,14 @@ import boardPostsTable from '~/src/db/schema/boardPosts'
 import dutyShiftsTable from '~/src/db/schema/dutyShifts'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import helpDeskTicketsTable from '~/src/db/schema/helpDeskTickets'
+import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
+import foodRunMenuItemsTable from '~/src/db/schema/foodRuns/foodRunMenuItems'
+import foodRunParticipantsTable from '~/src/db/schema/foodRuns/foodRunParticipants'
+import foodRunLinesTable from '~/src/db/schema/foodRuns/foodRunLines'
+import {
+  FoodRunPayment,
+  FoodRunStatus,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import gameServerStatusEventsTable from '~/src/db/schema/gameServerStatusEvents'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -87,6 +95,10 @@ const WIPED: Record<string, MySqlTable> = {
   boardPosts: boardPostsTable,
   dutyShifts: dutyShiftsTable,
   helpDeskTickets: helpDeskTicketsTable,
+  foodRuns: foodRunsTable,
+  foodRunMenuItems: foodRunMenuItemsTable,
+  foodRunParticipants: foodRunParticipantsTable,
+  foodRunLines: foodRunLinesTable,
   gameServerStatusEvents: gameServerStatusEventsTable,
 }
 
@@ -190,6 +202,29 @@ describe('wipeParty', () => {
         seatLabel: 'A1',
         createdAt: NOW,
       })
+      .execute()
+    const [{ insertId: foodRunId }] = await db
+      .insert(foodRunsTable)
+      .values({
+        title: 'Pizza',
+        description: '',
+        hostUserId: userId,
+        deadline: NOW,
+        status: FoodRunStatus.OPEN,
+        createdAt: NOW,
+      })
+      .execute()
+    const [{ insertId: menuItemId }] = await db
+      .insert(foodRunMenuItemsTable)
+      .values({ foodRunId, name: 'Salami', price: 900 })
+      .execute()
+    await db
+      .insert(foodRunParticipantsTable)
+      .values({ foodRunId, userId, payment: FoodRunPayment.CASH })
+      .execute()
+    await db
+      .insert(foodRunLinesTable)
+      .values({ foodRunId, userId, menuItemId, quantity: 1 })
       .execute()
     const server = await new GameServersTestRepository(db).seedEntry()
     await db

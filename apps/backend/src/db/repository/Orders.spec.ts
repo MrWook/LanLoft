@@ -492,6 +492,7 @@ describe('OrdersRepository', () => {
             kind: BalanceTransactionKind.PAYMENT,
             orderId: id,
             createdByUserId: user.id,
+            foodRunId: null,
             createdAt: now,
           },
         ])
@@ -776,6 +777,7 @@ describe('OrdersRepository', () => {
             kind: BalanceTransactionKind.REFUND,
             orderId: id,
             createdByUserId: user.id,
+            foodRunId: null,
             createdAt: now,
           },
         ])
@@ -1038,6 +1040,7 @@ describe('OrdersRepository', () => {
               kind: BalanceTransactionKind.REFUND,
               orderId: id,
               createdByUserId: staff.id,
+              foodRunId: null,
               createdAt: now,
             },
           ])
@@ -1227,6 +1230,7 @@ describe('OrdersRepository', () => {
             kind: BalanceTransactionKind.REFUND,
             orderId: null,
             createdByUserId: staff.id,
+            foodRunId: null,
             createdAt: now,
           },
         ])
@@ -1360,6 +1364,7 @@ describe('OrdersRepository', () => {
           kind: BalanceTransactionKind.PAYMENT,
           orderId: id,
           createdByUserId: staff.id,
+          foodRunId: null,
           createdAt: now,
         },
       ])
@@ -2182,6 +2187,7 @@ describe('BalanceRepository', () => {
           kind: BalanceTransactionKind.TOP_UP,
           orderId: null,
           createdByUserId: staff.id,
+          foodRunId: null,
           createdAt: now,
         },
       ])
@@ -2228,6 +2234,7 @@ describe('BalanceRepository', () => {
           amount: -2000,
           kind: BalanceTransactionKind.PAYOUT,
           createdByUserId: staff.id,
+          foodRunId: null,
         }),
       ])
     })

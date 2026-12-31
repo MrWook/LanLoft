@@ -8,6 +8,7 @@ import {
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import usersTable from '../users'
 import ordersTable from './orders'
+import foodRunsTable from '../foodRuns/foodRuns'
 
 // A booking on a user's balance, which is the sum of their amounts. A deleted user's transactions stay for the report,
 // without the user; so do the ones a deleted order or a deleted staff user caused. MariaDB refuses a check constraint on
@@ -28,6 +29,11 @@ export const balanceTransactionsTable = mysqlTable(
       onDelete: 'set null',
       onUpdate: 'restrict',
     }),
+    // the food run a payment, credit or refund belongs to
+    foodRunId: int('foodRunId').references(() => foodRunsTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
     // the staff user who booked a top-up or payout
     createdByUserId: int('createdByUserId').references(() => usersTable.id, {
       onDelete: 'set null',
@@ -38,6 +44,7 @@ export const balanceTransactionsTable = mysqlTable(
   (table) => [
     index('balanceTransactions_userId_idx').on(table.userId),
     index('balanceTransactions_orderId_idx').on(table.orderId),
+    index('balanceTransactions_foodRunId_idx').on(table.foodRunId),
   ],
 )
 

@@ -43,6 +43,7 @@ describe('POST /admin/parties/archive', () => {
             LiveUpdateTopic.BOARD,
             LiveUpdateTopic.DUTY,
             LiveUpdateTopic.HELP_DESK,
+            LiveUpdateTopic.FOOD_RUNS,
             LiveUpdateTopic.GAME_SERVERS,
             LiveUpdateTopic.USERS,
             LiveUpdateTopic.ATTENDEES,

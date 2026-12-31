@@ -21,6 +21,7 @@ export enum LiveUpdateTopic {
   BOARD = 'board',
   DUTY = 'duty',
   HELP_DESK = 'helpDesk',
+  FOOD_RUNS = 'foodRuns',
 }
 
 export interface LiveUpdatesMessage {

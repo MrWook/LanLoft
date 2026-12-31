@@ -23,6 +23,10 @@ import feedbackTable from '../../db/schema/independent/feedback'
 import boardPostsTable from '../../db/schema/boardPosts'
 import dutyShiftsTable from '../../db/schema/dutyShifts'
 import helpDeskTicketsTable from '../../db/schema/helpDeskTickets'
+import foodRunsTable from '../../db/schema/foodRuns/foodRuns'
+import foodRunMenuItemsTable from '../../db/schema/foodRuns/foodRunMenuItems'
+import foodRunParticipantsTable from '../../db/schema/foodRuns/foodRunParticipants'
+import foodRunLinesTable from '../../db/schema/foodRuns/foodRunLines'
 import gameServerStatusEventsTable from '../../db/schema/gameServerStatusEvents'
 
 export type Transaction = Parameters<
@@ -37,6 +41,10 @@ const WIPED_TABLES = [
   tournamentTeamsTable,
   tournamentsTable,
   balanceTransactionsTable,
+  foodRunLinesTable,
+  foodRunParticipantsTable,
+  foodRunMenuItemsTable,
+  foodRunsTable,
   orderItemsTable,
   ordersTable,
   pollVotesTable,
