@@ -178,7 +178,17 @@ const search = async (text: string) => {
       query: { q: text },
     }),
   )
+  // a superseded search answers nothing, and a failed one ends the loading line with an empty answer
+  if (payload === undefined) {
+    return
+  }
   if (!payload) {
+    searchedTerm.value = text
+    users.value = []
+    groups.value = []
+    messages.value = []
+    hasMore.value = false
+    hasAnswer.value = true
     return
   }
   searchedTerm.value = text

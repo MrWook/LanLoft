@@ -68,6 +68,8 @@ interface Props {
   messages: readonly ChatMessageEntry[]
   hasOlder: boolean
   loadOlder: () => Promise<void>
+  hasNewer: boolean
+  loadNewer: () => Promise<void>
   viewerId: number | null
   blockedIds: ReadonlySet<number>
   canWrite: boolean
@@ -102,6 +104,7 @@ const scroller = ref<HTMLElement | null>(null)
 const top = ref<HTMLElement | null>(null)
 const bottom = ref<HTMLElement | null>(null)
 const isLoadingOlder = ref(false)
+const isLoadingNewer = ref(false)
 
 // what the observers last saw, kept out of the reactive state since nothing renders it
 const view = { isAtBottom: true, isTopVisible: false }
@@ -116,6 +119,8 @@ watch(
 )
 
 // The message to scroll to, until the list did: it may not be loaded yet when the page names it
+// whether the window ended before the newest message when the messages last changed
+let hadNewer = false
 const focus: { pendingId: number | null } = { pendingId: null }
 
 // The observer reports only a change, and a bottom that was in view before the scroll stays in view after it, so the
@@ -141,6 +146,19 @@ const fetchOlder = async () => {
   }
 }
 
+// The window of a jump ends before the newest message, so the reader's scrolling to its bottom loads the next page.
+const fetchNewer = async () => {
+  if (isLoadingNewer.value || !props.hasNewer) {
+    return
+  }
+  isLoadingNewer.value = true
+  try {
+    await props.loadNewer()
+  } finally {
+    isLoadingNewer.value = false
+  }
+}
+
 useIntersectionObserver(
   top,
   (entries) => {
@@ -157,6 +175,9 @@ useIntersectionObserver(
   (entries) => {
     view.isAtBottom = entries.at(0)?.isIntersecting ?? false
     emit('atBottom', view.isAtBottom)
+    if (view.isAtBottom) {
+      void fetchNewer()
+    }
   },
   { root: scroller },
 )
@@ -202,6 +223,9 @@ watch(
     if (!element) {
       return
     }
+    // a page appended below the window of a jump doesn't pull the reader down to its end
+    const wasNewer = hadNewer
+    hadNewer = props.hasNewer
     // a jump to a message goes before the rules for the bottom and for older pages
     const focusedId = focus.pendingId
     if (focusedId !== null && messages.some(({ id }) => id === focusedId)) {
@@ -219,7 +243,7 @@ watch(
       first.id < previousFirst.id
     if (isPrepended) {
       element.scrollTop = before.top + (element.scrollHeight - before.height)
-    } else if (isFreshConversation || before.wasAtBottom) {
+    } else if (isFreshConversation || (before.wasAtBottom && !wasNewer)) {
       await nextTick()
       scrollToBottom()
       if (messages.length > 0) {
@@ -229,6 +253,9 @@ watch(
     // a page too short to push the top sentinel out of view would leave the observer with nothing to report
     if (view.isTopVisible && props.hasOlder) {
       void fetchOlder()
+    }
+    if (view.isAtBottom && props.hasNewer) {
+      void fetchNewer()
     }
   },
   { flush: 'post' },

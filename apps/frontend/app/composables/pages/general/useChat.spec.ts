@@ -822,12 +822,69 @@ describe('useChat', () => {
 
   it('opens a conversation around a message', async () => {
     server.pages['10 around=2'] = range(1, 3)
-    server.pages['10 after=3'] = []
     const $chat = await setup()
 
     await $chat.openAt(10, 2)
 
     expect($chat.openId.value).toBe(10)
     expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3])
+    expect($chat.hasNewer.value).toBe(false)
+  })
+
+  describe('in a window of a jump', () => {
+    const openWindow = async () => {
+      // 25 messages from 100 on fill the newer half of the page, so there may be more
+      server.pages['10 around=100'] = range(75, 124)
+      const $chat = await setup()
+      await $chat.openAt(10, 100)
+      return $chat
+    }
+    const afterCalls = () =>
+      callsTo('/general/chat/10/messages', 'get').filter(
+        ([, options]) => options.query?.after !== undefined,
+      )
+
+    it('requests one around page and no after page', async () => {
+      const $chat = await openWindow()
+
+      expect(afterCalls()).toHaveLength(0)
+      expect($chat.hasNewer.value).toBe(true)
+      expect($chat.messages.value).toHaveLength(50)
+    })
+
+    it('loads the next page once the reader scrolls to the bottom', async () => {
+      server.pages['10 after=124'] = range(125, 130)
+      const $chat = await openWindow()
+
+      await $chat.loadNewer()
+
+      expect(afterCalls()).toHaveLength(1)
+      expect($chat.messages.value.at(-1)?.id).toBe(130)
+      expect($chat.hasNewer.value).toBe(false)
+    })
+
+    it('does not append a live message while it ends before the newest', async () => {
+      const $chat = await openWindow()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(999),
+      })
+      await flush()
+
+      expect($chat.messages.value.some(({ id }) => id === 999)).toBe(false)
+      expect($chat.messages.value).toHaveLength(50)
+    })
+
+    it('reloads the newest page when the viewer sends', async () => {
+      const $chat = await openWindow()
+
+      const isSent = await $chat.send('hi')
+
+      expect(isSent).toBe(true)
+      expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3])
+      expect($chat.hasNewer.value).toBe(false)
+    })
   })
 })

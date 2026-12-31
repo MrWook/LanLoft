@@ -92,6 +92,8 @@
             :messages="messages"
             :has-older="hasOlder"
             :load-older="loadOlder"
+            :has-newer="hasNewer"
+            :load-newer="loadNewer"
             :viewer-id="viewerId"
             :blocked-ids="blockedIds"
             :can-write="canWrite"
@@ -201,6 +203,7 @@ const {
   messages,
   pins,
   hasOlder,
+  hasNewer,
   onlineIds,
   users,
   viewer,
@@ -209,6 +212,7 @@ const {
   open,
   openAt,
   loadOlder,
+  loadNewer,
   jumpTo,
   setAtBottom,
   send,
@@ -407,11 +411,12 @@ watch(
   selectedId,
   async (id) => {
     replyTo.value = null
+    // any change of the selection uses up the hit, so one whose navigation never happened can't fire later
+    const hit = searchHit.value
+    searchHit.value = null
     if (id === null) {
       return
     }
-    const hit = searchHit.value
-    searchHit.value = null
     if (hit !== null && hit.conversationId === id) {
       await showMessage(id, hit.messageId)
     } else {

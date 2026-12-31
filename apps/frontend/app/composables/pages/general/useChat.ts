@@ -69,6 +69,8 @@ export default function useChat() {
   const messages = ref<ChatMessage[]>([])
   const pins = ref<ChatPin[]>([])
   const hasOlder = ref(false)
+  // true while the loaded messages end before the newest one of the conversation, as after a jump to an old message
+  const hasNewer = ref(false)
   const onlineIds = ref<ReadonlySet<number>>(new Set())
   const users = ref<ChatUser[]>([])
   const viewer = ref<ChatUser | null>(null)
@@ -104,6 +106,7 @@ export default function useChat() {
       messages.value = []
       pins.value = []
       hasOlder.value = false
+      hasNewer.value = false
     }
   }
 
@@ -162,6 +165,7 @@ export default function useChat() {
       id === null ||
       newest === undefined ||
       !readState.isAtBottom ||
+      hasNewer.value ||
       document.visibilityState !== 'visible' ||
       (markedIds.get(id) ?? 0) >= newest.id
     ) {
@@ -202,6 +206,7 @@ export default function useChat() {
     messages.value = []
     pins.value = []
     hasOlder.value = false
+    hasNewer.value = false
     const payload = await fetchPage(id, {})
     // another conversation was opened while this one loaded
     if (openId.value !== id || !payload) {
@@ -214,8 +219,8 @@ export default function useChat() {
     await markRead()
   }
 
-  // Opens the conversation at a message (a pin or a search hit) with the page around it, and loads the pages after it
-  // up to now, so that the events of new messages don't leave a gap behind the window.
+  // Opens the conversation at a message (a pin or a search hit) with the page around it. The pages after it load when
+  // the reader scrolls down (loadNewer), and the events of new messages wait until then, so they leave no gap.
   const openAt = async (conversationId: number, messageId: number) => {
     const isLoaded =
       openId.value === conversationId &&
@@ -228,6 +233,7 @@ export default function useChat() {
     messages.value = []
     pins.value = []
     hasOlder.value = false
+    hasNewer.value = false
     const payload = await fetchPage(conversationId, { around: messageId })
     if (openId.value !== conversationId || !payload) {
       return
@@ -237,7 +243,10 @@ export default function useChat() {
     // The page holds half a page of older messages when there are that many, and the loading of older ones says the
     // rest.
     hasOlder.value = payload.messages.length > 0
-    await loadNewer(conversationId)
+    // The page ends with a full run of messages from the named one on, unless the conversation ends there.
+    const fromMessage = payload.messages.filter(({ id }) => id >= messageId)
+    hasNewer.value =
+      fromMessage.length >= CHAT_PAGE_LIMIT - Math.floor(CHAT_PAGE_LIMIT / 2)
   }
 
   // false when there was nothing to load or the request failed, so a jump doesn't loop on it
@@ -271,7 +280,7 @@ export default function useChat() {
   }
 
   // The pages after the newest known message, up to the newest one of the conversation.
-  const loadNewer = async (id: number) => {
+  const loadAllNewer = async (id: number) => {
     let cursor = messages.value.at(-1)?.id
     if (cursor === undefined) {
       return
@@ -293,6 +302,36 @@ export default function useChat() {
     await markRead()
   }
 
+  // The next page after the newest loaded message, for the reader who scrolled to the bottom of a window.
+  const loadNewer = async () => {
+    const id = openId.value
+    const newest = messages.value.at(-1)
+    if (id === null || newest === undefined || !hasNewer.value) {
+      return
+    }
+    const page = await fetchPage(id, { after: newest.id })
+    if (openId.value !== id || !page) {
+      return
+    }
+    messages.value = mergeMessages(messages.value, page.messages)
+    pins.value = page.pins
+    hasNewer.value = page.messages.length >= CHAT_PAGE_LIMIT
+    await markRead()
+  }
+
+  // The newest page in place of the window that a jump opened, so that an own message shows where it belongs.
+  const reloadNewest = async (id: number) => {
+    const payload = await fetchPage(id, {})
+    if (openId.value !== id || !payload) {
+      return false
+    }
+    messages.value = payload.messages
+    pins.value = payload.pins
+    hasOlder.value = payload.messages.length >= CHAT_PAGE_LIMIT
+    hasNewer.value = false
+    return true
+  }
+
   // The events of the socket that were missed while it was down: the pages after the newest known message.
   const catchUp = async () => {
     const id = openId.value
@@ -303,7 +342,10 @@ export default function useChat() {
       await open(id)
       return
     }
-    await loadNewer(id)
+    // a window of a jump has no gap to fill: the reader's scrolling loads the pages after it
+    if (!hasNewer.value) {
+      await loadAllNewer(id)
+    }
   }
 
   const upsertConversation = (conversation: ChatConversation) => {
@@ -354,7 +396,11 @@ export default function useChat() {
       return false
     }
     if (openId.value === id) {
-      messages.value = mergeMessages(messages.value, [message])
+      if (hasNewer.value) {
+        await reloadNewest(id)
+      } else {
+        messages.value = mergeMessages(messages.value, [message])
+      }
     }
     return true
   }
@@ -593,11 +639,15 @@ export default function useChat() {
       await loadConversations()
     }
     const isOpen = openId.value === message.conversationId
-    if (isOpen) {
+    // while the window ends before the newest message, an append would leave a gap: scrolling down loads it
+    if (isOpen && !hasNewer.value) {
       messages.value = mergeMessages(messages.value, [message])
     }
     const isSeen =
-      isOpen && readState.isAtBottom && document.visibilityState === 'visible'
+      isOpen &&
+      !hasNewer.value &&
+      readState.isAtBottom &&
+      document.visibilityState === 'visible'
     // the refetched sidebar already counts the message
     if (isKnown) {
       countCreated(message, isSeen)
@@ -628,6 +678,7 @@ export default function useChat() {
     messages.value = []
     pins.value = []
     hasOlder.value = false
+    hasNewer.value = false
     const payload = await fetchPage(id, {})
     if (openId.value !== id || !payload) {
       return
@@ -760,6 +811,7 @@ export default function useChat() {
     messages,
     pins,
     hasOlder,
+    hasNewer,
     onlineIds,
     users,
     viewer,
@@ -769,6 +821,7 @@ export default function useChat() {
     open,
     openAt,
     loadOlder,
+    loadNewer,
     jumpTo,
     setAtBottom,
     send,

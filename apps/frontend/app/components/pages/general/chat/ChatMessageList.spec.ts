@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { screen } from '@testing-library/vue'
 import type { ChatMessage as ChatMessageEntry } from '@repo/shared/src/api/general/chat/chat.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -26,6 +27,8 @@ const baseProps = {
   conversationId: 1,
   hasOlder: false,
   loadOlder: vi.fn(),
+  hasNewer: false,
+  loadNewer: vi.fn(),
   viewerId: 1,
   blockedIds: new Set<number>(),
   canWrite: true,
@@ -102,6 +105,59 @@ describe('ChatMessageList', () => {
         'pages.chat.yesterday',
         'pages.chat.today',
       ])
+    })
+  })
+
+  describe('with a focused message', () => {
+    // the real message carries its id on its root and marks itself while highlighted
+    const MessageStub = {
+      props: ['message', 'isHighlighted'],
+      template:
+        '<div :data-message-id="message.id" :data-highlighted="isHighlighted" tabindex="-1" />',
+    }
+    const renderFocusList = (messages: readonly ChatMessageEntry[]) =>
+      renderComponent(ChatMessageList, {
+        props: { ...baseProps, messages },
+        global: { stubs: { ChatMessage: MessageStub } },
+      })
+
+    it('scrolls to and highlights a loaded message', async () => {
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+      scrollIntoView.mockClear()
+      const view = renderFocusList([message(1), message(2), message(3)])
+
+      await view.rerender({ focusId: 2 })
+      await flushPromises()
+
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(scrollIntoView.mock.contexts.at(0)).toBe(
+        view.container.querySelector('[data-message-id="2"]'),
+      )
+      expect(
+        view.container
+          .querySelector('[data-message-id="2"]')
+          ?.getAttribute('data-highlighted'),
+      ).toBe('true')
+      expect(
+        view.container
+          .querySelector('[data-message-id="1"]')
+          ?.getAttribute('data-highlighted'),
+      ).not.toBe('true')
+    })
+
+    it('waits for a message that is not loaded yet', async () => {
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+      const view = renderFocusList([message(1)])
+      await view.rerender({ focusId: 5 })
+      await flushPromises()
+      scrollIntoView.mockClear()
+
+      await view.rerender({ messages: [message(1), message(5)] })
+      await flushPromises()
+
+      expect(scrollIntoView.mock.contexts.at(0)).toBe(
+        view.container.querySelector('[data-message-id="5"]'),
+      )
     })
   })
 })
