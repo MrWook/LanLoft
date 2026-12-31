@@ -9,6 +9,7 @@ import order from './order'
 import playGame from './playGame'
 import poll from './poll'
 import takeSeat from './takeSeat'
+import timetable from './timetable'
 import tournament from './tournament'
 import type { SimulationAction } from './types'
 
@@ -26,4 +27,5 @@ export const SIMULATION_ACTIONS: SimulationAction[] = [
   board,
   poll,
   announcement,
+  timetable,
 ]

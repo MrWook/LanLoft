@@ -10,11 +10,13 @@ import { SIMULATION_ACTIONS } from './index'
 import board from './board'
 import checkIn from './checkIn'
 import poll from './poll'
+import timetable, { SIM_TIMETABLE_TITLES } from './timetable'
 import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
 import type { ActionContext, ActionResult } from './types'
 import createServer from '~/src/createServer'
 import BoardPostsRepository from '~/src/db/repository/BoardPosts'
 import PollRepository from '~/src/db/repository/Poll'
+import TimetableRepository from '~/src/db/repository/Timetable'
 import UsersRepository from '~/src/db/repository/Users'
 import TournamentRepository from '~/src/db/repository/Tournament'
 import usersTable from '~/src/db/schema/users'
@@ -178,6 +180,37 @@ describe('simulation actions', () => {
           (entry.borrowerId !== null || entry.resolvedAt !== null),
       ),
     ).toBe(true)
+  }, 120_000)
+
+  it('the timetable action keeps entries ahead and leaves a real one alone', async () => {
+    const timetableEntries = new TimetableRepository(fastify.db)
+    // the column keeps whole seconds
+    const wholeSecond = Math.floor(Date.now() / 1000) * 1000
+    const start = new Date(wholeSecond + 30 * 60_000)
+    const end = new Date(wholeSecond + 60 * 60_000)
+    const { id: realId } = await timetableEntries.create({
+      title: SIM_TIMETABLE_TITLES[0],
+      details: '',
+      start,
+      end,
+    })
+
+    for (let call = 0; call < 30; call++) {
+      const result = await timetable.run(context)
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const entries = await timetableEntries.findAll()
+    const simulated = entries.filter(
+      (entry) =>
+        entry.id !== realId &&
+        SIM_TIMETABLE_TITLES.includes(entry.title) &&
+        entry.end > new Date(),
+    )
+    expect(simulated.length).toBeGreaterThanOrEqual(3)
+    const real = entries.find((entry) => entry.id === realId)
+    expect(real?.start).toEqual(start)
+    expect(real?.end).toEqual(end)
   }, 120_000)
 
   it('an action skips when its user was deleted meanwhile', async () => {
