@@ -24,8 +24,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'usersDelete',
-        // the user's game searches and memberships are deleted with them
-        liveUpdateTopics: [LiveUpdateTopic.GAME_SEARCH],
+        // what refers to the user is deleted with them: their game searches and memberships, tournament team
+        // memberships, seat, poll votes and their place among the recipients of targeted announcements
+        liveUpdateTopics: [
+          LiveUpdateTopic.GAME_SEARCH,
+          LiveUpdateTopic.TOURNAMENTS,
+          LiveUpdateTopic.SEATING,
+          LiveUpdateTopic.POLLS,
+          LiveUpdateTopic.ANNOUNCEMENTS,
+        ],
       },
     },
     async (request) => {
