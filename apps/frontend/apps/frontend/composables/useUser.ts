@@ -1,34 +1,22 @@
 import useApiCall from '~/composables/utils/useApiCall'
-
-interface Permission {
-  url: string
-  name: string
-  method: string
-  needPermission: number
-  routeId: number
-}
+import {
+  type LoginBodySchema,
+  type LoginPayloadSchema,
+  type PermissionsTypebox,
+} from '@repo/shared/src/api/authenticate/login.schema'
+import { type LogoutPayloadSchema } from '@repo/shared/src/api/authenticate/logout.schema'
+import {
+  type MePayloadSchema,
+  MeStatus,
+} from '@repo/shared/src/api/authenticate/me.schema'
 
 export interface User {
   username: string | null
-  userId: string | null
+  userId: number | null
   // this is an iso date string
   exp: string | null
   isLoggedIn: boolean
-  permissions: Permission[]
-}
-
-interface LoginPayload {
-  username: string
-  password: string
-}
-
-interface LoginResponse {
-  username: string | null
-  userId: string | null
-  // this is an iso date string
-  exp: string | null
-  status: 'notLoggedIn' | 'loggedIn' | 'invalid'
-  permissions: Permission[]
+  permissions: PermissionsTypebox
 }
 
 export default () => {
@@ -63,7 +51,7 @@ export default () => {
       method: 'post' as const,
     }
 
-    const response = await useApiCall<LoginResponse>(
+    const response = await useApiCall<LogoutPayloadSchema>(
       apiConfig.route,
       {
         method: apiConfig.method,
@@ -84,33 +72,33 @@ export default () => {
 
     const headers = useRequestHeaders(['cookie'])
     // todo add possibilty to ignore successfull toast
-    const response = await useApiCall<LoginResponse>(apiConfig.route, {
+    const response = await useApiCall<MePayloadSchema>(apiConfig.route, {
       method: apiConfig.method,
       headers,
     })
-    if (!response || response.status === 'notLoggedIn') {
+    if (!response || response.status === MeStatus.NOT_LOGGED_IN) {
       return false
     }
-    if (response.status === 'invalid' || checkExpiration(response.exp)) {
+    if (response.status === MeStatus.INVALID || checkExpiration(response.exp)) {
       await logout()
       return false
     }
-    user.value.exp = response.exp
-    user.value.username = response.username
-    user.value.userId = response.userId
+    user.value.exp = response.exp!
+    user.value.username = response.username!
+    user.value.userId = response.userId!
     user.value.permissions = response.permissions
     user.value.isLoggedIn = true
 
     return true
   }
 
-  const login = async (body: LoginPayload) => {
+  const login = async (body: LoginBodySchema) => {
     const apiConfig = {
       route: '/authenticate/login',
       method: 'post' as const,
     }
 
-    const response = await useApiCall<LoginResponse>(
+    const response = await useApiCall<LoginPayloadSchema>(
       apiConfig.route,
       {
         method: apiConfig.method,

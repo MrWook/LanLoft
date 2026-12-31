@@ -1,22 +1,18 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { type Static, Type } from '@fastify/type-provider-typebox'
+import { permissionsTypebox } from './login.schema'
 
-enum MeStatus {
+export enum MeStatus {
   NOT_LOGGED_IN = 'notLoggedIn',
   LOGGED_IN = 'loggedIn',
   INVALID = 'invalid',
 }
 
 export const mePayloadSchema = Type.Object({
-  permissions: Type.Array(
-    Type.Object({
-      name: Type.String(),
-      method: Type.String(),
-      isPermissionNeeded: Type.Boolean(),
-      url: Type.String(),
-    }),
-  ),
+  permissions: permissionsTypebox,
   exp: Type.Optional(Type.String({ format: 'date-time' })),
   username: Type.Optional(Type.String()),
   userId: Type.Optional(Type.Number()),
   status: Type.Enum(MeStatus),
 })
+
+export type MePayloadSchema = Static<typeof mePayloadSchema>

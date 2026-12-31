@@ -19,7 +19,7 @@
 
 <script lang="ts" setup>
 import useApiCall from '~/composables/utils/useApiCall'
-import type { ListFeedbackPayload } from '@repo/shared/src/db/schema/independent/feedback'
+import type { ListFeedbackPayload } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 
 const $i18n = useI18n()
 useHead({

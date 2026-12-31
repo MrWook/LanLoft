@@ -4,7 +4,7 @@ import { addDays } from 'date-fns'
 import { UserStatus } from '@repo/shared/src/db/schema/users'
 import {
   loginBodySchema,
-  login200ResponseSchema,
+  loginPayloadSchema,
 } from '@repo/shared/src/api/authenticate/login.schema'
 import UsersRepository from '../../db/repository/Users'
 import getPermissionsPerRoute from './helper/getPermissionPerRoute'
@@ -37,7 +37,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     tags: ['authenticate'],
     body: loginBodySchema,
     response: {
-      200: login200ResponseSchema,
+      200: loginPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

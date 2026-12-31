@@ -1,16 +1,14 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import { type ApiAddResponse } from '~/types'
-import type {
-  TimetableEntry,
-  TimetablePayload,
-} from '@repo/shared/src/db/schema/independent/timetable'
+import type { TimetableEntry } from '@repo/shared/src/db/schema/independent/timetable'
 import usePermissions from '~/composables/usePermissions'
+import { type ListTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 
 export default function useTimetable() {
   const apiBasePath = '/gaming/timetable'
 
   const apiList = async () => {
-    return await useApiCall<TimetablePayload>(apiBasePath, {})
+    return await useApiCall<ListTimetablePayloadSchema>(apiBasePath, {})
   }
 
   const apiCreate = async (body: Omit<TimetableEntry, 'id'>) => {
