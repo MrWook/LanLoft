@@ -1,8 +1,3 @@
-import { ENVS } from './config/env/common'
-import config from './config/env/application'
-
-const env = (process.env.APP_ENV ?? 'local') as ENVS
-const envConfig = config[env]
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-04-07',
@@ -43,15 +38,14 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      ...envConfig,
-      publicUrl: `${envConfig.apiUrl}/public`,
-      staticUrl: `${envConfig.apiUrl}/public/files`,
-      imageUrl: `${envConfig.apiUrl}/public/images`,
-      imageNotFound: `${envConfig.apiUrl}/public/images/image-not-found.png`,
-      filesUrl: `${envConfig.apiUrl}/api/files`,
-      i18n: {
-        baseUrl: envConfig.baseUrl,
-      },
+      apiUrl: '',
+      baseUrl: '',
+      liveStreamUrl: '',
+      publicUrl: '',
+      staticUrl: '',
+      imageUrl: '',
+      imageNotFound: '',
+      filesUrl: '',
     },
   },
 })

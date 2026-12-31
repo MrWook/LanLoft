@@ -12,7 +12,6 @@ export enum EnvironmentKey {
   APP_MYSQL_USER = 'APP_MYSQL_USER',
   APP_MYSQL_PASSWORD = 'APP_MYSQL_PASSWORD',
   APP_MYSQL_PORT = 'APP_MYSQL_PORT',
-  APP_PASSWORD_HASH_SECRET = 'APP_PASSWORD_HASH_SECRET',
   APP_ENV = 'APP_ENV',
   APP_STATIC = 'APP_STATIC',
 }
@@ -56,7 +55,6 @@ export interface Config {
   [EnvironmentKey.APP_MYSQL_USER]: string
   [EnvironmentKey.APP_MYSQL_PASSWORD]: string
   [EnvironmentKey.APP_MYSQL_PORT]: number
-  [EnvironmentKey.APP_PASSWORD_HASH_SECRET]: string
   [EnvironmentKey.APP_ENV]: string
   [EnvironmentKey.APP_STATIC]: APP_STATIC
 }
@@ -145,10 +143,6 @@ const schema = {
     APP_MYSQL_PORT: {
       type: 'number',
       default: 3309,
-    },
-    APP_PASSWORD_HASH_SECRET: {
-      type: 'string',
-      default: '***REMOVED***',
     },
     APP_ENV: {
       type: 'string',

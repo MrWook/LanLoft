@@ -3,7 +3,10 @@ import createServer from './server'
 const startServer = async () => {
   const server = await createServer()
   try {
-    await server.listen({ port: 3000 })
+    await server.listen({
+      port: 3000,
+      ...(process.env.APP_ENV && { host: '0.0.0.0' }),
+    })
     server.log.info(`Server listening on http://localhost:3000`)
   } catch (err) {
     server.log.error(err)
