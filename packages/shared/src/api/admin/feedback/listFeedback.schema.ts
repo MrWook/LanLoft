@@ -1,6 +1,6 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
-import { listFeedbackSchemaEntry } from '../../../db/schema/independent/feedback'
+import { createFeedbackPayloadSchema } from './createFeedback.schema'
 
-export const listFeedbackPayloadSchema = Type.Array(listFeedbackSchemaEntry)
+export const listFeedbackPayloadSchema = Type.Array(createFeedbackPayloadSchema)
 
 export type ListFeedbackPayloadSchema = Static<typeof listFeedbackPayloadSchema>

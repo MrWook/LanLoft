@@ -1,6 +1,13 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
-import { selectGamesSchemaEntry } from '../../../db/schema/independent/games'
 
-export const listGamesPayloadSchema = Type.Array(selectGamesSchemaEntry)
+const gamesEntry = Type.Object({
+  name: Type.String(),
+  gamedigId: Type.String(),
+  etiId: Type.String(),
+})
+
+export type ListGameEntry = Static<typeof gamesEntry>
+
+export const listGamesPayloadSchema = Type.Array(gamesEntry)
 
 export type ListGamesPayloadSchema = Static<typeof listGamesPayloadSchema>

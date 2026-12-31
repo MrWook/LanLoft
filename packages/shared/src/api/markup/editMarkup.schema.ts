@@ -1,11 +1,15 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { insertMarkupContentSchema } from '../../db/schema/independent/markupContent'
 
 export const editMarkupParamsSchema = Type.Object({
   id: Type.Number(),
 })
 
-export const editMarkupBodySchema = insertMarkupContentSchema
+export const editMarkupBodySchema = Type.Object({
+  id: Type.Number(),
+  name: Type.String(),
+  language: Type.String(),
+  content: Type.String(),
+})
 
 export const editMarkupPayloadSchema = Type.Object({ id: Type.Number() })
 

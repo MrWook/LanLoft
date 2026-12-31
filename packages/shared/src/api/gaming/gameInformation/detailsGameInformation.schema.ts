@@ -1,12 +1,17 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { selectGameInformationSchema } from '../../../db/schema/independent/gameInformation'
 
 export const detailsGameInformationParamsSchema = Type.Object({
   slug: Type.String(),
   language: Type.String(),
 })
 
-export const detailsGameInformationPayloadSchema = selectGameInformationSchema
+export const detailsGameInformationPayloadSchema = Type.Object({
+  id: Type.Number(),
+  name: Type.String(),
+  slug: Type.String(),
+  content: Type.String(),
+  language: Type.String(),
+})
 
 export type DetailsGameInformationParamsSchema = Static<
   typeof detailsGameInformationParamsSchema

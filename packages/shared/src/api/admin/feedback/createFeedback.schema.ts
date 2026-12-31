@@ -1,12 +1,17 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { insertFeedbackSchema } from '../../../db/schema/independent/feedback'
 
-export const createFeedbackBodySchema = Type.Pick(insertFeedbackSchema, [
-  'feedback',
-  'username',
-])
+export const createFeedbackBodySchema = Type.Object({
+  feedback: Type.String(),
+  username: Type.String(),
+})
 
-export const createFeedbackPayloadSchema = insertFeedbackSchema
+export const createFeedbackPayloadSchema = Type.Object({
+  id: Type.Number(),
+  ip: Type.String(),
+  username: Type.String(),
+  feedback: Type.String(),
+  createdAt: Type.String(),
+})
 
 export type CreateFeedbackBodySchema = Static<typeof createFeedbackBodySchema>
 export type CreateFeedbackPayloadSchema = Static<

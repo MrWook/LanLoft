@@ -1,14 +1,12 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { insertGameInformationSchema } from '../../../db/schema/independent/gameInformation'
 
 export const editGameInformationParamsSchema = Type.Object({
   id: Type.Number(),
 })
 
-export const editGameInformationBodySchema = Type.Pick(
-  insertGameInformationSchema,
-  ['name'],
-)
+export const editGameInformationBodySchema = Type.Object({
+  id: Type.String(),
+})
 
 export const editGameInformationPayloadSchema = Type.Object({
   id: Type.Number(),

@@ -1,9 +1,10 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { insertMarkupContentSchema } from '../../db/schema/independent/markupContent'
 
-export const createMarkupBodySchema = Type.Omit(insertMarkupContentSchema, [
-  'id',
-])
+export const createMarkupBodySchema = Type.Object({
+  name: Type.String(),
+  language: Type.String(),
+  content: Type.String(),
+})
 
 export const createMarkupPayloadSchema = Type.Object({ id: Type.Number() })
 

@@ -1,13 +1,15 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { insertGameServersSchema } from '../../../db/schema/gameServers'
 
 export const editGameServerParamsSchema = Type.Object({
   id: Type.Number(),
 })
 
-export const editGameServerBodySchema = Type.Omit(insertGameServersSchema, [
-  'id',
-])
+export const editGameServerBodySchema = Type.Object({
+  gamedigId: Type.String(),
+  ip: Type.String(),
+  port: Type.String(),
+  customServer: Type.String(),
+})
 
 export const editGameServerPayloadSchema = Type.Object({ id: Type.Number() })
 

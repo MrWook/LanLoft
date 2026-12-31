@@ -1,7 +1,12 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
-import { userSelectEntry } from '../../../db/schema/users'
 
-export const listUserEntry = Type.Omit(userSelectEntry, ['password'])
+export const listUserEntry = Type.Object({
+  id: Type.Number(),
+  username: Type.String(),
+  status: Type.String(),
+  isSuper: Type.String(),
+  permissionGroupId: Type.Number(),
+})
 
 export const listUserPayloadSchema = Type.Array(listUserEntry)
 

@@ -1,8 +1,6 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { insertGameServersInfoSchema } from '../../../db/schema/gameServersInfo'
-import { insertGameServersSchema } from '../../../db/schema/gameServers'
 
-export const gameServerPlayer = Type.Object({
+const gameServerPlayer = Type.Object({
   name: Type.Optional(Type.String()),
   raw: Type.Optional(Type.Record(Type.String(), Type.String())),
   ping: Type.Optional(Type.Number()),
@@ -11,33 +9,23 @@ export const gameServerPlayer = Type.Object({
   address: Type.Optional(Type.String()),
 })
 
-const gameServerInfo = Type.Composite([
-  Type.Omit(insertGameServersInfoSchema, [
-    'serverId',
-    'name',
-    'players',
-    'bots',
-  ]),
-  Type.Object({
-    serverName: Type.Optional(Type.String()),
-    socketAddress: Type.Optional(Type.String()),
-    players: gameServerPlayer,
-    bots: gameServerPlayer,
-  }),
-])
+const gameServerInfo = Type.Object({
+  map: Type.String(),
+  maxPlayers: Type.String(),
+  serverName: Type.Optional(Type.String()),
+  socketAddress: Type.Optional(Type.String()),
+  players: gameServerPlayer,
+  bots: gameServerPlayer,
+})
 
-const gameServerEntry = Type.Composite([
-  Type.Omit(insertGameServersSchema, ['players', 'maxPlayers', 'bots']),
-  Type.Object({
-    info: gameServerInfo,
-    gameName: Type.String(),
-  }),
-])
+const gameServerEntry = Type.Object({
+  info: gameServerInfo,
+  gameName: Type.String(),
+})
+
+export type ListGameServerEntry = Static<typeof gameServerEntry>
 
 export const listGameServerPayloadSchema = Type.Array(gameServerEntry)
-
-export type GameServerPlayer = Static<typeof gameServerPlayer>
-export type ListGameServerEntry = Static<typeof gameServerEntry>
 export type ListGameServerPayloadSchema = Static<
   typeof listGameServerPayloadSchema
 >
