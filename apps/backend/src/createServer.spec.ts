@@ -15,6 +15,8 @@ import GameServersRepository from './db/repository/GameServers'
 import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
 import TimetableReminder from './helper/TimetableReminder'
+import AnnouncementScheduler from './helper/AnnouncementScheduler'
+import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
 import { STAFF_PERMISSION_GROUP_NAMES } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import { predefinedGrants } from './db/seeds/predefinedPermissionGroups'
@@ -1132,5 +1134,68 @@ describe('reminding about timetable entries', () => {
     expect(reminder.runNow).not.toHaveBeenCalled()
     expect(reminder.start).not.toHaveBeenCalled()
     expect(findDue).not.toHaveBeenCalled()
+  })
+})
+
+describe('sending scheduled announcements', () => {
+  const mockScheduler = () => ({
+    runNow: vi
+      .spyOn(AnnouncementScheduler.prototype, 'runNow')
+      .mockResolvedValue(undefined),
+    start: vi
+      .spyOn(AnnouncementScheduler.prototype, 'start')
+      .mockReturnValue(undefined),
+    stop: vi
+      .spyOn(AnnouncementScheduler.prototype, 'stop')
+      .mockResolvedValue(undefined),
+  })
+
+  it('should send right away and regularly once listening, and stop on close', async () => {
+    const scheduler = mockScheduler()
+    const app = await createServer({ sendScheduledAnnouncements: true })
+
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(scheduler.start).toHaveBeenCalledOnce()
+    })
+    expect(scheduler.runNow).toHaveBeenCalledOnce()
+    expect(scheduler.stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(scheduler.stop).toHaveBeenCalledOnce()
+  })
+
+  it('should send a due announcement to everyone once listening', async () => {
+    vi.spyOn(
+      ScheduledAnnouncementsRepository.prototype,
+      'findDue',
+    ).mockResolvedValue([{ id: 4, message: 'Doors close', targets: [] }])
+    const announce = vi
+      .spyOn(Notifier.prototype, 'announce')
+      .mockResolvedValue(true)
+    const app = await createServer({ sendScheduledAnnouncements: true })
+    try {
+      await app.listen({ port: 0 })
+
+      await vi.waitFor(() => {
+        expect(announce).toHaveBeenCalledOnce()
+      })
+      expect(announce).toHaveBeenCalledWith('Doors close', null, 4)
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('should not send unless asked to', async () => {
+    const scheduler = mockScheduler()
+    const app = await createServer()
+
+    await app.listen({ port: 0 })
+    await app.close()
+
+    expect(scheduler.runNow).not.toHaveBeenCalled()
+    expect(scheduler.start).not.toHaveBeenCalled()
   })
 })

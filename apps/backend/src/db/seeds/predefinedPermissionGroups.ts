@@ -18,6 +18,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'announcementsAdminList',
     'announcementsCreate',
     'announcementsDelete',
+    'announcementsScheduledDelete',
     'pollCreate',
     'pollEdit',
     'pollClose',

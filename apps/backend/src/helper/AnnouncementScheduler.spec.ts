@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import type { DueScheduledAnnouncement } from '../db/repository/ScheduledAnnouncements'
+import AnnouncementScheduler from './AnnouncementScheduler'
+
+const now = new Date('2026-11-20T12:00:00Z')
+const due = (
+  overrides: Partial<DueScheduledAnnouncement>,
+): DueScheduledAnnouncement => ({
+  id: 1,
+  message: 'Doors close',
+  targets: [],
+  ...overrides,
+})
+
+const findDue = vi.fn<(now: Date) => Promise<DueScheduledAnnouncement[]>>()
+const send =
+  vi.fn<
+    (entry: {
+      message: string
+      targets: DueScheduledAnnouncement['targets']
+      scheduledId: number
+    }) => Promise<boolean>
+  >()
+const log = { error: vi.fn() }
+
+const createScheduler = () =>
+  new AnnouncementScheduler({
+    repository: { findDue },
+    send,
+    now: () => now,
+    log,
+  })
+
+describe('AnnouncementScheduler', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    findDue.mockReset().mockResolvedValue([])
+    send.mockReset().mockResolvedValue(true)
+    log.error.mockReset()
+  })
+
+  afterEach(() => {
+    vi.clearAllTimers()
+    vi.useRealTimers()
+  })
+
+  it('should look for the entries due now', async () => {
+    await createScheduler().runNow()
+
+    expect(findDue).toHaveBeenCalledExactlyOnceWith(now)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('should send each due entry with its id', async () => {
+    const targets = [{ kind: AnnouncementTargetKind.USER, id: 3 }]
+    findDue.mockResolvedValue([
+      due({ id: 1 }),
+      due({ id: 2, message: 'Finals', targets }),
+    ])
+
+    await createScheduler().runNow()
+
+    expect(send).toHaveBeenNthCalledWith(1, {
+      message: 'Doors close',
+      targets: [],
+      scheduledId: 1,
+    })
+    expect(send).toHaveBeenNthCalledWith(2, {
+      message: 'Finals',
+      targets,
+      scheduledId: 2,
+    })
+  })
+
+  it('should send the others when one rejects, and log it', async () => {
+    findDue.mockResolvedValue([due({ id: 1 }), due({ id: 2 })])
+    send.mockRejectedValueOnce(new Error('boom'))
+
+    await createScheduler().runNow()
+
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(log.error).toHaveBeenCalledOnce()
+  })
+
+  it('should leave an entry that could not be stored for the next run', async () => {
+    findDue.mockResolvedValue([due({ id: 1 }), due({ id: 2 })])
+    send.mockResolvedValueOnce(false)
+
+    await createScheduler().runNow()
+
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(log.error).not.toHaveBeenCalled()
+  })
+
+  it('should log a failing lookup and not reject', async () => {
+    findDue.mockRejectedValue(new Error('down'))
+
+    await expect(createScheduler().runNow()).resolves.toBeUndefined()
+
+    expect(log.error).toHaveBeenCalledOnce()
+  })
+
+  it('should run once when called twice in parallel', async () => {
+    findDue.mockResolvedValue([due({ id: 1 })])
+
+    const scheduler = createScheduler()
+    await Promise.all([scheduler.runNow(), scheduler.runNow()])
+
+    expect(findDue).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledOnce()
+  })
+
+  it('should run every minute once started, and no more once stopped', async () => {
+    const scheduler = createScheduler()
+    scheduler.start()
+    scheduler.start()
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(findDue).toHaveBeenCalledOnce()
+
+    await scheduler.stop()
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(findDue).toHaveBeenCalledOnce()
+  })
+
+  it('should wait for a running pass when stopped', async () => {
+    let finish: ((entries: DueScheduledAnnouncement[]) => void) | undefined
+    findDue.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const scheduler = createScheduler()
+    void scheduler.runNow()
+
+    let isStopped = false
+    const stopping = scheduler.stop().then(() => {
+      isStopped = true
+    })
+    await Promise.resolve()
+    expect(isStopped).toBe(false)
+
+    finish?.([])
+    await stopping
+    expect(isStopped).toBe(true)
+  })
+})

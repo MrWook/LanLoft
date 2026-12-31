@@ -170,6 +170,32 @@ describe('Notifier', () => {
     )
   })
 
+  describe('announceWithId', () => {
+    it('tells the id of the announcement it created', async () => {
+      const { notifier, create } = setup()
+      create.mockResolvedValue({ id: 42 })
+
+      await expect(notifier.announceWithId('x', null)).resolves.toEqual({
+        isStored: true,
+        id: 42,
+      })
+    })
+
+    it('has no id when nothing was created', async () => {
+      const { notifier, create } = setup()
+      create.mockResolvedValue(null)
+
+      await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
+        isStored: false,
+        id: null,
+      })
+      await expect(notifier.announceWithId('x', [])).resolves.toEqual({
+        isStored: true,
+        id: null,
+      })
+    })
+  })
+
   describe('announce', () => {
     const NIGHT = new Date('2026-11-20T02:00:00.000Z')
     const preferences = (

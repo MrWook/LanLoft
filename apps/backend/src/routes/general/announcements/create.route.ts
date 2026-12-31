@@ -4,16 +4,25 @@ import {
   createAnnouncementBodySchema,
   createAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
-import AnnouncementsRepository from '../../../db/repository/Announcements'
+import {
+  AnnouncementTargetKind,
+  type AnnouncementTarget,
+} from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import ScheduledAnnouncementsRepository from '../../../db/repository/ScheduledAnnouncements'
+import sendAnnouncement from '../../../services/announcements/sendAnnouncement'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
+
+const MINUTE_MS = 60_000
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
-    description: 'Create announcement',
+    description: 'Create announcement, now or at a later time',
     tags: ['announcements'],
     body: createAnnouncementBodySchema,
     response: {
       200: createAnnouncementPayloadSchema,
       400: { $ref: 'HttpError' },
+      401: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -29,18 +38,76 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const announcementsRepository = new AnnouncementsRepository(fastify.db)
+      const scheduled = new ScheduledAnnouncementsRepository(fastify.db)
+      const { userIds, sendAt } = request.body
+      const message = request.body.message.trim()
 
-      const created = await announcementsRepository.create(
-        { message: request.body.message.trim(), createdAt: new Date() },
-        request.body.userIds ?? [],
+      // The picked users are targets of the kind user, and a user named twice is one target.
+      const targets = new Map<string, AnnouncementTarget>()
+      for (const target of [
+        ...(userIds ?? []).map((id) => ({
+          kind: AnnouncementTargetKind.USER,
+          id,
+        })),
+        ...(request.body.targets ?? []),
+      ]) {
+        targets.set(`${target.kind}:${target.id}`, target)
+      }
+      const targetList = [...targets.values()]
+
+      // Both paths refuse a target that does not exist, so a typo in the dialog never becomes an announcement that
+      // reaches nobody.
+      if (targetList.length > 0) {
+        const missing = await scheduled.findMissingTargets(targetList)
+        if (missing.length > 0) {
+          throw fastify.customErrors.announcementRecipientNotFound({
+            origin: 'announcementsCreate',
+          })
+        }
+      }
+
+      const now = new Date()
+      // A time within the current minute is not after it, as the scheduler only looks once a minute.
+      const endOfMinute = new Date(
+        Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS + MINUTE_MS,
       )
-      if (!created) {
+      if (sendAt !== undefined && new Date(sendAt) >= endOfMinute) {
+        const user = requireRequestUser(fastify, request, 'announcementsCreate')
+        const created = await scheduled.create(
+          {
+            message,
+            sendAt: new Date(sendAt),
+            createdAt: now,
+            createdBy: user.userId,
+          },
+          targetList,
+        )
+        return { id: null, scheduledId: created.id }
+      }
+
+      let id: number | null = null
+      await sendAnnouncement(
+        {
+          notifier: {
+            announce: async (...args) => {
+              const { isStored, id: createdId } =
+                await fastify.notifier.announceWithId(...args)
+              id = createdId
+              return isStored
+            },
+          },
+          scheduled,
+          log: fastify.log,
+        },
+        { message, targets: targetList },
+      )
+      // Nothing was created because a recipient is gone, or the targets have nobody.
+      if (id === null) {
         throw fastify.customErrors.announcementRecipientNotFound({
           origin: 'announcementsCreate',
         })
       }
-      return created
+      return { id, scheduledId: null }
     },
   )
 }

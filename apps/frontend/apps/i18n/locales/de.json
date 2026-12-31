@@ -762,6 +762,7 @@
       },
       "areas": {
         "adminAnnouncements": "Ansagen-Übersicht",
+        "adminAnnouncementsScheduled": "Geplante Ansagen",
         "adminAttendance": "Anwesenheit",
         "adminAuditLog": "Änderungsprotokoll",
         "adminFeedback": "Feedback",
@@ -864,6 +865,7 @@
         "announcementsCreate": "Ansagen senden",
         "announcementsDelete": "Ansagen löschen",
         "announcementsAdminList": "Alle Ansagen mit Empfängern ansehen",
+        "announcementsScheduledDelete": "Geplante Ansagen löschen",
         "downloadsCreate": "Downloads hinzufügen",
         "downloadsDelete": "Downloads löschen",
         "pollCreate": "Abstimmungen hinzufügen",

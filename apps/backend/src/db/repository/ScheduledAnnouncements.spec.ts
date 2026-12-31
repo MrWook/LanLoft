@@ -289,4 +289,26 @@ describe('ScheduledAnnouncementsRepository', () => {
       ])
     })
   })
+
+  describe('findTargetOptions', () => {
+    it('should list the tournaments, permission groups and seating plans by name', async () => {
+      const tournament = await tournaments.seedEntry()
+      const plan = await seating.seedPlan()
+
+      const options = await repository.findTargetOptions()
+
+      expect(options.tournaments).toContainEqual({
+        id: tournament.id,
+        name: tournament.name,
+      })
+      expect(options.permissionGroups).toContainEqual({
+        id: groupId,
+        name: expect.any(String),
+      })
+      expect(options.seatingPlans).toContainEqual({
+        id: plan.id,
+        name: expect.any(String),
+      })
+    })
+  })
 })

@@ -17,6 +17,9 @@ import LanServerSync from './helper/LanServerSync'
 import PartiesRepository from './db/repository/Parties'
 import AuditLogPruner from './helper/AuditLogPruner'
 import AuditLogRepository from './db/repository/AuditLog'
+import AnnouncementScheduler from './helper/AnnouncementScheduler'
+import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
+import sendAnnouncement from './services/announcements/sendAnnouncement'
 import TimetableReminder from './helper/TimetableReminder'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
 import SettingsRepository, { DEFAULT_TIME_ZONE } from './db/repository/Settings'
@@ -34,6 +37,8 @@ interface CreateServerOptions {
   closeStaleGameSearches?: boolean
   // Only the running app sends the timetable reminders, the tests don't notify anybody on their own
   remindTimetable?: boolean
+  // Only the running app sends the scheduled announcements, the tests keep the pending ones they stored
+  sendScheduledAnnouncements?: boolean
   // Only the running app prunes the audit log, the tests keep the rows they wrote
   pruneAuditLog?: boolean
   // Only the running app copies the lan-server's players, and only with APP_LAN_SERVER_DB_PATH set; the tests keep
@@ -45,6 +50,7 @@ const createServer = async ({
   pollGameServers = false,
   closeStaleGameSearches = false,
   remindTimetable = false,
+  sendScheduledAnnouncements = false,
   pruneAuditLog = false,
   syncLanServer = false,
 }: CreateServerOptions = {}) => {
@@ -237,6 +243,35 @@ const createServer = async ({
     // running poll still needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await timetableReminder.stop()
+    })
+  }
+
+  if (sendScheduledAnnouncements) {
+    const scheduledAnnouncements = new ScheduledAnnouncementsRepository(
+      fastify.db,
+    )
+    const announcementScheduler = new AnnouncementScheduler({
+      repository: scheduledAnnouncements,
+      send: async (entry) =>
+        await sendAnnouncement(
+          {
+            notifier: fastify.notifier,
+            scheduled: scheduledAnnouncements,
+            log: fastify.log,
+          },
+          entry,
+        ),
+      log: fastify.log,
+    })
+    fastify.addHook('onListen', async () => {
+      // what came due while the app was down goes out now; not awaited as nothing waits for it
+      void announcementScheduler.runNow()
+      announcementScheduler.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a
+    // running pass still needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await announcementScheduler.stop()
     })
   }
 

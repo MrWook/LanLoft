@@ -815,6 +815,7 @@
       },
       "areas": {
         "adminAnnouncements": "Announcement overview",
+        "adminAnnouncementsScheduled": "Scheduled announcements",
         "adminAttendance": "Attendance",
         "adminAuditLog": "Audit log",
         "adminFeedback": "Feedback",
@@ -916,6 +917,7 @@
         "tournamentDisputeResult": "Dispute reported results",
         "announcementsCreate": "Send announcements",
         "announcementsDelete": "Delete announcements",
+        "announcementsScheduledDelete": "Delete scheduled announcements",
         "announcementsAdminList": "See all announcements with their recipients",
         "downloadsCreate": "Add downloads",
         "downloadsDelete": "Delete downloads",

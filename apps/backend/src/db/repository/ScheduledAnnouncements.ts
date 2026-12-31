@@ -209,6 +209,35 @@ class ScheduledAnnouncementsRepository {
     return targets.filter((target) => !names.has(`${target.kind}:${target.id}`))
   }
 
+  // The tournaments, permission groups and seating plans an announcement can be aimed at, by name.
+  async findTargetOptions(): Promise<{
+    tournaments: { id: number; name: string }[]
+    permissionGroups: { id: number; name: string }[]
+    seatingPlans: { id: number; name: string }[]
+  }> {
+    const [tournaments, permissionGroups, seatingPlans] = await Promise.all([
+      this.db
+        .select({ id: tournamentsTable.id, name: tournamentsTable.name })
+        .from(tournamentsTable)
+        .orderBy(asc(tournamentsTable.name), asc(tournamentsTable.id))
+        .execute(),
+      this.db
+        .select({
+          id: permissionGroupsTable.id,
+          name: permissionGroupsTable.name,
+        })
+        .from(permissionGroupsTable)
+        .orderBy(asc(permissionGroupsTable.name), asc(permissionGroupsTable.id))
+        .execute(),
+      this.db
+        .select({ id: seatingPlansTable.id, name: seatingPlansTable.name })
+        .from(seatingPlansTable)
+        .orderBy(asc(seatingPlansTable.name), asc(seatingPlansTable.id))
+        .execute(),
+    ])
+    return { tournaments, permissionGroups, seatingPlans }
+  }
+
   private async findTargets(ids: number[]) {
     const byEntry = new Map<
       number,

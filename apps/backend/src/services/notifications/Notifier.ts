@@ -85,10 +85,25 @@ export default class Notifier {
     userIds: number[] | null,
     scheduledId?: number,
   ): Promise<boolean> {
+    const { isStored } = await this.announceWithId(
+      message,
+      userIds,
+      scheduledId,
+    )
+    return isStored
+  }
+
+  // Like `announce`, and tells the id of the announcement it created, null when it created none: nobody to send to,
+  // a recipient that is gone, or a scheduled entry another run sent.
+  async announceWithId(
+    message: string,
+    userIds: number[] | null,
+    scheduledId?: number,
+  ): Promise<{ isStored: boolean; id: number | null }> {
     try {
       const targets = userIds === null ? [] : [...new Set(userIds)]
       if (userIds !== null && targets.length === 0) {
-        return true
+        return { isStored: true, id: null }
       }
 
       const pushUserIds =
@@ -106,7 +121,7 @@ export default class Notifier {
         { err: error },
         'Creating the announcement failed',
       )
-      return false
+      return { isStored: false, id: null }
     }
   }
 
@@ -119,7 +134,7 @@ export default class Notifier {
     audience: number[],
     stored: number[],
     scheduledId?: number,
-  ): Promise<boolean> {
+  ): Promise<{ isStored: boolean; id: number | null }> {
     const { announcements, publish, push, log } = this.dependencies
     const silentUserIds = await this.findSilentUserIds(audience, area)
     const created = await announcements.create(
@@ -132,14 +147,14 @@ export default class Notifier {
     // The recipients were deleted in the meantime, or another run sent the scheduled one, so there is nothing to
     // show or push.
     if (!created) {
-      return scheduledId !== undefined
+      return { isStored: scheduledId !== undefined, id: null }
     }
     publish([LiveUpdateTopic.ANNOUNCEMENTS])
 
     // A silent notification is stored and shown, but must not wake anybody, so only the loud ones get a push.
     const loudUserIds = audience.filter((id) => !silentUserIds.includes(id))
     if (loudUserIds.length === 0) {
-      return true
+      return { isStored: true, id: created.id }
     }
 
     // Not awaited: a slow push service must not hold up the response of the route.
@@ -149,7 +164,7 @@ export default class Notifier {
     }).catch((error: unknown) => {
       log.warn({ err: error }, 'Sending the push notification failed')
     })
-    return true
+    return { isStored: true, id: created.id }
   }
 
   // A recipient is silent when they muted the area of the notification or it is night for them; the night counts for

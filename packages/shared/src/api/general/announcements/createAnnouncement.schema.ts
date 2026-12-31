@@ -1,6 +1,8 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
+import { announcementTargetTypebox } from './announcementTargets.schema'
 
 export const ANNOUNCEMENT_MAX_LENGTH = 280
+export const ANNOUNCEMENT_MAX_TARGETS = 50
 
 export const createAnnouncementBodySchema = Type.Object({
   message: Type.String({
@@ -9,13 +11,24 @@ export const createAnnouncementBodySchema = Type.Object({
     // At least one character that is not whitespace
     pattern: '\\S',
   }),
-  // only these users see the announcement, everyone does without any
+  // only these users see the announcement, everyone does without any; counts as targets of the kind user
   userIds: Type.Optional(
     Type.Array(Type.Integer({ minimum: 1 }), { uniqueItems: true }),
   ),
+  // the members of a tournament, a permission group or a seating plan, resolved when the announcement is sent
+  targets: Type.Optional(
+    Type.Array(announcementTargetTypebox, {
+      uniqueItems: true,
+      maxItems: ANNOUNCEMENT_MAX_TARGETS,
+    }),
+  ),
+  // empty or not after the current minute: sent at once
+  sendAt: Type.Optional(Type.String({ format: 'date-time' })),
 })
+// Sent at once: `id` is the announcement. Scheduled: `scheduledId` is the pending entry.
 export const createAnnouncementPayloadSchema = Type.Object({
-  id: Type.Number(),
+  id: Type.Union([Type.Number(), Type.Null()]),
+  scheduledId: Type.Union([Type.Number(), Type.Null()]),
 })
 
 export type CreateAnnouncementBodySchema = Static<
