@@ -128,11 +128,4 @@ const onEdit = async () => {
     }
   }
 }
-
-const languages = computed(() => {
-  return [
-    { id: 'de', name: 'Deutsch' },
-    { id: 'en', name: 'English' },
-  ]
-})
 </script>

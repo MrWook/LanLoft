@@ -10,17 +10,17 @@
     <VCol cols="12" class="entry-row">
       <VDataTable
         :headers="headers"
-        :items="data"
+        :items="tableData"
         item-value="id"
         :loading="status === 'pending'"
       >
-        <template #item.permissionGroupId="{ item }">
+        <template #[`item.permissionGroupId`]="{ item }">
           {{ getPermissionGroup(item) }}
         </template>
-        <template #item.status="{ item }">
+        <template #[`item.status`]="{ item }">
           {{ $types.types[item.status] }}
         </template>
-        <template #item.actions="{ item }">
+        <template #[`item.actions`]="{ item }">
           <ButtonDelete
             v-if="$users.isAllowedToDelete && !item.isSuper"
             @click.stop="onDelete(item)"
@@ -57,7 +57,10 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import DialogUser from '~/components/dialogs/pages/DialogUser.vue'
 import useTypes from '~/composables/useTypes'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
-import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
+import {
+  type ListUserEntry,
+  type ListUserPayloadSchema,
+} from '@repo/shared/src/api/admin/users/listUser.schema'
 
 const $types = useTypes()
 const getPermissionGroup = (item: ListUserEntry) => {
@@ -69,6 +72,10 @@ const getPermissionGroup = (item: ListUserEntry) => {
 const $users = useUsers()
 const { data, refresh, status } = await useAsyncData('user-list', async () => {
   return await $users.apiList()
+})
+
+const tableData = computed<ListUserPayloadSchema>(() => {
+  return data || null
 })
 
 const $i18n = useI18n()

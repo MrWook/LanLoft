@@ -132,8 +132,8 @@ const { isConfirmDialogOpen, confirmDialogData, onDelete } =
 const onConfirmRemove = async (entry: GamesListResponseDataType) => {
   const success = await $playing.apiDelete(entry.gamedigId)
   if (success) {
-    playing.value = playing.value!.filter((entry) => {
-      return entry.gamedigId !== entry.gamedigId
+    playing.value = playing.value!.filter((filteredEntry) => {
+      return filteredEntry.gamedigId !== entry.gamedigId
     })
   }
 }

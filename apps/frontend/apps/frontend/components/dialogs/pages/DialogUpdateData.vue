@@ -98,24 +98,17 @@
 import useGames from '~/composables/admin/useGames'
 import type { UpdateGamesDataResponseSchema } from '@repo/shared/src/api/admin/games/updateGamesData.schema'
 
-// Props & Emits
 const isOpen = defineModel<boolean>()
-const emit = defineEmits<{
-  success: []
-}>()
+const emit = defineEmits(['success'])
 
-// Composables
 const $games = useGames()
 const $i18n = useI18n()
 
-// State
 const isLoading = ref(false)
 const result = ref<UpdateGamesDataResponseSchema | null>(null)
 
-// Methods
 const close = () => {
   isOpen.value = false
-  // Reset state after dialog closes
   setTimeout(() => {
     result.value = null
     isLoading.value = false

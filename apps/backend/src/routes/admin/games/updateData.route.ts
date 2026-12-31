@@ -1,8 +1,9 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { updateGamesDataResponseSchema } from '@repo/shared/src/api/admin/games/updateGamesData.schema'
 import type { GamesTableNew } from '@repo/shared/src/db/schema/independent/games'
-import { rmSync, writeFileSync } from 'node:fs'
 import sqlite3 from 'sqlite3'
+import { writeFileSync, rmSync } from 'fs'
+import ensureError from '../../../helper/ensureError'
 import GamesRepository from '../../../db/repository/Games'
 
 // Types for external data sources
@@ -23,9 +24,9 @@ const parseGamedigGames = (code: string) => {
 
   // Remove functions (replace function definitions with null)
   objectCode = objectCode
-    .replace(/:[ \t]*function\s*\([^\)]*\)\s*\{[\s\S]*?\}/g, ': null')
-    .replace(/:[ \t]*\([^\)]*\)\s*=>\s*\{[\s\S]*?\}/g, ': null')
-    .replace(/:[ \t]*\([^\)]*\)\s*=>\s*[^\{][^\n,]*/g, ': null')
+    .replace(/:[ \t]*function\s*\([^)]*\)\s*\{[\s\S]*?}/g, ': null')
+    .replace(/:[ \t]*\([^)]*\)\s*=>\s*\{[\s\S]*?}/g, ': null')
+    .replace(/:[ \t]*\([^)]*\)\s*=>\s*[^{][^\n,]*/g, ': null')
 
   // add double qoutes
   objectCode = objectCode
@@ -43,25 +44,39 @@ const parseGamedigGames = (code: string) => {
   return JSON.parse(objectCode) as GamedigGames
 }
 
-const fetchEtiGames = async () => {
-  return new Promise(async (resolve) => {
-    const sqlliteFilePath = './game.db'
-    const etiResponse = await fetch(
-      'https://github.com/eti-lan/LANPage/raw/refs/heads/master/db/game.db',
-    )
-    const etiBuffer = await etiResponse.arrayBuffer()
-    writeFileSync(sqlliteFilePath, Buffer.from(etiBuffer))
-    const db = new sqlite3.Database(sqlliteFilePath)
+export const fetchEtiGames = async () => {
+  const sqliteFilePath = './game.db'
 
-    db.all(
-      'SELECT game_id as gameId, game_title as gameName FROM games',
-      (error, rows) => {
-        rmSync(sqlliteFilePath)
-        resolve(rows as { gameId: string; gameName: string }[])
-      },
-    )
-  })
+  const res = await fetch(
+    'https://github.com/eti-lan/LANPage/raw/refs/heads/master/db/game.db',
+  )
+  const buf = Buffer.from(await res.arrayBuffer())
+  writeFileSync(sqliteFilePath, buf)
+
+  return new Promise<{ gameId: string; gameName: string }[]>(
+    (resolve, reject) => {
+      const db = new sqlite3.Database(sqliteFilePath, (openErr) => {
+        if (openErr) {
+          rmSync(sqliteFilePath)
+          reject(openErr)
+        }
+      })
+
+      db.all(
+        'SELECT game_id AS gameId, game_title AS gameName FROM games',
+        (err, rows) => {
+          rmSync(sqliteFilePath)
+          if (err) {
+            reject(err)
+          } else {
+            resolve(rows as { gameId: string; gameName: string }[])
+          }
+        },
+      )
+    },
+  )
 }
+
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Update games data from external sources',
@@ -100,52 +115,50 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         // Process Gamedig entries
         const gamesToInsert: GamesTableNew[] = []
 
-        for (const [gamedigId, gameData] of Object.entries(gamedigGames)) {
-          gamedigEntries = +1
+        const gamedigPromises = Object.entries(gamedigGames).map(
+          async ([gamedigId, gameData]) => {
+            gamedigEntries += 1
 
-          // Check if this gamedigId already exists
-          if (await gamesRepository.existsByGamedigId(gamedigId)) {
-            skipped += 1
-            continue
-          }
-
-          // Check if there's a matching ETI entry
-          const matchingEtigame = etiGames.find(
-            (etiGame) =>
-              etiGame.gameName.toLowerCase() === gameData.name.toLowerCase() ||
-              etiGame.gameId.toLowerCase() === gamedigId.toLowerCase(),
-          )
-
-          if (matchingEtigame) {
-            // Check if ETI ID already exists
-            if (await gamesRepository.existsByEtiId(matchingEtigame.gameId)) {
+            if (await gamesRepository.existsByGamedigId(gamedigId)) {
               skipped += 1
-              continue
+              return
             }
-            mergedEntries = +1
-          }
 
-          gamesToInsert.push({
-            name: gameData.name,
-            gamedigId,
-            etiId: matchingEtigame?.gameId || null,
-          })
-        }
+            const matchingEtiGame = etiGames.find(
+              (etiGame) =>
+                etiGame.gameName.toLowerCase() ===
+                  gameData.name.toLowerCase() ||
+                etiGame.gameId.toLowerCase() === gamedigId.toLowerCase(),
+            )
 
-        // Process remaining ETI entries (those not matched with Gamedig)
-        for (const etiGame of etiGames) {
-          etiEntries = +1
+            if (matchingEtiGame) {
+              if (await gamesRepository.existsByEtiId(matchingEtiGame.gameId)) {
+                skipped += 1
+                return
+              }
+              mergedEntries += 1
+            }
 
-          // Skip if already processed in Gamedig loop
-          const alreadyProcessed = gamesToInsert.some(
+            gamesToInsert.push({
+              name: gameData.name,
+              gamedigId,
+              etiId: matchingEtiGame?.gameId ?? null,
+            })
+          },
+        )
+        await Promise.all(gamedigPromises)
+
+        const etiPromises = etiGames.map(async (etiGame) => {
+          etiEntries += 1
+
+          const alreadyPlanned = gamesToInsert.some(
             (game) => game.etiId === etiGame.gameId,
           )
-          if (alreadyProcessed) continue
+          if (alreadyPlanned) return
 
-          // Check if this etiId already exists
           if (await gamesRepository.existsByEtiId(etiGame.gameId)) {
-            skipped = +1
-            continue
+            skipped += 1
+            return
           }
 
           gamesToInsert.push({
@@ -153,15 +166,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             gamedigId: null,
             etiId: etiGame.gameId,
           })
-        }
+        })
+        await Promise.all(etiPromises)
 
-        // Batch insert all games
         if (gamesToInsert.length > 0) {
           await gamesRepository.addMany(gamesToInsert)
           imported = gamesToInsert.length
         }
-      } catch (error) {
-        console.log(error)
+      } catch (unknownError) {
+        const error = ensureError(unknownError)
         errors.push(
           `Failed to fetch or process external data: ${error.message}`,
         )

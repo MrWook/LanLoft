@@ -13,11 +13,11 @@ import {
   CategoryScale,
   LinearScale,
 } from 'chart.js'
-import type { ChartData, ChartOptions } from 'chart.js'
+import type { ChartData, BarControllerChartOptions } from 'chart.js'
 
 export interface Props {
   chartData: ChartData<'bar'>
-  chartOptions: ChartOptions
+  chartOptions: BarControllerChartOptions
 }
 
 defineProps<Props>()

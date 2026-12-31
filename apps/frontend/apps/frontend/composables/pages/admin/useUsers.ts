@@ -14,7 +14,7 @@ import { type RemoveUserPayloadSchema } from '@repo/shared/src/api/admin/users/r
 export default function useUsers() {
   const apiBasePath = '/admin/users'
 
-  const apiList = async () => {
+  const apiList = async (): Promise<ListUserPayloadSchema> => {
     const response = await useApiCall<ListUserPayloadSchema>(apiBasePath, {})
     if (!response) {
       return []

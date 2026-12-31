@@ -38,7 +38,6 @@
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import { ruleRequire } from '~/utils/formRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
-import useTypes from '~/composables/useTypes'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useRules from '~/composables/pages/general/useRules'
 import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'

@@ -2,6 +2,7 @@ import { GameDig, QueryOptions } from 'gamedig'
 import { GameServersTable } from '@repo/shared/src/db/schema/gameServers'
 import { GameServersInfoTable } from '@repo/shared/src/db/schema/gameServersInfo'
 import GameServersRepository from '../db/repository/GameServers'
+import ensureError from './ensureError'
 
 export default class GamedigGameServerPoll {
   private isPolling = false
@@ -26,9 +27,9 @@ export default class GamedigGameServerPoll {
       players: '[]',
       bots: '[]',
     }
-    if (gameServer.customServer) {
+    if (!gameServer.customServer) {
       const queryOptions: QueryOptions = {
-        type: gameServer.gameName,
+        type: gameServer.gamedigId,
         host: gameServer.ip,
         port: parseInt(gameServer.port, 10),
       }
@@ -44,8 +45,9 @@ export default class GamedigGameServerPoll {
             bots: JSON.stringify(result.bots),
           }
         }
-      } catch (err) {
-        console.info('test', err)
+      } catch (unknownError) {
+        const error = ensureError(unknownError)
+        console.info('test', error)
       }
     }
 

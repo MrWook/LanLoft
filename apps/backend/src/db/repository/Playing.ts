@@ -27,9 +27,7 @@ class PlayingRepository {
     }
   }
 
-  async findAllWithGameInfo(): Promise<
-    (PlayingTable & { gameName: string; gamedigId: string })[]
-  > {
+  async findAllWithGameInfo(): Promise<PlayingWithGameInfo[]> {
     return await this.db
       .select({
         hash: playingTable.hash,
@@ -56,5 +54,5 @@ export default PlayingRepository
 
 export type PlayingWithGameInfo = PlayingTable & {
   gameName: string
-  gamedigId: string
+  gamedigId: string | null
 }

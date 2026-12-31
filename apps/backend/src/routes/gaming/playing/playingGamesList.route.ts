@@ -24,7 +24,7 @@ const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
     if (gameIndex === -1) {
       currentlyPlayedGames.push({
         gameName,
-        gamedigId: entry.gamedigId,
+        gamedigId: entry.gamedigId!,
         playerAmount: 0,
         players: [],
       })

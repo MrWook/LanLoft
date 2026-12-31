@@ -71,8 +71,18 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const $rules = useRules()
+// Keep last successful data so that UI doesn't clear on transient network/server errors
+const lastSuccessful = ref<ListRulesEntry[] | null>(null)
 const { data, refresh } = await useAsyncData('rules-list', async () => {
-  return await $rules.apiList()
+  try {
+    const result = await $rules.apiList()
+    // cache last successful response
+    lastSuccessful.value = result
+    return result
+  } catch {
+    // on error, keep showing the last known good data
+    return lastSuccessful.value ?? []
+  }
 })
 const poll = useTimeoutPoll(refresh, pollInterval)
 poll.resume()

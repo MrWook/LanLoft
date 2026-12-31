@@ -4,6 +4,7 @@ import {
   mergeGamesResponseSchema,
 } from '@repo/shared/src/api/admin/games/mergeGames.schema'
 import GamesRepository from '../../../db/repository/Games'
+import ensureError from '../../../helper/ensureError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -78,7 +79,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               }
             : undefined,
         }
-      } catch (error: any) {
+      } catch (unknownError) {
+        const error = ensureError(unknownError)
         return {
           success: false,
           message: `Failed to merge games: ${error.message}`,
