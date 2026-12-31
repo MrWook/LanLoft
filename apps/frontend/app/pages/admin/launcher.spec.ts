@@ -70,6 +70,14 @@ describe('launcher settings page', () => {
     expect(rowOf('my_key').getByTestId('launcher-remove')).toBeVisible()
   })
 
+  it('disables the key field of a base key only', async () => {
+    await renderPage()
+
+    expect(rowOf('lan_title').getByDisplayValue('lan_title')).toBeDisabled()
+    expect(rowOf('lan_title').getByDisplayValue('My LAN')).toBeEnabled()
+    expect(rowOf('my_key').getByDisplayValue('my_key')).toBeEnabled()
+  })
+
   it('moves an entry down', async () => {
     await renderPage()
 

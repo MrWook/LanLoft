@@ -46,7 +46,7 @@
                 class="launcher-field"
                 :label="$t('pages.launcher.key')"
                 :readonly="!row.isNew"
-                :disabled="!isAllowedToEdit"
+                :disabled="!isAllowedToEdit || isBaseRow(row)"
                 :rules="[keyRule]"
                 :maxlength="LAUNCHER_KEY_MAX_LENGTH"
                 :hint="describe(row.key)"
@@ -81,7 +81,7 @@
                 />
                 <!-- The launcher needs the base keys, so they offer no delete. -->
                 <VBtn
-                  v-if="row.isNew || !LAUNCHER_BASE_KEYS.includes(row.key)"
+                  v-if="!isBaseRow(row)"
                   :icon="mdiDelete"
                   :aria-label="$t('pages.launcher.remove')"
                   data-testid="launcher-remove"
@@ -177,6 +177,10 @@ const address = ref('')
 onMounted(() => {
   address.value = `${window.location.origin}/launcher.ini`
 })
+
+// The launcher needs the base keys, so a loaded one can be neither renamed nor deleted.
+const isBaseRow = (row: Row) =>
+  !row.isNew && LAUNCHER_BASE_KEYS.includes(row.key)
 
 const describe = (key: string) => {
   const path = `pages.launcher.keys.${key}`
