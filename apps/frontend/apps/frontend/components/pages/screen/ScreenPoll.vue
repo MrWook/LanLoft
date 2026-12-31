@@ -1,12 +1,14 @@
 <template>
   <section class="screen-poll">
     <h2 class="screen-poll__label">
-      {{ $t(isClosed ? 'pages.screen.pollResult' : 'pages.screen.poll') }}
+      {{
+        $t(isShowingResult ? 'pages.screen.pollResult' : 'pages.screen.poll')
+      }}
     </h2>
     <p class="screen-poll__title" data-testid="screen-poll-title">
       {{ poll.title }}
     </p>
-    <ul v-if="isClosed" class="screen-poll__bars">
+    <ul v-if="isShowingResult" class="screen-poll__bars">
       <li
         v-for="item in bars"
         :key="item.id"
@@ -64,7 +66,12 @@ interface Props {
 
 const props = defineProps<Props>()
 
-// A closed poll shows every count, so a missing one (only an open poll hides them) reads as no votes.
+// A closed poll shows every count. While they are missing (the poll just closed and the list is not refetched yet) the
+// turnout view stays, as bars at zero and no winner would be a wrong result.
+const isShowingResult = computed(
+  () => props.isClosed && props.poll.items.every((item) => item.votes !== null),
+)
+
 const bars = computed(() => {
   const counts = props.poll.items.map((item) => item.votes ?? 0)
   const top = Math.max(0, ...counts)

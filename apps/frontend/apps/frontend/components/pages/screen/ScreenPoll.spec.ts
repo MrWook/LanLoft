@@ -59,4 +59,15 @@ describe('screen poll', () => {
 
     expect(screen.queryByTestId('screen-poll-winner')).not.toBeInTheDocument()
   })
+
+  it('should keep the turnout view of a closed poll whose counts have not arrived', () => {
+    renderComponent(ScreenPoll, {
+      props: { poll: poll([null, null], 7), isClosed: true },
+    })
+
+    expect(screen.queryByTestId('screen-poll-result')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('screen-poll-winner')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('screen-poll-option')).toHaveLength(2)
+    expect(screen.getByTestId('screen-poll-voters')).toBeInTheDocument()
+  })
 })
