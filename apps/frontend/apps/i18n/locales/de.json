@@ -1825,12 +1825,12 @@
       "title": "Orga",
       "checkIn": "Einlass",
       "announcementsAdmin": "Ansagen",
+      "sponsorsAdmin": "Sponsoren",
       "ordersAdmin": "Bestellungen",
       "seatingAdmin": "Sitzpläne",
       "games": "Spiele",
       "feedback": "Feedback"
     },
-      "sponsorsAdmin": "Sponsoren",
     "system": {
       "title": "System",
       "users": "Benutzer",
