@@ -141,6 +141,23 @@ describe('LayoutWidget', () => {
     expect(screen.getByTestId('layout-widget')).toHaveClass(className)
   })
 
+  it.each([
+    [undefined, false],
+    [false, false],
+    [true, true],
+  ])(
+    'should let a long title wrap for wrapTitle %s: %s',
+    (wrapTitle, isWrapping) => {
+      renderComponent(LayoutWidget, { props: { title: 'Games', wrapTitle } })
+
+      expect(
+        screen
+          .getByTestId('layout-widget')
+          .classList.contains('widget--wrap-title'),
+      ).toBe(isWrapping)
+    },
+  )
+
   it('should not be a link without a route', () => {
     renderComponent(LayoutWidget)
 

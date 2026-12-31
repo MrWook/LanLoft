@@ -2,6 +2,7 @@
   <LayoutWidget
     :title="search.gameName"
     :enable-content-actions="actions.length > 0"
+    wrap-title
     class="game-search-card"
     data-testid="game-search-card"
   >
@@ -151,21 +152,6 @@ const buttonStyles: Record<
   // the actions stay at the bottom, so the buttons of a row line up
   display: flex;
   flex-direction: column;
-
-  // Long game names wrap onto a second line instead of being cut off. VToolbar sets the height
-  // of its content inline, so it only grows with the name through !important.
-  :deep(.v-toolbar__content) {
-    height: auto !important;
-    min-height: 56px;
-  }
-
-  :deep(.v-toolbar-title__placeholder) {
-    white-space: normal;
-  }
-
-  :deep(.widget-title) {
-    margin-block: 12px;
-  }
 
   :deep(.v-card-text) {
     flex-grow: 1;

@@ -16,6 +16,7 @@
             :key="download.id"
             :title="download.name"
             :enable-content-actions="true"
+            wrap-title
             class="download"
           >
             <!-- in the header, away from the download button, so it is not hit by mistake -->
@@ -173,21 +174,6 @@ const onConfirmRemove = async (download: ListDownloadsEntry) => {
   // the actions stay at the bottom, so the buttons of a row line up
   display: flex;
   flex-direction: column;
-
-  // Long names wrap onto a second line instead of being cut off. VToolbar sets the height
-  // of its content inline, so it only grows with the title through !important.
-  :deep(.v-toolbar__content) {
-    height: auto !important;
-    min-height: 56px;
-  }
-
-  :deep(.v-toolbar-title__placeholder) {
-    white-space: normal;
-  }
-
-  :deep(.widget-title) {
-    margin-block: 12px;
-  }
 }
 
 .download-image-link {

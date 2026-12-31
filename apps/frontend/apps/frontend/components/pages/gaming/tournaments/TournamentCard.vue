@@ -1,5 +1,9 @@
 <template>
-  <LayoutWidget class="tournament-card" data-testid="tournament-card">
+  <LayoutWidget
+    wrap-title
+    class="tournament-card"
+    data-testid="tournament-card"
+  >
     <template #widget-header-text>
       <VToolbarTitle data-testid="widget-header-text">
         <h2 class="widget-title">
@@ -128,21 +132,6 @@ const teamSizeLabel = computed<TournamentLabel>(() => {
 <style lang="scss" scoped>
 .tournament-card {
   position: relative;
-
-  // Long names wrap onto a second line instead of being cut off. VToolbar sets the height
-  // of its content inline, so it only grows with the name through !important.
-  :deep(.v-toolbar__content) {
-    height: auto !important;
-    min-height: 56px;
-  }
-
-  :deep(.v-toolbar-title__placeholder) {
-    white-space: normal;
-  }
-
-  :deep(.widget-title) {
-    margin-block: 12px;
-  }
 }
 
 .tournament-card__link {

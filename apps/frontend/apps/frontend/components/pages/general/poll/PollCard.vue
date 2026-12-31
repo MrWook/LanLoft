@@ -2,6 +2,7 @@
   <LayoutWidget
     :title="poll.title"
     :enable-content-actions="canVote"
+    wrap-title
     class="poll-card"
     data-testid="poll-card"
   >
@@ -204,21 +205,6 @@ const vote = async () => {
   // the actions stay at the bottom, so the vote buttons of a row line up
   display: flex;
   flex-direction: column;
-
-  // Long titles wrap onto a second line instead of being cut off. VToolbar sets the height
-  // of its content inline, so it only grows with the title through !important.
-  :deep(.v-toolbar__content) {
-    height: auto !important;
-    min-height: 56px;
-  }
-
-  :deep(.v-toolbar-title__placeholder) {
-    white-space: normal;
-  }
-
-  :deep(.widget-title) {
-    margin-block: 12px;
-  }
 
   :deep(.v-card-text) {
     flex-grow: 1;

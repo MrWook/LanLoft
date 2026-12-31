@@ -2,6 +2,7 @@
   <VCard
     :to="to"
     :elevation="elevation"
+    :class="{ 'widget--wrap-title': wrapTitle }"
     class="widget"
     data-testid="layout-widget"
     min-width="300"
@@ -53,6 +54,8 @@ interface Props {
   enableContent?: boolean
   enableContentActions?: boolean
   elevation?: number
+  // a long title wraps onto further lines instead of being cut off
+  wrapTitle?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
@@ -63,6 +66,7 @@ withDefaults(defineProps<Props>(), {
   enableContent: true,
   enableContentActions: false,
   elevation: 2,
+  wrapTitle: false,
 })
 </script>
 
@@ -79,6 +83,23 @@ h1 {
 
   .v-card {
     height: 100%;
+  }
+}
+
+// VToolbar sets the height of its content inline, so it only grows with the title through !important. Only the
+// widget's own header, not the toolbars in its content.
+.widget--wrap-title > .v-toolbar {
+  > .v-toolbar__content {
+    height: auto !important;
+    min-height: 56px;
+  }
+
+  .v-toolbar-title__placeholder {
+    white-space: normal;
+  }
+
+  .widget-title {
+    margin-block: 12px;
   }
 }
 </style>
