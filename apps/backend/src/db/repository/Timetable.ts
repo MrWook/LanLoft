@@ -18,14 +18,6 @@ class TimetableRepository {
     return await this.db.select().from(timetableTable).execute()
   }
 
-  async findById(id: number): Promise<TimetableTableTable[]> {
-    return await this.db
-      .select()
-      .from(timetableTable)
-      .where(eq(timetableTable.id, id))
-      .execute()
-  }
-
   async remove(id: number) {
     await this.db
       .delete(timetableTable)

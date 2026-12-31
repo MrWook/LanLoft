@@ -52,7 +52,9 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
   await fastify.register(pluginRoutes)
   await fastify.register(pluginSwagger)
   await fastify.register(pluginSwaggerUi)
-  await fastify.register(pluginMultipart)
+  await fastify.register(pluginMultipart, {
+    attachFieldsToBody: true,
+  })
   await fastify.register(pluginStatic, {
     root: path.join(__dirname, '..', 'public'),
     prefix: '/public/',

@@ -1,4 +1,5 @@
 import Fastify from 'fastify'
+import { ajvFilePlugin } from '@fastify/multipart'
 import { stdTimeFunctions, stdSerializers } from 'pino'
 import pluginRegister from './plugins'
 import routeRegister from './routes'
@@ -21,6 +22,11 @@ const createServer = async () => {
       serializers: {
         error: stdSerializers.err,
       },
+    },
+
+    ajv: {
+      // Adds the file plugin to help @fastify/swagger schema generation
+      plugins: [ajvFilePlugin],
     },
   })
 

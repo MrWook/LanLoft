@@ -10,12 +10,13 @@ class MarkupContentRepository {
     this.db = db
   }
 
-  async findById(id: number): Promise<MarkupContentTable[]> {
-    return await this.db
+  async findById(id: number): Promise<MarkupContentTable | null> {
+    const result = await this.db
       .select()
       .from(markupContentTable)
       .where(eq(markupContentTable.id, id))
       .execute()
+    return result.length ? result[0] : null
   }
 
   async remove(id: number) {

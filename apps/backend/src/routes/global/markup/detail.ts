@@ -23,12 +23,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const markupContent = await markupContentRepository.findById(
         request.params.id,
       )
-      if (markupContent.length === 0) {
+      if (markupContent) {
         throw fastify.customErrors.notFound({
-          origin: 'getGameDetails',
+          origin: 'markupDetails',
         })
       }
-      return markupContent[0]
+      return markupContent
     },
   )
 }

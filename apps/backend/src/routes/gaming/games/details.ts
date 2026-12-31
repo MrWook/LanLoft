@@ -22,13 +22,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const listRepository = new ListsRepository(fastify.db)
 
-      const games = await listRepository.findById(request.params.id)
-      if (games.length === 0) {
+      const game = await listRepository.findById(request.params.id)
+      if (game) {
         throw fastify.customErrors.notFound({
           origin: 'getGameDetails',
         })
       }
-      return games[0]
+      return game
     },
   )
 }
