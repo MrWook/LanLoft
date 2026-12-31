@@ -358,6 +358,11 @@
   "add": "Hinzufügen",
   "update": "Aktualisieren",
   "remove": "Entfernen",
+  "edit": "Bearbeiten",
+  "back": "Zurück",
+  "toTop": "Nach oben",
+  "copyToClipboard": "In die Zwischenablage kopieren",
+  "toggleMenu": "Menü ein- und ausblenden",
   "dialog": {
     "confirm": {
       "header": "Löschen",

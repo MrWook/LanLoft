@@ -18,7 +18,7 @@
           <span class="mr-3">
             {{ $t('pages.settings.exportDatabase') }}
           </span>
-          <v-icon>mdi-download</v-icon>
+          <VIcon :icon="mdiDownload" />
         </VBtn>
       </VCol>
       <VCol cols="12">
@@ -61,6 +61,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiDownload } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 import { format } from 'date-fns'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'

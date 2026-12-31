@@ -1,0 +1,149 @@
+import { describe, expect, it, vi } from 'vitest'
+import useApiCall from '~/composables/utils/useApiCall'
+import { Language } from '~/types'
+import useSettings, { type MenuRoutes } from './useSettings'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const settingsResponse = {
+  settings: {
+    lanPartyStart: '2026-10-16T16:00:00.000Z',
+    lanPartyEnd: '2026-10-18T12:00:00.000Z',
+    language: Language.EN,
+    name: 'Rock n Frag',
+  },
+  menu: ['general', 'rules', 'food', 'admin', 'settings'],
+}
+
+const findEntry = (menu: MenuRoutes[], key: string): MenuRoutes | undefined => {
+  for (const entry of menu) {
+    if (entry.key === key) {
+      return entry
+    }
+    const child = findEntry(entry.children ?? [], key)
+    if (child) {
+      return child
+    }
+  }
+  return undefined
+}
+
+describe('useSettings', () => {
+  it('should start with the default settings', () => {
+    const { settings } = useSettings()
+
+    expect(settings.value.config).toMatchObject({
+      language: Language.DE,
+      name: 'LanPage',
+    })
+    expect(settings.value.menu).toEqual([])
+  })
+
+  describe('getSettings', () => {
+    it('should load the settings', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
+      const { settings, getSettings } = useSettings()
+
+      await getSettings()
+
+      expect(useApiCall).toHaveBeenCalledWith('/admin/settings', {
+        method: 'get',
+      })
+      expect(settings.value.config).toEqual({
+        lanPartyStart: new Date('2026-10-16T16:00:00.000Z'),
+        lanPartyEnd: new Date('2026-10-18T12:00:00.000Z'),
+        language: Language.EN,
+        name: 'Rock n Frag',
+      })
+    })
+
+    it('should only activate the menu entries of the settings', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
+      const { settings, getSettings } = useSettings()
+
+      await getSettings()
+
+      const { menu } = settings.value
+      expect(findEntry(menu, 'general')?.isActive).toBe(true)
+      expect(findEntry(menu, 'rules')?.isActive).toBe(true)
+      expect(findEntry(menu, 'faq')?.isActive).toBe(false)
+      expect(findEntry(menu, 'food')?.isActive).toBe(true)
+      expect(findEntry(menu, 'gaming')?.isActive).toBe(false)
+      expect(findEntry(menu, 'playing')?.isActive).toBe(false)
+    })
+
+    it.each([
+      ['general', 'menu.general.title'],
+      ['rules', 'menu.general.rules'],
+      ['food', 'menu.food'],
+      ['settings', 'menu.admin.settings'],
+    ])('should translate the title of %s from %s', async (key, title) => {
+      vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
+      const { settings, getSettings } = useSettings()
+
+      await getSettings()
+
+      expect(findEntry(settings.value.menu, key)?.title).toBe(title)
+    })
+
+    it('should keep the permission config of the menu entries', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
+      const { settings, getSettings } = useSettings()
+
+      await getSettings()
+
+      expect(findEntry(settings.value.menu, 'settings')).toMatchObject({
+        needPermission: true,
+        permissionRouteName: 'settingsEdit',
+        props: { to: '/admin/settings' },
+      })
+      expect(
+        findEntry(settings.value.menu, 'rules')?.needPermission,
+      ).toBeUndefined()
+    })
+
+    it('should keep the defaults when the request failed', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      const { settings, getSettings } = useSettings()
+
+      await getSettings()
+
+      expect(settings.value.config.name).toBe('LanPage')
+      expect(settings.value.menu).toEqual([])
+    })
+  })
+
+  describe('isPageActive', () => {
+    const menu: MenuRoutes[] = [
+      {
+        id: 1,
+        key: 'general',
+        isActive: true,
+        children: [
+          { id: 2, key: 'rules', isActive: true, props: { to: '/rules' } },
+          { id: 3, key: 'faq', isActive: false, props: { to: '/faq' } },
+        ],
+      },
+      {
+        id: 4,
+        key: 'gaming',
+        isActive: false,
+        children: [
+          { id: 5, key: 'server', isActive: true, props: { to: '/server' } },
+        ],
+      },
+      { id: 6, key: 'food', isActive: true, props: { to: '/food' } },
+    ]
+
+    it.each([
+      ['/rules', true],
+      ['/food', true],
+      ['/faq', false],
+      // a page is hidden with its parent
+      ['/server', false],
+      ['/unknown', false],
+    ])('should report %s as active: %s', (path, isActive) => {
+      expect(useSettings().isPageActive(path, menu)).toBe(isActive)
+    })
+  })
+})

@@ -10,7 +10,7 @@
         <span class="mr-3">
           {{ $t('login.login') }}
         </span>
-        <VIcon>mdi-login</VIcon>
+        <VIcon :icon="mdiLogin" />
       </VBtn>
     </template>
     <template #default>
@@ -38,6 +38,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiLogin } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import { ruleRequire } from '~/utils/formRules'
 import useUser from '~/composables/useUser'

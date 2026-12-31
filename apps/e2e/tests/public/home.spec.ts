@@ -101,3 +101,11 @@ test('the home page shows the FAQ cut off and links to all of it', async ({
     .height
   expect(faqHeight).toBeGreaterThan(previewHeight)
 })
+
+test('the page declares its language for screen readers and translators', async ({
+  page,
+}) => {
+  await page.goto('/')
+
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+})

@@ -8,7 +8,7 @@
         @submit.prevent="primaryFn"
       >
         <slot />
-        <VBtn class="d-none" type="submit" @click="primaryFn"></VBtn>
+        <VBtn class="d-none" type="submit"></VBtn>
       </VForm>
     </template>
     <template #widget-content-action>

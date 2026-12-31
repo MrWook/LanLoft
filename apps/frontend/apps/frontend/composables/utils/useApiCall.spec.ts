@@ -1,0 +1,136 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FetchError } from 'ofetch'
+import useToast, { ToastType } from './useToast'
+import useApiCall from './useApiCall'
+
+// The route types of $fetch are too deep to mock it directly
+const fetchMock = () =>
+  vi.mocked($fetch as unknown as (url: string) => Promise<unknown>)
+
+const fetchError = (data?: unknown) => {
+  const error = new FetchError('Request failed')
+  error.data = data
+  return error
+}
+
+describe('useApiCall', () => {
+  beforeEach(() => {
+    useToast().dismiss()
+  })
+
+  it('should call the api with the cookies included', async () => {
+    fetchMock().mockResolvedValue({ id: 1 })
+
+    await useApiCall('/general/rules', {
+      method: 'post',
+      body: { text: 'Be nice' },
+      headers: { 'x-custom': 'yes' },
+    })
+
+    expect($fetch).toHaveBeenCalledWith(
+      'http://localhost:3000/api/general/rules',
+      {
+        credentials: 'include',
+        method: 'post',
+        body: { text: 'Be nice' },
+        headers: { 'x-custom': 'yes' },
+      },
+    )
+  })
+
+  it('should return the response', async () => {
+    fetchMock().mockResolvedValue([{ id: 1 }])
+
+    expect(await useApiCall('/general/rules', {})).toEqual([{ id: 1 }])
+  })
+
+  it.each([undefined, null, ''])(
+    'should return true for an empty response (%o)',
+    async (response) => {
+      fetchMock().mockResolvedValue(response)
+
+      expect(await useApiCall('/general/rules/1', { method: 'delete' })).toBe(
+        true,
+      )
+    },
+  )
+
+  it.each([undefined, 'get', 'GET'] as const)(
+    'should not show a toast for a successful %s request',
+    async (method) => {
+      fetchMock().mockResolvedValue([])
+
+      await useApiCall('/general/rules', { method })
+
+      expect(useToast().active.value).toBe(false)
+    },
+  )
+
+  it.each([
+    ['post', 'server.API_POST_SUCCEED'],
+    ['put', 'server.API_PUT_SUCCEED'],
+    ['delete', 'server.API_DELETE_SUCCEED'],
+  ] as const)(
+    'should show the generic success toast for a %s request',
+    async (method, message) => {
+      fetchMock().mockResolvedValue({ id: 1 })
+
+      await useApiCall('/general/rules', { method })
+
+      expect(useToast().type.value).toBe(ToastType.SUCCESS)
+      expect(useToast().message.value).toBe(message)
+    },
+  )
+
+  it('should show the success toast of the message path', async () => {
+    fetchMock().mockResolvedValue({ id: 1 })
+
+    await useApiCall('/authenticate/login', { method: 'post' }, 'login')
+
+    expect(useToast().message.value).toBe('login.success')
+  })
+
+  it('should return null and show the error toast of the message path', async () => {
+    fetchMock().mockRejectedValue(fetchError({ code: 'markupNotFound' }))
+
+    const result = await useApiCall(
+      '/authenticate/login',
+      { method: 'post' },
+      'login',
+    )
+
+    expect(result).toBeNull()
+    expect(useToast().type.value).toBe(ToastType.ERROR)
+    expect(useToast().message.value).toBe('login.error')
+  })
+
+  it('should show the translated error code of the backend', async () => {
+    vi.spyOn(useNuxtApp().$i18n, 'te').mockImplementation(
+      (key) => key === 'fetch.errors.markupAlreadyExists',
+    )
+    fetchMock().mockRejectedValue(fetchError({ code: 'markupAlreadyExists' }))
+
+    await useApiCall('/markup', { method: 'post' })
+
+    expect(useToast().message.value).toBe('fetch.errors.markupAlreadyExists')
+  })
+
+  it.each([
+    ['an untranslated code', { code: 'FST_ERR_VALIDATION' }],
+    ['a code that is no string', { code: 400 }],
+    ['no code', undefined],
+  ])('should show the generic error for %s', async (_, data) => {
+    fetchMock().mockRejectedValue(fetchError(data))
+
+    await useApiCall('/markup', { method: 'post' })
+
+    expect(useToast().message.value).toBe('server.API_FAILED')
+  })
+
+  it('should return null without a toast for errors that are no fetch errors', async () => {
+    fetchMock().mockRejectedValue(new Error('Something else'))
+
+    expect(await useApiCall('/markup', { method: 'post' })).toBeNull()
+    expect(useToast().active.value).toBe(false)
+  })
+})

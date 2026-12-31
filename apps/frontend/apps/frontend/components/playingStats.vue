@@ -50,9 +50,12 @@
       </template>
       <template v-else>
         <VCol cols="12" class="text-center">
-          <VIcon size="64" color="grey-lighten-1" class="mb-4">
-            mdi-gamepad-variant-outline
-          </VIcon>
+          <VIcon
+            :icon="mdiGamepadVariantOutline"
+            size="64"
+            color="grey-lighten-1"
+            class="mb-4"
+          />
           <div class="text-h6 text-grey-lighten-1">
             {{ $t('pages.gaming.playing.noGames') }}
           </div>
@@ -63,6 +66,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiGamepadVariantOutline } from '@mdi/js'
 import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'

@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import useSettings from '~/composables/useSettings'
+import useUser from '~/composables/useUser'
+import useApiCall from '~/composables/utils/useApiCall'
+import DefaultLayout from './default.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const renderLayout = () => {
+  return renderComponent(DefaultLayout, {
+    slots: { default: () => h('p', 'page content') },
+    global: {
+      // The dialogs bring their own api calls and are covered by their own specs
+      stubs: { DialogLogin: true, DialogFeedback: true },
+    },
+  })
+}
+
+const isSidebarOpen = () => {
+  return screen
+    .getByTestId('layout-sidebar')
+    .classList.contains('v-navigation-drawer--active')
+}
+
+const isSidebarBesideContent = () => {
+  return !screen
+    .getByTestId('layout-sidebar')
+    .classList.contains('v-navigation-drawer--temporary')
+}
+
+// jsdom's window is 1024px wide, below Vuetify's lg breakpoint (1280px) where
+// the sidebar moves next to the content
+const jsdomWidth = window.innerWidth
+const setWindowWidth = (width: number) => {
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    configurable: true,
+  })
+}
+const resizeWindow = async (width: number) => {
+  setWindowWidth(width)
+  await fireEvent(window, new Event('resize'))
+}
+
+describe('default layout', () => {
+  afterEach(() => {
+    setWindowWidth(jsdomWidth)
+  })
+
+  it('should show the page in the content area', () => {
+    renderLayout()
+
+    expect(
+      within(screen.getByTestId('layout-content')).getByText('page content'),
+    ).toBeInTheDocument()
+  })
+
+  it('should show the name of the lan party in the header', () => {
+    useSettings().settings.value.config.name = 'Frag Night'
+
+    renderLayout()
+
+    expect(
+      within(screen.getByTestId('layout-header')).getByText('Frag Night'),
+    ).toBeInTheDocument()
+  })
+
+  it('should show the menu entries the user may open in the sidebar', () => {
+    useSettings().settings.value.menu = [
+      { id: 1, key: 'home', title: 'Home', isActive: true, props: { to: '/' } },
+      {
+        id: 2,
+        key: 'users',
+        title: 'Users',
+        isActive: true,
+        needPermission: true,
+        props: { to: '/admin/users' },
+      },
+      {
+        id: 3,
+        key: 'settings',
+        title: 'Settings',
+        isActive: true,
+        needPermission: true,
+        props: { to: '/admin/settings' },
+      },
+    ]
+    grantPermissions('admin/users')
+
+    renderLayout()
+
+    const sidebar = screen.getByTestId('layout-sidebar')
+    expect(within(sidebar).getByText('Home')).toBeInTheDocument()
+    expect(within(sidebar).getByText('Users')).toBeInTheDocument()
+    expect(within(sidebar).queryByText('Settings')).not.toBeInTheDocument()
+  })
+
+  it('should show the sidebar next to the content on wide screens', async () => {
+    setWindowWidth(1400)
+
+    renderLayout()
+
+    await waitFor(() => {
+      expect(isSidebarOpen()).toBe(true)
+    })
+    expect(isSidebarBesideContent()).toBe(true)
+  })
+
+  it('should hide the sidebar when the window shrinks below the breakpoint', async () => {
+    setWindowWidth(1400)
+    renderLayout()
+    await waitFor(() => {
+      expect(isSidebarOpen()).toBe(true)
+    })
+
+    await resizeWindow(1000)
+
+    await waitFor(() => {
+      expect(isSidebarOpen()).toBe(false)
+    })
+    expect(isSidebarBesideContent()).toBe(false)
+  })
+
+  it('should show the sidebar again when the window grows past the breakpoint', async () => {
+    renderLayout()
+    expect(isSidebarOpen()).toBe(false)
+
+    await resizeWindow(1400)
+
+    await waitFor(() => {
+      expect(isSidebarOpen()).toBe(true)
+    })
+    expect(isSidebarBesideContent()).toBe(true)
+  })
+
+  it('should open and close the sidebar with the drawer icon', async () => {
+    renderLayout()
+    expect(isSidebarOpen()).toBe(false)
+
+    await userEvent.click(screen.getByTestId('drawer-icon'))
+    expect(isSidebarOpen()).toBe(true)
+
+    await userEvent.click(screen.getByTestId('drawer-icon'))
+    expect(isSidebarOpen()).toBe(false)
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'should show the logout button for a logged in user %s: %s',
+    (isLoggedIn, isShown) => {
+      useUser().user.value.isLoggedIn = isLoggedIn
+
+      renderLayout()
+
+      expect(
+        Boolean(screen.queryByRole('button', { name: /login\.logout/ })),
+      ).toBe(isShown)
+    },
+  )
+
+  it('should log the user out', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({})
+    grantPermissions()
+    renderLayout()
+
+    await userEvent.click(screen.getByRole('button', { name: /login\.logout/ }))
+
+    expect(useApiCall).toHaveBeenCalledExactlyOnceWith(
+      '/authenticate/logout',
+      { method: 'post' },
+      'logout',
+    )
+    expect(useUser().user.value.isLoggedIn).toBe(false)
+    expect(
+      screen.queryByRole('button', { name: /login\.logout/ }),
+    ).not.toBeInTheDocument()
+  })
+})

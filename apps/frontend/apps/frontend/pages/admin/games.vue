@@ -4,11 +4,11 @@
       <LayoutWidgetPageHeader name="gamesAdmin">
         <template #actions>
           <VBtn
-            v-if="$games.isAllowedToUpdateData"
+            v-if="$games.isAllowedToUpdateData.value"
             data-testid="dialog-open-add"
             @click="onUpdateData"
           >
-            <VIcon>mdi-plus</VIcon>
+            <VIcon :icon="mdiPlus" />
             <span>{{ $t('update') }}</span>
           </VBtn>
         </template>
@@ -78,6 +78,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiPlus } from '@mdi/js'
 import type { DataTableHeader } from '~/types'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogUpdateData from '~/components/dialogs/pages/DialogUpdateData.vue'

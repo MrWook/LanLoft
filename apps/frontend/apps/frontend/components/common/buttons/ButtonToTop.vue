@@ -12,7 +12,8 @@
         <VBtn
           v-show="model"
           class="mt-auto pointer-events-initial"
-          icon="mdi-chevron-up"
+          :icon="mdiChevronUp"
+          :aria-label="$t('toTop')"
           size="large"
           @click="onClick"
         />
@@ -22,6 +23,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiChevronUp } from '@mdi/js'
 const model = ref(false)
 
 function onScroll() {

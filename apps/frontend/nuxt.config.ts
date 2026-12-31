@@ -78,6 +78,11 @@ export default defineNuxtConfig({
   app: {
     head,
   },
+  nitro: {
+    // Serves the js/css/fonts as brotli/gzip files compressed at build time,
+    // the node server does not compress responses on its own
+    compressPublicAssets: true,
+  },
   pwa: {
     devOptions: {
       enabled: true, // test PWA in dev

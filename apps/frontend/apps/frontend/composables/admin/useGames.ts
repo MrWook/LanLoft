@@ -53,14 +53,14 @@ export default function useGames() {
     game1: ListGamesPayloadSchema[0],
     game2: ListGamesPayloadSchema[0],
   ) => {
-    const game1HasOnlyGamedig = game1.gamedigId && !game1.etiId
-    const game1HasOnlyEti = !game1.gamedigId && game1.etiId
-    const game2HasOnlyGamedig = game2.gamedigId && !game2.etiId
-    const game2HasOnlyEti = !game2.gamedigId && game2.etiId
+    const hasOnlyGamedig = (game: ListGamesPayloadSchema[0]) =>
+      Boolean(game.gamedigId) && !game.etiId
+    const hasOnlyEti = (game: ListGamesPayloadSchema[0]) =>
+      !game.gamedigId && Boolean(game.etiId)
 
     return (
-      (game1HasOnlyGamedig && game2HasOnlyEti) ??
-      (game1HasOnlyEti && game2HasOnlyGamedig)
+      (hasOnlyGamedig(game1) && hasOnlyEti(game2)) ||
+      (hasOnlyEti(game1) && hasOnlyGamedig(game2))
     )
   }
 

@@ -68,9 +68,12 @@
               </template>
 
               <div v-else class="text-center py-4">
-                <VIcon size="48" color="grey-lighten-1" class="mb-2">
-                  mdi-server-network-off
-                </VIcon>
+                <VIcon
+                  :icon="mdiServerNetworkOff"
+                  size="48"
+                  color="grey-lighten-1"
+                  class="mb-2"
+                />
                 <div class="text-body-2 text-grey-lighten-1">
                   No further server information available
                 </div>
@@ -85,9 +88,12 @@
           <template #widget-content>
             <VRow class="align-center">
               <VCol cols="12" class="text-center">
-                <VIcon size="64" color="grey-lighten-1" class="mb-4">
-                  mdi-server-off
-                </VIcon>
+                <VIcon
+                  :icon="mdiServerOff"
+                  size="64"
+                  color="grey-lighten-1"
+                  class="mb-4"
+                />
                 <div class="text-h6 text-grey-lighten-1">
                   No game servers configured
                 </div>
@@ -121,7 +127,8 @@
 </template>
 
 <script lang="ts" setup>
-import DialogServer from '~/components/dialogs/pages/DialogServer.vue'
+import { mdiServerNetworkOff, mdiServerOff } from '@mdi/js'
+import { defineAsyncComponent } from 'vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -131,6 +138,11 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import pollInterval from '~/utils/pollInterval'
+
+// Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
+const DialogServer = defineAsyncComponent(
+  () => import('~/components/dialogs/pages/DialogServer.vue'),
+)
 
 interface Props {
   maxEntries?: number

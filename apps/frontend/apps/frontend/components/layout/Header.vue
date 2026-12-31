@@ -1,6 +1,10 @@
 <template>
   <VAppBar data-testid="layout-header">
-    <VAppBarNavIcon data-testid="drawer-icon" @click.stop="drawerClick" />
+    <VAppBarNavIcon
+      :aria-label="$t('toggleMenu')"
+      data-testid="drawer-icon"
+      @click.stop="drawerClick"
+    />
     <NuxtLink to="/" exact class="router-link">
       <VToolbarTitle>
         {{ title }}
@@ -11,7 +15,7 @@
       <span class="mr-3">
         {{ $t('login.logout') }}
       </span>
-      <VIcon>mdi-logout</VIcon>
+      <VIcon :icon="mdiLogout" />
     </VBtn>
     <DialogLogin />
     <DialogFeedback />
@@ -19,6 +23,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiLogout } from '@mdi/js'
 import DialogFeedback from '~/components/dialogs/DialogFeedback.vue'
 import DialogLogin from '~/components/dialogs/DialogLogin.vue'
 

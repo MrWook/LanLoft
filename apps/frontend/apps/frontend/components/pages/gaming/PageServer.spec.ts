@@ -1,0 +1,331 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h } from 'vue'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import useGameServers from '~/composables/pages/gaming/useGameServers'
+import pollInterval from '~/utils/pollInterval'
+import PageServer from './PageServer.vue'
+
+vi.mock('~/composables/pages/gaming/useGameServers', () => ({
+  default: vi.fn(),
+}))
+
+const createServer = (
+  server: Partial<ListGameServerEntry> & Pick<ListGameServerEntry, 'id'>,
+): ListGameServerEntry => {
+  return {
+    gamedigId: 'counterstrike2',
+    ip: '10.0.0.1',
+    port: '27015',
+    customServer: false,
+    gameName: 'Counter-Strike 2',
+    ...server,
+    info: {
+      map: 'de_dust2',
+      maxPlayers: 10,
+      serverName: 'LAN CS',
+      socketAddress: '10.0.0.1:27015',
+      players: [{ name: 'Alice' }, { name: 'Bob' }],
+      bots: [],
+      ...server.info,
+    },
+  }
+}
+
+const servers = [
+  createServer({ id: 1 }),
+  createServer({
+    id: 2,
+    gamedigId: 'minecraft',
+    ip: '10.0.0.2',
+    port: '25565',
+    gameName: 'Minecraft',
+    info: {
+      map: null,
+      maxPlayers: null,
+      serverName: null,
+      socketAddress: '10.0.0.2:25565',
+      players: [],
+      bots: [],
+    },
+  }),
+  createServer({
+    id: 3,
+    ip: '10.0.0.3',
+    port: '7777',
+    customServer: true,
+    gameName: 'Terraria',
+    info: {
+      map: null,
+      maxPlayers: null,
+      serverName: null,
+      socketAddress: '10.0.0.3:7777',
+      players: [],
+      bots: [],
+    },
+  }),
+]
+
+// Shows which server the page handed to the dialog and lets a test emit its events
+const DialogServer = defineComponent({
+  props: {
+    modelValue: { type: Boolean, default: false },
+    data: { type: Object, default: undefined },
+  },
+  emits: ['save', 'edit'],
+  setup: (props, { emit }) => {
+    const save = () => {
+      emit('save')
+    }
+    const edit = () => {
+      emit('edit')
+    }
+    return () =>
+      props.modelValue
+        ? h('div', { 'data-testid': 'dialog-server' }, [
+            props.data ? `edit ${props.data.gameName}` : 'add',
+            h('button', { onClick: save }, 'dialog save'),
+            h('button', { onClick: edit }, 'dialog edit'),
+          ])
+        : null
+  },
+})
+
+interface Permissions {
+  isAllowedToAdd?: boolean
+  isAllowedToUpdate?: boolean
+  isAllowedToDelete?: boolean
+}
+
+const mockGameServers = (permissions: Permissions = {}) => {
+  const $gameServers = {
+    apiList: vi.fn().mockResolvedValue(servers),
+    apiCreate: vi.fn(),
+    apiEdit: vi.fn(),
+    apiDelete: vi.fn().mockResolvedValue({}),
+    isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
+    isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
+    isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
+    validateIpAddress: vi.fn(),
+    validatePort: vi.fn(),
+    getValidationRules: vi.fn(),
+  }
+  vi.mocked(useGameServers).mockReturnValue($gameServers)
+  return $gameServers
+}
+
+const renderPage = (props: InstanceType<typeof PageServer>['$props'] = {}) => {
+  return renderAsyncComponent(PageServer, {
+    props,
+    global: {
+      stubs: { DialogServer },
+    },
+  })
+}
+
+const getServerWidget = (gameName: string) => {
+  return screen.getByText(gameName).closest<HTMLElement>('.widget')!
+}
+
+describe('PageServer', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should render the info of a polled server', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    const widget = getServerWidget('Counter-Strike 2')
+    expect(widget).toHaveTextContent(/IP Address:\s*10\.0\.0\.1:27015/)
+    expect(widget).toHaveTextContent('Server Name: LAN CS')
+    expect(widget).toHaveTextContent(/Status:\s*Online/)
+    expect(widget).toHaveTextContent('Players: 2/10')
+    expect(widget).toHaveTextContent('Map: de_dust2')
+  })
+
+  it('should render placeholders for a server that was not polled yet', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    const widget = getServerWidget('Minecraft')
+    expect(widget).toHaveTextContent(/IP Address:\s*10\.0\.0\.2:25565/)
+    expect(widget).toHaveTextContent('Server Name: N/A')
+    expect(widget).toHaveTextContent(/Players: 0$/)
+    expect(widget).not.toHaveTextContent('Map:')
+  })
+
+  it('should only render the address of a custom server', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    const widget = getServerWidget('Terraria')
+    expect(widget).toHaveTextContent(/IP Address:\s*10\.0\.0\.3:7777/)
+    expect(widget).toHaveTextContent('No further server information available')
+    expect(widget).not.toHaveTextContent('Server Name:')
+    expect(widget).not.toHaveTextContent('Players:')
+  })
+
+  it('should only render the first servers when maxEntries is set', async () => {
+    mockGameServers()
+
+    await renderPage({ maxEntries: 1 })
+
+    expect(screen.getByText('Counter-Strike 2')).toBeInTheDocument()
+    expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
+    expect(screen.queryByText('Terraria')).not.toBeInTheDocument()
+  })
+
+  it.each([[[]], [null]])(
+    'should render a hint when the server list is %j',
+    async (list) => {
+      const $gameServers = mockGameServers()
+      $gameServers.apiList.mockResolvedValue(list)
+
+      await renderPage()
+
+      expect(screen.getByText('No game servers configured')).toBeInTheDocument()
+    },
+  )
+
+  it('should not render the hint while servers exist', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    expect(
+      screen.queryByText('No game servers configured'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should reload the servers every poll interval', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const $gameServers = mockGameServers()
+    await renderPage()
+    $gameServers.apiList.mockResolvedValue([
+      createServer({ id: 4, gameName: 'Factorio' }),
+    ])
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($gameServers.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Factorio')).toBeInTheDocument()
+    expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
+  })
+
+  it('should stop reloading once unmounted', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const $gameServers = mockGameServers()
+    const view = await renderPage()
+
+    view.unmount()
+    await vi.advanceTimersByTimeAsync(pollInterval * 3)
+
+    expect($gameServers.apiList).toHaveBeenCalledTimes(1)
+  })
+
+  it('should not show any actions without permissions', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['isAllowedToAdd', 'dialog-open-add', 1],
+    ['isAllowedToUpdate', 'button-edit', 3],
+    ['isAllowedToDelete', 'button-delete', 3],
+  ] as const)(
+    'should show the actions allowed by %s',
+    async (permission, testId, amount) => {
+      mockGameServers({ [permission]: true })
+
+      await renderPage()
+
+      expect(screen.getAllByTestId(testId)).toHaveLength(amount)
+    },
+  )
+
+  it('should open an empty dialog to add a server', async () => {
+    mockGameServers({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    expect(screen.getByTestId('dialog-server')).toHaveTextContent('add')
+  })
+
+  it('should open the dialog with the server to edit', async () => {
+    mockGameServers({ isAllowedToUpdate: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getServerWidget('Minecraft')).getByTestId('button-edit'),
+    )
+
+    expect(screen.getByTestId('dialog-server')).toHaveTextContent(
+      'edit Minecraft',
+    )
+  })
+
+  it('should not render the dialog without permission to add or edit', async () => {
+    mockGameServers({ isAllowedToDelete: true })
+
+    await renderPage()
+
+    expect(screen.queryByTestId('dialog-server')).not.toBeInTheDocument()
+  })
+
+  it.each(['dialog save', 'dialog edit'])(
+    'should reload the servers after the %s',
+    async (button) => {
+      const $gameServers = mockGameServers({ isAllowedToAdd: true })
+      await renderPage()
+      await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+      await userEvent.click(screen.getByRole('button', { name: button }))
+
+      expect($gameServers.apiList).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('should delete a server after confirming and reload the servers', async () => {
+    const $gameServers = mockGameServers({ isAllowedToDelete: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getServerWidget('Minecraft')).getByTestId('button-delete'),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect($gameServers.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
+    expect($gameServers.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not reload the servers when deleting fails', async () => {
+    const $gameServers = mockGameServers({ isAllowedToDelete: true })
+    $gameServers.apiDelete.mockResolvedValue(null)
+    await renderPage()
+
+    await userEvent.click(
+      within(getServerWidget('Minecraft')).getByTestId('button-delete'),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect($gameServers.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
+    expect($gameServers.apiList).toHaveBeenCalledTimes(1)
+  })
+})

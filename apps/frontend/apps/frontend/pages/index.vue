@@ -1,36 +1,42 @@
 <template>
   <div>
-    <template
-      v-for="(element, index) in elements"
+    <VCard
+      v-for="(element, index) in activeElements"
       :key="element.props.showMoreLink"
+      variant="text"
+      :data-testid="`home-${element.name}`"
     >
-      <VCard
-        v-if="checkIsPageActive(element.props.showMoreLink)"
-        variant="text"
-        :data-testid="`home-${element.name}`"
-      >
-        <component
-          :is="element.component"
-          v-bind="element.props"
-          class="mb-2"
-        />
-        <VDivider
-          v-if="index !== elements.length - 1"
-          thickness="5"
-          class="mb-2"
-        />
-      </VCard>
-    </template>
+      <component :is="element.component" v-bind="element.props" class="mb-2" />
+      <VDivider
+        v-if="index !== activeElements.length - 1"
+        thickness="5"
+        class="mb-2"
+      />
+    </VCard>
   </div>
 </template>
 
 <script lang="ts" setup>
-import useSettings from '@lan-loft/frontend/apps/frontend/composables/useSettings'
-import PageServer from '~/components/pages/gaming/PageServer.vue'
-import PageGameInformation from '~/components/pages/gaming/gameInformation/PageGameInformation.vue'
-import PageFaq from '~/components/pages/general/PageFaq.vue'
-import PageRules from '~/components/pages/general/PageRules.vue'
-import PlayingStats from '~/components/playingStats.vue'
+import { defineAsyncComponent } from 'vue'
+import useSettings from '~/composables/useSettings'
+
+// Async so that only the sections of active pages are loaded
+const PageServer = defineAsyncComponent(
+  () => import('~/components/pages/gaming/PageServer.vue'),
+)
+const PageGameInformation = defineAsyncComponent(
+  () =>
+    import('~/components/pages/gaming/gameInformation/PageGameInformation.vue'),
+)
+const PageFaq = defineAsyncComponent(
+  () => import('~/components/pages/general/PageFaq.vue'),
+)
+const PageRules = defineAsyncComponent(
+  () => import('~/components/pages/general/PageRules.vue'),
+)
+const PlayingStats = defineAsyncComponent(
+  () => import('~/components/playingStats.vue'),
+)
 
 const $settings = useSettings()
 
@@ -87,4 +93,10 @@ const elements = [
     },
   },
 ]
+
+const activeElements = computed(() => {
+  return elements.filter((element) =>
+    checkIsPageActive(element.props.showMoreLink),
+  )
+})
 </script>

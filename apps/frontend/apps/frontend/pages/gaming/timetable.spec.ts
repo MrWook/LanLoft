@@ -1,0 +1,392 @@
+// @vitest-environment jsdom
+/* eslint-disable vue/one-component-per-file -- test stubs */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h, type PropType } from 'vue'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import useTimetable from '~/composables/pages/gaming/useTimetable'
+import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import pollInterval from '~/utils/pollInterval'
+import Timetable from './timetable.vue'
+
+vi.mock('~/composables/pages/gaming/useTimetable', () => ({
+  default: vi.fn(),
+}))
+
+const now = new Date('2026-10-16T14:00:00.000Z')
+
+const entries: TimetableEntry[] = [
+  {
+    id: 1,
+    title: 'Opening',
+    details: 'Welcome',
+    start: '2026-10-16T10:00:00.000Z',
+    end: '2026-10-16T11:00:00.000Z',
+  },
+  {
+    id: 2,
+    title: 'CS2 Tournament',
+    details: 'Bring a team',
+    start: '2026-10-16T13:00:00.000Z',
+    end: '2026-10-16T16:00:00.000Z',
+  },
+  {
+    id: 3,
+    title: 'Quake Duel',
+    details: '',
+    start: '2026-10-16T18:00:00.000Z',
+    end: '2026-10-16T19:00:00.000Z',
+  },
+]
+
+const addedEntry: TimetableEntry = {
+  id: 4,
+  title: 'Pizza',
+  details: 'Margherita',
+  start: '2026-10-16T20:00:00.000Z',
+  end: '2026-10-16T21:00:00.000Z',
+}
+
+const editedEntry: TimetableEntry = {
+  id: 2,
+  title: 'CS2 Finals',
+  details: 'Best of three',
+  start: '2026-10-16T15:00:00.000Z',
+  end: '2026-10-16T17:00:00.000Z',
+}
+
+// Shows the events the page hands to the calendar and lets a test emit its events
+const FormTimetable = defineComponent({
+  props: {
+    events: { type: Array as PropType<TimetableEvent[]>, required: true },
+  },
+  emits: ['edit', 'delete'],
+  setup: (props, { emit }) => {
+    const edit = (event: TimetableEvent) => {
+      emit('edit', event)
+    }
+    const remove = (event: TimetableEvent) => {
+      emit('delete', event)
+    }
+    return () =>
+      h(
+        'ul',
+        props.events.map((event) =>
+          h('li', { 'data-testid': `event-${event.id}` }, [
+            h('span', { 'data-testid': 'event-data' }, JSON.stringify(event)),
+            h(
+              'button',
+              {
+                onClick: () => {
+                  edit(event)
+                },
+              },
+              `edit ${event.title}`,
+            ),
+            h(
+              'button',
+              {
+                onClick: () => {
+                  remove(event)
+                },
+              },
+              `delete ${event.title}`,
+            ),
+          ]),
+        ),
+      )
+  },
+})
+
+// Shows the entry the page hands to the dialog and lets a test emit its events
+const DialogTimetableEvent = defineComponent({
+  props: {
+    modelValue: { type: Boolean, default: false },
+    data: { type: Object, default: undefined },
+  },
+  emits: ['save', 'edit'],
+  setup: (props, { emit }) => {
+    const save = () => {
+      emit('save', addedEntry)
+    }
+    const edit = () => {
+      emit('edit', editedEntry)
+    }
+    return () =>
+      h('div', [
+        'event dialog mounted',
+        props.modelValue
+          ? h('div', { 'data-testid': 'dialog-timetable-event' }, [
+              h(
+                'span',
+                { 'data-testid': 'dialog-data' },
+                JSON.stringify(props.data ?? null),
+              ),
+              h('button', { onClick: save }, 'dialog save'),
+              h('button', { onClick: edit }, 'dialog edit'),
+            ])
+          : null,
+      ])
+  },
+})
+
+interface Permissions {
+  isAllowedToAdd?: boolean
+  isAllowedToUpdate?: boolean
+  isAllowedToDelete?: boolean
+}
+
+const mockTimetable = (permissions: Permissions = {}) => {
+  const $timetable = {
+    apiList: vi.fn().mockResolvedValue(entries),
+    apiCreate: vi.fn(),
+    apiUpdate: vi.fn(),
+    apiDelete: vi.fn().mockResolvedValue({}),
+    isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
+    isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
+    isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
+  }
+  vi.mocked(useTimetable).mockReturnValue($timetable)
+  return $timetable
+}
+
+const renderPage = () =>
+  renderAsyncComponent(Timetable, {
+    global: { stubs: { FormTimetable, DialogTimetableEvent } },
+  })
+
+type ShownEvent = Omit<TimetableEvent, 'start' | 'end'> & {
+  start: string
+  end: string
+}
+
+const shownEvents = () => {
+  return screen
+    .queryAllByTestId('event-data')
+    .map((event) => JSON.parse(event.textContent) as ShownEvent)
+}
+
+const shownEvent = (id: number) => {
+  return shownEvents().find((event) => event.id === id)
+}
+
+const deleteOpening = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'delete Opening' }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'form.delete' }),
+  )
+}
+
+describe('timetable page', () => {
+  beforeEach(() => {
+    // The color of an event depends on the current time
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should set the page title', async () => {
+    mockTimetable()
+
+    await renderPage()
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.gaming.timetable' })
+  })
+
+  it('should show the entries as calendar events', async () => {
+    mockTimetable()
+
+    await renderPage()
+
+    expect(shownEvents()).toEqual([
+      {
+        id: 1,
+        title: 'Opening',
+        content: 'Welcome',
+        start: '2026-10-16T10:00:00.000Z',
+        end: '2026-10-16T11:00:00.000Z',
+        deletable: false,
+        editable: false,
+        color: 'grey darken-1',
+        timed: true,
+      },
+      expect.objectContaining({ id: 2, content: 'Bring a team' }),
+      expect.objectContaining({ id: 3, content: '' }),
+    ])
+  })
+
+  it.each([
+    [1, 'grey darken-1', 'past'],
+    [2, 'green', 'running'],
+    [3, 'cyan', 'upcoming'],
+  ])('should color event %s %s while it is %s', async (id, color) => {
+    mockTimetable()
+
+    await renderPage()
+
+    expect(shownEvent(id)?.color).toBe(color)
+  })
+
+  it.each([
+    [{}, false, false],
+    [{ isAllowedToUpdate: true }, true, false],
+    [{ isAllowedToDelete: true }, false, true],
+  ])(
+    'should let the events be edited and deleted with the permissions %o',
+    async (permissions, editable, deletable) => {
+      mockTimetable(permissions)
+
+      await renderPage()
+
+      expect(shownEvent(1)).toMatchObject({ editable, deletable })
+    },
+  )
+
+  it('should reload the entries every poll interval', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const $timetable = mockTimetable()
+    await renderPage()
+    $timetable.apiList.mockResolvedValue([editedEntry])
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+    expect(shownEvents()).toEqual([
+      expect.objectContaining({ id: 2, title: 'CS2 Finals' }),
+    ])
+  })
+
+  it('should remove all events once the reloaded list is empty', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const $timetable = mockTimetable()
+    await renderPage()
+    $timetable.apiList.mockResolvedValue([])
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect(shownEvents()).toEqual([])
+  })
+
+  it('should keep the events when reloading fails', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const $timetable = mockTimetable()
+    await renderPage()
+    $timetable.apiList.mockResolvedValue(null)
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+    expect(shownEvents()).toHaveLength(3)
+  })
+
+  it('should not show the add button without permission', async () => {
+    mockTimetable({ isAllowedToUpdate: true })
+
+    await renderPage()
+
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [{}, false],
+    [{ isAllowedToAdd: true }, true],
+    [{ isAllowedToUpdate: true }, true],
+    [{ isAllowedToDelete: true }, false],
+  ])(
+    'should mount the event dialog with the permissions %o: %s',
+    async (permissions, isMounted) => {
+      mockTimetable(permissions)
+
+      await renderPage()
+
+      expect(screen.queryByText('event dialog mounted') !== null).toBe(
+        isMounted,
+      )
+    },
+  )
+
+  it('should open an empty dialog to add an event', async () => {
+    mockTimetable({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    expect(screen.getByTestId('dialog-data')).toHaveTextContent('null')
+  })
+
+  it('should show an added event', async () => {
+    mockTimetable({ isAllowedToAdd: true })
+    await renderPage()
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'dialog save' }))
+
+    expect(shownEvent(4)).toEqual({
+      id: 4,
+      title: 'Pizza',
+      content: 'Margherita',
+      start: '2026-10-16T20:00:00.000Z',
+      end: '2026-10-16T21:00:00.000Z',
+      deletable: false,
+      editable: false,
+      color: 'cyan',
+      timed: true,
+    })
+  })
+
+  it('should open the dialog with the event to edit', async () => {
+    mockTimetable({ isAllowedToUpdate: true })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'edit CS2 Tournament' }),
+    )
+
+    expect(JSON.parse(screen.getByTestId('dialog-data').textContent)).toEqual(
+      entries[1],
+    )
+  })
+
+  it('should show an edited event', async () => {
+    mockTimetable({ isAllowedToUpdate: true })
+    await renderPage()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'edit CS2 Tournament' }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'dialog edit' }))
+
+    expect(shownEvent(2)).toMatchObject({
+      title: 'CS2 Finals',
+      content: 'Best of three',
+      start: '2026-10-16T15:00:00.000Z',
+      end: '2026-10-16T17:00:00.000Z',
+    })
+    expect(shownEvents()).toHaveLength(3)
+  })
+
+  it('should remove an event after confirming its deletion', async () => {
+    const $timetable = mockTimetable({ isAllowedToDelete: true })
+    await renderPage()
+
+    await deleteOpening()
+
+    expect($timetable.apiDelete).toHaveBeenCalledExactlyOnceWith(1)
+    expect(shownEvents().map((event) => event.id)).toEqual([2, 3])
+  })
+
+  it('should keep the event when deleting fails', async () => {
+    const $timetable = mockTimetable({ isAllowedToDelete: true })
+    $timetable.apiDelete.mockResolvedValue(null)
+    await renderPage()
+
+    await deleteOpening()
+
+    expect($timetable.apiDelete).toHaveBeenCalledOnce()
+    expect(shownEvents()).toHaveLength(3)
+  })
+})

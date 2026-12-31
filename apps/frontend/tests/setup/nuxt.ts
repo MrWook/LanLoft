@@ -1,0 +1,110 @@
+import {
+  computed,
+  onMounted,
+  reactive,
+  ref,
+  toRefs,
+  watch,
+  type Ref,
+} from 'vue'
+import { afterEach, beforeEach, vi } from 'vitest'
+import { useTimeoutPoll } from '@vueuse/core'
+
+// The specs import the files directly instead of running Nuxt, so everything
+// Nuxt auto-imports has to exist as a global.
+
+// Needed while importing (e.g. the module state of useToast or the default
+// export of a middleware), so these stay for the whole run.
+Object.assign(globalThis, {
+  computed,
+  onMounted,
+  reactive,
+  ref,
+  toRefs,
+  watch,
+  // auto-imported by @vueuse/nuxt
+  useTimeoutPoll,
+  defineNuxtPlugin: <Plugin>(plugin: Plugin) => plugin,
+  defineNitroPlugin: <Plugin>(plugin: Plugin) => plugin,
+  defineNuxtRouteMiddleware: <Middleware>(middleware: Middleware) => middleware,
+})
+
+// A few components import useI18n from vue-i18n instead of the auto-import
+vi.mock('vue-i18n', () => ({
+  useI18n: () => useI18n(),
+}))
+
+// Fresh fakes for every test. Change them through the globals inside a test,
+// e.g. vi.mocked(useRequestHeaders).mockReturnValue(...),
+// vi.spyOn(useNuxtApp().$i18n, 'te').mockReturnValue(true) or
+// useRuntimeConfig().public.apiUrl = '...' or useRoute().params.slug = '...'.
+beforeEach(() => {
+  const states = new Map<string, Ref>()
+  // Returns the key, so specs assert on the translation keys
+  const i18n = {
+    t: vi.fn((key: string) => key),
+    te: vi.fn((_key: string) => false),
+  }
+  const runtimeConfig = {
+    apiUrl: 'http://backend:3000',
+    public: {
+      apiUrl: 'http://localhost:3000',
+      publicUrl: 'http://localhost:3000/public',
+      staticUrl: 'http://localhost:3000/public/markup',
+      imageUrl: 'http://localhost:3000/public/images',
+      imageNotFound: '/image-not-found.png',
+    },
+  }
+  const nuxtApp = {
+    $i18n: i18n,
+    runWithContext: <Result>(callback: () => Result) => callback(),
+  }
+  const route = reactive({
+    path: '/',
+    params: {},
+    query: {},
+  })
+
+  vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
+    if (!states.has(key)) {
+      states.set(key, ref(init?.()))
+    }
+    return states.get(key)
+  })
+  vi.stubGlobal('useRuntimeConfig', () => runtimeConfig)
+  vi.stubGlobal('useNuxtApp', () => nuxtApp)
+  vi.stubGlobal('useI18n', () => i18n)
+  vi.stubGlobal(
+    'useRequestHeaders',
+    vi.fn(() => ({})),
+  )
+  vi.stubGlobal('$fetch', vi.fn())
+  // Runs the handler right away, mock the api composable the handler calls
+  vi.stubGlobal(
+    'useAsyncData',
+    vi.fn(async (_key: string, handler: () => Promise<unknown>) => {
+      const data = ref(await handler())
+      return {
+        data,
+        status: ref('success'),
+        refresh: vi.fn(async () => {
+          data.value = await handler()
+        }),
+      }
+    }),
+  )
+  vi.stubGlobal('useHead', vi.fn())
+  vi.stubGlobal('useRoute', () => route)
+  vi.stubGlobal('navigateTo', vi.fn())
+  vi.stubGlobal('abortNavigation', vi.fn())
+  vi.stubGlobal(
+    'createError',
+    vi.fn((input: { statusCode: number; statusMessage?: string }) =>
+      Object.assign(new Error(input.statusMessage), input),
+    ),
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})

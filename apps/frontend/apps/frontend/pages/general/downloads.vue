@@ -59,9 +59,12 @@
           <template #widget-content>
             <VRow class="align-center">
               <VCol cols="12" class="text-center">
-                <VIcon size="64" color="grey-lighten-1" class="mb-4">
-                  mdi-server-off
-                </VIcon>
+                <VIcon
+                  :icon="mdiServerOff"
+                  size="64"
+                  color="grey-lighten-1"
+                  class="mb-4"
+                />
                 <div class="text-h6 text-grey-lighten-1">
                   {{ $t('pages.downloads.noDownloads') }}
                 </div>
@@ -90,6 +93,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiServerOff } from '@mdi/js'
 import DialogDownloads from '~/components/dialogs/pages/DialogDownloads.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useDownloads from '~/composables/pages/general/useDownloads'

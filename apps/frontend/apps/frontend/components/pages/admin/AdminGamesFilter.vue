@@ -5,7 +5,7 @@
         <VTextField
           v-model="filter.search"
           data-testid="text-field-search"
-          append-icon="mdi-magnify"
+          :append-icon="mdiMagnify"
           :label="$t(`pages.gamesAdmin.search`)"
           single-line
           hide-details
@@ -16,6 +16,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiMagnify } from '@mdi/js'
 import TableFilter from '~/components/common/TableFilter.vue'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 

@@ -1,0 +1,246 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h } from 'vue'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useSettings from '~/composables/useSettings'
+import DialogTimetableEvent from './DialogTimetableEvent.vue'
+
+vi.mock('~/composables/pages/gaming/useTimetable', () => ({
+  default: vi.fn(),
+}))
+
+const lanPartyStart = new Date('2026-10-16T16:00:00.000Z')
+const lanPartyEnd = new Date('2026-10-18T12:00:00.000Z')
+
+const event: TimetableEntry = {
+  id: 5,
+  title: 'Tournament',
+  details: 'Bring your own mouse',
+  start: '2026-10-16T18:00:00.000Z',
+  end: '2026-10-16T20:30:00.000Z',
+}
+
+// A plain input instead of the day select and the time autocomplete
+const FormDayTimePicker = defineComponent({
+  props: {
+    modelValue: { type: String, default: '' },
+    start: { type: Date, required: true },
+    end: { type: Date, required: true },
+    name: { type: String, required: true },
+  },
+  emits: ['update:modelValue'],
+  setup:
+    (props, { emit }) =>
+    () =>
+      h('input', {
+        'aria-label': props.name,
+        'data-start': props.start.toISOString(),
+        'data-end': props.end.toISOString(),
+        'value': props.modelValue,
+        'onInput': (inputEvent: Event) => {
+          emit(
+            'update:modelValue',
+            (inputEvent.target as HTMLInputElement).value,
+          )
+        },
+      }),
+})
+
+const mockTimetable = () => {
+  const $timetable = {
+    apiList: vi.fn(),
+    apiCreate: vi.fn().mockResolvedValue({ id: 7 }),
+    apiUpdate: vi.fn().mockResolvedValue({ id: 5 }),
+    apiDelete: vi.fn(),
+    isAllowedToUpdate: computed(() => true),
+    isAllowedToDelete: computed(() => true),
+    isAllowedToAdd: computed(() => true),
+  }
+  vi.mocked(useTimetable).mockReturnValue($timetable)
+  return $timetable
+}
+
+const renderDialog = (data?: TimetableEntry) => {
+  return renderComponent(DialogTimetableEvent, {
+    props: { modelValue: true, data },
+    global: {
+      stubs: { FormDayTimePicker },
+    },
+  })
+}
+
+const getTitle = () => screen.getByLabelText('pages.timetable.dialog.title')
+const getDetails = () => screen.getByLabelText('pages.timetable.dialog.details')
+
+const fillForm = async () => {
+  await userEvent.type(getTitle(), 'LAN opening')
+  await userEvent.type(getDetails(), 'Welcome everyone')
+  await userEvent.type(screen.getByLabelText('start'), event.start)
+  await userEvent.type(screen.getByLabelText('end'), event.end)
+}
+
+describe('DialogTimetableEvent', () => {
+  beforeEach(() => {
+    const { settings } = useSettings()
+    settings.value.config.lanPartyStart = lanPartyStart
+    settings.value.config.lanPartyEnd = lanPartyEnd
+  })
+
+  it('should open an empty form to add an event', async () => {
+    mockTimetable()
+
+    renderDialog()
+
+    expect(
+      await screen.findByText('pages.timetable.dialog.header'),
+    ).toBeInTheDocument()
+    expect(getTitle()).toHaveValue('')
+    expect(getDetails()).toHaveValue('')
+    expect(screen.getByLabelText('start')).toHaveValue('')
+    expect(screen.getByLabelText('end')).toHaveValue('')
+    expect(
+      screen.getByRole('button', { name: 'form.submit' }),
+    ).toBeInTheDocument()
+  })
+
+  it.each(['start', 'end'])(
+    'should only offer days of the LAN party for the %s',
+    (name) => {
+      mockTimetable()
+
+      renderDialog()
+
+      const picker = screen.getByLabelText(name)
+      expect(picker).toHaveAttribute('data-start', lanPartyStart.toISOString())
+      expect(picker).toHaveAttribute('data-end', lanPartyEnd.toISOString())
+    },
+  )
+
+  it('should create the event, emit it with its id and close', async () => {
+    const $timetable = mockTimetable()
+    const view = renderDialog()
+
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    const created = {
+      title: 'LAN opening',
+      details: 'Welcome everyone',
+      start: event.start,
+      end: event.end,
+    }
+    expect($timetable.apiCreate).toHaveBeenCalledExactlyOnceWith(created)
+    expect(view.emitted('save')).toEqual([[{ ...created, id: 7 }]])
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+    expect(getTitle()).toHaveValue('')
+    expect(getDetails()).toHaveValue('')
+  })
+
+  it.each([
+    ['title', getTitle],
+    ['details', getDetails],
+  ])('should not create an event without %s', async (_name, getField) => {
+    const $timetable = mockTimetable()
+    renderDialog()
+    await fillForm()
+
+    await userEvent.clear(getField())
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect($timetable.apiCreate).not.toHaveBeenCalled()
+    expect(await screen.findByText('is required.')).toBeInTheDocument()
+  })
+
+  it('should keep the dialog open when creating fails', async () => {
+    const $timetable = mockTimetable()
+    $timetable.apiCreate.mockResolvedValue(null)
+    const view = renderDialog()
+
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect($timetable.apiCreate).toHaveBeenCalledOnce()
+    expect(view.emitted('save')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect(getTitle()).toHaveValue('LAN opening')
+  })
+
+  it('should close without saving on cancel', async () => {
+    const $timetable = mockTimetable()
+    const view = renderDialog()
+
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'form.cancel' }))
+
+    expect($timetable.apiCreate).not.toHaveBeenCalled()
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('should fill the form with the event to edit', () => {
+    mockTimetable()
+
+    renderDialog(event)
+
+    expect(getTitle()).toHaveValue('Tournament')
+    expect(getDetails()).toHaveValue('Bring your own mouse')
+    expect(screen.getByLabelText('start')).toHaveValue(event.start)
+    expect(screen.getByLabelText('end')).toHaveValue(event.end)
+    expect(
+      screen.getByRole('button', { name: 'form.edit' }),
+    ).toBeInTheDocument()
+  })
+
+  it('should update the event, emit it and close', async () => {
+    const $timetable = mockTimetable()
+    const view = renderDialog({ ...event })
+
+    await userEvent.clear(getTitle())
+    await userEvent.type(getTitle(), 'Finals')
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    const updated = {
+      title: 'Finals',
+      details: 'Bring your own mouse',
+      start: event.start,
+      end: event.end,
+    }
+    expect($timetable.apiUpdate).toHaveBeenCalledExactlyOnceWith(
+      5,
+      expect.objectContaining(updated),
+    )
+    expect($timetable.apiCreate).not.toHaveBeenCalled()
+    expect(view.emitted('edit')).toEqual([[{ ...updated, id: 5 }]])
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('should keep the dialog open when updating fails', async () => {
+    const $timetable = mockTimetable()
+    $timetable.apiUpdate.mockResolvedValue(null)
+    const view = renderDialog({ ...event })
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    expect($timetable.apiUpdate).toHaveBeenCalledOnce()
+    expect(view.emitted('edit')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect(getTitle()).toHaveValue('Tournament')
+  })
+
+  it('should clear the form when the event to edit is removed', async () => {
+    mockTimetable()
+    const view = renderDialog({ ...event })
+
+    await view.rerender({ data: undefined })
+
+    expect(getTitle()).toHaveValue('')
+    expect(getDetails()).toHaveValue('')
+    expect(screen.getByLabelText('start')).toHaveValue('')
+    expect(
+      screen.getByRole('button', { name: 'form.submit' }),
+    ).toBeInTheDocument()
+  })
+})

@@ -1,8 +1,14 @@
 <template>
-  <VBtn icon="mdi-arrow-left" :to="to" data-testid="button-back" />
+  <VBtn
+    :icon="mdiArrowLeft"
+    :to="to"
+    :aria-label="$t('back')"
+    data-testid="button-back"
+  />
 </template>
 
 <script lang="ts" setup>
+import { mdiArrowLeft } from '@mdi/js'
 interface Props {
   to: string
 }

@@ -290,6 +290,11 @@
   "add": "Add",
   "update": "Update",
   "remove": "remove",
+  "edit": "Edit",
+  "back": "Back",
+  "toTop": "Back to top",
+  "copyToClipboard": "Copy to clipboard",
+  "toggleMenu": "Toggle menu",
   "dialog": {
     "confirm": {
       "header": "Delete",

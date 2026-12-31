@@ -1,0 +1,213 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h } from 'vue'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import useUsers from '~/composables/pages/admin/useUsers'
+import useTypes from '~/composables/useTypes'
+import Users from './users.vue'
+
+vi.mock('~/composables/pages/admin/useUsers', () => ({
+  default: vi.fn(),
+}))
+
+// Shows whether it is mounted, which user the page handed to it once opened,
+// and lets a test emit its events
+const DialogUser = defineComponent({
+  props: {
+    modelValue: { type: Boolean, default: false },
+    data: { type: Object, default: undefined },
+  },
+  emits: ['save', 'edit'],
+  setup: (props, { emit }) => {
+    const save = () => {
+      emit('save')
+    }
+    const edit = () => {
+      emit('edit')
+    }
+    return () =>
+      h('div', [
+        'user dialog mounted',
+        props.modelValue
+          ? h('div', { 'data-testid': 'dialog-user' }, [
+              props.data ? `edit ${props.data.username}` : 'add',
+              h('button', { onClick: save }, 'dialog save'),
+              h('button', { onClick: edit }, 'dialog edit'),
+            ])
+          : null,
+      ])
+  },
+})
+
+interface Permissions {
+  isAllowedToAdd?: boolean
+  isAllowedToUpdate?: boolean
+  isAllowedToDelete?: boolean
+}
+
+const mockUsers = (permissions: Permissions = {}) => {
+  const $users = {
+    apiList: vi.fn().mockResolvedValue([
+      {
+        id: 1,
+        username: 'admin',
+        status: UserStatus.ACTIVE,
+        isSuper: true,
+        permissionGroupId: 1,
+      },
+      {
+        id: 2,
+        username: 'gamer',
+        status: UserStatus.ACTIVE,
+        isSuper: false,
+        permissionGroupId: 2,
+      },
+    ]),
+    apiCreate: vi.fn(),
+    apiUpdate: vi.fn(),
+    apiDelete: vi.fn().mockResolvedValue({}),
+    isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
+    isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
+    isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
+  }
+  vi.mocked(useUsers).mockReturnValue($users)
+  return $users
+}
+
+const renderPage = () =>
+  renderAsyncComponent(Users, {
+    global: { stubs: { DialogUser } },
+  })
+
+const getRow = (username: string) => {
+  return screen.getByRole('cell', { name: username }).closest('tr')!
+}
+
+const deleteGamer = async () => {
+  await userEvent.click(within(getRow('gamer')).getByTestId('button-delete'))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'form.delete' }),
+  )
+}
+
+describe('users page', () => {
+  it('should set the page title', async () => {
+    mockUsers()
+
+    await renderPage()
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.users' })
+  })
+
+  it('should show the permission group of every user', async () => {
+    useTypes().types.value.permissionGroups = [
+      { id: 1, name: 'Admins' },
+      { id: 2, name: 'Gamers' },
+    ]
+    mockUsers()
+
+    await renderPage()
+
+    expect(getRow('admin')).toHaveTextContent('superadmin')
+    expect(getRow('gamer')).toHaveTextContent('Gamers')
+  })
+
+  it('should not show any actions without permissions', async () => {
+    mockUsers()
+
+    await renderPage()
+
+    expect(screen.getByText('gamer')).toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+    expect(screen.queryByText('user dialog mounted')).not.toBeInTheDocument()
+  })
+
+  it('should show the edit buttons with permission', async () => {
+    mockUsers({ isAllowedToUpdate: true })
+
+    await renderPage()
+
+    expect(screen.getAllByTestId('button-edit')).toHaveLength(2)
+  })
+
+  it('should show the delete buttons with permission, except for super users', async () => {
+    mockUsers({ isAllowedToDelete: true })
+
+    await renderPage()
+
+    expect(screen.getAllByTestId('button-delete')).toHaveLength(1)
+  })
+
+  it.each([
+    [{}, false],
+    [{ isAllowedToAdd: true }, true],
+    [{ isAllowedToUpdate: true }, true],
+    [{ isAllowedToDelete: true }, false],
+  ])(
+    'should mount the user dialog with the permissions %o: %s',
+    async (permissions, isMounted) => {
+      mockUsers(permissions)
+
+      await renderPage()
+
+      expect(screen.queryByText('user dialog mounted') !== null).toBe(isMounted)
+    },
+  )
+
+  it('should open an empty dialog to add a user', async () => {
+    mockUsers({ isAllowedToAdd: true })
+    await renderPage()
+    expect(screen.queryByTestId('dialog-user')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    expect(screen.getByTestId('dialog-user')).toHaveTextContent('add')
+  })
+
+  it('should open the dialog with the user to edit', async () => {
+    mockUsers({ isAllowedToUpdate: true })
+    await renderPage()
+
+    await userEvent.click(within(getRow('gamer')).getByTestId('button-edit'))
+
+    expect(screen.getByTestId('dialog-user')).toHaveTextContent('edit gamer')
+  })
+
+  it.each(['dialog save', 'dialog edit'])(
+    'should reload the users after the %s',
+    async (button) => {
+      const $users = mockUsers({ isAllowedToAdd: true })
+      await renderPage()
+      await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+      await userEvent.click(screen.getByRole('button', { name: button }))
+
+      expect($users.apiList).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('should delete a user after confirming and reload the users', async () => {
+    const $users = mockUsers({ isAllowedToDelete: true })
+    await renderPage()
+
+    await deleteGamer()
+
+    expect($users.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
+    expect($users.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not reload the users when deleting fails', async () => {
+    const $users = mockUsers({ isAllowedToDelete: true })
+    $users.apiDelete.mockResolvedValue(null)
+    await renderPage()
+
+    await deleteGamer()
+
+    expect($users.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
+    expect($users.apiList).toHaveBeenCalledOnce()
+  })
+})

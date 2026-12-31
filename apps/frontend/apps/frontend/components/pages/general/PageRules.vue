@@ -48,15 +48,20 @@
 </template>
 
 <script lang="ts" setup>
+import { defineAsyncComponent } from 'vue'
 import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
 import useRules from '~/composables/pages/general/useRules'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
-import DialogRule from '~/components/dialogs/pages/DialogRule.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import pollInterval from '~/utils/pollInterval'
+
+// Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
+const DialogRule = defineAsyncComponent(
+  () => import('~/components/dialogs/pages/DialogRule.vue'),
+)
 
 interface Props {
   maxEntries?: number

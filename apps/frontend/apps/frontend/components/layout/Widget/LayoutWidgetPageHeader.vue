@@ -2,15 +2,17 @@
   <LayoutWidget :enable-content="enableHeaderContent" :title="usedTitle">
     <template #widget-header-action>
       <slot name="actions" />
-      <VBtn v-if="showMoreLink" nuxt :to="showMoreLink">
-        {{ $t('showMore') }}
-      </VBtn>
+      <ButtonShowMore
+        v-if="showMoreLink"
+        :to="showMoreLink"
+        :title="usedTitle"
+      />
       <VBtn
         v-if="allowed && !disableCta"
         data-testid="dialog-open-add"
         @click="add"
       >
-        <VIcon>mdi-plus</VIcon>
+        <VIcon :icon="mdiPlus" />
         <span>{{ $t('add') }}</span>
       </VBtn>
     </template>
@@ -21,7 +23,9 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiPlus } from '@mdi/js'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
+import ButtonShowMore from '~/components/common/buttons/ButtonShowMore.vue'
 import { useI18n } from 'vue-i18n'
 
 export interface Props {

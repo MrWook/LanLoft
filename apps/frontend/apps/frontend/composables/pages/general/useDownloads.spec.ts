@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from 'vitest'
+import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import useDownloads from './useDownloads'
+
+vi.mock('~/composables/utils/useApiCall')
+
+describe('useDownloads', () => {
+  it('should list the downloads', async () => {
+    const downloads = [{ id: 1, name: 'Patch' }]
+    vi.mocked(useApiCall).mockResolvedValue(downloads)
+
+    expect(await useDownloads().apiList()).toEqual(downloads)
+    expect(useApiCall).toHaveBeenCalledWith('/general/downloads', {})
+  })
+
+  it('should list no downloads when the request failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useDownloads().apiList()).toEqual([])
+  })
+
+  it('should upload a download as form data', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ id: 3 })
+    const file = new File(['zip'], 'patch.zip')
+    const image = new File(['png'], 'patch.png')
+
+    expect(
+      await useDownloads().apiCreate({ name: 'Patch', file, image }),
+    ).toEqual({ id: 3 })
+
+    const [url, options] = vi.mocked(useApiCall).mock.calls[0]
+    expect(url).toBe('/general/downloads')
+    expect(options.method).toBe('post')
+    const formData = options.body as FormData
+    expect(formData.get('name')).toBe('Patch')
+    expect(formData.get('file')).toBe(file)
+    expect(formData.get('image')).toBe(image)
+  })
+
+  it('should delete a download', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(true)
+
+    expect(await useDownloads().apiDelete(3)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith('/general/downloads/3', {
+      method: 'delete',
+    })
+  })
+
+  it.each([
+    ['isAllowedToAdd', 'downloadsCreate'],
+    ['isAllowedToDelete', 'downloadsDelete'],
+  ] as const)('should grant %s with %s', (permission, routeName) => {
+    const downloads = useDownloads()
+
+    expect(downloads[permission].value).toBe(false)
+
+    grantPermissions(routeName)
+
+    expect(downloads[permission].value).toBe(true)
+  })
+})

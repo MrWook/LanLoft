@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { h } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { VLayout } from 'vuetify/components'
+import renderComponent from '~~/tests/utils/renderComponent'
+import Header from './Header.vue'
+
+type HeaderProps = InstanceType<typeof Header>['$props']
+
+// VAppBar only renders inside a Vuetify layout, so check emits with
+// `onEventName: vi.fn()` props
+const renderHeader = (props: Partial<HeaderProps> = {}) => {
+  return renderComponent(VLayout, {
+    slots: {
+      default: () =>
+        h(Header, { title: 'LanLoft', showLogoutButton: false, ...props }),
+    },
+    global: {
+      // The dialogs bring their own api calls and are covered by their own specs
+      stubs: { DialogLogin: true, DialogFeedback: true },
+    },
+  })
+}
+
+describe('Header', () => {
+  it('should show the title as link to the home page', () => {
+    renderHeader()
+
+    expect(screen.getByRole('link', { name: 'LanLoft' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+  })
+
+  it('should name the drawer icon for screen readers', () => {
+    renderHeader()
+
+    expect(screen.getByRole('button', { name: 'toggleMenu' })).toBe(
+      screen.getByTestId('drawer-icon'),
+    )
+  })
+
+  it('should emit drawer when the drawer icon is clicked', async () => {
+    const onDrawer = vi.fn()
+    renderHeader({ onDrawer })
+
+    await userEvent.click(screen.getByTestId('drawer-icon'))
+
+    expect(onDrawer).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'should show the logout button for showLogoutButton %s: %s',
+    (showLogoutButton, isShown) => {
+      renderHeader({ showLogoutButton })
+
+      expect(
+        Boolean(screen.queryByRole('button', { name: /login\.logout/ })),
+      ).toBe(isShown)
+    },
+  )
+
+  it('should emit logout when the logout button is clicked', async () => {
+    const onLogout = vi.fn()
+    renderHeader({ showLogoutButton: true, onLogout })
+
+    await userEvent.click(screen.getByRole('button', { name: /login\.logout/ }))
+
+    expect(onLogout).toHaveBeenCalledOnce()
+  })
+
+  it('should offer the login and the feedback dialog', () => {
+    renderHeader()
+
+    const header = screen.getByTestId('layout-header')
+    expect(header.querySelector('dialog-login-stub')).not.toBeNull()
+    expect(header.querySelector('dialog-feedback-stub')).not.toBeNull()
+  })
+})

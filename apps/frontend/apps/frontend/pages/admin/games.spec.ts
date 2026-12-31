@@ -1,0 +1,291 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h } from 'vue'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { type ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import useGames from '~/composables/admin/useGames'
+import Games from './games.vue'
+
+vi.mock('~/composables/admin/useGames', () => ({
+  default: vi.fn(),
+}))
+
+const games: ListGamesPayloadSchema = [
+  { name: 'Quake', gamedigId: 'quake3', etiId: null },
+  { name: 'Quake III', gamedigId: null, etiId: '12' },
+  { name: 'Doom', gamedigId: 'doom', etiId: '3' },
+]
+
+// Shows whether the page opened the dialog and lets a test report a success
+const DialogUpdateData = defineComponent({
+  props: {
+    modelValue: { type: Boolean, default: false },
+  },
+  emits: ['success'],
+  setup: (props, { emit }) => {
+    const success = () => {
+      emit('success')
+    }
+    return () =>
+      props.modelValue
+        ? h('div', { 'data-testid': 'dialog-update-data' }, [
+            h('button', { onClick: success }, 'dialog success'),
+          ])
+        : null
+  },
+})
+
+interface Permissions {
+  isAllowedToUpdateData?: boolean
+  isAllowedToMerge?: boolean
+  canMergeGames?: boolean
+}
+
+const mockGames = (permissions: Permissions = {}) => {
+  const $games = {
+    apiList: vi.fn().mockResolvedValue(games),
+    apiUpdateData: vi.fn(),
+    apiMerge: vi.fn().mockResolvedValue({ success: true }),
+    isAllowedToUpdateData: computed(
+      () => permissions.isAllowedToUpdateData ?? false,
+    ),
+    isAllowedToMerge: computed(() => permissions.isAllowedToMerge ?? false),
+    canMergeGames: vi.fn(() => permissions.canMergeGames ?? false),
+  }
+  vi.mocked(useGames).mockReturnValue($games)
+  return $games
+}
+
+const renderPage = () =>
+  renderAsyncComponent(Games, {
+    global: { stubs: { DialogUpdateData } },
+  })
+
+const getRow = (name: string) => {
+  return screen.getByRole('cell', { name }).closest('tr')!
+}
+
+const getCheckbox = (name: string) => {
+  return within(getRow(name)).getByRole('checkbox')
+}
+
+const selectGames = async (...names: string[]) => {
+  for (const name of names) {
+    await userEvent.click(getCheckbox(name))
+  }
+}
+
+const queryMergeButton = () => {
+  return screen.queryByRole('button', {
+    name: 'pages.gamesAdmin.merge.action',
+  })
+}
+
+describe('games page', () => {
+  it('should set the page title', async () => {
+    mockGames()
+
+    await renderPage()
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.games' })
+  })
+
+  it.each([true, false])(
+    'should show the update button with the permission: %s',
+    async (isAllowedToUpdateData) => {
+      mockGames({ isAllowedToUpdateData })
+
+      await renderPage()
+
+      expect(screen.getByText('Quake')).toBeInTheDocument()
+      expect(screen.queryByTestId('dialog-open-add') !== null).toBe(
+        isAllowedToUpdateData,
+      )
+    },
+  )
+
+  it('should list the games', async () => {
+    mockGames()
+
+    await renderPage()
+
+    expect(
+      Array.from(getRow('Doom').cells).map((cell) => cell.textContent),
+    ).toEqual(['', 'Doom', 'doom', '3'])
+    expect(screen.getAllByRole('row')).toHaveLength(games.length + 1)
+  })
+
+  it('should filter the games by the search', async () => {
+    mockGames()
+    await renderPage()
+
+    // The filter panel only renders its fields once it is opened
+    await userEvent.click(screen.getByTestId('table-filter-accordion'))
+    await userEvent.type(
+      screen.getByLabelText('pages.gamesAdmin.search'),
+      'quake',
+    )
+
+    // The cells highlight the search in an element of its own
+    const names = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell')[1].textContent)
+    expect(names).toEqual(['Quake', 'Quake III'])
+  })
+
+  it('should not show the selection actions without a selection', async () => {
+    mockGames()
+
+    await renderPage()
+
+    expect(
+      screen.queryByText('pages.gamesAdmin.clearSelection'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should show the amount of selected games', async () => {
+    mockGames()
+    await renderPage()
+
+    await selectGames('Quake', 'Doom')
+
+    expect(screen.getByText('pages.gamesAdmin.selected')).toBeVisible()
+    expect(useI18n().t).toHaveBeenCalledWith('pages.gamesAdmin.selected', {
+      count: 2,
+    })
+  })
+
+  it('should keep only the last two selected games', async () => {
+    mockGames()
+    await renderPage()
+
+    await selectGames('Quake', 'Quake III', 'Doom')
+
+    expect(getCheckbox('Quake')).not.toBeChecked()
+    expect(getCheckbox('Quake III')).toBeChecked()
+    expect(getCheckbox('Doom')).toBeChecked()
+  })
+
+  it('should clear the selection', async () => {
+    mockGames()
+    await renderPage()
+    await selectGames('Quake', 'Doom')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.gamesAdmin.clearSelection' }),
+    )
+
+    expect(getCheckbox('Quake')).not.toBeChecked()
+    expect(getCheckbox('Doom')).not.toBeChecked()
+    expect(
+      screen.queryByText('pages.gamesAdmin.clearSelection'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should check whether the two selected games can be merged', async () => {
+    const $games = mockGames()
+    await renderPage()
+
+    await selectGames('Quake', 'Quake III')
+
+    expect($games.canMergeGames).toHaveBeenCalledWith(games[0], games[1])
+  })
+
+  it.each([
+    ['one selected game', ['Quake'], true],
+    ['two games that cannot be merged', ['Quake', 'Doom'], false],
+  ])('should not offer to merge %s', async (_, selection, canMergeGames) => {
+    mockGames({ isAllowedToMerge: true, canMergeGames })
+    await renderPage()
+
+    await selectGames(...selection)
+
+    expect(queryMergeButton()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'should enable merging with the permission %s: %s',
+    async (isAllowedToMerge, isEnabled) => {
+      mockGames({ isAllowedToMerge, canMergeGames: true })
+      await renderPage()
+
+      await selectGames('Quake', 'Quake III')
+
+      expect(queryMergeButton()!.hasAttribute('disabled')).toBe(!isEnabled)
+    },
+  )
+
+  it('should merge the second into the first selected game after confirming', async () => {
+    const $games = mockGames({ isAllowedToMerge: true, canMergeGames: true })
+    await renderPage()
+    await selectGames('Quake III', 'Quake')
+
+    await userEvent.click(queryMergeButton()!)
+    const dialog = await screen.findByTestId('dialog-wrapper')
+    expect(dialog).toHaveTextContent('pages.gamesAdmin.merge.title')
+    expect(useI18n().t).toHaveBeenCalledWith('pages.gamesAdmin.merge.message', {
+      game1: 'Quake III',
+      game2: 'Quake',
+    })
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'pages.gamesAdmin.merge.action',
+      }),
+    )
+
+    expect($games.apiMerge).toHaveBeenCalledExactlyOnceWith({
+      targetName: 'Quake III',
+      sourceName: 'Quake',
+    })
+    expect($games.apiList).toHaveBeenCalledTimes(2)
+    expect(getCheckbox('Quake')).not.toBeChecked()
+  })
+
+  it('should keep the selection when merging fails', async () => {
+    const $games = mockGames({ isAllowedToMerge: true, canMergeGames: true })
+    $games.apiMerge.mockResolvedValue(null)
+    await renderPage()
+    await selectGames('Quake', 'Quake III')
+
+    await userEvent.click(queryMergeButton()!)
+    await userEvent.click(
+      within(await screen.findByTestId('dialog-wrapper')).getByRole('button', {
+        name: 'pages.gamesAdmin.merge.action',
+      }),
+    )
+
+    expect($games.apiMerge).toHaveBeenCalledOnce()
+    expect($games.apiList).toHaveBeenCalledOnce()
+    expect(getCheckbox('Quake')).toBeChecked()
+  })
+
+  it('should open the dialog to update the game data', async () => {
+    mockGames({ isAllowedToUpdateData: true })
+    await renderPage()
+    expect(screen.queryByTestId('dialog-update-data')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    expect(screen.getByTestId('dialog-update-data')).toBeInTheDocument()
+  })
+
+  it('should reload the games and clear the selection after updating the data', async () => {
+    const $games = mockGames({ isAllowedToUpdateData: true })
+    await renderPage()
+    await selectGames('Doom')
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'dialog success' }),
+    )
+
+    expect($games.apiList).toHaveBeenCalledTimes(2)
+    expect(getCheckbox('Doom')).not.toBeChecked()
+  })
+})

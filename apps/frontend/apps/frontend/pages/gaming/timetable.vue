@@ -4,7 +4,7 @@
       <LayoutWidget :title="$t('menu.gaming.timetable')">
         <template v-if="$timetable.isAllowedToAdd.value" #widget-header-action>
           <VBtn data-testid="dialog-open-add" @click="openAdd">
-            <VIcon>mdi-plus</VIcon>
+            <VIcon :icon="mdiPlus" />
             <span>{{ $t('add') }}</span>
           </VBtn>
         </template>
@@ -18,7 +18,9 @@
       </LayoutWidget>
     </VCol>
     <DialogTimetableEvent
-      v-if="$timetable.isAllowedToAdd || $timetable.isAllowedToUpdate"
+      v-if="
+        $timetable.isAllowedToAdd.value || $timetable.isAllowedToUpdate.value
+      "
       v-model="isDialogEditAddOpen"
       :data="editData!"
       @save="onAdded"
@@ -33,6 +35,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiPlus } from '@mdi/js'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import FormTimetable from '~/components/pages/gaming/timetable/formTimetable/FormTimetable.vue'
 import { useI18n } from 'vue-i18n'
@@ -88,7 +91,8 @@ useTimeoutPoll(refresh, pollInterval)
 watch(
   data,
   (newData) => {
-    if (!newData || newData.length === 0) {
+    // keep the shown events when a reload fails
+    if (!newData) {
       return
     }
     events.value = newData.map(parseBackendEventToCalendar)

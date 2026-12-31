@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useTypes from '~/composables/useTypes'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import DialogUser from './DialogUser.vue'
+
+const { apiCreate, apiUpdate } = vi.hoisted(() => ({
+  apiCreate: vi.fn(),
+  apiUpdate: vi.fn(),
+}))
+vi.mock('~/composables/pages/admin/useUsers', () => ({
+  default: () => ({ apiCreate, apiUpdate }),
+}))
+
+const user = {
+  id: 5,
+  username: 'gordon',
+  status: UserStatus.ACTIVE,
+  isSuper: false,
+  permissionGroupId: 2,
+}
+
+const selectOption = async (label: string, option: string) => {
+  await userEvent.click(screen.getByLabelText(label))
+  await userEvent.click(await screen.findByRole('option', { name: option }))
+}
+
+describe('DialogUser', () => {
+  beforeEach(() => {
+    apiCreate.mockReset()
+    apiUpdate.mockReset()
+    useTypes().types.value.permissionGroups = [
+      { id: 1, name: 'Admin' },
+      { id: 2, name: 'Helper' },
+    ]
+  })
+
+  it('should show an empty form with the default group and status in add mode', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true } })
+
+    expect(
+      await screen.findByText('pages.users.dialog.header'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('pages.users.dialog.username')).toHaveValue('')
+    expect(screen.getByLabelText('pages.users.dialog.password')).toHaveValue('')
+    expect(screen.getByText('Admin')).toBeInTheDocument()
+    expect(screen.getByText(UserStatus.REGISTERED)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'form.submit' }),
+    ).toBeInTheDocument()
+  })
+
+  it('should hide the password', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true } })
+
+    expect(
+      await screen.findByLabelText('pages.users.dialog.password'),
+    ).toHaveAttribute('type', 'password')
+  })
+
+  it.each([
+    ['pages.users.dialog.permissionGroupId', ['Admin', 'Helper']],
+    ['pages.users.dialog.status', Object.values(UserStatus)],
+  ])('should offer the options of %s', async (label, expected) => {
+    renderComponent(DialogUser, { props: { modelValue: true } })
+    await screen.findByText('pages.users.dialog.header')
+
+    await userEvent.click(screen.getByLabelText(label))
+
+    const options = await screen.findAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual(expected)
+  })
+
+  it('should require username and password in add mode', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true } })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.submit' }),
+    )
+
+    expect(await screen.findAllByText('is required.')).toHaveLength(2)
+    expect(apiCreate).not.toHaveBeenCalled()
+  })
+
+  it('should create the user, emit it and close', async () => {
+    apiCreate.mockResolvedValue({ id: 8 })
+    const view = renderComponent(DialogUser, {
+      props: { modelValue: true },
+    })
+    await screen.findByText('pages.users.dialog.header')
+
+    await userEvent.type(
+      screen.getByLabelText('pages.users.dialog.username'),
+      'alyx',
+    )
+    await userEvent.type(
+      screen.getByLabelText('pages.users.dialog.password'),
+      'secret',
+    )
+    await selectOption('pages.users.dialog.permissionGroupId', 'Helper')
+    await selectOption('pages.users.dialog.status', UserStatus.ACTIVE)
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    const body = {
+      username: 'alyx',
+      password: 'secret',
+      permissionGroupId: 2,
+      status: UserStatus.ACTIVE,
+    }
+    expect(apiCreate).toHaveBeenCalledWith(body)
+    expect(view.emitted('save')).toEqual([[{ ...body, id: 8 }]])
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+    expect(screen.getByLabelText('pages.users.dialog.username')).toHaveValue('')
+  })
+
+  it('should stay open when creating fails', async () => {
+    apiCreate.mockResolvedValue(null)
+    const view = renderComponent(DialogUser, {
+      props: { modelValue: true },
+    })
+    await screen.findByText('pages.users.dialog.header')
+
+    await userEvent.type(
+      screen.getByLabelText('pages.users.dialog.username'),
+      'alyx',
+    )
+    await userEvent.type(
+      screen.getByLabelText('pages.users.dialog.password'),
+      'secret',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledOnce()
+    expect(view.emitted('save')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect(screen.getByLabelText('pages.users.dialog.username')).toHaveValue(
+      'alyx',
+    )
+  })
+
+  it('should prefill the form without the password in edit mode', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true, data: user } })
+
+    expect(
+      await screen.findByLabelText('pages.users.dialog.username'),
+    ).toHaveValue('gordon')
+    expect(screen.getByLabelText('pages.users.dialog.password')).toHaveValue('')
+    expect(screen.getByText('Helper')).toBeInTheDocument()
+    expect(screen.getByText(UserStatus.ACTIVE)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'form.edit' }),
+    ).toBeInTheDocument()
+  })
+
+  it('should update the user without a new password, emit it and close', async () => {
+    apiUpdate.mockResolvedValue({ id: 5 })
+    const view = renderComponent(DialogUser, {
+      props: { modelValue: true, data: user },
+    })
+
+    await selectOption('pages.users.dialog.status', UserStatus.BLOCKED)
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    const body = {
+      username: 'gordon',
+      password: '',
+      permissionGroupId: 2,
+      status: UserStatus.BLOCKED,
+    }
+    expect(apiUpdate).toHaveBeenCalledWith(5, body)
+    expect(apiCreate).not.toHaveBeenCalled()
+    expect(view.emitted('edit')).toEqual([[{ ...body, id: 5 }]])
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('should stay open when updating fails', async () => {
+    apiUpdate.mockResolvedValue(null)
+    const view = renderComponent(DialogUser, {
+      props: { modelValue: true, data: user },
+    })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.edit' }),
+    )
+
+    expect(apiUpdate).toHaveBeenCalledOnce()
+    expect(view.emitted('edit')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('should hide group and status for a super user', async () => {
+    renderComponent(DialogUser, {
+      props: { modelValue: true, data: { ...user, isSuper: true } },
+    })
+
+    expect(
+      await screen.findByLabelText('pages.users.dialog.username'),
+    ).toHaveValue('gordon')
+    expect(
+      screen.queryByLabelText('pages.users.dialog.permissionGroupId'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('pages.users.dialog.status'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should reset the form when the data is removed', async () => {
+    const view = renderComponent(DialogUser, {
+      props: { modelValue: true, data: user },
+    })
+    const usernameField = await screen.findByLabelText(
+      'pages.users.dialog.username',
+    )
+    expect(usernameField).toHaveValue('gordon')
+
+    await view.rerender({ modelValue: true, data: undefined })
+
+    expect(usernameField).toHaveValue('')
+    expect(screen.getByText(UserStatus.REGISTERED)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'form.submit' }),
+    ).toBeInTheDocument()
+  })
+})

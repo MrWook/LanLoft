@@ -69,19 +69,28 @@ const times = computed(() => {
   return temp
 })
 
-const stopWatching = ref(false)
+// The selected day and time of a value, e.g. ['2026-10-17', '14:30']
+const toDayAndTime = (value?: string) => {
+  if (!value) {
+    return ['', '']
+  }
+  return format(new Date(value), 'yyyy-MM-dd HH:mm').split(' ')
+}
+
 watch(
   select,
   (newValue) => {
-    if (newValue.day && newValue.time) {
-      stopWatching.value = true
-      model.value = new Date(
-        `${newValue.day}T${newValue.time}:00.000`,
-      ).toISOString()
-      setTimeout(() => {
-        stopWatching.value = false
-      }, 1000)
+    if (!newValue.day || !newValue.time) {
+      return
     }
+    // only emit choices, not the value the fields were just filled with
+    const [day, time] = toDayAndTime(model.value)
+    if (newValue.day === day && newValue.time === time) {
+      return
+    }
+    model.value = new Date(
+      `${newValue.day}T${newValue.time}:00.000`,
+    ).toISOString()
   },
   { deep: true },
 )
@@ -89,20 +98,10 @@ watch(
 watch(
   model,
   (newValue) => {
-    if (stopWatching.value) {
-      return
-    }
-    if (newValue) {
-      const formatted = format(new Date(newValue), 'yyyy-MM-dd HH:mm')
-      const temp = formatted.split(' ')
-      select.value.day = temp[0]
-      const timeSplit = temp[1].split(':')
-      select.value.time = [timeSplit[0], timeSplit[1]].join(':')
-    } else {
-      select.value.day = ''
-      select.value.time = ''
-    }
+    const [day, time] = toDayAndTime(newValue)
+    select.value.day = day
+    select.value.time = time
   },
-  { deep: true, immediate: true },
+  { immediate: true },
 )
 </script>

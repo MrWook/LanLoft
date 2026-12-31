@@ -3,14 +3,12 @@
     <VCol cols="12" :lg="viewSize">
       <LayoutWidget :enable-header="false" variant="text">
         <template #widget-content>
-          <VBtn
+          <ButtonShowMore
             v-if="isPreview"
-            nuxt
             :to="showMoreLink"
+            :title="$t('menu.general.faq')"
             class="position-absolute right-0 mr-4"
-          >
-            {{ $t('showMore') }}
-          </VBtn>
+          />
           <MarkdownView v-model="content" :max-height="useMaxHeight" />
         </template>
       </LayoutWidget>
@@ -33,11 +31,17 @@
   </VRow>
 </template>
 <script lang="ts" setup>
+import { defineAsyncComponent } from 'vue'
 import useMarkup from '~/composables/pages/general/useMarkup'
 import MarkdownView from '~/components/common/MarkdownView.vue'
-import FormTextArea from '~/components/common/form/FormTextArea.vue'
+import ButtonShowMore from '~/components/common/buttons/ButtonShowMore.vue'
 import useSettings from '~/composables/useSettings'
 import pollInterval from '~/utils/pollInterval'
+
+// Only rendered for admins, async so that the editor stays out of the bundle of everyone else
+const FormTextArea = defineAsyncComponent(
+  () => import('~/components/common/form/FormTextArea.vue'),
+)
 
 interface Props {
   isPreview?: boolean

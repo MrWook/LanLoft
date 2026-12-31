@@ -39,8 +39,9 @@ const type = computed(() => {
   }
 })
 
+const $i18n = useI18n()
 useHead({
-  title: type,
+  title: computed(() => $i18n.t(`fetch.errors.${type.value}`)),
 })
 </script>
 <style></style>

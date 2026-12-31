@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useApiCall from '~/composables/utils/useApiCall'
+import useUser from '~/composables/useUser'
+import DialogLogin from './DialogLogin.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const openDialog = async () => {
+  await userEvent.click(screen.getByRole('button', { name: /login.login/ }))
+  await screen.findByText('login.title')
+}
+
+const fillForm = async (username: string, password: string) => {
+  await userEvent.type(screen.getByLabelText('login.username'), username)
+  await userEvent.type(screen.getByLabelText('login.password'), password)
+}
+
+describe('DialogLogin', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+  })
+
+  it('should show the login button while logged out', () => {
+    renderComponent(DialogLogin)
+
+    expect(
+      screen.getByRole('button', { name: /login.login/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('should hide the login button while logged in', () => {
+    useUser().user.value.isLoggedIn = true
+
+    renderComponent(DialogLogin)
+
+    expect(
+      screen.queryByRole('button', { name: /login.login/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should require username and password', async () => {
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(await screen.findAllByText('is required.')).toHaveLength(2)
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should hide the password', async () => {
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    expect(screen.getByLabelText('login.password')).toHaveAttribute(
+      'type',
+      'password',
+    )
+  })
+
+  it('should log in and close', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({
+      exp: '2099-01-01T00:00:00.000Z',
+      username: 'admin',
+      userId: 1,
+      permissions: [],
+    })
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    await fillForm('admin', 'secret')
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/authenticate/login',
+      { method: 'post', body: { username: 'admin', password: 'secret' } },
+      'login',
+    )
+    expect(useUser().user.value).toMatchObject({
+      isLoggedIn: true,
+      username: 'admin',
+      userId: 1,
+    })
+    await waitFor(() => {
+      expect(screen.getByText('login.title')).not.toBeVisible()
+    })
+    expect(
+      screen.queryByRole('button', { name: /login.login/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should stay open when the login fails', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    await fillForm('admin', 'wrong')
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(useApiCall).toHaveBeenCalledOnce()
+    expect(useUser().user.value.isLoggedIn).toBe(false)
+    expect(screen.getByText('login.title')).toBeVisible()
+    expect(screen.getByLabelText('login.username')).toHaveValue('admin')
+  })
+})

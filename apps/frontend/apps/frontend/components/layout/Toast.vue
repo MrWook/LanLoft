@@ -8,14 +8,13 @@
     data-testid="toast"
     @click="toast.dismiss"
   >
-    <VIcon v-if="icon" dark left>
-      {{ icon }}
-    </VIcon>
+    <VIcon v-if="icon" :icon="icon" dark left />
     {{ message }}
   </VSnackbar>
 </template>
 
 <script lang="ts" setup>
+import { mdiAlert, mdiAlertOctagon, mdiCheck, mdiInformation } from '@mdi/js'
 import useToast, { ToastType } from '~/composables/utils/useToast'
 
 const toast = useToast()
@@ -29,10 +28,10 @@ const colorMapping = {
 }
 
 const iconMapping = {
-  [ToastType.SUCCESS]: 'mdi-check',
-  [ToastType.WARNING]: 'mdi-alert',
-  [ToastType.ERROR]: 'mdi-alert-octagon',
-  [ToastType.INFO]: 'mdi-information',
+  [ToastType.SUCCESS]: mdiCheck,
+  [ToastType.WARNING]: mdiAlert,
+  [ToastType.ERROR]: mdiAlertOctagon,
+  [ToastType.INFO]: mdiInformation,
 }
 
 const color = computed(() => {

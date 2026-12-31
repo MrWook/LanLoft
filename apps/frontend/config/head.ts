@@ -30,7 +30,8 @@ export default {
     },
     {
       name: 'robots',
-      content: 'index,follow',
+      // private site, matches the Disallow in robots.txt
+      content: 'noindex,nofollow',
     },
   ],
   link: [

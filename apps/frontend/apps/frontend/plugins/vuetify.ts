@@ -1,10 +1,11 @@
-import '@mdi/font/css/materialdesignicons.css'
 import 'vuetify/styles'
 import { createVuetify } from 'vuetify'
+import icons from '~~/config/vuetifyIcons'
 
 export default defineNuxtPlugin((nuxtApp) => {
   const vuetify = createVuetify({
     ssr: true,
+    icons,
     theme: {
       defaultTheme: 'dark',
       themes: {

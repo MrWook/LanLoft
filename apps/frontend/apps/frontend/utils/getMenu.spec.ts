@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import type { MenuRoutes } from '~/composables/useSettings'
+import de from '~~/apps/i18n/locales/de.json'
+import en from '~~/apps/i18n/locales/en.json'
+import getMenu from './getMenu'
+
+const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>
+  menu.flatMap((entry) => [entry, ...flatten(entry.children ?? [])])
+
+// Same keys useSettings translates the titles with
+const titleKeys = (menu: MenuRoutes[], parentKey = ''): string[] =>
+  menu.flatMap((entry) => {
+    const key = parentKey ? `${parentKey}.${entry.key}` : entry.key
+    if (entry.children) {
+      return [`menu.${key}.title`, ...titleKeys(entry.children, key)]
+    }
+    return [`menu.${key}`]
+  })
+
+const translate = (messages: object, key: string) =>
+  key
+    .split('.')
+    .reduce<unknown>(
+      (message, part) =>
+        (message as Record<string, unknown> | undefined)?.[part],
+      messages,
+    )
+
+describe('getMenu', () => {
+  const entries = flatten(getMenu())
+
+  it('should give every entry a unique id', () => {
+    const ids = entries.map((entry) => entry.id)
+
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('should give every entry a unique key', () => {
+    // the settings activate menu entries by key
+    const keys = entries.map((entry) => entry.key)
+
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('should link every page', () => {
+    const pagesWithoutLink = entries.filter(
+      (entry) => !entry.children && !entry.props?.to,
+    )
+
+    expect(pagesWithoutLink).toEqual([])
+  })
+
+  it('should protect every admin page', () => {
+    const admin = getMenu().find((entry) => entry.key === 'admin')
+
+    expect(admin?.needPermission).toBe(true)
+    expect(admin?.children?.filter((entry) => !entry.needPermission)).toEqual(
+      [],
+    )
+  })
+
+  it('should only name a permission route for protected entries', () => {
+    // usePermissions ignores the route name of entries without needPermission
+    const ignoredRouteNames = entries.filter(
+      (entry) => entry.permissionRouteName && !entry.needPermission,
+    )
+
+    expect(ignoredRouteNames).toEqual([])
+  })
+
+  it.each([
+    ['de', de],
+    ['en', en],
+  ])('should have a %s title for every entry', (_, messages) => {
+    const missingTitles = titleKeys(getMenu()).filter(
+      (key) => typeof translate(messages, key) !== 'string',
+    )
+
+    expect(missingTitles).toEqual([])
+  })
+})

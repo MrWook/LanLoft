@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { screen, waitFor } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import type { TimetableEvent } from './formTimetable.props'
+import FormTimetableEventMenu from './FormTimetableEventMenu.vue'
+
+const event: TimetableEvent = {
+  id: 3,
+  title: 'Tournament',
+  content: 'Bring your own mouse',
+  start: new Date(2026, 9, 16, 18, 0),
+  end: new Date(2026, 9, 16, 20, 30),
+  deletable: true,
+  editable: true,
+  color: 'cyan',
+  timed: true,
+}
+
+// What the menu emits, without the calendar specific fields
+const emittedEvent = {
+  id: 3,
+  title: 'Tournament',
+  content: 'Bring your own mouse',
+  start: event.start,
+  end: event.end,
+}
+
+const renderMenu = (overrides: Partial<TimetableEvent> = {}) => {
+  return renderComponent(FormTimetableEventMenu, {
+    props: { event: { ...event, ...overrides } },
+  })
+}
+
+const openMenu = async () => {
+  await userEvent.click(screen.getByText('Tournament'))
+  return await screen.findByTestId('layout-widget')
+}
+
+describe('FormTimetableEventMenu', () => {
+  it('should render the title, time and content of the event', () => {
+    renderMenu()
+
+    expect(screen.getByText('Tournament')).toBeInTheDocument()
+    expect(screen.getByText(/18:00-\s*20:30/)).toBeInTheDocument()
+    expect(screen.getByText('Bring your own mouse')).toBeInTheDocument()
+    expect(screen.queryByTestId('layout-widget')).not.toBeInTheDocument()
+  })
+
+  it('should open the details of the event on click', async () => {
+    renderMenu()
+
+    const details = await openMenu()
+
+    expect(details).toHaveTextContent('Tournament')
+    expect(details).toHaveTextContent('Bring your own mouse')
+    expect(details).toHaveTextContent('form.cancel')
+  })
+
+  it.each([
+    [{ editable: true, deletable: true }, ['button-edit', 'button-delete'], []],
+    [{ editable: true, deletable: false }, ['button-edit'], ['button-delete']],
+    [{ editable: false, deletable: true }, ['button-delete'], ['button-edit']],
+    [
+      { editable: false, deletable: false },
+      [],
+      ['button-edit', 'button-delete'],
+    ],
+  ])(
+    'should show the buttons allowed by %j',
+    async (permissions, shown, hidden) => {
+      renderMenu(permissions)
+
+      await openMenu()
+
+      shown.forEach((testId) => {
+        expect(screen.getByTestId(testId)).toBeInTheDocument()
+      })
+      hidden.forEach((testId) => {
+        expect(screen.queryByTestId(testId)).not.toBeInTheDocument()
+      })
+    },
+  )
+
+  it.each([
+    ['button-edit', 'edit'],
+    ['button-delete', 'delete'],
+  ])(
+    'should close the details and emit the event on %s',
+    async (testId, eventName) => {
+      const view = renderMenu()
+      await openMenu()
+
+      await userEvent.click(screen.getByTestId(testId))
+
+      expect(view.emitted(eventName)).toEqual([[emittedEvent]])
+      await waitFor(() => {
+        expect(screen.queryByTestId('layout-widget')).not.toBeVisible()
+      })
+    },
+  )
+
+  it('should close the details on cancel without emitting', async () => {
+    const view = renderMenu()
+    await openMenu()
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.cancel' }))
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('layout-widget')).not.toBeVisible()
+    })
+    expect(view.emitted('edit')).toBeUndefined()
+    expect(view.emitted('delete')).toBeUndefined()
+  })
+})

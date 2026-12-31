@@ -19,18 +19,18 @@
         </template>
         <template #[`item.actions`]="{ item }">
           <ButtonDelete
-            v-if="$users.isAllowedToDelete && !item.isSuper"
+            v-if="$users.isAllowedToDelete.value && !item.isSuper"
             @click.stop="onDelete(item)"
           />
           <ButtonEdit
-            v-if="$users.isAllowedToUpdate"
+            v-if="$users.isAllowedToUpdate.value"
             @click.stop="openEdit(item)"
           />
         </template>
       </VDataTable>
     </VCol>
     <DialogUser
-      v-if="$users.isAllowedToAdd || $users.isAllowedToUpdate"
+      v-if="$users.isAllowedToAdd.value || $users.isAllowedToUpdate.value"
       v-model="isDialogEditAddOpen"
       :data="editData!"
       @save="refresh"

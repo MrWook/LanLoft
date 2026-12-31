@@ -41,9 +41,11 @@
                   <VDivider class="mt-3 mb-3" />
                   <div>
                     <div class="player-count">
-                      <VIcon size="small" class="mr-1">
-                        mdi-account-multiple
-                      </VIcon>
+                      <VIcon
+                        :icon="mdiAccountMultiple"
+                        size="small"
+                        class="mr-1"
+                      />
                       {{ game.playerAmount }}
                       {{ game.playerAmount === 1 ? 'player' : 'players' }}
                     </div>
@@ -71,9 +73,12 @@
       </template>
       <template v-else>
         <VCol cols="12" class="text-center">
-          <VIcon size="64" color="grey-lighten-1" class="mb-4">
-            mdi-gamepad-variant-outline
-          </VIcon>
+          <VIcon
+            :icon="mdiGamepadVariantOutline"
+            size="64"
+            color="grey-lighten-1"
+            class="mb-4"
+          />
           <div class="text-h6 text-grey-lighten-1">
             {{ $t('pages.gaming.playing.noGames') }}
           </div>
@@ -90,6 +95,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiAccountMultiple, mdiGamepadVariantOutline } from '@mdi/js'
 import {
   type GamesListPayloadSchema,
   type GamesListPayloadEntry,

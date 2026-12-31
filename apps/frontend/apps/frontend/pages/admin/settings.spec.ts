@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings, { type MenuRoutes } from '~/composables/useSettings'
+import useApiCall from '~/composables/utils/useApiCall'
+import download from '~/utils/download'
+import { Language } from '~/types'
+import Settings from './settings.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+vi.mock('~/utils/download', () => ({
+  default: vi.fn(),
+}))
+
+const renderPage = async (menu: MenuRoutes[] = []) => {
+  const { settings } = useSettings()
+  settings.value.config = {
+    lanPartyStart: new Date('2026-10-16T12:00:00'),
+    lanPartyEnd: new Date('2026-10-18T12:00:00'),
+    language: Language.EN,
+    name: 'LanLoft',
+  }
+  settings.value.menu = menu
+  renderComponent(Settings)
+  // The menu tree is filled on mount
+  await screen.findByText('pages.settings.menuSelection')
+  return settings
+}
+
+const save = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+  await waitFor(() => {
+    expect(useApiCall).toHaveBeenCalled()
+  })
+}
+
+const sentBody = () => {
+  return vi.mocked(useApiCall).mock.lastCall![1].body as {
+    settings: Record<string, unknown>
+    menu: number[]
+  }
+}
+
+describe('settings page', () => {
+  it('should set the page title', async () => {
+    await renderPage()
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.settings' })
+  })
+
+  it('should show the current settings', async () => {
+    await renderPage()
+
+    expect(screen.getByLabelText('pages.settings.lanPartyStart')).toHaveValue(
+      '2026-10-16',
+    )
+    expect(screen.getByLabelText('pages.settings.lanPartyEnd')).toHaveValue(
+      '2026-10-18',
+    )
+    expect(screen.getByLabelText('pages.settings.name')).toHaveValue('LanLoft')
+    expect(screen.getByText('en')).toBeInTheDocument()
+  })
+
+  it('should save the settings', async () => {
+    await renderPage()
+
+    await save()
+
+    expect(useApiCall).toHaveBeenCalledExactlyOnceWith('/admin/settings', {
+      method: 'put',
+      body: {
+        settings: {
+          lanPartyStart: new Date('2026-10-16T12:00:00'),
+          lanPartyEnd: new Date('2026-10-18T12:00:00'),
+          language: Language.EN,
+          name: 'LanLoft',
+        },
+        menu: [],
+      },
+    })
+  })
+
+  it('should save the changed settings', async () => {
+    const settings = await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.lanPartyStart'),
+      '2026-10-20',
+    )
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.lanPartyEnd'),
+      '2026-10-22',
+    )
+    await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+    await userEvent.type(screen.getByLabelText('pages.settings.name'), 'Frag')
+    await save()
+
+    expect(sentBody().settings).toEqual({
+      lanPartyStart: new Date('2026-10-20'),
+      lanPartyEnd: new Date('2026-10-22'),
+      language: Language.EN,
+      name: 'Frag',
+    })
+    expect(settings.value.config.lanPartyStart).toEqual(new Date('2026-10-20'))
+  })
+
+  it('should not save without a name', async () => {
+    await renderPage()
+
+    await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(await screen.findByText('is required.')).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, MenuRoutes[], number[]]>([
+    [
+      'the active entries',
+      [
+        { id: 1, key: 'home', isActive: true },
+        { id: 2, key: 'faq', isActive: false },
+      ],
+      [1],
+    ],
+    [
+      'a group with its active children',
+      [
+        {
+          id: 1,
+          key: 'general',
+          children: [
+            { id: 2, key: 'rules', isActive: false },
+            { id: 3, key: 'faq', isActive: true },
+          ],
+        },
+      ],
+      [1, 3],
+    ],
+    [
+      'no group without active children',
+      [
+        {
+          id: 1,
+          key: 'general',
+          children: [{ id: 2, key: 'rules', isActive: false }],
+        },
+      ],
+      [],
+    ],
+    [
+      'every group above an active entry',
+      [
+        {
+          id: 1,
+          key: 'admin',
+          children: [
+            { id: 2, key: 'users', isActive: false },
+            {
+              id: 3,
+              key: 'settings',
+              children: [{ id: 4, key: 'menu', isActive: true }],
+            },
+          ],
+        },
+        { id: 5, key: 'home', isActive: true },
+      ],
+      [1, 3, 4, 5],
+    ],
+  ])('should save the menu with %s', async (_, menu, menuIds) => {
+    await renderPage(menu)
+
+    await save()
+
+    expect(sentBody().menu).toEqual(menuIds)
+  })
+
+  it('should save the menu entries selected in the tree', async () => {
+    await renderPage([
+      { id: 1, key: 'home', title: 'Home', isActive: true },
+      { id: 2, key: 'faq', title: 'FAQ', isActive: false },
+    ])
+
+    await userEvent.click(
+      within(screen.getByRole('treeitem', { name: 'FAQ' })).getByRole(
+        'checkbox',
+        { hidden: true },
+      ),
+    )
+    await save()
+
+    expect(sentBody().menu).toEqual([1, 2])
+  })
+
+  it('should download the exported database', async () => {
+    const dump = new Blob(['CREATE TABLE users;'])
+    vi.mocked(useApiCall).mockResolvedValue(dump)
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /pages.settings.exportDatabase/ }),
+    )
+
+    expect(useApiCall).toHaveBeenCalledExactlyOnceWith(
+      '/admin/settings/export-database',
+      { method: 'get', responseType: 'blob' },
+    )
+    expect(download).toHaveBeenCalledExactlyOnceWith(dump, 'dump.sql')
+  })
+
+  it('should not download anything when the export fails', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /pages.settings.exportDatabase/ }),
+    )
+
+    expect(useApiCall).toHaveBeenCalledOnce()
+    expect(download).not.toHaveBeenCalled()
+  })
+})

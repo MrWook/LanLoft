@@ -4,14 +4,16 @@
     rounded
     icon
     class="button-icon"
+    :aria-label="$t('copyToClipboard')"
     data-testid="copy-to-clipboard"
-    @click="copy(model)"
+    @click="copy(String(model))"
   >
-    <VIcon>mdi-content-copy</VIcon>
+    <VIcon :icon="mdiContentCopy" />
   </VBtn>
 </template>
 
 <script lang="ts" setup>
+import { mdiContentCopy } from '@mdi/js'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { useClipboard } from '@vueuse/core'
 

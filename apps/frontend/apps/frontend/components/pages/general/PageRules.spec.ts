@@ -1,0 +1,273 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h } from 'vue'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import useRules from '~/composables/pages/general/useRules'
+import pollInterval from '~/utils/pollInterval'
+import PageRules from './PageRules.vue'
+
+vi.mock('~/composables/pages/general/useRules', () => ({ default: vi.fn() }))
+
+const rules: ListRulesEntry[] = [
+  { id: 1, type: 'rule', text: 'Be nice', language: 'de' },
+  { id: 2, type: 'rule', text: 'No cheating', language: 'de' },
+  { id: 3, type: 'rule', text: 'Have fun', language: 'de' },
+]
+
+// Shows which rule the page handed to the dialog and lets a test emit its events
+const DialogRule = defineComponent({
+  props: {
+    modelValue: { type: Boolean, default: false },
+    data: { type: Object, default: undefined },
+  },
+  emits: ['save', 'edit'],
+  setup: (props, { emit }) => {
+    const save = () => {
+      emit('save')
+    }
+    const edit = () => {
+      emit('edit')
+    }
+    return () =>
+      props.modelValue
+        ? h('div', { 'data-testid': 'dialog-rule' }, [
+            props.data ? `edit ${props.data.text}` : 'add',
+            h('button', { onClick: save }, 'dialog save'),
+            h('button', { onClick: edit }, 'dialog edit'),
+          ])
+        : null
+  },
+})
+
+interface Permissions {
+  isAllowedToAdd?: boolean
+  isAllowedToUpdate?: boolean
+  isAllowedToDelete?: boolean
+}
+
+const mockRules = (permissions: Permissions = {}) => {
+  const $rules = {
+    apiList: vi.fn().mockResolvedValue(rules),
+    apiCreate: vi.fn(),
+    apiUpdate: vi.fn(),
+    apiDelete: vi.fn().mockResolvedValue({ id: 2 }),
+    isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
+    isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
+    isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
+  }
+  vi.mocked(useRules).mockReturnValue($rules)
+  return $rules
+}
+
+const renderPage = (props: InstanceType<typeof PageRules>['$props'] = {}) => {
+  return renderAsyncComponent(PageRules, {
+    props,
+    global: {
+      stubs: { DialogRule },
+    },
+  })
+}
+
+const getRow = (text: string) => {
+  return screen.getByText(text).closest<HTMLElement>('.entry-row')!
+}
+
+describe('PageRules', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should render the loaded rules', async () => {
+    mockRules()
+
+    await renderPage()
+
+    expect(screen.getByText('pages.rules.header')).toBeInTheDocument()
+    expect(screen.getAllByTestId('layout-widget')).toHaveLength(4)
+    rules.forEach((rule) => {
+      expect(screen.getByText(rule.text)).toBeInTheDocument()
+    })
+  })
+
+  it('should only render the first rules when maxEntries is set', async () => {
+    mockRules()
+
+    await renderPage({ maxEntries: 2 })
+
+    expect(screen.getByText('Be nice')).toBeInTheDocument()
+    expect(screen.getByText('No cheating')).toBeInTheDocument()
+    expect(screen.queryByText('Have fun')).not.toBeInTheDocument()
+  })
+
+  it('should render no rules when the first load fails', async () => {
+    const $rules = mockRules()
+    $rules.apiList.mockRejectedValue(new Error('offline'))
+
+    await renderPage()
+
+    expect(screen.getAllByTestId('layout-widget')).toHaveLength(1)
+  })
+
+  it('should reload the rules every poll interval', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const $rules = mockRules()
+    await renderPage()
+    $rules.apiList.mockResolvedValue([
+      { id: 4, type: 'rule', text: 'No spawn camping', language: 'de' },
+    ])
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($rules.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('No spawn camping')).toBeInTheDocument()
+    expect(screen.queryByText('Be nice')).not.toBeInTheDocument()
+  })
+
+  it('should keep the last loaded rules when reloading fails', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const $rules = mockRules()
+    await renderPage()
+    $rules.apiList.mockRejectedValue(new Error('offline'))
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($rules.apiList).toHaveBeenCalledTimes(2)
+    rules.forEach((rule) => {
+      expect(screen.getByText(rule.text)).toBeInTheDocument()
+    })
+  })
+
+  it('should stop reloading once unmounted', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const $rules = mockRules()
+    const view = await renderPage()
+
+    view.unmount()
+    await vi.advanceTimersByTimeAsync(pollInterval * 3)
+
+    expect($rules.apiList).toHaveBeenCalledTimes(1)
+  })
+
+  it('should not show any actions without permissions', async () => {
+    mockRules()
+
+    await renderPage()
+
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['isAllowedToAdd', 'dialog-open-add', 1],
+    ['isAllowedToUpdate', 'button-edit', 3],
+    ['isAllowedToDelete', 'button-delete', 3],
+  ] as const)(
+    'should show the actions allowed by %s',
+    async (permission, testId, amount) => {
+      mockRules({ [permission]: true })
+
+      await renderPage()
+
+      expect(screen.getAllByTestId(testId)).toHaveLength(amount)
+    },
+  )
+
+  it('should hide the add button when the call to action is disabled', async () => {
+    mockRules({ isAllowedToAdd: true })
+
+    await renderPage({ disableCta: true })
+
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+  })
+
+  it('should open an empty dialog to add a rule', async () => {
+    mockRules({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+    expect(screen.getByTestId('dialog-rule')).toHaveTextContent('add')
+  })
+
+  it('should open the dialog with the rule to edit', async () => {
+    mockRules({ isAllowedToUpdate: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getRow('No cheating')).getByTestId('button-edit'),
+    )
+
+    expect(screen.getByTestId('dialog-rule')).toHaveTextContent(
+      'edit No cheating',
+    )
+  })
+
+  it('should not render the dialog without permission to add or edit', async () => {
+    mockRules({ isAllowedToDelete: true })
+
+    await renderPage()
+
+    expect(screen.queryByTestId('dialog-rule')).not.toBeInTheDocument()
+  })
+
+  it.each(['dialog save', 'dialog edit'])(
+    'should reload the rules after the %s',
+    async (button) => {
+      const $rules = mockRules({ isAllowedToAdd: true })
+      await renderPage()
+      await userEvent.click(screen.getByTestId('dialog-open-add'))
+
+      await userEvent.click(screen.getByRole('button', { name: button }))
+
+      expect($rules.apiList).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('should delete a rule after confirming and reload the rules', async () => {
+    const $rules = mockRules({ isAllowedToDelete: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getRow('No cheating')).getByTestId('button-delete'),
+    )
+    expect(await screen.findByText('dialog.confirm.text')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'form.delete' }))
+
+    expect($rules.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
+    expect($rules.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not delete a rule when the confirmation is cancelled', async () => {
+    const $rules = mockRules({ isAllowedToDelete: true })
+    await renderPage()
+
+    await userEvent.click(
+      within(getRow('No cheating')).getByTestId('button-delete'),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.cancel' }),
+    )
+
+    expect($rules.apiDelete).not.toHaveBeenCalled()
+  })
+
+  it('should not reload the rules when deleting fails', async () => {
+    const $rules = mockRules({ isAllowedToDelete: true })
+    $rules.apiDelete.mockResolvedValue(null)
+    await renderPage()
+
+    await userEvent.click(
+      within(getRow('No cheating')).getByTestId('button-delete'),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect($rules.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
+    expect($rules.apiList).toHaveBeenCalledTimes(1)
+  })
+})

@@ -56,7 +56,8 @@
     </VCol>
     <DialogGame
       v-if="
-        $gameInformation.isAllowedToCreate || $gameInformation.isAllowedToUpdate
+        $gameInformation.isAllowedToCreate.value ||
+        $gameInformation.isAllowedToUpdate.value
       "
       v-model="isDialogEditAddOpen"
       :data="editData!"
@@ -72,16 +73,21 @@
 </template>
 
 <script lang="ts" setup>
+import { defineAsyncComponent } from 'vue'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useSettings from '~/composables/useSettings'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
-import DialogGame from '~/components/dialogs/pages/DialogGame.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { type ListGameInformationPayloadEntrySchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import pollInterval from '~/utils/pollInterval'
+
+// Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
+const DialogGame = defineAsyncComponent(
+  () => import('~/components/dialogs/pages/DialogGame.vue'),
+)
 
 interface Props {
   maxEntries?: number

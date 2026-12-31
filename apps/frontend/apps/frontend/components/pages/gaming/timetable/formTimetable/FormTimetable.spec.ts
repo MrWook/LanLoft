@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings from '~/composables/useSettings'
+import { Language } from '~/types'
+import type { TimetableEvent } from './formTimetable.props'
+import FormTimetable from './FormTimetable.vue'
+
+const events: TimetableEvent[] = [
+  {
+    id: 1,
+    title: 'Opening',
+    content: 'Welcome everyone',
+    start: new Date(2026, 9, 16, 18, 0),
+    end: new Date(2026, 9, 16, 19, 0),
+    editable: true,
+    deletable: true,
+    color: 'cyan',
+    timed: true,
+  },
+  {
+    id: 2,
+    title: 'Tournament',
+    content: 'Bring your own mouse',
+    start: new Date(2026, 9, 17, 14, 0),
+    end: new Date(2026, 9, 17, 18, 30),
+    editable: true,
+    deletable: true,
+    color: 'cyan',
+    timed: true,
+  },
+  {
+    id: 3,
+    title: 'Next LAN party',
+    content: 'Save the date',
+    start: new Date(2026, 11, 4, 18, 0),
+    end: new Date(2026, 11, 4, 19, 0),
+    editable: true,
+    deletable: true,
+    color: 'cyan',
+    timed: true,
+  },
+]
+
+const renderTimetable = () => {
+  return renderComponent(FormTimetable, { props: { events } })
+}
+
+const getDayHeaders = () => {
+  return Array.from(
+    document.querySelectorAll('.v-calendar-daily_head-day'),
+    (day) => day.textContent,
+  )
+}
+
+describe('FormTimetable', () => {
+  beforeEach(() => {
+    const { settings } = useSettings()
+    settings.value.config.lanPartyStart = new Date(2026, 9, 16, 16, 0)
+    settings.value.config.lanPartyEnd = new Date(2026, 9, 18, 12, 0)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    [Language.DE, ['Fr16', 'Sa17', 'So18', 'Mo19']],
+    [Language.EN, ['Fri16', 'Sat17', 'Sun18', 'Mon19']],
+  ])(
+    'should show four days from the start of the LAN party in %s',
+    (language, days) => {
+      useSettings().settings.value.config.language = language
+
+      renderTimetable()
+
+      expect(getDayHeaders()).toEqual(days)
+    },
+  )
+
+  it('should render the events of the shown days', () => {
+    renderTimetable()
+
+    expect(screen.getByText('Opening')).toBeInTheDocument()
+    expect(screen.getByText('Tournament')).toBeInTheDocument()
+    expect(screen.queryByText('Next LAN party')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['button-edit', 'edit'],
+    ['button-delete', 'delete'],
+  ])(
+    'should pass on the event when clicking %s in its menu',
+    async (testId, eventName) => {
+      const view = renderTimetable()
+
+      await userEvent.click(screen.getByText('Tournament'))
+      await userEvent.click(await screen.findByTestId(testId))
+
+      expect(view.emitted(eventName)).toEqual([
+        [
+          {
+            id: 2,
+            title: 'Tournament',
+            content: 'Bring your own mouse',
+            start: events[1].start,
+            end: events[1].end,
+          },
+        ],
+      ])
+    },
+  )
+
+  it('should mark the current time in every day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 16, 12, 0))
+
+    renderTimetable()
+
+    // the calendar is only known after the first render
+    await nextTick()
+    const lines = Array.from(document.querySelectorAll('.v-current-time'))
+    expect(lines).toHaveLength(4)
+    lines.forEach((line, index) => {
+      expect(line).toHaveStyle({ top: '576px' })
+      expect(line.classList.contains('first')).toBe(index === 0)
+    })
+  })
+})

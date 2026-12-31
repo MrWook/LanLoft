@@ -10,7 +10,7 @@
         <span class="mr-3">
           {{ $t('feedback.feedback') }}
         </span>
-        <VIcon>mdi-comment</VIcon>
+        <VIcon :icon="mdiComment" />
       </VBtn>
     </template>
     <template #default>
@@ -36,6 +36,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiComment } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import { ruleRequire } from '~/utils/formRules'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
