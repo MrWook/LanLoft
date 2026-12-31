@@ -141,6 +141,86 @@ describe('help desk page', () => {
     expect(within(cards[1]).getByTestId('help-desk-close')).toBeInTheDocument()
   })
 
+  describe('closing into the FAQ', () => {
+    beforeEach(() => {
+      grantPermissions(
+        'helpDeskMine',
+        'helpDeskQueue',
+        'helpDeskClaim',
+        'helpDeskClose',
+        'faqQuestionAdd',
+      )
+    })
+
+    it('does not offer it without faqQuestionAdd', async () => {
+      grantPermissions(
+        'helpDeskMine',
+        'helpDeskQueue',
+        'helpDeskClaim',
+        'helpDeskClose',
+      )
+      await renderAsyncComponent(HelpDeskPage)
+      const queue = await screen.findByTestId('help-desk-queue')
+      await within(queue).findByText('Problem 3')
+
+      expect(
+        screen.queryByTestId('help-desk-close-to-faq'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('does not offer it on the own requests', async () => {
+      await renderAsyncComponent(HelpDeskPage)
+      const mine = await screen.findByTestId('help-desk-mine')
+      await within(mine).findByText('Problem 1')
+
+      expect(
+        within(mine).queryByTestId('help-desk-close-to-faq'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('opens the dialog on a ticket of the queue and closes the ticket with the answer', async () => {
+      await renderAsyncComponent(HelpDeskPage)
+      const queue = await screen.findByTestId('help-desk-queue')
+      await within(queue).findByText('Problem 3')
+
+      await userEvent.click(within(queue).getByTestId('help-desk-close-to-faq'))
+      const answer = await screen.findByLabelText(
+        'pages.helpDesk.faqDialog.answer',
+      )
+      expect(
+        screen.getByLabelText('pages.helpDesk.faqDialog.question'),
+      ).toHaveValue('Problem 3')
+      await userEvent.type(answer, 'Restart it')
+      await userEvent.click(
+        within(screen.getByTestId('dialog-wrapper')).getByRole('button', {
+          name: 'pages.helpDesk.closeToFaq',
+        }),
+      )
+
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith(
+          '/markup/faq/questions',
+          {
+            method: 'post',
+            body: {
+              language: 'de',
+              question: 'Problem 3',
+              answer: 'Restart it',
+            },
+          },
+          expect.any(String),
+        )
+      })
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith(
+          '/general/help-desk/3/close',
+          { method: 'post' },
+          expect.any(String),
+        )
+      })
+    })
+  })
+
   describe('handing a ticket back', () => {
     beforeEach(() => {
       grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')

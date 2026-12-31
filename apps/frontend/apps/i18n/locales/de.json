@@ -1574,6 +1574,14 @@
       "claim": "Übernehmen",
       "release": "Zurückgeben",
       "close": "Schließen",
+      "closeToFaq": "Schließen und ins FAQ aufnehmen",
+      "faqDialog": {
+        "header": "Ins FAQ aufnehmen",
+        "question": "Frage",
+        "answer": "Antwort",
+        "questionHeading": "Die Frage darf nicht mit # beginnen.",
+        "answerSplits": "Die Antwort darf keine Überschrift der Ebene 1 oder 2 (# oder ##) enthalten."
+      },
       "form": {
         "header": "Die Orga um Hilfe bitten",
         "category": "Worum geht es?",
@@ -1604,6 +1612,9 @@
         },
         "close": {
           "success": "Die Anfrage wurde geschlossen."
+        },
+        "closeToFaq": {
+          "success": "Die Frage steht im FAQ."
         }
       }
     },

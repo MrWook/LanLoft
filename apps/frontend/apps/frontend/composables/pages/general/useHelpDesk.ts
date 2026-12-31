@@ -2,13 +2,16 @@ import useApiCall from '~/composables/utils/useApiCall'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import usePermissions from '~/composables/usePermissions'
+import useSettings from '~/composables/useSettings'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
 import type { HelpDeskTicketEntry } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import type { AddFaqQuestionBodySchema } from '@repo/shared/src/api/markup/addFaqQuestion.schema'
 import type { ListHelpDeskPayloadSchema } from '@repo/shared/src/api/general/helpDesk/listHelpDesk.schema'
 
 export default function useHelpDesk() {
   const apiBasePath = '/general/help-desk'
   const $permissions = usePermissions()
+  const { settings } = useSettings()
 
   const isAllowedToAsk = computed(() =>
     $permissions.checkPermissionByRouteName('helpDeskCreate'),
@@ -22,6 +25,9 @@ export default function useHelpDesk() {
 
   const isAllowedToClose = computed(() =>
     $permissions.checkPermissionByRouteName('helpDeskClose'),
+  )
+  const isAllowedToAddFaq = computed(() =>
+    $permissions.checkPermissionByRouteName('faqQuestionAdd'),
   )
   const isAllowedToSeeMine = computed(() =>
     $permissions.checkPermissionByRouteName('helpDeskMine'),
@@ -135,6 +141,26 @@ export default function useHelpDesk() {
     )
   }
 
+  // The question goes first, so a ticket is never closed with its answer lost. A failed close after the append still
+  // reports true, as the question is in the FAQ and the close shows its own error.
+  const closeToFaq = async (id: number, question: string, answer: string) => {
+    const body: AddFaqQuestionBodySchema = {
+      language: settings.value.config.language,
+      question,
+      answer,
+    }
+    const isAdded = await useApiCall(
+      '/markup/faq/questions',
+      { method: 'post', body },
+      'pages.helpDesk.messages.closeToFaq',
+    )
+    if (!isAdded) {
+      return false
+    }
+    await close(id)
+    return true
+  }
+
   return {
     apiMine,
     apiQueue,
@@ -149,10 +175,12 @@ export default function useHelpDesk() {
     claim,
     release,
     close,
+    closeToFaq,
     isAllowedToAsk,
     isAllowedToSeeQueue,
     isAllowedToClaim,
     isAllowedToClose,
+    isAllowedToAddFaq,
     isAllowedToSeeMine,
   }
 }

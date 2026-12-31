@@ -1574,6 +1574,14 @@
       "claim": "Take it",
       "release": "Hand back",
       "close": "Close",
+      "closeToFaq": "Close and add to FAQ",
+      "faqDialog": {
+        "header": "Add to the FAQ",
+        "question": "Question",
+        "answer": "Answer",
+        "questionHeading": "The question must not start with #.",
+        "answerSplits": "The answer must not contain a heading of level 1 or 2 (# or ##)."
+      },
       "form": {
         "header": "Ask the orga for help",
         "category": "What is it about?",
@@ -1604,6 +1612,9 @@
         },
         "close": {
           "success": "The request is closed."
+        },
+        "closeToFaq": {
+          "success": "The question is in the FAQ."
         }
       }
     },

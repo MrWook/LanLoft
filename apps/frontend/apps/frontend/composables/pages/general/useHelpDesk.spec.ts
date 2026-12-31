@@ -157,4 +157,51 @@ describe('useHelpDesk', () => {
 
     expect(useApiCall).toHaveBeenCalledTimes(1)
   })
+
+  describe('closing into the FAQ', () => {
+    const question = 'No link?'
+    const answer = 'Check the cable.'
+
+    it('appends the question in the language of the party, then closes', async () => {
+      vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
+        options?.method === 'post' ? { ok: true } : { tickets: [] },
+      )
+      const $helpDesk = useHelpDesk()
+
+      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(true)
+
+      const { calls } = vi.mocked(useApiCall).mock
+      expect(calls[0]).toEqual([
+        '/markup/faq/questions',
+        { method: 'post', body: { language: 'de', question, answer } },
+        'pages.helpDesk.messages.closeToFaq',
+      ])
+      expect(calls[1][0]).toBe('/general/help-desk/3/close')
+    })
+
+    it('does not close and returns false when the append fails', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      const $helpDesk = useHelpDesk()
+
+      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(false)
+
+      expect(useApiCall).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns true when only the close fails, the question stays', async () => {
+      vi.mocked(useApiCall).mockResolvedValueOnce({ ok: true })
+      vi.mocked(useApiCall).mockResolvedValueOnce(null)
+      const $helpDesk = useHelpDesk()
+
+      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(true)
+
+      expect(useApiCall).toHaveBeenCalledTimes(2)
+    })
+
+    it('knows whether the user may add to the FAQ', () => {
+      expect(useHelpDesk().isAllowedToAddFaq.value).toBe(false)
+      grantPermissions('faqQuestionAdd')
+      expect(useHelpDesk().isAllowedToAddFaq.value).toBe(true)
+    })
+  })
 })
