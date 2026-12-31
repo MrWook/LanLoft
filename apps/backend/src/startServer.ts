@@ -8,6 +8,7 @@ const startServer = async () => {
       pollGameServers: true,
       closeStaleGameSearches: true,
       remindTimetable: true,
+      pruneAuditLog: true,
     })
   } catch (err) {
     console.error(err)

@@ -9,6 +9,7 @@ import usersTable from './db/schema/users'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
+import AuditLogPruner from './helper/AuditLogPruner'
 import TimetableReminder from './helper/TimetableReminder'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
@@ -657,6 +658,42 @@ describe('game server polling', () => {
 
     expect(poll.handlePolling).not.toHaveBeenCalled()
     expect(poll.startPoll).not.toHaveBeenCalled()
+  })
+})
+
+describe('pruning the audit log', () => {
+  const mockPruner = () => ({
+    pruneNow: vi
+      .spyOn(AuditLogPruner.prototype, 'pruneNow')
+      .mockResolvedValue(undefined),
+    start: vi
+      .spyOn(AuditLogPruner.prototype, 'start')
+      .mockReturnValue(undefined),
+    stop: vi
+      .spyOn(AuditLogPruner.prototype, 'stop')
+      .mockResolvedValue(undefined),
+  })
+
+  it('prunes the audit log once listening, and not unless asked to', async () => {
+    const pruner = mockPruner()
+    const idle = await createServer()
+    await idle.listen({ port: 0 })
+    await idle.close()
+    expect(pruner.pruneNow).not.toHaveBeenCalled()
+    expect(pruner.start).not.toHaveBeenCalled()
+
+    const app = await createServer({ pruneAuditLog: true })
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(pruner.start).toHaveBeenCalledOnce()
+    })
+    expect(pruner.pruneNow).toHaveBeenCalledOnce()
+    expect(pruner.stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(pruner.stop).toHaveBeenCalledOnce()
   })
 })
 

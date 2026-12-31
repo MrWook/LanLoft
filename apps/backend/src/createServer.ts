@@ -12,6 +12,8 @@ import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import gameServerStatusOptions from './helper/gameServerStatusOptions'
 import GameSearchCloser from './helper/GameSearchCloser'
+import AuditLogPruner from './helper/AuditLogPruner'
+import AuditLogRepository from './db/repository/AuditLog'
 import TimetableReminder from './helper/TimetableReminder'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
 import SettingsRepository from './db/repository/Settings'
@@ -28,12 +30,15 @@ interface CreateServerOptions {
   closeStaleGameSearches?: boolean
   // Only the running app sends the timetable reminders, the tests don't notify anybody on their own
   remindTimetable?: boolean
+  // Only the running app prunes the audit log, the tests keep the rows they wrote
+  pruneAuditLog?: boolean
 }
 
 const createServer = async ({
   pollGameServers = false,
   closeStaleGameSearches = false,
   remindTimetable = false,
+  pruneAuditLog = false,
 }: CreateServerOptions = {}) => {
   const formatters = {
     level(label: string) {
@@ -150,6 +155,25 @@ const createServer = async ({
     // running close still needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await gameSearchCloser.stop()
+    })
+  }
+
+  if (pruneAuditLog) {
+    const auditLogPruner = new AuditLogPruner(
+      new AuditLogRepository(fastify.db),
+      (error) => {
+        fastify.log.error({ err: error }, 'Pruning the audit log failed')
+      },
+    )
+    fastify.addHook('onListen', async () => {
+      // prunes what expired while the app was down, not awaited as nothing waits for it
+      void auditLogPruner.pruneNow()
+      auditLogPruner.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a
+    // running prune still needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await auditLogPruner.stop()
     })
   }
 
