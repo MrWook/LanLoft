@@ -24,6 +24,25 @@
       >
         {{ entry.description }}
       </p>
+      <div
+        v-if="tags.length"
+        class="order-offer-card__tags"
+        data-testid="order-offer-tags"
+      >
+        <VChip
+          v-for="tag in tags"
+          :key="tag.id"
+          :color="tag.kind === ItemTagKind.DIET ? 'success' : undefined"
+          :prepend-icon="
+            tag.kind === ItemTagKind.DIET ? dietIcon(tag.key) : undefined
+          "
+          size="x-small"
+          variant="tonal"
+          data-testid="order-offer-tag"
+        >
+          {{ $t(`orders.tags.${tag.key}`) }}
+        </VChip>
+      </div>
       <ul v-if="contents.length" class="order-offer-card__contents">
         <li
           v-for="content in contents"
@@ -69,12 +88,14 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiCartPlus } from '@mdi/js'
+import { mdiCartPlus, mdiLeaf, mdiSprout } from '@mdi/js'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import type {
   OfferBundle,
   OfferItem,
 } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import { ItemTagKind } from '@repo/shared/src/api/general/orders/itemTags'
+import { shownTags } from '~/utils/itemTags'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 
 interface Props {
@@ -113,6 +134,12 @@ const available = computed(() =>
 )
 const isSoldOut = computed(() => available.value === 0)
 
+const tags = computed(() => shownTags(props.entry.tagIds))
+
+// Only the diets have an icon, so the vegan tag doesn't pass for the vegetarian one by its colour alone
+const dietIcon = (key: (typeof tags.value)[number]['key']): string =>
+  key === 'vegan' ? mdiSprout : mdiLeaf
+
 const contents = computed(() =>
   props.kind === OrderLineKind.BUNDLE && 'contents' in props.entry
     ? props.entry.contents
@@ -134,6 +161,13 @@ const contents = computed(() =>
 .order-offer-card__description {
   // keeps the line breaks of the description
   white-space: pre-line;
+}
+
+.order-offer-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
 }
 
 .order-offer-card__contents {

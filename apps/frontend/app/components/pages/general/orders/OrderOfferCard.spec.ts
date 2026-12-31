@@ -192,6 +192,32 @@ describe('OrderOfferCard', () => {
     })
   })
 
+  describe('tags', () => {
+    it('should show the tags, diets first', () => {
+      renderCard({ ...cola, tagIds: [11, 2] })
+
+      expect(
+        screen
+          .getAllByTestId('order-offer-tag')
+          .map((tag) => tag.textContent.trim()),
+      ).toEqual(['orders.tags.vegan', 'orders.tags.milk'])
+    })
+
+    it('should show no tag row without tags', () => {
+      renderCard()
+
+      expect(screen.queryByTestId('order-offer-tags')).not.toBeInTheDocument()
+    })
+
+    it("should show a bundle's tags", () => {
+      renderCard({ ...menu, tagIds: [4] }, { kind: OrderLineKind.BUNDLE })
+
+      expect(screen.getByTestId('order-offer-tag')).toHaveTextContent(
+        'orders.tags.alcohol',
+      )
+    })
+  })
+
   describe('adding', () => {
     it('should offer to add the entry to the cart', async () => {
       const view = renderCard()
