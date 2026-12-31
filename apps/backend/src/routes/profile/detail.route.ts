@@ -11,7 +11,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     tags: ['Profile'],
     response: {
       200: profileDetailPayloadSchema,
-      404: { $ref: 'HttpError' },
     },
   }
 

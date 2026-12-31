@@ -75,8 +75,9 @@ class UsersRepository {
     return await this.findById(id)
   }
 
-  // The nickname must differ from every other nickname and username, whatever the case. The matching rows are locked, so
-  // two users can't take the same nickname between the check and the update.
+  // The nickname must differ from every other nickname and username, whatever the case. A lock on the matching rows
+  // would only lock rows that exist, so two claims of a free nickname would both find none and both succeed. Locking
+  // every user row first makes the claims of a nickname run one after the other.
   async updateProfile(
     id: number,
     fields: ProfileFields,
@@ -93,6 +94,11 @@ class UsersRepository {
     return await this.db.transaction(
       async (transaction) => {
         if (values.nickname !== null) {
+          await transaction
+            .select({ id: usersTable.id })
+            .from(usersTable)
+            .for('update')
+            .execute()
           const lowered = values.nickname.toLowerCase()
           const taken = await transaction
             .select({ id: usersTable.id })
@@ -106,7 +112,6 @@ class UsersRepository {
                 ),
               ),
             )
-            .for('update')
             .execute()
           if (taken.length) {
             return 'nicknameTaken'
