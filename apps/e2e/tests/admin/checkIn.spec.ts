@@ -1,0 +1,220 @@
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test'
+import {
+  apiUrl,
+  newAdminRequest,
+  removeLeftovers,
+  uniqueName,
+} from '../../support/api'
+import { attendeePassword, loginAsAttendee } from '../../support/attendee'
+import de from '../../support/i18n'
+import { waitForHydration } from '../../support/nuxt'
+
+interface UserEntry {
+  id: number
+  username: string
+}
+
+interface TypeList {
+  permissionGroups: { id: number; name: string }[]
+}
+
+let usernames: string[]
+let adminRequest: APIRequestContext
+
+const createUser = async (status: 'registered' | 'active') => {
+  const username = uniqueName('check-in')
+  usernames.push(username)
+  const typesResponse = await adminRequest.get(apiUrl('/types'))
+  const { permissionGroups } = (await typesResponse.json()) as TypeList
+  const userGroup = permissionGroups.find((group) => group.name === 'user')
+
+  const response = await adminRequest.post(apiUrl('/admin/users'), {
+    data: {
+      username,
+      password: attendeePassword,
+      permissionGroupId: userGroup!.id,
+      status,
+      mustChangePassword: false,
+    },
+  })
+  expect(response.status()).toBe(200)
+  return username
+}
+
+// The messages are plurals in the pipe syntax of vue-i18n, "one | many".
+const plural = (message: string, count: number) =>
+  message
+    .split('|')
+    [count === 1 ? 0 : 1].trim()
+    .replace('{count}', String(count))
+
+const userRow = (page: Page, username: string) =>
+  page.getByRole('row').filter({ hasText: username })
+
+const statusCell = (page: Page, username: string, status: string) =>
+  userRow(page, username).getByRole('cell', { name: status, exact: true })
+
+test.beforeEach(async () => {
+  usernames = []
+  adminRequest = await newAdminRequest()
+})
+
+test.afterEach(async () => {
+  await removeLeftovers<UserEntry>(
+    adminRequest,
+    '/admin/users',
+    (user) => usernames.includes(user.username),
+    (user) => `/admin/users/${user.id}`,
+  )
+  await adminRequest.dispose()
+})
+
+test.describe('the sign-ups on the users page', () => {
+  test('admin approves a sign-up with its button', async ({ page }) => {
+    const username = await createUser('registered')
+    await page.goto('/admin/users')
+    await waitForHydration(page)
+
+    await userRow(page, username).getByTestId('button-approve').click()
+
+    await expect(page.getByTestId('toast')).toContainText(
+      plural(de.pages.users.approveMessage.approved, 1),
+    )
+    await expect(
+      statusCell(page, username, de.pages.users.status.active),
+    ).toBeVisible()
+    await expect(
+      userRow(page, username).getByTestId('button-approve'),
+    ).toHaveCount(0)
+  })
+
+  test('admin approves the selected sign-ups at once', async ({ page }) => {
+    const first = await createUser('registered')
+    const second = await createUser('registered')
+    await page.goto('/admin/users')
+    await waitForHydration(page)
+
+    for (const username of [first, second]) {
+      await userRow(page, username).getByRole('checkbox').check()
+    }
+    await page.getByTestId('users-approve-selected').click()
+
+    await expect(page.getByTestId('toast')).toContainText(
+      plural(de.pages.users.approveMessage.approved, 2),
+    )
+    for (const username of [first, second]) {
+      await expect(
+        statusCell(page, username, de.pages.users.status.active),
+      ).toBeVisible()
+    }
+    await expect(page.getByTestId('users-approve-selected')).toBeDisabled()
+  })
+
+  test('admin rejects a sign-up, which deletes the account', async ({
+    page,
+  }) => {
+    const username = await createUser('registered')
+    await page.goto('/admin/users')
+    await waitForHydration(page)
+
+    await userRow(page, username).getByTestId('button-reject').click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: de.form.delete })
+      .click()
+
+    await expect(page.getByTestId('toast')).toContainText(
+      de.server.API_DELETE_SUCCEED,
+    )
+    await expect(userRow(page, username)).toBeHidden()
+  })
+})
+
+test.describe('the entrance desk', () => {
+  test('admin opens the desk from the menu, marks an attendee paid and checks them in', async ({
+    page,
+  }) => {
+    const username = await createUser('active')
+    await page.goto('/')
+    await waitForHydration(page)
+
+    await page
+      .getByTestId('layout-sidebar')
+      .getByText(de.menu.admin.checkIn, { exact: true })
+      .click()
+    await expect(page).toHaveURL('/admin/check-in')
+    // The search field has the focus, so the desk types the name right away.
+    await page.keyboard.type(username)
+    const card = page.getByTestId('check-in-entry')
+    await expect(card).toHaveCount(1)
+    await expect(card).toContainText(username)
+
+    const paid = card.getByTestId('check-in-paid').getByRole('checkbox')
+    const checkedIn = card
+      .getByTestId('check-in-checked-in')
+      .getByRole('checkbox')
+    await paid.click()
+    await expect(paid).toBeChecked()
+    await checkedIn.click()
+    await expect(checkedIn).toBeChecked()
+    // The switches show the saved state, so a tap shows no toast.
+    await expect(page.getByTestId('toast')).toHaveCount(0)
+
+    await page.reload()
+    await waitForHydration(page)
+    await page
+      .getByTestId('check-in-search')
+      .getByRole('textbox')
+      .fill(username)
+    await expect(
+      card.getByTestId('check-in-paid').getByRole('checkbox'),
+    ).toBeChecked()
+    await expect(
+      card.getByTestId('check-in-checked-in').getByRole('checkbox'),
+    ).toBeChecked()
+  })
+
+  test('a sign-up is not at the desk before an admin approved it', async ({
+    page,
+  }) => {
+    const username = await createUser('registered')
+    await page.goto('/admin/check-in')
+    await waitForHydration(page)
+
+    await page
+      .getByTestId('check-in-search')
+      .getByRole('textbox')
+      .fill(username)
+
+    await expect(page.getByText(de.pages.checkIn.noEntries)).toBeVisible()
+  })
+
+  test('an attendee without the permission is sent away from the desk', async ({
+    browser,
+    request,
+  }) => {
+    const username = uniqueName('check-in')
+    usernames.push(username)
+    const { context, attendee } = await loginAsAttendee(
+      browser,
+      request,
+      '/',
+      username,
+    )
+
+    await expect(
+      attendee
+        .getByTestId('layout-sidebar')
+        .getByText(de.menu.admin.checkIn, { exact: true }),
+    ).toBeHidden()
+    await attendee.goto('/admin/check-in')
+
+    await expect(attendee).toHaveURL('/')
+    await context.close()
+  })
+})

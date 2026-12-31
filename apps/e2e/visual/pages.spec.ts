@@ -192,6 +192,28 @@ for (const { name, path, readyTestId, prepare } of pages) {
   })
 }
 
+// The full-page shots never scroll, so this one guards the sticky count and search of the entrance desk: in a viewport
+// too short for the list, scrolled to the end, they stay below the app bar over the cards.
+test('the check-in desk keeps its count and search in view while scrolling', async ({
+  page,
+  viewport,
+}) => {
+  await page.setViewportSize({ width: viewport!.width, height: 420 })
+  await page.goto('/admin/check-in')
+  await waitForHydration(page)
+  await expect(page.getByTestId('check-in-entry')).toHaveCount(3)
+
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  })
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0)
+  await expect(page.getByTestId('check-in-count')).toBeInViewport()
+
+  await expect(page).toHaveScreenshot('admin-check-in-scrolled.png')
+})
+
 test.describe('logged in as a user whose password the admin chose', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
