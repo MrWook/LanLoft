@@ -43,12 +43,12 @@ import { isAfter, isBefore } from 'date-fns'
 import type {
   ModelEdit,
   TimetableEvent,
-  TimetableResponseEvent,
 } from '~/components/common/form/formTimetable/formTimetable.props'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'
 import DialogTimetableEvent from '~/components/pages/admin/gaming/timetable/DialogTimetableEvent.vue'
+import type { TimeTablePayload } from '@repo/db/src/schema/independent/timetable'
 
 const $i18n = useI18n()
 useHead({
@@ -89,7 +89,7 @@ const setEventColor = (eventStart: Date, eventEnd: Date) => {
 }
 
 const parseBackendEventToVueCal = (
-  entry: TimetableResponseEvent,
+  entry: TimeTablePayload[0],
 ): TimetableEvent => {
   const eventStart = new Date(entry.start)
   const eventEnd = new Date(entry.end)
@@ -106,7 +106,7 @@ const parseBackendEventToVueCal = (
 }
 
 const { data } = await useAsyncData('timetable', async () => {
-  return useApiCall<TimetableResponseEvent[]>('/gaming/timetable', {})
+  return useApiCall<TimeTablePayload>('/gaming/timetable', {})
 })
 watch(
   data,
@@ -129,7 +129,7 @@ const openAdd = () => {
   editData.value = undefined
   openDialogEvent()
 }
-const onAdded = (newEvent: TimetableResponseEvent) => {
+const onAdded = (newEvent: TimeTablePayload[0]) => {
   events.value.push(parseBackendEventToVueCal(newEvent))
 }
 

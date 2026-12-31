@@ -1,7 +1,7 @@
 import fs from 'fs'
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { selectFilesSchema } from '@repo/db/src/schema/independent/files'
 import FilesRepository from '../../db/repository/Files'
-import { selectFilesSchema } from '../../db/schema/independent/files'
 
 const schema = {
   description: 'Get files details',

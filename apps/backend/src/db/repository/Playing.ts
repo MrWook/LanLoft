@@ -2,7 +2,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import playingTable, {
   PlayingTable,
   PlayingTableNew,
-} from '../schema/independent/playing'
+} from '@repo/db/src/schema/independent/playing'
 
 class PlayingRepository {
   constructor(private db: MySql2Database) {

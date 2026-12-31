@@ -1,6 +1,6 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { selectGameInformationSchema } from '@repo/db/src/schema/independent/gameInformation'
 import GameInformationRepository from '../../../db/repository/GameInformation'
-import { selectGameInformationSchema } from '../../../db/schema/independent/gameInformation'
 
 const schema = {
   description: 'Details of a game',

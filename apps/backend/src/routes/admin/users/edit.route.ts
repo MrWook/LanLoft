@@ -1,6 +1,6 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import bcrypt from 'bcrypt'
-import { UserStatus } from '../../../db/schema/users'
+import { UserStatus } from '@repo/db/src/schema/users'
 import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 import UsersRepository from '../../../db/repository/Users'
 import { EnvironmentKey } from '../../../plugins/env'

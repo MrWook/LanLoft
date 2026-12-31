@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import timetableTable, {
   TimetableTable,
   TimetableTableNew,
-} from '../schema/independent/timetable'
+} from '@repo/db/src/schema/independent/timetable'
 
 class TimetableRepository {
   constructor(private db: MySql2Database) {

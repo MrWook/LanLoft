@@ -1,7 +1,7 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import bcrypt from 'bcrypt'
+import { insertUsersSchema, UserStatus } from '@repo/db/src/schema/users'
 import UsersRepository from '../../../db/repository/Users'
-import { insertUsersSchema, UserStatus } from '../../../db/schema/users'
 import { EnvironmentKey } from '../../../plugins/env'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {

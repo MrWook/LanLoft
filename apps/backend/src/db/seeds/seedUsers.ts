@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import usersTable, { UserStatus } from '../schema/users'
+import usersTable, { UserStatus } from '@repo/db/src/schema/users'
 
 export default async function seedMarkupContent(db: MySql2Database) {
   await db

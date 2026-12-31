@@ -1,5 +1,5 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { insertFeedbackSchema } from '../../../db/schema/independent/feedback'
+import { insertFeedbackSchema } from '@repo/db/src/schema/independent/feedback'
 import FeedbackRepository from '../../../db/repository/Feedback'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {

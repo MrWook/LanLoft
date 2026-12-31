@@ -2,7 +2,7 @@ import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import {
   ListTypes,
   selectListsSchema,
-} from '../../../db/schema/independent/list'
+} from '@repo/db/src/schema/independent/list'
 import ListsRepository from '../../../db/repository/List'
 
 const schema = {

@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import gameInformationTable, {
   GameInformationTable,
   GameInformationTableNew,
-} from '../schema/independent/gameInformation'
+} from '@repo/db/src/schema/independent/gameInformation'
 
 class GameInformationRepository {
   constructor(private db: MySql2Database) {

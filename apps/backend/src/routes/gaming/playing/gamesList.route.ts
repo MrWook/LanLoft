@@ -3,8 +3,8 @@ import {
   Static,
   Type,
 } from '@fastify/type-provider-typebox'
+import { PlayingTable } from '@repo/db/src/schema/independent/playing'
 import PlayingRepository from '../../../db/repository/Playing'
-import { PlayingTable } from '../../../db/schema/independent/playing'
 
 const responseDataTypeBox = Type.Object({
   name: Type.String(),

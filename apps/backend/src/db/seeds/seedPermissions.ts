@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import permissionsTable from '../schema/permissions'
+import permissionsTable from '@repo/db/src/schema/permissions'
 
 export default async function seedPermissions(db: MySql2Database) {
   await db

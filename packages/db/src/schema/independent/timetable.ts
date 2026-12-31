@@ -6,7 +6,7 @@ import {
   int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const timetableTable = mysqlTable('timetable', {
   id: int('id').autoincrement().primaryKey(),
@@ -33,3 +33,4 @@ export const selectTimetableTableSchema = Type.Array(
     end: Type.String({ format: 'date-time' }),
   }),
 )
+export type TimeTablePayload = Static<typeof selectTimetableTableSchema>

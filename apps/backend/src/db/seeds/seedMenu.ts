@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import menuTable from '../schema/independent/menu'
+import menuTable from '@repo/db/src/schema/independent/menu'
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export default async function seedMenu(db: MySql2Database) {

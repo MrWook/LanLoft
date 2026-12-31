@@ -1,5 +1,5 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { insertMarkupContentSchema } from '../../db/schema/independent/markupContent'
+import { insertMarkupContentSchema } from '@repo/db/src/schema/independent/markupContent'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {

@@ -3,9 +3,9 @@ import { eq, aliasedTable } from 'drizzle-orm'
 import type {
   DownloadsTable,
   DownloadsTableNew,
-} from '../schema/independent/downloads'
-import downloadsTable from '../schema/independent/downloads'
-import filesTable from '../schema/independent/files'
+} from '@repo/db/src/schema/independent/downloads'
+import downloadsTable from '@repo/db/src/schema/independent/downloads'
+import filesTable from '@repo/db/src/schema/independent/files'
 
 const fileAlias = aliasedTable(filesTable, 'file')
 const imageAlias = aliasedTable(filesTable, 'image')

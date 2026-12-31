@@ -1,6 +1,6 @@
 import EventEmitter from 'events'
+import { PlayingTableNew } from '@repo/db/src/schema/independent/playing'
 import PlayingRepository from '../db/repository/Playing'
-import { PlayingTableNew } from '../db/schema/independent/playing'
 
 export enum PlayingServiceEvent {
   UPDATED = 'updated',

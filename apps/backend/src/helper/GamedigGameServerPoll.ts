@@ -1,7 +1,7 @@
 import { GameDig, QueryOptions } from 'gamedig'
+import { GameServersTable } from '@repo/db/src/schema/gameServers'
+import { GameServersInfoTable } from '@repo/db/src/schema/gameServersInfo'
 import GameServersRepository from '../db/repository/GameServers'
-import { GameServersTable } from '../db/schema/gameServers'
-import { GameServersInfoTable } from '../db/schema/gameServersInfo'
 
 export default class GamedigGameServerPoll {
   private isPolling = false

@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import gameInformationTable from '../schema/independent/gameInformation'
+import gameInformationTable from '@repo/db/src/schema/independent/gameInformation'
 
 export default async function seedGameInformation(db: MySql2Database) {
   await db
