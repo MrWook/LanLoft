@@ -33,8 +33,8 @@
         name="answer"
         :label="$t('pages.helpDesk.faqDialog.answer')"
         :rules="[ruleFilled, ruleAnswerNotSplitting]"
-        :counter="FAQ_ANSWER_MAX_LENGTH"
-        :maxlength="FAQ_ANSWER_MAX_LENGTH"
+        :counter="ANSWER_MAX_LENGTH"
+        :maxlength="ANSWER_MAX_LENGTH"
         rows="4"
         auto-grow
       />
@@ -47,11 +47,19 @@ import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import HelpDeskReplyPicker from '~/components/pages/general/helpDesk/HelpDeskReplyPicker.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import { HELP_DESK_REPLY_TEXT_MAX_LENGTH } from '@repo/shared/src/api/admin/helpDeskReplies/helpDeskReplies.schema'
 import {
   FAQ_ANSWER_MAX_LENGTH,
   FAQ_QUESTION_MAX_LENGTH,
   splitsFaq,
 } from '@repo/shared/src/api/markup/addFaqQuestion.schema'
+
+// The answer also goes to the close of the ticket, which takes fewer characters than the FAQ, so the field stops there:
+// an answer the close would refuse can't be sent after the question was added.
+const ANSWER_MAX_LENGTH = Math.min(
+  FAQ_ANSWER_MAX_LENGTH,
+  HELP_DESK_REPLY_TEXT_MAX_LENGTH,
+)
 
 // The duty closes a ticket and turns it into a question of the FAQ with the answer they give
 interface Props {

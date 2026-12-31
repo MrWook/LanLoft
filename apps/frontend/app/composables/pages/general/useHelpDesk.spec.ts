@@ -243,12 +243,12 @@ describe('useHelpDesk', () => {
       expect(useApiCall).toHaveBeenCalledTimes(1)
     })
 
-    it('returns true when only the close fails, the question stays', async () => {
+    it('returns false when only the close fails, the question stays', async () => {
       vi.mocked(useApiCall).mockResolvedValueOnce({ ok: true })
       vi.mocked(useApiCall).mockResolvedValueOnce(null)
       const $helpDesk = useHelpDesk()
 
-      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(true)
+      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(false)
 
       expect(useApiCall).toHaveBeenCalledTimes(2)
     })

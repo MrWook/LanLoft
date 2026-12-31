@@ -4,6 +4,7 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import { FAQ_QUESTION_MAX_LENGTH } from '@repo/shared/src/api/markup/addFaqQuestion.schema'
+import { HELP_DESK_REPLY_TEXT_MAX_LENGTH } from '@repo/shared/src/api/admin/helpDeskReplies/helpDeskReplies.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogFaqQuestion from './DialogFaqQuestion.vue'
 
@@ -129,5 +130,15 @@ describe('DialogFaqQuestion', () => {
     await userEvent.click(await screen.findByText('Kabel'))
 
     expect(getAnswer()).toHaveValue('Check the cable')
+  })
+
+  // the answer goes to the close as well, which refuses more than the length of a saved answer
+  it('limits the answer to what the close takes', () => {
+    renderDialog('Kein Internet')
+
+    expect(getAnswer()).toHaveAttribute(
+      'maxlength',
+      String(HELP_DESK_REPLY_TEXT_MAX_LENGTH),
+    )
   })
 })
