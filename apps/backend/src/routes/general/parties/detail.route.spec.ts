@@ -178,4 +178,50 @@ describe('GET /general/parties/:id', () => {
       'sponsorClicks',
     )
   })
+
+  const recapWithDownloads = () => ({
+    ...party(),
+    recap: {
+      ...emptyRecap(),
+      downloads: [{ name: 'Patch', fetchCount: 7 }],
+    },
+  })
+
+  it('returns the top downloads to downloadsEdit', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(
+      recapWithDownloads(),
+    )
+    const app = await setupPartiesApp(detailRoute)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'admin', 'downloadsEdit'),
+    })
+
+    expect(response.json<PartyDetailPayload>().recap.downloads).toEqual([
+      { name: 'Patch', fetchCount: 7 },
+    ])
+  })
+
+  it('drops the top downloads for an attendee and a guest', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(
+      recapWithDownloads(),
+    )
+    const app = await setupPartiesApp(detailRoute)
+
+    const guest = await app.inject({ method: 'GET', url: '/parties/3' })
+    const attendee = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'attendee', 'downloadsEdit'),
+    })
+
+    for (const response of [guest, attendee]) {
+      expect(response.statusCode).toBe(200)
+      expect(response.json<PartyDetailPayload>().recap).not.toHaveProperty(
+        'downloads',
+      )
+    }
+  })
 })

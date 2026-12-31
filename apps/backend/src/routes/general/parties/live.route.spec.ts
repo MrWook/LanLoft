@@ -143,4 +143,44 @@ describe('GET /general/parties/live', () => {
       )
     }
   })
+
+  it('returns the top downloads to downloadsEdit', async () => {
+    vi.mocked(buildRecap).mockResolvedValue({
+      ...recap(),
+      downloads: [{ name: 'Patch', fetchCount: 7 }],
+    })
+    const app = await setupPartiesApp(liveRoute)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/parties/live',
+      cookies: sessionCookies(app, 'admin', 'downloadsEdit'),
+    })
+
+    expect(response.json<PartyRecapLivePayload>().recap.downloads).toEqual([
+      { name: 'Patch', fetchCount: 7 },
+    ])
+  })
+
+  it('drops the top downloads for an attendee and a guest', async () => {
+    vi.mocked(buildRecap).mockResolvedValue({
+      ...recap(),
+      downloads: [{ name: 'Patch', fetchCount: 7 }],
+    })
+    const app = await setupPartiesApp(liveRoute)
+
+    const guest = await app.inject({ method: 'GET', url: '/parties/live' })
+    const attendee = await app.inject({
+      method: 'GET',
+      url: '/parties/live',
+      cookies: sessionCookies(app, 'attendee', 'downloadsEdit'),
+    })
+
+    for (const response of [guest, attendee]) {
+      expect(response.statusCode).toBe(200)
+      expect(response.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
+        'downloads',
+      )
+    }
+  })
 })
