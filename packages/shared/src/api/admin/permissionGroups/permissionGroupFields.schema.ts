@@ -11,6 +11,38 @@ export const ATTENDEE_PERMISSION_GROUP_NAME = 'user'
 // that went down
 export const ADMIN_PERMISSION_GROUP_NAME = 'admin'
 
+// The groups of the staff that the seed creates next to admin and user, each for one area of the party
+export const STAFF_PERMISSION_GROUP_NAMES = [
+  'orga',
+  'content',
+  'tournaments',
+  'orders',
+  'entrance',
+  'servers',
+] as const
+
+export type StaffPermissionGroupName =
+  (typeof STAFF_PERMISSION_GROUP_NAMES)[number]
+
+// The group whose members get the notifications about the game servers
+export const SERVERS_PERMISSION_GROUP_NAME: StaffPermissionGroupName = 'servers'
+
+// In the order of their ids in a seeded database
+export const PREDEFINED_PERMISSION_GROUP_NAMES: string[] = [
+  ADMIN_PERMISSION_GROUP_NAME,
+  ATTENDEE_PERMISSION_GROUP_NAME,
+  ...STAFF_PERMISSION_GROUP_NAMES,
+]
+
+// Migrations grant to these two by name, so they can't be renamed or removed; the staff groups can
+export const UNREMOVABLE_PERMISSION_GROUP_NAMES = [
+  ADMIN_PERMISSION_GROUP_NAME,
+  ATTENDEE_PERMISSION_GROUP_NAME,
+]
+
+export const isPredefinedPermissionGroup = (name: string) =>
+  PREDEFINED_PERMISSION_GROUP_NAMES.includes(name)
+
 // Permissions that amount to every permission, which the admin page points out: the database export holds the password
 // hash of every user. Handing out the others is limited to what the requester's own group holds
 export const FULL_ADMIN_PERMISSIONS = ['settingsExportDatabase']

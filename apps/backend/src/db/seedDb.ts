@@ -4,6 +4,7 @@ import seedMarkupContent from './seeds/seedMarkupContent'
 import seedMenu from './seeds/seedMenu'
 import seedPermissionGroups from './seeds/seedPermissionGroups'
 import seedPermissions from './seeds/seedPermissions'
+import seedPredefinedPermissions from './seeds/seedPredefinedPermissions'
 import seedUsers from './seeds/seedUsers'
 import seedGameInformation from './seeds/seedGameInformation'
 import seedRules from './seeds/seedRules'
@@ -19,6 +20,7 @@ export default async function seedDb(
   await seedMenu(db)
   await seedPermissionGroups(db)
   await seedPermissions(db)
+  await seedPredefinedPermissions(db)
   const generatedAdminPassword = await seedUsers(db, initialAdminPassword)
   await seedGameInformation(db)
   await seedRules(db)

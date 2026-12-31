@@ -12,6 +12,8 @@ import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
 import TimetableReminder from './helper/TimetableReminder'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
+import { STAFF_PERMISSION_GROUP_NAMES } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import { predefinedGrants } from './db/seeds/predefinedPermissionGroups'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import Notifier from './services/notifications/Notifier'
@@ -274,6 +276,88 @@ describe('routes', () => {
           routeNames: expect.arrayContaining(['pollVote', 'profileUpdate']),
         }),
       )
+    })
+
+    const heldBy = (
+      groups: ListPermissionGroupsPayloadSchema['permissionGroups'],
+      name: string,
+    ) => groups.find((group) => group.name === name)?.routeNames ?? []
+
+    it('should seed the predefined groups in order', async () => {
+      const { permissionGroups } = await listPermissionGroups()
+
+      expect(
+        permissionGroups
+          .slice()
+          .sort((a, b) => a.id - b.id)
+          .slice(0, 8)
+          .map((group) => group.name),
+      ).toEqual([
+        'admin',
+        'user',
+        'orga',
+        'content',
+        'tournaments',
+        'orders',
+        'entrance',
+        'servers',
+      ])
+    })
+
+    it('should seed each predefined group with its permissions', async () => {
+      const { permissionGroups } = await listPermissionGroups()
+
+      expect(heldBy(permissionGroups, 'tournaments')).toContain(
+        'tournamentCreate',
+      )
+      expect(heldBy(permissionGroups, 'entrance')).toContain('attendanceUpdate')
+      expect(heldBy(permissionGroups, 'servers').sort()).toEqual([
+        'gameServerCreate',
+        'gameServerDelete',
+        'gameServerEdit',
+      ])
+      expect(heldBy(permissionGroups, 'admin')).toEqual(
+        expect.arrayContaining(['settingsEdit', 'tournamentCreate']),
+      )
+    })
+
+    it('should hold every grantable permission in the user or the admin group', async () => {
+      const { permissionGroups, grantablePermissions } =
+        await listPermissionGroups()
+      const held = new Set([
+        ...heldBy(permissionGroups, 'user'),
+        ...heldBy(permissionGroups, 'admin'),
+      ])
+
+      expect(
+        grantablePermissions
+          .map((permission) => permission.name)
+          .filter((name) => !held.has(name)),
+      ).toEqual([])
+    })
+
+    it('should map only permissions that belong to a route', async () => {
+      const { grantablePermissions } = await listPermissionGroups()
+      const grantable = new Set(
+        grantablePermissions.map((permission) => permission.name),
+      )
+
+      expect(
+        predefinedGrants()
+          .map((grant) => grant.routeName)
+          .filter((name) => !grantable.has(name)),
+      ).toEqual([])
+    })
+
+    it('should give no staff group a permission of the user group', async () => {
+      const { permissionGroups } = await listPermissionGroups()
+      const user = new Set(heldBy(permissionGroups, 'user'))
+
+      for (const name of STAFF_PERMISSION_GROUP_NAMES) {
+        expect(
+          heldBy(permissionGroups, name).filter((n) => user.has(n)),
+        ).toEqual([])
+      }
     })
 
     // boardModerate names no route, the board routes list it as a permission their handlers check
