@@ -19,8 +19,9 @@ it needs is `docker-compose.yml` and a `.env` next to it.
 3. `docker compose up -d`. It pulls the images from `ghcr.io/mrwook/lanloft-*`; MariaDB creates
    the database on its first start, and the backend waits for it, migrates it and fills the empty
    database with the defaults (menu, permissions, settings, an admin).
-4. Log in as `admin`. The seed gives that super user the same password on every installation, so
-   set a new one right away under Admin → Users.
+4. Log in as `admin`. The seed gives that super user a random password and prints it once to the
+   log of that first start (`docker compose logs backend | grep "super user"`); set your own right
+   away under Admin → Users.
 
 `docker compose logs -f backend` shows what the backend does.
 
@@ -86,8 +87,10 @@ cd apps/backend && docker compose up -d && cd ../..   # MariaDB for development
 yarn dev                            # backend on :3000, frontend on :2999
 ```
 
-The backend and its database read `apps/backend/.env` (port, database, credentials). On its first start the backend migrates
-and seeds the empty database itself; `yarn migrate:generate` in `apps/backend` is only for a change
+The backend and its database read `apps/backend/.env` (port, database, credentials; copy it from
+`apps/backend/.env.example`, the backend doesn't start without `APP_MYSQL_PASSWORD` and
+`APP_JWT_SECRET`). On its first start the backend migrates and seeds the empty database itself and
+logs the random password of the seeded `admin` once; `yarn migrate:generate` in `apps/backend` is only for a change
 of the schema in `src/db/schema`. Swagger UI is at http://localhost:3000/documentation/.
 
 | Command            | What it does                                                                          |

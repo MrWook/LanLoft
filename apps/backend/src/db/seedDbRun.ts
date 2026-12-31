@@ -13,7 +13,11 @@ const run = async () => {
   })
   const db = drizzle({ client: poolConnection })
 
-  await seedDb(db)
+  const { adminPassword } = await seedDb(db)
+  // only printed here, as the database keeps just its hash
+  console.log(
+    `Seeded the super user "admin" with the password "${adminPassword}", change it after the first login`,
+  )
 
   await poolConnection.end()
 }

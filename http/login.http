@@ -1,8 +1,9 @@
 ### Send POST request with json body
+# the password comes from the untracked http-client.private.env.json, e.g. {"local": {"password": "..."}}
 POST http://localhost:3000/login
 Content-Type: application/json
 
 {
   "username": "admin",
-  "password": "***REMOVED***"
+  "password": "{{password}}"
 }

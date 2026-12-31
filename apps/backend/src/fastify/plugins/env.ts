@@ -122,17 +122,19 @@ const schema = {
       type: 'string',
       default: 'orga',
     },
+    // no default and not empty, so the server refuses to start without it instead of running with a well-known secret
     APP_MYSQL_PASSWORD: {
       type: 'string',
-      default: 'abced12345',
+      minLength: 1,
     },
     APP_MYSQL_PORT: {
       type: 'number',
       default: 3309,
     },
+    // no default and not empty, so the server refuses to start without it instead of running with a well-known secret
     APP_JWT_SECRET: {
       type: 'string',
-      default: 'someSuperSecret',
+      minLength: 1,
     },
     APP_ENV: {
       type: 'string',

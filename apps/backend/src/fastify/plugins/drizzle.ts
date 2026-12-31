@@ -37,8 +37,12 @@ const drizzlePlugin: FastifyPluginAsync = async (fastify) => {
   const settings = await settingsRepository.findAll()
   if (settings.length === 0) {
     fastify.log.info('Drizzle start seeding')
-    await seedDb(db)
+    const { adminPassword } = await seedDb(db)
     fastify.log.info('Drizzle finished seeding')
+    // only printed here, as the database keeps just its hash
+    fastify.log.warn(
+      `Seeded the super user "admin" with the password "${adminPassword}", change it after the first login`,
+    )
   }
 }
 
