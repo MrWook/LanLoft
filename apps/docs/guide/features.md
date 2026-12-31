@@ -35,7 +35,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 - **[Tournaments](./tournaments):** sign-up, teams, check-in, seeding and the brackets, in seven modes from single
   elimination to free-for-all by score. Players report and confirm their results themselves. Templates keep a
   tournament's settings for the next party.
-- **[Game guides](./games#game-guides):** how to install and set up a game, in Markdown with images.
+- **[Game guides](./games#game-guides):** how to install and set up a game, in Markdown with images. Attendees can
+  [follow a game](./games#following-a-game) and get a notification when a search or a tournament of it opens.
 - **[Livestream](./livestream):** plays an FLV stream of the LAN in the browser, and has overlays for OBS: the match on
   stream, the bracket, the standings, now and next, and a ticker of the announcements.
 

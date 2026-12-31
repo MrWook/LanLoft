@@ -41,6 +41,7 @@
             >
               {{ row.name }}
             </NuxtLink>
+            <GameFollowToggle :eti-id="row.etiId" class="game-action" />
             <ButtonEdit
               v-if="$gameInformation.isAllowedToUpdate.value && !isPreview"
               :label="row.name"
@@ -98,6 +99,8 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
+import GameFollowToggle from '~/components/pages/gaming/gameInformation/GameFollowToggle.vue'
+import useGameFollows from '~/composables/useGameFollows'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import getGameImage from '~/utils/getGameImage'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -141,6 +144,16 @@ const { data, refresh } = await useAsyncData(
 const games = useLastLoaded(data, [])
 const isLoadFailed = useLoadFailed(data)
 useLiveUpdates(LiveUpdateTopic.GAME_INFORMATION, refresh)
+
+// The toggles of the rows share this one read of the followed games and of the games they follow.
+const $gameFollows = useGameFollows()
+onMounted(() => {
+  Promise.all([$gameFollows.load(), $gameFollows.loadCatalog()]).catch(
+    (error: unknown) => {
+      console.error(error)
+    },
+  )
+})
 
 const dataFiltered = computed(() => {
   if (props.maxEntries) {

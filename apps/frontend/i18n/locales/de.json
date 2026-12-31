@@ -18,6 +18,11 @@
     }
   },
   "pages": {
+    "gameFollow": {
+      "follow": "{name} folgen",
+      "unfollow": "{name} nicht mehr folgen",
+      "error": "Das Folgen des Spiels konnte nicht geändert werden."
+    },
     "firstSteps": {
       "title": "Erste Schritte",
       "dismiss": "Erste Schritte ausblenden",
@@ -1964,6 +1969,12 @@
         "battleNet": "Battle.net",
         "epic": "Epic Games",
         "success": "Profil gespeichert"
+      },
+      "gameFollows": {
+        "title": "Gefolgte Spiele",
+        "hint": "Du bekommst eine Benachrichtigung, wenn jemand eine Mitspielersuche für eines dieser Spiele eröffnet oder ein Turnier dazu die Anmeldung öffnet.",
+        "none": "Du folgst keinem Spiel.",
+        "unfollow": "Nicht mehr folgen"
       },
       "chatBlocks": {
         "title": "Im Chat blockiert",

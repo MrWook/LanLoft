@@ -35,6 +35,18 @@ Usually you don't need to change anything here. Two buttons help when something 
 
 Like the rules, a guide belongs to one language.
 
+## Following a game
+
+**Who can do it:** every attendee. The bell next to a game on **Play → Game guides** and on the page of its guide
+follows the game. Attendees get a notification when someone opens a [game search](./game-search) for a followed game,
+or when the sign-up of one of its [tournaments](./tournaments) opens. The one who opened the search and anyone who
+already joined it or the tournament get nothing. **Profile → Followed games** lists the games someone follows, with a
+button to unfollow each one.
+
+A guide has a bell only when its game is picked in the guide (see **Game guides** above) and the games list knows it.
+The notifications belong to their own kind, **Followed games**, which each attendee can mute under
+**Profile → Notifications**. Archiving a party clears all follows.
+
 ![The game guides](../../e2e/visual/__screenshots__/darwin/pages/game-information.png)
 
 ![One game guide](../../e2e/visual/__screenshots__/darwin/pages/game-information-details.png)

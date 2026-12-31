@@ -18,6 +18,11 @@
     }
   },
   "pages": {
+    "gameFollow": {
+      "follow": "Follow {name}",
+      "unfollow": "Unfollow {name}",
+      "error": "The game could not be followed or unfollowed."
+    },
     "firstSteps": {
       "title": "First steps",
       "dismiss": "Hide the first steps",
@@ -1964,6 +1969,12 @@
         "battleNet": "Battle.net",
         "epic": "Epic Games",
         "success": "Profile saved"
+      },
+      "gameFollows": {
+        "title": "Followed games",
+        "hint": "You get a notification when someone opens a game search for one of these games or a tournament of it opens its sign-up.",
+        "none": "You follow no game.",
+        "unfollow": "Unfollow"
       },
       "chatBlocks": {
         "title": "Blocked in the chat",

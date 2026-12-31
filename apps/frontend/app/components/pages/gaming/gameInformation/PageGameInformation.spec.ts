@@ -9,12 +9,15 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
 import pollInterval from '~/utils/pollInterval'
 import PageGameInformation from './PageGameInformation.vue'
 
+vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/composables/pages/gaming/useGameInformation', () => ({
   default: vi.fn(),
 }))
@@ -105,6 +108,37 @@ describe('PageGameInformation', () => {
     games.forEach((game) => {
       expect(screen.getByText(game.name)).toBeInTheDocument()
     })
+  })
+
+  it('should offer a follow toggle to those who may follow, for a guide with a game', async () => {
+    mockGameInformation()
+    grantPermissions('gameFollow')
+    vi.mocked(useApiCall).mockImplementation(async (url: string) => {
+      return url === '/profile/game-follows'
+        ? ['Counter-Strike 2']
+        : [{ name: 'Counter-Strike 2', etiId: 'css' }]
+    })
+
+    await renderPage()
+
+    expect(useApiCall).toHaveBeenCalledWith('/profile/game-follows', {})
+    expect(useApiCall).toHaveBeenCalledWith('/gaming/game-search/games', {})
+    // only Counter-Strike has an ETI ID that the games list knows
+    await waitFor(() => {
+      expect(
+        within(getRow('Counter-Strike')).getByTestId('game-follow-toggle'),
+      ).toHaveAttribute('aria-pressed', 'true')
+    })
+    expect(screen.getAllByTestId('game-follow-toggle')).toHaveLength(1)
+  })
+
+  it('should not offer the follow toggle without gameFollow', async () => {
+    mockGameInformation()
+
+    await renderPage()
+
+    expect(screen.queryByTestId('game-follow-toggle')).not.toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
   })
 
   it('should only render the first games when maxEntries is set', async () => {

@@ -38,6 +38,10 @@ The canonical catalog entry for a known game — its display name plus the ident
 A per-language descriptive content page about a Game, distinct from its catalog entry.
 _Avoid_: Game description, game details
 
+**Game follow**:
+A User's wish to hear about a Game: a notification, under the Notification area game follows, when a Game search for it is created or a Tournament of it opens its sign-up. Set per Game of the games list, never automatic.
+_Avoid_: Subscription, watch
+
 **Game server**:
 A configured, addressable server instance for a Game, marked as either official/curated or community-run.
 _Avoid_: Server
@@ -118,7 +122,7 @@ An Announcement to everyone that holds the big screen for 30 seconds to 10 minut
 _Avoid_: Popup, alert
 
 **Notification area**:
-One of the topics a push belongs to (orders, tournaments, game search, seating, board, game servers, timetable, help desk, food runs, duty, account, announcements), which a User can mute; their Quiet hours hold back pushes at night.
+One of the topics a push belongs to (orders, tournaments, game search, seating, board, game servers, timetable, help desk, food runs, duty, account, announcements, chat, game follows), which a User can mute; their Quiet hours hold back pushes at night.
 _Avoid_: Channel, category
 
 **Board post**:

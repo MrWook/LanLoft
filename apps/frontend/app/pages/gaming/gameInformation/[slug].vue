@@ -5,6 +5,9 @@
         <template #prepend>
           <ButtonBack to="/gaming/gameInformation" />
         </template>
+        <template #actions>
+          <GameFollowToggle v-if="data" :eti-id="data.etiId" />
+        </template>
       </LayoutWidgetPageHeader>
     </VCol>
     <VCol v-if="isLoadFailed" cols="12">
@@ -62,6 +65,8 @@
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import MarkdownView from '~/components/common/MarkdownView.vue'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
+import GameFollowToggle from '~/components/pages/gaming/gameInformation/GameFollowToggle.vue'
+import useGameFollows from '~/composables/useGameFollows'
 import ButtonBack from '~/components/common/buttons/ButtonBack.vue'
 import useSettings from '~/composables/useSettings'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
@@ -78,6 +83,15 @@ const slug = route.params.slug as string
 
 const $gameInformation = useGameInformation()
 const { settings } = useSettings()
+
+const $gameFollows = useGameFollows()
+onMounted(() => {
+  Promise.all([$gameFollows.load(), $gameFollows.loadCatalog()]).catch(
+    (error: unknown) => {
+      console.error(error)
+    },
+  )
+})
 
 // Only a game the server doesn't know is a 404 (e.g. the old url of a renamed game). Any other failure, e.g. the server
 // not reachable, shows the failed load with a retry, not a "page not found" that would send the attendee elsewhere.

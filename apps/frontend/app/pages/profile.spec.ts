@@ -295,4 +295,39 @@ describe('profile page', () => {
       'old-secret',
     )
   })
+
+  it('should list the followed games', async () => {
+    grantPermissions('gameFollow')
+    vi.mocked(useApiCall).mockResolvedValue(['Doom', 'Quake'])
+    renderComponent(Profile)
+
+    const card = await screen.findByTestId('profile-game-follows')
+    expect(await within(card).findByText('Doom')).toBeVisible()
+    expect(within(card).getByText('Quake')).toBeVisible()
+  })
+
+  it('should unfollow from the profile', async () => {
+    grantPermissions('gameFollow')
+    vi.mocked(useApiCall).mockResolvedValueOnce(['Doom'])
+    renderComponent(Profile)
+    await screen.findByText('Doom')
+
+    vi.mocked(useApiCall).mockResolvedValue(true)
+    await userEvent.click(screen.getByTestId('profile-game-follows-remove'))
+
+    expect(useApiCall).toHaveBeenLastCalledWith(
+      '/profile/game-follows/Doom',
+      { method: 'delete' },
+      'pages.gameFollow',
+    )
+    await waitFor(() => {
+      expect(screen.queryByText('Doom')).not.toBeInTheDocument()
+    })
+  })
+
+  it('should leave out the followed games without gameFollow', () => {
+    renderComponent(Profile)
+
+    expect(screen.queryByTestId('profile-game-follows')).not.toBeInTheDocument()
+  })
 })

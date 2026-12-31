@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, type ComputedRef } from 'vue'
-import { screen, within } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { DetailsGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/detailsGameInformation.schema'
 import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
 import GameInformationDetails from './[slug].vue'
 
+vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/composables/pages/gaming/useGameInformation', () => ({
   default: vi.fn(),
 }))
@@ -91,6 +94,34 @@ describe('game information details page', () => {
       within(header).getByRole('heading', { level: 1, name: 'Doom' }),
     ).toBeInTheDocument()
     expect(within(header).getByTestId('button-back')).toBeInTheDocument()
+  })
+
+  it('should offer the follow toggle in the header to those who may follow', async () => {
+    mockGameInformation(false, { ...details, etiId: 'doom' })
+    grantPermissions('gameFollow')
+    vi.mocked(useApiCall).mockImplementation(async (url: string) => {
+      return url === '/profile/game-follows'
+        ? ['Doom']
+        : [{ name: 'Doom', etiId: 'doom' }]
+    })
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    const header = screen.getByTestId('page-header')
+    await waitFor(() => {
+      expect(within(header).getByTestId('game-follow-toggle')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+    })
+  })
+
+  it('should not offer the follow toggle without gameFollow', async () => {
+    mockGameInformation(false, { ...details, etiId: 'doom' })
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    expect(screen.queryByTestId('game-follow-toggle')).not.toBeInTheDocument()
   })
 
   it('should not repeat the name below the header when the content starts with it', async () => {
