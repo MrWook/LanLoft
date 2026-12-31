@@ -2,12 +2,13 @@ import {
   FastifyPluginAsyncTypebox,
   Static,
 } from '@fastify/type-provider-typebox'
-import { PlayingTable } from '@repo/shared/src/db/schema/independent/playing'
 import {
   gamesListResponseDataType,
   gamesListPayloadSchema,
 } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
-import PlayingRepository, { PlayingWithGameInfo } from '../../../db/repository/Playing'
+import PlayingRepository, {
+  PlayingWithGameInfo,
+} from '../../../db/repository/Playing'
 
 type ResponseDataType = Static<typeof gamesListResponseDataType>
 
@@ -15,14 +16,14 @@ const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
   const currentlyPlayedGames: ResponseDataType[] = []
 
   gamesWithPlayers.forEach((entry) => {
-    const gameName = entry.gameName
+    const { gameName } = entry
     let gameIndex = currentlyPlayedGames.findIndex(
       (game) => game.gameName === gameName,
     )
 
     if (gameIndex === -1) {
       currentlyPlayedGames.push({
-        gameName: gameName,
+        gameName,
         gamedigId: entry.gamedigId,
         playerAmount: 0,
         players: [],

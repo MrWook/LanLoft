@@ -1,0 +1,138 @@
+<template>
+  <VDialog v-model="isOpen" max-width="600px">
+    <VCard>
+      <VCardTitle>
+        {{ $i18n.t('pages.games.updateData.title') }}
+      </VCardTitle>
+
+      <VCardText>
+        <div v-if="!isLoading && !result">
+          {{ $i18n.t('pages.games.updateData.description') }}
+        </div>
+
+        <div v-if="isLoading" class="text-center py-4">
+          <VProgressCircular indeterminate color="primary" />
+          <div class="mt-2">
+            {{ $i18n.t('pages.games.updateData.loading') }}
+          </div>
+        </div>
+
+        <div v-if="result">
+          <VAlert
+            :type="result.errors.length > 0 ? 'warning' : 'success'"
+            class="mb-4"
+          >
+            {{ $i18n.t('pages.games.updateData.completed') }}
+          </VAlert>
+
+          <div class="mb-4">
+            <div>
+              <strong>{{ $i18n.t('pages.games.updateData.imported') }}:</strong>
+              {{ result.imported }}
+            </div>
+            <div>
+              <strong>{{ $i18n.t('pages.games.updateData.skipped') }}:</strong>
+              {{ result.skipped }}
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <div>
+              <strong>
+                {{ $i18n.t('pages.games.updateData.gamedigEntries') }}:
+              </strong>
+              {{ result.summary.gamedigEntries }}
+            </div>
+            <div>
+              <strong>
+                {{ $i18n.t('pages.games.updateData.etiEntries') }}:
+              </strong>
+              {{ result.summary.etiEntries }}
+            </div>
+            <div>
+              <strong>
+                {{ $i18n.t('pages.games.updateData.mergedEntries') }}:
+              </strong>
+              {{ result.summary.mergedEntries }}
+            </div>
+          </div>
+
+          <div v-if="result.errors.length > 0">
+            <VAlert type="error" class="mb-2">
+              {{ $i18n.t('pages.games.updateData.errors') }}
+            </VAlert>
+            <ul>
+              <li v-for="error in result.errors" :key="error">{{ error }}</li>
+            </ul>
+          </div>
+        </div>
+      </VCardText>
+
+      <VCardActions>
+        <VSpacer />
+        <VBtn
+          v-if="!result"
+          variant="outlined"
+          @click="close"
+          :disabled="isLoading"
+        >
+          {{ $i18n.t('common.cancel') }}
+        </VBtn>
+        <VBtn
+          v-if="!result"
+          color="primary"
+          @click="onUpdateData"
+          :loading="isLoading"
+        >
+          {{ $i18n.t('pages.games.updateData.start') }}
+        </VBtn>
+        <VBtn v-if="result" color="primary" @click="close">
+          {{ $i18n.t('common.close') }}
+        </VBtn>
+      </VCardActions>
+    </VCard>
+  </VDialog>
+</template>
+
+<script lang="ts" setup>
+import useGames from '~/composables/admin/useGames'
+import type { UpdateGamesDataResponseSchema } from '@repo/shared/src/api/admin/games/updateGamesData.schema'
+
+// Props & Emits
+const isOpen = defineModel<boolean>()
+const emit = defineEmits<{
+  success: []
+}>()
+
+// Composables
+const $games = useGames()
+const $i18n = useI18n()
+
+// State
+const isLoading = ref(false)
+const result = ref<UpdateGamesDataResponseSchema | null>(null)
+
+// Methods
+const close = () => {
+  isOpen.value = false
+  // Reset state after dialog closes
+  setTimeout(() => {
+    result.value = null
+    isLoading.value = false
+  }, 300)
+}
+
+const onUpdateData = async () => {
+  isLoading.value = true
+
+  try {
+    const response = await $games.apiUpdateData()
+    if (response) {
+      result.value = response
+      emit('success')
+    }
+  } finally {
+    isLoading.value = false
+  }
+}
+</script>
