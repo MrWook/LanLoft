@@ -6,14 +6,20 @@ import {
   type Page,
   test,
 } from '@playwright/test'
-import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  OrderLineKind,
+  OrderStatus,
+  PaymentMethodKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
 import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 import {
   balanceAccounts,
+  balanceOf,
   cardUid,
+  catalogItem,
   createOrderItem,
   createPaymentMethod,
   euros,
@@ -23,10 +29,12 @@ import {
   ordersAdminPath,
   ordersPath,
   payOut,
+  placeOrder,
   queueOrder,
   removeCatalogLeftovers,
   removeOrderLeftovers,
   scanCard,
+  setOrderStatus,
   topUp,
 } from '../../support/orders'
 import { showAllRows, typeOption } from '../../support/vuetify'
@@ -367,4 +375,102 @@ test('an attendee with money on the balance can only be deleted after a payout',
     de.server.API_DELETE_SUCCEED,
   )
   await expect(row).toBeHidden()
+})
+
+test('the counter undoes a sale at once: the stock goes back on the shelf and the money on the balance', async ({
+  browser,
+  page,
+  request,
+}) => {
+  const paymentMethodId = await createPaymentMethod(
+    request,
+    paymentMethodName,
+    PaymentMethodKind.BALANCE,
+  )
+  const itemId = await createOrderItem(request, {
+    name: itemName,
+    price: 300,
+    stock: 5,
+  })
+  const { attendee, username } = await loginAttendee(browser, request)
+  const userId = await userIdOf(request, username)
+  await linkCard(request, userId, card)
+  await topUp(request, userId, 2000)
+
+  await openCounter(page)
+  await scanCard(page, card)
+  const account = page.getByTestId('counter-account')
+  await expect(account.getByTestId('widget-header-text')).toHaveText(username)
+  const add = offerCard(page, itemName).getByTestId('order-offer-add')
+  await add.click()
+  await add.click()
+  await page
+    .getByTestId('counter-sale')
+    .getByTestId(`counter-sell-${paymentMethodId}`)
+    .click()
+  const sold = page.getByTestId('counter-sale-sold')
+  await expect(sold).toContainText(euros(600))
+  await expect(amountOf(page, 'counter-account')).toHaveText(euros(1400))
+  expect(await balanceOf(request, userId)).toBe(1400)
+  expect((await catalogItem(request, itemId)).stock).toBe(3)
+
+  await sold.getByTestId('counter-sale-undo').click()
+  await expect(page.getByTestId('toast')).toContainText(
+    adminLabels.messages.undoSale.success,
+  )
+  await expect(sold).toBeHidden()
+  await expect(amountOf(page, 'counter-account')).toHaveText(euros(2000))
+  // the sale is gone with its payment, and both items are back in stock
+  expect(await balanceOf(request, userId)).toBe(2000)
+  expect((await catalogItem(request, itemId)).stock).toBe(5)
+  // the attendee has no order left
+  await expect(amountOf(attendee, 'order-balance')).toHaveText(euros(2000))
+  await expect(attendee.getByTestId('order-card')).toHaveCount(0)
+})
+
+test('deleting an order handed out keeps its payment from the balance, and the queue says so first', async ({
+  browser,
+  page,
+  request,
+}) => {
+  const paymentMethodId = await createPaymentMethod(
+    request,
+    paymentMethodName,
+    PaymentMethodKind.BALANCE,
+  )
+  const itemId = await createOrderItem(request, { name: itemName, price: 500 })
+  const { attendee, context, username } = await loginAttendee(browser, request)
+  const userId = await userIdOf(request, username)
+  await topUp(request, userId, 2000)
+  const orderId = await placeOrder(context.request, {
+    paymentMethodId,
+    note,
+    lines: [{ kind: OrderLineKind.ITEM, id: itemId, quantity: 1 }],
+  })
+  await setOrderStatus(request, orderId, OrderStatus.READY)
+  await setOrderStatus(request, orderId, OrderStatus.DONE)
+  expect(await balanceOf(request, userId)).toBe(1500)
+
+  await page.goto(ordersAdminPath)
+  await waitForHydration(page)
+  await page.getByTestId('admin-orders-scope-closed').click()
+  // the closed orders of every test come in pages, the search finds this one by its note
+  await page.getByTestId('admin-orders-search').locator('input').fill(note)
+  const order = queueOrder(page, note)
+  await expect(order.getByTestId('admin-order-total')).toHaveText(euros(500))
+  await order.getByTestId('admin-order-remove').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByTestId('admin-order-confirm-notice')).toHaveText(
+    adminLabels.queue.removeKeepsPayment.replace('{amount}', euros(500)),
+  )
+  await dialog.getByRole('button', { name: de.form.delete }).click()
+  await expect(page.getByTestId('toast')).toContainText(
+    adminLabels.messages.remove.success,
+  )
+  await expect(order).toHaveCount(0)
+
+  // the plain delete gives nothing back, only the counter's undo of a sale does
+  expect(await balanceOf(request, userId)).toBe(1500)
+  await expect(amountOf(attendee, 'order-balance')).toHaveText(euros(1500))
+  await expect(orderCard(attendee, note)).toHaveCount(0)
 })

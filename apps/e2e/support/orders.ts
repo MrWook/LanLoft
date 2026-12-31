@@ -24,6 +24,7 @@ import {
   BALANCE_AMOUNT_MAX,
   OrderLineKind,
   OrderScope,
+  type OrderStatus,
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import {
@@ -121,6 +122,19 @@ export const placeOrder = async (
   )
 }
 
+// Moves an order to the status, as the queue's buttons do. Needs the admin session.
+export const setOrderStatus = async (
+  request: APIRequestContext,
+  orderId: number,
+  status: OrderStatus,
+) => {
+  const response = await request.put(
+    apiUrl(`${ordersAdminPath}/${orderId}/status`),
+    { data: { status } },
+  )
+  expect(response.status()).toBe(200)
+}
+
 // Deletes the orders whose note starts with `note`, open and closed ones, even when their user is deleted already, and
 // the ones paid with a payment method of `paymentMethodNames`: the counter's sales have no note. Deleting an open
 // order paid from the balance gives the money back, while a handed-out one keeps its payment, so what is left on a
@@ -210,6 +224,25 @@ export const balanceAccounts = async (request: APIRequestContext) => {
   const response = await request.get(apiUrl(balancePath))
   expect(response.status()).toBe(200)
   return (await response.json()) as BalanceAccount[]
+}
+
+// The money on the user's balance. Needs the admin session.
+export const balanceOf = async (request: APIRequestContext, userId: number) => {
+  const response = await request.get(apiUrl(`${balancePath}/${userId}`))
+  expect(response.status()).toBe(200)
+  return ((await response.json()) as BalanceAccountDetails).balance
+}
+
+// An item of the catalog as the admin sees it, with its stock. Needs the admin session.
+export const catalogItem = async (request: APIRequestContext, id: number) => {
+  const response = await request.get(apiUrl(catalogPath))
+  expect(response.status()).toBe(200)
+  const { items } = (await response.json()) as AdminOrderCatalogPayload
+  const item = items.find((entry) => entry.id === id)
+  if (!item) {
+    throw new Error(`There is no item ${String(id)}`)
+  }
+  return item
 }
 
 // Gives the user the card in place of the one they had. Needs the admin session.

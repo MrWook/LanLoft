@@ -8,6 +8,7 @@ import {
 } from '@playwright/test'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import type { ListFoodRunsPayload } from '@repo/shared/src/api/general/foodRuns/listFoodRuns.schema'
+import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
 import {
   FoodRunPayment,
   FoodRunStatus,
@@ -17,6 +18,8 @@ import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 import { balanceAccounts, euros, payOut, topUp } from '../../support/orders'
+import { required } from '../../support/required'
+import { showAllRows } from '../../support/vuetify'
 
 interface UserEntry {
   id: number
@@ -26,6 +29,7 @@ interface UserEntry {
 const labels = de.pages.foodRuns
 const pagePath = '/general/food-runs'
 const runPath = (id: number) => `${pagePath}/${id}`
+const restaurantsPath = `${pagePath}/restaurants`
 
 // The menu of every run of this file. The attendee takes one of each, so their share is 12,50 €.
 const pizza = { name: 'Pizza Margherita', price: 950 }
@@ -34,7 +38,7 @@ const share = pizza.price + fries.price
 const startingBalance = 2000
 
 // The tests run in parallel with the others in one environment, so each one only touches what carries its own name:
-// the host, the attendee and the title of the run start with it. The host is an attendee of its own rather than the
+// the host, the attendees, the title of the run and the restaurants start with it. The host is an attendee of its own rather than the
 // admin, since sending a run credits the host with the shares of the others, which would change the admin's balance
 // that other tests read.
 let base: string
@@ -49,17 +53,30 @@ test.afterEach(async ({ request }) => {
   // closing a context that is gone already is no failure
   await Promise.allSettled(contexts.map((context) => context.close()))
   // A run cannot be deleted, so one a failed test left open or sent is canceled, which refunds the attendee and takes
-  // the credit back from the host. Then what is left on the balances is paid out, without which the users can't be
-  // deleted, and the users go also when a step before failed.
+  // the credit back from the host. Then what is left on the balances is paid out, and a host the cancel left below 0
+  // is topped up, without which the users can't be deleted, and the users go also when a step before failed. The
+  // restaurants belong to no party, so they go as well.
   await runAll(
     () => cancelLeftoverRuns(request),
     async () => {
       for (const account of await balanceAccounts(request)) {
-        if (account.username.startsWith(base) && account.balance > 0) {
+        if (!account.username.startsWith(base)) {
+          continue
+        }
+        if (account.balance > 0) {
           await payOut(request, account.userId)
+        } else if (account.balance < 0) {
+          await topUp(request, account.userId, -account.balance)
         }
       }
     },
+    () =>
+      removeLeftovers<Restaurant>(
+        request,
+        restaurantsPath,
+        (restaurant) => restaurant.name.startsWith(base),
+        (restaurant) => `/admin/restaurants/${restaurant.id}`,
+      ),
     () =>
       removeLeftovers<UserEntry>(
         request,
@@ -102,7 +119,7 @@ const login = async (
   browser: Browser,
   request: APIRequestContext,
   path: string,
-  role: 'host' | 'attendee',
+  role: 'host' | 'attendee' | 'payer',
 ) => {
   const session = await loginAsAttendee(
     browser,
@@ -381,15 +398,20 @@ test('a paid cash share counts as unpaid again once the attendee orders more', a
   ).toContainText(note)
   await expect(payment).toHaveText(labels.summary.payment.cashPaid)
 
-  // one more pizza makes a share the cash paid does not cover
+  // one more pizza makes a share the cash paid does not cover. The attendee's form starts over whenever the own lines
+  // reach the page, so it waits for the note saved above: a click before that live update would be reset and leave
+  // the save button disabled.
+  const pizzaRow = attendee
+    .getByTestId('food-run-join-row')
+    .filter({ hasText: pizza.name })
+  await expect(
+    pizzaRow.getByLabel(labels.join.note, { exact: true }),
+  ).toHaveValue(note)
   await expect(
     attendee.getByLabel(labels.join.payment.cash, { exact: true }),
   ).toBeChecked()
-  await attendee
-    .getByTestId('food-run-join-row')
-    .filter({ hasText: pizza.name })
-    .getByTestId('food-run-quantity-more')
-    .click()
+  await pizzaRow.getByTestId('food-run-quantity-more').click()
+  await expect(pizzaRow.getByTestId('food-run-quantity')).toHaveText('2')
   await attendee.getByTestId('food-run-join-save').click()
   await expect(attendee.getByTestId('toast')).toContainText(
     labels.messages.lines.success,
@@ -446,4 +468,246 @@ test('a new price clears the paid mark and tells whoever ordered the dish', asyn
   await expect(attendee.getByTestId('announcement-strip')).toContainText(title)
   // the host made the change and is told nothing
   await expect(host.getByTestId('announcement-strip')).toHaveCount(0)
+})
+
+test('a balance payer whose balance does not cover the share pays cash once the run is sent', async ({
+  browser,
+  request,
+}) => {
+  const { attendee: host } = await login(browser, request, pagePath, 'host')
+  const { runId, menu } = await createRun(host)
+  const { attendee, username } = await login(
+    browser,
+    request,
+    runPath(runId),
+    'attendee',
+  )
+  // one cent short of the share
+  const shortBalance = share - 1
+  const { userId } = await balanceOf(request, username)
+  await topUp(request, userId, shortBalance)
+  await saveLines(attendee, runId, menu, FoodRunPayment.BALANCE)
+
+  await host.goto(runPath(runId))
+  await waitForHydration(host)
+  await waitForLiveUpdates(host)
+  const payment = personRow(host, username).getByTestId(
+    'food-run-person-payment',
+  )
+  await expect(payment).toHaveText(labels.summary.payment.balance)
+
+  await changeStatus(host, 'food-run-send', labels.statuses.ordered)
+  // the send books nothing for the attendee, who now owes the share in cash, and credits the host nothing
+  await expect(payment).toHaveText(labels.summary.payment.cashOpen)
+  expect((await balanceOf(request, username)).balance).toBe(shortBalance)
+  expect((await balanceOf(request, `${base}-host`)).balance).toBe(0)
+  // the host takes the cash and marks it like any cash share
+  await markPaid(host, username)
+})
+
+test('canceling a sent run tells the host whom to hand the cash back and what to top up', async ({
+  browser,
+  request,
+}) => {
+  const hostName = `${base}-host`
+  const { attendee: host } = await login(browser, request, pagePath, 'host')
+  const { runId, menu } = await createRun(host)
+  const { attendee, username } = await login(
+    browser,
+    request,
+    runPath(runId),
+    'attendee',
+  )
+  await saveLines(attendee, runId, menu, FoodRunPayment.CASH)
+  const { attendee: payer, username: payerName } = await login(
+    browser,
+    request,
+    runPath(runId),
+    'payer',
+  )
+  const { userId: payerId } = await balanceOf(request, payerName)
+  await topUp(request, payerId, startingBalance)
+  await saveLines(payer, runId, menu, FoodRunPayment.BALANCE)
+
+  await host.goto(runPath(runId))
+  await waitForHydration(host)
+  await waitForLiveUpdates(host)
+  await markPaid(host, username)
+  await changeStatus(host, 'food-run-send', labels.statuses.ordered)
+  // the send credits the host with the share of the balance payer, which the host takes out at the counter
+  const { userId: hostId, balance: credit } = await balanceOf(request, hostName)
+  expect(credit).toBe(share)
+  await payOut(request, hostId)
+
+  await host.getByTestId('food-run-cancel').click()
+  await host
+    .getByRole('dialog')
+    .getByRole('button', { name: labels.detail.cancel })
+    .click()
+  await expect(host.getByTestId('food-run-status')).toHaveText(
+    labels.statuses.canceled,
+  )
+
+  // the cash went to the host by hand, so the cancel booked nothing for it, and taking the credit back left the host
+  // below 0
+  const settlement = host.getByTestId('food-run-settlement')
+  await expect(
+    settlement.getByTestId('food-run-settlement-hand-back'),
+  ).toHaveText(labels.settlement.handBackOwn)
+  const shares = settlement.getByTestId('food-run-settlement-share')
+  await expect(shares).toHaveCount(1)
+  await expect(shares).toContainText(username)
+  await expect(shares).toContainText(euros(share))
+  await expect(settlement.getByTestId('food-run-settlement-top-up')).toHaveText(
+    labels.settlement.topUpOwn.replace('{amount}', euros(share)),
+  )
+  await expect(
+    personRow(host, username).getByTestId('food-run-person-payment'),
+  ).toHaveText(labels.summary.payment.cashHandBack)
+  expect((await balanceOf(request, payerName)).balance).toBe(startingBalance)
+  expect((await balanceOf(request, username)).balance).toBe(0)
+  expect((await balanceOf(request, hostName)).balance).toBe(-share)
+
+  // the box stays until the host closes it
+  await settlement.getByRole('button').click()
+  await expect(settlement).toHaveCount(0)
+})
+
+test('the host saves a run as a restaurant and its new dishes back into it', async ({
+  browser,
+  request,
+}) => {
+  const restaurantName = `${base}-restaurant`
+  const phone = '0123 456789'
+  const { attendee: host } = await login(browser, request, pagePath, 'host')
+  const { runId, menu } = await createRun(host)
+  await host.goto(runPath(runId))
+  await waitForHydration(host)
+
+  await host.getByTestId('food-run-restaurant-save').click()
+  const dialog = host.getByRole('dialog')
+  const restaurantLabels = de.pages.restaurants
+  await dialog
+    .getByLabel(restaurantLabels.name, { exact: true })
+    .fill(restaurantName)
+  await dialog.getByLabel(restaurantLabels.phone, { exact: true }).fill(phone)
+  await dialog.getByRole('button', { name: de.form.submit }).click()
+  await expect(host.getByTestId('toast')).toContainText(
+    restaurantLabels.messages.save.success,
+  )
+  await expect(dialog).toHaveCount(0)
+  await expect(host.getByTestId('food-run-restaurant')).toContainText(
+    restaurantName,
+  )
+  await expect(host.getByTestId('food-run-restaurant-phone')).toHaveText(phone)
+
+  // a participant adds a dish and the host changes a price, both go back into the restaurant
+  const { attendee } = await login(browser, request, runPath(runId), 'attendee')
+  const salad = { name: 'Salat', price: 650 }
+  const added = await attendee.request.post(apiUrl(`${runPath(runId)}/menu`), {
+    data: salad,
+  })
+  expect(added.status()).toBe(200)
+  const pizzaId = required(
+    menu.find((item) => item.name === pizza.name)?.id,
+    'the id of the pizza',
+  )
+  const newPrice = pizza.price + 100
+  const changed = await host.request.put(
+    apiUrl(`${runPath(runId)}/menu/${String(pizzaId)}`),
+    { data: { name: pizza.name, price: newPrice } },
+  )
+  expect(changed.status()).toBe(200)
+
+  await host.reload()
+  await waitForHydration(host)
+  await host.getByTestId('food-run-restaurant-save-back').click()
+  await expect(dialog.getByTestId('restaurant-save-back-added')).toHaveText(
+    salad.name,
+  )
+  await expect(dialog.getByTestId('restaurant-save-back-changed')).toHaveText(
+    `${pizza.name}: ${euros(pizza.price)} → ${euros(newPrice)}`,
+  )
+  await expect(dialog.getByTestId('restaurant-save-back-removed')).toHaveCount(
+    0,
+  )
+  await dialog
+    .getByRole('button', { name: restaurantLabels.saveBackDialog.confirm })
+    .click()
+  await expect(host.getByTestId('toast')).toContainText(
+    restaurantLabels.messages.saveBack.success,
+  )
+
+  const listResponse = await request.get(apiUrl(restaurantsPath))
+  expect(listResponse.status()).toBe(200)
+  const restaurants = (await listResponse.json()) as Restaurant[]
+  const restaurant = restaurants.find((entry) => entry.name === restaurantName)
+  expect(restaurant?.phone).toBe(phone)
+  expect(restaurant?.menu.map(({ name, price }) => ({ name, price }))).toEqual(
+    expect.arrayContaining([
+      { name: pizza.name, price: newPrice },
+      fries,
+      salad,
+    ]),
+  )
+  expect(restaurant?.menu).toHaveLength(3)
+  // the run stays linked, so the next change goes back into the same restaurant
+  await expect(host.getByTestId('food-run-restaurant-save-back')).toBeVisible()
+})
+
+// The admin page is a menu entry of its own (42), which the seed and the restaurants migration add switched on. An
+// environment may still lack it: the migration inserts it with INSERT IGNORE, so a database whose id 42 holds another
+// entry never gets it, and switching it on here would change the menu of every test running meanwhile.
+const isRestaurantsPageOn = async (request: APIRequestContext) => {
+  const response = await request.get(apiUrl('/admin/settings'))
+  expect(response.status()).toBe(200)
+  const { menu } = (await response.json()) as { menu: string[] }
+  return menu.includes('restaurants')
+}
+
+test('the admin removes a restaurant on its page, the run saved as it keeps its dishes', async ({
+  browser,
+  page,
+  request,
+}) => {
+  test.skip(
+    !(await isRestaurantsPageOn(request)),
+    'the menu of this environment has no active restaurants entry',
+  )
+  const restaurantName = `${base}-restaurant`
+  const { attendee: host } = await login(browser, request, pagePath, 'host')
+  const { runId } = await createRun(host)
+  const saved = await host.request.post(
+    apiUrl(`${runPath(runId)}/restaurant`),
+    { data: { name: restaurantName, phone: null } },
+  )
+  expect(saved.status()).toBe(200)
+  const listResponse = await request.get(apiUrl(restaurantsPath))
+  expect(listResponse.status()).toBe(200)
+  const restaurants = (await listResponse.json()) as Restaurant[]
+
+  await page.goto('/admin/restaurants')
+  await waitForHydration(page)
+  await showAllRows(page.getByRole('main'), restaurants.length)
+  const row = page.getByRole('row').filter({
+    has: page.getByRole('cell', { name: restaurantName, exact: true }),
+  })
+  // The cells: name, phone, dishes, last saved, actions
+  await expect(row.getByRole('cell').nth(2)).toHaveText('2')
+  await row.getByTestId('button-delete').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: de.form.delete })
+    .click()
+  await expect(page.getByTestId('toast')).toContainText(
+    de.pages.restaurants.messages.remove.success,
+  )
+  await expect(row).toHaveCount(0)
+
+  // the run keeps its dishes and loses the link
+  const runResponse = await request.get(apiUrl(runPath(runId)))
+  expect(runResponse.status()).toBe(200)
+  const run = (await runResponse.json()) as GetFoodRunResponse
+  expect(run.restaurant).toBeNull()
+  expect(run.menu).toHaveLength(2)
 })

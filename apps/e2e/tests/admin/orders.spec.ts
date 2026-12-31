@@ -6,8 +6,12 @@ import {
   type Page,
   test,
 } from '@playwright/test'
-import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
-import { removeLeftovers, uniqueName } from '../../support/api'
+import type { AdminOrderListPayload } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
+import {
+  OrderLineKind,
+  OrderScope,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
 import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
@@ -16,6 +20,7 @@ import {
   createOrderBundle,
   createOrderItem,
   createPaymentMethod,
+  euros,
   offerCard,
   orderCard,
   ordersAdminPath,
@@ -391,4 +396,101 @@ test('locking the open orders takes the cancel away from the attendee live', asy
   await expect(ownOrder.getByTestId('order-status')).toHaveText(
     labels.status.ordered,
   )
+})
+
+test('the counter hands back the cash of a paid order it rejects, and of one the attendee canceled after paying', async ({
+  browser,
+  page,
+  request,
+}) => {
+  const paymentMethodId = await createPaymentMethod(request, paymentMethodName)
+  const itemId = await createOrderItem(request, { name: itemName, price: 250 })
+  const { attendee, context, username } = await loginAttendee(
+    browser,
+    request,
+    'a',
+  )
+  const rejectedNote = `${note}-rejected`
+  const canceledNote = `${note}-canceled`
+  const lines = [{ kind: OrderLineKind.ITEM, id: itemId, quantity: 2 }]
+  const rejectedId = await placeOrder(context.request, {
+    paymentMethodId,
+    note: rejectedNote,
+    lines,
+  })
+  const canceledId = await placeOrder(context.request, {
+    paymentMethodId,
+    note: canceledNote,
+    lines,
+  })
+  // both were paid at the counter, by hand and not from the balance
+  for (const orderId of [rejectedId, canceledId]) {
+    const paid = await request.put(
+      apiUrl(`${ordersAdminPath}/${String(orderId)}/paid`),
+      { data: { isPaid: true } },
+    )
+    expect(paid.status()).toBe(200)
+  }
+
+  // the attendee cancels the one order: the counter still has the money, so the card says where to get it
+  const ownOrder = orderCard(attendee, canceledNote)
+  await ownOrder.getByTestId('order-cancel').click()
+  await attendee
+    .getByRole('dialog')
+    .getByRole('button', { name: labels.own.cancel, exact: true })
+    .click()
+  await expect(ownOrder.getByTestId('order-status')).toHaveText(
+    labels.status.canceled,
+  )
+  await expect(ownOrder.getByTestId('order-cash-owed')).toHaveText(
+    labels.own.cashOwed.replace('{amount}', euros(500)),
+  )
+
+  // the counter rejects the other one and is told first that it hands the cash back
+  await openQueue(page)
+  // the open orders of every test come in pages, the search finds this one by its note
+  await page
+    .getByTestId('admin-orders-search')
+    .locator('input')
+    .fill(rejectedNote)
+  const rejected = queueOrder(page, rejectedNote)
+  await rejected.getByTestId('admin-order-status-rejected').click()
+  const confirm = page.getByRole('dialog')
+  await expect(confirm.getByTestId('admin-order-confirm-notice')).toHaveText(
+    adminLabels.queue.handsBackCash.replace('{amount}', euros(500)),
+  )
+  await confirm
+    .getByRole('button', { name: adminLabels.queue.to.rejected, exact: true })
+    .click()
+  // the message stays until the counter closes it, as the attendee may come by later
+  await expect(page.getByTestId('admin-order-hand-back')).toContainText(
+    adminLabels.queue.handBack
+      .replace('{amount}', euros(500))
+      .replace('{name}', username)
+      .replace('{id}', String(rejectedId)),
+  )
+
+  // the canceled order still shows paid among the closed ones, with what the counter owes
+  await page.getByTestId('admin-orders-scope-closed').click()
+  await page
+    .getByTestId('admin-orders-search')
+    .locator('input')
+    .fill(canceledNote)
+  await expect(
+    queueOrder(page, canceledNote).getByTestId('admin-order-cash-owed'),
+  ).toHaveText(adminLabels.queue.cashOwed.replace('{amount}', euros(500)))
+
+  // the server cleared the paid mark of the rejected order, whose cash went back, and kept the canceled one's as the
+  // mark of the cash the counter still owes
+  const closed = await request.get(
+    apiUrl(
+      `${ordersAdminPath}?scope=${OrderScope.CLOSED}&search=${encodeURIComponent(note)}`,
+    ),
+  )
+  expect(closed.status()).toBe(200)
+  const { orders } = (await closed.json()) as AdminOrderListPayload
+  const isPaidOf = (orderId: number) =>
+    orders.find((order) => order.id === orderId)?.isPaid
+  expect(isPaidOf(rejectedId)).toBe(false)
+  expect(isPaidOf(canceledId)).toBe(true)
 })
