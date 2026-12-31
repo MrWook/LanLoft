@@ -58,6 +58,11 @@ export default async function seedSettings(db: MySql2Database) {
         value: 'false',
       },
       {
+        // the bearer token of the game server poll agent; empty means the server polls the game servers by itself
+        name: 'gameServerPollAgentToken',
+        value: '',
+      },
+      {
         // the default night of the push notifications as HH:mm, empty for none; a user may use their own hours
         name: 'quietHoursStart',
         value: '01:00',

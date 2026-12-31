@@ -22,6 +22,9 @@ const dayTypebox = Type.Union([
   Type.String({ format: 'date-time' }),
 ])
 
+// The shortest token the poll agent may use; a random one of this length can't be guessed
+export const AGENT_TOKEN_MIN_LENGTH = 32
+
 const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
 
 const QUIET_HOURS_PATTERN = '^$|^([01]\\d|2[0-3]):[0-5]\\d$'
@@ -43,6 +46,10 @@ export const editableSettingsTypebox = Type.Object(
     // data: one. flv.js plays http(s) and websocket streams; empty means there is no stream.
     livestreamUrl: Type.Optional(
       Type.String({ pattern: '^$|^(https?|wss?)://\\S+$' }),
+    ),
+    // the bearer token of the game server poll agent: empty switches the agent off, else at least the minimum length
+    gameServerPollAgentToken: Type.Optional(
+      Type.String({ pattern: `^$|^.{${AGENT_TOKEN_MIN_LENGTH},}$` }),
     ),
     // the route checks it against the zones Intl knows
     timeZone: Type.Optional(Type.String()),

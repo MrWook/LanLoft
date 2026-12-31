@@ -143,6 +143,7 @@ export enum ErrorCodes {
   userChanged = 'userChanged',
   permissionGroupNotFound = 'permissionGroupNotFound',
   gameServerNotFound = 'gameServerNotFound',
+  agentTokenInvalid = 'agentTokenInvalid',
 }
 
 interface ErrorDefinition {
@@ -634,6 +635,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.gameServerNotFound]: {
     message: 'The game server could not be found',
     httpCode: 404,
+  },
+  [ErrorCodes.agentTokenInvalid]: {
+    message: 'The token of the poll agent is missing or wrong',
+    httpCode: 401,
   },
 }
 

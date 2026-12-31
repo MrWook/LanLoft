@@ -2185,6 +2185,7 @@
       "userChanged": "The user was changed meanwhile. The list shows the current state.",
       "permissionGroupNotFound": "The permission group no longer exists. Reload the page and pick another one.",
       "gameServerNotFound": "The game server no longer exists. Reload the page and pick another one.",
+      "agentTokenInvalid": "The token of the poll agent is missing or wrong.",
       "timetableEntryInvalid": "A timetable entry must end after it starts.",
       "timetableEntryChanged": "The entry changed meanwhile, please check it again.",
       "helpDeskTooManyOpen": "You already have too many open help requests. Wait until one is closed.",

@@ -124,6 +124,33 @@ describe('PUT /admin/settings/edit', () => {
     },
   )
 
+  it('should refuse a poll agent token that is too short', async () => {
+    const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+    const response = await edit({ gameServerPollAgentToken: 'short' })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateSettingMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['', 'x'.repeat(43)])(
+    'should save the poll agent token "%s"',
+    async (token) => {
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ gameServerPollAgentToken: token })
+
+      expect(response.statusCode).toBe(200)
+      expect(updateSettingMock).toHaveBeenCalledExactlyOnceWith(
+        'gameServerPollAgentToken',
+        token,
+      )
+    },
+  )
+
   it.each(['Europe/Atlantis', 'CET+1', ''])(
     'should save nothing with the unknown time zone "%s"',
     async (timeZone) => {
