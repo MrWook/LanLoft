@@ -11,7 +11,7 @@ export const attendanceEntry = Type.Object({
 
 export const listAttendancePayloadSchema = Type.Object({
   users: Type.Array(attendanceEntry),
-  // over the active users only
+  // Counted over the active users only.
   counts: Type.Object({
     active: Type.Integer(),
     paid: Type.Integer(),

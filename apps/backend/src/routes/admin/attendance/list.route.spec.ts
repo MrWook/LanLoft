@@ -33,7 +33,7 @@ describe('GET /admin/attendance', () => {
     })
     await app.register(listAttendanceRoute, { prefix: '/attendance' })
 
-    // fastify adds a HEAD route to every GET route
+    // Fastify adds a HEAD route to every GET route.
     expect(routes.filter(({ method }) => method === 'GET')).toEqual([
       {
         method: 'GET',

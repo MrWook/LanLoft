@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { EventEmitter } from 'node:events'
-import { PassThrough } from 'node:stream'
+import { PassThrough, Writable } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
@@ -127,5 +127,45 @@ describe('GET /admin/settings/export-database', () => {
     expect(response.statusCode).toBe(500)
     expect(response.body).not.toContain('Access denied')
     expect(fs.existsSync(getDumpDirectory())).toBe(false)
+  })
+
+  // Under load the dump file opens only after the dump tool has exited. Removing the directory meanwhile races with
+  // that open, which could recreate the file and leave the directory behind.
+  it('should delete a failed dump only once its file is written', async () => {
+    mockDump('partial', 2, 'Access denied for user')
+    let isWritten = false
+    vi.spyOn(fs, 'createWriteStream').mockImplementation(
+      () =>
+        new Writable({
+          write: (_chunk, _encoding, callback) => {
+            callback()
+          },
+          final: (callback) => {
+            setTimeout(() => {
+              isWritten = true
+              callback()
+            }, 20)
+          },
+        }) as unknown as fs.WriteStream,
+    )
+    const writtenAtRemoval: boolean[] = []
+    const getDumpDirectory = spyOnDumpDirectory()
+    const removeForReal = fs.rmSync
+    vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {
+      // An earlier test's dump stream may still close and remove its own directory.
+      if (target === getDumpDirectory()) {
+        writtenAtRemoval.push(isWritten)
+      }
+      removeForReal(target, options)
+    })
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/export-database',
+    })
+
+    expect(response.statusCode).toBe(500)
+    expect(writtenAtRemoval).toEqual([true])
   })
 })

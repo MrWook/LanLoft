@@ -591,8 +591,38 @@ describe('UsersRepository', () => {
       ).toBeNull()
     })
 
-    // other specs seed users into the same table while this one runs, so the count can only be compared with the
-    // list of the same status, not with a fixed number
+    it('leaves users who are not active alone and answers null', async () => {
+      const registered = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.REGISTERED,
+      })
+      const blocked = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.BLOCKED,
+        paidAt: earlier,
+      })
+
+      expect(
+        await usersRepository.setAttendance(
+          registered.id,
+          { paid: true, checkedIn: true },
+          now,
+        ),
+      ).toBeNull()
+      expect(
+        await usersRepository.setAttendance(blocked.id, { paid: false }, now),
+      ).toBeNull()
+      expect(await usersRepository.findById(registered.id)).toMatchObject({
+        paidAt: null,
+        checkedInAt: null,
+      })
+      expect((await usersRepository.findById(blocked.id))?.paidAt).toEqual(
+        earlier,
+      )
+    })
+
+    // Other specs seed users into the same table while this one runs, so the count is compared with the list of the
+    // same status, both read in one repeatable-read transaction that sees a single snapshot of the table.
     it('counts only users of the status asked for', async () => {
       await usersRepository.seedEntry({
         permissionGroupId: permissionGroup.id,
@@ -606,10 +636,18 @@ describe('UsersRepository', () => {
         status: UserStatus.REGISTERED,
       })
 
-      const count = await usersRepository.countByStatus(UserStatus.REGISTERED)
-      const listed = await usersRepository.findByStatus(UserStatus.REGISTERED)
+      const { count, listed } = await drizzleSetup.db.transaction(
+        async (transaction) => {
+          const snapshot = new UsersRepository(transaction)
+          return {
+            count: await snapshot.countByStatus(UserStatus.REGISTERED),
+            listed: await snapshot.findByStatus(UserStatus.REGISTERED),
+          }
+        },
+        { isolationLevel: 'repeatable read' },
+      )
 
-      expect(count).toBeGreaterThanOrEqual(1)
+      expect(count).toBe(listed.length)
       expect(listed.map((user) => user.id)).toContain(registered.id)
       expect(
         listed.every((user) => user.status === UserStatus.REGISTERED),

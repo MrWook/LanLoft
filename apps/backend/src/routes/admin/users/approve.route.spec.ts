@@ -1,10 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import UsersRepository from '../../../db/repository/Users'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import getDrizzleClient, {
+  type DrizzleSetup,
+} from '../../../../tests/setup/getDrizzleClient'
+import UsersTestRepository from '../../../../tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '../../../../tests/db/repositories/PermissionGroupsTest'
 import approveRoute from './approve.route'
 
 describe('POST /admin/users/approve', () => {
@@ -78,8 +84,12 @@ describe('POST /admin/users/approve', () => {
     )
   })
 
-  it.each([[[]], [Array.from({ length: 201 }, (_, index) => index + 1)]])(
-    'should reject %# an empty or too long list',
+  it.each([
+    [[]],
+    [Array.from({ length: 201 }, (_, index) => index + 1)],
+    [[2, 3, 2]],
+  ])(
+    'should reject %# an empty, too long or repeating list',
     async (userIds) => {
       const approveMock = vi.spyOn(UsersRepository.prototype, 'approve')
 
@@ -95,4 +105,56 @@ describe('POST /admin/users/approve', () => {
       expect(approveMock).not.toHaveBeenCalled()
     },
   )
+
+  // The specs above mock the repository. This one runs the route against the test database, so the body the route
+  // passes on and the query that answers it are checked together.
+  describe('against the database', () => {
+    let drizzleSetup: DrizzleSetup
+    let usersRepository: UsersTestRepository
+    let permissionGroupId: number
+
+    beforeAll(async () => {
+      drizzleSetup = await getDrizzleClient()
+      usersRepository = new UsersTestRepository(drizzleSetup.db)
+      permissionGroupId = (
+        await new PermissionGroupsTestRepository(drizzleSetup.db).seedEntry()
+      ).id
+    })
+
+    afterAll(async () => {
+      await drizzleSetup.stop()
+    })
+
+    it('should approve the registered users once', async () => {
+      const registered = await usersRepository.seedEntry({
+        permissionGroupId,
+        status: UserStatus.REGISTERED,
+      })
+      const blocked = await usersRepository.seedEntry({
+        permissionGroupId,
+        status: UserStatus.BLOCKED,
+      })
+      const app = await setupFastify({ db: drizzleSetup.db })
+      app.register(approveRoute)
+      const approve = () =>
+        app.inject({
+          method: 'POST',
+          url: '/approve',
+          payload: { userIds: [registered.id, blocked.id] },
+        })
+
+      const first = await approve()
+      // Another desk that sends the same selection a moment later.
+      const second = await approve()
+
+      expect(first.json()).toEqual({ approved: [registered.id] })
+      expect(second.json()).toEqual({ approved: [] })
+      expect((await usersRepository.findById(registered.id))?.status).toBe(
+        UserStatus.ACTIVE,
+      )
+      expect((await usersRepository.findById(blocked.id))?.status).toBe(
+        UserStatus.BLOCKED,
+      )
+    })
+  })
 })

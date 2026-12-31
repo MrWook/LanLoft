@@ -47,10 +47,18 @@ const runDump = async (
     })
   })
 
-  await Promise.all([
-    pipeline(child.stdout, fs.createWriteStream(filePath)),
+  // Both settle before an error is thrown: the caller removes the dump directory on an error, and a dump file that opens
+  // only then (the tool can exit first under load) would be created inside the directory while it is being removed.
+  const [exit, written] = await Promise.allSettled([
     exited,
+    pipeline(child.stdout, fs.createWriteStream(filePath)),
   ])
+  // The exit's error comes first, as it tells a missing command apart.
+  for (const result of [exit, written]) {
+    if (result.status === 'rejected') {
+      throw result.reason
+    }
+  }
 }
 
 const isMissingCommand = (error: unknown) =>

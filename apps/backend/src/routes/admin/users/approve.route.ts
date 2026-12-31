@@ -14,6 +14,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: approveUsersBodySchema,
     response: {
       200: approveUsersPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -25,7 +26,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'usersApprove',
-        // an approved user enters the attendee list
+        // An approved user enters the attendee list.
         liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
       },
     },
@@ -33,7 +34,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const usersRepository = new UsersRepository(fastify.db)
 
       const approved = await usersRepository.approve(request.body.userIds)
-      // only the users this request approved, so a second click or another desk tells nobody twice
+      // Only the users this request approved, so a second click or another desk tells nobody twice.
       await fastify.notifier.notify(
         approved,
         NotificationKey.SIGN_UP_APPROVED,

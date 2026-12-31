@@ -225,8 +225,9 @@ class UsersRepository {
     })
   }
 
-  // true keeps a timestamp that is set, so a second desk phone or a repeated tap doesn't move the time; false clears
-  // it and an omitted key leaves it alone
+  // True keeps a timestamp that is set, so a second desk phone or a repeated tap doesn't move the time. False clears
+  // it, and an omitted key leaves it alone. Only active users are attendees: anyone else stays as they are and is
+  // answered with null, like an unknown user, so a user blocked since the desk loaded the list is not marked.
   async setAttendance(
     id: number,
     change: { paid?: boolean; checkedIn?: boolean },
@@ -247,10 +248,13 @@ class UsersRepository {
       await this.db
         .update(usersTable)
         .set(values)
-        .where(eq(usersTable.id, id))
+        .where(
+          and(eq(usersTable.id, id), eq(usersTable.status, UserStatus.ACTIVE)),
+        )
         .execute()
     }
-    return await this.findById(id)
+    const user = await this.findById(id)
+    return user?.status === UserStatus.ACTIVE ? user : null
   }
 
   async remove(id: number): Promise<boolean> {

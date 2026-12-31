@@ -19,7 +19,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async () => {
       const usersRepository = new UsersRepository(fastify.db)
 
-      // blocked and deleted users are no attendees, so they are neither listed nor counted
+      // Blocked and deleted users are no attendees, so they are neither listed nor counted.
       const users = await usersRepository.findByStatus(UserStatus.ACTIVE)
 
       return {

@@ -87,8 +87,42 @@ describe('PUT /admin/attendance/:id', () => {
       payload: { paid: true },
     })
 
-    // the code answers 400 wherever the codebase throws it
+    // The code answers 400 wherever the codebase throws it.
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('userNotFound')
+  })
+
+  it.each([
+    ['a word', { paid: 'yes' }],
+    ['an object', { checkedIn: {} }],
+    ['a list', { paid: [true, false] }],
+  ])('should reject %s as value', async (_name, payload) => {
+    const setMock = vi.spyOn(UsersRepository.prototype, 'setAttendance')
+
+    const app = await setupFastify()
+    app.register(updateAttendanceRoute, { prefix: '/attendance' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/attendance/5',
+      payload,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['abc', '1.5'])('should reject the id %s', async (id) => {
+    const setMock = vi.spyOn(UsersRepository.prototype, 'setAttendance')
+
+    const app = await setupFastify()
+    app.register(updateAttendanceRoute, { prefix: '/attendance' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/attendance/${id}`,
+      payload: { paid: true },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(setMock).not.toHaveBeenCalled()
   })
 })

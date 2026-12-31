@@ -17,6 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: updateAttendanceBodySchema,
     response: {
       200: updateAttendancePayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -28,7 +29,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: ROUTE_NAME,
-        // the other desk phones show the change
+        // The other desk phones show the change.
         liveUpdateTopics: [LiveUpdateTopic.USERS],
       },
     },

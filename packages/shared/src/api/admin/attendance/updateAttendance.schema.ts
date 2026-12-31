@@ -5,7 +5,7 @@ export const updateAttendanceParamsSchema = Type.Object({
   id: Type.Integer(),
 })
 
-// a key that is left out leaves its timestamp as it is
+// A key that is left out leaves its timestamp as it is.
 export const updateAttendanceBodySchema = Type.Object({
   paid: Type.Optional(Type.Boolean()),
   checkedIn: Type.Optional(Type.Boolean()),
