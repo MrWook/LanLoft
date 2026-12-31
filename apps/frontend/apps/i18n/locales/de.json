@@ -903,6 +903,8 @@
         "profilePushUnsubscribe": "Push-Benachrichtigungen für einen Browser ausschalten",
         "profileDetail": "Das eigene Profil ansehen",
         "profileEdit": "Das eigene Profil bearbeiten",
+        "profileNotificationsDetail": "Die eigenen Benachrichtigungseinstellungen ansehen",
+        "profileNotificationsEdit": "Die eigenen Benachrichtigungseinstellungen ändern",
         "attendeesList": "Die Teilnehmerliste ansehen",
         "boardList": "Das Brett ansehen",
         "boardCreate": "Auf dem Brett posten",

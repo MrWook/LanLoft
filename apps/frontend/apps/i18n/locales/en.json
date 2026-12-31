@@ -956,6 +956,8 @@
         "profilePushUnsubscribe": "Turn push notifications off for a browser",
         "profileDetail": "View the own profile",
         "profileEdit": "Edit the own profile",
+        "profileNotificationsDetail": "View the own notification preferences",
+        "profileNotificationsEdit": "Change the own notification preferences",
         "attendeesList": "View the attendee list",
         "boardList": "View the board",
         "boardCreate": "Post on the board",
