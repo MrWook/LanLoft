@@ -53,6 +53,7 @@ const FormDayTimePicker = defineComponent({
 const mockTimetable = () => {
   const $timetable = {
     apiList: vi.fn(),
+    apiListReminders: vi.fn(),
     apiCreate: vi.fn().mockResolvedValue({ id: 7 }),
     apiUpdate: vi.fn().mockResolvedValue({ id: 5 }),
     apiDelete: vi.fn(),

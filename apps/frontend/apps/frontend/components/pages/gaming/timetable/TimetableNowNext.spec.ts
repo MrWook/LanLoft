@@ -53,6 +53,7 @@ const entries = [
 const mockTimetable = (list: TimetableEntry[] | null = entries) => {
   const $timetable = {
     apiList: vi.fn().mockResolvedValue(list),
+    apiListReminders: vi.fn(),
     apiCreate: vi.fn(),
     apiUpdate: vi.fn(),
     apiDelete: vi.fn(),

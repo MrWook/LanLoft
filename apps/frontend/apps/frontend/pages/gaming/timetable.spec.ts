@@ -162,6 +162,7 @@ interface Permissions {
 const mockTimetable = (permissions: Permissions = {}) => {
   const $timetable = {
     apiList: vi.fn().mockResolvedValue(entries),
+    apiListReminders: vi.fn(),
     apiCreate: vi.fn(),
     apiUpdate: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),

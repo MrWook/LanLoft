@@ -104,18 +104,24 @@ beforeEach(() => {
     vi.fn(() => ({})),
   )
   vi.stubGlobal('$fetch', vi.fn())
-  // Runs the handler right away, mock the api composable the handler calls
+  // Runs the handler right away, mock the api composable the handler calls. Like Nuxt's, the result is a promise that
+  // carries its refs at once, so a composable can register its refreshes before it awaits the first load.
   vi.stubGlobal(
     'useAsyncData',
-    vi.fn(async (_key: string, handler: () => Promise<unknown>) => {
-      const data = ref(await handler())
-      return {
+    vi.fn((_key: string, handler: () => Promise<unknown>) => {
+      const data = ref<unknown>(undefined)
+      const asyncData = {
         data,
         status: ref('success'),
         refresh: vi.fn(async () => {
           data.value = await handler()
         }),
       }
+      const loaded = handler().then((response) => {
+        data.value = response
+        return asyncData
+      })
+      return Object.assign(loaded, asyncData)
     }),
   )
   vi.stubGlobal('useHead', vi.fn())

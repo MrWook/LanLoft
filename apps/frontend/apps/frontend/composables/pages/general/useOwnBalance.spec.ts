@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { render } from '@testing-library/vue'
 import type { OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
@@ -33,19 +33,32 @@ const setOrdersPageActive = (isActive: boolean) => {
 }
 
 // follow() belongs to a component, so the spec mounts one that exposes the composable
-const mount = async () => {
-  let own!: ReturnType<typeof useOwnBalance>
-  render(
+const mountFollowers = async (count: number) => {
+  const followers: ReturnType<typeof useOwnBalance>[] = []
+  const view = render(
     defineComponent({
-      setup() {
-        own = useOwnBalance()
-        own.follow()
-        return () => h('div')
-      },
+      setup: () => () =>
+        Array.from({ length: count }, () =>
+          h(
+            defineComponent({
+              setup() {
+                const own = useOwnBalance()
+                own.follow()
+                followers.push(own)
+                return () => h('div')
+              },
+            }),
+          ),
+        ),
     }),
   )
   await flushPromises()
-  return own
+  return { followers, view }
+}
+
+const mount = async () => {
+  const { followers } = await mountFollowers(1)
+  return followers[0]
 }
 
 describe('useOwnBalance', () => {
@@ -141,5 +154,91 @@ describe('useOwnBalance', () => {
     const own = await mount()
 
     expect(own.isShown.value).toBe(true)
+  })
+
+  it('should send one request for two followers', async () => {
+    const { followers } = await mountFollowers(2)
+
+    expect(useApiCall).toHaveBeenCalledOnce()
+    expect(followers.map((own) => own.balance.value)).toEqual([1550, 1550])
+  })
+
+  it('should reload once on an orders live update with two followers', async () => {
+    await mountFollowers(2)
+    vi.mocked(useApiCall).mockClear()
+
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+    await flushPromises()
+
+    expect(useApiCall).toHaveBeenCalledOnce()
+  })
+
+  it('should reload once on a login switch with two followers', async () => {
+    await mountFollowers(2)
+    vi.mocked(useApiCall).mockClear()
+
+    useUser().user.value.userId = 6
+    await flushPromises()
+
+    expect(useApiCall).toHaveBeenCalledOnce()
+  })
+
+  it('should share a load that is in flight', async () => {
+    const own = useOwnBalance()
+
+    const first = own.load()
+    const second = useOwnBalance().load()
+    await first
+    await second
+
+    expect(useApiCall).toHaveBeenCalledOnce()
+  })
+
+  it('should keep following after the first follower unmounts', async () => {
+    const show = ref(true)
+    render(
+      defineComponent({
+        setup: () => () => [
+          show.value
+            ? h(
+                defineComponent({
+                  setup() {
+                    useOwnBalance().follow()
+                    return () => h('div')
+                  },
+                }),
+              )
+            : null,
+          h(
+            defineComponent({
+              setup() {
+                useOwnBalance().follow()
+                return () => h('div')
+              },
+            }),
+          ),
+        ],
+      }),
+    )
+    await flushPromises()
+    show.value = false
+    await flushPromises()
+    vi.mocked(useApiCall).mockResolvedValue(payload(900))
+
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+    await flushPromises()
+
+    expect(useOwnBalance().balance.value).toBe(900)
+  })
+
+  it('should stop following once every follower unmounted', async () => {
+    const { view } = await mountFollowers(2)
+    view.unmount()
+    vi.mocked(useApiCall).mockClear()
+
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+    await flushPromises()
+
+    expect(useApiCall).not.toHaveBeenCalled()
   })
 })

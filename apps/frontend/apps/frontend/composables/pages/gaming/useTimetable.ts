@@ -105,6 +105,7 @@ export default function useTimetable() {
 
   return {
     apiList,
+    apiListReminders,
     apiCreate,
     apiUpdate,
     apiDelete,
