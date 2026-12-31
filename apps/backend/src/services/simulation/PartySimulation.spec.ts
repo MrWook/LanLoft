@@ -264,4 +264,59 @@ describe('PartySimulation', () => {
 
     expect(run).not.toHaveBeenCalled()
   })
+
+  it('a result of a tick of an earlier run is not counted toward the new run', async () => {
+    let finishAction: (value: 'done') => void = () => undefined
+    const run = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise<'done'>((resolve) => {
+          finishAction = resolve
+        }),
+      )
+      .mockResolvedValue('skipped')
+    const simulation = create([createAction(run)])
+    await simulation.start()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run).toHaveBeenCalledTimes(1)
+
+    void simulation.stop()
+    await simulation.start()
+    finishAction('done')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(simulation.status().counts).toEqual({})
+    await simulation.stop()
+  })
+
+  it('stop waits for every tick still running, not only the newest', async () => {
+    const finishers: (() => void)[] = []
+    const run = vi.fn().mockImplementation(
+      () =>
+        new Promise<'done'>((resolve) => {
+          finishers.push(() => {
+            resolve('done')
+          })
+        }),
+    )
+    const simulation = create([createAction(run)])
+    await simulation.start()
+    await vi.advanceTimersByTimeAsync(3000)
+    void simulation.stop()
+    await simulation.start()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run).toHaveBeenCalledTimes(2)
+
+    let stopped = false
+    const stopping = simulation.stop().then(() => {
+      stopped = true
+    })
+    finishers[1]()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(stopped).toBe(false)
+
+    finishers[0]()
+    await stopping
+    expect(stopped).toBe(true)
+  })
 })

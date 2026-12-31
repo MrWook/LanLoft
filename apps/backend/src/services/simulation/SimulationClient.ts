@@ -31,7 +31,9 @@ export default class SimulationClient {
       return cached
     }
     const stored = await new UsersRepository(this.fastify.db).findById(user.id)
-    if (!stored) {
+    // An admin may have promoted the user to super or turned the account into a real one; the simulation must never act
+    // with such rights.
+    if (!stored?.isSimulated || stored.isSuper) {
       return null
     }
     const { expiresInDays } = this.fastify.config.APP_STATIC.jwt

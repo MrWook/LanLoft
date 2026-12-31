@@ -47,7 +47,7 @@ export default class PartySimulation {
 
   private timer: NodeJS.Timeout | null = null
 
-  private ticking?: Promise<void>
+  private ticks = new Set<Promise<void>>()
 
   private builds = new Set<Promise<SimUser[]>>()
 
@@ -109,7 +109,7 @@ export default class PartySimulation {
 
   async stop(): Promise<void> {
     this.reset()
-    await Promise.allSettled([...this.builds, this.ticking])
+    await Promise.allSettled([...this.builds, ...this.ticks])
   }
 
   status(): SimulationStatus {
@@ -135,9 +135,10 @@ export default class PartySimulation {
   private schedule(id: number) {
     this.timer = setTimeout(() => {
       this.timer = null
-      this.ticking = this.tick(id).finally(() => {
-        this.ticking = undefined
+      const tick = this.tick(id).finally(() => {
+        this.ticks.delete(tick)
       })
+      this.ticks.add(tick)
     }, this.intervalMs)
   }
 
@@ -166,7 +167,7 @@ export default class PartySimulation {
         this.reset()
         return
       }
-      await this.runAction()
+      await this.runAction(id)
     } catch (error) {
       if (this.runId === id) {
         this.errors += 1
@@ -179,7 +180,7 @@ export default class PartySimulation {
     }
   }
 
-  private async runAction() {
+  private async runAction(id: number) {
     const action = this.pickAction()
     if (!action || !this.client) {
       return
@@ -190,7 +191,8 @@ export default class PartySimulation {
       users: this.users,
       random: this.random,
     })
-    if (result === 'skipped') {
+    // the result of a tick that a stop and a start overtook belongs to no run any more
+    if (result === 'skipped' || this.runId !== id) {
       return
     }
     if (result === 'done') {

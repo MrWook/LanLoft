@@ -20,8 +20,10 @@ const NEXT_PARTY = {
 const archive = async (
   payload: object,
   lanServerSync: Pick<LanServerSync, 'pause'> | null = null,
+  stop: () => Promise<void> = () => Promise.resolve(),
 ) => {
   const app = await setupFastify()
+  app.decorate('partySimulation', { stop } as never)
   app.decorate('lanServerSync', lanServerSync as LanServerSync | null)
   app.register(archiveRoute, { prefix: '/parties' })
   return await app.inject({ method: 'POST', url: '/parties/archive', payload })
@@ -88,6 +90,24 @@ describe('POST /admin/parties/archive', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: 6 })
     expect(events).toEqual(['paused', 'archived', 'resumed'])
+  })
+
+  // A tick that wrote during the wipe would leave simulated rows behind, and the loop would go on with deleted users.
+  it('stops the party simulation before it archives', async () => {
+    const events: string[] = []
+    vi.mocked(archiveParty).mockImplementation(() => {
+      events.push('archived')
+      return Promise.resolve(8)
+    })
+    const stop = () => {
+      events.push('stopped')
+      return Promise.resolve()
+    }
+
+    const response = await archive(NEXT_PARTY, null, stop)
+
+    expect(response.statusCode).toBe(200)
+    expect(events).toEqual(['stopped', 'archived'])
   })
 
   it('rejects start after end', async () => {

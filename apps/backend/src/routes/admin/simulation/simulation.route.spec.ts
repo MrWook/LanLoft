@@ -47,6 +47,15 @@ describe('admin simulation routes', () => {
     expect(response.json()).toEqual({ available: false, ...idle })
   })
 
+  it('answers the status with available true while the setting is on', async () => {
+    const { app } = await build(statusRoute, { available: true })
+
+    const response = await app.inject({ method: 'GET', url: '/simulation/' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ available: true, ...idle })
+  })
+
   it('refuses a start while the setting is off', async () => {
     const { app, partySimulation } = await build(startRoute, {
       available: false,

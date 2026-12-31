@@ -7,9 +7,11 @@ import SimulationClient from '../SimulationClient'
 import type { SimUser } from '../simulatedUsers'
 import { SIMULATION_ACTIONS } from './index'
 import checkIn from './checkIn'
+import poll from './poll'
 import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
 import type { ActionContext, ActionResult } from './types'
 import createServer from '~/src/createServer'
+import PollRepository from '~/src/db/repository/Poll'
 import UsersRepository from '~/src/db/repository/Users'
 import TournamentRepository from '~/src/db/repository/Tournament'
 import usersTable from '~/src/db/schema/users'
@@ -96,6 +98,29 @@ describe('simulation actions', () => {
 
     expect(finished).toBe(true)
   }, 120_000)
+
+  it('the poll action leaves a real poll with the title of its own alone', async () => {
+    const expires = new Date(Date.now() + 3_600_000)
+    const foreign = await new PollRepository(fastify.db).create(
+      {
+        title: 'What should we order for dinner?',
+        description: '',
+        expires,
+        createdAt: new Date(),
+        multiSelect: false,
+      },
+      ['Pizza', 'Burgers'],
+    )
+
+    for (let call = 0; call < 40; call++) {
+      await poll.run(context)
+    }
+
+    const polls = await new PollRepository(fastify.db).findAllWithResults(null)
+    const untouched = polls.find((entry) => entry.id === foreign.id)
+    expect(untouched?.voters).toBe(0)
+    expect(untouched?.expires.getTime()).toBeGreaterThan(Date.now())
+  })
 
   it('checkIn skips when every attendee is checked in', async () => {
     for (let call = 0; call < 60; call++) {
