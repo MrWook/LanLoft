@@ -346,6 +346,8 @@ class SeatingRepository {
       }
 
       await this.requireSeatOnPlan(transaction, planId, seatId)
+      // A session outlives a block or a deletion, so the check-in checks the user like the desk does
+      await this.requireActiveUser(transaction, userId)
       await this.seat(transaction, seatId, userId)
     })
   }
@@ -368,15 +370,7 @@ class SeatingRepository {
         return null
       }
 
-      // only an active user takes a seat, a disabled or deleted one could not use it and would show on the plan
-      const users = await transaction
-        .select({ status: usersTable.status })
-        .from(usersTable)
-        .where(eq(usersTable.id, userId))
-        .execute()
-      if (users[0]?.status !== UserStatus.ACTIVE) {
-        throw new SeatingError(ErrorCodes.userNotFound)
-      }
+      await this.requireActiveUser(transaction, userId)
       const current = await transaction
         .select({ userId: seatingOccupantsTable.userId })
         .from(seatingOccupantsTable)
@@ -388,6 +382,18 @@ class SeatingRepository {
       await this.seat(transaction, seatId, userId)
       return label
     })
+  }
+
+  // Only an active user takes a seat, a disabled or deleted one could not use it and would show on the plan
+  private async requireActiveUser(transaction: Transaction, userId: number) {
+    const users = await transaction
+      .select({ status: usersTable.status })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .execute()
+    if (users[0]?.status !== UserStatus.ACTIVE) {
+      throw new SeatingError(ErrorCodes.userNotFound)
+    }
   }
 
   // Locks the active plan's row (or nothing, without one), so a check-in can't interleave with an activation or a

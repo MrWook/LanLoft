@@ -685,6 +685,30 @@ describe('SeatingRepository', () => {
             ErrorCodes.seatingSeatNotActive,
           )
         })
+
+        it.each([
+          UserStatus.REGISTERED,
+          UserStatus.BLOCKED,
+          UserStatus.DELETED,
+        ])('should refuse a user who is %s', async (status) => {
+          const u = await seedUser(status)
+
+          await expectSeatingError(
+            repository.checkIn(u.id, s1),
+            ErrorCodes.userNotFound,
+          )
+          expect(await occupants()).toEqual({})
+        })
+
+        it('should let a user who is no longer active leave their seat', async () => {
+          const u = await seedUser()
+          await repository.checkIn(u.id, s1)
+          await usersRepository.update(u.id, { status: UserStatus.BLOCKED })
+
+          await repository.checkIn(u.id, null)
+
+          expect(await occupants()).toEqual({})
+        })
       })
 
       describe('assignSeat', () => {
