@@ -80,6 +80,8 @@ const unblock = async (user: ChatUser) => {
     })
     if (isUnblocked) {
       blocked.value = blocked.value.filter(({ id }) => id !== user.id)
+      // The unblocked author's unread messages count again, which the badge can't know, so it asks the server.
+      unreadState.value.refreshRequests += 1
     }
   } finally {
     unblocking.value = null

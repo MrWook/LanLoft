@@ -76,6 +76,8 @@ describe('ChatBlocksCard', () => {
     await waitFor(() => {
       expect(useChatUnreadState().value.blockedIds).toEqual([3])
     })
+    // The unblocked author's messages count again, which only the server can count.
+    expect(useChatUnreadState().value.refreshRequests).toBe(1)
   })
 
   it('should say that nobody is blocked', async () => {

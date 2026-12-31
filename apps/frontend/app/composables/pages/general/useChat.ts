@@ -676,10 +676,13 @@ export default function useChat() {
     useEventListener(document, 'visibilitychange', () => {
       markRead().catch(logFailure)
     })
-    // while the page is open, the badge leaves the events to it
+    // While the page is open, the badge leaves the events to it. A new generation drops a badge answer that is on its
+    // way, as it may have been read before the page wrote its count.
     sharedUnread.value.pages += 1
+    sharedUnread.value.generation += 1
     onScopeDispose(() => {
       sharedUnread.value.pages -= 1
+      sharedUnread.value.generation += 1
       unsubscribes.forEach((unsubscribe) => {
         unsubscribe()
       })

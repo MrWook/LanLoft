@@ -8,7 +8,6 @@ import {
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
 import useApiCall from '~/composables/utils/useApiCall'
-import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 
@@ -21,6 +20,11 @@ export interface ChatUnreadState {
   blockedIds: readonly number[]
   // The open chat pages, which keep the count themselves while they are open, since only they know what is on screen.
   pages: number
+  // Grows each time a chat page opens or closes, so the badge drops an answer it asked for before the page changed
+  // the count.
+  generation: number
+  // Grows when something else changed what the server counts (an unblock), so the badge loads the count again.
+  refreshRequests: number
 }
 
 // The unread messages behind the badge of the chat entry, shared by the menu and the chat page.
@@ -29,6 +33,8 @@ export const useChatUnreadState = () =>
     byConversation: {},
     blockedIds: [],
     pages: 0,
+    generation: 0,
+    refreshRequests: 0,
   }))
 
 export const toUnreadEntries = (
@@ -64,6 +70,13 @@ const logFailure = (error: unknown) => {
   console.error(error)
 }
 
+// The wait before a failed load is tried again doubles up to the last one, so a server that is down gets a few
+// requests per viewer and minute rather than one per message.
+const RETRY_FIRST_MS = 2000
+const RETRY_LAST_MS = 60_000
+
+type RefreshResult = 'applied' | 'dropped' | 'failed'
+
 // The number of unread chat messages, for the badge of the chat entry. It loads once and after a reconnect or a
 // changed conversation, and counts the created messages itself, so a busy chat room costs the server no request per
 // message and viewer. Only a user who may open the chat asks, since the route answers nobody else.
@@ -81,57 +94,157 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
 
   const isAllowed = () => $permissions.checkPermissionByRouteName('chatList')
 
-  const newestList = useNewestRequest()
-  const newestBlocks = useNewestRequest()
+  // One load runs at a time and at most one more waits behind it, however many events ask for one meanwhile.
+  const queue = { isRunning: false, isPending: false, withBlocks: false }
+  // Read through functions, since a load in between changes them and the type checker would keep the narrowing.
+  const hasPending = () => queue.isPending
+  const isAskedWithBlocks = () => queue.withBlocks
+  // The created messages that arrived while a load was on its way. Its answer may have been read before them, so
+  // they are counted again on top of it unless the answer's newest message already includes them.
+  const arrivedDuringLoad: ChatMessage[] = []
+  const retry: {
+    timer: ReturnType<typeof setTimeout> | null
+    delay: number
+    hasFailed: boolean
+  } = { timer: null, delay: RETRY_FIRST_MS, hasFailed: false }
+  const lifecycle = { hasLoaded: false, isDisposed: false }
 
   const loadBlocks = async () => {
     if (!$permissions.checkPermissionByRouteName('chatBlocks')) {
       state.value.blockedIds = []
       return
     }
-    const blocks = await newestBlocks(() =>
-      useApiCall<ChatUser[]>('/profile/chat-blocks', {}),
-    )
+    const blocks = await useApiCall<ChatUser[]>('/profile/chat-blocks', {})
     if (blocks) {
       state.value.blockedIds = blocks.map(({ id }) => id)
     }
   }
 
-  const refresh = async (withBlocks: boolean) => {
+  const countInto = (
+    entries: ChatUnreadState['byConversation'],
+    message: ChatMessage,
+  ): boolean => {
+    const entry = entries[message.conversationId]
+    if (entry === undefined) {
+      return false
+    }
+    if (entry.lastMessageId === null || message.id > entry.lastMessageId) {
+      entries[message.conversationId] = countCreatedMessage(entry, message, {
+        viewerId: user.value.userId,
+        blockedIds: state.value.blockedIds,
+      })
+    }
+    return true
+  }
+
+  const refresh = async (withBlocks: boolean): Promise<RefreshResult> => {
     if (!isAllowed()) {
       state.value.byConversation = {}
-      return
+      return 'dropped'
     }
     if (withBlocks) {
       await loadBlocks()
     }
-    const payload = await newestList(() =>
-      useApiCall<ChatConversationsPayload>('/general/chat', {}),
+    // Every message before this point is part of the answer, so only the later ones are kept for it.
+    arrivedDuringLoad.length = 0
+    const { generation } = state.value
+    // A retry shows no toast again: the first failure told the viewer, and the badge keeps the last count.
+    const payload = await useApiCall<ChatConversationsPayload>(
+      '/general/chat',
+      {},
+      undefined,
+      () => retry.hasFailed,
     )
-    // A failed request keeps the last count instead of claiming that nothing is unread, and an open chat page has
-    // loaded the list itself.
-    if (payload && state.value.pages === 0) {
-      state.value.byConversation = toUnreadEntries(payload.conversations)
+    if (payload === null) {
+      return 'failed'
+    }
+    // An open chat page has loaded the list itself, and one that opened or closed meanwhile wrote a newer count.
+    if (state.value.pages > 0 || state.value.generation !== generation) {
+      lifecycle.hasLoaded = true
+      return 'dropped'
+    }
+    const entries = toUnreadEntries(payload.conversations)
+    const lacksConversation = arrivedDuringLoad
+      .map((message) => countInto(entries, message))
+      .includes(false)
+    arrivedDuringLoad.length = 0
+    state.value.byConversation = entries
+    lifecycle.hasLoaded = true
+    if (lacksConversation) {
+      // The answer was read before the conversation of a message that arrived meanwhile existed.
+      queue.isPending = true
+    }
+    return 'applied'
+  }
+
+  const scheduleRetry = (withBlocks: boolean) => {
+    if (lifecycle.isDisposed) {
+      return
+    }
+    retry.hasFailed = true
+    retry.timer = setTimeout(() => {
+      retry.timer = null
+      request(withBlocks)
+    }, retry.delay)
+    retry.delay = Math.min(retry.delay * 2, RETRY_LAST_MS)
+  }
+
+  const drain = async () => {
+    queue.isRunning = true
+    try {
+      while (hasPending()) {
+        const { withBlocks } = queue
+        queue.isPending = false
+        queue.withBlocks = false
+        let result: RefreshResult = 'failed'
+        try {
+          result = await refresh(withBlocks)
+        } catch (error) {
+          logFailure(error)
+        }
+        if (result === 'failed') {
+          // The retry stands in for whatever was asked meanwhile.
+          scheduleRetry(withBlocks || isAskedWithBlocks())
+          queue.isPending = false
+          queue.withBlocks = false
+          return
+        }
+        retry.delay = RETRY_FIRST_MS
+        retry.hasFailed = false
+      }
+    } finally {
+      queue.isRunning = false
     }
   }
 
-  const run = (withBlocks: boolean) => {
-    refresh(withBlocks).catch(logFailure)
+  function request(withBlocks: boolean) {
+    if (lifecycle.isDisposed) {
+      return
+    }
+    if (retry.timer !== null) {
+      clearTimeout(retry.timer)
+      retry.timer = null
+    }
+    queue.isPending = true
+    queue.withBlocks = queue.withBlocks || withBlocks
+    if (!queue.isRunning) {
+      drain().catch(logFailure)
+    }
   }
 
   const handleCreated = (message: ChatMessage) => {
-    const entry = state.value.byConversation[message.conversationId]
-    if (entry === undefined) {
-      // A conversation the badge doesn't know yet, e.g. the first direct message of a partner
-      run(false)
+    if (queue.isRunning) {
+      arrivedDuringLoad.push(message)
+    }
+    const entries = { ...state.value.byConversation }
+    if (countInto(entries, message)) {
+      state.value.byConversation = entries
       return
     }
-    state.value.byConversation = {
-      ...state.value.byConversation,
-      [message.conversationId]: countCreatedMessage(entry, message, {
-        viewerId: user.value.userId,
-        blockedIds: state.value.blockedIds,
-      }),
+    // A conversation the badge doesn't know yet, e.g. the first direct message of a partner. A load on its way picks
+    // it up afterwards, and before a first answer or while a failed load waits for its retry, that load counts it.
+    if (!queue.isRunning && retry.timer === null && lifecycle.hasLoaded) {
+      request(false)
     }
   }
 
@@ -142,12 +255,21 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
     }
     // Read up to a message before the newest leaves some unread, which only the server can count.
     if (entry.lastMessageId > messageId) {
-      run(false)
+      request(false)
       return
     }
     state.value.byConversation = {
       ...state.value.byConversation,
       [conversationId]: { ...entry, unreadCount: 0 },
+    }
+  }
+
+  // The badge doesn't know which messages it counted, so a deleted one is counted by the server again, and only where
+  // something is unread at all.
+  const handleDeleted = (conversationId: number) => {
+    const entry = state.value.byConversation[conversationId]
+    if (entry !== undefined && entry.unreadCount > 0) {
+      request(false)
     }
   }
 
@@ -158,8 +280,10 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
     }
     if (event.kind === 'message.created') {
       handleCreated(event.message)
+    } else if (event.kind === 'message.deleted') {
+      handleDeleted(event.conversationId)
     } else if (event.kind === 'conversation.changed') {
-      run(false)
+      request(false)
     } else if (event.kind === 'conversation.read') {
       handleRead(event.conversationId, event.messageId)
     }
@@ -168,20 +292,32 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
   // The first load runs in the browser only, as the server would throw the answer away.
   if (!import.meta.server) {
     const { $liveUpdates } = useNuxtApp()
-    run(true)
+    request(true)
     watch(isAllowed, () => {
-      run(true)
+      request(true)
     })
+    watch(
+      () => state.value.refreshRequests,
+      () => {
+        if (state.value.pages === 0) {
+          request(true)
+        }
+      },
+    )
     const unsubscribes = [
       $liveUpdates.onChat(handleEvent),
       // The events of the gap are lost, so the count loads again.
       $liveUpdates.onReconnect(() => {
         if (state.value.pages === 0) {
-          run(true)
+          request(true)
         }
       }),
     ]
     onScopeDispose(() => {
+      lifecycle.isDisposed = true
+      if (retry.timer !== null) {
+        clearTimeout(retry.timer)
+      }
       unsubscribes.forEach((unsubscribe) => {
         unsubscribe()
       })

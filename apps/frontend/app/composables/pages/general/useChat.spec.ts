@@ -480,6 +480,8 @@ describe('useChat', () => {
     const $chat = await setup()
     const shared = useChatUnreadState()
     expect(shared.value.pages).toBe(1)
+    // A badge's answer asked for before the page opened is dropped.
+    expect(shared.value.generation).toBe(1)
 
     publishChatEvent({
       kind: 'message.created',
@@ -497,6 +499,7 @@ describe('useChat', () => {
 
     scope.stop()
     expect(shared.value.pages).toBe(0)
+    expect(shared.value.generation).toBe(2)
   })
 
   it('refetches the sidebar on conversation.changed', async () => {

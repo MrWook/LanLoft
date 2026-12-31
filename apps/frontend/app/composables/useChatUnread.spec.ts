@@ -56,9 +56,26 @@ const message = (
   ...overrides,
 })
 
+type ListAnswer = { conversations: ChatConversation[] } | null
+
 let conversations: ChatConversation[]
 let blocks: { id: number; nickname: string }[]
 let scope: EffectScope
+// The answers of the next list requests, in order; a request past them gets the current conversations.
+let nextListAnswers: Promise<ListAnswer>[]
+
+// Holds the next list request until the spec answers it, so a spec can send events while it is on its way.
+const holdListAnswer = () => {
+  const answer: { resolve: (value: ListAnswer) => void } = {
+    resolve: () => undefined,
+  }
+  nextListAnswers.push(
+    new Promise<ListAnswer>((resolve) => {
+      answer.resolve = resolve
+    }),
+  )
+  return answer
+}
 
 const listCalls = () =>
   vi
@@ -93,10 +110,11 @@ describe('useChatUnread', () => {
       }),
     ]
     blocks = []
+    nextListAnswers = []
     vi.mocked(useApiCall).mockReset()
     vi.mocked(useApiCall).mockImplementation((url) => {
       if (url === '/general/chat') {
-        return Promise.resolve({ conversations })
+        return nextListAnswers.shift() ?? Promise.resolve({ conversations })
       }
       if (url === '/profile/chat-blocks') {
         return Promise.resolve(blocks)
@@ -107,6 +125,7 @@ describe('useChatUnread', () => {
 
   afterEach(() => {
     scope.stop()
+    vi.useRealTimers()
   })
 
   it('loads the count once on start', async () => {
@@ -244,6 +263,211 @@ describe('useChatUnread', () => {
 
     expect(count.value).toBe(3)
     expect(listCalls()).toHaveLength(1)
+  })
+
+  it('counts a message again that arrived while a refetch was on its way', async () => {
+    const { count } = await setup()
+    const answer = holdListAnswer()
+
+    publishChatEvent({ kind: 'conversation.changed', conversationId: 10 })
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 11,
+      message: message(6, { conversationId: 11 }),
+    })
+    // The answer was read before message 6 was sent.
+    answer.resolve({ conversations })
+    await flushPromises()
+
+    expect(count.value).toBe(4)
+  })
+
+  it('does not count a message twice that the refetch already counted', async () => {
+    const { count } = await setup()
+    const answer = holdListAnswer()
+
+    publishChatEvent({ kind: 'conversation.changed', conversationId: 10 })
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 11,
+      message: message(6, { conversationId: 11 }),
+    })
+    answer.resolve({
+      conversations: [
+        conversation({ unreadCount: 2 }),
+        conversation({ id: 11, unreadCount: 2, lastMessageId: 6 }),
+      ],
+    })
+    await flushPromises()
+
+    expect(count.value).toBe(4)
+  })
+
+  it('drops an answer that a chat page opened or closed in the meantime', async () => {
+    const { count } = await setup()
+    const state = useChatUnreadState()
+    const answer = holdListAnswer()
+
+    publishChatEvent({ kind: 'conversation.changed', conversationId: 10 })
+    // A chat page opens, writes what it shows and closes again before the answer arrives.
+    state.value.pages += 1
+    state.value.generation += 1
+    state.value.byConversation = { 10: { unreadCount: 0, lastMessageId: 5 } }
+    state.value.pages -= 1
+    state.value.generation += 1
+    answer.resolve({ conversations })
+    await flushPromises()
+
+    expect(count.value).toBe(0)
+  })
+
+  it('sends one request and queues one for many messages of unknown conversations', async () => {
+    await setup()
+    const answer = holdListAnswer()
+    const unknownIds = [20, 21, 22, 23, 24]
+    const listed = unknownIds.map((id) =>
+      conversation({ id, unreadCount: 1, lastMessageId: id }),
+    )
+
+    unknownIds.forEach((id) => {
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: id,
+        message: message(id, { conversationId: id }),
+      })
+    })
+    expect(listCalls()).toHaveLength(2)
+
+    answer.resolve({ conversations: [...conversations, ...listed] })
+    await flushPromises()
+
+    expect(listCalls()).toHaveLength(2)
+  })
+
+  it('asks once more after the answer for a conversation it still lacks', async () => {
+    const { count } = await setup()
+    const answer = holdListAnswer()
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 20,
+      message: message(6, { conversationId: 20 }),
+    })
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 21,
+      message: message(7, { conversationId: 21 }),
+    })
+    conversations = [
+      ...conversations,
+      conversation({ id: 20, unreadCount: 1, lastMessageId: 6 }),
+      conversation({ id: 21, unreadCount: 1, lastMessageId: 7 }),
+    ]
+    // The first answer was read before conversation 21 existed.
+    answer.resolve({ conversations: conversations.slice(0, 3) })
+    await flushPromises()
+
+    expect(listCalls()).toHaveLength(3)
+    expect(count.value).toBe(5)
+  })
+
+  it('asks nothing per message before the first load answered', async () => {
+    const answer = holdListAnswer()
+    const { count } = await setup()
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 20,
+      message: message(6, { conversationId: 20 }),
+    })
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 20,
+      message: message(7, { conversationId: 20 }),
+    })
+    answer.resolve({
+      conversations: [
+        ...conversations,
+        conversation({ id: 20, unreadCount: 2, lastMessageId: 7 }),
+      ],
+    })
+    await flushPromises()
+
+    expect(listCalls()).toHaveLength(1)
+    expect(count.value).toBe(5)
+  })
+
+  it('retries a failed load with a growing wait and no request per message', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    nextListAnswers.push(Promise.resolve(null), Promise.resolve(null))
+    const { count } = await setup()
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 20,
+      message: message(6, { conversationId: 20 }),
+    })
+    await flushPromises()
+    expect(listCalls()).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(listCalls()).toHaveLength(2)
+
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(listCalls()).toHaveLength(2)
+
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(listCalls()).toHaveLength(3)
+    expect(count.value).toBe(3)
+  })
+
+  it('refetches when a message of a conversation with unread ones is deleted', async () => {
+    const { count } = await setup()
+
+    conversations = [conversation({ unreadCount: 1 })]
+    publishChatEvent({
+      kind: 'message.deleted',
+      conversationId: 10,
+      messageId: 5,
+    })
+    await flushPromises()
+
+    expect(listCalls()).toHaveLength(2)
+    expect(count.value).toBe(1)
+  })
+
+  it('asks nothing when a message of a read conversation is deleted', async () => {
+    conversations = [conversation({ unreadCount: 0 })]
+    await setup()
+
+    publishChatEvent({
+      kind: 'message.deleted',
+      conversationId: 10,
+      messageId: 5,
+    })
+    await flushPromises()
+
+    expect(listCalls()).toHaveLength(1)
+  })
+
+  it('loads the count and the blocks again when asked to, e.g. after an unblock', async () => {
+    const { count } = await setup()
+
+    conversations = [conversation({ unreadCount: 6 })]
+    useChatUnreadState().value.refreshRequests += 1
+    await nextTick()
+    await flushPromises()
+
+    expect(listCalls()).toHaveLength(2)
+    expect(count.value).toBe(6)
+    expect(
+      vi
+        .mocked(useApiCall)
+        .mock.calls.filter(([url]) => url === '/profile/chat-blocks'),
+    ).toHaveLength(2)
   })
 
   it('asks nothing and shows nothing without the chat', async () => {
