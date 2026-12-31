@@ -79,6 +79,7 @@
               :hint="$t('pages.settings.gameServerPollAgentTokenHint')"
               :rules="[agentTokenRule]"
               persistent-hint
+              @blur="trimToken"
             >
               <template #append-inner>
                 <VBtn
@@ -97,7 +98,7 @@
                     $t('pages.settings.gameServerPollAgentTokenCopy')
                   "
                   :title="$t('pages.settings.gameServerPollAgentTokenCopy')"
-                  :disabled="form.gameServerPollAgentToken === ''"
+                  :disabled="form.gameServerPollAgentToken.trim() === ''"
                   variant="text"
                   size="small"
                   @click="copyToken"
@@ -376,6 +377,11 @@ onMounted(async () => {
 const generateToken = () => {
   form.value.gameServerPollAgentToken = generateAgentToken()
 }
+// A pasted token often brings a space or a line break along, which the copy button and the agent's config would keep.
+const trimToken = () => {
+  form.value.gameServerPollAgentToken =
+    form.value.gameServerPollAgentToken.trim()
+}
 const toast = useToast()
 const tokenField = ref<{ $el: HTMLElement } | null>(null)
 // The LAN is usually served over plain http, where browsers have no clipboard api, so the selected text of the field
@@ -394,6 +400,8 @@ const copyText = async (text: string) => {
 }
 const copyToken = async () => {
   try {
+    // the buttons inside the field keep its focus, so a copy does not blur it
+    trimToken()
     await copyText(form.value.gameServerPollAgentToken)
     toast.success($i18n.t('pages.settings.gameServerPollAgentTokenCopied'))
   } catch {

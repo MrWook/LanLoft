@@ -631,6 +631,30 @@ describe('settings page', () => {
     expect(sentBody().settings.gameServerPollAgentToken).toBe(token)
   })
 
+  it('should drop the spaces around a pasted token once the field is left, so the copy has none', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    await renderPage()
+    const token = 'p'.repeat(32)
+    const field = screen.getByLabelText(
+      'pages.settings.gameServerPollAgentToken',
+    )
+
+    await userEvent.click(field)
+    await userEvent.paste(` ${token}\n`)
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.settings.gameServerPollAgentTokenCopy',
+      }),
+    )
+
+    expect(field).toHaveValue(token)
+    expect(writeText).toHaveBeenCalledWith(token)
+  })
+
   it('should not save a token with a space inside', async () => {
     await renderPage()
 
