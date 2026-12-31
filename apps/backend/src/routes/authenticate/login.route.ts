@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import bcrypt from 'bcrypt'
 import { addDays } from 'date-fns'
-import { UserStatus } from '@repo/shared/src/db/schema/users'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import {
   loginBodySchema,
   loginPayloadSchema,

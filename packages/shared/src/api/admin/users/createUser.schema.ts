@@ -1,5 +1,6 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { insertUsersSchema, UserStatus } from '../../../db/schema/users'
+import { insertUsersSchema } from '../../../db/schema/users'
+import { UserStatus } from '../../typeList.schema'
 
 export const createUserBodySchema = Type.Object({
   username: Type.String(),

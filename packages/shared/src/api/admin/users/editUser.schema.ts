@@ -1,6 +1,6 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
-import { UserStatus } from '../../../db/schema/users'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
+import { UserStatus } from '../../typeList.schema'
 
 export const editUserParamsSchema = Type.Object({
   id: Type.Number(),

@@ -62,12 +62,11 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useUsers from '~/composables/pages/admin/useUsers'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
-
-export type ModelEdit = Omit<ListUserEntry, 'isSuper'>
+import { type CreateUserBodySchema } from '@repo/shared/src/api/admin/users/createUser.schema'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
-  data?: Omit<ModelEdit, 'password'>
+  data?: Omit<ListUserEntry, 'password'>
 }
 
 const props = defineProps<Props>()
@@ -84,7 +83,7 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const model = ref<Omit<ModelEdit, 'id'>>({
+const model = ref<CreateUserBodySchema>({
   username: '',
   password: '',
   permissionGroupId: 1,
@@ -119,7 +118,7 @@ watch(
   () => props.data!,
   async (newModelData: ListUserEntry) => {
     if (newModelData) {
-      const newModel: Omit<ModelEdit, 'id'> = {
+      const newModel: CreateUserBodySchema = {
         username: newModelData.username,
         password: '',
         permissionGroupId: newModelData.permissionGroupId,
@@ -135,7 +134,7 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await $users.apiCreate(props.data!.id, model.value)
+  const success = await $users.apiUpdate(props.data!.id, model.value)
 
   if (success) {
     $emit('edit', {
@@ -156,6 +155,6 @@ const permissionGroups = computed(() => {
 })
 
 const statusOptions = computed(() => {
-  return $types.types.userStatus || []
+  return $types.types.value.userStatus || []
 })
 </script>

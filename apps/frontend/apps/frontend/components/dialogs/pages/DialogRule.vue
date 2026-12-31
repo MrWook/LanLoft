@@ -1,0 +1,124 @@
+<template>
+  <DialogEditAdd
+    v-model="isDialogOpen"
+    :title="$t('pages.rules.dialog.header')"
+    :is-edit="isEdit"
+    @save="onSave"
+    @edit="onEdit"
+  >
+    <template #default>
+      <VRow>
+        <VCol cols="12">
+          <VTextField
+            v-model="model.text"
+            name="text"
+            :label="$t('pages.rules.dialog.text')"
+            autocomplete="new-text"
+            :rules="[ruleRequire]"
+            type="text"
+          />
+        </VCol>
+        <VCol cols="12">
+          <VAutocomplete
+            v-model="model.language"
+            name="language"
+            :label="$t('pages.rules.dialog.language')"
+            :rules="[ruleRequire]"
+            :items="languages"
+            item-title="name"
+            item-value="id"
+          />
+        </VCol>
+      </VRow>
+    </template>
+  </DialogEditAdd>
+</template>
+
+<script lang="ts" setup>
+import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
+import { ruleRequire } from '~/utils/formRules'
+import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
+import useTypes from '~/composables/useTypes'
+import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useRules from '~/composables/pages/general/useRules'
+import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
+import type { CreateRuleBodySchema } from '@repo/shared/src/api/general/rules/createRule.schema'
+
+export interface Props extends LayoutWidgetFormProps {
+  modelValue: boolean
+  data?: ListRulesEntry
+}
+
+const props = defineProps<Props>()
+const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
+const isDialogOpen = useModelWrapper<boolean>(props)
+
+const isEdit = computed(() => {
+  return Boolean(props.data)
+})
+
+const dialogClose = () => {
+  isDialogOpen.value = false
+}
+
+const model = ref<CreateRuleBodySchema>({
+  language: '',
+  text: '',
+})
+
+const resetForm = () => {
+  model.value = {
+    language: '',
+    text: '',
+  }
+}
+
+const $rules = useRules()
+// add
+const onSave = async () => {
+  const response = await $rules.apiCreate(model.value)
+  if (response) {
+    $emit('save', {
+      ...model.value,
+      id: response.id,
+    })
+    resetForm()
+    dialogClose()
+  }
+}
+
+// Edit
+watch(
+  () => props.data!,
+  async (newModelData: ListRulesEntry) => {
+    if (newModelData) {
+      const newModel: CreateRuleBodySchema = {
+        language: newModelData.language,
+        text: newModelData.text,
+      }
+      model.value = newModel
+    } else {
+      resetForm()
+    }
+  },
+  { immediate: true },
+)
+
+const onEdit = async () => {
+  const success = await $rules.apiUpdate(props.data!.id, model.value)
+
+  if (success) {
+    $emit('edit', {
+      ...model.value,
+      id: props.data!.id,
+    })
+    resetForm()
+    dialogClose()
+  }
+}
+
+// todo generlize
+const languages = computed(() => {
+  return ['de', 'en']
+})
+</script>

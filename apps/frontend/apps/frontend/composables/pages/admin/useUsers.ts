@@ -1,28 +1,35 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
+import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 import {
-  type ListUserEntry,
-  type ListUserPayloadSchema,
-} from '@repo/shared/src/api/admin/users/listUser.schema'
-import { type CreateUserPayloadSchema } from '@repo/shared/src/api/admin/users/createUser.schema'
-import { type EditUserPayloadSchema } from '@repo/shared/src/api/admin/users/editUser.schema'
+  type CreateUserBodySchema,
+  type CreateUserPayloadSchema,
+} from '@repo/shared/src/api/admin/users/createUser.schema'
+import {
+  type EditUserBodySchema,
+  type EditUserPayloadSchema,
+} from '@repo/shared/src/api/admin/users/editUser.schema'
 import { type RemoveUserPayloadSchema } from '@repo/shared/src/api/admin/users/removeUser.schema'
 
 export default function useUsers() {
   const apiBasePath = '/admin/users'
 
   const apiList = async () => {
-    return await useApiCall<ListUserPayloadSchema>(apiBasePath, {})
+    const response = await useApiCall<ListUserPayloadSchema>(apiBasePath, {})
+    if (!response) {
+      return []
+    }
+    return response
   }
 
-  const apiCreate = async (body: Omit<ListUserEntry, 'id'>) => {
+  const apiCreate = async (body: CreateUserBodySchema) => {
     return await useApiCall<CreateUserPayloadSchema>(apiBasePath, {
       method: 'post',
       body,
     })
   }
 
-  const apiUpdate = async (id: number, body: Omit<ListUserEntry, 'id'>) => {
+  const apiUpdate = async (id: number, body: EditUserBodySchema) => {
     return await useApiCall<EditUserPayloadSchema>(`${apiBasePath}/${id}`, {
       method: 'put',
       body,

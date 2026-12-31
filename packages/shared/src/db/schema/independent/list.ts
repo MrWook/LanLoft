@@ -6,7 +6,6 @@ import {
   int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 
 export enum ListTypes {
   RULE = 'rule',
@@ -38,4 +37,5 @@ export type ListsTableNew = typeof listsTable.$inferInsert // insert type
 export const insertListsSchema = createInsertSchema(listsTable)
 // Schema for selecting a user - can be used to validate API responses
 
-export const selectListsSchema = Type.Array(createSelectSchema(listsTable))
+// Schema for selecting a user - can be used to validate API responses
+export const selectListEntry = createSelectSchema(listsTable)

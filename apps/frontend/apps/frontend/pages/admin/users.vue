@@ -32,13 +32,13 @@
         </template>
       </VDataTable>
     </VCol>
-    <!--    <DialogUser-->
-    <!--      v-if="$users.isAllowedToAdd || $users.isAllowedToUpdate"-->
-    <!--      v-model="isDialogEditAddOpen"-->
-    <!--      :data="editData!"-->
-    <!--      @save="refresh"-->
-    <!--      @edit="refresh"-->
-    <!--    />-->
+    <DialogUser
+      v-if="$users.isAllowedToAdd || $users.isAllowedToUpdate"
+      v-model="isDialogEditAddOpen"
+      :data="editData!"
+      @save="refresh"
+      @edit="refresh"
+    />
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
@@ -54,6 +54,7 @@ import useUsers from '~/composables/pages/admin/useUsers'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import DialogUser from '~/components/dialogs/pages/DialogUser.vue'
 import useTypes from '~/composables/useTypes'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
@@ -74,7 +75,7 @@ const $i18n = useI18n()
 useHead({
   title: $i18n.t('menu.admin.users'),
 })
-// here is custom page stuff
+
 const headers: DataTableHeader[] = [
   {
     title: $i18n.t('pages.users.table.username'),

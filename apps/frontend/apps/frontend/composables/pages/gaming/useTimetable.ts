@@ -4,9 +4,9 @@ import {
   type ListTimetablePayloadSchema,
   type TimetableEntry,
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
-import { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
-import { EditTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/editTimetable.schema'
-import { RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/timetable/removeTimetable.schema'
+import { type CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
+import { type EditTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/editTimetable.schema'
+import { type RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/timetable/removeTimetable.schema'
 
 export default function useTimetable() {
   const apiBasePath = '/gaming/timetable'
