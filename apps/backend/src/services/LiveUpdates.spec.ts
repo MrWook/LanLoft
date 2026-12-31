@@ -390,6 +390,157 @@ describe('LiveUpdatesService', () => {
       expect(client.close).not.toHaveBeenCalled()
     })
 
+    it('should keep the old rights when a plain heartbeat lookup fails', async () => {
+      const service = createService()
+      const verify = vi
+        .fn<() => Promise<RequestUser | null>>()
+        .mockRejectedValue(new Error('db down'))
+      const client = await addUserClient(service, attendee, verify)
+      client.ping.mockImplementation(() => client.emit('pong'))
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      client.send.mockClear()
+      service.sendToHolders('chatList', event)
+
+      expect(client.close).not.toHaveBeenCalled()
+      expect(client.send).toHaveBeenCalledOnce()
+    })
+
+    it('should drop the rights when verify fails during a forced reload and restore them on the heartbeat', async () => {
+      const service = createService()
+      const verify = vi
+        .fn<() => Promise<RequestUser | null>>()
+        .mockRejectedValueOnce(new Error('db down'))
+        .mockResolvedValue(attendee)
+      const client = await addUserClient(service, attendee, verify)
+      client.ping.mockImplementation(() => client.emit('pong'))
+
+      service.publish([LiveUpdateTopic.USERS])
+      await vi.advanceTimersByTimeAsync(delay)
+      client.send.mockClear()
+      service.sendToHolders('chatList', event)
+      expect(client.send).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      service.sendToHolders('chatList', event)
+      expect(client.send).toHaveBeenCalledOnce()
+    })
+
+    it('should drop the rights when the permissions fail to load and retry on the heartbeat', async () => {
+      const loadHeld = vi
+        .fn<(id: number) => Promise<readonly string[]>>()
+        .mockResolvedValueOnce(['chatList'])
+        .mockRejectedValueOnce(new Error('db down'))
+        .mockResolvedValue(['chatList'])
+      const service = createService(loadHeld)
+      const client = await addUserClient(service, attendee)
+      client.ping.mockImplementation(() => client.emit('pong'))
+
+      service.publish([LiveUpdateTopic.PERMISSIONS])
+      await vi.advanceTimersByTimeAsync(delay)
+      client.send.mockClear()
+      service.sendToHolders('chatList', event)
+      expect(client.send).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      service.sendToHolders('chatList', event)
+      expect(client.send).toHaveBeenCalledOnce()
+    })
+
+    it('should retry a failed first load on the heartbeat', async () => {
+      const loadHeld = vi
+        .fn<(id: number) => Promise<readonly string[]>>()
+        .mockRejectedValueOnce(new Error('db down'))
+        .mockResolvedValue(['chatList'])
+      const service = createService(loadHeld)
+      const client = await addUserClient(service, attendee)
+      client.ping.mockImplementation(() => client.emit('pong'))
+      service.sendToHolders('chatList', event)
+      expect(client.send).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      service.sendToHolders('chatList', event)
+
+      expect(client.send).toHaveBeenCalledOnce()
+    })
+
+    it('should not fail when a socket closes while its permissions load', async () => {
+      let resolveLoad: (held: readonly string[]) => void = () => undefined
+      const service = createService(
+        () =>
+          new Promise((resolve) => {
+            resolveLoad = resolve
+          }),
+      )
+      const client = createClient()
+      service.addClient(client as unknown as WebSocket, {
+        user: attendee,
+        verify: async () => attendee,
+      })
+
+      client.emit('close')
+      resolveLoad(['chatList'])
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(service.hasOpenSocket(1)).toBe(false)
+      service.sendToHolders('chatList', event)
+      expect(client.send).not.toHaveBeenCalled()
+    })
+
+    it('should let the newest permission load win when two finish out of order', async () => {
+      const resolvers: ((held: readonly string[]) => void)[] = []
+      const service = createService(
+        () =>
+          new Promise((resolve) => {
+            resolvers.push(resolve)
+          }),
+      )
+      const client = createClient()
+      service.addClient(client as unknown as WebSocket, {
+        user: attendee,
+        verify: async () => attendee,
+      })
+
+      service.publish([LiveUpdateTopic.PERMISSIONS])
+      await vi.advanceTimersByTimeAsync(delay)
+      expect(resolvers).toHaveLength(2)
+      // the newer load answers first, the older one later with the old rights
+      resolvers[1]?.([])
+      await vi.advanceTimersByTimeAsync(0)
+      resolvers[0]?.(['chatList'])
+      await vi.advanceTimersByTimeAsync(0)
+      client.send.mockClear()
+      service.sendToHolders('chatList', event)
+
+      expect(client.send).not.toHaveBeenCalled()
+    })
+
+    it('should let the newest lookup win when two finish out of order', async () => {
+      const resolvers: ((user: RequestUser | null) => void)[] = []
+      const service = createService()
+      const client = await addUserClient(
+        service,
+        attendee,
+        () =>
+          new Promise((resolve) => {
+            resolvers.push(resolve)
+          }),
+      )
+      client.ping.mockImplementation(() => client.emit('pong'))
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      service.publish([LiveUpdateTopic.USERS])
+      await vi.advanceTimersByTimeAsync(delay)
+      expect(resolvers).toHaveLength(2)
+      resolvers[1]?.(attendee)
+      await vi.advanceTimersByTimeAsync(0)
+      // the older lookup says the user is gone, but it is outdated
+      resolvers[0]?.(null)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(client.close).not.toHaveBeenCalled()
+    })
+
     it('should still batch the topics for guests and users alike', async () => {
       const service = createService()
       const guest = addClient(service)

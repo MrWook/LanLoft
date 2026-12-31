@@ -15,6 +15,11 @@ export interface LiveUpdatesSession {
 
 interface SocketSession extends LiveUpdatesSession {
   held: ReadonlySet<string>
+  // Counts the lookups and the permission loads of the socket, so only the latest one of each applies
+  verifyRequests: number
+  heldRequests: number
+  // A reload failed, so the next heartbeat loads the permissions again
+  isStale: boolean
 }
 
 // The close code of a socket whose user is gone, blocked or has to log in again
@@ -63,7 +68,13 @@ class LiveUpdatesService {
       this.alive.add(client)
     })
     if (session) {
-      this.sessions.set(client, { ...session, held: new Set() })
+      this.sessions.set(client, {
+        ...session,
+        held: new Set(),
+        verifyRequests: 0,
+        heldRequests: 0,
+        isStale: false,
+      })
       this.userConnected(session.user.userId)
       void this.reloadHeld(client)
     }
@@ -148,7 +159,10 @@ class LiveUpdatesService {
       }
       this.alive.delete(client)
       client.ping()
-      void this.verifySession(client, false)
+      void this.verifySession(
+        client,
+        this.sessions.get(client)?.isStale ?? false,
+      )
     })
   }
 
@@ -196,18 +210,28 @@ class LiveUpdatesService {
     if (!session) {
       return
     }
+    session.heldRequests += 1
+    const request = session.heldRequests
+    const groupId = session.user.permissionGroupId
+    let held: ReadonlySet<string> | null = null
     try {
-      const held = await this.loadHeldPermissions(
-        session.user.permissionGroupId,
-      )
-      // The socket may have closed, or the user may have moved to another group, while the permissions loaded
-      const current = this.sessions.get(client)
-      if (current?.user.permissionGroupId === session.user.permissionGroupId) {
-        current.held = new Set(held)
-      }
+      held = new Set(await this.loadHeldPermissions(groupId))
     } catch {
-      // The old permissions stay until the next change
+      // Handled below, the same way for the sockets that closed meanwhile
     }
+    // The socket may have closed, or a newer load may have started, while this one ran
+    const current = this.sessions.get(client)
+    if (current?.heldRequests !== request) {
+      return
+    }
+    if (held) {
+      current.held = held
+      current.isStale = false
+      return
+    }
+    // Rights that can't be confirmed are none, until the heartbeat loads them again
+    current.held = new Set()
+    current.isStale = true
   }
 
   // Reads the user again: a user who is gone or blocked loses the socket, a changed group loads its permissions
@@ -216,16 +240,23 @@ class LiveUpdatesService {
     if (!session) {
       return
     }
+    session.verifyRequests += 1
+    const request = session.verifyRequests
     let user: RequestUser | null
     try {
       user = await session.verify()
     } catch {
-      // A failed lookup says nothing about the user, so the socket stays
+      // A failed lookup says nothing about the user, so the socket stays, but a forced reload can't confirm the rights
+      const failed = this.sessions.get(client)
+      if (isForcingReload && failed?.verifyRequests === request) {
+        failed.held = new Set()
+        failed.isStale = true
+      }
       return
     }
-    // The socket may have closed while the lookup ran
+    // The socket may have closed, or a newer lookup may have started, while this one ran
     const current = this.sessions.get(client)
-    if (!current) {
+    if (current?.verifyRequests !== request) {
       return
     }
     if (!user) {
@@ -235,6 +266,9 @@ class LiveUpdatesService {
     const hasMovedGroup =
       user.permissionGroupId !== current.user.permissionGroupId
     current.user = user
+    if (hasMovedGroup) {
+      current.held = new Set()
+    }
     if (isForcingReload || hasMovedGroup) {
       await this.reloadHeld(client)
     }
