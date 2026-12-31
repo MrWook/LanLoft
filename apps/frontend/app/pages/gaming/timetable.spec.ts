@@ -838,6 +838,35 @@ describe('timetable page', () => {
       expect($timetable.toggleReminder).not.toHaveBeenCalled()
     })
 
+    it('should keep the bell of a tournament while its check-in is open before its start', async () => {
+      mockTimetable({ isAllowedToRemindTournament: true }, [
+        { ...tournament, checkInOpen: true },
+        {
+          ...tournament,
+          tournamentId: 8,
+          title: 'Started Cup',
+          start: '2026-10-16T13:30:00.000Z',
+          checkInOpen: true,
+        },
+      ])
+
+      await renderPage()
+
+      // both count as running, but only the one before its start is reminded of yet
+      expect(
+        shownEvents().map((event) => [event.status, event.remindable]),
+      ).toEqual([
+        ['running', true],
+        ['running', false],
+      ])
+      expect(
+        screen.getByRole('button', { name: 'bell Rocket League Cup' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'bell Started Cup' }),
+      ).not.toBeInTheDocument()
+    })
+
     it('should ring no bell on a tournament with the permission of the entries alone', async () => {
       mockTimetable({ isAllowedToRemind: true, reminders: [7] }, [tournament])
 
