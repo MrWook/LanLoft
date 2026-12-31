@@ -20,6 +20,7 @@ const download = (id: number) => ({
   agentFileSize: null,
   categoryId: null,
   categoryName: null,
+  categoryPosition: null,
   gameName: null,
   isMustHave: false,
   fetchCount: 0,

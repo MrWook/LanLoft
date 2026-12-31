@@ -13,7 +13,8 @@ from walking around with a USB stick.
    - **Upload:** pick the file. Up to 8 GiB. LanLoft works out its size and checksum itself. Keep the page open
      while it uploads: the dialog closes once the file is in.
    - **Link:** paste the address. Use this for a game on a network share or a Steam link.
-4. Save.
+4. If you like, pick a **Category**, a **Game** and the **Must-have** switch (see below).
+5. Save.
 
 ![The downloads page](../../e2e/visual/__screenshots__/darwin/pages/downloads.png)
 
@@ -26,6 +27,24 @@ them.
 For a link you may type the size and the SHA-256 checksum yourself. Both are optional. With a checksum, attendees can
 check that a big download arrived intact.
 :::
+
+## Categories, games and must-haves
+
+The downloads page shows its downloads in sections, one per **category**, for example "Games", "Patches" and "Tools".
+A section can be folded; all of them start open. Downloads without a category come last, under **Other**, and an
+empty section is not shown.
+
+- **Categories:** **Categories** at the top of the page opens the list. Add one, rename it, remove it, and move it up
+  or down: the sections follow that order. Removing a category keeps its downloads, they move to **Other**.
+- **Game:** a download can belong to a game of the games list. The card shows the game as a chip. Pick it in the form;
+  an organizer who may not see the games list keeps the game a download already has but cannot pick another.
+- **Must-have:** switch it on for what everyone needs before the party, such as the ETI client. A must-have is listed
+  first in its section, carries a badge, and is named in the notification and the dialog after a sign-up, with a link to
+  this page.
+- **Search:** the field above the sections finds a download by its title, description, game or category, whatever the
+  case or accents. Opening the page as `/general/downloads?game=Quake` starts with the search for that game.
+
+Only whoever may edit downloads sees the **Categories** button.
 
 ## Download counts
 

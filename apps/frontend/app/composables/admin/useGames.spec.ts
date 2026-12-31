@@ -74,6 +74,7 @@ describe('useGames', () => {
   })
 
   it.each([
+    ['isAllowedToList', 'gamesList'],
     ['isAllowedToUpdateData', 'gamesUpdateData'],
     ['isAllowedToMerge', 'gamesMerge'],
   ] as const)('should grant %s with %s', (permission, routeName) => {

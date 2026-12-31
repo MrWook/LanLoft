@@ -50,6 +50,7 @@ const mockGames = (permissions: Permissions = {}) => {
     apiList: vi.fn().mockResolvedValue(games),
     apiUpdateData: vi.fn(),
     apiMerge: vi.fn().mockResolvedValue({ success: true }),
+    isAllowedToList: computed(() => true),
     isAllowedToUpdateData: computed(
       () => permissions.isAllowedToUpdateData ?? false,
     ),

@@ -30,6 +30,38 @@
             auto-grow
           />
         </VCol>
+        <VCol cols="12" sm="6">
+          <VSelect
+            v-model="model.categoryId"
+            :items="categories"
+            item-title="name"
+            item-value="id"
+            :label="$t('pages.downloads.dialog.category')"
+            :hint="$t('pages.downloads.dialog.categoryHint')"
+            persistent-hint
+            clearable
+          />
+        </VCol>
+        <VCol cols="12" sm="6">
+          <VAutocomplete
+            v-model="model.gameName"
+            :items="gameNames"
+            :label="$t('pages.downloads.dialog.game')"
+            :hint="$t('pages.downloads.dialog.gameHint')"
+            persistent-hint
+            clearable
+          />
+        </VCol>
+        <VCol cols="12">
+          <VSwitch
+            v-model="model.isMustHave"
+            :label="$t('pages.downloads.dialog.mustHave')"
+            :hint="$t('pages.downloads.dialog.mustHaveHint')"
+            persistent-hint
+            color="primary"
+            hide-details="auto"
+          />
+        </VCol>
         <VCol v-if="agentFile" cols="12">
           <VAlert
             type="info"
@@ -153,6 +185,8 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useDownloads from '~/composables/pages/general/useDownloads'
+import useGames from '~/composables/admin/useGames'
+import type { DownloadCategory } from '@repo/shared/src/api/admin/downloadCategories/downloadCategories.schema'
 import formatBytes from '~/utils/formatBytes'
 import {
   DOWNLOAD_CHECKSUM_PATTERN,
@@ -169,9 +203,11 @@ export interface Props extends LayoutWidgetFormProps {
   data?: ListDownloadsEntry
   // a loose file of the download agent to publish, for an add only
   agentFile?: { name: string; size: number }
+  // the page loads them for an editor, in their order
+  categories?: readonly DownloadCategory[]
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { categories: () => [] })
 const isEdit = computed(() => Boolean(props.data))
 const $config = useRuntimeConfig()
 const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
@@ -189,6 +225,9 @@ const emptyModel = () => ({
   url: '',
   size: '',
   checksum: '',
+  categoryId: null as number | null,
+  gameName: null as string | null,
+  isMustHave: false,
 })
 const model = ref(emptyModel())
 const source = ref<'file' | 'link'>('file')
@@ -216,6 +255,9 @@ useFillOnOpen(props, (download) => {
         ? String(download.size)
         : '',
     checksum: download.url !== null ? (download.checksum ?? '') : '',
+    categoryId: download.categoryId,
+    gameName: download.gameName,
+    isMustHave: download.isMustHave,
   }
   source.value = download.url === null ? 'file' : 'link'
 })
@@ -260,15 +302,45 @@ const ruleChecksum = (value: string) =>
   $i18n.t('pages.downloads.dialog.checksumInvalid')
 
 const $downloads = useDownloads()
+
+// The game list belongs to another permission, so an editor without it keeps the game the download has but cannot pick another.
+const $games = useGames()
+const knownGameNames = ref<readonly string[]>([])
+const loadGameNames = async () => {
+  if (!$games.isAllowedToList.value) {
+    return
+  }
+  const games = await $games.apiList()
+  if (games) {
+    knownGameNames.value = games.map(({ name }) => name)
+  }
+}
+watch(
+  isDialogOpen,
+  async (isOpen) => {
+    if (isOpen) {
+      await loadGameNames()
+    }
+  },
+  { immediate: true },
+)
+const gameNames = computed(() => {
+  const { gameName } = model.value
+  return gameName === null || knownGameNames.value.includes(gameName)
+    ? knownGameNames.value
+    : [gameName, ...knownGameNames.value]
+})
 // only the fields of the chosen source are sent, so a hidden field cannot make the download both
 const formBody = () => {
-  const { description, image } = model.value
+  const { description, image, categoryId, gameName, isMustHave } = model.value
+  // The edit is a full save, so these go out every time and an emptied one resets.
+  const grouping = { categoryId, gameName, isMustHave }
   const name = model.value.name.trim()
   if (props.agentFile) {
-    return { name, description, image, agentFile: props.agentFile }
+    return { name, description, image, agentFile: props.agentFile, ...grouping }
   }
   return source.value === 'file'
-    ? { name, description, file: model.value.file, image }
+    ? { name, description, file: model.value.file, image, ...grouping }
     : {
         name,
         description,
@@ -276,6 +348,7 @@ const formBody = () => {
         size: model.value.size.trim(),
         checksum: model.value.checksum.trim(),
         image,
+        ...grouping,
       }
 }
 

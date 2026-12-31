@@ -17,6 +17,10 @@ export interface DownloadsCreateBody {
   checksum?: string
   // a loose file of the download agent, published instead of an upload or a link
   agentFile?: { name: string; size: number }
+  // The edit is a full save, so the dialog always sends all three: null clears the category or the game.
+  categoryId?: number | null
+  gameName?: string | null
+  isMustHave?: boolean
 }
 
 export default function useDownloads() {
@@ -61,6 +65,15 @@ export default function useDownloads() {
     formData.append('name', body.name)
     if (body.description.trim()) {
       formData.append('description', body.description)
+    }
+    if (body.categoryId !== undefined) {
+      formData.append('categoryId', String(body.categoryId ?? ''))
+    }
+    if (body.gameName !== undefined) {
+      formData.append('gameName', body.gameName ?? '')
+    }
+    if (body.isMustHave !== undefined) {
+      formData.append('isMustHave', String(body.isMustHave))
     }
     // an empty field is left out, so the backend stores no value for it
     for (const field of ['url', 'size', 'checksum'] as const) {

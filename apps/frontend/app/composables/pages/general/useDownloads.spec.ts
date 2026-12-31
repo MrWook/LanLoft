@@ -99,6 +99,43 @@ describe('useDownloads', () => {
     expect(formData.get('image')).toBe(image)
   })
 
+  it('should send the category, the game and the must-have flag', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ id: 4 })
+
+    await useDownloads().apiCreate({
+      name: 'Patch',
+      description: '',
+      file: new File(['zip'], 'patch.zip'),
+      image: new File(['png'], 'patch.png'),
+      categoryId: 3,
+      gameName: 'Quake',
+      isMustHave: true,
+    })
+
+    const formData = vi.mocked(useApiCall).mock.calls[0][1].body as FormData
+    expect(formData.get('categoryId')).toBe('3')
+    expect(formData.get('gameName')).toBe('Quake')
+    expect(formData.get('isMustHave')).toBe('true')
+  })
+
+  it('should send empty fields for no category and no game, since an edit is a full save', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ id: 3 })
+
+    await useDownloads().apiEdit(3, {
+      name: 'Patch',
+      description: '',
+      image: null,
+      categoryId: null,
+      gameName: null,
+      isMustHave: false,
+    })
+
+    const formData = vi.mocked(useApiCall).mock.calls[0][1].body as FormData
+    expect(formData.get('categoryId')).toBe('')
+    expect(formData.get('gameName')).toBe('')
+    expect(formData.get('isMustHave')).toBe('false')
+  })
+
   it('should send a link download without a file and skip empty fields', async () => {
     vi.mocked(useApiCall).mockResolvedValue({ id: 4 })
 

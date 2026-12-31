@@ -10,10 +10,14 @@ import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useDownloads from '~/composables/pages/general/useDownloads'
+import useDownloadCategories from '~/composables/pages/general/useDownloadCategories'
 import pollInterval from '~/utils/pollInterval'
 import Downloads from './downloads.vue'
 
 vi.mock('~/composables/pages/general/useDownloads', () => ({
+  default: vi.fn(),
+}))
+vi.mock('~/composables/pages/general/useDownloadCategories', () => ({
   default: vi.fn(),
 }))
 const { copy } = vi.hoisted(() => ({ copy: vi.fn() }))
@@ -37,6 +41,7 @@ const downloads: ListDownloadsEntry[] = [
     fetchCount: null,
     categoryId: null,
     categoryName: null,
+    categoryPosition: null,
     gameName: null,
     isMustHave: false,
     isAgentFile: false,
@@ -58,6 +63,7 @@ const downloads: ListDownloadsEntry[] = [
     fetchCount: null,
     categoryId: null,
     categoryName: null,
+    categoryPosition: null,
     gameName: null,
     isMustHave: false,
     isAgentFile: false,
@@ -133,6 +139,19 @@ const mockDownloads = (permissions: Permissions = {}) => {
   return $downloads
 }
 
+const mockCategories = (isAllowedToEdit = false) => {
+  const $categories = {
+    apiList: vi.fn().mockResolvedValue([]),
+    apiCreate: vi.fn(),
+    apiEdit: vi.fn(),
+    apiRemove: vi.fn(),
+    apiOrder: vi.fn(),
+    isAllowedToEdit: computed(() => isAllowedToEdit),
+  }
+  vi.mocked(useDownloadCategories).mockReturnValue($categories)
+  return $categories
+}
+
 const mockListWith = (overrides: Partial<ListDownloadsEntry>) => {
   const $downloads = mockDownloads()
   $downloads.apiList.mockResolvedValue([
@@ -177,6 +196,7 @@ const deleteDownload = async (name: string) => {
 describe('downloads page', () => {
   beforeEach(() => {
     copy.mockReset()
+    mockCategories()
   })
 
   afterEach(() => {
@@ -854,5 +874,206 @@ describe('downloads page highlight', () => {
     expect(widget).toHaveAttribute('data-highlight-id', '2')
     expect(widget).toHaveClass('is-highlighted')
     expect(getDownloadWidget('Map Pack')).not.toHaveClass('is-highlighted')
+  })
+})
+
+const download = (
+  id: number,
+  overrides: Partial<ListDownloadsEntry>,
+): ListDownloadsEntry => ({
+  ...downloads[1],
+  id,
+  name: `Download ${id}`,
+  filename: null,
+  filePath: '',
+  ...overrides,
+})
+
+const sectionTitles = () =>
+  screen
+    .queryAllByTestId('download-section-title')
+    .map((title) => title.textContent.trim())
+
+describe('downloads page sections', () => {
+  beforeEach(() => {
+    mockCategories()
+  })
+
+  it('should group by category in their order', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      download(1, {
+        categoryId: 7,
+        categoryName: 'Tools',
+        categoryPosition: 1,
+      }),
+      download(2, {
+        categoryId: 3,
+        categoryName: 'Games',
+        categoryPosition: 0,
+      }),
+      download(3, {
+        categoryId: 7,
+        categoryName: 'Tools',
+        categoryPosition: 1,
+      }),
+    ])
+
+    await renderPage()
+
+    expect(sectionTitles()).toEqual(['Games', 'Tools'])
+    const sections = screen.getAllByTestId('download-section')
+    expect(within(sections[0]).getByText('Download 2')).toBeInTheDocument()
+    expect(within(sections[1]).getByText('Download 1')).toBeInTheDocument()
+    expect(within(sections[1]).getByText('Download 3')).toBeInTheDocument()
+  })
+
+  it('should put downloads without a category under Other', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      download(1, {}),
+      download(2, {
+        categoryId: 4,
+        categoryName: 'Other',
+        categoryPosition: 5,
+      }),
+      download(3, {
+        categoryId: 3,
+        categoryName: 'Games',
+        categoryPosition: 1,
+      }),
+    ])
+
+    await renderPage()
+
+    // The category named Other is an ordinary section, the fallback is the translated label and last.
+    expect(sectionTitles()).toEqual([
+      'Games',
+      'Other',
+      'pages.downloads.categories.other',
+    ])
+    const sections = screen.getAllByTestId('download-section')
+    expect(within(sections[2]).getByText('Download 1')).toBeInTheDocument()
+    expect(within(sections[1]).getByText('Download 2')).toBeInTheDocument()
+  })
+
+  it('should sort must-haves first with a badge', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      download(1, { name: 'Alpha' }),
+      download(2, { name: 'Zeta', isMustHave: true }),
+    ])
+
+    await renderPage()
+
+    const ids = [...document.querySelectorAll('[data-highlight-id]')].map(
+      (card) => card.getAttribute('data-highlight-id'),
+    )
+    expect(ids).toEqual(['2', '1'])
+    expect(
+      within(getDownloadWidget('Zeta')).getByTestId('download-must-have'),
+    ).toBeInTheDocument()
+    expect(
+      within(getDownloadWidget('Alpha')).queryByTestId('download-must-have'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should show the game of a download as a chip', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([download(1, { gameName: 'Quake' })])
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-game')).toHaveTextContent('Quake')
+  })
+
+  it('should hide an empty category', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      download(1, {
+        categoryId: 3,
+        categoryName: 'Games',
+        categoryPosition: 0,
+      }),
+    ])
+
+    await renderPage()
+
+    // Neither a section without downloads nor Other without any.
+    expect(sectionTitles()).toEqual(['Games'])
+  })
+
+  it('should filter with the search and hide the sections it empties', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      download(1, {
+        name: 'Quake patch',
+        categoryId: 3,
+        categoryName: 'Games',
+        categoryPosition: 0,
+      }),
+      download(2, {
+        name: 'Voice',
+        categoryId: 4,
+        categoryName: 'Tools',
+        categoryPosition: 1,
+      }),
+    ])
+
+    await renderPage()
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.search'),
+      'QUAKE',
+    )
+
+    expect(screen.getByText('Quake patch')).toBeInTheDocument()
+    expect(screen.queryByText('Voice')).not.toBeInTheDocument()
+    expect(sectionTitles()).toEqual(['Games'])
+  })
+
+  it('should say so when the search finds nothing', async () => {
+    mockDownloads()
+
+    await renderPage()
+    await userEvent.type(screen.getByLabelText('pages.downloads.search'), 'zzz')
+
+    expect(screen.getByTestId('downloads-no-match')).toBeInTheDocument()
+  })
+
+  it('should pre-fill the search from ?game', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      download(1, { name: 'Quake patch', gameName: 'Quake' }),
+      download(2, { name: 'Voice' }),
+    ])
+    useRoute().query.game = 'Quake'
+
+    await renderPage()
+
+    expect(screen.getByLabelText('pages.downloads.search')).toHaveValue('Quake')
+    expect(screen.getByText('Quake patch')).toBeInTheDocument()
+    expect(screen.queryByText('Voice')).not.toBeInTheDocument()
+  })
+
+  it('should hide the category editor from attendees', async () => {
+    mockDownloads({ isAllowedToAdd: true })
+    const $categories = mockCategories(false)
+
+    await renderPage()
+
+    expect(
+      screen.queryByTestId('download-categories-open'),
+    ).not.toBeInTheDocument()
+    expect($categories.apiList).not.toHaveBeenCalled()
+  })
+
+  it('should show the category editor to an editor and load the categories', async () => {
+    mockDownloads({ isAllowedToEdit: true })
+    const $categories = mockCategories(true)
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-categories-open')).toBeInTheDocument()
+    expect($categories.apiList).toHaveBeenCalled()
   })
 })

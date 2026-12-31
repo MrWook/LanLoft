@@ -34,6 +34,8 @@ export const listDownloadsEntry = Type.Object({
   ]),
   categoryId: Type.Union([Type.Number(), Type.Null()]),
   categoryName: Type.Union([Type.String(), Type.Null()]),
+  // the place of the category in the list: an attendee cannot read the category list, so the page orders its sections by it
+  categoryPosition: Type.Union([Type.Number(), Type.Null()]),
   // the game of the party the download belongs to
   gameName: Type.Union([Type.String(), Type.Null()]),
   isMustHave: Type.Boolean(),

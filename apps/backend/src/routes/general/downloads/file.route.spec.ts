@@ -25,6 +25,7 @@ const fileDownload = {
   agentFileSize: null,
   categoryId: null,
   categoryName: null,
+  categoryPosition: null,
   gameName: null,
   isMustHave: false,
   filename: 'game.zip',

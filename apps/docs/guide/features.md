@@ -26,7 +26,7 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 - **[Seating plan](./seating):** attendees pick and change their seat and search for a person or a seat; the organizers
   draw the hall in an editor.
 - **[Attendees](./check-in#the-attendees-page):** everyone at the party with their seat and the game they play.
-- **[Downloads](./downloads):** uploads of up to 8 GiB with a checksum, or links to a network share or Steam, with a count of the fetches. A LAN agent in the hall can keep a copy of each file for a LanLoft hosted online.
+- **[Downloads](./downloads):** uploads of up to 8 GiB with a checksum, or links to a network share or Steam, in categories, with a search, a game per download and must-haves that the sign-up names, and a count of the fetches. A LAN agent in the hall can keep a copy of each file for a LanLoft hosted online.
 
 ## Play
 

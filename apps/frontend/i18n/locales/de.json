@@ -125,6 +125,21 @@
       "copyChecksum": "Prüfsumme kopieren",
       "fetchCount": "{count} Download | {count} Downloads",
       "noDownloads": "Es gibt bisher keine Dateien zum Herunterladen.",
+      "noMatch": "Kein Download passt zu deiner Suche.",
+      "search": "Nach Titel, Spiel oder Kategorie suchen",
+      "mustHave": "Pflicht",
+      "categories": {
+        "open": "Kategorien",
+        "header": "Download-Kategorien",
+        "hint": "Die Kategorien sind die Abschnitte der Seite, in dieser Reihenfolge. Downloads ohne Kategorie stehen zuletzt unter Sonstiges.",
+        "name": "Neue Kategorie",
+        "add": "Hinzufügen",
+        "rename": "Name",
+        "moveUp": "Nach oben",
+        "moveDown": "Nach unten",
+        "removeText": "Kategorie entfernen? Ihre Downloads bleiben und stehen dann unter Sonstiges.",
+        "other": "Sonstiges"
+      },
       "dialog": {
         "header": "Download hinzufügen",
         "editHeader": "Download bearbeiten",
@@ -145,7 +160,13 @@
         "checksum": "SHA-256-Prüfsumme (optional)",
         "checksumInvalid": "Gib 64 Hexadezimalzeichen ein.",
         "uploading": "Wird hochgeladen. Lass diese Seite offen, bis sich der Dialog schließt, eine große Datei braucht ein paar Minuten.",
-        "agentFile": "Datei im Ordner des Agenten: {name} ({size}). Sie wird nur im LAN ausgeliefert."
+        "agentFile": "Datei im Ordner des Agenten: {name} ({size}). Sie wird nur im LAN ausgeliefert.",
+        "category": "Kategorie",
+        "categoryHint": "Der Abschnitt der Download-Seite. Ohne Kategorie steht der Download unter Sonstiges.",
+        "game": "Spiel",
+        "gameHint": "Zeigt einen Chip und verlinkt den Download bei der Anmeldung zu diesem Spiel.",
+        "mustHave": "Pflicht",
+        "mustHaveHint": "Jeder sollte ihn vor der Party haben. Er steht zuerst und in der Anmeldung."
       },
       "lan": {
         "ready": "Im LAN",

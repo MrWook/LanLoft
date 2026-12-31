@@ -125,6 +125,21 @@
       "copyChecksum": "Copy checksum",
       "fetchCount": "{count} download | {count} downloads",
       "noDownloads": "There are no downloads yet.",
+      "noMatch": "No download matches your search.",
+      "search": "Search by title, game or category",
+      "mustHave": "Must-have",
+      "categories": {
+        "open": "Categories",
+        "header": "Download categories",
+        "hint": "The categories are the sections of the page, in this order. Downloads without a category are listed last, under Other.",
+        "name": "New category",
+        "add": "Add",
+        "rename": "Name",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "removeText": "Remove the category? Its downloads stay and are listed under Other.",
+        "other": "Other"
+      },
       "dialog": {
         "header": "Add download",
         "editHeader": "Edit download",
@@ -145,7 +160,13 @@
         "checksum": "SHA-256 checksum (optional)",
         "checksumInvalid": "Enter 64 hexadecimal characters.",
         "uploading": "Uploading. Keep this page open until the dialog closes, a large file takes a few minutes.",
-        "agentFile": "File in the agent's folder: {name} ({size}). It is served in the LAN only."
+        "agentFile": "File in the agent's folder: {name} ({size}). It is served in the LAN only.",
+        "category": "Category",
+        "categoryHint": "The section of the downloads page. Without one, the download is listed under Other.",
+        "game": "Game",
+        "gameHint": "Shows a chip and links the download from the sign-up of that game.",
+        "mustHave": "Must-have",
+        "mustHaveHint": "Everyone should have it before the party. It is listed first and in the sign-up."
       },
       "lan": {
         "ready": "In the LAN",

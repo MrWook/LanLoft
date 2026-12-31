@@ -100,6 +100,12 @@ The set of navigation entries controlling which sections are shown to visitors.
 **Download**:
 A named, public download entry pointing to a stored file and an optional thumbnail image.
 
+**Download category**:
+A named section of the downloads page that the organizers order. A download has at most one; those without one are listed last under "Other", which is no category.
+
+**Must-have**:
+A download that every attendee should have before the party. It is listed first with a badge and named at the sign-up.
+
 **Feedback**:
 A message, ratings or both that an attendee submits, tied to the IP and username they submitted it under.
 

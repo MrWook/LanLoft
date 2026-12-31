@@ -25,6 +25,7 @@ const download = (
   agentFileSize: null,
   categoryId: null,
   categoryName: null,
+  categoryPosition: null,
   gameName: null,
   isMustHave: false,
   filename: null,

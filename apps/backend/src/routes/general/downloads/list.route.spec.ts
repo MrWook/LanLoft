@@ -32,6 +32,7 @@ const createDownload = (id: number, filename: string) => ({
   agentFileSize: null,
   categoryId: null,
   categoryName: null,
+  categoryPosition: null,
   gameName: null,
   isMustHave: false,
 })
@@ -101,6 +102,7 @@ describe('GET /general/downloads/list', () => {
         lanStatus: null,
         categoryId: null,
         categoryName: null,
+        categoryPosition: null,
         gameName: null,
         isMustHave: false,
       },
@@ -129,6 +131,23 @@ describe('GET /general/downloads/list', () => {
       gameName: 'Quake',
       isMustHave: true,
     })
+  })
+
+  it("returns the category's position", async () => {
+    vi.spyOn(DownloadsRepository.prototype, 'findAll').mockResolvedValue([
+      {
+        ...createDownload(1, 'file.zip'),
+        categoryId: 4,
+        categoryName: 'Patch',
+        categoryPosition: 2,
+      },
+    ])
+
+    const app = await createApp()
+    const response = await app.inject({ method: 'GET', url: '/list' })
+
+    const [entry] = response.json<ListDownloadsPayloadSchema>()
+    expect(entry).toMatchObject({ categoryId: 4, categoryPosition: 2 })
   })
 
   it('filters by gameName', async () => {
