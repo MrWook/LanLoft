@@ -86,11 +86,16 @@ onMounted(load)
 // ETI or an order would rebuild the whole recap, and the archive publishes all topics at once, so the changes of a
 // moment load it once.
 const reload = useDebounceFn(load, RELOAD_DELAY)
-useLiveUpdates(LiveUpdateTopic.PLAYING, reload)
-useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, reload)
-useLiveUpdates(LiveUpdateTopic.POLLS, reload)
-useLiveUpdates(LiveUpdateTopic.ORDERS, reload)
-useLiveUpdates(LiveUpdateTopic.ATTENDEES, reload)
+useLiveUpdates(
+  [
+    LiveUpdateTopic.PLAYING,
+    LiveUpdateTopic.TOURNAMENTS,
+    LiveUpdateTopic.POLLS,
+    LiveUpdateTopic.ORDERS,
+    LiveUpdateTopic.ATTENDEES,
+  ],
+  reload,
+)
 </script>
 
 <style lang="scss" scoped>

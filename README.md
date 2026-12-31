@@ -135,7 +135,8 @@ it the Hall of Fame of the archived parties, each with its own page. The money o
 balances) shows only to a group with the permission of the orders report.
 
 Archive the party on the settings page (`/admin/settings`, "Party archivieren"), which takes the permission
-`partiesArchive`: the super admin has it, a group only once an admin grants it. The dialog first downloads a database dump, then stores the recap and empties the party:
+`partiesArchive`: the super admin has it, a group only once an admin grants it. The dialog first downloads a database dump, then stores the recap and empties
+the party:
 
 - It asks for the name, the start and the end of the next party (a party of one day starts and ends on the same day),
   which replace the settings.

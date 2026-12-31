@@ -131,6 +131,19 @@ describe('useDuty', () => {
     expect($duty.isAllowedToDelete.value).toBe(true)
   })
 
+  it('should load the users to assign with dutyCreate only', async () => {
+    const users = [{ id: 1, displayName: 'Gordon' }]
+    vi.mocked(useApiCall).mockResolvedValue({ users })
+
+    grantPermissions('dutyEdit')
+    expect(await useDuty().apiUsers()).toEqual([])
+    expect(useApiCall).not.toHaveBeenCalled()
+
+    grantPermissions('dutyCreate')
+    expect(await useDuty().apiUsers()).toEqual(users)
+    expect(useApiCall).toHaveBeenCalledWith('/general/duty/users', {})
+  })
+
   it('should load the running shifts of the big screen', async () => {
     const now = { running: [], next: null }
     vi.mocked(useApiCall).mockResolvedValue(now)

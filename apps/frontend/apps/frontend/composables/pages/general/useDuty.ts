@@ -29,8 +29,13 @@ export default function useDuty() {
   }
 
   // The people a shift can go to. The route sits behind dutyCreate, so a planner who is no admin reads the names
-  // without the user admin list. A failed load leaves the picker with "unassigned" only.
+  // without the user admin list. A route takes one permission only, so a group that may edit but not add would be
+  // refused: it gets no call and its picker keeps the assigned person and "unassigned". A failed load leaves the picker
+  // with "unassigned" only.
   const apiUsers = async (): Promise<DutyUserEntry[]> => {
+    if (!isAllowedToAdd.value) {
+      return []
+    }
     const payload = await useApiCall<DutyUsersPayloadSchema>(
       `${apiBasePath}/users`,
       {},

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createTableRelationsHelpers, One } from 'drizzle-orm/_relations'
-import downloadsTable, { downloadsRelations } from './downloads'
-import filesTable from './files'
+import downloadsTable, {
+  downloadsRelations,
+} from '../schema/independent/downloads'
+import filesTable from '../schema/independent/files'
 
 describe('downloadsRelations', () => {
   it('should join the file and the image each by its own column', () => {

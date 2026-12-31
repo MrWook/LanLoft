@@ -157,7 +157,10 @@ test('the big screen shows a running shift once the duty panel is chosen', async
     const { running } = (await dutyNow.json()) as DutyNowEntry
     expect(running.map((shift) => shift.title)).toContain(title)
   } finally {
-    await savePanels(page, original.settings.screenPanels.split(','))
+    await savePanels(
+      page,
+      original.settings.screenPanels.split(',').filter(Boolean),
+    )
     await removeLeftovers<DutyShiftEntry>(
       request,
       '/general/duty',
