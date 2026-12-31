@@ -4,6 +4,7 @@
       <VBtn
         v-bind="menuProps"
         icon
+        class="d-none d-sm-flex"
         :aria-label="$t('layout.viewAs.menu')"
         data-testid="header-view-as"
       >

@@ -55,7 +55,7 @@
     <!-- only for the holders of the right, the button leaves itself out otherwise -->
     <DoNotDisturbMenu />
     <DialogFeedback />
-    <!-- an admin's way into the view of a permission group -->
+    <!-- an admin's way into the view of a permission group; not on a phone, where an admin's bar would overflow -->
     <LayoutHeaderViewAs />
     <!-- login and logout in the same place, at the end -->
     <DialogLogin />
