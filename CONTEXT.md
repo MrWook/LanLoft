@@ -134,6 +134,14 @@ _Avoid_: Statistics, summary
 A message the orga sends to everyone or to chosen Users, Tournaments, Permission groups, Seating plans, seating tables, seating areas or Games, as a push and in the app; a Scheduled announcement goes out at a set time.
 _Avoid_: Broadcast, news
 
+**Webhook**:
+A receiver outside LanLoft (a Discord channel or any service that takes JSON) that the admins set up in the settings to get the public Announcements and the results of the Tournaments; its URL is a secret.
+_Avoid_: Integration, hook, callback
+
+**Delivery**:
+One event on its way to one Webhook, tried up to four times; one that failed every try stays as failed until an admin clears it.
+_Avoid_: Message, job
+
 **Takeover**:
 An Announcement to everyone that holds the big screen for 30 seconds to 10 minutes with its message in large type and a chime, until it runs out or the orga ends it; a newer Takeover replaces the running one.
 _Avoid_: Popup, alert

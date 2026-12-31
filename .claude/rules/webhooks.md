@@ -1,0 +1,59 @@
+---
+paths:
+  - '**/webhooks/**'
+  - '**/*{w,W}ebhook*'
+---
+
+# Webhooks
+
+A webhook (`webhooks` table, `db/schema/webhooks.ts`) sends the public announcements and the finished tournaments to a
+receiver outside LanLoft, as generic JSON or as a Discord message (`WebhookFormat`), for the events it chose
+(`WebhookEventKind`: `announcement`, `tournamentFinished`, stored comma-separated and read with `splitEvents`). The
+contracts live in `packages/shared/src/api/admin/settings/webhooks.schema.ts`; the organizers' guide, with the JSON
+contract, is the **Webhooks** section of `apps/docs/guide/settings.md`, so a change of the payload changes it too.
+
+## Admin routes
+
+`routes/admin/settings/webhooks/` (permissions `settingsWebhooksList` for the list and the failed deliveries,
+`settingsWebhooksEdit` for the rest, both in `ADMIN_ONLY_PERMISSIONS` and granted to `admin` by the migration
+`20261228150529_webhooks`): list, create, edit, remove, `POST /:id/test`, `GET`/`DELETE /:id/failed`. The URL is a
+secret: no answer carries it, the list sends `urlHint` (`urlHintOf` in `db/repository/Webhooks.ts`: scheme, host and the
+last 4 characters), the edit keeps the stored URL when the body has none, and create and edit name it in
+`config.auditSecretKeys`, so the audit log redacts it. `helper/checkWebhookUrl.ts` refuses a URL without https
+(`webhookUrlNotHttps`) and one whose host resolves to a private, loopback or link-local address
+(`webhookUrlNotPublic`, `services/webhooks/assertPublicAddress.ts`); a failed lookup is refused too. The test sends
+"This is a test message from LanLoft." as an announcement through `fastify.webhook.send` (no delivery, no retry) and
+answers `{ outcome: 'answered', status }` or `{ outcome: 'failed', error }`. The webhooks publish no live-update topic.
+
+## Deliveries and the sender
+
+A delivery (`webhookDeliveries` table, `WebhookDeliveriesRepository`) is one event for one active webhook that
+subscribed to it, with its payload formatted when it is stored (`services/webhooks/formatPayload.ts`, both formats,
+English texts, `allowed_mentions: { parse: [] }` for Discord). The triggers store them:
+
+- `services/announcements/sendAnnouncement.ts`, through `announcementWebhooks(fastify)`, for an announcement to
+  everyone (a scheduled one when it goes out), never for a targeted one, after the announcement is committed; a failed
+  store is only logged.
+- `services/webhooks/TournamentFinishedWebhook.ts` in the transaction of a tournament change
+  (`routes/gaming/tournaments/helper/finishedWebhook.ts`), only when the change moves the tournament into finished; the
+  podium is the places up to 3 of the standings, every team on a shared place included. It wakes the sender after the
+  commit.
+
+`helper/WebhookSender.ts` (`fastify.webhook`, started only with `sendWebhooks`, which `startServer.ts` sets, so the
+tests keep what they stored) sends the oldest due delivery one at a time: `wake()` after a store, otherwise a poll
+every 30 s. A request is a POST with `content-type: application/json`, no redirects (`redirect: 'manual'`), a 10 s
+timeout and the address check again before each request. A 2xx deletes the delivery; any other outcome counts an
+attempt and waits 1, 5 and 15 minutes (`WEBHOOK_MAX_ATTEMPTS` = 4), and a delivery with every attempt used stays as
+failed with its `lastError`. A 429 with `retry_after` (Discord's body) or `Retry-After` waits as asked without counting
+an attempt, up to three times per delivery. The archive's wipe (`services/parties/wipeParty.ts`) deletes the deliveries
+and keeps the webhooks.
+
+## Frontend
+
+The **Webhooks** tab of `pages/admin/settings.vue` (shown with `settingsWebhooksList`) holds
+`components/pages/admin/settings/SettingsWebhooks.vue`, which loads the list itself (`useWebhooks` in
+`composables/admin/`), shows the failed count per webhook with its list and clear button, and offers the test, edit
+and delete with `settingsWebhooksEdit`; the test result stays under the row until closed.
+`components/dialogs/pages/DialogWebhook.vue` starts a new webhook with both events, JSON and active, leaves the URL
+empty on an edit (sent only when typed), checks https before the request and shows `webhookUrlNotPublic` and
+`webhookUrlNotHttps` under the URL field (the `onError` of `useApiCall`).

@@ -92,6 +92,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
   own, and a view of the app as any group.
 - **[Settings](./settings):** the party's name, dates, time zone and language, the menu, the quiet hours, the big
   screen and the integrations. Changes of another admin merge into yours.
+- **[Webhooks](./settings#webhooks):** the public announcements and the tournament results sent to Discord or any
+  other service, with retries and a test message.
 - **[Launcher](./eti#the-launcher-ini):** the `launcher.ini` the ETI clients read.
 - **[Storage space](./settings#maintenance-and-archive):** the free disk space, what uploads and the database use,
   a warning for the admins when it runs low, and uploads and backups that would not fit are refused.

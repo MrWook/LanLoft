@@ -7,8 +7,8 @@ shows and what the big screen in the hall shows.
 
 ![The settings page](../../e2e/visual/__screenshots__/darwin/pages/admin-settings.png)
 
-The page has the tabs **General**, **Menu**, **Maintenance**, **Archive party** and **Simulation**. On a phone, the
-arrows next to the tabs reach the ones that don't fit. **General** groups its fields under the headings of the sections
+The page has the tabs **General**, **Menu**, **Webhooks**, **Maintenance**, **Archive party** and **Simulation**. On
+a phone, the arrows next to the tabs reach the ones that don't fit. **General** groups its fields under the headings of the sections
 below, from **The party** to **Integrations**. **General** and **Menu** each save with their own button, which stays
 disabled until something changed, and a dot on either tab marks changes not yet saved there. Leaving the page with
 such changes asks first. When a newer LanLoft is out, a box on **General** names it next to the installed one, and its
@@ -96,6 +96,92 @@ already only at their next change (someone joins or leaves, the team is renamed 
   servers and the [downloads](./downloads#a-lanloft-hosted-online). See
   [Game servers](./game-servers#a-lanloft-hosted-online). **Generate token** asks first when a token is saved already,
   since a running LAN agent with the old token is refused once the new one is saved.
+
+## Webhooks
+
+A webhook sends the public announcements and the results of the tournaments to a service outside LanLoft, such as a
+Discord channel, so whoever is not at the party learns about them too. The tab **Webhooks** lists them; only the
+`admin` group sees it (permissions `settingsWebhooksList` and `settingsWebhooksEdit`).
+
+**Add webhook** asks for:
+
+- **Name:** yours, to tell the webhooks apart.
+- **URL:** the address LanLoft sends to. It has to start with `https://`. LanLoft refuses an address that leads into a
+  private network (the LAN, `localhost`, …), checked after looking the name up, so the internet has to be reachable
+  when you save; a name that can't be looked up is refused too.
+- **Format:** **Discord** for a Discord webhook, **JSON** for any other service (see below).
+- **Events:** **Announcements** and **Tournament results**, both ticked for a new webhook.
+- **Active:** an inactive webhook keeps its settings and gets nothing until it is switched on again.
+
+The URL of a webhook works like a password, as whoever knows it can post in the channel. The list therefore shows
+only a hint of it (the scheme, the host and its last four characters), and editing a webhook keeps the stored URL
+while the field is left empty.
+
+### What is sent
+
+- **Announcements:** every announcement to everyone, a scheduled one when it goes out. An announcement to chosen users,
+  groups, teams or seats is not public and is not sent.
+- **Tournament results:** the podium once a tournament is finished. A correction of a result that keeps the tournament
+  finished sends nothing; one that reopens it sends the new podium when it is finished again.
+
+LanLoft sends each event in the background. When the service doesn't answer or answers with an error, it tries again
+after 1, 5 and 15 minutes, four tries in all; when Discord asks to wait (status 429), LanLoft waits as long as it says.
+An event that failed four times stays, and the webhook shows **n failed**: the button lists them with their last error,
+and **Clear** deletes them. Archiving the party deletes the events still waiting or failed, the webhooks stay.
+
+The send button of a webhook sends the test message "This is a test message from LanLoft." as an announcement right
+away, without retries, and shows what the service answered (the HTTP status, or why there was no answer).
+
+### A Discord webhook
+
+1. In Discord, open **Server settings → Integrations → Webhooks** and click **New Webhook**.
+2. Pick the channel the messages go to, and give the webhook a name and an image if you like.
+3. Click **Copy Webhook URL**, and paste it into **URL** of a new webhook in LanLoft with the format **Discord**.
+
+An announcement arrives as "New announcement at {party}" with an embed titled "Announcement" that holds its text. A
+tournament result arrives as "{tournament} is finished at {party}" with an embed titled with the tournament and its
+game, the places as fields (1st, 2nd, 3rd) and the mode below. The messages are in English, whatever the party's
+language, and no text in them pings anyone (`@everyone` stays plain text).
+
+### The JSON format
+
+LanLoft sends a `POST` with `content-type: application/json` and this body:
+
+```json
+{
+  "event": "announcement",
+  "sentAt": "2026-10-17T20:00:05.000Z",
+  "party": "LanLoft 2026",
+  "data": { "text": "Pizza is here!", "sentAt": "2026-10-17T20:00:00.000Z" }
+}
+```
+
+`event` is `announcement` or `tournamentFinished`, `sentAt` the time of the request, `party` the party's name. For an
+announcement, `data.sentAt` is when it went out. A tournament result looks like this:
+
+```json
+{
+  "event": "tournamentFinished",
+  "sentAt": "2026-10-18T16:30:00.000Z",
+  "party": "LanLoft 2026",
+  "data": {
+    "name": "CS2 Wingman",
+    "game": "Counter-Strike 2",
+    "mode": "singleElimination",
+    "top": [
+      { "place": 1, "teamName": "Headshot Heroes" },
+      { "place": 2, "teamName": "Rush B" },
+      { "place": 3, "teamName": "Eco Round" },
+      { "place": 3, "teamName": "Flashbang" }
+    ]
+  }
+}
+```
+
+`game` is `null` for a tournament without a game. `top` holds the places 1 to 3, and every team on a shared place, so it
+can hold more than three entries (above, two teams share the third place). `mode` is one of `singleElimination`,
+`placementElimination`, `doubleElimination`, `groupsPlayoffs`, `ffaRankPoints`, `ffaScore`, `roundRobin` and
+`swiss`. Any answer with a 2xx status counts as received; LanLoft doesn't follow redirects.
 
 ## Maintenance and archive
 
