@@ -112,6 +112,7 @@ const catalog: OrderCatalogPayload = {
     { id: 2, name: 'PayPal', kind: PaymentMethodKind.MANUAL },
   ],
   discounts: [],
+  serverNow: '',
 }
 const withBalanceMethod: OrderCatalogPayload = {
   ...catalog,
@@ -277,6 +278,7 @@ describe('orders page', () => {
         bundles: [],
         paymentMethods: [],
         discounts: [],
+        serverNow: '',
       })
 
       await renderPage()
@@ -1447,6 +1449,7 @@ describe('orders page', () => {
         bundles: [],
         paymentMethods: [],
         discounts: [],
+        serverNow: '',
       })
 
       await renderPage()

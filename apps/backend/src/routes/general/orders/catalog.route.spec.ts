@@ -13,7 +13,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import catalogRoute from './catalog.route'
 
-const offer: OrderCatalogPayload = {
+const offer: Omit<OrderCatalogPayload, 'serverNow'> = {
   items: [
     {
       id: 1,
@@ -80,8 +80,29 @@ describe('GET /general/orders/catalog', () => {
     )
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual(offer)
+    expect(response.json()).toEqual({
+      ...offer,
+      serverNow: expect.any(String) as string,
+    })
     expect(findOfferMock).toHaveBeenCalledOnce()
+  })
+
+  it('sends the moment it priced the offer at, so the shop reprices by the clock of the server', async () => {
+    const findOfferMock = vi
+      .spyOn(OrderCatalogRepository.prototype, 'findOffer')
+      .mockResolvedValue(offer)
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await injectAs(
+      catalogRoute,
+      { method: 'GET', url: '/tournaments/catalog' },
+      null,
+    )
+
+    const [pricedAt] = findOfferMock.mock.calls[0]
+    expect(response.json<OrderCatalogPayload>().serverNow).toBe(
+      pricedAt.toISOString(),
+    )
   })
 
   it('works the prices out in the time zone of the party', async () => {

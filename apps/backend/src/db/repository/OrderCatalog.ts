@@ -124,7 +124,10 @@ class OrderCatalogRepository {
   // many of them the current stock of their items allows, and the active payment methods; each sorted by name
   // Prices the offer at `now`, the daily windows of the discounts read in `timeZone`, the party's zone. The discounts
   // that run later come along, so the shop can work the prices out again when one starts or ends.
-  async findOffer(now: Date, timeZone: string): Promise<OrderCatalogPayload> {
+  async findOffer(
+    now: Date,
+    timeZone: string,
+  ): Promise<Omit<OrderCatalogPayload, 'serverNow'>> {
     const items = await this.db
       .select(itemColumns)
       .from(itemsTable)

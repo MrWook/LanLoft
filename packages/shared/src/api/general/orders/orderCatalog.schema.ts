@@ -57,6 +57,9 @@ export const orderCatalogPayloadSchema = Type.Object({
   bundles: Type.Array(offerBundleTypebox),
   paymentMethods: Type.Array(offerPaymentMethodTypebox),
   discounts: Type.Array(discountTypebox),
+  // The moment the server priced the offer at. The shop reprices by the server's clock from it, so a device whose clock
+  // is off doesn't show a discount the server no longer gives, which would refuse the order with orderPriceChanged.
+  serverNow: Type.String({ format: 'date-time' }),
 })
 
 export type OrderLineContent = Static<typeof orderLineContentTypebox>

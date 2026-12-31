@@ -266,8 +266,11 @@ const loadedCatalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
   bundles: [],
   paymentMethods: [],
   discounts: [],
+  // No moment of the server yet, so the prices go by the device's clock until the offer arrives
+  serverNow: '',
 })
-// The prices of this minute, so a discount starts and ends on the cards and in the cart without a reload
+// The prices of the current moment, checked every few seconds, so a discount starts and ends on the cards and in the
+// cart without a reload
 const catalog = useCurrentOffer(loadedCatalog)
 // the newest first
 const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])

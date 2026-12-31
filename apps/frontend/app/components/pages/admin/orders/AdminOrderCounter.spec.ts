@@ -125,6 +125,7 @@ const offer: OrderCatalogPayload = {
     { id: 3, name: 'Guthaben', kind: PaymentMethodKind.BALANCE },
   ],
   discounts: [],
+  serverNow: '',
 }
 
 const counter = 'pages.ordersAdmin.counter'

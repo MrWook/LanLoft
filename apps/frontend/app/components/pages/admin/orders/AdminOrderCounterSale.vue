@@ -186,8 +186,11 @@ const loadedOffer = useLastLoaded<OrderCatalogPayload>(data, {
   bundles: [],
   paymentMethods: [],
   discounts: [],
+  // No moment of the server yet, so the prices go by the device's clock until the offer arrives
+  serverNow: '',
 })
-// The prices of this minute, so the counter sells at the price the shop shows when a discount starts or ends
+// The prices of the current moment, checked every few seconds, so the counter sells at the price the shop shows
+// when a discount starts or ends
 const offer = useCurrentOffer(loadedOffer)
 // An offer that never arrived would look like a shop that sells nothing
 const isOfferLoadFailed = useLoadFailed(data)

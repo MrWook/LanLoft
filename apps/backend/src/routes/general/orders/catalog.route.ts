@@ -21,10 +21,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { timeZone } = await readShopSettings(
         new SettingsRepository(fastify.db),
       )
-      return await new OrderCatalogRepository(fastify.db).findOffer(
-        new Date(),
+      const now = new Date()
+      const offer = await new OrderCatalogRepository(fastify.db).findOffer(
+        now,
         timeZone,
       )
+      return { ...offer, serverNow: now.toISOString() }
     },
   )
 }

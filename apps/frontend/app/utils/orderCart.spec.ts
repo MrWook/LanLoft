@@ -64,6 +64,7 @@ const catalog: OrderCatalogPayload = {
   bundles: [menu],
   paymentMethods: [{ id: 1, name: 'Bar', kind: PaymentMethodKind.MANUAL }],
   discounts: [],
+  serverNow: '',
 }
 
 const colaLine: CartLine = {
