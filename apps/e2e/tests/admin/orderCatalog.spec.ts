@@ -290,7 +290,7 @@ test('tags an item and filters the shop by it', async ({ page, request }) => {
     .fill(otherItemName)
   await dialog.getByLabel(adminLabels.items.price, { exact: true }).fill('1.50')
   await typeOption(
-    dialog.getByRole('combobox', { name: labels.itemTags }),
+    dialog.getByRole('combobox', { name: adminLabels.items.tags }),
     labels.tags.vegan,
   )
   await dialog.getByRole('button', { name: de.form.submit }).click()
