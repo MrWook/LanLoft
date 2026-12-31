@@ -21,6 +21,7 @@ import pluginAuditLog from './auditLog'
 import pluginCreateFile from './createFile'
 import pluginLiveUpdates from './liveUpdates'
 import pluginNotifications from './notifications'
+import LatestRelease from '../../services/version/LatestRelease'
 import createUploadHeaders from './uploadHeaders'
 
 // Game installers and map packs are several GiB, and the multipart plugin answers a larger file with the "file too
@@ -73,6 +74,7 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     options: { maxPayload: 1024 },
   })
   await fastify.register(pluginLiveUpdates)
+  fastify.decorate('latestRelease', new LatestRelease({ log: fastify.log }))
   await fastify.register(pluginRoutes)
   await fastify.register(pluginSwagger, {
     openapi: {

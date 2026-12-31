@@ -113,6 +113,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
 export const ADMIN_ONLY_PERMISSIONS: string[] = [
   'settingsEdit',
   'settingsExportDatabase',
+  'settingsVersion',
   'permissionGroupsList',
   'permissionGroupsCreate',
   'permissionGroupsEdit',

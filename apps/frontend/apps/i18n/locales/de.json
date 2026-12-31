@@ -900,6 +900,7 @@
         "permissionGroupsDelete": "Gruppen löschen",
         "settingsEdit": "Einstellungen ändern",
         "settingsExportDatabase": "Datenbank exportieren",
+        "settingsVersion": "Version und neue Releases ansehen",
         "usersList": "Benutzer ansehen",
         "usersCreate": "Benutzer hinzufügen",
         "usersEdit": "Benutzer bearbeiten",

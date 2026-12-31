@@ -8,6 +8,7 @@ import type GamedigGameServerPoll from '../src/helper/GamedigGameServerPoll'
 import type LanServerSync from '../src/helper/LanServerSync'
 import type PartySimulation from '../src/services/simulation/PartySimulation'
 import LiveUpdatesService from '../src/services/LiveUpdates'
+import type LatestRelease from '../src/services/version/LatestRelease'
 import Notifier from '../src/services/notifications/Notifier'
 import type { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
@@ -33,6 +34,8 @@ declare module 'fastify' {
     partySimulation: PartySimulation
     liveUpdates: LiveUpdatesService
     notifier: Notifier
+    // the newest GitHub release, which the admin's version route compares with the running version
+    latestRelease: LatestRelease
     // the public VAPID key of a working push setup, null while push is off, see plugins/notifications.ts
     pushPublicKey: string | null
     createFile: CreateFile

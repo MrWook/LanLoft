@@ -958,6 +958,7 @@
         "permissionGroupsDelete": "Delete groups",
         "settingsEdit": "Change the settings",
         "settingsExportDatabase": "Export the database",
+        "settingsVersion": "See the version and new releases",
         "usersList": "See the users",
         "usersCreate": "Add users",
         "usersEdit": "Edit users",
