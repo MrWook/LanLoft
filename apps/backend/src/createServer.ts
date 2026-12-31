@@ -200,20 +200,6 @@ const createServer = async ({
     })
   }
 
-  // setTimeout(() => {
-  // const someRoutes = Array.from(fastify.routes)
-  //   .map(([, entry]) => {
-  //     return entry
-  //       .filter((subEntry) => {
-  //         return subEntry.method !== 'HEAD'
-  //       })
-  //       .map((subEntry) => {
-  //         return `${subEntry.method} ${subEntry.path}`
-  //       })
-  //   })
-  //   .flat()
-  // console.log(someRoutes)
-  // }, 2000)
   await fastify.ready()
   fastify.swagger()
   return fastify
