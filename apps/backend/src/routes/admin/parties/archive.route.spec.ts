@@ -68,7 +68,11 @@ describe('POST /admin/parties/archive', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: 4 })
-    expect(archiveParty).toHaveBeenCalledWith(expect.anything(), NEXT_PARTY)
+    expect(archiveParty).toHaveBeenCalledWith(
+      expect.anything(),
+      NEXT_PARTY,
+      expect.any(Function),
+    )
   })
 
   // A tick of the lan-server sync that overlapped the wipe would copy the wiped players and sessions back.
@@ -93,12 +97,15 @@ describe('POST /admin/parties/archive', () => {
   })
 
   // A tick that wrote during the wipe would leave simulated rows behind, and the loop would go on with deleted users.
-  it('stops the party simulation before it archives', async () => {
+  it('stops the party simulation before the wipe', async () => {
     const events: string[] = []
-    vi.mocked(archiveParty).mockImplementation(() => {
-      events.push('archived')
-      return Promise.resolve(8)
-    })
+    vi.mocked(archiveParty).mockImplementation(
+      async (_db, _next, beforeWipe) => {
+        await beforeWipe?.()
+        events.push('archived')
+        return 8
+      },
+    )
     const stop = () => {
       events.push('stopped')
       return Promise.resolve()
@@ -127,7 +134,11 @@ describe('POST /admin/parties/archive', () => {
     const response = await archive(oneDay)
 
     expect(response.statusCode).toBe(200)
-    expect(archiveParty).toHaveBeenCalledWith(expect.anything(), oneDay)
+    expect(archiveParty).toHaveBeenCalledWith(
+      expect.anything(),
+      oneDay,
+      expect.any(Function),
+    )
   })
 
   it.each([ErrorCodes.partyJustArchived, ErrorCodes.partyOpenMoney])(

@@ -220,6 +220,16 @@ describe('archiveParty', () => {
     expect(await countRows(etiPlayersTable)).toBe(1)
   })
 
+  it('runs beforeWipe before it empties the tables', async () => {
+    let playersAtBeforeWipe = -1
+    await archiveParty(isolated.db, NEXT_PARTY, async () => {
+      playersAtBeforeWipe = await countRows(etiPlayersTable)
+    })
+
+    expect(playersAtBeforeWipe).toBe(1)
+    expect(await countRows(etiPlayersTable)).toBe(0)
+  })
+
   it('sets name, lanPartyStart and lanPartyEnd for the next party', async () => {
     await archiveParty(isolated.db, NEXT_PARTY)
 
@@ -354,12 +364,14 @@ describe('archiveParty', () => {
       .where(eq(ordersTable.id, orderId))
       .execute()
 
+    const beforeWipe = vi.fn(() => Promise.resolve())
     await expectRefusal(
-      archiveParty(isolated.db, NEXT_PARTY),
+      archiveParty(isolated.db, NEXT_PARTY, beforeWipe),
       ErrorCodes.partyOpenMoney,
     )
     expect(await countRows(partiesTable)).toBe(0)
     expect(await countRows(ordersTable)).toBe(1)
+    expect(beforeWipe).not.toHaveBeenCalled()
 
     const id = await archiveParty(isolated.db, {
       ...NEXT_PARTY,

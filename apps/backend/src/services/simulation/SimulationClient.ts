@@ -26,15 +26,17 @@ export default class SimulationClient {
   // The claims of setSessionCookie; the token is signed once per user for the run. A user deleted since the run listed
   // the users has no token, so the request is skipped instead of failing the run.
   private async tokenOf(user: SimUser): Promise<string | null> {
+    const stored = await new UsersRepository(this.fastify.db).findById(user.id)
+    // An admin may have promoted the user to super or turned the account into a real one at any time during the run,
+    // and the auth hook reads those rights from the table, so the check runs before every request, not only before
+    // the first one; the simulation must never act with such rights.
+    if (!stored?.isSimulated || stored.isSuper) {
+      this.tokens.delete(user.id)
+      return null
+    }
     const cached = this.tokens.get(user.id)
     if (cached) {
       return cached
-    }
-    const stored = await new UsersRepository(this.fastify.db).findById(user.id)
-    // An admin may have promoted the user to super or turned the account into a real one; the simulation must never act
-    // with such rights.
-    if (!stored?.isSimulated || stored.isSuper) {
-      return null
     }
     const { expiresInDays } = this.fastify.config.APP_STATIC.jwt
     const token = this.fastify.jwt.sign(

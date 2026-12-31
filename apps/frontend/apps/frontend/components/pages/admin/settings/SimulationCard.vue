@@ -1,6 +1,7 @@
 <template>
+  <!-- a run the setting switched off stays on the card until its next tick ends it, so it can still be stopped -->
   <LayoutWidget
-    v-if="status.available"
+    v-if="status.available || status.running"
     :title="$t('pages.settings.simulation.header')"
     :enable-content-actions="true"
     data-testid="settings-simulation"

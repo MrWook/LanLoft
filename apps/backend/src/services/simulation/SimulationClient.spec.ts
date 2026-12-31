@@ -72,4 +72,16 @@ describe('SimulationClient', () => {
     expect(response.statusCode).toBe(401)
     expect(inject).not.toHaveBeenCalled()
   })
+
+  it('skips a user promoted to super after its token was signed', async () => {
+    findById.mockResolvedValue(stored)
+    const { client, inject } = build()
+    await client.request(user, { method: 'GET', url: '/x' })
+    findById.mockResolvedValue({ ...stored, isSuper: true })
+
+    const response = await client.request(user, { method: 'GET', url: '/x' })
+
+    expect(response.statusCode).toBe(401)
+    expect(inject).toHaveBeenCalledOnce()
+  })
 })

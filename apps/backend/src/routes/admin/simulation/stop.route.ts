@@ -13,12 +13,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: { isPermissionNeeded: true, name: 'simulationStop' },
     },
     async () => {
-      // the setting is read every time, so switching it off in the table takes effect at once
-      const available = await fastify.partySimulation.isAvailable()
-      if (!available) {
-        throw fastify.customErrors.simulationUnavailable()
-      }
+      // A stop goes through whatever the setting holds: switching it off during a start or between two ticks leaves
+      // the runner writing until its next tick, and that must never lock the admin out of stopping it.
       await fastify.partySimulation.stop()
+      const available = await fastify.partySimulation.isAvailable()
       return { available, ...fastify.partySimulation.status() }
     },
   )

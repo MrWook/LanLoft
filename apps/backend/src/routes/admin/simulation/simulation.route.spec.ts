@@ -84,7 +84,7 @@ describe('admin simulation routes', () => {
       url: '/simulation/start',
     })
 
-    expect(response.statusCode).toBe(400)
+    expect(response.statusCode).toBe(409)
     expect(response.json().code).toBe('simulationRunning')
   })
 
@@ -104,7 +104,8 @@ describe('admin simulation routes', () => {
     expect(response.json()).toMatchObject({ available: true, running: true })
   })
 
-  it('refuses a stop while the setting is off', async () => {
+  // Switching the setting off during a start leaves the runner writing, so the stop must still go through.
+  it('stops while the setting is off', async () => {
     const { app, partySimulation } = await build(stopRoute, {
       available: false,
     })
@@ -114,8 +115,9 @@ describe('admin simulation routes', () => {
       url: '/simulation/stop',
     })
 
-    expect(response.statusCode).toBe(403)
-    expect(partySimulation.stop).not.toHaveBeenCalled()
+    expect(response.statusCode).toBe(200)
+    expect(partySimulation.stop).toHaveBeenCalledOnce()
+    expect(response.json()).toMatchObject({ available: false, running: false })
   })
 
   it('stops and answers the status', async () => {

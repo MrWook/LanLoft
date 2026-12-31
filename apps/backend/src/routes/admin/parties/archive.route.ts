@@ -59,12 +59,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // A tick of the simulation during the wipe would write rows after it, and the loop would go on with the deleted
-      // users afterwards, so it stops first; it does not start again by itself.
-      await fastify.partySimulation.stop()
+      // users afterwards, so it stops before the wipe; it does not start again by itself. It stops only once the
+      // archive passed its refusals, so a refused archive leaves it running.
+      const stopSimulation = () => fastify.partySimulation.stop()
 
       // A tick of the lan-server sync that read the cutoff before the wipe would copy the wiped players and sessions
       // back after it, so the archive runs while the sync is paused.
-      const run = () => archiveParty(fastify.db, request.body)
+      const run = () => archiveParty(fastify.db, request.body, stopSimulation)
       try {
         const id = fastify.lanServerSync
           ? await fastify.lanServerSync.pause(run)

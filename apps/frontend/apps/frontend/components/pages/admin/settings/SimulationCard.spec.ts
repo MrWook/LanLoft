@@ -45,6 +45,17 @@ describe('SimulationCard', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
+  it('still offers Stop while running with the setting off', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ ...running, available: false })
+    renderComponent(SimulationCard)
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'pages.settings.simulation.stop',
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('shows Start when stopped and calls the start route', async () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
     renderComponent(SimulationCard)

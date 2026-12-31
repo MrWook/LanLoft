@@ -470,6 +470,7 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.simulationRunning]: {
     message: 'The party simulation is already running',
+    httpCode: 409,
   },
 }
 

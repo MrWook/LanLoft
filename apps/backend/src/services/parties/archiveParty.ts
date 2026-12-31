@@ -20,10 +20,12 @@ const toDay = (name: string, value: string | null): Date => {
 }
 
 // Stores the recap of the running party, empties its tables and sets up the next one, all in one transaction: a
-// failure anywhere leaves the party as it was. It resolves with the id of the stored party.
+// failure anywhere leaves the party as it was. It resolves with the id of the stored party. beforeWipe runs once every
+// refusal has been checked, so a refused archive leaves what it would stop (the party simulation) running.
 const archiveParty = async (
   db: MySql2Database,
   next: ArchivePartyBody,
+  beforeWipe: () => Promise<void> = () => Promise.resolve(),
 ): Promise<number> =>
   await db.transaction(
     async (tx) => {
@@ -52,7 +54,7 @@ const archiveParty = async (
         throw new PartyArchiveError(ErrorCodes.partyOpenMoney)
       }
 
-      const id = await parties.insert({
+      const party = {
         name: (await settings.findValue('name')) ?? '',
         start: toDay(
           'lanPartyStart',
@@ -60,7 +62,13 @@ const archiveParty = async (
         ),
         end: toDay('lanPartyEnd', await settings.findValue('lanPartyEnd')),
         recap,
-      })
+      }
+
+      // The transaction holds only the name setting and the parties rows here, which the simulation never touches,
+      // so waiting for its build or tick cannot deadlock.
+      await beforeWipe()
+
+      const id = await parties.insert(party)
       await wipeParty(tx)
       await deleteSimulatedUsers(tx)
 

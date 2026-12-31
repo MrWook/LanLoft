@@ -8,7 +8,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         description: 'Start the party simulation',
         tags: ['simulation'],
-        response: { 200: simulationStatusPayloadSchema },
+        response: {
+          200: simulationStatusPayloadSchema,
+          403: { $ref: 'HttpError' },
+          409: { $ref: 'HttpError' },
+        },
       },
       config: { isPermissionNeeded: true, name: 'simulationStart' },
     },
