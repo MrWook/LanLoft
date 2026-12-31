@@ -40,10 +40,15 @@ test('the settings page shows no simulation tab while it is off', async ({
       response.url().includes('/admin/simulation/') &&
       response.request().method() === 'GET',
   )
-  await page.goto('/admin/settings')
+  // a link to the simulation tab opens no tab until the status arrived, so the general tab opening proves the page
+  // applied it and the checks below can't pass before
+  await page.goto('/admin/settings?tab=simulation')
   await waitForHydration(page)
-  // the page asks for the status once and shows the tab only when the simulation is available or running
   await status
+  await expect(page.getByTestId('settings-tab-general')).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 
   await expect(page.getByTestId('settings-tab-simulation')).toHaveCount(0)
   await expect(page.getByTestId('settings-simulation')).toHaveCount(0)
