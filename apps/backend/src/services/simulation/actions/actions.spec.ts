@@ -59,7 +59,7 @@ describe('simulation actions', () => {
     fastify = await createServer()
     const client = new SimulationClient(fastify)
     users = await buildBaseSet(fastify, client)
-    context = { fastify, client, users, random: seededRandom(1) }
+    context = { fastify, client, users, random: seededRandom(42) }
   }, ISOLATED_DATABASE_TIMEOUT)
 
   afterAll(async () => {
@@ -220,8 +220,10 @@ describe('simulation actions', () => {
       end,
     })
 
+    // Its own random, so the draws of the tests before it do not decide how many entries it makes
+    const ownContext = { ...context, random: seededRandom(42) }
     for (let call = 0; call < 30; call++) {
-      const result = await timetable.run(context)
+      const result = await timetable.run(ownContext)
       expect(isServerError(result)).toBe(false)
     }
 
@@ -232,7 +234,8 @@ describe('simulation actions', () => {
         SIM_TIMETABLE_TITLES.includes(entry.title) &&
         entry.end > new Date(),
     )
-    expect(simulated.length).toBeGreaterThanOrEqual(3)
+    // Entries of 30 to 90 minutes: two long ones already reach the horizon of two hours, so no third one follows
+    expect(simulated.length).toBeGreaterThanOrEqual(2)
     expect(simulated.length).toBeLessThanOrEqual(4)
     expect(
       simulated.every(
