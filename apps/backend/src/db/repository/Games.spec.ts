@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import tournamentsTable from '~/src/db/schema/tournament/tournaments'
 import {
   TournamentMode,
@@ -118,39 +118,50 @@ describe('GamesRepository', () => {
     expect(await repository.findByName(source.name)).toBeNull()
   })
 
-  it('should move the tournaments of the source game to the target game', async () => {
+  it('should move the tournaments of the source game to the target game and leave the others', async () => {
     const target = await repository.seedEntry({ etiId: null })
     const source = await repository.seedEntry({ gamedigId: null })
-    const [tournament] = await drizzleSetup.db
-      .insert(tournamentsTable)
-      .values({
-        name: randomUUID(),
-        gameName: source.name,
-        mode: TournamentMode.SINGLE_ELIMINATION,
-        status: TournamentStatus.DRAFT,
-        teamSize: 1,
-        minTeamSize: 1,
-        startsAt: new Date(),
-        description: '',
-        rules: '',
-        settings: {},
-        createdAt: new Date(),
-      })
-      .$returningId()
+    const other = await repository.seedEntry()
+    const seedTournament = async (gameName: string) => {
+      const [{ id }] = await drizzleSetup.db
+        .insert(tournamentsTable)
+        .values({
+          name: randomUUID(),
+          gameName,
+          mode: TournamentMode.SINGLE_ELIMINATION,
+          status: TournamentStatus.DRAFT,
+          teamSize: 1,
+          minTeamSize: 1,
+          startsAt: new Date(),
+          description: '',
+          rules: '',
+          settings: {},
+          createdAt: new Date(),
+        })
+        .$returningId()
+      return id
+    }
+    const gameNameOf = async (id: number) => {
+      const [tournament] = await drizzleSetup.db
+        .select()
+        .from(tournamentsTable)
+        .where(eq(tournamentsTable.id, id))
+      return tournament.gameName
+    }
+    const movedId = await seedTournament(source.name)
+    const untouchedId = await seedTournament(other.name)
 
     await repository.merge(target.name, source.name, {
       gamedigId: target.gamedigId,
       etiId: source.etiId,
     })
 
-    const [moved] = await drizzleSetup.db
-      .select()
-      .from(tournamentsTable)
-      .where(eq(tournamentsTable.id, tournament.id))
-    expect(moved.gameName).toBe(target.name)
+    expect(await gameNameOf(movedId)).toBe(target.name)
+    expect(await gameNameOf(untouchedId)).toBe(other.name)
 
     await drizzleSetup.db
       .delete(tournamentsTable)
-      .where(eq(tournamentsTable.id, tournament.id))
+      .where(inArray(tournamentsTable.id, [movedId, untouchedId]))
+    await repository.deleteEntry(other.name)
   })
 })

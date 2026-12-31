@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { type RouteOptions } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import GamesRepository from '../../../db/repository/Games'
 import type { GamesTable } from '../../../db/schema/independent/games'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -30,6 +32,30 @@ const mergeGames = async (targetName: string, sourceName: string) => {
 }
 
 describe('POST /admin/games/merge', () => {
+  it('should need a permission and publish the topics of the moved players, servers and tournaments', async () => {
+    const app = await setupFastify()
+    const routes: Pick<RouteOptions, 'method' | 'config'>[] = []
+    app.addHook('onRoute', ({ method, config }) => {
+      routes.push({ method, config })
+    })
+    await app.register(mergeGamesRoute)
+
+    expect(routes).toEqual([
+      {
+        method: 'POST',
+        config: {
+          name: 'gamesMerge',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [
+            LiveUpdateTopic.PLAYING,
+            LiveUpdateTopic.GAME_SERVERS,
+            LiveUpdateTopic.TOURNAMENTS,
+          ],
+        },
+      },
+    ])
+  })
+
   it('should merge an eti-only game into a gamedig-only game', async () => {
     const { table, mergeMock } = mockGamesTable([
       { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: null },
