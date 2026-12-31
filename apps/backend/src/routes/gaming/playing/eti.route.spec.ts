@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import type PlayingService from '../../../services/Playing'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import trustProxy from '../../../helper/trustProxy'
 import etiRoute from './eti.route'
 
 const hardware = {
@@ -14,8 +15,8 @@ const hardware = {
   windows_edition: 'windows',
 }
 
-const setupApp = async () => {
-  const app = await setupFastify()
+const setupApp = async (trustedProxy?: string) => {
+  const app = await setupFastify({ trustProxy: trustProxy(trustedProxy) })
 
   const add = vi.fn<PlayingService['add']>().mockResolvedValue(undefined)
 
@@ -63,6 +64,42 @@ describe('GET /eti', () => {
       url: '/eti',
       remoteAddress: '10.0.0.5',
       headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' },
+      query: { player_name: 'PlayerOne', ...hardware },
+    })
+
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ ip: '10.0.0.5' }),
+    )
+
+    await app.close()
+  })
+
+  it('takes the address the trusted proxy names', async () => {
+    const { app, add } = await setupApp('172.31.250.10')
+
+    await app.inject({
+      method: 'GET',
+      url: '/eti',
+      remoteAddress: '172.31.250.10',
+      headers: { 'x-forwarded-for': '192.168.1.42' },
+      query: { player_name: 'PlayerOne', ...hardware },
+    })
+
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ ip: '192.168.1.42' }),
+    )
+
+    await app.close()
+  })
+
+  it('ignores the address another connection names next to a trusted proxy', async () => {
+    const { app, add } = await setupApp('172.31.250.10')
+
+    await app.inject({
+      method: 'GET',
+      url: '/eti',
+      remoteAddress: '10.0.0.5',
+      headers: { 'x-forwarded-for': '192.168.1.42' },
       query: { player_name: 'PlayerOne', ...hardware },
     })
 

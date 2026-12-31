@@ -1,0 +1,54 @@
+# Prepares a LanLoft party on Windows: fetches docker-compose.yml and .env.example into the current folder when they
+# are missing, and writes a .env with fresh secrets. Running it again keeps every value that is already set, so it
+# never changes the passwords MariaDB was created with. Run it with
+#   powershell -ExecutionPolicy Bypass -File setup.ps1
+$ErrorActionPreference = 'Stop'
+
+$repositoryUrl = 'https://raw.githubusercontent.com/MrWook/LanLoft/main'
+
+foreach ($file in 'docker-compose.yml', '.env.example') {
+  if (-not (Test-Path $file)) {
+    Write-Host "Downloading $file"
+    Invoke-WebRequest -UseBasicParsing "$repositoryUrl/$file" -OutFile $file
+  }
+}
+
+if (-not (Test-Path .env)) {
+  Copy-Item .env.example .env
+}
+
+# hex, so a secret needs no quoting in the .env
+function New-RandomHex([int] $length) {
+  $bytes = New-Object byte[] $length
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  return -join ($bytes | ForEach-Object { $_.ToString('x2') })
+}
+
+# fills in only the secrets that are still empty
+$secrets = @{
+  'MYSQL_ROOT_PASSWORD=' = New-RandomHex 32
+  'MYSQL_PASSWORD=' = New-RandomHex 32
+  'JWT_SECRET=' = New-RandomHex 32
+  'ADMIN_INITIAL_PASSWORD=' = New-RandomHex 8
+}
+$lines = Get-Content .env | ForEach-Object {
+  if ($secrets.ContainsKey($_)) { $_ + $secrets[$_] } else { $_ }
+}
+# without a byte order mark, which docker compose would read as part of the first name
+[System.IO.File]::WriteAllLines((Join-Path (Get-Location) '.env'), [string[]] $lines)
+
+$values = @{}
+Get-Content .env | Where-Object { $_ -match '^([A-Z_]+)=(.*)$' } | ForEach-Object { $values[$Matches[1]] = $Matches[2] }
+$port = if ($values['LANLOFT_PORT']) { $values['LANLOFT_PORT'] } else { '80' }
+$address = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+  Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike 'vEthernet*' } |
+  Select-Object -First 1).IPAddress
+if (-not $address) { $address = '<address of this machine>' }
+$url = "http://$address"
+if ($port -ne '80') { $url = "${url}:$port" }
+
+Write-Host ''
+Write-Host 'The .env is ready. Next:'
+Write-Host '  docker compose up -d'
+Write-Host "Then open $url and log in as admin with the ADMIN_INITIAL_PASSWORD from .env"
+Write-Host "($($values['ADMIN_INITIAL_PASSWORD'])). The first login asks for a new password."

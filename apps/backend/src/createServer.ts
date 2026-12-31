@@ -11,6 +11,7 @@ import GameServersRepository from './db/repository/GameServers'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
+import trustProxy from './helper/trustProxy'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 interface CreateServerOptions {
@@ -50,6 +51,9 @@ const createServer = async ({
       // Adds the file plugin to help @fastify/swagger schema generation
       plugins: [ajvFilePlugin],
     },
+    // behind the proxy of docker-compose.yml every connection comes from it, so request.ip, which the login
+    // attempts and the ETI reports go by, has to come from its X-Forwarded-For; read here like the log level
+    trustProxy: trustProxy(process.env.APP_TRUST_PROXY),
   })
 
   await fastify.register(pluginRegister)

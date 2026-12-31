@@ -6,34 +6,53 @@ livestream, with an admin area for all of it.
 
 ## Run a LAN party
 
-One machine in the LAN runs MariaDB, the backend and the frontend with Docker Compose. Everything
-it needs is `docker-compose.yml` and a `.env` next to it.
+One machine in the LAN runs everything with Docker ([Docker Desktop](https://www.docker.com/products/docker-desktop/)
+on Windows and macOS, Docker Engine with the compose plugin on Linux). The attendees open one address,
+`http://<address of that machine>`, in their browser.
 
 ### First start
 
-1. Copy `docker-compose.yml` and `.env.example` to the machine and rename `.env.example` to
-   `.env`.
-2. Fill in `.env`: the three secrets (each one from `openssl rand -base64 32`), optionally the
-   first password of `admin` (`ADMIN_INITIAL_PASSWORD`), and the urls under
-   which the attendees reach the machine, e.g. `http://192.168.1.10:2999` and
-   `http://192.168.1.10:3000`.
-3. `docker compose up -d`. It pulls the images from `ghcr.io/mrwook/lanloft-*`; MariaDB creates
-   the database on its first start, and the backend waits for it, migrates it and fills the empty
-   database with the defaults (menu, permissions, settings, an admin).
-4. Log in as `admin` with `ADMIN_INITIAL_PASSWORD`. Left empty, the seed gives that super user a
-   random password and prints it once to the log of that first start
-   (`docker compose logs backend | grep "super user"`). Either way, set a new one right away under
-   Admin → Users.
+In an empty folder on that machine:
 
-`docker compose logs -f backend` shows what the backend does.
+```sh
+# Linux, macOS
+curl -fsSLO https://raw.githubusercontent.com/MrWook/LanLoft/main/setup.sh
+sh setup.sh
+docker compose up -d
+```
 
-### What the attendees' PCs have to reach
+```powershell
+# Windows (PowerShell)
+Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/MrWook/LanLoft/main/setup.ps1 -OutFile setup.ps1
+powershell -ExecutionPolicy Bypass -File setup.ps1
+docker compose up -d
+```
 
-- the frontend, port 2999 (`LANLOFT_FRONTEND_URL`);
-- the API, port 3000 (`LANLOFT_API_URL`): the browser calls it directly, not through the frontend,
-  and the ETI client reports the running games to `/api/gaming/playing/eti` there.
+The setup script downloads `docker-compose.yml` and `.env.example`, writes a `.env` with fresh secrets and prints the
+address to open and the first password of `admin`. Running it again keeps what is set. `docker compose up -d` pulls the
+images; MariaDB creates the database on its first start, and the backend waits for it, migrates it and fills it with the
+defaults (menu, permissions, settings, an admin). Log in as `admin` with that password; the first login asks for a new
+one. `docker compose logs -f backend` shows what the backend does.
 
-MariaDB is published on `127.0.0.1` only, the backend reaches it through the compose network.
+Without the script, copy `.env.example` to `.env` and fill in the secrets yourself, see the comments in it.
+
+### Before the party
+
+- **Give the machine a fixed address** in the LAN (a static IP or a DHCP reservation in the router), since the
+  attendees and their ETI clients use that address all weekend.
+- **Open the port** in the machine's firewall: 80, or `LANLOFT_PORT` in `.env` when 80 is taken. On Windows, allow
+  Docker Desktop through the Windows Defender Firewall for private networks. Nothing else has to be reachable: the
+  proxy in front passes `/api` and `/public` to the backend and the rest to the frontend, and MariaDB is published on
+  `127.0.0.1` only.
+- **Pull the images at home** with `docker compose pull`, in case the party has no internet. Once pulled, LanLoft needs
+  none.
+
+### Who is playing what (ETI)
+
+The "who is playing what" page fills from ETI, a client on the attendees' PCs that reports the running game. Download
+it from https://www.eti-lan.xyz/ before the party and share it, e.g. on the downloads page. Point it at `http://<address of the machine>/api/gaming/playing/eti`. A reported game shows up once a game in Admin →
+Games carries its ETI ID. ETI reports only when a game starts and closes, so a PC that crashed mid-game stays listed
+until an admin removes it with the close button on its chip.
 
 ### Backup and restore
 
@@ -42,14 +61,14 @@ pages) in `backend_uploads`. Back up both before an update:
 
 ```sh
 docker compose exec mysql sh -c 'mariadb-dump -uroot -p"$MYSQL_ROOT_PASSWORD" lanloft' > lanloft.sql
-docker run --rm -v lan-loft2_backend_uploads:/data -v "$PWD":/backup alpine tar czf /backup/uploads.tgz -C /data .
+docker compose exec backend tar czf - -C /data/uploads . > uploads.tgz
 ```
 
 Restore into a running setup:
 
 ```sh
 docker compose exec -T mysql sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" lanloft' < lanloft.sql
-docker run --rm -v lan-loft2_backend_uploads:/data -v "$PWD":/backup alpine tar xzf /backup/uploads.tgz -C /data
+docker compose exec -T backend tar xzf - -C /data/uploads < uploads.tgz
 ```
 
 The export under Admin → Settings gives the same database dump through the browser. A dump holds
@@ -67,15 +86,9 @@ database and the uploads survive an update; the backend migrates the database wh
 go back, set `LANLOFT_VERSION` to the release before and restore the backup taken before the
 update, since a migration isn't undone by an older image.
 
-### Releasing a version
-
-Pushing a tag `v<version>` builds both images and pushes them as `:<version>`, `:<commit>` and
-`:latest` (`.github/workflows/release.yml`), once the checks of the CI passed:
-
-```sh
-git tag v1.2.0
-git push origin v1.2.0
-```
+An installation from before the proxy published the frontend on 2999 and the API on 3000. After the update the
+attendees open the machine on port 80 (`LANLOFT_PORT`), and the ETI clients report there too;
+`LANLOFT_FRONTEND_URL` and `LANLOFT_API_URL` in an old `.env` are no longer read.
 
 ## Develop
 
@@ -112,6 +125,16 @@ The visual baselines are macOS screenshots, so `test:visual` runs locally only.
 
 Files that belong to this machine only (notes, database dumps, the files of a party) go into
 `.local/`, which git, Docker, ESLint and Prettier ignore.
+
+### Releasing a version
+
+Pushing a tag `v<version>` builds both images and pushes them as `:<version>`, `:<commit>` and
+`:latest` (`.github/workflows/release.yml`), once the checks of the CI passed:
+
+```sh
+git tag v1.2.0
+git push origin v1.2.0
+```
 
 ### ETI game images
 

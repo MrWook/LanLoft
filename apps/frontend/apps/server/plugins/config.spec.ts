@@ -62,6 +62,19 @@ describe('config plugin', () => {
     })
   })
 
+  it('should give the browser urls relative to the page when the proxy serves the backend on the same host', () => {
+    process.env.LAN_LOFT_PUBLIC_API_URL = ''
+    process.env.LAN_LOFT_PUBLIC_BASE_URL = ''
+
+    config({} as never)
+
+    expect(nuxtEnv()).toMatchObject({
+      NUXT_PUBLIC_API_URL: '',
+      NUXT_PUBLIC_IMAGE_URL: '/public/images',
+      NUXT_PUBLIC_I18N_BASE_URL: '',
+    })
+  })
+
   it('should give i18n the public base url', () => {
     process.env.LAN_LOFT_BASE_URL = 'http://frontend:2999'
     process.env.LAN_LOFT_PUBLIC_BASE_URL = 'https://lan.party'
