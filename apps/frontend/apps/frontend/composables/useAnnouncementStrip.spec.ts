@@ -37,6 +37,24 @@ const failRequests = () => {
   vi.mocked(useApiCall).mockResolvedValue(null)
 }
 
+// Holds back the answer to the next request, the list as of now, until the returned release is called
+const respondLater = (...announcements: AnnouncementEntry[]) => {
+  const answer = {
+    serverTime: new Date(serverNow()).toISOString(),
+    announcements,
+  }
+  let release: () => void = vi.fn()
+  vi.mocked(useApiCall).mockReturnValueOnce(
+    // eslint-disable-next-line compat/compat
+    new Promise((resolve) => {
+      release = () => {
+        resolve(answer)
+      }
+    }),
+  )
+  return release
+}
+
 const publish = async () => {
   publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
   await flushPromises()
@@ -180,6 +198,32 @@ describe('useAnnouncementStrip', () => {
     expect(strip.current.value).toBeNull()
   })
 
+  it('should count down the next announcement after the last one was closed while hovered', async () => {
+    const strip = await setupShowing()
+    // Clicking ✕ hovers the strip and focuses the button, the removed strip fires no mouseleave or focusout
+    strip.isHovered.value = true
+    strip.isFocused.value = true
+    strip.dismiss()
+
+    respond(entry(3, 0), entry(2, 0), entry(1, 1))
+    await publish()
+    expect(strip.current.value?.id).toBe(3)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should stay paused when the next one follows straight away while hovered', async () => {
+    const strip = await setupShowingWithWaiting()
+    strip.isHovered.value = true
+
+    strip.dismiss()
+    await vi.advanceTimersByTimeAsync(20_000)
+
+    expect(strip.current.value?.id).toBe(3)
+    expect(strip.remaining.value).toBe(10_000)
+  })
+
   it('should wait while the tab is hidden', async () => {
     respond(entry(1, 1))
     const strip = await setup()
@@ -269,6 +313,23 @@ describe('useAnnouncementStrip', () => {
     await publish()
     expect(strip.current.value).toBeNull()
     expect(strip.waitingCount.value).toBe(0)
+  })
+
+  it('should ignore a response that is older than the one already applied', async () => {
+    respond(entry(1, 1))
+    const strip = await setup()
+    // A slow request from before 2 was posted
+    const releaseOlder = respondLater(entry(1, 1))
+    await publish()
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    respond(entry(2, 0), entry(1, 1))
+    await publish()
+    expect(strip.current.value?.id).toBe(2)
+
+    releaseOlder()
+    await flushPromises()
+    expect(strip.current.value?.id).toBe(2)
   })
 
   it('should not show anything when the first request failed until it succeeds', async () => {

@@ -25,6 +25,8 @@ export default function useAnnouncementStrip() {
   let lastSeenId: number | null = null
   // server time minus browser time, attendee PCs often have a wrong clock
   let clockOffset = 0
+  // server time of the newest response applied, so a slower older one can't undo it
+  let newestServerTime = -Infinity
 
   const isVisible = computed(() => visibility.value === 'visible')
   const waitingCount = computed(() => queue.value.length)
@@ -37,12 +39,17 @@ export default function useAnnouncementStrip() {
   // Ends the current one and shows the next fresh one, which waits while the tab is hidden
   const showNext = () => {
     current.value = null
-    if (!isVisible.value) {
-      return
+    if (isVisible.value) {
+      queue.value = queue.value.filter(isFresh)
+      current.value = queue.value.shift() ?? null
+      remaining.value = ANNOUNCEMENT_DISPLAY_MS
     }
-    queue.value = queue.value.filter(isFresh)
-    current.value = queue.value.shift() ?? null
-    remaining.value = ANNOUNCEMENT_DISPLAY_MS
+    // The strip disappears, and a removed element fires no mouseleave or focusout. Straight to
+    // the next one the strip stays under the pointer, so the pause stays as it is.
+    if (current.value === null) {
+      isHovered.value = false
+      isFocused.value = false
+    }
   }
 
   const dropDeleted = (ids: number[]) => {
@@ -57,7 +64,12 @@ export default function useAnnouncementStrip() {
     if (response === null) {
       return
     }
-    clockOffset = Date.parse(response.serverTime) - Date.now()
+    const serverTime = Date.parse(response.serverTime)
+    if (serverTime < newestServerTime) {
+      return
+    }
+    newestServerTime = serverTime
+    clockOffset = serverTime - Date.now()
     const ids = response.announcements.map(({ id }) => id)
     if (lastSeenId === null) {
       lastSeenId = Math.max(0, ...ids)
