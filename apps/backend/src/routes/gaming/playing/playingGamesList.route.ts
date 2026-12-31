@@ -33,9 +33,12 @@ const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
     game.players.push({ name: entry.player, hash: entry.hash })
   })
 
-  return [...currentlyPlayedGames.values()].sort((gameA, gameB) => {
-    return gameA.playerAmount > gameB.playerAmount ? -1 : 1
-  })
+  // games with as many players go by name, so they keep their order from one request to the next
+  return [...currentlyPlayedGames.values()].sort(
+    (gameA, gameB) =>
+      gameB.playerAmount - gameA.playerAmount ||
+      gameA.gameName.localeCompare(gameB.gameName),
+  )
 }
 
 const schema = {

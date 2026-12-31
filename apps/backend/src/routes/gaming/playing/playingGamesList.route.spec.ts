@@ -103,6 +103,34 @@ describe('GET /gaming/playing/games', () => {
     ])
   })
 
+  it('should sort games with as many players by name', async () => {
+    const entry = (player: string, gameName: string) => ({
+      hash: `hash-${player}`,
+      ip: '127.0.0.1',
+      player,
+      etiGameId: gameName,
+      gameName,
+      gamedigId: null,
+    })
+    vi.spyOn(
+      PlayingRepository.prototype,
+      'findAllWithGameInfo',
+    ).mockResolvedValue([
+      entry('Player1', 'Warcraft III'),
+      entry('Player2', 'Age of Empires II'),
+      entry('Player3', 'Minecraft'),
+      entry('Player4', 'Minecraft'),
+    ])
+
+    const app = await setupFastify()
+    app.register(playingGamesListRoute)
+    const response = await app.inject({ method: 'GET', url: '/games' })
+
+    expect(
+      response.json().map((game: { gameName: string }) => game.gameName),
+    ).toEqual(['Minecraft', 'Age of Empires II', 'Warcraft III'])
+  })
+
   it('should list a game that is only known to eti', async () => {
     vi.spyOn(
       PlayingRepository.prototype,
