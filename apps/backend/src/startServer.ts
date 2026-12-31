@@ -25,9 +25,15 @@ const startServer = async () => {
     server.log.error(err)
     process.exit(1)
   }
+  // a double Ctrl+C or a SIGTERM after a SIGINT would close the server a second time while the first close runs
+  let isClosing = false
   const listeners = ['SIGINT', 'SIGTERM']
   listeners.forEach((signal) => {
     process.on(signal, () => {
+      if (isClosing) {
+        return
+      }
+      isClosing = true
       server
         .close()
         .then(() => {

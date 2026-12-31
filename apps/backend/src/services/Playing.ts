@@ -3,7 +3,8 @@ import { PlayingTableNew } from '../db/schema/independent/playing'
 import PlayingRepository from '../db/repository/Playing'
 
 // ETI reports need no login and a machine is whatever hash the caller's fields give, so the list is bounded: far more
-// machines than any LAN party brings, and a new machine past it is not stored.
+// machines than any LAN party brings, and a new machine past it is not stored. Reports of new machines at once can all
+// pass the count, so the list may hold a few more; acceptable, since the cap only guards against spam.
 export const MAX_PLAYING_MACHINES = 1000
 
 export enum PlayingServiceEvent {

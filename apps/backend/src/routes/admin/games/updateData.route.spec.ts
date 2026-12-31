@@ -117,6 +117,10 @@ describe('POST /admin/games/update-data', () => {
     ])
     // only the ETI database is downloaded, gamedig's list comes with the package
     expect(fetchMock).toHaveBeenCalledOnce()
+    // a stalled download gives up
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('game.db'), {
+      signal: expect.any(AbortSignal),
+    })
     expect(etiDownloadFolders()).toEqual(foldersBefore)
   })
 

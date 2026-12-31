@@ -18,6 +18,7 @@ type GamedigGames = typeof gamedigGameList
 
 const ETI_DATABASE_URL =
   'https://github.com/eti-lan/LANPage/raw/refs/heads/master/db/game.db'
+const ETI_DOWNLOAD_TIMEOUT_MS = 30_000
 
 interface EtiGame {
   gameId: string
@@ -26,7 +27,10 @@ interface EtiGame {
 
 // the sqlite database the ETI LANPage project publishes
 export const fetchEtiGames = async (): Promise<EtiGame[]> => {
-  const response = await fetch(ETI_DATABASE_URL)
+  // a stalled download would keep the admin's request open until the client gives up
+  const response = await fetch(ETI_DATABASE_URL, {
+    signal: AbortSignal.timeout(ETI_DOWNLOAD_TIMEOUT_MS),
+  })
   if (!response.ok) {
     throw new Error(
       `The ETI game database answered with ${response.status} ${response.statusText}`.trim(),
