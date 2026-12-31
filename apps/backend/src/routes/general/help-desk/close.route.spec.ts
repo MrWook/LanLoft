@@ -183,6 +183,14 @@ describe('POST /general/help-desk/:id/close', () => {
     )
   })
 
+  it('refuses an answer of whitespace only', async () => {
+    const response = await send(ORGA, undefined, { answer: '   ' })
+
+    expect(response.statusCode).toBe(400)
+    expect(closeMock).not.toHaveBeenCalled()
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
   it('ignores an answer of the asker who withdraws', async () => {
     const response = await send(ATTENDEE, undefined, { answer: 'Mine' })
 

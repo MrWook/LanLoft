@@ -30,7 +30,8 @@ export const helpDeskCloseBodySchema = Type.Object(
   {
     answer: Type.Optional(
       Type.String({
-        minLength: 1,
+        // a blank answer would reach the asker as a push without a word
+        pattern: '\\S',
         maxLength: HELP_DESK_REPLY_TEXT_MAX_LENGTH,
       }),
     ),
