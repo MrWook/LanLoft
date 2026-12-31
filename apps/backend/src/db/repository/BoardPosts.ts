@@ -58,6 +58,14 @@ export interface BoardLoanRow {
   borrowerNickname: string | null
 }
 
+// The open posts, those resolved within the last day and every lent post, so a loan never drops out of sight
+export const isBoardPostVisible = (cutoff: Date) =>
+  or(
+    isNotNull(boardPostsTable.borrowerUserId),
+    gt(boardPostsTable.resolvedAt, cutoff),
+    isNull(boardPostsTable.resolvedAt),
+  )
+
 const borrowerAlias = aliasedTable(usersTable, 'borrower')
 
 class BoardPostsRepository {
@@ -90,13 +98,7 @@ class BoardPostsRepository {
         borrowerAlias,
         eq(boardPostsTable.borrowerUserId, borrowerAlias.id),
       )
-      .where(
-        or(
-          isNotNull(boardPostsTable.borrowerUserId),
-          gt(boardPostsTable.resolvedAt, cutoff),
-          isNull(boardPostsTable.resolvedAt),
-        ),
-      )
+      .where(isBoardPostVisible(cutoff))
       .orderBy(desc(boardPostsTable.createdAt), desc(boardPostsTable.id))
       .execute()
   }

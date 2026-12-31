@@ -1,5 +1,8 @@
-import { and, asc, gt, isNotNull, isNull, like, or } from 'drizzle-orm'
-import { BOARD_RESOLVED_VISIBLE_MS } from '../../../db/repository/BoardPosts'
+import { and, asc, like, or } from 'drizzle-orm'
+import {
+  BOARD_RESOLVED_VISIBLE_MS,
+  isBoardPostVisible,
+} from '../../../db/repository/BoardPosts'
 import boardPostsTable from '../../../db/schema/boardPosts'
 import toExcerpt from '../excerpt'
 import { SEARCH_EXCERPT_LENGTH, type SearchSource } from '../types'
@@ -21,11 +24,7 @@ const boardPostSource: SearchSource = {
       .from(boardPostsTable)
       .where(
         and(
-          or(
-            isNotNull(boardPostsTable.borrowerUserId),
-            gt(boardPostsTable.resolvedAt, cutoff),
-            isNull(boardPostsTable.resolvedAt),
-          ),
+          isBoardPostVisible(cutoff),
           or(
             like(boardPostsTable.title, query.pattern),
             like(boardPostsTable.body, query.pattern),
