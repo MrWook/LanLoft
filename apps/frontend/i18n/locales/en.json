@@ -2935,6 +2935,7 @@
       "shopClosed": "The shop is closed.",
       "shopReopensInPast": "The reopening time is in the past.",
       "settingsHomeSectionsInvalid": "The default order must list every section of the home page exactly once.",
+      "settingsAnnouncementsRoomInvalid": "The announcements can only be posted into a read-only chat room.",
       "orderItemUnavailable": "Something in your cart is no longer available.",
       "orderOutOfStock": "Not enough left in stock.",
       "orderStockTooHigh": "The stock would exceed its maximum of 100,000.",

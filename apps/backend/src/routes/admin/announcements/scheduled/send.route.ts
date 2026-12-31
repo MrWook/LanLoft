@@ -8,6 +8,7 @@ import SettingsRepository from '../../../../db/repository/Settings'
 import ScheduledAnnouncementsRepository, {
   type DueScheduledAnnouncement,
 } from '../../../../db/repository/ScheduledAnnouncements'
+import postAnnouncementToChat from '../../../../services/announcements/postAnnouncementToChat'
 import sendAnnouncement from '../../../../services/announcements/sendAnnouncement'
 
 const isSameTime = (first: Date | null, second: Date | null) =>
@@ -63,11 +64,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           // the route publishes its topic once it answered
         },
         log: fastify.log,
+        postToChat: async (
+          input: Parameters<typeof postAnnouncementToChat>[1],
+        ) => {
+          await postAnnouncementToChat(fastify, input)
+        },
       }
       const toSendable = (entry: DueScheduledAnnouncement) => ({
         message: entry.message,
         targets: entry.targets,
         scheduledId: entry.id,
+        authorId: entry.createdBy,
         takeoverSeconds: entry.takeoverSeconds,
         repeat: entry.repeat,
       })

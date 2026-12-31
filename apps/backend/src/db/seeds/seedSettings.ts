@@ -64,6 +64,11 @@ export default async function seedSettings(db: MySql2Database) {
         value: 'false',
       },
       {
+        // the id of the read-only chat room that announcements to everyone are posted into, empty for none
+        name: 'announcementsChatRoomId',
+        value: '',
+      },
+      {
         // whether the party simulation may run; only the database changes it, no route or page does
         name: 'simulationAvailable',
         value: 'false',

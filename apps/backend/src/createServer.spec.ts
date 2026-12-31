@@ -1557,7 +1557,13 @@ describe('sending scheduled announcements', () => {
       ScheduledAnnouncementsRepository.prototype,
       'findDue',
     ).mockResolvedValue([
-      { id: 4, message: 'Doors close', takeoverSeconds: 90, targets: [] },
+      {
+        id: 4,
+        message: 'Doors close',
+        takeoverSeconds: 90,
+        targets: [],
+        createdBy: 8,
+      },
     ])
     const announce = vi
       .spyOn(Notifier.prototype, 'announceWithId')

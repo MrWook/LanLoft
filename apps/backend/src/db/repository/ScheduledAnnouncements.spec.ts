@@ -156,12 +156,13 @@ describe('ScheduledAnnouncementsRepository', () => {
     it('should replace the message, the time and the targets', async () => {
       const firstUserId = await seedUser()
       const secondUserId = await seedUser()
+      const authorId = await seedUser()
       const { id } = await repository.create(
         {
           message: 'Doors open',
           sendAt: new Date('2025-10-10T12:00:00.000Z'),
           createdAt: new Date('2025-10-10T10:00:00.000Z'),
-          createdBy: await seedUser(),
+          createdBy: authorId,
         },
         [
           { kind: USER, id: firstUserId },
@@ -181,6 +182,7 @@ describe('ScheduledAnnouncementsRepository', () => {
 
       expect(isUpdated).toBe(true)
       expect(await repository.findById(id)).toEqual({
+        createdBy: authorId,
         id,
         repeat: null,
         message: 'Doors open later',

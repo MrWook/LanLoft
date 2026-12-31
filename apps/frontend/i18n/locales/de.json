@@ -2935,6 +2935,7 @@
       "shopClosed": "Der Shop ist geschlossen.",
       "shopReopensInPast": "Die Wiedereröffnung liegt in der Vergangenheit.",
       "settingsHomeSectionsInvalid": "Die Standardreihenfolge muss jeden Bereich der Startseite genau einmal enthalten.",
+      "settingsAnnouncementsRoomInvalid": "Die Ankündigungen können nur in einen schreibgeschützten Chatraum gepostet werden.",
       "orderItemUnavailable": "Etwas in deinem Warenkorb gibt es nicht mehr.",
       "orderOutOfStock": "Nicht mehr genug auf Lager.",
       "orderStockTooHigh": "Der Bestand würde sein Maximum von 100.000 überschreiten.",

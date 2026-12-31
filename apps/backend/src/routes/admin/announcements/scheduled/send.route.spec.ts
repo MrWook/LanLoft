@@ -29,6 +29,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
       .mockResolvedValue({
         id: 4,
+        createdBy: 8,
         message: 'Doors open',
         takeoverSeconds: takeoverSeconds,
         targets,
@@ -163,12 +164,14 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
       .mockResolvedValueOnce({
         id: 4,
+        createdBy: 8,
         message: 'Doors open',
         takeoverSeconds: null,
         targets: [],
       })
       .mockResolvedValueOnce({
         id: 4,
+        createdBy: 8,
         message: 'Doors at nine',
         takeoverSeconds: 90,
         targets: [],
@@ -202,6 +205,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
       .mockResolvedValueOnce({
         id: 4,
+        createdBy: 8,
         message: 'Doors open',
         takeoverSeconds: null,
         targets: [],
@@ -227,6 +231,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
       .mockResolvedValueOnce({
         id: 4,
+        createdBy: 8,
         message: 'Doors open',
         takeoverSeconds: null,
         targets: [],
@@ -234,6 +239,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       })
       .mockResolvedValueOnce({
         id: 4,
+        createdBy: 8,
         message: 'Doors open',
         takeoverSeconds: null,
         targets: [],
@@ -258,6 +264,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
     vi.spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
       .mockResolvedValueOnce({
         id: 4,
+        createdBy: 8,
         message: 'Doors open',
         takeoverSeconds: null,
         targets: [],
@@ -265,6 +272,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       })
       .mockResolvedValueOnce({
         id: 4,
+        createdBy: 8,
         message: 'Doors at nine',
         takeoverSeconds: null,
         targets: [],

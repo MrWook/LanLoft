@@ -9,6 +9,7 @@ const settleUnchanged = vi.fn()
 const publish = vi.fn()
 const findAll = vi.fn()
 const log = { warn: vi.fn() }
+const postToChat = vi.fn()
 
 // a claim that moves the entry to the given time, null for none
 const movingTo = (nextSendAt: Date | null): unknown => {
@@ -22,6 +23,7 @@ const deps = () => ({
   settings: { findAll },
   publish,
   log,
+  postToChat,
 })
 
 describe('sendAnnouncement', () => {
@@ -36,11 +38,16 @@ describe('sendAnnouncement', () => {
     ])
     publish.mockReset()
     log.warn.mockReset()
+    postToChat.mockReset().mockResolvedValue(undefined)
   })
 
   it('should send an announcement without targets to everyone', async () => {
     await expect(
-      sendAnnouncement(deps(), { message: 'Doors close', targets: [] }),
+      sendAnnouncement(deps(), {
+        message: 'Doors close',
+        targets: [],
+        authorId: 5,
+      }),
     ).resolves.toEqual({ outcome: 'sent', id: 1 })
 
     expect(announceWithId).toHaveBeenCalledExactlyOnceWith(
@@ -52,6 +59,49 @@ describe('sendAnnouncement', () => {
     expect(resolveRecipients).not.toHaveBeenCalled()
   })
 
+  it('should post an announcement to everyone into the room', async () => {
+    await sendAnnouncement(deps(), {
+      message: 'Doors close',
+      targets: [],
+      authorId: 5,
+    })
+
+    expect(postToChat).toHaveBeenCalledExactlyOnceWith({
+      authorId: 5,
+      message: 'Doors close',
+    })
+  })
+
+  it('should not post a targeted announcement', async () => {
+    resolveRecipients.mockResolvedValue([4, 5])
+
+    await sendAnnouncement(deps(), {
+      message: 'Finals',
+      targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
+      authorId: 5,
+    })
+
+    expect(postToChat).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { outcome: 'failed', id: null },
+    { outcome: 'sent', id: null },
+  ])(
+    'should not post when the outcome is $outcome without an id',
+    async (result) => {
+      announceWithId.mockResolvedValue(result)
+
+      await sendAnnouncement(deps(), {
+        message: 'Doors close',
+        targets: [],
+        authorId: 5,
+      })
+
+      expect(postToChat).not.toHaveBeenCalled()
+    },
+  )
+
   it('should send a targeted announcement to the resolved recipients', async () => {
     const targets = [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }]
     resolveRecipients.mockResolvedValue([4, 5])
@@ -59,6 +109,7 @@ describe('sendAnnouncement', () => {
 
     await expect(
       sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Finals',
         targets,
         scheduledId: 7,
@@ -79,6 +130,7 @@ describe('sendAnnouncement', () => {
   it('should drop a scheduled entry whose targets resolve to nobody, and log it', async () => {
     await expect(
       sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Finals',
         targets: [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 3 }],
         scheduledId: 7,
@@ -105,6 +157,7 @@ describe('sendAnnouncement', () => {
 
     await expect(
       sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Finals',
         targets: [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 3 }],
         scheduledId: 7,
@@ -118,6 +171,7 @@ describe('sendAnnouncement', () => {
   it('should log and send nothing when an immediate announcement resolves to nobody', async () => {
     await expect(
       sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Finals',
         targets: [{ kind: AnnouncementTargetKind.SEATING_PLAN, id: 3 }],
       }),
@@ -138,6 +192,7 @@ describe('sendAnnouncement', () => {
     it('should move by N hours after the run', async () => {
       const dueBy = new Date('2019-11-22T20:00:30.000Z')
       await sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Doors close',
         targets: [],
         scheduledId: 7,
@@ -160,6 +215,7 @@ describe('sendAnnouncement', () => {
 
     it('should delete after repeatUntil', async () => {
       await sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Doors close',
         targets: [],
         scheduledId: 7,
@@ -177,6 +233,7 @@ describe('sendAnnouncement', () => {
 
     it("should delete after the party's end", async () => {
       await sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Doors close',
         targets: [],
         scheduledId: 7,
@@ -197,6 +254,7 @@ describe('sendAnnouncement', () => {
 
     it('should move a long overdue row to the first time after the run', async () => {
       await sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Doors close',
         targets: [],
         scheduledId: 7,
@@ -214,6 +272,7 @@ describe('sendAnnouncement', () => {
 
     it('should move a repeating entry without recipients too', async () => {
       await sendAnnouncement(deps(), {
+        authorId: 5,
         message: 'Finals',
         targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
         scheduledId: 7,

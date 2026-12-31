@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import SettingsRepository from '../../../db/repository/Settings'
 import ScheduledAnnouncementsRepository from '../../../db/repository/ScheduledAnnouncements'
+import postAnnouncementToChat from '../../../services/announcements/postAnnouncementToChat'
 import sendAnnouncement from '../../../services/announcements/sendAnnouncement'
 import collectTargets from '../../../services/announcements/collectTargets'
 import readRepeat from '../../../services/announcements/readRepeat'
@@ -118,8 +119,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             fastify.liveUpdates.publish(topics)
           },
           log: fastify.log,
+          postToChat: async (input) => {
+            await postAnnouncementToChat(fastify, input)
+          },
         },
-        { message, targets: targetList, takeoverSeconds },
+        {
+          message,
+          targets: targetList,
+          takeoverSeconds,
+          authorId: requireRequestUser(fastify, request, 'announcementsCreate')
+            .userId,
+        },
       )
       // A recipient deleted since the check is the client's to fix; a storage failure is ours.
       if (outcome === 'recipientGone') {

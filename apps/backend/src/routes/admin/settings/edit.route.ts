@@ -9,6 +9,7 @@ import {
   parseOpeningHours,
 } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import SettingsRepository from '../../../db/repository/Settings'
 import saveSettings from '../../../services/settings/saveSettings'
 
@@ -85,6 +86,22 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           HOME_SECTIONS.every((section) => sent.includes(section))
         if (!isComplete) {
           throw fastify.customErrors.settingsHomeSectionsInvalid({
+            origin: 'settingsEdit',
+          })
+        }
+      }
+
+      // Announcements are posted into this room as their author, so only a room that is read-only can hold them.
+      const { announcementsChatRoomId } = request.body.settings
+      if (announcementsChatRoomId !== undefined && announcementsChatRoomId) {
+        const rooms = await new ChatConversationsRepository(
+          fastify.db,
+        ).findRooms()
+        const room = rooms.find(
+          (candidate) => candidate.id === Number(announcementsChatRoomId),
+        )
+        if (!room?.isReadOnly) {
+          throw fastify.customErrors.settingsAnnouncementsRoomInvalid({
             origin: 'settingsEdit',
           })
         }

@@ -11,6 +11,7 @@ interface AnnouncementSchedulerOptions {
     message: string
     targets: DueScheduledAnnouncement['targets']
     scheduledId: number
+    authorId: number | null
     takeoverSeconds: number | null
     repeat: DueScheduledAnnouncement['repeat']
     dueBy: Date
@@ -42,6 +43,7 @@ export default class AnnouncementScheduler {
             message: entry.message,
             targets: entry.targets,
             scheduledId: entry.id,
+            authorId: entry.createdBy,
             takeoverSeconds: entry.takeoverSeconds,
             repeat: entry.repeat,
             dueBy: now,

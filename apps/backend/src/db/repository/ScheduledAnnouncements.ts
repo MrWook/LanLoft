@@ -44,6 +44,8 @@ export interface DueScheduledAnnouncement {
   message: string
   takeoverSeconds: number | null
   targets: AnnouncementTarget[]
+  // null once the user who scheduled it is deleted
+  createdBy: number | null
   // null for an entry that is sent once
   repeat?: { everyHours: number; until: Date | null; sendAt: Date } | null
 }
@@ -73,10 +75,12 @@ const toDue = (entry: {
   sendAt: Date
   repeatEveryHours: number | null
   repeatUntil: Date | null
+  createdBy: number | null
 }) => ({
   id: entry.id,
   message: entry.message,
   takeoverSeconds: entry.takeoverSeconds,
+  createdBy: entry.createdBy,
   repeat:
     entry.repeatEveryHours === null
       ? null
@@ -212,6 +216,7 @@ class ScheduledAnnouncementsRepository {
         sendAt: scheduledAnnouncementsTable.sendAt,
         repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
         repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+        createdBy: scheduledAnnouncementsTable.createdBy,
       })
       .from(scheduledAnnouncementsTable)
       .where(eq(scheduledAnnouncementsTable.id, id))
@@ -240,6 +245,7 @@ class ScheduledAnnouncementsRepository {
         sendAt: scheduledAnnouncementsTable.sendAt,
         repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
         repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+        createdBy: scheduledAnnouncementsTable.createdBy,
       })
       .from(scheduledAnnouncementsTable)
       .where(lte(scheduledAnnouncementsTable.sendAt, now))

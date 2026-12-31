@@ -4,6 +4,9 @@ import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import { conversationRow } from '../../../../tests/chat/chatRoutes'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -376,6 +379,77 @@ describe('PUT /admin/settings/edit', () => {
       ErrorCodes.settingsHomeSectionsInvalid,
     )
     expect(updateSettingMock).not.toHaveBeenCalled()
+  })
+
+  describe('the announcement room', () => {
+    const room = (id: number, isReadOnly: boolean) => ({
+      ...conversationRow(ChatConversationKind.ROOM, id),
+      isReadOnly,
+    })
+
+    it.each([
+      ['a room that is not read-only', '3'],
+      ['a room that does not exist', '8'],
+    ])('should refuse %s', async (_name, announcementsChatRoomId) => {
+      vi.spyOn(
+        ChatConversationsRepository.prototype,
+        'findRooms',
+      ).mockResolvedValue([room(3, false), room(4, true)])
+      const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+      const response = await edit({ announcementsChatRoomId })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.settingsAnnouncementsRoomInvalid,
+      )
+      expect(updateSettingMock).not.toHaveBeenCalled()
+    })
+
+    it('should accept a read-only room', async () => {
+      vi.spyOn(
+        ChatConversationsRepository.prototype,
+        'findRooms',
+      ).mockResolvedValue([room(3, false), room(4, true)])
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ announcementsChatRoomId: '4' })
+
+      expect(response.statusCode).toBe(200)
+      expect(updateSettingMock).toHaveBeenCalledWith(
+        'announcementsChatRoomId',
+        '4',
+      )
+    })
+
+    it('should accept empty without looking at the rooms', async () => {
+      const findRoomsMock = vi.spyOn(
+        ChatConversationsRepository.prototype,
+        'findRooms',
+      )
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ announcementsChatRoomId: '' })
+
+      expect(response.statusCode).toBe(200)
+      expect(findRoomsMock).not.toHaveBeenCalled()
+      expect(updateSettingMock).toHaveBeenCalledWith(
+        'announcementsChatRoomId',
+        '',
+      )
+    })
+
+    it('should refuse an id that is no number', async () => {
+      const response = await edit({ announcementsChatRoomId: 'abc' })
+
+      expect(response.statusCode).toBe(400)
+    })
   })
 
   it.each([

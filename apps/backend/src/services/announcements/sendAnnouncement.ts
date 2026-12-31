@@ -20,6 +20,11 @@ interface SendAnnouncementDependencies {
   settings: Pick<SettingsRepository, 'findAll'>
   publish: (topics: LiveUpdateTopic[]) => void
   log: Pick<FastifyBaseLogger, 'warn'>
+  // never rejects, see postAnnouncementToChat
+  postToChat: (input: {
+    authorId: number | null
+    message: string
+  }) => Promise<void>
 }
 
 // The one path of an announcement to its recipients, for the route of an immediate one and for the scheduler. The
@@ -29,11 +34,22 @@ interface SendAnnouncementDependencies {
 // sent: `create` locks it and compares, and what is stored goes out at the next run (outcome `sent`, no id).
 // A repeating entry (`repeat`) is moved to its next time after the run instead of deleted, and the previous
 // announcement of its series is replaced. It is `nobody` when the targets have no recipients, which is not an error.
+// An announcement to everyone that was stored (outcome `sent` with an id) is also posted into the announcement room of
+// the chat, as `authorId`, after the announcement is committed, so a failed post changes no outcome.
 export default async function sendAnnouncement(
-  { notifier, scheduled, settings, publish, log }: SendAnnouncementDependencies,
+  {
+    notifier,
+    scheduled,
+    settings,
+    publish,
+    log,
+    postToChat,
+  }: SendAnnouncementDependencies,
   entry: {
     message: string
     targets: AnnouncementTarget[]
+    // the user who wrote the announcement, null when they are gone
+    authorId: number | null
     scheduledId?: number
     // how long it takes over the big screen, only for a public one
     takeoverSeconds?: number | null
@@ -43,8 +59,15 @@ export default async function sendAnnouncement(
     repeat?: RepeatingEntry | null
   },
 ): Promise<AnnouncementResult> {
-  const { message, targets, scheduledId, dueBy, takeoverSeconds, repeat } =
-    entry
+  const {
+    message,
+    targets,
+    authorId,
+    scheduledId,
+    dueBy,
+    takeoverSeconds,
+    repeat,
+  } = entry
   let nextSendAt: Date | null = null
   if (scheduledId !== undefined && repeat) {
     const schedule = await findPartySchedule(settings)
@@ -66,12 +89,16 @@ export default async function sendAnnouncement(
             : {}),
         }
   if (targets.length === 0) {
-    return await notifier.announceWithId(
+    const result = await notifier.announceWithId(
       message,
       null,
       scheduledEntry,
       takeoverSeconds,
     )
+    if (result.outcome === 'sent' && result.id !== null) {
+      await postToChat({ authorId, message })
+    }
+    return result
   }
 
   const recipients = await scheduled.resolveRecipients(targets)

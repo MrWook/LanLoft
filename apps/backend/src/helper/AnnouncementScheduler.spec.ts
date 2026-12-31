@@ -12,6 +12,7 @@ const due = (
   message: 'Doors close',
   takeoverSeconds: null,
   targets: [],
+  createdBy: 8,
   ...overrides,
 })
 
@@ -22,6 +23,7 @@ const send =
       message: string
       targets: DueScheduledAnnouncement['targets']
       scheduledId: number
+      authorId: number | null
       dueBy: Date
       repeat: DueScheduledAnnouncement['repeat']
     }) => Promise<boolean>
@@ -70,6 +72,7 @@ describe('AnnouncementScheduler', () => {
       targets: [],
       takeoverSeconds: null,
       scheduledId: 1,
+      authorId: 8,
       dueBy: now,
     })
     expect(send).toHaveBeenNthCalledWith(2, {
@@ -77,6 +80,7 @@ describe('AnnouncementScheduler', () => {
       targets,
       takeoverSeconds: 90,
       scheduledId: 2,
+      authorId: 8,
       dueBy: now,
     })
   })
@@ -96,6 +100,7 @@ describe('AnnouncementScheduler', () => {
           settings: { findAll: vi.fn() },
           publish: vi.fn(),
           log: { warn: vi.fn() },
+          postToChat: vi.fn(),
         },
         entry,
       )

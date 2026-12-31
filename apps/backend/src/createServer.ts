@@ -24,6 +24,7 @@ import { formatBytes } from './services/storage/formatBytes'
 import AuditLogRepository from './db/repository/AuditLog'
 import AnnouncementScheduler from './helper/AnnouncementScheduler'
 import ScheduledAnnouncementsRepository from './db/repository/ScheduledAnnouncements'
+import postAnnouncementToChat from './services/announcements/postAnnouncementToChat'
 import sendAnnouncement from './services/announcements/sendAnnouncement'
 import TimetableReminder from './helper/TimetableReminder'
 import HelpDeskReminder from './helper/HelpDeskReminder'
@@ -420,6 +421,9 @@ const createServer = async ({
               fastify.liveUpdates.publish(topics)
             },
             log: fastify.log,
+            postToChat: async (input) => {
+              await postAnnouncementToChat(fastify, input)
+            },
           },
           entry,
         ),
