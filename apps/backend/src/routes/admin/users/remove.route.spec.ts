@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import pluginRoutes from '@fastify/routes'
 import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
 import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
 import PermissionsRepository from '../../../db/repository/Permissions'
@@ -32,11 +33,12 @@ const transactionStandIn: Executor = {
 const mockRemove = (
   permissionGroupId = 2,
   result: Awaited<ReturnType<UsersRepository['remove']>> = 'removed',
+  status: UserStatus = UserStatus.ACTIVE,
 ) => {
   return vi
     .spyOn(UsersRepository.prototype, 'remove')
     .mockImplementation(async (_id, check, beforeDelete) => {
-      await check?.({ permissionGroupId })
+      await check?.({ permissionGroupId, status })
       // Only a delete that goes through reaches the point where the chat is removed
       if (result === 'removed') {
         await beforeDelete?.(transactionStandIn)
@@ -49,7 +51,7 @@ const mockRemove = (
 const removeFile = vi.fn<(storedPath: string) => Promise<void>>()
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
-const remove = async (id: string, { isSuper = false } = {}) => {
+const remove = async (id: string, { isSuper = false, query = '' } = {}) => {
   const app = await setupFastify()
   app.decorate('liveUpdates', new LiveUpdatesService())
   app.decorate('removeFile', removeFile)
@@ -69,7 +71,7 @@ const remove = async (id: string, { isSuper = false } = {}) => {
     { config: { name: 'settingsEdit', isPermissionNeeded: true } },
     async () => 'ok',
   )
-  return await app.inject({ method: 'DELETE', url: `/remove/${id}` })
+  return await app.inject({ method: 'DELETE', url: `/remove/${id}${query}` })
 }
 
 describe('DELETE /admin/users/remove/:id', () => {
@@ -91,6 +93,40 @@ describe('DELETE /admin/users/remove/:id', () => {
       ChatConversationsRepository.prototype,
       'removeOfUser',
     ).mockResolvedValue([])
+  })
+
+  it('rejects a sign-up that still waits for an approval', async () => {
+    mockRemove(2, 'removed', UserStatus.REGISTERED)
+
+    const response = await remove('3', { query: '?pendingOnly=true' })
+
+    expect(response.statusCode).toBe(200)
+  })
+
+  it('refuses to reject a sign-up that was approved meanwhile and keeps the chat', async () => {
+    mockRemove(2, 'removed', UserStatus.ACTIVE)
+    const removeOfUser = vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'removeOfUser',
+    )
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+
+    const response = await remove('3', { query: '?pendingOnly=true' })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe('userNotPending')
+    expect(removeOfUser).not.toHaveBeenCalled()
+    expect(closeUser).not.toHaveBeenCalled()
+  })
+
+  it('removes an active user without the rejection flag', async () => {
+    mockRemove(2, 'removed', UserStatus.ACTIVE)
+
+    const response = await remove('3')
+
+    expect(response.statusCode).toBe(200)
   })
 
   it('removes the pictures of a deleted asker', async () => {

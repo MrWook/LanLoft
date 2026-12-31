@@ -468,6 +468,27 @@ describe('users page', () => {
       expect($users.apiList).toHaveBeenCalledTimes(2)
     })
 
+    it('reloads when the server refused the rejection, as another admin approved the sign-up meanwhile', async () => {
+      const $users = mockWithSignUp({
+        isAllowedToApprove: true,
+        isAllowedToDelete: true,
+      })
+      $users.reject.mockResolvedValue(0)
+      await renderPage()
+
+      await userEvent.click(
+        within(getRow('newbie')).getByTestId('button-reject'),
+      )
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'pages.users.reject',
+        }),
+      )
+
+      expect($users.reject).toHaveBeenCalledExactlyOnceWith([3])
+      expect($users.apiList).toHaveBeenCalledTimes(2)
+    })
+
     it('reject selected asks with the count, then rejects the selected sign-ups and reloads', async () => {
       const $users = mockWithSignUp({
         isAllowedToApprove: true,

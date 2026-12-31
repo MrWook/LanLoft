@@ -392,7 +392,12 @@ class UsersRepository {
   // The check runs on the locked row, like the one of update.
   async remove(
     id: number,
-    check?: (current: { permissionGroupId: number }) => Promise<void>,
+    check?: (
+      current: Pick<
+        typeof usersTable.$inferSelect,
+        'permissionGroupId' | 'status'
+      >,
+    ) => Promise<void>,
     beforeDelete?: (transaction: Executor) => Promise<void>,
   ): Promise<UserRemoveResult> {
     const teams = new TournamentTeamsRepository(this.db)
@@ -416,7 +421,12 @@ class UsersRepository {
   private async removeOnce(
     teams: TournamentTeamsRepository,
     id: number,
-    check?: (current: { permissionGroupId: number }) => Promise<void>,
+    check?: (
+      current: Pick<
+        typeof usersTable.$inferSelect,
+        'permissionGroupId' | 'status'
+      >,
+    ) => Promise<void>,
     beforeDelete?: (transaction: Executor) => Promise<void>,
   ): Promise<UserRemoveResult> {
     return await this.db.transaction(
@@ -430,6 +440,7 @@ class UsersRepository {
             isSuper: usersTable.isSuper,
             username: usersTable.username,
             permissionGroupId: usersTable.permissionGroupId,
+            status: usersTable.status,
           })
           .from(usersTable)
           .where(eq(usersTable.id, id))

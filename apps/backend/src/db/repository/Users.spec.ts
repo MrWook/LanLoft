@@ -313,12 +313,14 @@ describe('UsersRepository', () => {
   it('should not remove a user whose locked row the check refuses', async () => {
     const seeded = await usersRepository.seedEntry({
       permissionGroupId: permissionGroup.id,
+      status: UserStatus.REGISTERED,
     })
     const refused = new Error('refused')
 
     await expect(
       usersRepository.remove(seeded.id, async (current) => {
         expect(current.permissionGroupId).toBe(permissionGroup.id)
+        expect(current.status).toBe(UserStatus.REGISTERED)
         throw refused
       }),
     ).rejects.toBe(refused)

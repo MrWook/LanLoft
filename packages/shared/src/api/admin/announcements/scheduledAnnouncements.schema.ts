@@ -82,6 +82,14 @@ export const editScheduledAnnouncementPayloadSchema = emptyResponseTypebox
 export const sendScheduledAnnouncementParamsSchema = Type.Object({
   id: Type.Number(),
 })
+// The time of the entry as the list showed it: a repeating entry moves on after each send, so a second click (or a
+// second admin) that still names the old time is refused instead of sending the next slot as well.
+export const sendScheduledAnnouncementBodySchema = Type.Object({
+  sendAt: Type.String({ format: 'date-time' }),
+})
+export type SendScheduledAnnouncementBodySchema = Static<
+  typeof sendScheduledAnnouncementBodySchema
+>
 // the announcement it became, null when its targets have no recipients left or the scheduler sent it meanwhile
 export const sendScheduledAnnouncementPayloadSchema = Type.Object({
   id: Type.Union([Type.Number(), Type.Null()]),

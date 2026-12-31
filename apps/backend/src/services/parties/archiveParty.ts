@@ -2,6 +2,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { ArchivePartyBody } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import PartiesRepository from '../../db/repository/Parties'
+import OrdersRepository from '../../db/repository/Orders'
 import SettingsRepository, {
   DEFAULT_TIME_ZONE,
 } from '../../db/repository/Settings'
@@ -53,11 +54,15 @@ const archiveParty = async (
 
       const recap = await buildRecap(tx)
       const { balance, revenue } = recap.money
-      // A debt is open money as well: a host below 0 after a canceled food run owes what another attendee holds
+      // A debt is open money as well: a host below 0 after a canceled food run owes what another attendee holds. So is
+      // an order still ordered or ready: the revenue counts only the done ones, while an open one may be paid at the
+      // counter or charged to a balance already, and the wipe would leave that money without an order.
+      const openOrders = await new OrdersRepository(tx).countOpen()
       const hasOpenMoney =
         balance.outstanding !== 0 ||
         balance.debt !== 0 ||
-        revenue.some((method) => method.unpaidTotal !== 0)
+        revenue.some((method) => method.unpaidTotal !== 0) ||
+        openOrders > 0
       // The money is read without locking the order and balance tables, so an order or top-up committed between this
       // check and the wipe is deleted unannounced. That is accepted: the admin archives once at the end of the party,
       // when the counter is closed, and a lock on every money table would stall the whole app for a rare race.

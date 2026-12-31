@@ -329,11 +329,10 @@ const rejectText = computed(() =>
     name: rejectData.value?.username ?? '',
   }),
 )
+// A refused rejection (another admin approved the sign-up meanwhile) reloads too, so the list shows the current state.
 const onRejectOne = async (item: ListUserEntry) => {
-  const rejected = await $users.reject([item.id])
-  if (rejected > 0) {
-    await refresh()
-  }
+  await $users.reject([item.id])
+  await refresh()
 }
 
 useHead({

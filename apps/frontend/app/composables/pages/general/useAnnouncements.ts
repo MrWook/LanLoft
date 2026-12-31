@@ -15,6 +15,7 @@ import type {
   AnnouncementTargetOptionsPayloadSchema,
   EditScheduledAnnouncementBodySchema,
   ListScheduledAnnouncementsPayloadSchema,
+  SendScheduledAnnouncementBodySchema,
   SendScheduledAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 
@@ -61,11 +62,13 @@ export default function useAnnouncements() {
     })
   }
 
-  // sends a pending one before its time
-  const apiScheduledSend = async (id: number) => {
+  // Sends a pending one before its time. `sendAt` is the time the list showed: the server refuses a repeating entry
+  // that moved on meanwhile (409 `scheduledAnnouncementMoved`), so a second click never sends its next slot too.
+  const apiScheduledSend = async (id: number, sendAt: string) => {
+    const body: SendScheduledAnnouncementBodySchema = { sendAt }
     return await useApiCall<SendScheduledAnnouncementPayloadSchema>(
       `/admin/announcements/scheduled/${id}/send`,
-      { method: 'post' },
+      { method: 'post', body },
     )
   }
 

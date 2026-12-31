@@ -94,6 +94,10 @@
               {{ $t('pages.settings.archive.unpaid') }}:
               {{ $n(unpaid / 100, 'currency') }}
             </div>
+            <div v-if="openItems !== 0" data-testid="archive-open-orders">
+              {{ $t('pages.settings.archive.openOrders') }}:
+              {{ openItems }}
+            </div>
           </template>
           <div v-else data-testid="archive-open-money-hidden">
             {{ $t('pages.settings.archive.openMoneyHidden') }}
@@ -279,12 +283,21 @@ const unpaid = computed(() => {
     0,
   )
 })
+// An order still ordered or ready may be paid or charged to a balance already, while the revenue counts only the done
+// ones, so the archive refuses it as open money too.
+const openItems = computed(() => {
+  return (live.value?.money?.itemTotals ?? []).reduce(
+    (sum, row) => sum + row.ordered + row.ready,
+    0,
+  )
+})
 const hasOpenMoney = computed(() => {
   return (
     isOpenMoneyRefused.value ||
     outstanding.value !== 0 ||
     debt.value !== 0 ||
-    unpaid.value !== 0
+    unpaid.value !== 0 ||
+    openItems.value !== 0
   )
 })
 const isEndValid = computed(() => {

@@ -10,12 +10,13 @@ import {
   injectAs,
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 import sendScheduledRoute from './send.route'
 
-const send = async (id: string) =>
+const send = async (id: string, sendAt = '2026-12-01T19:30:00.000Z') =>
   await injectAs(
     sendScheduledRoute,
-    { method: 'POST', url: `/scheduled/${id}/send` },
+    { method: 'POST', url: `/scheduled/${id}/send`, payload: { sendAt } },
     undefined,
     '/scheduled',
   )
@@ -252,6 +253,78 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
     expect(response.json()).toEqual({ id: null })
     expect(find).toHaveBeenCalledTimes(2)
     expect(announce).toHaveBeenCalledOnce()
+  })
+
+  it('should send a repeating entry once when the same slot is sent twice', async () => {
+    const entry = (sendAt: string) => ({
+      id: 4,
+      createdBy: 8,
+      message: 'Doors open',
+      takeoverSeconds: null,
+      targets: [],
+      repeat: { everyHours: 24, until: null, sendAt: new Date(sendAt) },
+    })
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+    // the first send moved the entry to its next time
+    vi.spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
+      .mockResolvedValueOnce(entry('2026-12-01T19:30:00.000Z'))
+      .mockResolvedValue(entry('2026-12-02T19:30:00.000Z'))
+    const announce = mockSend(7)
+
+    const first = await send('4', '2026-12-01T19:30:00.000Z')
+    const second = await send('4', '2026-12-01T19:30:00.000Z')
+
+    expect(first.statusCode).toBe(200)
+    expect(first.json()).toEqual({ id: 7 })
+    expect(second.statusCode).toBe(409)
+    expect(second.json<ErrorBody>().code).toBe('scheduledAnnouncementMoved')
+    expect(announce).toHaveBeenCalledOnce()
+  })
+
+  it('should send a repeating entry whose time is the one the list showed', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+    vi.spyOn(
+      ScheduledAnnouncementsRepository.prototype,
+      'findById',
+    ).mockResolvedValue({
+      id: 4,
+      createdBy: 8,
+      message: 'Doors open',
+      takeoverSeconds: null,
+      targets: [],
+      repeat: {
+        everyHours: 24,
+        until: null,
+        sendAt: new Date('2026-12-01T19:30:00.000Z'),
+      },
+    })
+    const announce = mockSend(7)
+
+    // the same instant written in another offset
+    const response = await send('4', '2026-12-01T20:30:00.000+01:00')
+
+    expect(response.statusCode).toBe(200)
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
+      'Doors open',
+      null,
+      expect.objectContaining({
+        repeat: expect.objectContaining({
+          sendAt: new Date('2026-12-01T19:30:00.000Z'),
+        }) as unknown,
+      }) as unknown,
+      null,
+    )
+  })
+
+  it('should answer 400 without the time the list showed', async () => {
+    const response = await injectAs(
+      sendScheduledRoute,
+      { method: 'POST', url: '/scheduled/4/send', payload: {} },
+      undefined,
+      '/scheduled',
+    )
+
+    expect(response.statusCode).toBe(400)
   })
 
   it('should send what is stored when a repeating entry was edited after the read', async () => {

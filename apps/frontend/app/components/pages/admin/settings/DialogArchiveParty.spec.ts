@@ -417,6 +417,30 @@ describe('DialogArchiveParty', () => {
     expect(submit()).toBeDisabled()
   })
 
+  // An open order may be paid or charged already while the revenue counts only the done ones
+  it('shows the items of open orders as open money', async () => {
+    const { recap } = liveRecap()
+    mockApi({
+      live: () => ({
+        recap: {
+          ...recap,
+          money: {
+            ...recap.money,
+            itemTotals: [
+              { itemId: 1, name: 'Cola', ordered: 2, ready: 1, done: 4 },
+            ],
+          },
+        },
+      }),
+    })
+    await renderDialog()
+
+    const alert = await screen.findByTestId('archive-open-money')
+    expect(alert).toHaveTextContent('pages.settings.archive.openOrders: 3')
+    await typeName()
+    expect(submit()).toBeDisabled()
+  })
+
   it('leaves the debt out of the open money while nobody owes anything', async () => {
     mockApi({ live: () => liveRecap(1250) })
     await renderDialog()

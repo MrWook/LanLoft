@@ -40,6 +40,14 @@ let scope: EffectScope
 // the listeners run after a random wait of up to a second
 const waitForRefresh = () => vi.advanceTimersByTimeAsync(1000)
 
+// The first open refreshes every listener once, as the page may come from the cache of the service worker, so a
+// test of the messages starts after that refresh and clears its calls.
+const connect = async () => {
+  latestSocket().open()
+  await waitForRefresh()
+  vi.clearAllMocks()
+}
+
 const create = (apiUrl = 'http://localhost:3000') => {
   return scope.run(() => createLiveUpdates(apiUrl))!
 }
@@ -87,7 +95,7 @@ describe('createLiveUpdates', () => {
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onPlaying)
     liveUpdates.subscribe(LiveUpdateTopic.TIMETABLE, onTimetable)
     liveUpdates.subscribe(LiveUpdateTopic.RULES, onRules)
-    latestSocket().open()
+    await connect()
 
     latestSocket().receive(
       JSON.stringify({ type: 'topics', topics: ['playing', 'timetable'] }),
@@ -105,7 +113,7 @@ describe('createLiveUpdates', () => {
     const listenerB = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listenerA)
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listenerB)
-    latestSocket().open()
+    await connect()
 
     latestSocket().receive(
       JSON.stringify({ type: 'topics', topics: ['playing'] }),
@@ -121,7 +129,7 @@ describe('createLiveUpdates', () => {
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
     liveUpdates.subscribe(LiveUpdateTopic.TIMETABLE, listener)
-    latestSocket().open()
+    await connect()
 
     latestSocket().receive(
       JSON.stringify({ type: 'topics', topics: ['playing', 'timetable'] }),
@@ -132,11 +140,11 @@ describe('createLiveUpdates', () => {
   })
 
   it('should wait a random time of up to a second before calling the listeners', async () => {
-    vi.spyOn(Math, 'random').mockReturnValueOnce(0.4)
     const liveUpdates = create()
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
-    latestSocket().open()
+    await connect()
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.4)
 
     latestSocket().receive(
       JSON.stringify({ type: 'topics', topics: ['playing'] }),
@@ -154,7 +162,7 @@ describe('createLiveUpdates', () => {
     const onTimetable = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onPlaying)
     liveUpdates.subscribe(LiveUpdateTopic.TIMETABLE, onTimetable)
-    latestSocket().open()
+    await connect()
 
     latestSocket().receive(
       JSON.stringify({ type: 'topics', topics: ['playing'] }),
@@ -172,7 +180,7 @@ describe('createLiveUpdates', () => {
     const liveUpdates = create()
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
-    latestSocket().open()
+    await connect()
 
     latestSocket().receive(
       JSON.stringify({ type: 'topics', topics: ['playing'] }),
@@ -190,7 +198,7 @@ describe('createLiveUpdates', () => {
     const liveUpdates = create()
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
-    latestSocket().open()
+    await connect()
 
     latestSocket().receive(
       JSON.stringify({ type: 'topics', topics: ['playing'] }),
@@ -205,7 +213,7 @@ describe('createLiveUpdates', () => {
     const liveUpdates = create()
     const listener = vi.fn()
     const unsubscribe = liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
-    latestSocket().open()
+    await connect()
 
     unsubscribe()
     latestSocket().receive(
@@ -222,7 +230,7 @@ describe('createLiveUpdates', () => {
       const liveUpdates = create()
       const listener = vi.fn()
       liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
-      latestSocket().open()
+      await connect()
 
       expect(() => {
         latestSocket().receive(data)
@@ -232,15 +240,22 @@ describe('createLiveUpdates', () => {
     },
   )
 
-  it('should not call the listeners on the first connect, the pages just loaded their data', async () => {
+  it('should call every listener once on the first connect, as the service worker may have served a cached page', async () => {
     const liveUpdates = create()
-    const listener = vi.fn()
-    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+    const onPlaying = vi.fn()
+    const onRules = vi.fn()
+    const onRestart = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onPlaying)
+    liveUpdates.subscribe(LiveUpdateTopic.RULES, onRules)
+    liveUpdates.subscribe(LiveUpdateTopic.SERVER_RESTART, onRestart)
 
     latestSocket().open()
+    expect(onPlaying).not.toHaveBeenCalled()
     await waitForRefresh()
 
-    expect(listener).not.toHaveBeenCalled()
+    expect(onPlaying).toHaveBeenCalledOnce()
+    expect(onRules).toHaveBeenCalledOnce()
+    expect(onRestart).not.toHaveBeenCalled()
   })
 
   it('should reconnect after the connection dropped and then call every listener, as updates were missed', async () => {
@@ -249,7 +264,7 @@ describe('createLiveUpdates', () => {
     const onRules = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onPlaying)
     liveUpdates.subscribe(LiveUpdateTopic.RULES, onRules)
-    latestSocket().open()
+    await connect()
 
     latestSocket().drop()
     await vi.advanceTimersByTimeAsync(1000)
@@ -267,7 +282,7 @@ describe('createLiveUpdates', () => {
     const liveUpdates = create()
     const onRestart = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.SERVER_RESTART, onRestart)
-    latestSocket().open()
+    await connect()
 
     latestSocket().drop()
     await vi.advanceTimersByTimeAsync(1000)
@@ -282,7 +297,7 @@ describe('createLiveUpdates', () => {
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
     liveUpdates.subscribe(LiveUpdateTopic.RULES, listener)
-    latestSocket().open()
+    await connect()
 
     latestSocket().drop()
     await vi.advanceTimersByTimeAsync(1000)
@@ -360,7 +375,7 @@ describe('createLiveUpdates', () => {
     const liveUpdates = create()
     const listener = vi.fn()
     liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
-    latestSocket().open()
+    await connect()
 
     latestSocket().receive('pong')
     await waitForRefresh()
@@ -392,7 +407,7 @@ describe('createLiveUpdates', () => {
       const onChat = vi.fn()
       liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onTopic)
       liveUpdates.onChat(onChat)
-      latestSocket().open()
+      await connect()
 
       latestSocket().receive(chatMessage)
       expect(onChat).toHaveBeenCalledExactlyOnceWith(chatEvent)
@@ -444,7 +459,7 @@ describe('createLiveUpdates', () => {
       const onTopic = vi.fn()
       liveUpdates.onChat(onChat)
       liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onTopic)
-      latestSocket().open()
+      await connect()
 
       expect(() => {
         latestSocket().receive(data)

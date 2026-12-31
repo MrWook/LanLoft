@@ -576,6 +576,31 @@ describe('LanServerSync', () => {
       ).toBeUndefined()
     })
 
+    it('should read the player ids again after the paused work, which may have replaced the players', async () => {
+      const sync = createSync(endedSessionFixture())
+      await sync.syncNow()
+      const before = await players.findBySourceKey(
+        EtiPlayerSource.LAN_SERVER,
+        'uid-1',
+      )
+
+      // What a restore of a backup from the same party does: the same cutoff, the same players under other ids.
+      await sync.pause(async () => {
+        await sessions.deleteAll()
+        await players.deleteAll()
+      })
+      await sync.syncNow()
+
+      const after = await players.findBySourceKey(
+        EtiPlayerSource.LAN_SERVER,
+        'uid-1',
+      )
+      expect(after?.id).toBeDefined()
+      expect(after?.id).not.toBe(before?.id)
+      expect(await findSession(1)).toMatchObject({ playerId: after?.id })
+      expect(log.warn).not.toHaveBeenCalled()
+    })
+
     it('should sync again after the paused work failed', async () => {
       const sync = createSync(endedSessionFixture())
 

@@ -456,6 +456,14 @@ class OrdersRepository {
     return result[0].affectedRows
   }
 
+  // How many orders are still ordered or ready. Such an order may be paid at the counter or charged to a balance
+  // already, so the archive counts it as open money, which the revenue of the done orders leaves out.
+  async countOpen(): Promise<number> {
+    return await this.countOrders(
+      inArray(ordersTable.status, OPEN_ORDER_STATUSES),
+    )
+  }
+
   // Deletes the order with its lines. An order that is still ordered or ready gives its stock back; a done one was
   // handed out, a rejected or canceled one gave its stock back when it got that status. A charge on the balance goes
   // back whatever the status, booked by the staff user, as the order it paid for is gone; a rejected or canceled order

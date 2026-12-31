@@ -74,8 +74,10 @@ const parseMessage = (data: unknown): LiveUpdatesMessage | null => {
 // The connection to the live updates of the backend, which names the topics whose data changed
 const createLiveUpdates = (apiUrl: string): LiveUpdates => {
   const listeners = new Map<LiveUpdateTopic, Set<Listener>>()
-  // what changed while disconnected isn't sent again, so every page refreshes once reconnected
-  let hasMissedUpdates = false
+  // What changed while disconnected isn't sent again, so every page refreshes once reconnected. The first open
+  // refreshes as well: the service worker answers a navigation that takes longer than its timeout with the page it
+  // cached, maybe hours ago, and no topic would correct that page until its data changes again.
+  let hasMissedUpdates = true
   let hasConnected = false
   const chatListeners = new Set<(event: ChatEvent) => void>()
   const reconnectListeners = new Set<Listener>()

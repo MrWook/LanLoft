@@ -1,6 +1,7 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
+  sendScheduledAnnouncementBodySchema,
   sendScheduledAnnouncementParamsSchema,
   sendScheduledAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
@@ -37,9 +38,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     description: 'Send an announcement that waits for its time now',
     tags: ['announcements'],
     params: sendScheduledAnnouncementParamsSchema,
+    body: sendScheduledAnnouncementBodySchema,
     response: {
       200: sendScheduledAnnouncementPayloadSchema,
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
       500: { $ref: 'HttpError' },
     },
   }
@@ -93,6 +96,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // The path of the scheduler, which deletes the entry with the announcement it stores (a repeating one moves to
       // its next time after now), so a run of the scheduler at the same moment sends it once (see the retry below).
       const firstRead = await findEntry()
+      // A repeating entry stays after its send and moves to its next time, so a second click (or a second admin) would
+      // send the next slot as well. The request names the time the list showed, and only that slot is sent; the claim
+      // passes the same time on to the locked row (see lockScheduledAnnouncement), so two requests that both read it
+      // here still send once. A one-time entry is deleted by its send, so a second request finds nothing (404).
+      if (
+        firstRead.repeat &&
+        firstRead.repeat.sendAt.getTime() !==
+          new Date(request.body.sendAt).getTime()
+      ) {
+        throw fastify.customErrors.scheduledAnnouncementMoved({
+          origin: 'announcementsScheduledEdit',
+        })
+      }
       let result = await sendAnnouncement(dependencies, toSendable(firstRead))
       // An entry that is still there after a send without an id was edited after the read above (the send leaves such
       // an entry alone), so it is read again and what is stored goes out. Once only: a second edit in between is left

@@ -8,8 +8,8 @@ next one".
 
 ## Before you archive
 
-- **Pay out the balances** at the [counter](./orders#balances-and-cards) and settle unpaid orders. The archive deletes
-  open money.
+- **Pay out the balances** at the [counter](./orders#balances-and-cards), settle unpaid orders and finish or cancel the
+  open ones (ordered or ready). The archive deletes open money, and an open order counts as open money too.
 - **Hand back lent things** from the [notice board](./board).
 - Look at **Party → Recap**: below the Hall of Fame of the past parties, **This party so far** shows it as the
   archive will store it.

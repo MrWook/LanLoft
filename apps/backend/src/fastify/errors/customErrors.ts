@@ -62,6 +62,7 @@ export enum ErrorCodes {
   feedbackEmpty = 'feedbackEmpty',
   announcementTakeoverTargeted = 'announcementTakeoverTargeted',
   scheduledAnnouncementNoEnd = 'scheduledAnnouncementNoEnd',
+  scheduledAnnouncementMoved = 'scheduledAnnouncementMoved',
   seatingSeatTaken = 'seatingSeatTaken',
   seatingOccupantChanged = 'seatingOccupantChanged',
   seatingSeatNotActive = 'seatingSeatNotActive',
@@ -179,6 +180,7 @@ export enum ErrorCodes {
   simulationRunning = 'simulationRunning',
   simulationSuspended = 'simulationSuspended',
   userChanged = 'userChanged',
+  userNotPending = 'userNotPending',
   permissionGroupNotFound = 'permissionGroupNotFound',
   viewAsGroupInvalid = 'viewAsGroupInvalid',
   gameServerNotFound = 'gameServerNotFound',
@@ -404,6 +406,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.scheduledAnnouncementNoEnd]: {
     message: 'A repeating announcement needs an end or the dates of the party',
     httpCode: 422,
+  },
+  // a repeating entry that was sent (and moved on) or edited since the list showed it
+  [ErrorCodes.scheduledAnnouncementMoved]: {
+    message: 'The announcement went out or got another time meanwhile',
+    httpCode: 409,
   },
   [ErrorCodes.seatingSeatTaken]: {
     message: 'The seat is already taken',
@@ -821,6 +828,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   // Another edit changed the status, the group or the flags since the form was loaded
   [ErrorCodes.userChanged]: {
     message: 'The user changed since the form was opened',
+    httpCode: 409,
+  },
+  // Rejecting a sign-up that another admin approved (or blocked) meanwhile
+  [ErrorCodes.userNotPending]: {
+    message: 'The user no longer waits for an approval',
     httpCode: 409,
   },
   // Removed between loading the form and saving it

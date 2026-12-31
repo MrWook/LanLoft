@@ -71,6 +71,8 @@
             data-testid="scheduled-send-now"
             density="compact"
             variant="plain"
+            :loading="isSendPending(item.id)"
+            :disabled="isSendPending(item.id)"
             @click.stop="openSendNow(item)"
           />
           <ButtonEdit :label="item.message" @click.stop="$emit('edit', item)" />
@@ -118,6 +120,7 @@ import type { DataTableHeader } from '~/types'
 import type { ScheduledAnnouncementEntry } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import usePendingIds from '~/composables/utils/usePendingIds'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 interface Props {
@@ -183,8 +186,13 @@ const openSendNow = (announcement: ScheduledAnnouncementEntry) => {
   sendNowData.value = announcement
   isSendNowOpen.value = true
 }
+// The button waits for its request, so the entry is not sent again before the list shows its next time. The request
+// names the time the row showed, and the server refuses it once a repeating entry moved on (another admin's click).
+const { isPending: isSendPending, run: runSend } = usePendingIds<number>()
 const onConfirmSendNow = async (announcement: ScheduledAnnouncementEntry) => {
-  const response = await $announcements.apiScheduledSend(announcement.id)
+  const response = await runSend(announcement.id, () =>
+    $announcements.apiScheduledSend(announcement.id, announcement.sendAt),
+  )
   if (response) {
     $emit('sent')
   }

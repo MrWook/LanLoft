@@ -105,7 +105,8 @@ export default class LanServerSync {
   private pauses = 0
 
   // The row last upserted per uid, so a tick skips the players that didn't change instead of writing every one of
-  // them every 5 seconds. Only the archive deletes players, so it holds until the cutoff changes or a tick fails.
+  // them every 5 seconds. Only the archive and a restore replace players, so it holds until the cutoff changes, a
+  // pause ends or a tick fails.
   private storedPlayers = new Map<string, { id: number; rowKey: string }>()
 
   private storedCutoff: Date | null = null
@@ -273,13 +274,16 @@ export default class LanServerSync {
 
   // Runs work while no tick runs: it waits for a running tick and keeps new ones from starting until work settled.
   // The archive needs it, as a tick that read the cutoff before the wipe would copy the wiped players and sessions
-  // back after it.
+  // back after it. The work may replace the players (a restore keeps the cutoff of a backup from the same party but
+  // gives the rows other ids), so the next tick writes every player again instead of trusting the stored ids, which
+  // would file sessions under someone else.
   public async pause<T>(work: () => Promise<T>): Promise<T> {
     this.pauses += 1
     try {
       await this.syncing
       return await work()
     } finally {
+      this.storedPlayers.clear()
       this.pauses -= 1
     }
   }

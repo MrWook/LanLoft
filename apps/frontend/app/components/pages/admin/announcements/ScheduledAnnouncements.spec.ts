@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
-import { screen, within } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { ListScheduledAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
@@ -175,7 +175,38 @@ describe('ScheduledAnnouncements', () => {
       }),
     )
 
-    expect($announcements.apiScheduledSend).toHaveBeenCalledExactlyOnceWith(4)
+    expect($announcements.apiScheduledSend).toHaveBeenCalledExactlyOnceWith(
+      4,
+      '2019-11-22T18:00:00.000Z',
+    )
+    expect(view.emitted('sent')).toHaveLength(1)
+  })
+
+  it('should disable the send button of an entry while its send runs', async () => {
+    const $announcements = mockAnnouncements(false, true)
+    const answer = Promise.withResolvers<{ id: number }>()
+    $announcements.apiScheduledSend.mockReturnValue(answer.promise)
+    const view = renderComponent(ScheduledAnnouncements, {
+      props: { items: entries },
+    })
+
+    await userEvent.click(table().getAllByTestId('scheduled-send-now')[0])
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'pages.announcementsAdmin.sendNow',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(table().getAllByTestId('scheduled-send-now')[0]).toBeDisabled()
+    })
+    expect(table().getAllByTestId('scheduled-send-now')[1]).toBeEnabled()
+
+    answer.resolve({ id: 9 })
+    await waitFor(() => {
+      expect(table().getAllByTestId('scheduled-send-now')[0]).toBeEnabled()
+    })
+    expect($announcements.apiScheduledSend).toHaveBeenCalledOnce()
     expect(view.emitted('sent')).toHaveLength(1)
   })
 

@@ -467,6 +467,46 @@ describe('archiveParty', () => {
     expect(await countRows(ordersTable)).toBe(0)
   })
 
+  // An open order may be paid at the counter already, while the revenue counts only the done orders.
+  it.each([OrderStatus.ORDERED, OrderStatus.READY])(
+    'refuses a paid %s order without acceptOpenMoney',
+    async (status) => {
+      const catalog = new OrderCatalogTestRepository(isolated.db)
+      const { id: orderId } = await new OrdersTestRepository(isolated.db).place(
+        userId,
+        {
+          paymentMethodId: await catalog.seedPaymentMethod(),
+          note: '',
+          lines: [
+            {
+              kind: OrderLineKind.ITEM,
+              id: await catalog.seedItem(),
+              quantity: 1,
+            },
+          ],
+        },
+        new Date(),
+      )
+      await isolated.db
+        .update(ordersTable)
+        .set({ status, isPaid: true })
+        .where(eq(ordersTable.id, orderId))
+        .execute()
+
+      const beforeWipe = vi.fn(() => Promise.resolve())
+      await expectRefusal(
+        archiveParty(isolated.db, NEXT_PARTY, beforeWipe),
+        ErrorCodes.partyOpenMoney,
+      )
+      expect(await countRows(partiesTable)).toBe(0)
+      expect(await countRows(ordersTable)).toBe(1)
+      expect(beforeWipe).not.toHaveBeenCalled()
+
+      await archiveParty(isolated.db, { ...NEXT_PARTY, acceptOpenMoney: true })
+      expect(await countRows(ordersTable)).toBe(0)
+    },
+  )
+
   it('rolls back everything on failure', async () => {
     await balances.seedTransaction(userId, 500, BalanceTransactionKind.TOP_UP)
     // The settings come last, after the parties row and the wipe
