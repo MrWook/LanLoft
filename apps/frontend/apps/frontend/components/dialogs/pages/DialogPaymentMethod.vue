@@ -21,6 +21,15 @@
           />
         </VCol>
         <VCol cols="12">
+          <VSelect
+            v-model="model.kind"
+            name="kind"
+            :items="kindOptions"
+            :label="$t('pages.ordersAdmin.paymentMethods.kind')"
+            hide-details="auto"
+          />
+        </VCol>
+        <VCol cols="12">
           <VSwitch
             v-model="model.isActive"
             name="isActive"
@@ -63,7 +72,6 @@ const isEdit = computed(() => {
   return Boolean(props.data)
 })
 
-// The dialog has no field for the kind: a new payment method is a manual one, a changed one keeps its kind
 interface PaymentMethodForm {
   name: string
   isActive: boolean
@@ -79,6 +87,14 @@ const createForm = (): PaymentMethodForm =>
       }
     : { name: '', isActive: true, kind: PaymentMethodKind.MANUAL }
 const model = ref<PaymentMethodForm>(createForm())
+
+// A new payment method is a manual one until the admin picks the balance
+const kindOptions = computed(() =>
+  Object.values(PaymentMethodKind).map((kind) => ({
+    title: $i18n.t(`pages.ordersAdmin.paymentMethods.kinds.${kind}`),
+    value: kind,
+  })),
+)
 
 // The form shows the payment method whenever the dialog opens, not what was left in it when it closed
 watch(isDialogOpen, (isOpen) => {

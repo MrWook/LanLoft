@@ -42,6 +42,17 @@ const type = async (name: string, value: string) => {
 const submit = async (name?: string) => {
   await userEvent.click(getSubmit(name))
 }
+// the menu of a select is labelled with the select's label as well
+const getKind = () => screen.getByRole('combobox', { name: `${labels}.kind` })
+const shownKind = () =>
+  getKind().closest('.v-field')?.querySelector('.v-select__selection-text')
+    ?.textContent
+const pickKind = async (kind: PaymentMethodKind) => {
+  await userEvent.click(getKind())
+  await userEvent.click(
+    await screen.findByRole('option', { name: `${labels}.kinds.${kind}` }),
+  )
+}
 
 describe('DialogPaymentMethod', () => {
   beforeEach(() => {
@@ -80,6 +91,40 @@ describe('DialogPaymentMethod', () => {
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
 
+    it('should offer the two kinds, each with how it is paid', async () => {
+      renderDialog()
+      await screen.findByText(`${labels}.header`)
+
+      await userEvent.click(getKind())
+
+      const options = await screen.findAllByRole('option')
+      expect(options.map((option) => option.textContent)).toEqual([
+        `${labels}.kinds.manual`,
+        `${labels}.kinds.balance`,
+      ])
+    })
+
+    it('should start a new payment method as a manual one', async () => {
+      renderDialog()
+      await screen.findByText(`${labels}.header`)
+
+      expect(shownKind()).toBe(`${labels}.kinds.manual`)
+    })
+
+    it('should send the kind that was picked', async () => {
+      renderDialog()
+      await screen.findByText(`${labels}.header`)
+
+      await type('name', 'Guthaben')
+      await pickKind(PaymentMethodKind.BALANCE)
+      await submit()
+
+      expect(apiSavePaymentMethod).toHaveBeenCalledExactlyOnceWith(
+        { name: 'Guthaben', isActive: true, kind: PaymentMethodKind.BALANCE },
+        undefined,
+      )
+    })
+
     it('should send a payment method that is switched off', async () => {
       renderDialog()
       await screen.findByText(`${labels}.header`)
@@ -112,6 +157,7 @@ describe('DialogPaymentMethod', () => {
       await screen.findByText(`${labels}.header`)
       await type('name', 'Bar')
       await userEvent.click(getField('isActive'))
+      await pickKind(PaymentMethodKind.BALANCE)
       await submit()
 
       await view.rerender({ modelValue: false })
@@ -119,6 +165,7 @@ describe('DialogPaymentMethod', () => {
 
       expect(getField('name')).toHaveValue('')
       expect(getField('isActive')).toBeChecked()
+      expect(shownKind()).toBe(`${labels}.kinds.manual`)
     })
 
     it('should stay open and keep the input when saving fails', async () => {
@@ -199,7 +246,27 @@ describe('DialogPaymentMethod', () => {
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
 
-    it('should keep the kind of the payment method when it is changed', async () => {
+    it('should show the kind of the payment method', async () => {
+      renderDialog({ ...paymentMethod, kind: PaymentMethodKind.BALANCE })
+
+      expect(await screen.findByText(`${labels}.editHeader`)).toBeVisible()
+      expect(shownKind()).toBe(`${labels}.kinds.balance`)
+    })
+
+    it('should change the kind of the payment method', async () => {
+      renderDialog(paymentMethod)
+      await screen.findByText(`${labels}.editHeader`)
+
+      await pickKind(PaymentMethodKind.BALANCE)
+      await submit('form.edit')
+
+      expect(apiSavePaymentMethod).toHaveBeenCalledExactlyOnceWith(
+        { name: 'Bar', isActive: true, kind: PaymentMethodKind.BALANCE },
+        2,
+      )
+    })
+
+    it('should keep the kind of the payment method when only its name is changed', async () => {
       renderDialog({ ...paymentMethod, kind: PaymentMethodKind.BALANCE })
       await screen.findByText(`${labels}.editHeader`)
 

@@ -1,0 +1,364 @@
+<template>
+  <VRow>
+    <VCol v-if="$counter.isAllowedToView.value" cols="12" lg="5">
+      <div class="counter__find">
+        <!-- the USB reader types the uid of the card and Enter, like a keyboard -->
+        <VTextField
+          ref="cardField"
+          v-model="cardInput"
+          name="card"
+          :label="$t('pages.ordersAdmin.counter.card')"
+          :prepend-inner-icon="mdiNfcVariant"
+          autocomplete="off"
+          autofocus
+          hide-details
+          data-testid="counter-card"
+          @keydown.enter.prevent="onScan"
+        />
+        <!-- for a card that was lost or forgotten -->
+        <VAutocomplete
+          :model-value="account?.userId ?? null"
+          :items="accountOptions"
+          :label="$t('pages.ordersAdmin.counter.user')"
+          :prepend-inner-icon="mdiAccountSearch"
+          clearable
+          auto-select-first
+          hide-details
+          data-testid="counter-user"
+          @update:model-value="onPick"
+        />
+      </div>
+
+      <VAlert
+        v-if="isUnknownCard"
+        type="warning"
+        variant="tonal"
+        data-testid="counter-unknown-card"
+      >
+        {{ $t('pages.ordersAdmin.counter.unknownCard') }}
+        <div v-if="$counter.isAllowedToEdit.value" class="mt-3">
+          <VBtn
+            color="primary"
+            variant="flat"
+            :prepend-icon="mdiLinkVariant"
+            data-testid="counter-link"
+            @click="openCard(scannedUid, null)"
+          >
+            {{ $t('pages.ordersAdmin.counter.link') }}
+          </VBtn>
+        </div>
+      </VAlert>
+
+      <OrderBalance
+        v-else-if="account"
+        :balance="{
+          balance: account.balance,
+          hasCard: account.cardUid !== null,
+          transactions: account.transactions,
+        }"
+        :title="account.username"
+        class="counter__account"
+        data-testid="counter-account"
+      >
+        <template v-if="$counter.isAllowedToEdit.value" #actions>
+          <VBtn
+            color="primary"
+            variant="flat"
+            :prepend-icon="mdiCashPlus"
+            data-testid="counter-top-up"
+            @click="openBooking('topUp')"
+          >
+            {{ $t('pages.ordersAdmin.counter.topUp') }}
+          </VBtn>
+          <VBtn
+            variant="tonal"
+            :prepend-icon="mdiCashMinus"
+            :disabled="account.balance === 0"
+            data-testid="counter-payout"
+            @click="openBooking('payout')"
+          >
+            {{ $t('pages.ordersAdmin.counter.payout') }}
+          </VBtn>
+          <VSpacer />
+          <template v-if="account.cardUid !== null">
+            <VBtn
+              variant="text"
+              :prepend-icon="mdiCreditCardSync"
+              data-testid="counter-replace-card"
+              @click="openCard(null, account.userId)"
+            >
+              {{ $t('pages.ordersAdmin.counter.replaceCard') }}
+            </VBtn>
+            <VBtn
+              color="error"
+              variant="text"
+              :prepend-icon="mdiCreditCardRemove"
+              data-testid="counter-unlink-card"
+              @click="onDelete(account)"
+            >
+              {{ $t('pages.ordersAdmin.counter.unlinkCard') }}
+            </VBtn>
+          </template>
+          <VBtn
+            v-else
+            variant="text"
+            :prepend-icon="mdiLinkVariant"
+            data-testid="counter-link"
+            @click="openCard(null, account.userId)"
+          >
+            {{ $t('pages.ordersAdmin.counter.link') }}
+          </VBtn>
+        </template>
+      </OrderBalance>
+    </VCol>
+
+    <VCol
+      v-if="$counter.isAllowedToSell.value"
+      cols="12"
+      :lg="$counter.isAllowedToView.value ? 7 : 12"
+    >
+      <AdminOrderCounterSale
+        :card-uid="saleCardUid"
+        @acted="focusCard"
+        @sold="onSold"
+      />
+    </VCol>
+
+    <template v-if="$counter.isAllowedToEdit.value">
+      <DialogBalanceBooking
+        v-if="account"
+        v-model="isBookingOpen"
+        :kind="bookingKind"
+        :user-id="account.userId"
+        :balance="account.balance"
+        @booked="onBooked"
+      />
+      <DialogBalanceCard
+        v-model="isCardOpen"
+        :uid="cardDialog.uid"
+        :user-id="cardDialog.userId"
+        :accounts="accounts"
+        @linked="onLinked"
+      />
+      <DialogConfirm
+        v-model="isConfirmDialogOpen"
+        :data="confirmDialogData"
+        :title="$t('pages.ordersAdmin.counter.unlinkCard')"
+        :confirm-text="$t('pages.ordersAdmin.counter.unlinkCard')"
+        :item-name="confirmDialogData?.cardUid ?? undefined"
+        @confirm="onConfirmUnlink"
+      />
+    </template>
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import { nextTick } from 'vue'
+import {
+  mdiAccountSearch,
+  mdiCashMinus,
+  mdiCashPlus,
+  mdiCreditCardRemove,
+  mdiCreditCardSync,
+  mdiLinkVariant,
+  mdiNfcVariant,
+} from '@mdi/js'
+import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import DialogBalanceBooking from '~/components/dialogs/pages/DialogBalanceBooking.vue'
+import DialogBalanceCard from '~/components/dialogs/pages/DialogBalanceCard.vue'
+import AdminOrderCounterSale from '~/components/pages/admin/orders/AdminOrderCounterSale.vue'
+import OrderBalance from '~/components/pages/general/orders/OrderBalance.vue'
+import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
+import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import {
+  type BalanceAccount,
+  type BalanceAccountDetails,
+} from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import { normalizeCardUid } from '@repo/shared/src/api/general/orders/orderTypes'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+
+const $counter = useOrderCounter()
+
+// Every account, to pick the attendee by name. Only whoever may look at balances asks for them.
+const { data: accountsData, refresh: refreshAccounts } = await useAsyncData(
+  'admin-orders-counter-accounts',
+  async () => {
+    return $counter.isAllowedToView.value
+      ? await $counter.apiAccounts()
+      : ([] as BalanceAccount[])
+  },
+)
+// a failed reload keeps the accounts to pick from
+const accounts = useLastLoaded<BalanceAccount[]>(accountsData, [])
+const accountOptions = computed(() =>
+  accounts.value.map((entry) => ({
+    title: entry.username,
+    value: entry.userId,
+  })),
+)
+
+// The staff scans the next card after every action, so the card field gets the focus back each time
+const cardField = ref<{ focus: () => void } | null>(null)
+const focusCard = () => {
+  void nextTick(() => {
+    cardField.value?.focus()
+  })
+}
+onMounted(focusCard)
+
+const cardInput = ref('')
+// The card scanned for this sale, as the reader typed it, and whether nobody holds it
+const scannedUid = ref<string | null>(null)
+const isUnknownCard = ref(false)
+const account = ref<BalanceAccountDetails | null>(null)
+
+// The balance pays only while the account shown is the one of the card scanned for this sale: not for an account
+// picked by name, nor after its card was replaced or unlinked
+const saleCardUid = computed(() =>
+  scannedUid.value !== null &&
+  account.value?.cardUid != null &&
+  normalizeCardUid(scannedUid.value) === account.value.cardUid
+    ? scannedUid.value
+    : null,
+)
+
+// Every scan and pick is a new lookup that drops what was shown, so a balance never pays for the previous customer.
+// The answer of an older lookup that arrives late is dropped as well.
+let lookup = 0
+const startLookup = () => {
+  lookup++
+  scannedUid.value = null
+  isUnknownCard.value = false
+  account.value = null
+  return lookup
+}
+
+// a failed load keeps what is shown, e.g. when an account is loaded again
+const loadAccount = async (userId: number, current = lookup) => {
+  const details = await $counter.apiAccount(userId)
+  if (details && current === lookup) {
+    account.value = details
+  }
+}
+const reloadAccount = async () => {
+  if (account.value) {
+    await loadAccount(account.value.userId)
+  }
+}
+
+const lookUpCard = async (uid: string) => {
+  const current = startLookup()
+  const owner = await $counter.apiCardOwner(uid)
+  // the toast of the request says why it failed
+  if (!owner || current !== lookup) {
+    return
+  }
+  scannedUid.value = uid
+  if (owner.userId === null) {
+    isUnknownCard.value = true
+    return
+  }
+  await loadAccount(owner.userId, current)
+}
+
+const onScan = async () => {
+  const uid = cardInput.value.trim()
+  // the field is free for the next card at once
+  cardInput.value = ''
+  if (uid) {
+    await lookUpCard(uid)
+  }
+  focusCard()
+}
+
+const onPick = async (userId: number | null) => {
+  const current = startLookup()
+  if (userId !== null) {
+    await loadAccount(userId, current)
+  }
+  focusCard()
+}
+
+// The next sale is the next customer's, who shows their card again. The account shows what the sale took.
+const onSold = async () => {
+  scannedUid.value = null
+  await reloadAccount()
+}
+
+const refresh = async () => {
+  const accountsRefresh = refreshAccounts()
+  await reloadAccount()
+  await accountsRefresh
+}
+useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
+
+const isBookingOpen = ref(false)
+const bookingKind = ref<'topUp' | 'payout'>('topUp')
+const openBooking = (kind: 'topUp' | 'payout') => {
+  bookingKind.value = kind
+  isBookingOpen.value = true
+}
+// the new balance shows at once, the transaction once the account is loaded again
+const onBooked = async (balance: number) => {
+  if (account.value) {
+    account.value = { ...account.value, balance }
+  }
+  await refresh()
+}
+
+// A scanned card that nobody holds goes to an attendee picked in the dialog, an attendee gets a card scanned in it
+const isCardOpen = ref(false)
+const cardDialog = ref<{ uid: string | null; userId: number | null }>({
+  uid: null,
+  userId: null,
+})
+const openCard = (uid: string | null, userId: number | null) => {
+  cardDialog.value = { uid, userId }
+  isCardOpen.value = true
+}
+// The card that was scanned is looked up again: it now pays for the attendee it went to
+const onLinked = async () => {
+  if (isUnknownCard.value && scannedUid.value !== null) {
+    const accountsRefresh = refreshAccounts()
+    await lookUpCard(scannedUid.value)
+    await accountsRefresh
+  } else {
+    await refresh()
+  }
+  focusCard()
+}
+
+const { isConfirmDialogOpen, confirmDialogData, onDelete } =
+  useConfirmationDialog<BalanceAccountDetails>()
+const onConfirmUnlink = async (unlinked: BalanceAccountDetails) => {
+  const response = await $counter.apiUnlinkCard(unlinked.userId)
+  if (response) {
+    await refresh()
+  }
+}
+
+// A dialog that closes hands the focus back to the card field
+watch([isBookingOpen, isCardOpen, isConfirmDialogOpen], (open) => {
+  if (!open.some(Boolean)) {
+    focusCard()
+  }
+})
+</script>
+
+<style lang="scss" scoped>
+.counter__find {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.counter__account {
+  // the actions of an account don't fit into one row of a narrow card
+  :deep(.v-card-actions) {
+    flex-wrap: wrap;
+  }
+}
+</style>

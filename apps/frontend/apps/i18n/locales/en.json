@@ -807,6 +807,7 @@
     "ordersAdmin": {
       "tabs": {
         "queue": "Orders",
+        "counter": "Counter",
         "items": "Items",
         "bundles": "Bundles",
         "paymentMethods": "Payment methods",
@@ -830,19 +831,38 @@
         "confirmLockOpen": "Lock {count} open orders? They can't be canceled anymore.",
         "empty": "No orders."
       },
+      "counter": {
+        "card": "Tap a card or enter its id",
+        "user": "Attendee",
+        "unknownCard": "This card isn't linked to anyone.",
+        "link": "Link",
+        "topUp": "Top up",
+        "payout": "Pay out",
+        "replaceCard": "Replace card",
+        "unlinkCard": "Unlink card",
+        "sale": "Sale",
+        "sellWith": "Paid with {method}",
+        "amount": "Amount (€)"
+      },
       "report": {
         "quantities": "Quantities",
         "revenue": "Revenue",
         "orders": "Orders",
         "total": "Total",
-        "unpaid": "Of which unpaid"
+        "unpaid": "Of which unpaid",
+        "balance": "Balance",
+        "topUps": "Topped up",
+        "payouts": "Paid out",
+        "spent": "Spent",
+        "outstanding": "Outstanding"
       },
       "validation": {
         "required": "This field is required.",
         "priceInvalid": "Enter a price from {min} to {max} € with at most two decimals.",
         "stockInvalid": "Enter a whole number from {min} to {max}, or leave the field empty.",
         "quantityInvalid": "Enter a whole number from {min} to {max}.",
-        "contentsRequired": "A bundle needs at least one item."
+        "contentsRequired": "A bundle needs at least one item.",
+        "amountInvalid": "Enter an amount from {min} to {max} with at most two decimals."
       },
       "items": {
         "header": "Add item",
@@ -878,8 +898,13 @@
         "header": "Add payment method",
         "editHeader": "Edit payment method",
         "name": "Name",
+        "kind": "Type",
         "isActive": "Active",
-        "isInactive": "Inactive"
+        "isInactive": "Inactive",
+        "kinds": {
+          "manual": "Cash or similar, collected at pickup",
+          "balance": "Balance, charged when ordering"
+        }
       },
       "messages": {
         "status": {
@@ -943,6 +968,18 @@
         "canceled": "Canceled"
       },
       "deletedUser": "Deleted user",
+      "balance": {
+        "title": "Balance",
+        "card": "Card linked",
+        "noCard": "No card linked",
+        "notEnough": "Your balance isn't enough.",
+        "kinds": {
+          "topUp": "Topped up",
+          "payout": "Paid out",
+          "payment": "Paid",
+          "refund": "Refunded"
+        }
+      },
       "messages": {
         "place": {
           "success": "Order placed."

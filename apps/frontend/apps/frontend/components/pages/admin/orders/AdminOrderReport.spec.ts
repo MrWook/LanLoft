@@ -181,6 +181,53 @@ describe('AdminOrderReport', () => {
     })
   })
 
+  describe('the balance', () => {
+    it('should be titled', async () => {
+      await renderReport()
+
+      expect(screen.getByTestId('report-balance-title')).toHaveTextContent(
+        'pages.ordersAdmin.report.balance',
+      )
+    })
+
+    it('should show what was topped up, paid out, spent and is still held', async () => {
+      await renderReport()
+
+      expect(screen.getAllByTestId('report-balance-row').map(cells)).toEqual([
+        ['pages.ordersAdmin.report.topUps', 'currency 50'],
+        ['pages.ordersAdmin.report.payouts', 'currency 10'],
+        ['pages.ordersAdmin.report.spent', 'currency 25'],
+        ['pages.ordersAdmin.report.outstanding', 'currency 15'],
+      ])
+    })
+
+    it('should show zeros without any balance', async () => {
+      apiReport.mockResolvedValue({ ...report, balance: noBalance })
+
+      await renderReport()
+
+      expect(
+        screen.getAllByTestId('report-balance-row').map((row) => cells(row)[1]),
+      ).toEqual(['currency 0', 'currency 0', 'currency 0', 'currency 0'])
+    })
+
+    it('should follow a live update', async () => {
+      await renderReport()
+      apiReport.mockResolvedValue({
+        ...report,
+        balance: { ...report.balance, outstanding: 3500 },
+      })
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(cells(screen.getAllByTestId('report-balance-row')[3])).toEqual([
+        'pages.ordersAdmin.report.outstanding',
+        'currency 35',
+      ])
+    })
+  })
+
   describe('refreshing', () => {
     it('should load the report again on a live update of the orders', async () => {
       await renderReport()

@@ -36,7 +36,7 @@
       </VTable>
     </section>
 
-    <section>
+    <section class="mb-8">
       <h2 class="text-h6 mb-2" data-testid="report-revenue-title">
         {{ $t('pages.ordersAdmin.report.revenue') }}
       </h2>
@@ -85,6 +85,28 @@
         </tfoot>
       </VTable>
     </section>
+
+    <!-- with the cash revenue this reconciles the cash box: what came in as top-ups, went out as payouts, was spent on
+    orders without the refunds, and what the attendees still hold -->
+    <section>
+      <h2 class="text-h6 mb-2" data-testid="report-balance-title">
+        {{ $t('pages.ordersAdmin.report.balance') }}
+      </h2>
+      <VTable data-testid="report-balance">
+        <tbody>
+          <tr
+            v-for="total in balanceTotals"
+            :key="total"
+            data-testid="report-balance-row"
+          >
+            <td>{{ $t(`pages.ordersAdmin.report.${total}`) }}</td>
+            <td class="text-right">
+              {{ $n(report.balance[total] / 100, 'currency') }}
+            </td>
+          </tr>
+        </tbody>
+      </VTable>
+    </section>
   </div>
 </template>
 
@@ -92,7 +114,10 @@
 import useOrdersAdmin from '~/composables/pages/admin/useOrdersAdmin'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import { type OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
+import {
+  type BalanceTotals,
+  type OrderReportPayload,
+} from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $orders = useOrdersAdmin()
@@ -111,6 +136,13 @@ const report = useLastLoaded<OrderReportPayload>(data, {
   revenue: [],
   balance: { topUps: 0, payouts: 0, spent: 0, outstanding: 0 },
 })
+
+const balanceTotals: (keyof BalanceTotals)[] = [
+  'topUps',
+  'payouts',
+  'spent',
+  'outstanding',
+]
 
 // the sum row adds up the payment methods
 const sum = computed(() =>

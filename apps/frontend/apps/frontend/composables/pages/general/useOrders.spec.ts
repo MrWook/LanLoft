@@ -24,6 +24,11 @@ const requests: [string, (orders: Orders) => unknown, unknown[]][] = [
   ['load the catalog', (o) => o.apiCatalog(), ['/general/orders/catalog', {}]],
   ['load the own orders', (o) => o.apiOwnOrders(), ['/general/orders', {}]],
   [
+    'load the own balance',
+    (o) => o.apiBalance(),
+    ['/general/orders/balance', {}],
+  ],
+  [
     'place an order',
     (o) => o.apiPlace(body),
     ['/general/orders', { method: 'post', body }, `${messages}.place`],
@@ -112,4 +117,24 @@ describe('the order texts', () => {
       expect(textOf(en, `${path}.error`)).toBeUndefined()
     })
   })
+
+  // German and English text of every key of the balance
+  const balanceTexts: Record<string, [string, string]> = {
+    'title': ['Guthaben', 'Balance'],
+    'card': ['Karte verknüpft', 'Card linked'],
+    'noCard': ['Keine Karte verknüpft', 'No card linked'],
+    'notEnough': ['Dein Guthaben reicht nicht.', "Your balance isn't enough."],
+    'kinds.topUp': ['Aufgeladen', 'Topped up'],
+    'kinds.payout': ['Ausgezahlt', 'Paid out'],
+    'kinds.payment': ['Bezahlt', 'Paid'],
+    'kinds.refund': ['Erstattet', 'Refunded'],
+  }
+
+  it.each(Object.entries(balanceTexts))(
+    'should have the balance text %s in both languages',
+    (key, [german, english]) => {
+      expect(textOf(de, `pages.orders.balance.${key}`)).toBe(german)
+      expect(textOf(en, `pages.orders.balance.${key}`)).toBe(english)
+    },
+  )
 })

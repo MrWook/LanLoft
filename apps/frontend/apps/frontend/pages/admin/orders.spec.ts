@@ -85,6 +85,7 @@ const catalogTab = (
 
 const stubs = {
   AdminOrderQueue: marker('queue-stub'),
+  AdminOrderCounter: marker('counter-stub'),
   AdminOrderReport: marker('report-stub'),
   AdminOrderItems: catalogTab('items-stub', 'items'),
   AdminOrderBundles: catalogTab('bundles-stub', 'bundles'),
@@ -96,6 +97,8 @@ const stubs = {
 
 const everything = [
   'ordersAdminList',
+  'ordersBalanceView',
+  'ordersAdminSell',
   'ordersCatalogList',
   'ordersAdminReport',
 ] as const
@@ -134,6 +137,7 @@ describe('admin orders page', () => {
 
       expect(tabNames()).toEqual([
         'pages.ordersAdmin.tabs.queue',
+        'pages.ordersAdmin.tabs.counter',
         'pages.ordersAdmin.tabs.items',
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
@@ -151,6 +155,7 @@ describe('admin orders page', () => {
 
     it.each([
       ['queue', 'queue-stub'],
+      ['counter', 'counter-stub'],
       ['items', 'items-stub'],
       ['bundles', 'bundles-stub'],
       ['paymentMethods', 'payment-methods-stub'],
@@ -231,6 +236,29 @@ describe('admin orders page', () => {
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
       ])
+    })
+
+    it.each([['ordersBalanceView'], ['ordersAdminSell']])(
+      'should show the counter with %s alone and open it',
+      async (routeName) => {
+        grantPermissions(routeName)
+
+        await renderPage()
+
+        expect(tabNames()).toEqual(['pages.ordersAdmin.tabs.counter'])
+        expect(screen.getByTestId('counter-stub')).toBeInTheDocument()
+      },
+    )
+
+    it('should not show the counter without the permission to look at balances or to sell', async () => {
+      grantPermissions('ordersAdminList', 'ordersBalanceEdit')
+      useRoute().query.tab = 'counter'
+
+      await renderPage()
+
+      expect(tabNames()).toEqual(['pages.ordersAdmin.tabs.queue'])
+      expect(screen.queryByTestId('counter-stub')).not.toBeInTheDocument()
+      expect(screen.getByTestId('queue-stub')).toBeInTheDocument()
     })
 
     it('should show only the queue with the permission to list orders', async () => {
@@ -329,13 +357,57 @@ describe('admin orders page', () => {
       )
     })
 
-    it('should load it again on a live update of the orders', async () => {
-      await renderPage()
+    it.each([['items'], ['bundles'], ['paymentMethods']])(
+      'should load it again on a live update of the orders on the tab %s',
+      async (tab) => {
+        useRoute().query.tab = tab
+        await renderPage()
 
-      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+        publishLiveUpdate(LiveUpdateTopic.ORDERS)
+        await flushPromises()
+
+        expect(apiCatalog).toHaveBeenCalledTimes(2)
+      },
+    )
+
+    // the queue, the counter and the report load what they show themselves
+    it.each([['queue'], ['counter'], ['report']])(
+      'should not load it on a live update of the orders on the tab %s',
+      async (tab) => {
+        useRoute().query.tab = tab
+        await renderPage()
+
+        publishLiveUpdate(LiveUpdateTopic.ORDERS)
+        await flushPromises()
+
+        expect(apiCatalog).toHaveBeenCalledOnce()
+      },
+    )
+
+    it('should load it again when a tab of the catalog opens, as it may have changed meanwhile', async () => {
+      await renderPage()
+      apiCatalog.mockResolvedValue({
+        ...catalog,
+        items: [{ ...catalog.items[0], name: 'Cola Zero' }],
+      })
+
+      await userEvent.click(tabButton('items'))
       await flushPromises()
 
       expect(apiCatalog).toHaveBeenCalledTimes(2)
+      expect(screen.getByTestId('items-stub-names')).toHaveTextContent(
+        'Cola Zero',
+      )
+    })
+
+    it('should not load it again when going from one tab of the catalog to another', async () => {
+      useRoute().query.tab = 'items'
+      await renderPage()
+
+      await userEvent.click(tabButton('bundles'))
+      await flushPromises()
+
+      expect(apiCatalog).toHaveBeenCalledOnce()
     })
 
     it('should keep the catalog shown when a reload fails', async () => {

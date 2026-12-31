@@ -26,6 +26,7 @@
 
     <VCol cols="12">
       <AdminOrderQueue v-if="activeTab === 'queue'" />
+      <AdminOrderCounter v-else-if="activeTab === 'counter'" />
       <AdminOrderItems
         v-else-if="activeTab === 'items'"
         :catalog="catalog"
@@ -48,11 +49,13 @@
 
 <script lang="ts" setup>
 import AdminOrderBundles from '~/components/pages/admin/orders/AdminOrderBundles.vue'
+import AdminOrderCounter from '~/components/pages/admin/orders/AdminOrderCounter.vue'
 import AdminOrderItems from '~/components/pages/admin/orders/AdminOrderItems.vue'
 import AdminOrderPaymentMethods from '~/components/pages/admin/orders/AdminOrderPaymentMethods.vue'
 import AdminOrderQueue from '~/components/pages/admin/orders/AdminOrderQueue.vue'
 import AdminOrderReport from '~/components/pages/admin/orders/AdminOrderReport.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
+import useOrderCounter from '~/composables/pages/admin/useOrderCounter'
 import useOrdersAdmin from '~/composables/pages/admin/useOrdersAdmin'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
@@ -67,17 +70,17 @@ useHead({
 const route = useRoute()
 const $orders = useOrdersAdmin()
 const $catalog = useOrderCatalogAdmin()
+const $counter = useOrderCounter()
 
 // The three tabs of the catalog share one load, which is the page's: they show the same catalog and each reloads it
-// after a change. The queue and the report load their own data once their tab is open. Only whoever may list the
-// catalog asks for it.
+// after a change. The queue, the counter and the report load their own data once their tab is open. Only whoever may
+// list the catalog asks for it.
 const { data: catalogData, refresh: refreshCatalog } = await useAsyncData(
   'admin-orders-catalog',
   async () => {
     return $catalog.isAllowedToList.value ? await $catalog.apiCatalog() : null
   },
 )
-useLiveUpdates(LiveUpdateTopic.ORDERS, refreshCatalog)
 
 // a failed reload keeps the catalog shown
 const catalog = useLastLoaded<AdminOrderCatalogPayload>(catalogData, {
@@ -89,6 +92,7 @@ const catalog = useLastLoaded<AdminOrderCatalogPayload>(catalogData, {
 // The tabs, each with the permission of the route it loads. The queue is the first.
 const tabNames = [
   'queue',
+  'counter',
   'items',
   'bundles',
   'paymentMethods',
@@ -100,6 +104,9 @@ const isAllowed = (tab: TabName) => {
   switch (tab) {
     case 'queue':
       return $orders.isAllowedToList.value
+    // the counter looks up cards and balances, sells, or both
+    case 'counter':
+      return $counter.isAllowedToView.value || $counter.isAllowedToSell.value
     case 'report':
       return $orders.isAllowedToReport.value
     default:
@@ -128,6 +135,20 @@ const activeTab = computed<TabName | null>(() => {
   }
   return tabs.value[0] ?? null
 })
+// Only the tabs of the catalog show it: a live update elsewhere doesn't load it, opening one of them loads it again
+const isCatalogTab = (tab: TabName | null) =>
+  tab === 'items' || tab === 'bundles' || tab === 'paymentMethods'
+useLiveUpdates(LiveUpdateTopic.ORDERS, async () => {
+  if (isCatalogTab(activeTab.value)) {
+    await refreshCatalog()
+  }
+})
+watch(activeTab, (tab, previousTab) => {
+  if (isCatalogTab(tab) && !isCatalogTab(previousTab)) {
+    void refreshCatalog()
+  }
+})
+
 const selectTab = (value: unknown) => {
   const tab = toTabName(value)
   if (!tab) {

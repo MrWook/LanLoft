@@ -26,9 +26,12 @@ const menu: CartRow = {
   problem: null,
 }
 
-const renderCart = (rows: CartRow[] = [cola, menu]) => {
+const renderCart = (
+  rows: CartRow[] = [cola, menu],
+  props: { enableCheckout?: boolean } = {},
+) => {
   return renderComponent(OrderCart, {
-    props: { rows },
+    props: { rows, ...props },
     global: {
       mocks: {
         // with the parameters, so the specs see what the cart puts into the texts
@@ -195,6 +198,29 @@ describe('OrderCart', () => {
       await view.rerender({ rows: [cola] })
 
       expect(screen.getByTestId('order-cart-checkout')).toBeEnabled()
+    })
+  })
+
+  // the counter sells from a cart of its own, with a button per payment method
+  describe('without the checkout', () => {
+    it('should show the lines and the total but no checkout button', () => {
+      renderCart([cola, menu], { enableCheckout: false })
+
+      expect(screen.getAllByTestId('order-cart-row')).toHaveLength(2)
+      expect(screen.getByTestId('order-cart-total')).toHaveTextContent(
+        'currency 10',
+      )
+      expect(
+        screen.queryByTestId('order-cart-checkout'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should still change the quantities', async () => {
+      const view = renderCart([cola], { enableCheckout: false })
+
+      await userEvent.click(screen.getByTestId('order-cart-more'))
+
+      expect(view.emitted('quantity')).toEqual([[OrderLineKind.ITEM, 1, 3]])
     })
   })
 })

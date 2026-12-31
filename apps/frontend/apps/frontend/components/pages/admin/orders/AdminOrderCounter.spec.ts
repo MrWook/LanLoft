@@ -1,0 +1,764 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
+import {
+  type BalanceAccount,
+  type BalanceAccountDetails,
+} from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import { type OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import {
+  BalanceTransactionKind,
+  OrderLineKind,
+  PaymentMethodKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import AdminOrderCounter from './AdminOrderCounter.vue'
+
+const {
+  apiAccounts,
+  apiCardOwner,
+  apiAccount,
+  apiLinkCard,
+  apiUnlinkCard,
+  apiBook,
+  apiSell,
+  apiCatalog,
+} = vi.hoisted(() => ({
+  apiAccounts: vi.fn(),
+  apiCardOwner: vi.fn(),
+  apiAccount: vi.fn(),
+  apiLinkCard: vi.fn(),
+  apiUnlinkCard: vi.fn(),
+  apiBook: vi.fn(),
+  apiSell: vi.fn(),
+  apiCatalog: vi.fn(),
+}))
+// The requests are mocked, the permissions follow the logged in user like in the app
+vi.mock('~/composables/pages/admin/useOrderCounter', async (importOriginal) => {
+  const { default: useOrderCounter } =
+    await importOriginal<
+      typeof import('~/composables/pages/admin/useOrderCounter')
+    >()
+  return {
+    default: () => ({
+      ...useOrderCounter(),
+      apiAccounts,
+      apiCardOwner,
+      apiAccount,
+      apiLinkCard,
+      apiUnlinkCard,
+      apiBook,
+      apiSell,
+    }),
+  }
+})
+vi.mock('~/composables/pages/general/useOrders', async (importOriginal) => {
+  const { default: useOrders } =
+    await importOriginal<
+      typeof import('~/composables/pages/general/useOrders')
+    >()
+  return { default: () => ({ ...useOrders(), apiCatalog }) }
+})
+
+const accounts: BalanceAccount[] = [
+  { userId: 5, username: 'anna', cardUid: 'A1B2C3D4', balance: 2000 },
+  { userId: 6, username: 'ben', cardUid: null, balance: 0 },
+]
+const anna: BalanceAccountDetails = {
+  ...accounts[0],
+  transactions: [
+    {
+      id: 1,
+      kind: BalanceTransactionKind.TOP_UP,
+      amount: 2000,
+      orderId: null,
+      createdAt: '2019-11-22T12:00:00.000Z',
+    },
+  ],
+}
+const ben: BalanceAccountDetails = { ...accounts[1], transactions: [] }
+const detailsOf: Record<number, BalanceAccountDetails> = { 5: anna, 6: ben }
+
+const offer: OrderCatalogPayload = {
+  items: [
+    {
+      id: 1,
+      name: 'Cola',
+      description: '',
+      price: 250,
+      stock: null,
+      imagePath: null,
+    },
+    {
+      id: 2,
+      name: 'Chips',
+      description: '',
+      price: 300,
+      stock: 5,
+      imagePath: null,
+    },
+  ],
+  bundles: [],
+  paymentMethods: [
+    { id: 1, name: 'Bar', kind: PaymentMethodKind.MANUAL },
+    { id: 3, name: 'Guthaben', kind: PaymentMethodKind.BALANCE },
+  ],
+}
+
+const counter = 'pages.ordersAdmin.counter'
+const view = ['ordersBalanceView']
+const edit = ['ordersBalanceView', 'ordersBalanceEdit']
+const sell = ['ordersBalanceView', 'ordersAdminSell']
+
+const renderCounter = () => renderAsyncComponent(AdminOrderCounter)
+
+const getCardInput = () =>
+  within(screen.getByTestId('counter-card')).getByLabelText(`${counter}.card`)
+const scan = async (uid: string) => {
+  await userEvent.type(getCardInput(), `${uid}{Enter}`)
+  await flushPromises()
+}
+const getUserPick = () =>
+  screen.getByRole('combobox', { name: `${counter}.user` })
+const pick = async (username: string) => {
+  await userEvent.click(getUserPick())
+  await userEvent.click(await screen.findByRole('option', { name: username }))
+  await flushPromises()
+}
+const account = () => within(screen.getByTestId('counter-account'))
+const addToSale = async (name: string) => {
+  const card = screen
+    .getAllByTestId('order-offer-card')
+    .find((candidate) => candidate.textContent?.includes(name))
+  await userEvent.click(within(card!).getByTestId('order-offer-add'))
+}
+const sellButton = (id: number) => screen.getByTestId(`counter-sell-${id}`)
+const sellWith = async (id: number) => {
+  await userEvent.click(sellButton(id))
+  await flushPromises()
+}
+
+describe('AdminOrderCounter', () => {
+  beforeEach(() => {
+    apiAccounts.mockReset().mockResolvedValue(accounts)
+    apiCardOwner.mockReset().mockResolvedValue({ userId: 5 })
+    apiAccount
+      .mockReset()
+      .mockImplementation(async (userId: number) => detailsOf[userId] ?? null)
+    apiLinkCard.mockReset().mockResolvedValue(true)
+    apiUnlinkCard.mockReset().mockResolvedValue(true)
+    apiBook.mockReset().mockResolvedValue({ balance: 4000 })
+    apiSell.mockReset().mockResolvedValue({ id: 30, balance: 1750 })
+    apiCatalog.mockReset().mockResolvedValue(offer)
+  })
+
+  describe('the card field', () => {
+    beforeEach(() => {
+      grantPermissions(...view)
+    })
+
+    it('should have the focus, so the reader types into it', async () => {
+      await renderCounter()
+
+      expect(getCardInput()).toHaveFocus()
+      expect(getCardInput()).toHaveAttribute('autofocus')
+    })
+
+    it('should look up the card on Enter and empty the field for the next one', async () => {
+      await renderCounter()
+
+      await scan('A1B2C3D4')
+
+      expect(apiCardOwner).toHaveBeenCalledExactlyOnceWith('A1B2C3D4')
+      expect(getCardInput()).toHaveValue('')
+    })
+
+    it('should not look up an empty field', async () => {
+      await renderCounter()
+
+      await scan('   ')
+
+      expect(apiCardOwner).not.toHaveBeenCalled()
+    })
+
+    it('should show the account of a known card', async () => {
+      await renderCounter()
+
+      await scan('A1B2C3D4')
+
+      expect(apiAccount).toHaveBeenCalledExactlyOnceWith(5)
+      expect(account().getByTestId('widget-header-text')).toHaveTextContent(
+        'anna',
+      )
+      expect(account().getByTestId('order-balance-amount')).toHaveTextContent(
+        'currency 20',
+      )
+      expect(
+        account().getAllByTestId('order-balance-transaction'),
+      ).toHaveLength(1)
+    })
+
+    it('should keep the focus after a scan', async () => {
+      await renderCounter()
+
+      await scan('A1B2C3D4')
+
+      expect(getCardInput()).toHaveFocus()
+    })
+
+    it('should say a card is unknown, without an account', async () => {
+      apiCardOwner.mockResolvedValue({ userId: null })
+      await renderCounter()
+
+      await scan('FFFF0000')
+
+      expect(screen.getByTestId('counter-unknown-card')).toHaveTextContent(
+        `${counter}.unknownCard`,
+      )
+      expect(apiAccount).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('counter-account')).not.toBeInTheDocument()
+    })
+
+    it('should drop the account of the last card when the next one is unknown', async () => {
+      await renderCounter()
+      await scan('A1B2C3D4')
+      apiCardOwner.mockResolvedValue({ userId: null })
+
+      await scan('FFFF0000')
+
+      expect(screen.queryByTestId('counter-account')).not.toBeInTheDocument()
+      expect(screen.getByTestId('counter-unknown-card')).toBeInTheDocument()
+    })
+
+    // the toast of the request says what went wrong, nobody else's account stays in view
+    it('should show nothing when the lookup fails', async () => {
+      await renderCounter()
+      await scan('A1B2C3D4')
+      apiCardOwner.mockResolvedValue(null)
+
+      await scan('FFFF0000')
+
+      expect(screen.queryByTestId('counter-account')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('counter-unknown-card'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show the account of the last scan when an earlier answer arrives late', async () => {
+      let answerFirst: (value: { userId: number }) => void = () => undefined
+      apiCardOwner
+        .mockReturnValueOnce(
+          // eslint-disable-next-line compat/compat
+          new Promise((resolve) => {
+            answerFirst = resolve
+          }),
+        )
+        .mockResolvedValueOnce({ userId: 6 })
+      await renderCounter()
+
+      await userEvent.type(getCardInput(), 'A1B2C3D4{Enter}')
+      await scan('B0B0B0B0')
+      answerFirst({ userId: 5 })
+      await flushPromises()
+
+      expect(apiAccount).toHaveBeenCalledExactlyOnceWith(6)
+      expect(account().getByTestId('widget-header-text')).toHaveTextContent(
+        'ben',
+      )
+    })
+  })
+
+  describe('picking an attendee by name', () => {
+    beforeEach(() => {
+      grantPermissions(...view)
+    })
+
+    it('should offer every account by name', async () => {
+      await renderCounter()
+
+      await userEvent.click(getUserPick())
+
+      const options = await screen.findAllByRole('option')
+      expect(options.map((option) => option.textContent)).toEqual([
+        'anna',
+        'ben',
+      ])
+    })
+
+    it('should show the account that was picked and give the card field the focus again', async () => {
+      await renderCounter()
+
+      await pick('ben')
+
+      expect(apiAccount).toHaveBeenCalledExactlyOnceWith(6)
+      expect(account().getByTestId('widget-header-text')).toHaveTextContent(
+        'ben',
+      )
+      expect(getCardInput()).toHaveFocus()
+    })
+  })
+
+  describe('an unknown card', () => {
+    beforeEach(() => {
+      apiCardOwner.mockResolvedValue({ userId: null })
+    })
+
+    it('should not offer to link it without the permission to edit balances', async () => {
+      grantPermissions(...view)
+      await renderCounter()
+
+      await scan('FFFF0000')
+
+      expect(screen.queryByTestId('counter-link')).not.toBeInTheDocument()
+    })
+
+    it('should offer to link it with the permission to edit balances', async () => {
+      grantPermissions(...edit)
+      await renderCounter()
+
+      await scan('FFFF0000')
+
+      expect(screen.getByTestId('counter-link')).toHaveTextContent(
+        `${counter}.link`,
+      )
+    })
+
+    it('should link it to the attendee picked in the dialog and show their account', async () => {
+      grantPermissions(...sell, 'ordersBalanceEdit')
+      await renderCounter()
+      await scan('FFFF0000')
+
+      await userEvent.click(screen.getByTestId('counter-link'))
+      const dialog = within(await screen.findByRole('dialog'))
+      expect(dialog.getByLabelText(`${counter}.card`)).toHaveValue('FFFF0000')
+      await userEvent.click(
+        dialog.getByRole('combobox', { name: `${counter}.user` }),
+      )
+      await userEvent.click(await screen.findByRole('option', { name: 'ben' }))
+      apiCardOwner.mockResolvedValue({ userId: 6 })
+      apiAccount.mockResolvedValue({ ...ben, cardUid: 'FFFF0000' })
+      await userEvent.click(
+        dialog.getByRole('button', { name: `${counter}.link` }),
+      )
+      await flushPromises()
+
+      expect(apiLinkCard).toHaveBeenCalledExactlyOnceWith(6, 'FFFF0000')
+      // the card is looked up again and now pays
+      expect(apiCardOwner).toHaveBeenLastCalledWith('FFFF0000')
+      expect(account().getByTestId('widget-header-text')).toHaveTextContent(
+        'ben',
+      )
+      expect(getCardInput()).toHaveFocus()
+      await addToSale('Cola')
+      expect(sellButton(3)).toBeEnabled()
+    })
+  })
+
+  describe('an account', () => {
+    it('should offer no change without the permission to edit balances', async () => {
+      grantPermissions(...view)
+      await renderCounter()
+
+      await scan('A1B2C3D4')
+
+      expect(account().queryByTestId('counter-top-up')).not.toBeInTheDocument()
+      expect(account().queryByTestId('counter-payout')).not.toBeInTheDocument()
+      expect(
+        account().queryByTestId('counter-replace-card'),
+      ).not.toBeInTheDocument()
+      expect(
+        account().queryByTestId('counter-unlink-card'),
+      ).not.toBeInTheDocument()
+    })
+
+    describe('with the permission to edit balances', () => {
+      beforeEach(() => {
+        grantPermissions(...edit)
+      })
+
+      it('should offer to top up, pay out, replace and unlink the card', async () => {
+        await renderCounter()
+
+        await scan('A1B2C3D4')
+
+        expect(account().getByTestId('counter-top-up')).toHaveTextContent(
+          `${counter}.topUp`,
+        )
+        expect(account().getByTestId('counter-payout')).toBeEnabled()
+        expect(account().getByTestId('counter-replace-card')).toHaveTextContent(
+          `${counter}.replaceCard`,
+        )
+        expect(account().getByTestId('counter-unlink-card')).toHaveTextContent(
+          `${counter}.unlinkCard`,
+        )
+        expect(account().queryByTestId('counter-link')).not.toBeInTheDocument()
+      })
+
+      it('should offer to link a card to an account without one, and no payout of nothing', async () => {
+        await renderCounter()
+
+        await pick('ben')
+
+        expect(account().getByTestId('counter-link')).toBeInTheDocument()
+        expect(account().getByTestId('counter-payout')).toBeDisabled()
+        expect(
+          account().queryByTestId('counter-unlink-card'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should top up 20 € and show the account again', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+        apiAccount.mockResolvedValue({ ...anna, balance: 4000 })
+
+        await userEvent.click(account().getByTestId('counter-top-up'))
+        const dialog = within(await screen.findByRole('dialog'))
+        await userEvent.click(dialog.getByTestId('balance-booking-preset-2000'))
+        await userEvent.click(
+          dialog.getByRole('button', { name: `${counter}.topUp` }),
+        )
+        await flushPromises()
+
+        expect(apiBook).toHaveBeenCalledExactlyOnceWith(5, 'topUp', 2000)
+        expect(apiAccount).toHaveBeenCalledTimes(2)
+        expect(account().getByTestId('order-balance-amount')).toHaveTextContent(
+          'currency 40',
+        )
+        expect(getCardInput()).toHaveFocus()
+      })
+
+      it('should pay out the whole balance by default', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+
+        await userEvent.click(account().getByTestId('counter-payout'))
+        const dialog = within(await screen.findByRole('dialog'))
+        await userEvent.click(
+          dialog.getByRole('button', { name: `${counter}.payout` }),
+        )
+        await flushPromises()
+
+        expect(apiBook).toHaveBeenCalledExactlyOnceWith(5, 'payout', 2000)
+      })
+
+      it('should replace the card of the account with the one scanned in the dialog', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+
+        await userEvent.click(account().getByTestId('counter-replace-card'))
+        const dialog = within(await screen.findByRole('dialog'))
+        await userEvent.type(
+          dialog.getByLabelText(`${counter}.card`),
+          '04A22B1C{Enter}',
+        )
+        await flushPromises()
+
+        expect(apiLinkCard).toHaveBeenCalledExactlyOnceWith(5, '04A22B1C')
+        expect(apiAccount).toHaveBeenCalledTimes(2)
+        expect(apiAccounts).toHaveBeenCalledTimes(2)
+      })
+
+      it('should unlink the card only after it was confirmed', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+
+        await userEvent.click(account().getByTestId('counter-unlink-card'))
+        const dialog = within(await screen.findByRole('dialog'))
+
+        expect(apiUnlinkCard).not.toHaveBeenCalled()
+        expect(dialog.getByTestId('dialog-confirm-text')).toBeInTheDocument()
+
+        await userEvent.click(
+          dialog.getByRole('button', { name: `${counter}.unlinkCard` }),
+        )
+        await flushPromises()
+
+        expect(apiUnlinkCard).toHaveBeenCalledExactlyOnceWith(5)
+        expect(apiAccount).toHaveBeenCalledTimes(2)
+        expect(getCardInput()).toHaveFocus()
+      })
+
+      it('should not unlink the card when the confirmation is dismissed', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+
+        await userEvent.click(account().getByTestId('counter-unlink-card'))
+        const dialog = within(await screen.findByRole('dialog'))
+        await userEvent.click(
+          dialog.getByRole('button', { name: 'form.cancel' }),
+        )
+
+        expect(apiUnlinkCard).not.toHaveBeenCalled()
+      })
+    })
+  })
+
+  describe('a sale', () => {
+    it('should not be offered without the permission to sell', async () => {
+      grantPermissions(...edit)
+
+      await renderCounter()
+
+      expect(screen.queryByTestId('counter-sale')).not.toBeInTheDocument()
+      expect(apiCatalog).not.toHaveBeenCalled()
+    })
+
+    describe('with the permission to sell', () => {
+      beforeEach(() => {
+        grantPermissions(...sell)
+      })
+
+      it('should offer what the shop offers', async () => {
+        await renderCounter()
+
+        expect(screen.getByTestId('counter-sale')).toHaveTextContent(
+          `${counter}.sale`,
+        )
+        expect(screen.getAllByTestId('order-offer-card')).toHaveLength(2)
+      })
+
+      it('should put what was added into a cart of its own without a checkout', async () => {
+        await renderCounter()
+
+        await addToSale('Cola')
+        await addToSale('Cola')
+        await addToSale('Chips')
+
+        expect(screen.getAllByTestId('order-cart-row')).toHaveLength(2)
+        expect(screen.getByTestId('order-cart-total')).toHaveTextContent(
+          'currency 8',
+        )
+        expect(
+          screen.queryByTestId('order-cart-checkout'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should offer a button per payment method', async () => {
+        await renderCounter()
+        await addToSale('Cola')
+
+        expect(sellButton(1)).toHaveTextContent(`${counter}.sellWith`)
+        expect(sellButton(3)).toHaveTextContent(`${counter}.sellWith`)
+      })
+
+      it('should not let the balance pay for an account picked by name', async () => {
+        await renderCounter()
+        await pick('anna')
+        await addToSale('Cola')
+
+        expect(sellButton(3)).toBeDisabled()
+        expect(sellButton(1)).toBeEnabled()
+      })
+
+      it('should let the balance of a scanned card pay and send the card', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+        await addToSale('Cola')
+
+        expect(sellButton(3)).toBeEnabled()
+        await sellWith(3)
+
+        expect(apiSell).toHaveBeenCalledExactlyOnceWith({
+          paymentMethodId: 3,
+          lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          cardUid: 'A1B2C3D4',
+        })
+      })
+
+      it('should not let the balance pay without a card', async () => {
+        await renderCounter()
+        await addToSale('Cola')
+
+        expect(sellButton(3)).toBeDisabled()
+      })
+
+      it('should not let the balance of an unknown card pay', async () => {
+        apiCardOwner.mockResolvedValue({ userId: null })
+        await renderCounter()
+        await scan('FFFF0000')
+        await addToSale('Cola')
+
+        expect(sellButton(3)).toBeDisabled()
+      })
+
+      it('should sell for cash to nobody when no card was scanned', async () => {
+        await renderCounter()
+        await addToSale('Cola')
+
+        await sellWith(1)
+
+        expect(apiSell).toHaveBeenCalledExactlyOnceWith({
+          paymentMethodId: 1,
+          lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+        })
+      })
+
+      it('should sell for cash to nobody for an account picked by name', async () => {
+        await renderCounter()
+        await pick('anna')
+        await addToSale('Cola')
+
+        await sellWith(1)
+
+        expect(apiSell.mock.calls[0][0]).not.toHaveProperty('cardUid')
+      })
+
+      it('should sell for cash to the holder of a scanned card', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+        await addToSale('Cola')
+
+        await sellWith(1)
+
+        expect(apiSell).toHaveBeenCalledExactlyOnceWith({
+          paymentMethodId: 1,
+          lines: [{ kind: OrderLineKind.ITEM, id: 1, quantity: 1 }],
+          cardUid: 'A1B2C3D4',
+        })
+      })
+
+      it('should empty the cart, show the account again and give the card field the focus after a sale', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+        await addToSale('Cola')
+        apiAccount.mockResolvedValue({ ...anna, balance: 1750 })
+
+        await sellWith(3)
+
+        expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+        expect(apiAccount).toHaveBeenCalledTimes(2)
+        expect(account().getByTestId('order-balance-amount')).toHaveTextContent(
+          'currency 17.5',
+        )
+        // the stock is taken
+        expect(apiCatalog).toHaveBeenCalledTimes(2)
+        expect(getCardInput()).toHaveFocus()
+      })
+
+      // the next sale is the next customer's, who shows their own card
+      it('should need the card again for the next sale', async () => {
+        await renderCounter()
+        await scan('A1B2C3D4')
+        await addToSale('Cola')
+        await sellWith(3)
+
+        await addToSale('Cola')
+
+        expect(sellButton(3)).toBeDisabled()
+        await sellWith(1)
+        expect(apiSell.mock.calls[1][0]).not.toHaveProperty('cardUid')
+      })
+
+      it('should keep the cart when the sale is refused', async () => {
+        apiSell.mockResolvedValue(null)
+        await renderCounter()
+        await scan('A1B2C3D4')
+        await addToSale('Cola')
+
+        await sellWith(3)
+
+        expect(screen.getAllByTestId('order-cart-row')).toHaveLength(1)
+        expect(sellButton(3)).toBeEnabled()
+        // an Enter of the reader would sell again on the button
+        expect(getCardInput()).toHaveFocus()
+      })
+
+      // the reader's Enter on the add button would add another one
+      it('should give the card field the focus back after something was added or taken out', async () => {
+        await renderCounter()
+
+        await addToSale('Cola')
+        expect(getCardInput()).toHaveFocus()
+
+        await userEvent.click(screen.getByTestId('order-cart-more'))
+        expect(getCardInput()).toHaveFocus()
+        expect(screen.getByTestId('order-cart-quantity')).toHaveTextContent('2')
+      })
+
+      it('should not sell twice while the first sale is on its way', async () => {
+        let answer: (value: { id: number; balance: null }) => void = () =>
+          undefined
+        apiSell.mockReturnValue(
+          // eslint-disable-next-line compat/compat
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+        )
+        await renderCounter()
+        await addToSale('Cola')
+
+        await userEvent.click(sellButton(1))
+        await userEvent.click(sellButton(1))
+
+        expect(apiSell).toHaveBeenCalledOnce()
+        answer({ id: 30, balance: null })
+        await flushPromises()
+      })
+
+      it('should not sell a cart with a line that is gone from the shop', async () => {
+        await renderCounter()
+        await addToSale('Cola')
+        apiCatalog.mockResolvedValue({
+          ...offer,
+          items: offer.items.filter((item) => item.name !== 'Cola'),
+        })
+
+        publishLiveUpdate(LiveUpdateTopic.ORDERS)
+        await flushPromises()
+
+        expect(screen.getByTestId('order-cart-problem')).toBeInTheDocument()
+        expect(sellButton(1)).toBeDisabled()
+      })
+
+      it('should sell without looking at balances, for cash only', async () => {
+        grantPermissions('ordersAdminSell')
+        await renderCounter()
+        await addToSale('Cola')
+
+        expect(screen.queryByTestId('counter-card')).not.toBeInTheDocument()
+        expect(apiAccounts).not.toHaveBeenCalled()
+        expect(sellButton(3)).toBeDisabled()
+        await sellWith(1)
+        expect(apiSell).toHaveBeenCalledOnce()
+      })
+    })
+  })
+
+  describe('keeping up to date', () => {
+    it('should load the accounts, the account shown and the offer again on a live update', async () => {
+      grantPermissions(...sell)
+      await renderCounter()
+      await scan('A1B2C3D4')
+      apiAccount.mockResolvedValue({ ...anna, balance: 500 })
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(apiAccounts).toHaveBeenCalledTimes(2)
+      expect(apiAccount).toHaveBeenCalledTimes(2)
+      expect(apiCatalog).toHaveBeenCalledTimes(2)
+      expect(account().getByTestId('order-balance-amount')).toHaveTextContent(
+        'currency 5',
+      )
+    })
+
+    it('should keep the account shown when loading it again fails', async () => {
+      grantPermissions(...view)
+      await renderCounter()
+      await scan('A1B2C3D4')
+      apiAccount.mockResolvedValue(null)
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(account().getByTestId('order-balance-amount')).toHaveTextContent(
+        'currency 20',
+      )
+    })
+  })
+})

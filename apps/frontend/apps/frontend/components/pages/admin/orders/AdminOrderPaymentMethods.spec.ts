@@ -117,6 +117,27 @@ describe('AdminOrderPaymentMethods', () => {
       )
     })
 
+    it('should show the kind of every payment method', () => {
+      renderTable(
+        createCatalog([
+          cash,
+          { ...paypal, name: 'Guthaben', kind: PaymentMethodKind.BALANCE },
+        ]),
+      )
+
+      expect(
+        screen.getByRole('columnheader', {
+          name: 'pages.ordersAdmin.paymentMethods.kind',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        within(getRow('Bar')).getByTestId('payment-method-kind'),
+      ).toHaveTextContent('pages.ordersAdmin.paymentMethods.kinds.manual')
+      expect(
+        within(getRow('Guthaben')).getByTestId('payment-method-kind'),
+      ).toHaveTextContent('pages.ordersAdmin.paymentMethods.kinds.balance')
+    })
+
     it('should show no pagination below the few payment methods of a LAN party', () => {
       renderTable()
 

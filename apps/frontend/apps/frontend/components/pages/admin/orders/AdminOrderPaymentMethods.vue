@@ -18,6 +18,11 @@
       :items-per-page="itemsPerPage"
       :hide-default-footer="fitsOnFirstPage(catalog.paymentMethods)"
     >
+      <template #[`item.kind`]="{ item }">
+        <span data-testid="payment-method-kind">
+          {{ $t(`pages.ordersAdmin.paymentMethods.kinds.${item.kind}`) }}
+        </span>
+      </template>
       <template #[`item.isActive`]="{ item }">
         <VChip
           :color="item.isActive ? 'success' : undefined"
@@ -83,6 +88,7 @@ const $catalog = useOrderCatalogAdmin()
 
 const headers = computed<DataTableHeader[]>(() => [
   { title: $i18n.t('pages.ordersAdmin.paymentMethods.name'), key: 'name' },
+  { title: $i18n.t('pages.ordersAdmin.paymentMethods.kind'), key: 'kind' },
   { title: $i18n.t('pages.ordersAdmin.status'), key: 'isActive' },
   ...($catalog.isAllowedToEdit.value
     ? [

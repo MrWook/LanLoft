@@ -46,10 +46,14 @@ const paymentMethods: OfferPaymentMethod[] = [
 ]
 
 const renderDialog = async (
-  props: { modelValue?: boolean; paymentMethods?: OfferPaymentMethod[] } = {},
+  props: {
+    modelValue?: boolean
+    paymentMethods?: OfferPaymentMethod[]
+    balance?: number | null
+  } = {},
 ) => {
   const view = renderComponent(DialogOrderCheckout, {
-    props: { modelValue: true, rows, paymentMethods, ...props },
+    props: { modelValue: true, rows, paymentMethods, balance: null, ...props },
   })
   await flushPromises()
   return view
@@ -151,6 +155,112 @@ describe('DialogOrderCheckout', () => {
 
       expect(getPlaceButton()).toBeEnabled()
       expect(screen.getByRole('radio', { name: 'Bar' })).toBeChecked()
+    })
+  })
+
+  // the cart holds 10 €
+  describe('paying from the balance', () => {
+    const withBalance: OfferPaymentMethod[] = [
+      { id: 2, name: 'Bar', kind: PaymentMethodKind.MANUAL },
+      { id: 9, name: 'Guthaben', kind: PaymentMethodKind.BALANCE },
+    ]
+    const payFromBalance = async () => {
+      await userEvent.click(screen.getByRole('radio', { name: 'Guthaben' }))
+    }
+
+    it('should show the balance next to a balance method', async () => {
+      await renderDialog({ paymentMethods: withBalance, balance: 1250 })
+
+      await payFromBalance()
+
+      expect(screen.getByTestId('order-checkout-balance')).toHaveTextContent(
+        'pages.orders.balance.title: currency 12.5',
+      )
+      expect(
+        screen.queryByTestId('order-checkout-not-enough'),
+      ).not.toBeInTheDocument()
+      expect(getPlaceButton()).toBeEnabled()
+    })
+
+    it('should not show the balance next to a manual method', async () => {
+      await renderDialog({ paymentMethods: withBalance, balance: 500 })
+
+      expect(screen.getByRole('radio', { name: 'Bar' })).toBeChecked()
+      expect(
+        screen.queryByTestId('order-checkout-balance'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('order-checkout-not-enough'),
+      ).not.toBeInTheDocument()
+      expect(getPlaceButton()).toBeEnabled()
+    })
+
+    it('should say the balance is not enough for the total and not let the order be sent', async () => {
+      const view = await renderDialog({
+        paymentMethods: withBalance,
+        balance: 500,
+      })
+      await payFromBalance()
+
+      expect(screen.getByTestId('order-checkout-not-enough')).toHaveTextContent(
+        'pages.orders.balance.notEnough',
+      )
+      expect(getPlaceButton()).toBeDisabled()
+
+      await place()
+
+      expect(apiPlace).not.toHaveBeenCalled()
+      expect(view.emitted('placed')).toBeUndefined()
+    })
+
+    it('should let a balance of exactly the total pay', async () => {
+      await renderDialog({ paymentMethods: withBalance, balance: 1000 })
+      await payFromBalance()
+
+      await place()
+
+      expect(apiPlace).toHaveBeenCalledOnce()
+      expect(apiPlace.mock.calls[0][0]).toMatchObject({ paymentMethodId: 9 })
+    })
+
+    it('should let a manual method send the order when the balance is not enough', async () => {
+      await renderDialog({ paymentMethods: withBalance, balance: 500 })
+      await payFromBalance()
+
+      await userEvent.click(screen.getByRole('radio', { name: 'Bar' }))
+      await place()
+
+      expect(apiPlace).toHaveBeenCalledOnce()
+      expect(apiPlace.mock.calls[0][0]).toMatchObject({ paymentMethodId: 2 })
+    })
+
+    it('should let the order be sent once the balance is enough', async () => {
+      const view = await renderDialog({
+        paymentMethods: withBalance,
+        balance: 500,
+      })
+      await payFromBalance()
+
+      await view.rerender({ balance: 1500 })
+
+      expect(
+        screen.queryByTestId('order-checkout-not-enough'),
+      ).not.toBeInTheDocument()
+      expect(getPlaceButton()).toBeEnabled()
+    })
+
+    // the backend decides when the balance could not be loaded
+    it('should neither show nor check a balance that is unknown', async () => {
+      await renderDialog({ paymentMethods: withBalance, balance: null })
+      await payFromBalance()
+
+      expect(
+        screen.queryByTestId('order-checkout-balance'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('order-checkout-not-enough'),
+      ).not.toBeInTheDocument()
+      expect(getPlaceButton()).toBeEnabled()
     })
   })
 

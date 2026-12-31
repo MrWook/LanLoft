@@ -7,6 +7,10 @@
       />
     </VCol>
 
+    <VCol v-if="shownBalance" cols="12">
+      <OrderBalance :balance="shownBalance" />
+    </VCol>
+
     <VCol v-if="canOrder && rows.length" cols="12">
       <OrderCart
         :rows="rows"
@@ -75,8 +79,9 @@
       v-model="isCheckoutOpen"
       :rows="rows"
       :payment-methods="catalog.paymentMethods"
+      :balance="balance?.balance ?? null"
       @placed="onPlaced"
-      @failed="refreshCatalog()"
+      @failed="onFailed"
     />
     <DialogConfirm
       v-model="isConfirmDialogOpen"
@@ -94,6 +99,7 @@ import { mdiStorefrontOutline } from '@mdi/js'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogOrderCheckout from '~/components/dialogs/pages/DialogOrderCheckout.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
+import OrderBalance from '~/components/pages/general/orders/OrderBalance.vue'
 import OrderCard from '~/components/pages/general/orders/OrderCard.vue'
 import OrderCart from '~/components/pages/general/orders/OrderCart.vue'
 import OrderOfferCard from '~/components/pages/general/orders/OrderOfferCard.vue'
@@ -108,6 +114,7 @@ import {
   cartRows,
   setCartQuantity,
 } from '~/utils/orderCart'
+import { type OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
 import {
   type OfferBundle,
   type OfferItem,
@@ -117,7 +124,10 @@ import {
   type OrderEntry,
   type OrderListPayload,
 } from '@repo/shared/src/api/general/orders/orderList.schema'
-import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  OrderLineKind,
+  PaymentMethodKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
@@ -129,7 +139,14 @@ const $orders = useOrders()
 const { user } = useUser()
 const canOrder = computed(() => $orders.isAllowedToOrder.value)
 
-// Both requests start at once and the page waits for both. Only whoever may list their orders asks for them.
+// The balance comes with the viewer it was loaded for, so the next viewer never sees it, also when loading theirs fails
+interface ViewerBalance {
+  userId: number | null
+  balance: OwnBalancePayload
+}
+
+// The requests start at once and the page waits for all of them. Only whoever may list their orders asks for them and
+// for their balance, which shares the permission.
 const catalogLoad = useAsyncData('orders-catalog', async () => {
   return await $orders.apiCatalog()
 })
@@ -138,12 +155,28 @@ const ownLoad = useAsyncData('orders-own', async () => {
     ? await $orders.apiOwnOrders()
     : ([] as OrderListPayload)
 })
+const balanceLoad = useAsyncData<ViewerBalance | null>(
+  'orders-balance',
+  async () => {
+    if (!$orders.isAllowedToListOwn.value) {
+      return null
+    }
+    // the viewer may be another one by the time the answer arrives
+    const { userId } = user.value
+    const balance = await $orders.apiBalance()
+    return balance && { userId, balance }
+  },
+)
 const { data: catalogData, refresh: refreshCatalog } = await catalogLoad
 const { data: ownData, refresh: refreshOwn } = await ownLoad
+const { data: balanceData, refresh: refreshBalance } = await balanceLoad
+// An order may pay from the balance and a cancel refunds it, so the balance follows every change of the orders
 const refresh = async () => {
   const catalogRefresh = refreshCatalog()
+  const balanceRefresh = refreshBalance()
   await refreshOwn()
   await catalogRefresh
+  await balanceRefresh
 }
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
@@ -159,6 +192,25 @@ const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])
 const hasOffer = computed(
   () => catalog.value.bundles.length > 0 || catalog.value.items.length > 0,
 )
+
+// a failed reload keeps the balance shown
+const loadedBalance = useLastLoaded<ViewerBalance | null>(balanceData, null)
+const balance = computed(() =>
+  $orders.isAllowedToListOwn.value &&
+  loadedBalance.value?.userId === user.value.userId
+    ? loadedBalance.value.balance
+    : null,
+)
+// The balance shows while it can pay for something or has a history
+const shownBalance = computed(() => {
+  const hasBalanceMethod = catalog.value.paymentMethods.some(
+    ({ kind }) => kind === PaymentMethodKind.BALANCE,
+  )
+  return balance.value &&
+    (hasBalanceMethod || balance.value.transactions.length > 0)
+    ? balance.value
+    : null
+})
 
 // The cart lives in the page and is lost on a reload. Its rows follow the offer, so a line shows when its item sold
 // out or was switched off.
@@ -183,6 +235,7 @@ watch(
     }
     ownData.value = []
     void refreshOwn()
+    void refreshBalance()
   },
 )
 
@@ -191,6 +244,14 @@ const isCheckoutOpen = ref(false)
 const onPlaced = async () => {
   cart.value = []
   await refresh()
+}
+
+// A refused order loads the offer again, whose cart then shows what changed, and the balance, which may have been spent
+// meanwhile
+const onFailed = async () => {
+  const balanceRefresh = refreshBalance()
+  await refreshCatalog()
+  await balanceRefresh
 }
 
 // Canceling gives the stock back, so the offer is loaded again as well. A refused cancel (the counter locked the order

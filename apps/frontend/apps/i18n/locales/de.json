@@ -757,6 +757,7 @@
     "ordersAdmin": {
       "tabs": {
         "queue": "Bestellungen",
+        "counter": "Kasse",
         "items": "Artikel",
         "bundles": "Pakete",
         "paymentMethods": "Zahlungsarten",
@@ -780,19 +781,38 @@
         "confirmLockOpen": "{count} offene Bestellungen sperren? Sie können dann nicht mehr storniert werden.",
         "empty": "Keine Bestellungen."
       },
+      "counter": {
+        "card": "Karte auflegen oder ID eingeben",
+        "user": "Teilnehmer",
+        "unknownCard": "Diese Karte gehört niemandem.",
+        "link": "Zuordnen",
+        "topUp": "Aufladen",
+        "payout": "Auszahlen",
+        "replaceCard": "Karte ersetzen",
+        "unlinkCard": "Karte entfernen",
+        "sale": "Verkauf",
+        "sellWith": "Bezahlt mit {method}",
+        "amount": "Betrag (€)"
+      },
       "report": {
         "quantities": "Mengen",
         "revenue": "Umsatz",
         "orders": "Bestellungen",
         "total": "Summe",
-        "unpaid": "Davon offen"
+        "unpaid": "Davon offen",
+        "balance": "Guthaben",
+        "topUps": "Aufgeladen",
+        "payouts": "Ausgezahlt",
+        "spent": "Ausgegeben",
+        "outstanding": "Offen"
       },
       "validation": {
         "required": "Das ist ein Pflichtfeld.",
         "priceInvalid": "Gib einen Preis von {min} bis {max} € an, mit höchstens zwei Nachkommastellen.",
         "stockInvalid": "Gib eine ganze Zahl von {min} bis {max} an oder lass das Feld leer.",
         "quantityInvalid": "Gib eine ganze Zahl von {min} bis {max} an.",
-        "contentsRequired": "Ein Paket braucht mindestens einen Artikel."
+        "contentsRequired": "Ein Paket braucht mindestens einen Artikel.",
+        "amountInvalid": "Gib einen Betrag von {min} bis {max} an, mit höchstens zwei Nachkommastellen."
       },
       "items": {
         "header": "Artikel hinzufügen",
@@ -828,8 +848,13 @@
         "header": "Zahlungsart hinzufügen",
         "editHeader": "Zahlungsart bearbeiten",
         "name": "Name",
+        "kind": "Art",
         "isActive": "Aktiv",
-        "isInactive": "Inaktiv"
+        "isInactive": "Inaktiv",
+        "kinds": {
+          "manual": "Bar o. ä., wird bei Abholung kassiert",
+          "balance": "Guthaben, wird beim Bestellen abgebucht"
+        }
       },
       "messages": {
         "status": {
@@ -893,6 +918,18 @@
         "canceled": "Storniert"
       },
       "deletedUser": "Gelöschter Nutzer",
+      "balance": {
+        "title": "Guthaben",
+        "card": "Karte verknüpft",
+        "noCard": "Keine Karte verknüpft",
+        "notEnough": "Dein Guthaben reicht nicht.",
+        "kinds": {
+          "topUp": "Aufgeladen",
+          "payout": "Ausgezahlt",
+          "payment": "Bezahlt",
+          "refund": "Erstattet"
+        }
+      },
       "messages": {
         "place": {
           "success": "Bestellung aufgegeben."

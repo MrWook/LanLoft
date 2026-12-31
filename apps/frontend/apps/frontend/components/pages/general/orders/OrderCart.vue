@@ -63,6 +63,7 @@
         </strong>
       </span>
       <VBtn
+        v-if="enableCheckout"
         color="primary"
         variant="flat"
         :disabled="hasProblem"
@@ -83,9 +84,13 @@ import { type OrderLineKind } from '@repo/shared/src/api/general/orders/orderTyp
 
 interface Props {
   rows: CartRow[]
+  // the counter sells the cart with a button per payment method instead
+  enableCheckout?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  enableCheckout: true,
+})
 defineEmits<{
   // the quantity the line should have, 0 takes it out
   quantity: [kind: OrderLineKind, id: number, quantity: number]

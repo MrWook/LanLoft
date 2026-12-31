@@ -1,6 +1,7 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
+import { type OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
 import { type OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import { type OrderListPayload } from '@repo/shared/src/api/general/orders/orderList.schema'
 import { type PlaceOrderBody } from '@repo/shared/src/api/general/orders/placeOrder.schema'
@@ -18,6 +19,11 @@ export default function useOrders() {
 
   const apiOwnOrders = async () => {
     return await useApiCall<OrderListPayload>(apiBasePath, {})
+  }
+
+  // The balance with the latest bookings, it shares the permission of the own orders
+  const apiBalance = async () => {
+    return await useApiCall<OwnBalancePayload>(`${apiBasePath}/balance`, {})
   }
 
   const apiPlace = async (body: PlaceOrderBody) => {
@@ -51,6 +57,7 @@ export default function useOrders() {
   return {
     apiCatalog,
     apiOwnOrders,
+    apiBalance,
     apiPlace,
     apiCancel,
     isAllowedToOrder,

@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
+import { type OwnBalancePayload } from '@repo/shared/src/api/general/orders/balance.schema'
 import { type OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   type OrderEntry,
   type OrderListPayload,
 } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
+  BalanceTransactionKind,
   OrderLineKind,
   OrderStatus,
   PaymentMethodKind,
@@ -20,12 +22,14 @@ import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import Orders from './orders.vue'
 
-const { apiCatalog, apiOwnOrders, apiPlace, apiCancel } = vi.hoisted(() => ({
-  apiCatalog: vi.fn(),
-  apiOwnOrders: vi.fn(),
-  apiPlace: vi.fn(),
-  apiCancel: vi.fn(),
-}))
+const { apiCatalog, apiOwnOrders, apiBalance, apiPlace, apiCancel } =
+  vi.hoisted(() => ({
+    apiCatalog: vi.fn(),
+    apiOwnOrders: vi.fn(),
+    apiBalance: vi.fn(),
+    apiPlace: vi.fn(),
+    apiCancel: vi.fn(),
+  }))
 // The requests are mocked, the permissions follow the logged in user like in the app
 vi.mock('~/composables/pages/general/useOrders', async (importOriginal) => {
   const { default: useOrders } =
@@ -37,6 +41,7 @@ vi.mock('~/composables/pages/general/useOrders', async (importOriginal) => {
       ...useOrders(),
       apiCatalog,
       apiOwnOrders,
+      apiBalance,
       apiPlace,
       apiCancel,
     }),
@@ -89,6 +94,13 @@ const catalog: OrderCatalogPayload = {
     { id: 2, name: 'PayPal', kind: PaymentMethodKind.MANUAL },
   ],
 }
+const withBalanceMethod: OrderCatalogPayload = {
+  ...catalog,
+  paymentMethods: [
+    ...catalog.paymentMethods,
+    { id: 3, name: 'Guthaben', kind: PaymentMethodKind.BALANCE },
+  ],
+}
 const withoutCola: OrderCatalogPayload = {
   ...catalog,
   items: catalog.items.filter((item) => item.name !== 'Cola'),
@@ -131,6 +143,25 @@ const ownOrders: OrderListPayload = [
   createOrder(7),
 ]
 
+const noTransactions: OwnBalancePayload = {
+  balance: 0,
+  hasCard: false,
+  transactions: [],
+}
+const ownBalance: OwnBalancePayload = {
+  balance: 500,
+  hasCard: true,
+  transactions: [
+    {
+      id: 1,
+      kind: BalanceTransactionKind.TOP_UP,
+      amount: 500,
+      orderId: null,
+      createdAt: '2019-11-22T12:00:00.000Z',
+    },
+  ],
+}
+
 const renderPage = () => renderAsyncComponent(Orders)
 
 const cardNames = () =>
@@ -167,6 +198,7 @@ describe('orders page', () => {
   beforeEach(() => {
     apiCatalog.mockReset().mockResolvedValue(catalog)
     apiOwnOrders.mockReset().mockResolvedValue(ownOrders)
+    apiBalance.mockReset().mockResolvedValue(noTransactions)
     apiPlace.mockReset().mockResolvedValue({ id: 20 })
     apiCancel.mockReset().mockResolvedValue({})
   })
@@ -612,6 +644,201 @@ describe('orders page', () => {
 
       expect(screen.queryByTestId('order-cancel')).not.toBeInTheDocument()
       expect(screen.getByTestId('order-locked')).toBeInTheDocument()
+    })
+  })
+
+  describe('the balance', () => {
+    const balanceAmount = () => screen.getByTestId('order-balance-amount')
+
+    it('should show it while a balance method is on offer', async () => {
+      grantPermissions('ordersList')
+      apiCatalog.mockResolvedValue(withBalanceMethod)
+
+      await renderPage()
+
+      expect(apiBalance).toHaveBeenCalledOnce()
+      expect(screen.getByTestId('order-balance')).toBeInTheDocument()
+      expect(balanceAmount()).toHaveTextContent('currency 0')
+    })
+
+    it('should not show it without a balance method and without a transaction', async () => {
+      grantPermissions('ordersList')
+
+      await renderPage()
+
+      expect(screen.queryByTestId('order-balance')).not.toBeInTheDocument()
+    })
+
+    it('should show it with a transaction, also without a balance method', async () => {
+      grantPermissions('ordersList')
+      apiBalance.mockResolvedValue(ownBalance)
+
+      await renderPage()
+
+      expect(balanceAmount()).toHaveTextContent('currency 5')
+      expect(screen.getAllByTestId('order-balance-transaction')).toHaveLength(1)
+    })
+
+    it('should neither ask for it nor show it without the permission to list the own orders', async () => {
+      apiCatalog.mockResolvedValue(withBalanceMethod)
+      apiBalance.mockResolvedValue(ownBalance)
+
+      await renderPage()
+
+      expect(apiBalance).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('order-balance')).not.toBeInTheDocument()
+    })
+
+    it('should load it again on a live update', async () => {
+      grantPermissions('ordersList')
+      apiCatalog.mockResolvedValue(withBalanceMethod)
+      await renderPage()
+      apiBalance.mockResolvedValue(ownBalance)
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(apiBalance).toHaveBeenCalledTimes(2)
+      expect(balanceAmount()).toHaveTextContent('currency 5')
+    })
+
+    it('should keep it when loading it again fails', async () => {
+      grantPermissions('ordersList')
+      apiBalance.mockResolvedValue(ownBalance)
+      await renderPage()
+      apiBalance.mockResolvedValue(null)
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(balanceAmount()).toHaveTextContent('currency 5')
+    })
+
+    // the cart holds 7,50 €, the balance is 5 €
+    it('should tell the checkout the balance, which is not enough for the cart', async () => {
+      grantPermissions('ordersCreate', 'ordersList')
+      apiCatalog.mockResolvedValue(withBalanceMethod)
+      apiBalance.mockResolvedValue(ownBalance)
+      await renderPage()
+      await addToCart('Menü')
+      await addToCart('Cola')
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'pages.orders.cart.checkout' }),
+      )
+      const dialog = within(await screen.findByRole('dialog'))
+      await userEvent.click(dialog.getByRole('radio', { name: 'Guthaben' }))
+
+      expect(dialog.getByTestId('order-checkout-balance')).toHaveTextContent(
+        'currency 5',
+      )
+      expect(dialog.getByTestId('order-checkout-not-enough')).toBeVisible()
+      expect(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      ).toBeDisabled()
+    })
+
+    it('should load it again after an order, which may have paid from it', async () => {
+      grantPermissions('ordersCreate', 'ordersList')
+      apiCatalog.mockResolvedValue(withBalanceMethod)
+      apiBalance.mockResolvedValue(ownBalance)
+      await renderPage()
+      await addToCart('Cola')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'pages.orders.cart.checkout' }),
+      )
+      const dialog = within(await screen.findByRole('dialog'))
+      await userEvent.click(dialog.getByRole('radio', { name: 'Guthaben' }))
+      apiBalance.mockResolvedValue({ ...ownBalance, balance: 250 })
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(apiPlace).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ paymentMethodId: 3 }),
+      )
+      expect(apiBalance).toHaveBeenCalledTimes(2)
+      expect(balanceAmount()).toHaveTextContent('currency 2.5')
+    })
+
+    // e.g. it was spent on another device meanwhile, the toast says it isn't enough
+    it('should load it again when the order is refused, and say then that it is not enough', async () => {
+      grantPermissions('ordersCreate', 'ordersList')
+      apiCatalog.mockResolvedValue(withBalanceMethod)
+      apiBalance.mockResolvedValue(ownBalance)
+      apiPlace.mockResolvedValue(null)
+      await renderPage()
+      await addToCart('Cola')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'pages.orders.cart.checkout' }),
+      )
+      const dialog = within(await screen.findByRole('dialog'))
+      await userEvent.click(dialog.getByRole('radio', { name: 'Guthaben' }))
+      apiBalance.mockResolvedValue({ ...ownBalance, balance: 100 })
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(apiBalance).toHaveBeenCalledTimes(2)
+      expect(dialog.getByTestId('order-checkout-not-enough')).toBeVisible()
+      expect(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      ).toBeDisabled()
+    })
+
+    it('should load it again after a cancel, which refunds a payment', async () => {
+      grantPermissions('ordersList', 'ordersUpdate')
+      apiBalance.mockResolvedValue(ownBalance)
+      await renderPage()
+      const card = screen
+        .getAllByTestId('order-card')
+        .find((candidate) => candidate.textContent?.includes('#7'))
+      await userEvent.click(within(card!).getByTestId('order-cancel'))
+      const dialog = within(await screen.findByRole('dialog'))
+      apiBalance.mockResolvedValue({ ...ownBalance, balance: 750 })
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.own.cancel' }),
+      )
+      await flushPromises()
+
+      expect(apiBalance).toHaveBeenCalledTimes(2)
+      expect(balanceAmount()).toHaveTextContent('currency 7.5')
+    })
+
+    it('should not show the balance of one viewer to the next, also when loading theirs fails', async () => {
+      grantPermissions('ordersList')
+      useUser().user.value.userId = 3
+      apiBalance.mockResolvedValue(ownBalance)
+      await renderPage()
+      expect(balanceAmount()).toHaveTextContent('currency 5')
+      apiBalance.mockResolvedValue(null)
+
+      useUser().user.value.userId = 4
+      await flushPromises()
+
+      expect(apiBalance).toHaveBeenCalledTimes(2)
+      expect(screen.queryByTestId('order-balance')).not.toBeInTheDocument()
+    })
+
+    it('should hide it once the viewer logs out', async () => {
+      grantPermissions('ordersList')
+      useUser().user.value.userId = 3
+      apiBalance.mockResolvedValue(ownBalance)
+      await renderPage()
+
+      const { user } = useUser()
+      user.value.userId = null
+      user.value.isLoggedIn = false
+      user.value.permissions = []
+      await flushPromises()
+
+      expect(screen.queryByTestId('order-balance')).not.toBeInTheDocument()
+      expect(apiBalance).toHaveBeenCalledOnce()
     })
   })
 
