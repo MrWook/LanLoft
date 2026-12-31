@@ -76,7 +76,7 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
-import { type ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
+import { type ListGameInformationPayloadEntrySchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import pollInterval from '~/utils/pollInterval'
 
 interface Props {
@@ -108,12 +108,14 @@ const dataFiltered = computed(() => {
 })
 
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
-  useEditAddDialog<ListGameInformationPayloadSchema>()
+  useEditAddDialog<ListGameInformationPayloadEntrySchema>()
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
-  useConfirmationDialog<ListGameInformationPayloadSchema>()
+  useConfirmationDialog<ListGameInformationPayloadEntrySchema>()
 
-const onConfirmRemove = async (event: ListGameInformationPayloadSchema) => {
+const onConfirmRemove = async (
+  event: ListGameInformationPayloadEntrySchema,
+) => {
   const success = await $gameInformation.apiDelete(event.slug)
   if (success) {
     await refresh()

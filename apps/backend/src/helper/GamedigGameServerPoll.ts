@@ -47,7 +47,6 @@ export default class GamedigGameServerPoll {
         }
       } catch (unknownError) {
         const error = ensureError(unknownError)
-        console.info('test', error)
       }
     }
 

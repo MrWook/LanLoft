@@ -30,12 +30,12 @@ import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWid
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useSettings from '~/composables/useSettings'
-import { type ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
+import type { ListGameInformationPayloadEntrySchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import type { CreateGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
-  data?: ListGameInformationPayloadSchema
+  data?: ListGameInformationPayloadEntrySchema
 }
 
 const props = defineProps<Props>()
@@ -83,7 +83,7 @@ const onSave = async () => {
 // Edit
 watch(
   () => props.data!,
-  async (newModelData: ListGameInformationPayloadSchema) => {
+  async (newModelData: ListGameInformationPayloadEntrySchema) => {
     if (newModelData) {
       // For edit, we need to get the full game details to get the ID
       // Since we only have name and slug in the list, we'll need to handle this differently

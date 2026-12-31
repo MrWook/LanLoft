@@ -17,9 +17,6 @@
         <template #[`item.permissionGroupId`]="{ item }">
           {{ getPermissionGroup(item) }}
         </template>
-        <template #[`item.status`]="{ item }">
-          {{ $types.types.status[item.status] }}
-        </template>
         <template #[`item.actions`]="{ item }">
           <ButtonDelete
             v-if="$users.isAllowedToDelete && !item.isSuper"

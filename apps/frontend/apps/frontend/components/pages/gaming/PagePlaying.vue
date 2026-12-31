@@ -22,7 +22,7 @@
             <template #widget-header-action>
               <ButtonDelete
                 v-if="$playing.isAllowedToDelete.value"
-                @click.stop="onDelete(playing)"
+                @click.stop="onDelete(game)"
               />
             </template>
 
@@ -87,7 +87,10 @@
 </template>
 
 <script lang="ts" setup>
-import { type GamesListResponseDataType } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
+import {
+  type GamesListPayloadSchema,
+  type GamesListResponseDataType,
+} from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -108,9 +111,17 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const $playing = usePlaying()
-const { data: playing, refresh } = await useAsyncData('user-list', async () => {
-  return await $playing.apiList()
-})
+const { data: playing, refresh } = await useAsyncData(
+  'playing-list',
+  async () => {
+    return await $playing.apiList()
+  },
+  {
+    default() {
+      return [] as GamesListPayloadSchema
+    },
+  },
+)
 const poll = useTimeoutPoll(refresh, pollInterval)
 poll.resume()
 

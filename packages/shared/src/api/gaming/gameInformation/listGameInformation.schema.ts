@@ -5,13 +5,22 @@ export const listGameInformationQuerystringSchema = Type.Object({
   language: Type.String(),
 })
 
+export const listGameInformationPayloadEntrySchema = Type.Pick(
+  selectGameInformationSchema,
+  ['name', 'slug'],
+)
+
 export const listGameInformationPayloadSchema = Type.Array(
-  Type.Pick(selectGameInformationSchema, ['name', 'slug']),
+  listGameInformationPayloadEntrySchema,
 )
 
 export type ListGameInformationQuerystringSchema = Static<
   typeof listGameInformationQuerystringSchema
 >
+export type ListGameInformationPayloadEntrySchema = Static<
+  typeof listGameInformationPayloadEntrySchema
+>
+
 export type ListGameInformationPayloadSchema = Static<
   typeof listGameInformationPayloadSchema
 >
