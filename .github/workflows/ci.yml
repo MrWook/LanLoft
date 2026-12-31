@@ -56,6 +56,16 @@ jobs:
       # through Turborepo, so an unchanged frontend replays the shard; the arguments are part of the task's hash
       - run: npx turbo run test --filter=@lan-loft/frontend -- --shard=${{ matrix.shard }}/4
 
+  # VitePress fails the build on a dead link, e.g. to a renamed page or a screenshot that no longer exists
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache: docs
+      - run: yarn turbo run build --filter=@lan-loft/docs
+
   # A release deploys whatever the advisories say, and only the release runs this workflow for a tag
   audit:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}

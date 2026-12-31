@@ -1,0 +1,48 @@
+# After the party
+
+When the party is over, archive it. LanLoft saves a recap in the Hall of Fame, empties the data of the party and sets
+up the next one. Users, games, seating plans and the shop stay.
+
+**Who can do it:** the `admin` who set LanLoft up. Another group needs the permission "Archive a party and set up the
+next one".
+
+## Before you archive
+
+- **Pay out the balances** at the [counter](./orders#balances-and-cards) and settle unpaid orders. The archive deletes
+  open money.
+- **Hand back lent things** from the [notice board](./board).
+- Look at **Party → Recap**: it shows the party as the archive will store it.
+
+## Archive
+
+1. Open **System → Settings** and click **Archive party**.
+2. Enter the **Name**, **Start** and **End** of the next party.
+3. If money is still open, confirm with **I know this money is deleted by archiving.**
+4. Type the name of the party to confirm, and click **Export and archive**.
+
+LanLoft first downloads a database backup, then archives.
+
+![The recap](../../e2e/visual/__screenshots__/darwin/pages/recap.png)
+
+::: details What goes and what stays
+**Deleted:** the tournaments, orders and balances, polls, announcements, game searches, taken seats, who played what,
+the timetable, feedback, the notice board, the duty rota and the history of the game servers. Every account's
+**Checked in** and **Paid** is cleared.
+
+**Kept:** users and permission groups, games and game guides, the rules and the FAQ, downloads, seating plans, game
+servers, the shop's items and payment methods, the cards, restaurants, sponsors and the settings.
+
+The recap keeps the numbers and the winners. Its money (revenue, open balances) shows only to those who may see the
+orders report.
+:::
+
+![A party in the Hall of Fame](../../e2e/visual/__screenshots__/darwin/pages/recap-party.png)
+
+## Shut down
+
+```sh
+docker compose stop    # stops LanLoft; docker compose up -d --wait starts it again
+```
+
+`docker compose down` also removes the containers; the data stays. `docker compose down -v` deletes **everything**,
+including the database. Take a [backup](./backup) first.

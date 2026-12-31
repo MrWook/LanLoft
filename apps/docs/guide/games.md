@@ -1,0 +1,38 @@
+# Games and game guides
+
+LanLoft keeps one list of games. The list connects everything else: [who is playing what](./eti), the
+[game servers](./game-servers), the [game search](./game-search) and the [tournaments](./tournaments). The game guides
+explain a game to the attendees: how to install it, which version, which settings.
+
+## The games list
+
+**Who can do it:** the `content` group (and `admin`). The page is **Organisation → Games**.
+
+LanLoft brings a long list of games already. Each game has up to two IDs:
+
+- a **GameDig ID**, so LanLoft can ask a game server for its players and map;
+- an **ETI ID**, so LanLoft knows which game ETI reports.
+
+Usually you don't need to change anything here. Two buttons help when something is missing:
+
+- **Update** (under **Update game data**) loads the newest game lists of GameDig and ETI and adds new games. Existing
+  games stay as they are. This needs internet.
+- **Merge:** sometimes one game shows up twice, once with only a GameDig ID and once with only an ETI ID. Tick both and
+  click **Merge**. **Only games without both ids** finds such pairs.
+
+![The games list](../../e2e/visual/__screenshots__/darwin/pages/admin-games.png)
+
+## Game guides
+
+**Who can do it:** the `content` group (and `admin`). The page is **Play → Game guides**.
+
+1. Click **Add**, pick the **Game** and enter a **Game name**. The list shows the game's box art.
+2. Open the new guide and write the text in **Update entry**, in [Markdown](https://commonmark.org/help/). Images can
+   be pasted into the text.
+3. Save.
+
+Like the rules, a guide belongs to one language.
+
+![The game guides](../../e2e/visual/__screenshots__/darwin/pages/game-information.png)
+
+![One game guide](../../e2e/visual/__screenshots__/darwin/pages/game-information-details.png)

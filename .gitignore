@@ -60,7 +60,7 @@ apps/e2e/reports
 # local-only files that never leave this machine: notes, database dumps, the files of a party
 .local
 
-docs
+/docs
 .impeccable
 .superpowers
 .junie

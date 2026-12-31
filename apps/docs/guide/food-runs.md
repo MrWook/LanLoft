@@ -1,0 +1,37 @@
+# Food runs and restaurants
+
+A food run is a group order from outside: someone collects the orders for the pizza place, calls or drives, and brings
+the food back. LanLoft collects the orders and adds up who owes what.
+
+**Who can do it:** every attendee can start and join a food run. The `orders` group (and `admin`) manages all runs and
+the saved restaurants.
+
+## Start a food run
+
+1. Open **Party → Food runs** and click **Start a food run**.
+2. Enter a **Title** and a **Description** (where from, how you pay), and an **Order deadline**.
+3. Fill the **Menu** with the dishes and their prices, or **Start from a saved restaurant**.
+4. Save. Everyone gets told.
+
+![The food runs](../../e2e/visual/__screenshots__/darwin/pages/food-runs.png)
+
+## Join one
+
+Attendees open the run, pick their dishes and pay **From my balance** (see [balances](./orders#balances-and-cards)) or
+**In cash to the host**, then **Save my order**.
+
+## After the deadline
+
+1. **Send the order**: the run closes for changes. **Print** gives a list for the phone call.
+2. **Food is here** tells everyone to come and get it.
+3. In the summary, **Mark paid** whoever paid in cash.
+
+**Cancel the run** refunds the balance payments. Cash goes back by hand.
+
+![The printed list](../../e2e/visual/__screenshots__/darwin/pages/food-run-print.png)
+
+## Restaurants
+
+**Save as restaurant** keeps the menu of a run for next time. **Save back** updates a saved restaurant with the dishes
+of this run. The `orders` group edits and removes them under **Organisation → Restaurants**. Restaurants survive the
+[archive](./after-the-party).

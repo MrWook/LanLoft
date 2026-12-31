@@ -1,0 +1,23 @@
+# Game search
+
+**Play → Find teammates** lets attendees look for players: "Two more for Age of Empires II?". Others join with one
+click, and the one who searched starts the game once enough have joined.
+
+**Who can do it:** every attendee. The `orga` group can delete a search.
+
+There is nothing to set up.
+
+## How it works
+
+1. An attendee clicks **Post a search** and picks the **Game**, a **Note** and the **Players in total** (including
+   themselves).
+2. Others click **Join** (or **Leave**).
+3. The one who searched clicks **Start**, **Call off** or, once the game is over, **Finish**.
+
+A search closes on its own: an open one after 2 hours, a running one after 6.
+
+![The game search](../../e2e/visual/__screenshots__/darwin/pages/game-search.png)
+
+## During the party
+
+Delete a search that doesn't belong there with **Delete**.

@@ -1,0 +1,53 @@
+# Tournaments
+
+LanLoft runs the tournaments of the party from the sign-up to the final: attendees form teams, the brackets fill
+themselves, and the players report their results.
+
+**Who can do it:** the `tournaments` group (and `admin`). Attendees sign up and report results themselves.
+
+## Create a tournament
+
+1. Open **Play → Tournaments** and click **Add**.
+2. Enter the **Name**, pick the **Game** and the **Mode** (see below) and when it **Starts**.
+3. Set the **Players per team** (1 for a tournament of single players) and, if you like, a **Minimum players per team**
+   and a **Maximum number of teams**.
+4. Add a **Description** and the **Rules** (in Markdown).
+5. Under **Settings**, set what the mode offers: best of how many games, a third place match, the groups, the points.
+6. Save. The tournament starts as a **Draft**, which only your team sees.
+
+![The tournaments](../../e2e/visual/__screenshots__/darwin/pages/tournaments.png)
+
+::: details The modes
+
+- **Single elimination:** whoever loses is out.
+- **Elimination with placement matches:** those who lose play on for the remaining places.
+- **Double elimination:** a team is out after its second loss.
+- **Groups and playoffs:** round robin in groups, then the best play a knockout bracket.
+- **Free-for-all with points per place:** many teams per match (racing, battle royale), points for each place.
+- **Free-for-all by score:** like above, but the score of the game counts.
+- **Round robin:** everyone plays everyone.
+  :::
+
+## Run it
+
+A tournament moves through **Draft → Sign-up open → Check-in → Running → Finished**. The **Manage** menu of the
+tournament moves it on:
+
+1. **Open sign-up**: attendees **Sign up**, **Create team** or **Join** a team.
+2. **Open check-in** (optional): shortly before the start, teams click **Check in**, so you know who is really there.
+3. **Seeding**: order the teams, or **Shuffle** them.
+4. **Start tournament**: LanLoft draws the bracket from the complete (and checked in) teams.
+
+**Add team** adds a team yourself, e.g. for a guest without an account. **Back to draft** and **Reset** undo a step.
+
+![A bracket](../../e2e/visual/__screenshots__/darwin/pages/tournament-bracket.png)
+
+## During the party
+
+- Players **Report result** of their match, and the other team clicks **Confirm** or **Dispute**. A disputed result is
+  yours to settle with **Enter result**.
+- You can give each match a **Server**, so the teams know where to play.
+- Attendees see their next match on the home page under "Your next match", and get a notification when it's ready.
+- An announcement to all players of a tournament goes through [Announcements](./announcements-screen).
+
+![The standings](../../e2e/visual/__screenshots__/darwin/pages/tournament-standings.png)

@@ -1,0 +1,70 @@
+# Announcements and big screen
+
+Announcements reach every attendee at once: "Dinner is ready", "The CS2 final starts in 10 minutes". The big screen is
+a page for a TV or projector in the hall that shows what is going on.
+
+**Who can do it:** the `orga` group (and `admin`). The big screen's settings need the `admin`.
+
+## Send an announcement
+
+1. Open **Organisation → Announcements** and click **Add**. The dialog **Send announcement** opens.
+2. Type the message.
+3. Pick the **Recipients**. Leave the field empty to reach everyone. You can also pick the players of a tournament, a
+   permission group (e.g. all `orga` members) or everyone seated in a seating plan.
+4. Pick a **Send time**, or leave it empty to send it now.
+5. Send.
+
+The list shows what is **Pending** and what was **Sent**. A pending announcement can be changed, deleted or sent with
+**Send now**. **Use as template** copies the message of a sent one into a new announcement.
+
+![The announcements](../../e2e/visual/__screenshots__/darwin/pages/admin-announcements.png)
+
+::: details Who gets a planned announcement
+LanLoft works out the recipients when it sends, not when you write it. Someone who joins the tournament in the meantime
+gets it too.
+:::
+
+## Push notifications
+
+Announcements show in LanLoft's bell at the top. Attendees can also get them as a notification on their phone or PC,
+even with LanLoft closed. Each attendee picks what to get under **Profile → Notifications**, and can set quiet hours for
+the night.
+
+Push notifications need two things:
+
+- LanLoft must run over **HTTPS**. Browsers don't allow them over plain `http://` (except on `localhost`).
+- Three keys in the `.env`. Generate them once:
+
+  ```sh
+  npx web-push generate-vapid-keys
+  ```
+
+  and add them to the `.env`, with your email address as the subject:
+
+  ```sh
+  VAPID_PUBLIC_KEY=<public key>
+  VAPID_PRIVATE_KEY=<private key>
+  VAPID_SUBJECT=mailto:orga@example.com
+  ```
+
+  Then run `docker compose up -d --wait` again.
+
+A LAN party without internet or HTTPS works fine without them: the bell still shows every announcement.
+
+## The big screen
+
+The big screen is the page `/screen`, e.g. `http://192.168.1.10/screen`. It needs no login. It shows one panel after
+the other.
+
+1. Open **System → Settings** and scroll to the big screen.
+2. Pick the **Screen panels** in the order they should show: Now and next, Announcement, Tournaments, Who plays what,
+   Livestream, Duty rota, Poll, Seating plan, Sponsors. A panel without content is skipped.
+3. Set the **Seconds per panel** (5 to 300).
+4. Save, then click **Open big screen** on the PC connected to the TV and switch the browser to full screen (F11).
+
+![The big screen](../../e2e/visual/__screenshots__/darwin/pages/screen.png)
+
+::: warning The screen goes dark
+Over plain `http://` the browser cannot keep the display awake. Turn off the display's sleep in the operating system of
+that PC.
+:::

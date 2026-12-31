@@ -1,0 +1,31 @@
+# Help desk and feedback
+
+The help desk is where attendees ask the orga for help: a broken network cable, an empty toilet roll, a PC that won't
+start. Your team sees the requests in a queue and takes them one by one. Feedback is a short message for after the
+party: what was good, what was not.
+
+**Who can do it:** every attendee asks. The `orga` group (and `admin`) works the queue and reads the feedback.
+
+## Asking for help
+
+Attendees open **Party → Help desk**, fill in **Ask the orga for help**: pick a category (Hardware, Network, Supplies or
+Other), describe the problem and click **Send request**. While they type, LanLoft suggests matching
+[FAQ](./rules-faq#faq) questions.
+
+## Working the queue
+
+1. Open **Party → Help desk** and look at **Open requests**. Each one shows the attendee's seat.
+2. Click **Take it**, so the others know you're on it. **Hand back** if you can't solve it.
+3. Click **Close** when it's solved.
+
+If the answer helps others too, click **Close and add to FAQ** instead. Write the question and the answer: they go to
+the end of the FAQ.
+
+![The help desk](../../e2e/visual/__screenshots__/darwin/pages/help-desk.png)
+
+## Feedback
+
+Attendees send feedback with **Submit feedback**, even without logging in. Read it under **Organisation → Feedback**. **Mark as
+handled** hides an entry; **Show handled** shows them again.
+
+![The feedback](../../e2e/visual/__screenshots__/darwin/pages/admin-feedback.png)

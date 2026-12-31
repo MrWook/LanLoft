@@ -1,0 +1,31 @@
+# Downloads
+
+The downloads page offers the files attendees need: the ETI client, patches, maps, mods, game installers. It saves you
+from walking around with a USB stick.
+
+**Who can do it:** the `content` group (and `admin`).
+
+## Add a download
+
+1. Open **Info → Downloads** and click **Add**.
+2. Enter a **Name** and, if you like, a **Description** and an **Image**.
+3. Pick the **Source**:
+   - **Upload:** pick the file. Up to 8 GiB. LanLoft works out its size and checksum itself.
+   - **Link:** paste the address. Use this for a game on a network share or a Steam link.
+4. Save.
+
+![The downloads page](../../e2e/visual/__screenshots__/darwin/pages/downloads.png)
+
+::: details Which links work
+A link starts with `http://`, `https://`, `ftp://`, `smb://` or `steam://`, or is a network path like
+`\\server\share\game.zip`, and has at most 2048 characters. The browser opens `http(s)://` and `steam://` links; the
+others get a copy button, since browsers don't open them.
+
+For a link you may type the size and the SHA-256 checksum yourself. Both are optional. With a checksum, attendees can
+check that a big download arrived intact.
+:::
+
+## Tips
+
+- Upload large files at home, before the party. Uploading 8 GiB over the hall's Wi-Fi takes a while.
+- Add the [ETI client](./eti) here, so attendees find it.

@@ -1,0 +1,9 @@
+{
+  "extends": "@repo/typescript-config/base.json",
+  "include": [
+    ".vitepress/config.mts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

@@ -1,0 +1,69 @@
+# Shop and counter
+
+The shop lets attendees order drinks and snacks from their seat. They pick up at the counter when their order is
+ready. Your counter team sees every order in a queue and can also sell directly.
+
+**Who can do it:** the `orders` group (and `admin`) runs the counter and the catalog. Every attendee orders.
+
+## Set it up
+
+All of this is under **Organisation → Orders**.
+
+1. **Payment methods:** add at least one. There are two kinds:
+   - **Cash or similar, collected at pickup:** attendees pay when they pick up.
+   - **Balance, charged when ordering:** attendees pay from a prepaid balance (see below).
+2. **Items:** add what you sell, with **Name**, **Price (€)**, an **Image** and the **Stock**. An empty stock means
+   unlimited, 0 means sold out. Switch off **On offer** to hide an item.
+3. **Bundles** (optional): combine items into one offer, e.g. "Pizza + drink".
+
+::: tip Minimum stock
+Give an item a **Minimum stock**. When it drops below it, the `orders` group gets a notification and the item shows up
+on the **Shopping list** with how many to buy.
+:::
+
+![The items of the shop](../../e2e/visual/__screenshots__/darwin/pages/admin-orders-items.png)
+
+## How attendees order
+
+On **Party → Order**, attendees **Add to cart**, pick a **Payment method**, add a **Note** if needed and **Place
+order**. Under **My orders** they follow it, and can **Cancel order** until the counter locks it.
+
+![The shop](../../e2e/visual/__screenshots__/darwin/pages/orders.png)
+
+## At the counter
+
+The **Orders** tab is the queue.
+
+1. Prepare an order and click **Ready for pickup**. The attendee gets a notification.
+2. When they pick it up, click **Handed out**. Cash orders are marked paid here.
+3. **Reject** an order you can't serve.
+
+**Lock open orders** stops attendees from cancelling, e.g. once you start preparing a batch. Search the queue by number,
+name or note.
+
+![The order queue](../../e2e/visual/__screenshots__/darwin/pages/admin-orders.png)
+
+## Balances and cards
+
+With a balance payment method, attendees pay in advance and order without cash. Each attendee gets a card, e.g. an NFC
+card or wristband, read with a USB reader at the counter. A reader that types the card's ID works; so does typing it.
+
+In the **Counter** tab:
+
+- **Tap a card or enter its id**. A new card gets **Link**ed to an attendee.
+- **Top up** adds money the attendee hands you, **Pay out** gives it back.
+- **Sale** sells over the counter, paid by card or **Paid with** cash.
+- **Replace card** and **Unlink card** handle a lost card.
+
+![The counter](../../e2e/visual/__screenshots__/darwin/pages/admin-orders-counter.png)
+
+::: warning Pay out before the end
+An account with money left can't be deleted, and the [archive](./after-the-party) asks before it deletes open
+balances. Pay everyone out at the end of the party.
+:::
+
+## The report
+
+The **Report** tab shows what sold, the revenue and the balances: what attendees still have and what is still owed.
+
+![The report](../../e2e/visual/__screenshots__/darwin/pages/admin-orders-report.png)

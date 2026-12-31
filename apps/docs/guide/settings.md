@@ -1,0 +1,54 @@
+# Settings, menu and language
+
+The settings hold everything that counts for the whole party: its name and dates, the language, which pages the menu
+shows and what the big screen in the hall shows.
+
+**Who can do it:** the `admin` group. The page is **System → Settings**.
+
+![The settings page](../../e2e/visual/__screenshots__/darwin/pages/admin-settings.png)
+
+## The party
+
+1. Enter the **Name** of the party.
+2. Set **LAN party start** and **LAN party end**. The shopping list uses them to work out how fast things sell.
+3. Pick the **Language** of the rules, the FAQ and the game guides. It counts for everyone and starts with German. The
+   buttons and pages follow the address instead, see [Switch the language](./getting-started#switch-the-language).
+4. Pick the **Time zone**. Every time on every device shows in this zone. The default is `Europe/Berlin`.
+5. Save.
+
+## Menu selection
+
+Under **Menu selection**, tick the pages your party uses. Only these show up in the menu and on the home page. A party
+without a shop simply unticks **Order** and **Food runs**.
+
+## Accounts
+
+**Self registration** and **Approve new accounts** decide whether attendees can sign up themselves. See
+[Accounts](./accounts#let-attendees-sign-up).
+
+## Big screen
+
+**Screen panels** and **Seconds per panel** decide what the TV in the hall shows. See
+[The big screen](./announcements-screen#the-big-screen).
+
+## Notifications
+
+**Default night from** and **Default night until** set quiet hours, e.g. `02:00` to `09:00`. In that time nobody gets a
+push or a chime, unless they set their own hours in their profile. Set both times or neither.
+
+## Integrations
+
+- **Livestream URL:** the address of your stream. See [Livestream](./livestream).
+- **Token of the poll agent:** only for a LanLoft hosted online. See
+  [Game servers](./game-servers#a-lanloft-hosted-online).
+
+## Database and archive
+
+- **Export database** downloads the whole database as a file. See [Backup and restore](./backup).
+- **Archive party** closes the party after it ended. See [After the party](./after-the-party).
+
+::: details Party simulation
+A super user can start a simulation that checks in fake attendees who take seats, play, order and so on. It is meant
+for trying LanLoft out. It changes the party's data, so never run it during a real party. Archiving the party stops it
+and removes the simulated data.
+:::
