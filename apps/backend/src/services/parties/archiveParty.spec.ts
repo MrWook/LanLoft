@@ -1058,25 +1058,29 @@ describe('archiveParty', () => {
 
   describe('next to a write into a wiped table', () => {
     // Runs write on a connection of its own once the archive has wiped the party and before it commits, and resolves
-    // with the archive, whether the write was still waiting when the archive committed, and the write's own result
+    // with the archive, whether the write was still waiting at the archive's last statement, and the write's own
+    // result. The check runs inside the transaction: once the commit frees the locks, the write may finish before the
+    // archive's promise does on a busy machine.
     const archiveDuringWrite = async <T>(
       write: (db: MySql2Database) => Promise<T>,
     ) => {
       const writer = await connectSaver()
       const original = carryOver.writeCarryOver
       const pending: { result?: Promise<T> } = {}
-      const state = { isWritten: false }
+      const state = { isWritten: false, wasWaiting: false }
       vi.spyOn(carryOver, 'writeCarryOver').mockImplementation(
         async (...args) => {
           pending.result = write(writer.db).finally(() => {
             state.isWritten = true
           })
           await waitForLockWait(writer.threadId)
-          return await original(...args)
+          const result = await original(...args)
+          state.wasWaiting = !state.isWritten
+          return result
         },
       )
       const archive = await archiveParty(isolated.db, NEXT_PARTY)
-      const wasWaiting = !state.isWritten
+      const { wasWaiting } = state
       const written = await pending.result
       return { archive, wasWaiting, written }
     }

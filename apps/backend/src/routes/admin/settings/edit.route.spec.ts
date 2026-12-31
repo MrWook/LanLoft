@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -63,6 +63,11 @@ const edit = async (settings: Record<string, unknown>, menu: number[] = []) => {
 }
 
 describe('PUT /admin/settings/edit', () => {
+  // The save locks the name setting before any write, which the empty transaction above can't run
+  beforeEach(() => {
+    vi.spyOn(SettingsRepository.prototype, 'lock').mockResolvedValue(undefined)
+  })
+
   it('should need a permission and publish the settings topic', async () => {
     expect(await routeConfigsOf(editSettingsRoute)).toEqual([
       {
@@ -652,8 +657,8 @@ describe('PUT /admin/settings/edit', () => {
     // the id is read as a number, so a leading zero names the same panel
     expect(existingIdsMock).toHaveBeenCalledExactlyOnceWith([3, 7])
     // under the lock a panel's delete takes before it drops its entry, so neither misses the other
-    expect(lockMock).toHaveBeenCalledExactlyOnceWith('screenPanels')
-    expect(lockMock.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(lockMock.mock.calls).toEqual([['name'], ['screenPanels']])
+    expect(lockMock.mock.invocationCallOrder[1]).toBeLessThan(
       existingIdsMock.mock.invocationCallOrder[0],
     )
     expect(updateSettingMock).toHaveBeenCalledExactlyOnceWith(
@@ -677,7 +682,8 @@ describe('PUT /admin/settings/edit', () => {
 
     expect(response.statusCode).toBe(200)
     expect(existingIdsMock).not.toHaveBeenCalled()
-    expect(lockMock).not.toHaveBeenCalled()
+    // only the name setting the save takes first, never the one of the panels
+    expect(lockMock).toHaveBeenCalledExactlyOnceWith('name')
   })
 
   it.each([
