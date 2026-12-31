@@ -145,6 +145,46 @@ describe('help desk page', () => {
     expect(within(cards[1]).getByTestId('help-desk-close')).toBeInTheDocument()
   })
 
+  describe('closing a ticket', () => {
+    const askClose = async () => {
+      await renderAsyncComponent(HelpDeskPage)
+      const mine = await screen.findByTestId('help-desk-mine')
+      await within(mine).findByText('Problem 1')
+      await userEvent.click(within(mine).getByTestId('help-desk-close'))
+
+      return within(screen.getByRole('dialog'))
+    }
+
+    it('asks before closing', async () => {
+      const dialog = await askClose()
+
+      expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+        'pages.helpDesk.closeDialog.text',
+      )
+      expect(useApiCall).not.toHaveBeenCalledWith(
+        '/general/help-desk/1/close',
+        expect.anything(),
+        expect.anything(),
+      )
+    })
+
+    it('closes the ticket once confirmed', async () => {
+      const dialog = await askClose()
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.helpDesk.close' }),
+      )
+
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith(
+          '/general/help-desk/1/close',
+          { method: 'post' },
+          expect.any(String),
+        )
+      })
+    })
+  })
+
   describe('closing into the FAQ', () => {
     beforeEach(() => {
       grantPermissions(

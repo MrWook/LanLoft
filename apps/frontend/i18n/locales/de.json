@@ -1799,6 +1799,10 @@
       "release": "Zurückgeben",
       "close": "Schließen",
       "closeToFaq": "Schließen und ins FAQ aufnehmen",
+      "closeDialog": {
+        "header": "Anfrage schließen",
+        "text": "Eine geschlossene Anfrage lässt sich nicht wieder öffnen. Taucht das Problem erneut auf, braucht es eine neue Anfrage."
+      },
       "faqDialog": {
         "header": "Ins FAQ aufnehmen",
         "question": "Frage",

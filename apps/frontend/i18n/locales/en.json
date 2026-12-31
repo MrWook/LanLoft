@@ -1799,6 +1799,10 @@
       "release": "Hand back",
       "close": "Close",
       "closeToFaq": "Close and add to FAQ",
+      "closeDialog": {
+        "header": "Close the request",
+        "text": "A closed request can't be opened again. If the problem comes back, it needs a new request."
+      },
       "faqDialog": {
         "header": "Add to the FAQ",
         "question": "Question",

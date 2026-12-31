@@ -25,7 +25,7 @@
           :ticket="ticket"
           :can-claim="false"
           :can-close="true"
-          @close="$helpDesk.close(ticket.id)"
+          @close="askClose(ticket)"
         />
       </LayoutWidgetGrid>
       <p
@@ -58,7 +58,7 @@
           "
           @claim="$helpDesk.claim(ticket.id)"
           @release="$helpDesk.release(ticket.id)"
-          @close="$helpDesk.close(ticket.id)"
+          @close="askClose(ticket)"
           @close-to-faq="faqTicket = ticket"
         />
       </LayoutWidgetGrid>
@@ -78,16 +78,28 @@
       :is-loading="isAddingToFaq"
       @save="onCloseToFaq"
     />
+
+    <DialogConfirm
+      v-model="isCloseDialogOpen"
+      :data="closeDialogData"
+      :title="$t('pages.helpDesk.closeDialog.header')"
+      :text="$t('pages.helpDesk.closeDialog.text')"
+      :confirm-text="$t('pages.helpDesk.close')"
+      confirm-color="primary"
+      @confirm="onConfirmClose"
+    />
   </VRow>
 </template>
 
 <script lang="ts" setup>
+import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import DialogFaqQuestion from '~/components/pages/general/helpDesk/DialogFaqQuestion.vue'
 import HelpDeskRequestForm from '~/components/pages/general/helpDesk/HelpDeskRequestForm.vue'
 import HelpDeskTicketCard from '~/components/pages/general/helpDesk/HelpDeskTicketCard.vue'
 import useHelpDesk from '~/composables/pages/general/useHelpDesk'
 import useUser from '~/composables/useUser'
+import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import type { HelpDeskTicketEntry } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -103,6 +115,16 @@ const $user = useUser()
 // the lists sit behind the login, so the browser loads them and the server renders none
 onMounted($helpDesk.load)
 useLiveUpdates(LiveUpdateTopic.HELP_DESK, $helpDesk.load)
+
+// A closed ticket can't be opened again, so a slip of the button would leave the asker to file the problem anew
+const {
+  isConfirmDialogOpen: isCloseDialogOpen,
+  confirmDialogData: closeDialogData,
+  onDelete: askClose,
+} = useConfirmationDialog<HelpDeskTicketEntry>()
+const onConfirmClose = async (ticket: HelpDeskTicketEntry) => {
+  await $helpDesk.close(ticket.id)
+}
 
 // The ticket the dialog is about. The dialog is built when a ticket is picked, so its form starts from that ticket.
 const faqTicket = ref<HelpDeskTicketEntry>()

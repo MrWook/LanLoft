@@ -144,6 +144,11 @@ test('an attendee asks for help and the orga claims and closes the request', asy
   )
 
   await queued.getByTestId('help-desk-close').click()
+  const confirm = page.getByRole('dialog')
+  await expect(confirm.getByTestId('dialog-confirm-text')).toHaveText(
+    labels.closeDialog.text,
+  )
+  await confirm.getByRole('button', { name: labels.close, exact: true }).click()
   await expect(page.getByTestId('toast')).toContainText(
     labels.messages.close.success,
   )
@@ -210,6 +215,11 @@ test('an attendee withdraws their open request', async ({ browser, page }) => {
   await expect(own.getByTestId('help-desk-claim')).toHaveCount(0)
 
   await own.getByTestId('help-desk-close').click()
+  const confirm = attendee.getByRole('dialog')
+  await expect(confirm.getByTestId('dialog-confirm-text')).toHaveText(
+    labels.closeDialog.text,
+  )
+  await confirm.getByRole('button', { name: labels.close, exact: true }).click()
   await expect(attendee.getByTestId('toast')).toContainText(
     labels.messages.close.success,
   )
