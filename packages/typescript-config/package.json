@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "typescript": "5.9.3",
-    "@tsconfig/node20": "20.1.8"
+    "@tsconfig/node24": "24.0.3"
   }
 }

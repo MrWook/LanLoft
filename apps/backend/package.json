@@ -65,7 +65,7 @@
     "@types/dotenv-flow": "3.3.3",
     "@types/gamedig": "5.0.3",
     "@types/mysql": "2.15.27",
-    "@types/node": "22.8.5",
+    "@types/node": "24.1.0",
     "@vitest/coverage-v8": "4.0.17",
     "@vitest/ui": "4.0.17",
     "drizzle-kit": "0.27.0",

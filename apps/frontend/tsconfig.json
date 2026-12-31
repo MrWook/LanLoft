@@ -2,7 +2,8 @@
   // https://v3.nuxtjs.org/concepts/typescript
   "extends": "./.nuxt/tsconfig.json",
   "compilerOptions": {
-    "noUncheckedIndexedAccess": false
+    "noUncheckedIndexedAccess": false,
+    "types": ["nuxt"]
   },
   "include": ["./@types", ".nuxt/nuxt.d.ts", "./**/*", "eslint.config.mjs"]
 }
