@@ -124,6 +124,11 @@ const pages: {
     readyTestId: 'food-run-person',
   },
   { name: 'admin-settings', path: '/admin/settings' },
+  {
+    name: 'admin-launcher',
+    path: '/admin/launcher',
+    readyTestId: 'launcher-row',
+  },
   { name: 'admin-games', path: '/admin/games' },
   { name: 'admin-users', path: '/admin/users' },
   { name: 'admin-feedback', path: '/admin/feedback' },
