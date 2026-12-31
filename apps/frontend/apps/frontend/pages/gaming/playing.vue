@@ -31,7 +31,7 @@
                     max-height="230"
                     height="230"
                   />
-                  <div class="player-info">
+                  <div>
                     <div class="player-count">
                       <VIcon size="small" class="mr-1">
                         mdi-account-multiple
@@ -40,17 +40,19 @@
                       {{ game.playerAmount === 1 ? 'player' : 'players' }}
                     </div>
 
-                    <div v-if="game.players.length > 0" class="player-list">
-                      <VChip
-                        v-for="player in game.players"
-                        :key="player"
-                        size="small"
-                        class="ma-1"
-                        color="primary"
-                        variant="outlined"
-                      >
-                        {{ player }}
-                      </VChip>
+                    <div v-if="game.players.length > 0" class="mt-2">
+                      <div class="player-chips-container">
+                        <VChip
+                          v-for="player in game.players"
+                          :key="player"
+                          size="small"
+                          variant="outlined"
+                          color="primary"
+                          class="ma-1"
+                        >
+                          {{ player }}
+                        </VChip>
+                      </div>
                     </div>
                   </div>
                 </VCol>
@@ -127,3 +129,14 @@ const onConfirmRemove = async (entry: GamesListResponseDataType) => {
   }
 }
 </script>
+
+<style scoped>
+.player-chips-container {
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px;
+}
+</style>
