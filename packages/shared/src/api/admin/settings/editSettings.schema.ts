@@ -3,16 +3,20 @@ import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { languageTypebox } from '../../language.schema'
 import { PARTY_NAME_MAX_LENGTH } from '../parties/archiveParty.schema'
 import {
+  HOME_SECTIONS,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
+  type HomeSection,
   type ScreenPanel,
 } from './settingsTypes'
 
 export {
+  HOME_SECTIONS,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
+  type HomeSection,
   type ScreenPanel,
 }
 
@@ -34,6 +38,7 @@ const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
 const QUIET_HOURS_PATTERN = '^$|^([01]\\d|2[0-3]):[0-5]\\d$'
 
 const screenPanelPattern = `(${SCREEN_PANELS.join('|')})`
+const homeSectionPattern = `(${HOME_SECTIONS.join('|')})`
 
 // Every setting is optional, so a client may save one of them. An unknown key fails instead of being stripped by
 // removeAdditional, so a typo doesn't pass for a saved setting.
@@ -63,6 +68,12 @@ export const editableSettingsTypebox = Type.Object(
     screenPanels: Type.Optional(
       Type.String({
         pattern: `^${screenPanelPattern}(,${screenPanelPattern})*$`,
+      }),
+    ),
+    // the ids of the home page's sections in the party's order, comma separated
+    homeSections: Type.Optional(
+      Type.String({
+        pattern: `^${homeSectionPattern}(,${homeSectionPattern})*$`,
       }),
     ),
     // the default night of the push notifications: empty for none, else a time of day
