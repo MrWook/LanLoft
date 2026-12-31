@@ -22,6 +22,8 @@ import {
   ChatConversationKind,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import isDuplicateEntry from '../../isDuplicateEntry'
+import isMissingReference from '../../isMissingReference'
+import { lockUsersForShare } from '../../lockUsersForShare'
 import chatConversationsTable, {
   type ChatConversationsTable,
 } from '../../schema/chat/chatConversations'
@@ -33,9 +35,13 @@ import chatBlocksTable from '../../schema/chat/chatBlocks'
 import settingsTable from '../../schema/independent/settings'
 
 const ANNOUNCEMENTS_CHAT_ROOM_SETTING = 'announcementsChatRoomId'
+const MEMBER_CONVERSATION_FOREIGN_KEY =
+  'chatMembers_conversationId_chatConversations_id_fkey'
 
 export type ChatLeaveResult =
-  { outcome: 'left'; ownerId: number | null } | { outcome: 'deleted' }
+  | { outcome: 'left'; ownerId: number | null }
+  | { outcome: 'deleted' }
+  | { outcome: 'leaverRemoved' }
 
 export interface ChatGroupChange {
   name?: string
@@ -515,6 +521,13 @@ class ChatConversationsRepository {
     userId: number,
   ): Promise<ChatLeaveResult> {
     return await this.db.transaction(async (transaction) => {
+      // The leave record of a feature group names the leaver, so the leaver's row is locked before the conversation,
+      // in the order of a user's removal (see `lockUsersForShare`), whose cascade deletes the member row this leave
+      // deletes; a leaver removed meanwhile has left with the removal.
+      const existingUserIds = await lockUsersForShare(transaction, [userId])
+      if (!existingUserIds.has(userId)) {
+        return { outcome: 'leaverRemoved' }
+      }
       const conversation = (
         await transaction
           .select({
@@ -589,13 +602,23 @@ class ChatConversationsRepository {
   }
 
   // The caller checked that the user may read the conversation. A removal that lands after that check leaves the
-  // removed member without a row, and moveReadMarker never brings one back in a chat group or a direct message.
+  // removed member without a row, and moveReadMarker never brings one back in a chat group or a direct message. A
+  // room deleted after the check fails the upsert of its row on the foreign key, which answers false, so the caller
+  // can tell the reader it is gone instead of failing.
   async markRead(
     conversation: ReadMarkerConversation,
     userId: number,
     messageId: number,
-  ): Promise<void> {
-    await moveReadMarker(this.db, conversation, userId, messageId)
+  ): Promise<boolean> {
+    try {
+      await moveReadMarker(this.db, conversation, userId, messageId)
+    } catch (error) {
+      if (isMissingReference(error, MEMBER_CONVERSATION_FOREIGN_KEY)) {
+        return false
+      }
+      throw error
+    }
+    return true
   }
 
   async findRooms(): Promise<ChatConversationsTable[]> {

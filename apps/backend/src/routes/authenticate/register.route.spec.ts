@@ -143,8 +143,8 @@ describe('POST /authenticate/register', () => {
     )
   })
 
-  it.each([[' '], ['\t\n']])(
-    'should refuse a blank username (%j)',
+  it.each([[' '], ['\t\n'], ['Ma\u200Bx'], ['\u202EMax'], ['Max\u0007']])(
+    'should refuse a blank or invisibly marked username (%j)',
     async (username) => {
       mockSettings({ selfRegistration: 'true' })
       mockGroup()

@@ -196,17 +196,20 @@ describe('PUT /general/chat/messages/:id/pin', () => {
     expect(pinMock).not.toHaveBeenCalled()
   })
 
-  it('answers 404 when the message was deleted while it was pinned', async () => {
-    setup()
-    vi.spyOn(ChatPinsRepository.prototype, 'pin').mockResolvedValue('deleted')
-    const { liveUpdates, prepare } = chatLiveUpdates()
-    const sendMock = vi.spyOn(liveUpdates, 'sendToUsers')
+  it.each(['deleted', 'notFound'] as const)(
+    'answers 404 when the pin answers %s (the message deleted or the pinner removed meanwhile)',
+    async (result) => {
+      setup()
+      vi.spyOn(ChatPinsRepository.prototype, 'pin').mockResolvedValue(result)
+      const { liveUpdates, prepare } = chatLiveUpdates()
+      const sendMock = vi.spyOn(liveUpdates, 'sendToUsers')
 
-    const response = await pin(ATTENDEE, prepare)
+      const response = await pin(ATTENDEE, prepare)
 
-    expect(response.statusCode).toBe(404)
-    expect(sendMock).not.toHaveBeenCalled()
-  })
+      expect(response.statusCode).toBe(404)
+      expect(sendMock).not.toHaveBeenCalled()
+    },
+  )
 
   it('refuses a sixth pin with 409 chatPinLimit', async () => {
     setup()

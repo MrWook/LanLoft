@@ -1,4 +1,7 @@
 import { useI18n } from 'vue-i18n'
+import { USERNAME_PATTERN } from '@repo/shared/src/api/admin/users/createUser.schema'
+
+const usernamePattern = new RegExp(USERNAME_PATTERN, 'u')
 
 // The rules of the form fields, in the language of the app. A rule runs when Vuetify validates, outside of setup, so
 // the composable takes the translation function in setup and the rules use it later.
@@ -18,6 +21,15 @@ export default function useFormRules() {
       return true
     }
     return $i18n.t('form.validation.required')
+  }
+
+  // The backend refuses a username with a character that doesn't show (a control or format character, a line break),
+  // which this rule names before the request instead of a generic error after it. An empty value is left to ruleFilled.
+  const ruleUsername = (value: string) => {
+    if (!value || usernamePattern.test(value)) {
+      return true
+    }
+    return $i18n.t('form.validation.username')
   }
 
   // an empty value is left to ruleRequire, so the rule fits an optional field as well
@@ -53,5 +65,12 @@ export default function useFormRules() {
     }
   }
 
-  return { ruleRequire, ruleFilled, ruleMinLength, ruleMaxLength, ruleMinDate }
+  return {
+    ruleRequire,
+    ruleFilled,
+    ruleUsername,
+    ruleMinLength,
+    ruleMaxLength,
+    ruleMinDate,
+  }
 }

@@ -35,7 +35,7 @@
             name="username"
             autocomplete="username"
             :label="$t('login.username')"
-            :rules="[ruleFilled]"
+            :rules="[ruleFilled, ruleUsername]"
             :maxlength="USERNAME_MAX_LENGTH"
           />
         </VCol>
@@ -82,7 +82,7 @@ import useSettings from '~/composables/useSettings'
 import useDownloads from '~/composables/pages/general/useDownloads'
 import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 
-const { ruleFilled, ruleMinLength, ruleRequire } = useFormRules()
+const { ruleFilled, ruleMinLength, ruleRequire, ruleUsername } = useFormRules()
 
 const isDialogOpen = defineModel<boolean>({ required: true })
 

@@ -89,6 +89,15 @@ describe('PUT /general/chat/:id/messages/:messageId/reactions/:emoji', () => {
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.chatReactionLimit)
   })
 
+  it('answers notFound when the reactor or the message was removed meanwhile', async () => {
+    const { addMock } = setup()
+    addMock.mockResolvedValue('notFound')
+
+    const response = await react(addReactionRoute, 'PUT')
+
+    expect(response.statusCode).toBe(404)
+  })
+
   it('lets a non-moderator react in a read-only room', async () => {
     const { addMock } = setup()
     mockReadable({

@@ -11,6 +11,8 @@ import ChatMessagesTestRepository from '~/tests/db/repositories/ChatMessagesTest
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import UsersRepository from '../Users'
+import ChatConversationsRepository from './ChatConversations'
 import ChatMessagesRepository from './ChatMessages'
 
 describe('ChatMessagesRepository', () => {
@@ -390,6 +392,115 @@ describe('ChatMessagesRepository', () => {
       expect(
         await repository.findPage(conversationId, { limit: 50 }, first),
       ).toHaveLength(20)
+    })
+  })
+
+  describe('create while a user of the message is being removed', () => {
+    // the removal and the send each need a connection of their own
+    let pool: Pool
+    let poolDb: ReturnType<typeof drizzle>
+
+    beforeAll(() => {
+      pool = mysql.createPool({
+        host: process.env.TEST_DB_HOST!,
+        port: Number(process.env.TEST_DB_PORT),
+        user: process.env.TEST_DB_USER!,
+        password: process.env.TEST_DB_PASSWORD!,
+        database: process.env.TEST_DB_NAME!,
+        connectionLimit: 2,
+      })
+      poolDb = drizzle({ client: pool })
+    })
+
+    afterAll(async () => {
+      await pool.end()
+    })
+
+    it.each([
+      ['their own direct message', 'author'],
+      ['a direct message with a mentioned partner', 'partner'],
+    ] as const)(
+      'should neither deadlock nor fail when a message goes into %s',
+      async (_, removed) => {
+        const [author, partner] = [await seedUser(), await seedUser()]
+        const removedId = removed === 'author' ? author : partner
+        const conversationId = await seedConversation({
+          kind: ChatConversationKind.DIRECT,
+          name: null,
+          directKey: `${Math.min(author, partner)}:${Math.max(author, partner)}`,
+        })
+        await conversationsRepository.seedMember(conversationId, author)
+        await conversationsRepository.seedMember(conversationId, partner)
+        const sending: { result?: Promise<unknown> } = {}
+
+        // The removal holds the user's row when the message starts, and the message's transaction takes its locks
+        // while the removal waits, before the removal deletes the direct message.
+        const removal = new UsersRepository(poolDb).remove(
+          removedId,
+          async () => {
+            sending.result = new ChatMessagesRepository(poolDb).create({
+              conversationId,
+              authorId: author,
+              body: 'hello <@partner>',
+              replyToMessageId: null,
+              mentionedUserIds: [partner],
+            })
+            await new Promise((resolve) => setTimeout(resolve, 500))
+          },
+          async (transaction) => {
+            await new ChatConversationsRepository(poolDb).removeOfUser(
+              removedId,
+              transaction,
+            )
+          },
+        )
+
+        expect(await removal).toBe('removed')
+        expect(await sending.result).toEqual({ status: 'notFound' })
+        expect(
+          await conversationsRepository.findEntry(conversationId),
+        ).toBeNull()
+      },
+    )
+
+    it('should neither deadlock nor fail when the reacting user is removed meanwhile', async () => {
+      const [reactor, partner] = [await seedUser(), await seedUser()]
+      const conversationId = await seedConversation({
+        kind: ChatConversationKind.DIRECT,
+        name: null,
+        directKey: `${Math.min(reactor, partner)}:${Math.max(reactor, partner)}`,
+      })
+      await conversationsRepository.seedMember(conversationId, reactor)
+      await conversationsRepository.seedMember(conversationId, partner)
+      const message = await repository.seedEntry({
+        conversationId,
+        authorId: partner,
+      })
+      const reacting: { result?: Promise<unknown> } = {}
+
+      // The reaction locks the message while the removal holds the reactor's row, and the removal then deletes the
+      // direct message with its messages.
+      const removal = new UsersRepository(poolDb).remove(
+        reactor,
+        async () => {
+          reacting.result = new ChatMessagesRepository(poolDb).addReaction(
+            message.id,
+            reactor,
+            'e',
+          )
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        },
+        async (transaction) => {
+          await new ChatConversationsRepository(poolDb).removeOfUser(
+            reactor,
+            transaction,
+          )
+        },
+      )
+
+      expect(await removal).toBe('removed')
+      expect(await reacting.result).toBe('notFound')
+      expect(await conversationsRepository.findEntry(conversationId)).toBeNull()
     })
   })
 

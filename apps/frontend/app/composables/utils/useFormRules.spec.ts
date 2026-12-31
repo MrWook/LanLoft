@@ -22,6 +22,25 @@ describe('useFormRules', () => {
     })
   })
 
+  describe('ruleUsername', () => {
+    it.each(['Max', ' Max ', 'Ｍａｘ', 'Zoë'])('should accept %j', (value) => {
+      expect(useFormRules().ruleUsername(value)).toBe(true)
+    })
+
+    it.each(['Ma​x', '‎Max', 'Ma\nx', 'Ma x', 'Ma\tx', '  '])(
+      'should reject %j',
+      (value) => {
+        expect(useFormRules().ruleUsername(value)).toBe(
+          'form.validation.username',
+        )
+      },
+    )
+
+    it('should leave an empty value to ruleFilled', () => {
+      expect(useFormRules().ruleUsername('')).toBe(true)
+    })
+  })
+
   describe('ruleMinLength', () => {
     it.each(['12345678', '123456789'])('should accept %s', (value) => {
       expect(useFormRules().ruleMinLength(8)(value)).toBe(true)

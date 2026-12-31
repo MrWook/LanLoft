@@ -15,7 +15,8 @@
       "required": "Das ist ein Pflichtfeld.",
       "minLength": "Braucht mindestens {minLength} Zeichen.",
       "maxLength": "Erlaubt höchstens {maxLength} Zeichen.",
-      "minDate": "Muss nach {date} liegen."
+      "minDate": "Muss nach {date} liegen.",
+      "username": "Enthält ein Zeichen, das nicht zu sehen ist, etwa einen Zeilenumbruch oder ein Leerzeichen ohne Breite."
     }
   },
   "pages": {

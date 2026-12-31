@@ -960,6 +960,19 @@ describe('UsersRepository', () => {
       )
     })
 
+    // the username schema leaves NFKC out, as the collation takes a compatibility form for the same name already
+    it('should match the full-width spelling of a username', async () => {
+      const owner = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const fullWidth = owner.username.replace(/[!-~]/g, (character) =>
+        String.fromCodePoint(character.codePointAt(0)! + 0xfee0),
+      )
+
+      expect(fullWidth).not.toBe(owner.username)
+      expect(await usersRepository.isNameTaken(fullWidth)).toBe(true)
+    })
+
     it('should find a free name free', async () => {
       expect(await usersRepository.isNameTaken(randomUUID())).toBe(false)
     })

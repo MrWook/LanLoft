@@ -19,7 +19,7 @@ const setup = (stored = messageRow({ conversationId: 7 })) => {
   )
   return vi
     .spyOn(ChatConversationsRepository.prototype, 'markRead')
-    .mockResolvedValue()
+    .mockResolvedValue(true)
 }
 
 const read = async (messageId = 9, prepare = chatLiveUpdates().prepare) =>
@@ -77,6 +77,17 @@ describe('POST /general/chat/:id/read', () => {
   it('tells nobody when the conversation is refused', async () => {
     setup()
     mockReadable(null)
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const usersMock = vi.spyOn(liveUpdates, 'sendToUsers')
+
+    const response = await read(9, prepare)
+
+    expect(response.statusCode).toBe(404)
+    expect(usersMock).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 and tells nobody when the room was deleted before the marker moved', async () => {
+    setup().mockResolvedValue(false)
     const { liveUpdates, prepare } = chatLiveUpdates()
     const usersMock = vi.spyOn(liveUpdates, 'sendToUsers')
 

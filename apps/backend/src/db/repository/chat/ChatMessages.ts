@@ -14,6 +14,7 @@ import chatMentionsTable from '../../schema/chat/chatMentions'
 import chatReactionsTable from '../../schema/chat/chatReactions'
 import usersTable from '../../schema/users'
 import chatMembersTable from '../../schema/chat/chatMembers'
+import { lockUsersForShare } from '../../lockUsersForShare'
 import { moveReadMarker } from './ChatConversations'
 
 export interface ChatPageQuery {
@@ -34,7 +35,7 @@ export interface NewChatMessage {
 export type ChatMessageCreateResult =
   { status: 'created'; id: number } | { status: 'notFound' }
 
-export type ChatReactionResult = 'added' | 'limit'
+export type ChatReactionResult = 'added' | 'limit' | 'notFound'
 
 // The nickname is optional, the username stands in for it as everywhere else.
 const nicknameOf = sql<string>`coalesce(${usersTable.nickname}, ${usersTable.username})`
@@ -228,6 +229,15 @@ class ChatMessagesRepository {
 
   async create(message: NewChatMessage): Promise<ChatMessageCreateResult> {
     return await this.db.transaction(async (transaction) => {
+      // The author and the mentioned users are locked before the conversation, in the removal's order (see
+      // `lockUsersForShare`): a removed author answers notFound and a removed mentioned user is left out.
+      const existingUserIds = await lockUsersForShare(transaction, [
+        message.authorId,
+        ...message.mentionedUserIds,
+      ])
+      if (!existingUserIds.has(message.authorId)) {
+        return { status: 'notFound' }
+      }
       // The insert's foreign key check takes a shared lock on the conversation, which two senders would then both
       // hold while each waits to update it. Taking the exclusive lock first makes the sends run one after the other.
       const conversation = (
@@ -275,7 +285,10 @@ class ChatMessagesRepository {
           createdAt: new Date(),
         })
         .execute()
-      const mentionedUserIds = [...new Set(message.mentionedUserIds)]
+      // A mentioned user removed since the route read the attendees is left out, as their row is gone
+      const mentionedUserIds = [...new Set(message.mentionedUserIds)].filter(
+        (userId) => existingUserIds.has(userId),
+      )
       if (mentionedUserIds.length) {
         await transaction
           .insert(chatMentionsTable)
@@ -336,13 +349,24 @@ class ChatMessagesRepository {
     emoji: string,
   ): Promise<ChatReactionResult> {
     return await this.db.transaction(async (transaction) => {
+      // The reactor's row is locked before the message, in the order of a user's removal (see `lockUsersForShare`),
+      // which deletes their direct messages and their own messages; a reactor removed meanwhile reacts no more.
+      const existingUserIds = await lockUsersForShare(transaction, [userId])
+      if (!existingUserIds.has(userId)) {
+        return 'notFound'
+      }
       // The lock makes two reactions on one message run one after the other, so both can't see room for the last one.
-      await transaction
-        .select({ id: chatMessagesTable.id })
-        .from(chatMessagesTable)
-        .where(eq(chatMessagesTable.id, messageId))
-        .for('update')
-        .execute()
+      const lockedMessage = (
+        await transaction
+          .select({ id: chatMessagesTable.id })
+          .from(chatMessagesTable)
+          .where(eq(chatMessagesTable.id, messageId))
+          .for('update')
+          .execute()
+      ).at(0)
+      if (!lockedMessage) {
+        return 'notFound'
+      }
       const emojis = await transaction
         .selectDistinct({ emoji: chatReactionsTable.emoji })
         .from(chatReactionsTable)

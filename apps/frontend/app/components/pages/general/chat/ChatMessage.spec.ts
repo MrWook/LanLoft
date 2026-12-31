@@ -33,6 +33,7 @@ const renderMessage = (
     isPinned?: boolean
     isReadOnly?: boolean
     canModerate?: boolean
+    nicknameOf?: (id: number) => string | undefined
   } = {},
 ) =>
   renderComponent(ChatMessage, {
@@ -63,6 +64,42 @@ describe('ChatMessage', () => {
     renderMessage({ isReadOnly: true, canModerate: true })
 
     expect(screen.getByTestId('chat-message-reply')).toBeInTheDocument()
+  })
+
+  it('names the author and the replied author as the users list does after a rename', () => {
+    renderMessage({
+      message: message({
+        replyTo: {
+          messageId: 9,
+          authorId: 6,
+          authorNickname: 'Bert',
+          firstLine: 'earlier',
+        },
+      }),
+      nicknameOf: (id) => ({ 5: 'Annika', 6: 'Berta' })[id],
+    })
+
+    expect(screen.getByTestId('chat-message-header')).toHaveTextContent(
+      'Annika',
+    )
+    expect(screen.getByTestId('chat-message-quote')).toHaveTextContent('Berta')
+  })
+
+  it('keeps the loaded names of authors the users list doesn’t know', () => {
+    renderMessage({
+      message: message({
+        replyTo: {
+          messageId: 9,
+          authorId: 6,
+          authorNickname: 'Bert',
+          firstLine: 'earlier',
+        },
+      }),
+      nicknameOf: () => undefined,
+    })
+
+    expect(screen.getByTestId('chat-message-header')).toHaveTextContent('Anna')
+    expect(screen.getByTestId('chat-message-quote')).toHaveTextContent('Bert')
   })
 
   it('shows (edited)', () => {

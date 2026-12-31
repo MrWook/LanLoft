@@ -15,7 +15,8 @@
       "required": "This field is required.",
       "minLength": "Needs at least {minLength} characters.",
       "maxLength": "Allows at most {maxLength} characters.",
-      "minDate": "Needs to be later than {date}."
+      "minDate": "Needs to be later than {date}.",
+      "username": "Holds a character that doesn't show, such as a line break or a zero-width space."
     }
   },
   "pages": {

@@ -13,6 +13,7 @@ import ChatBlocksTestRepository from '~/tests/db/repositories/ChatBlocksTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import UsersRepository from '../Users'
 import ChatConversationsRepository from './ChatConversations'
 
 describe('ChatConversationsRepository', () => {
@@ -707,6 +708,63 @@ describe('ChatConversationsRepository', () => {
 
       expect(await repository.findLeaverIds(group.id)).toEqual([])
     })
+
+    describe('while the leaver is being removed', () => {
+      // the removal and the leave each need a connection of their own
+      let pool: Pool
+      let poolDb: ReturnType<typeof drizzle>
+
+      beforeAll(() => {
+        pool = mysql.createPool({
+          host: process.env.TEST_DB_HOST!,
+          port: Number(process.env.TEST_DB_PORT),
+          user: process.env.TEST_DB_USER!,
+          password: process.env.TEST_DB_PASSWORD!,
+          database: process.env.TEST_DB_NAME!,
+          connectionLimit: 2,
+        })
+        poolDb = drizzle({ client: pool })
+      })
+
+      afterAll(async () => {
+        await pool.end()
+      })
+
+      it('should neither deadlock nor fail when the group is a feature group', async () => {
+        const [leaver, other] = [await seedUser(), await seedUser()]
+        const group = await seedConversation({
+          ownerFeature: 'tournament',
+          ownerFeatureId: 1,
+        })
+        await repository.seedMember(group.id, leaver)
+        await repository.seedMember(group.id, other)
+        const leaving: { result?: Promise<unknown> } = {}
+
+        // The leave deletes the leaver's member row while the removal holds the leaver's row, and the removal's
+        // cascade then deletes that member row.
+        const removal = new UsersRepository(poolDb).remove(
+          leaver,
+          async () => {
+            leaving.result = new ChatConversationsRepository(poolDb).leave(
+              group.id,
+              leaver,
+            )
+            await new Promise((resolve) => setTimeout(resolve, 500))
+          },
+          async (transaction) => {
+            await new ChatConversationsRepository(poolDb).removeOfUser(
+              leaver,
+              transaction,
+            )
+          },
+        )
+
+        expect(await removal).toBe('removed')
+        expect(await leaving.result).toEqual({ outcome: 'leaverRemoved' })
+        expect(await repository.findMemberIds(group.id)).toEqual([other])
+        expect(await repository.findLeaverIds(group.id)).toEqual([])
+      })
+    })
   })
 
   describe('markRead', () => {
@@ -753,6 +811,26 @@ describe('ChatConversationsRepository', () => {
           (member) => member.userId,
         ),
       ).not.toContain(user)
+    })
+
+    it('should answer false for a room deleted after it was read', async () => {
+      const user = await seedUser()
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1011,
+      })
+      await repository.deleteEntries([room.id])
+
+      expect(await repository.markRead(room, user, 3)).toBe(false)
+      expect(await repository.findMembers(room.id)).toEqual([])
+    })
+
+    it('should answer true once the marker moved', async () => {
+      const user = await seedUser()
+      const group = await seedConversation()
+      await repository.seedMember(group.id, user)
+
+      expect(await repository.markRead(group, user, 3)).toBe(true)
     })
   })
 

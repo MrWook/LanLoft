@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { CHAT_EMOJI_MAX_BYTES } from '@repo/shared/src/api/general/chat/chat.schema'
-import ChatMessagesRepository from '../../../../db/repository/chat/ChatMessages'
+import ChatMessagesRepository, {
+  type ChatReactionResult,
+} from '../../../../db/repository/chat/ChatMessages'
 import isChatActive from '../../../../services/chat/isChatActive'
 import publishChatEvent from '../../../../services/chat/publishChatEvent'
 import assertNoDirectBlock from './assertNoDirectBlock'
@@ -20,7 +22,7 @@ const changeReaction = async (
   { conversationId, messageId, userId, emoji }: ReactionTarget,
   change: (
     messages: ChatMessagesRepository,
-  ) => Promise<'added' | 'limit' | 'removed'>,
+  ) => Promise<ChatReactionResult | 'removed'>,
 ): Promise<void> => {
   // The schema bounds the characters, but one emoji takes up to four bytes each
   if (Buffer.byteLength(emoji) > CHAT_EMOJI_MAX_BYTES) {
@@ -48,6 +50,10 @@ const changeReaction = async (
   const result = await change(messages)
   if (result === 'limit') {
     throw fastify.customErrors.chatReactionLimit({ origin: 'chatWrite' })
+  }
+  // The reactor or the message was removed after the checks above.
+  if (result === 'notFound') {
+    throw fastify.customErrors.notFound({ origin: 'chatWrite' })
   }
 
   const reactions = await messages.findReactions(message.id)
