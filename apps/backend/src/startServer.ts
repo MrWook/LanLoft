@@ -1,7 +1,10 @@
 import createServer from './createServer'
 
 const startServer = async () => {
-  const server = await createServer({ pollGameServers: true })
+  const server = await createServer({
+    pollGameServers: true,
+    closeStaleGameSearches: true,
+  })
   try {
     await server.listen({
       port: 3000,

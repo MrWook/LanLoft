@@ -7,17 +7,23 @@ import pluginRegister from './fastify/plugins'
 import PlayingService from './services/Playing'
 import PlayingRepository from './db/repository/Playing'
 import GameServersRepository from './db/repository/GameServers'
+import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
+import GameSearchCloser from './helper/GameSearchCloser'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 interface CreateServerOptions {
   // Only the running app (src/startServer.ts) polls the game servers, the tests and the
   // visual regression tests keep the server info they stored
   pollGameServers?: boolean
+  // Only the running app closes the stale game searches, the tests and the visual regression
+  // tests keep the searches they seeded
+  closeStaleGameSearches?: boolean
 }
 
 const createServer = async ({
   pollGameServers = false,
+  closeStaleGameSearches = false,
 }: CreateServerOptions = {}) => {
   const formatters = {
     level(label: string) {
@@ -89,6 +95,33 @@ const createServer = async ({
     fastify.addHook('onClose', async () => {
       await gamedigGameServerPoll.stopPoll()
       await firstPoll
+    })
+  }
+
+  if (closeStaleGameSearches) {
+    const gameSearchCloser = new GameSearchCloser(
+      new GameSearchRepository(fastify.db),
+      {
+        onClosed: () => {
+          fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SEARCH])
+        },
+        onError: (error) => {
+          fastify.log.error(
+            { err: error },
+            'Closing stale game searches failed',
+          )
+        },
+      },
+    )
+    fastify.addHook('onListen', async () => {
+      // closes what went stale while the app was down, not awaited as nothing waits for it
+      void gameSearchCloser.closeNow()
+      gameSearchCloser.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a
+    // running close still needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await gameSearchCloser.stop()
     })
   }
 
