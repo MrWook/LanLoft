@@ -82,6 +82,32 @@ describe('useOnlineState', () => {
     expect(isOffline.value).toBe(true)
   })
 
+  it('should ignore a socket that never connected', async () => {
+    setLiveUpdatesConnected(false)
+    const { isOffline } = mountComposable()
+
+    vi.advanceTimersByTime(SOCKET_DOWN_DELAY * 2)
+    await nextTick()
+    expect(isOffline.value).toBe(false)
+
+    // the browser still decides
+    await setBrowserOnline(false)
+    expect(isOffline.value).toBe(true)
+  })
+
+  it('should count a socket that dropped after it connected', async () => {
+    setLiveUpdatesConnected(false)
+    const { isOffline } = mountComposable()
+    setLiveUpdatesConnected(true)
+    await nextTick()
+    setLiveUpdatesConnected(false)
+    await nextTick()
+    vi.advanceTimersByTime(SOCKET_DOWN_DELAY)
+    await nextTick()
+
+    expect(isOffline.value).toBe(true)
+  })
+
   it('should ignore a socket that is back before the delay', async () => {
     const { isOffline } = mountComposable()
 

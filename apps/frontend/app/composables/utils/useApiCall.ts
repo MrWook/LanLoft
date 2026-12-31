@@ -93,9 +93,13 @@ const useApiCall = async <Response>(
     })
     .catch((error: unknown) => {
       // A page that opened from the cache while offline loads its data again on hydration, and a toast per failed read
-      // would only repeat what the banner says. A write that fails still tells.
+      // would only repeat what the banner says. A write that fails still tells, and so does a read the server
+      // answered with an error, which the banner does not explain.
       const isReadWhileOffline =
-        isOffline.value && (options.method ?? 'get').toLowerCase() === 'get'
+        isOffline.value &&
+        (options.method ?? 'get').toLowerCase() === 'get' &&
+        error instanceof FetchError &&
+        error.response === undefined
       if (error instanceof FetchError && !isReadWhileOffline) {
         const { code } = (error.data ?? {}) as { code?: unknown }
         if (!onError?.(code)) {

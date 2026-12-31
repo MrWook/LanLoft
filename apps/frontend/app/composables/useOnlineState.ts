@@ -36,6 +36,9 @@ const useOnlineState = () => {
     'online-state-rendered-at',
     () => null,
   )
+  // A proxy without websocket support never opens the socket and the page polls instead, so a socket that never
+  // connected says nothing, like in useOfflineSince. Only a socket that dropped counts.
+  const hasSocketConnected = useState('online-state-socket-seen', () => false)
   const users = useState('online-state-users', () => 0)
   const isOffline = computed(() => !isBrowserOnline.value || isSocketDown.value)
 
@@ -61,7 +64,11 @@ const useOnlineState = () => {
           (isConnected) => {
             clearTimeout(timer)
             if (isConnected) {
+              hasSocketConnected.value = true
               isSocketDown.value = false
+              return
+            }
+            if (!hasSocketConnected.value) {
               return
             }
             timer = setTimeout(() => {

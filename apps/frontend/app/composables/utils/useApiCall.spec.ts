@@ -279,6 +279,16 @@ describe('useApiCall', () => {
       expect(useToast().active.value).toBe(false)
     })
 
+    it('should still show the error of a read the server answered', async () => {
+      const error = fetchError({ code: 'markupNotFound' })
+      error.response = new Response(null, { status: 500 })
+      fetchMock().mockRejectedValue(error)
+
+      await useApiCall('/markup', { method: 'get' })
+
+      expect(useToast().type.value).toBe(ToastType.ERROR)
+    })
+
     it('should still show the error of a write that fails', async () => {
       fetchMock().mockRejectedValue(fetchError({ code: 'markupNotFound' }))
 
