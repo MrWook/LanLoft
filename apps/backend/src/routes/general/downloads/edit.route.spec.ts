@@ -523,4 +523,47 @@ describe('PUT /general/downloads/:id', () => {
     expect(response.json<ErrorBody>().code).toBe('downloadNameTaken')
     expect(removeRowMock).toHaveBeenCalledExactlyOnceWith(22)
   })
+
+  it.each([
+    [
+      'downloads_categoryId_downloadCategories_id_fkey',
+      'downloadCategoryInvalid',
+    ],
+    ['downloads_gameName_games_name_fkey', 'downloadGameInvalid'],
+  ])(
+    'answers 400 %s when the category or game is deleted after the check',
+    async (foreignKey, code) => {
+      createFile.mockResolvedValueOnce({
+        id: 22,
+        filename: 'cover.png',
+        filePath: '/images/cover.png',
+      })
+      vi.spyOn(
+        DownloadCategoriesRepository.prototype,
+        'exists',
+      ).mockResolvedValue(true)
+      vi.spyOn(GamesRepository.prototype, 'findByName').mockResolvedValue({
+        name: 'Quake',
+        gamedigId: null,
+        etiId: null,
+      })
+      vi.spyOn(DownloadsRepository.prototype, 'edit').mockRejectedValue(
+        Object.assign(
+          new Error(`Cannot add or update a child row: \`${foreignKey}\``),
+          { code: 'ER_NO_REFERENCED_ROW_2' },
+        ),
+      )
+      const removeMock = vi
+        .spyOn(FilesRepository.prototype, 'remove')
+        .mockResolvedValue(true)
+      const form = editForm({ withImage: true })
+      form.append('categoryId', '4')
+      form.append('gameName', 'Quake')
+      const response = await put(form)
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe(code)
+      expect(removeMock).toHaveBeenCalled()
+    },
+  )
 })

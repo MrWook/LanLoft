@@ -1,5 +1,6 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import DownloadCategoriesRepository from '../../../../db/repository/DownloadCategories'
+import isMissingReference from '../../../../db/isMissingReference'
 import GamesRepository from '../../../../db/repository/Games'
 
 interface PlacementFields {
@@ -28,7 +29,7 @@ export const readDownloadPlacement = (
 }
 
 // Names what does not exist, so a form can't point at a category or a game that is gone. A delete that wins the race
-// after this check is caught by the foreign keys, which the route turns into the same answers.
+// after this check is caught by the foreign keys, see findVanishedPlacement.
 export const findMissingPlacement = async (
   db: MySql2Database,
   placement: DownloadPlacement,
@@ -46,6 +47,22 @@ export const findMissingPlacement = async (
     if (!game) {
       return 'game'
     }
+  }
+  return null
+}
+
+const CATEGORY_FOREIGN_KEY = 'downloads_categoryId_downloadCategories_id_fkey'
+const GAME_FOREIGN_KEY = 'downloads_gameName_games_name_fkey'
+
+// What a failed save lost to a delete that came after findMissingPlacement, null for any other error
+export const findVanishedPlacement = (
+  error: unknown,
+): 'category' | 'game' | null => {
+  if (isMissingReference(error, CATEGORY_FOREIGN_KEY)) {
+    return 'category'
+  }
+  if (isMissingReference(error, GAME_FOREIGN_KEY)) {
+    return 'game'
   }
   return null
 }

@@ -16,6 +16,7 @@ import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
 import {
   findMissingPlacement,
+  findVanishedPlacement,
   readDownloadPlacement,
 } from './helper/readDownloadPlacement'
 import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
@@ -75,6 +76,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
+      // the form is a full save, so a missing categoryId, gameName or isMustHave resets it
       const placement = readDownloadPlacement(request.body)
       const missingPlacement = await findMissingPlacement(fastify.db, placement)
       if (missingPlacement === 'category') {
@@ -156,6 +158,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         await removeStoredFiles()
         if (isDuplicateEntry(error, NAME_INDEX)) {
           throw downloadNameTaken()
+        }
+        // the category or the game was deleted after the check above
+        const vanished = findVanishedPlacement(error)
+        if (vanished === 'category') {
+          throw fastify.customErrors.downloadCategoryInvalid({
+            origin: 'downloadsEdit',
+          })
+        }
+        if (vanished === 'game') {
+          throw fastify.customErrors.downloadGameInvalid({
+            origin: 'downloadsEdit',
+          })
         }
         throw error
       }

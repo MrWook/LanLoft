@@ -12,6 +12,7 @@ import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import readDownloadSource from './helper/readDownloadSource'
 import {
   findMissingPlacement,
+  findVanishedPlacement,
   readDownloadPlacement,
 } from './helper/readDownloadPlacement'
 import checkUploadSpace from '../../../fastify/hooks/checkUploadSpace'
@@ -153,6 +154,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         await removeStoredFiles()
         if (isDuplicateEntry(error, NAME_INDEX)) {
           throw downloadNameTaken()
+        }
+        // the category or the game was deleted after the check above
+        const vanished = findVanishedPlacement(error)
+        if (vanished === 'category') {
+          throw fastify.customErrors.downloadCategoryInvalid({
+            origin: 'downloadsCreate',
+          })
+        }
+        if (vanished === 'game') {
+          throw fastify.customErrors.downloadGameInvalid({
+            origin: 'downloadsCreate',
+          })
         }
         throw error
       }

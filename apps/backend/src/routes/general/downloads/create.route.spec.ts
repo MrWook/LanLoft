@@ -787,4 +787,44 @@ describe('POST /general/downloads', () => {
       ['/images/cover.png'],
     ])
   })
+
+  it.each([
+    [
+      'downloads_categoryId_downloadCategories_id_fkey',
+      'downloadCategoryInvalid',
+    ],
+    ['downloads_gameName_games_name_fkey', 'downloadGameInvalid'],
+  ])(
+    'answers 400 %s when the category or game is deleted after the check',
+    async (foreignKey, code) => {
+      mockStoredFiles()
+      vi.spyOn(
+        DownloadCategoriesRepository.prototype,
+        'exists',
+      ).mockResolvedValue(true)
+      vi.spyOn(GamesRepository.prototype, 'findByName').mockResolvedValue({
+        name: 'Quake',
+        gamedigId: null,
+        etiId: null,
+      })
+      vi.spyOn(DownloadsRepository.prototype, 'create').mockRejectedValue(
+        Object.assign(
+          new Error(`Cannot add or update a child row: \`${foreignKey}\``),
+          { code: 'ER_NO_REFERENCED_ROW_2' },
+        ),
+      )
+      const removeMock = vi
+        .spyOn(FilesRepository.prototype, 'remove')
+        .mockResolvedValue(true)
+      const response = await app.inject({
+        method: 'POST',
+        url: '/general/downloads',
+        payload: createForm({ categoryId: '4', gameName: 'Quake' }),
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe(code)
+      expect(removeMock).toHaveBeenCalled()
+    },
+  )
 })
