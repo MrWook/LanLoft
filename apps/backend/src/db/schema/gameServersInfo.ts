@@ -14,9 +14,7 @@ const gameServersInfoTable = mysqlTable('gameServerInfo', {
   name: varchar('name', { length: 191 }).notNull(),
   map: varchar('map', { length: 191 }).notNull(),
   maxPlayers: int('maxPlayers').notNull(),
-
   players: longtext('players'),
-
   bots: longtext('bots'),
 })
 

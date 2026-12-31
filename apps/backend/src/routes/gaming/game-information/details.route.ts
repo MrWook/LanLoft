@@ -15,7 +15,6 @@ const schema = {
   },
 }
 
-// TODO we probably need to get this by a slugifyed url so we need a separated table?
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.get(
     '/:slug',

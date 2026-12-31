@@ -44,6 +44,9 @@ const createServer = async () => {
     options: {
       prefix: 'api',
     },
+    autoHooks: true,
+    autoHooksPattern: /.*.hook.ts/,
+    cascadeHooks: true,
   })
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function

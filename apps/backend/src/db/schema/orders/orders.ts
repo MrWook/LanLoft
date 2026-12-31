@@ -38,7 +38,7 @@ export const ordersTable = mysqlTable(
     isLocked: boolean('isLocked').notNull(),
     isPaid: boolean('isPaid').notNull(),
     description: text('description').notNull(),
-    createdAt: datetime('createdAt', { mode: 'string' }).notNull(),
+    createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
   },
   (table) => {
     return {

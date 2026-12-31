@@ -1,10 +1,4 @@
-import {
-  mysqlTable,
-  varchar,
-  boolean,
-  int,
-  longtext,
-} from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, boolean, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
@@ -14,11 +8,6 @@ const gameServersTable = mysqlTable('gameServers', {
   ip: varchar('ip', { length: 191 }).notNull(),
   port: varchar('port', { length: 5 }).notNull(),
   customServer: boolean('customServer').default(false).notNull(),
-  serverName: varchar('serverName', { length: 191 }),
-  map: varchar('map', { length: 191 }),
-  maxPlayers: int('maxPlayers'),
-  players: longtext('players'),
-  bots: longtext('bots'),
 })
 
 export default gameServersTable

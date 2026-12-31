@@ -1,22 +1,24 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
-import gameServersTable, {
-  GameServersTable,
-  GameServersTableNew,
-} from '../schema/gameServers'
-
-export type GameServerInfo = Pick<
-  GameServersTable,
-  'serverName' | 'map' | 'maxPlayers' | 'players' | 'bots'
->
+import gameServersTable, { GameServersTableNew } from '../schema/gameServers'
+import gameServersInfoTable, {
+  GameServersInfoTable,
+} from '../schema/gameServersInfo'
 
 class GameServersRepository {
   constructor(private db: MySql2Database) {
     this.db = db
   }
 
-  async findAll(): Promise<GameServersTable[]> {
-    const result = await this.db.select().from(gameServersTable).execute()
+  async findAllWithInfo() {
+    const result = await this.db
+      .select()
+      .from(gameServersTable)
+      .leftJoin(
+        gameServersInfoTable,
+        eq(gameServersTable.id, gameServersInfoTable.serverId),
+      )
+      .execute()
     return result
   }
 
@@ -27,9 +29,12 @@ class GameServersRepository {
       .execute()
   }
 
-  async updateGameServerInfos(id: number, gameServerInfos: GameServerInfo) {
+  async updateGameServerInfos(
+    id: number,
+    gameServerInfos: GameServersInfoTable,
+  ) {
     await this.db
-      .update(gameServersTable)
+      .update(gameServersInfoTable)
       .set(gameServerInfos)
       .where(eq(gameServersTable.id, id))
       .execute()

@@ -12,8 +12,8 @@ export const timetableTable = mysqlTable('timetable', {
   id: int('id').autoincrement().primaryKey(),
   title: varchar('title', { length: 191 }).notNull(),
   details: longtext('details').default('NULL'),
-  start: datetime('start', { mode: 'string' }).notNull(),
-  end: datetime('end', { mode: 'string' }).notNull(),
+  start: datetime('start', { mode: 'date' }).notNull(),
+  end: datetime('end', { mode: 'date' }).notNull(),
 })
 
 export default timetableTable
@@ -22,8 +22,14 @@ export type TimetableTableTable = typeof timetableTable.$inferSelect // return t
 export type TimetableTableTableNew = typeof timetableTable.$inferInsert // insert type
 
 // Schema for inserting a user - can be used to validate API requests
-export const insertTimetableTableSchema = createInsertSchema(timetableTable)
+export const insertTimetableTableSchema = createInsertSchema(timetableTable, {
+  start: Type.String({ format: 'date-time' }),
+  end: Type.String({ format: 'date-time' }),
+})
 // Schema for selecting a user - can be used to validate API responses
 export const selectTimetableTableSchema = Type.Array(
-  createSelectSchema(timetableTable),
+  createSelectSchema(timetableTable, {
+    start: Type.String({ format: 'date-time' }),
+    end: Type.String({ format: 'date-time' }),
+  }),
 )

@@ -6,7 +6,6 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 
 export const gameInformationTable = mysqlTable(
   'gameInformation',

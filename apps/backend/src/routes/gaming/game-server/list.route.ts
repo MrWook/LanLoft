@@ -5,7 +5,7 @@ import GameServersRepository from '../../../db/repository/GameServers'
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const playerTypeBox = Type.Object({
     name: Type.Optional(Type.String()),
-    raw: Type.Record(Type.String(), Type.String()),
+    raw: Type.Optional(Type.Record(Type.String(), Type.String())),
     ping: Type.Optional(Type.Number()),
     score: Type.Optional(Type.Number()),
     team: Type.Optional(Type.String()),
@@ -13,17 +13,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   })
   const responseTypeBox = Type.Object({
     id: Type.Number(),
-    serverName: Type.String(),
+    gameName: Type.String(),
     ip: Type.String(),
     port: Type.String(),
     customServer: Type.Boolean(),
     info: Type.Object({
-      gameName: Type.String(),
-      map: Type.String(),
-      maxPlayers: Type.Number(),
+      serverName: Type.Optional(Type.String()),
+      map: Type.Optional(Type.String()),
+      maxPlayers: Type.Optional(Type.Number()),
       players: playerTypeBox,
       bots: playerTypeBox,
-      socketAddress: Type.String(),
+      socketAddress: Type.Optional(Type.String()),
     }),
   })
   const schema = {
@@ -40,27 +40,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     { schema, config: { isPermissionNeeded: false, name: 'gameServerList' } },
     async () => {
       const gameServersRepository = new GameServersRepository(fastify.db)
-      const gameServers = await gameServersRepository.findAll()
+      const servers = await gameServersRepository.findAllWithInfo()
 
-      const apiResponseGameServers = gameServers
+      const apiResponseGameServers = servers
         .map((entry) => {
           return {
-            id: entry.id,
-            gameName: entry.gameName,
-            ip: entry.ip,
-            port: entry.port,
-            customServer: entry.customServer,
+            id: entry.gameServers.id,
+            gameName: entry.gameServers.gameName,
+            ip: entry.gameServers.ip,
+            port: entry.gameServers.port,
+            customServer: entry.gameServers.customServer,
             info: {
-              serverName: entry.serverName,
-              map: entry.map,
-              maxPlayers: entry.maxPlayers,
-              players: entry.players
-                ? (JSON.parse(entry.players) as Player[])
+              serverName: entry.gameServerInfo?.name,
+              map: entry.gameServerInfo?.map,
+              maxPlayers: entry.gameServerInfo?.maxPlayers,
+              players: entry.gameServerInfo?.players
+                ? (JSON.parse(entry.gameServerInfo.players) as Player[])
                 : [],
-              bots: entry.bots ? (JSON.parse(entry.bots) as Player[]) : [],
-              socketAddress: entry.port
-                ? `${entry.ip}:${entry.port}`
-                : entry.ip,
+              bots: entry.gameServerInfo?.bots
+                ? (JSON.parse(entry.gameServerInfo.bots) as Player[])
+                : [],
+              socketAddress: entry.gameServers.port
+                ? `${entry.gameServers.ip}:${entry.gameServers.port}`
+                : entry.gameServers.ip,
             },
           }
         })
@@ -77,6 +79,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           return b.info.players.length - a.info.players.length
         })
 
+      console.log(apiResponseGameServers)
       return apiResponseGameServers
     },
   )

@@ -16,5 +16,6 @@ export interface JwtContent {
   aud: string
   sub: string
   iat: number
+  // in seconds
   exp: number
 }
