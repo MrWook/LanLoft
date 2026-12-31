@@ -5,14 +5,10 @@ import {
   type Page,
   test,
 } from '@playwright/test'
+import type { LauncherSetting } from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
 import { apiUrl, uniqueName } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
-
-interface LauncherEntry {
-  key: string
-  value: string
-}
 
 // The list is saved as a whole, so these tests run one after the other: otherwise one would save the list
 // the other just changed back to what it was when its page loaded
@@ -21,7 +17,7 @@ test.describe.configure({ mode: 'default' })
 const getEntries = async (request: APIRequestContext) => {
   const response = await request.get(apiUrl('/admin/launcher-settings'))
   expect(response.status()).toBe(200)
-  return (await response.json()) as LauncherEntry[]
+  return (await response.json()) as LauncherSetting[]
 }
 
 // The clients read the file without a session, the request here has one only because it is the page's.
@@ -58,7 +54,7 @@ const save = async (page: Page) => {
   )
 }
 
-let original: LauncherEntry[] = []
+let original: LauncherSetting[] = []
 
 test.beforeEach(async ({ request }) => {
   original = await getEntries(request)
