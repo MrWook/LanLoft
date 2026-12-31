@@ -15,7 +15,7 @@ export default async function seedMarkupContent(db: MySql2Database) {
         name: 'welcome',
         language: 'de',
         content:
-          '# Willkommen auf der SOME_LAN\n\nAuf dieser Webseite findet ihr verschiedene Informationen über die Lan. Zum Beispiel könnt ihr unter [Rund ums Gaming -> Momentan gespielt](/playing), sehe welche Spiele grade gespielt werden oder unter [Rund ums Gaming -> Zeitplan](/timetable) findet ihr alle Informationen zu Turnieren oder anderen Events innerhalb der Lan. \n\nNehmt euch einmal ein wenig Zeit um die Webseite zu erkunden und bitte lest euch zunächst einmal die [Regeln](/rules) durch. \nFalls ihr Fragen habt die nicht in den [FAQ](/faq) beantwortet werden, meldet euch bei MrWook. Dieser wird eure Frage beantworten oder euch zu der Person weiterleiten die eine Antwort auf die Frage hat.\n\nWenn Ihr Verbesserungen für das Event oder diese Webseite habt zögert nicht oben rechts den Feedback Button zu benutzen. Dort könnt ihr Anonym Feedback zu allem geben.',
+          '# Willkommen auf der SOME_LAN\n\nAuf dieser Webseite findet ihr verschiedene Informationen über die Lan. Zum Beispiel könnt ihr unter [Rund ums Gaming -> Momentan gespielt](/playing), sehe welche Spiele grade gespielt werden oder unter [Rund ums Gaming -> Zeitplan](/timetable) findet ihr alle Informationen zu Turnieren oder anderen Events innerhalb der Lan. \n\nNehmt euch einmal ein wenig Zeit um die Webseite zu erkunden und bitte lest euch zunächst einmal die [Regeln](/rules) durch. \nFalls ihr Fragen habt die nicht in den [FAQ](/faq) beantwortet werden, meldet euch bei den Organisatoren. Sie beantworten eure Frage oder leiten euch zu der Person weiter, die eine Antwort darauf hat.\n\nWenn Ihr Verbesserungen für das Event oder diese Webseite habt zögert nicht oben rechts den Feedback Button zu benutzen. Dort könnt ihr Anonym Feedback zu allem geben.',
       },
       // the same texts in English, so both languages start ready
       {
@@ -28,7 +28,7 @@ export default async function seedMarkupContent(db: MySql2Database) {
         name: 'welcome',
         language: 'en',
         content:
-          "# Welcome to SOME_LAN\n\nThis website has all kinds of information about the LAN. For example, [Play -> Who's playing what](/playing) shows which games are being played right now, and the [Timetable](/timetable) has everything about the tournaments and other events of the LAN.\n\nTake a little time to explore the website, and please read the [Rules](/rules) first.\nIf you have a question the [FAQ](/faq) doesn't answer, ask MrWook, who will answer it or send you to the person who knows.\n\nIf you have ideas to improve the event or this website, don't hesitate to use the feedback button at the top right. You can give feedback on anything there, anonymously.",
+          "# Welcome to SOME_LAN\n\nThis website has all kinds of information about the LAN. For example, [Play -> Who's playing what](/playing) shows which games are being played right now, and the [Timetable](/timetable) has everything about the tournaments and other events of the LAN.\n\nTake a little time to explore the website, and please read the [Rules](/rules) first.\nIf you have a question the [FAQ](/faq) doesn't answer, ask the organizers, who will answer it or send you to the person who knows.\n\nIf you have ideas to improve the event or this website, don't hesitate to use the feedback button at the top right. You can give feedback on anything there, anonymously.",
       },
     ])
     .execute()
