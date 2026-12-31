@@ -5,6 +5,10 @@ import { tournamentMatchParamsSchema } from '@repo/shared/src/api/gaming/tournam
 import { matchServerBodySchema } from '@repo/shared/src/api/gaming/tournaments/matches.schema'
 import GameServersRepository from '../../../db/repository/GameServers'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
+import isMissingReference from '../../../db/isMissingReference'
+
+const GAME_SERVER_FOREIGN_KEY =
+  'tournamentMatches_gameServerId_gameServers_id_fkey'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -43,9 +47,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
-      const isMatchFound = await new TournamentMatchesRepository(
-        fastify.db,
-      ).setGameServer(request.params.id, request.params.matchId, gameServerId)
+      let isMatchFound: boolean
+      try {
+        isMatchFound = await new TournamentMatchesRepository(
+          fastify.db,
+        ).setGameServer(request.params.id, request.params.matchId, gameServerId)
+      } catch (error) {
+        // the server was removed after the check above
+        if (isMissingReference(error, GAME_SERVER_FOREIGN_KEY)) {
+          throw fastify.customErrors.gameServerNotFound({
+            origin: 'tournamentMatchServer',
+          })
+        }
+        throw error
+      }
       if (!isMatchFound) {
         throw fastify.customErrors.notFound({ origin: 'tournamentMatchServer' })
       }

@@ -228,7 +228,16 @@ describe('DialogTimetableEvent', () => {
     }
     expect($timetable.apiUpdate).toHaveBeenCalledExactlyOnceWith(
       5,
-      expect.objectContaining(updated),
+      {
+        ...updated,
+        loaded: {
+          title: 'Tournament',
+          details: 'Bring your own mouse',
+          start: event.start,
+          end: event.end,
+        },
+      },
+      expect.any(Function),
     )
     expect($timetable.apiCreate).not.toHaveBeenCalled()
     expect(view.emitted('edit')).toEqual([[{ ...updated, id: 5 }]])
@@ -246,6 +255,28 @@ describe('DialogTimetableEvent', () => {
     expect(view.emitted('edit')).toBeUndefined()
     expect(view.emitted('update:modelValue')).toBeUndefined()
     expect(getTitle()).toHaveValue('Tournament')
+  })
+
+  // another edit saved meanwhile, the form can't be saved over it
+  it('should close and ask for a reload when the event changed meanwhile', async () => {
+    const $timetable = mockTimetable()
+    $timetable.apiUpdate.mockImplementation(
+      async (
+        _id: number,
+        _body: unknown,
+        onError: (code: unknown) => boolean,
+      ) => {
+        onError('timetableEntryChanged')
+        return null
+      },
+    )
+    const view = renderDialog({ ...event })
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    expect(view.emitted('changed')).toHaveLength(1)
+    expect(view.emitted('edit')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
   it('should clear the form when the event to edit is removed', async () => {

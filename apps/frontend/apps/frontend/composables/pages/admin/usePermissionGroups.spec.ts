@@ -48,32 +48,38 @@ describe('usePermissionGroups', () => {
     })
   })
 
+  // the update hands on the dialog's check for a group that changed meanwhile
+  const loadedBody = { ...body, loaded: { name: 'Helpers', routeNames: [] } }
+  const onError = () => false
+
   it.each([
     [
       'create',
       (groups: PermissionGroups) => groups.apiCreate(body),
-      '/admin/permission-groups',
-      { method: 'post', body },
+      ['/admin/permission-groups', { method: 'post', body }],
     ],
     [
       'update',
-      (groups: PermissionGroups) => groups.apiUpdate(3, body),
-      '/admin/permission-groups/3',
-      { method: 'put', body },
+      (groups: PermissionGroups) => groups.apiUpdate(3, loadedBody, onError),
+      [
+        '/admin/permission-groups/3',
+        { method: 'put', body: loadedBody },
+        undefined,
+        onError,
+      ],
     ],
     [
       'delete',
       (groups: PermissionGroups) => groups.apiDelete(3),
-      '/admin/permission-groups/3',
-      { method: 'delete' },
+      ['/admin/permission-groups/3', { method: 'delete' }],
     ],
   ])(
     'should %s a group and reload the groups of the user dialogs',
-    async (_, request, url, options) => {
+    async (_, request, args) => {
       vi.mocked(useApiCall).mockResolvedValue({ id: 3 })
 
       expect(await request(usePermissionGroups())).toEqual({ id: 3 })
-      expect(useApiCall).toHaveBeenNthCalledWith(1, url, options)
+      expect(useApiCall).toHaveBeenNthCalledWith(1, ...args)
       expect(useApiCall).toHaveBeenNthCalledWith(2, '/types', {
         method: 'get',
       })

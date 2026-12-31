@@ -36,6 +36,7 @@ import {
   BalanceTransactionKind,
   CLOSED_ORDER_STATUSES,
   OPEN_ORDER_STATUSES,
+  ORDER_STOCK_MAX,
   OrderLineKind,
   OrderScope,
   OrderStatus,
@@ -984,7 +985,10 @@ class OrdersRepository {
     for (const { id } of items) {
       await transaction
         .update(itemsTable)
-        .set({ stock: sql`${itemsTable.stock} + ${returned.get(id)!}` })
+        // capped like a restock, so the item's form can still save the stock
+        .set({
+          stock: sql`least(${itemsTable.stock} + ${returned.get(id)!}, ${ORDER_STOCK_MAX})`,
+        })
         .where(and(eq(itemsTable.id, id), isNotNull(itemsTable.stock)))
         .execute()
     }

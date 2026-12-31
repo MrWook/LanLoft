@@ -24,7 +24,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'gameServerDelete',
-        liveUpdateTopics: [LiveUpdateTopic.GAME_SERVERS],
+        // The delete takes the server from the matches it was set for
+        liveUpdateTopics: [
+          LiveUpdateTopic.GAME_SERVERS,
+          LiveUpdateTopic.TOURNAMENTS,
+        ],
       },
     },
     async (request) => {

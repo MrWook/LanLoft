@@ -43,6 +43,7 @@ const createPlan = (
     widthCm: 1200,
     depthCm: 1960,
     isActive: true,
+    version: 3,
     elements: [
       {
         id: 1,
@@ -152,8 +153,57 @@ describe('useSeatingEditor', () => {
     apiGet.mockResolvedValueOnce(createPlan())
 
     expect(await editor.save()).toBe('saved')
-    expect(apiEdit).toHaveBeenCalledExactlyOnceWith(5, body)
+    expect(apiEdit).toHaveBeenCalledExactlyOnceWith(
+      5,
+      { ...body, version: 3 },
+      expect.any(Function),
+    )
     expect(apiGet).toHaveBeenCalledTimes(2)
+  })
+
+  it('should load the stored plan and drop the draft when another save came in meanwhile', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => moveElements(plan, ['e2'], 0, 100))
+    apiEdit.mockImplementation(
+      async (
+        _id: number,
+        _body: unknown,
+        onError: (code: unknown) => boolean,
+      ) => {
+        // the toast tells the admin to apply the changes again
+        expect(onError('seatingPlanChanged')).toBe(false)
+        return null
+      },
+    )
+    apiGet.mockResolvedValueOnce({ ...createPlan(), version: 4 })
+
+    expect(await editor.save()).toBe('failed')
+    expect(editor.saved.value!.version).toBe(4)
+    expect(editor.isDirty.value).toBe(false)
+  })
+
+  it('should not ask about removals again when another save came in meanwhile', async () => {
+    const editor = await loadEditor()
+    editor.apply((plan) => removeElements(plan, ['e1']))
+    await editor.save()
+    apiEdit.mockImplementation(
+      async (
+        _id: number,
+        _body: unknown,
+        onError: (code: unknown) => boolean,
+      ) => {
+        onError('seatingPlanChanged')
+        return null
+      },
+    )
+    apiGet.mockResolvedValueOnce(createPlan({ 12: bob, 14: anna }))
+
+    expect(await editor.confirmAndSave()).toBe('failed')
+    expect(apiGet).toHaveBeenCalledTimes(2)
+    expect(editor.pendingRemovals.value).toEqual([])
+    expect(editor.draft.value).toEqual(
+      toDraft(createPlan({ 12: bob, 14: anna })),
+    )
   })
 
   it('should ask before saving a layout that removes a taken seat', async () => {
@@ -179,7 +229,9 @@ describe('useSeatingEditor', () => {
       5,
       expect.objectContaining({
         confirmedRemovals: [{ seatId: 14, userId: 7 }],
+        version: 3,
       }),
+      expect.any(Function),
     )
     expect(editor.pendingRemovals.value).toEqual([])
   })

@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { type RouteOptions } from 'fastify'
+import pluginRoutes from '@fastify/routes'
+import { type FastifyInstance, type RouteOptions } from 'fastify'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import UsersRepository from '../../../db/repository/Users'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -12,6 +14,19 @@ import getDrizzleClient, {
 import UsersTestRepository from '../../../../tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '../../../../tests/db/repositories/PermissionGroupsTest'
 import approveRoute from './approve.route'
+
+// Stands in for the jwtVerify of the authentication hook, which sets request.user; the requester is in group 1
+const setRequester = (app: FastifyInstance, isSuper: boolean) => {
+  app.addHook('onRequest', async (request) => {
+    request.user = {
+      userId: 1,
+      username: 'admin',
+      permissionGroupId: 1,
+      isSuper,
+      exp: new Date(),
+    }
+  })
+}
 
 describe('POST /admin/users/approve', () => {
   it('should need a permission and publish the attendees and the users', async () => {
@@ -49,8 +64,51 @@ describe('POST /admin/users/approve', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ approved: [2] })
-    expect(approveMock).toHaveBeenCalledWith([2, 3])
+    expect(approveMock).toHaveBeenCalledWith([2, 3], expect.any(Function))
   })
+
+  // group 3 holds a permission group 1 doesn't; the mock runs the check on the locked rows like the repository
+  it.each([
+    [false, 403],
+    [true, 200],
+  ])(
+    'should approve a user of a group that holds more only for a super user (%s)',
+    async (isSuper, statusCode) => {
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findHeldRouteNames',
+      ).mockImplementation(async (groupId) =>
+        groupId === 3 ? ['usersApprove', 'settingsEdit'] : ['usersApprove'],
+      )
+      vi.spyOn(UsersRepository.prototype, 'approve').mockImplementation(
+        async (userIds, check) => {
+          await check?.({ permissionGroupId: 3 })
+          return userIds
+        },
+      )
+      vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
+
+      const app = await setupFastify()
+      setRequester(app, isSuper)
+      await app.register(pluginRoutes)
+      app.register(approveRoute)
+      app.post(
+        '/settings',
+        { config: { name: 'settingsEdit', isPermissionNeeded: true } },
+        async () => 'ok',
+      )
+      const response = await app.inject({
+        method: 'POST',
+        url: '/approve',
+        payload: { userIds: [2] },
+      })
+
+      expect(response.statusCode).toBe(statusCode)
+      if (statusCode === 403) {
+        expect(response.json().code).toBe('permissionNotHeld')
+      }
+    },
+  )
 
   it('should tell only the users it approved', async () => {
     vi.spyOn(UsersRepository.prototype, 'approve').mockResolvedValue([2])
@@ -135,6 +193,7 @@ describe('POST /admin/users/approve', () => {
         status: UserStatus.BLOCKED,
       })
       const app = await setupFastify({ db: drizzleSetup.db })
+      setRequester(app, true)
       app.register(approveRoute)
       const approve = () =>
         app.inject({

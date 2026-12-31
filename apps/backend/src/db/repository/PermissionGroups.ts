@@ -6,10 +6,20 @@ import permissionGroupsTable, {
 } from '../schema/permissionGroups'
 import permissionsTable from '../schema/permissions'
 import usersTable from '../schema/users'
+import PermissionGroupChangedError from '../../services/permissionGroups/PermissionGroupChangedError'
 
 export interface PermissionGroupWithPermissions extends PermissionGroupsTable {
   routeNames: string[]
   userCount: number
+}
+
+// The order of the list is not part of what was loaded
+const isSameNames = (stored: string[], loaded: string[]) => {
+  const loadedNames = new Set(loaded)
+  return (
+    new Set(stored).size === loadedNames.size &&
+    stored.every((name) => loadedNames.has(name))
+  )
 }
 
 class PermissionGroupsRepository {
@@ -106,23 +116,46 @@ class PermissionGroupsRepository {
 
   // Out of the grantableRouteNames the group holds exactly the routeNames afterwards, which must be among them. Its
   // permissions of other names, such as the ones seeded for routes that don't exist yet, stay as they are. False when
-  // the group is gone, e.g. deleted after the route read it; the update locks its row, so it can't go in between.
+  // the group is gone, e.g. deleted after the route read it. A group whose name or own permissions differ from the
+  // loaded ones is refused with a PermissionGroupChangedError, as the replacement would undo that change; the row lock
+  // keeps another edit from coming in between.
   async update(
     id: number,
     data: PermissionGroupsTableNew,
     routeNames: string[],
     grantableRouteNames: string[],
+    loaded: { name: string; routeNames: string[] },
   ): Promise<boolean> {
     return await this.db.transaction(async (transaction) => {
-      // mysql2 sets FOUND_ROWS, so a group that keeps its name counts as well
-      const result = await transaction
+      const [stored] = await transaction
+        .select({ name: permissionGroupsTable.name })
+        .from(permissionGroupsTable)
+        .where(eq(permissionGroupsTable.id, id))
+        .for('update')
+        .execute()
+      if (!stored) {
+        return false
+      }
+      const held = await transaction
+        .select({ routeName: permissionsTable.routeName })
+        .from(permissionsTable)
+        .where(eq(permissionsTable.permissionGroupId, id))
+        .execute()
+      if (
+        stored.name !== loaded.name ||
+        !isSameNames(
+          held.map((permission) => permission.routeName),
+          loaded.routeNames,
+        )
+      ) {
+        throw new PermissionGroupChangedError()
+      }
+
+      await transaction
         .update(permissionGroupsTable)
         .set(data)
         .where(eq(permissionGroupsTable.id, id))
         .execute()
-      if (result[0].affectedRows === 0) {
-        return false
-      }
       if (grantableRouteNames.length) {
         await transaction
           .delete(permissionsTable)

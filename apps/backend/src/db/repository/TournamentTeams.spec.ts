@@ -731,6 +731,42 @@ describe('TournamentTeamsRepository', () => {
       expect(await repository.findMembership(tournament.id, user.id)).toBeNull()
     })
 
+    it('should refuse a kick by a user who is not the captain of the team', async () => {
+      const tournament = await seedTournament()
+      const captain = await seedUser()
+      const member = await seedUser()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: captain.id },
+        { userId: member.id },
+      ])
+      const memberId = await memberIdOf(tournament.id, member.id)
+
+      await expectTournamentError(
+        repository.removeMember(
+          tournament.id,
+          memberId,
+          OPEN,
+          team.id,
+          member.id,
+        ),
+        ErrorCodes.accessDenied,
+      )
+      expect(
+        await repository.findMembership(tournament.id, member.id),
+      ).not.toBeNull()
+
+      await repository.removeMember(
+        tournament.id,
+        memberId,
+        OPEN,
+        team.id,
+        captain.id,
+      )
+      expect(
+        await repository.findMembership(tournament.id, member.id),
+      ).toBeNull()
+    })
+
     it('should refuse a tournament whose status is not allowed', async () => {
       const tournament = await seedTournament({
         status: TournamentStatus.RUNNING,
@@ -767,6 +803,37 @@ describe('TournamentTeamsRepository', () => {
         OPEN,
       )
 
+      const [found] = await repository.findByTournament(tournament.id)
+      expect(found.name).toBe('renamed')
+    })
+
+    it('should refuse a rename by a user who is not the captain of the team', async () => {
+      const tournament = await seedTournament()
+      const captain = await seedUser()
+      const member = await seedUser()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: captain.id },
+        { userId: member.id },
+      ])
+
+      await expectTournamentError(
+        repository.updateTeam(
+          tournament.id,
+          team.id,
+          { name: 'renamed' },
+          OPEN,
+          member.id,
+        ),
+        ErrorCodes.accessDenied,
+      )
+
+      await repository.updateTeam(
+        tournament.id,
+        team.id,
+        { name: 'renamed' },
+        OPEN,
+        captain.id,
+      )
       const [found] = await repository.findByTournament(tournament.id)
       expect(found.name).toBe('renamed')
     })

@@ -217,9 +217,22 @@ watch(
   { immediate: true },
 )
 
+// Another edit changed the group meanwhile: the dialog closes, and the page's reload shows the group as it is now
 const onEdit = async () => {
-  const success = await $permissionGroups.apiUpdate(props.data!.id, model.value)
-  if (success) {
+  let isChanged = false
+  const success = await $permissionGroups.apiUpdate(
+    props.data!.id,
+    {
+      ...model.value,
+      loaded: { name: props.data!.name, routeNames: props.data!.routeNames },
+    },
+    (code) => {
+      isChanged = code === 'permissionGroupChanged'
+      // The toast still says why the edit was refused.
+      return false
+    },
+  )
+  if (success || isChanged) {
     $emit('edit', { ...model.value, id: props.data!.id })
     resetForm()
     dialogClose()

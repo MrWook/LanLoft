@@ -5,6 +5,15 @@ import timetableTable, {
   TimetableTableNew,
 } from '../schema/independent/timetable'
 
+export type TimetableUpdateResult = 'updated' | 'notFound' | 'changed'
+
+// The columns hold whole seconds and the list hands them out as stored, so an unchanged entry compares equal
+const isLoadedEntry = (stored: TimetableTable, loaded: TimetableTableNew) =>
+  stored.title === loaded.title &&
+  stored.details === (loaded.details ?? '') &&
+  stored.start.getTime() === loaded.start.getTime() &&
+  stored.end.getTime() === loaded.end.getTime()
+
 class TimetableRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
@@ -40,16 +49,33 @@ class TimetableRepository {
     return result[0]
   }
 
+  // The entry the form was loaded with is compared with the locked row, so an edit that runs meanwhile is never
+  // overwritten unseen; the table has no updatedAt to compare instead.
   async update(
     id: number,
     listEntry: Partial<TimetableTableNew>,
-  ): Promise<boolean> {
-    const result = await this.db
-      .update(timetableTable)
-      .set(listEntry)
-      .where(eq(timetableTable.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+    loaded?: TimetableTableNew,
+  ): Promise<TimetableUpdateResult> {
+    return await this.db.transaction(async (transaction) => {
+      const [stored] = await transaction
+        .select()
+        .from(timetableTable)
+        .where(eq(timetableTable.id, id))
+        .for('update')
+        .execute()
+      if (!stored) {
+        return 'notFound'
+      }
+      if (loaded && !isLoadedEntry(stored, loaded)) {
+        return 'changed'
+      }
+      await transaction
+        .update(timetableTable)
+        .set(listEntry)
+        .where(eq(timetableTable.id, id))
+        .execute()
+      return 'updated'
+    })
   }
 }
 

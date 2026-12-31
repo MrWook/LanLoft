@@ -20,7 +20,10 @@ import type {
   OrderItemBody,
   PaymentMethodBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
-import { ORDER_LINE_MAX_QUANTITY } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  ORDER_LINE_MAX_QUANTITY,
+  ORDER_STOCK_MAX,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
@@ -275,7 +278,8 @@ class OrderCatalogRepository {
   // Adds bought items to the stock and resolves the new stock, null for an item that doesn't exist or is unlimited.
   // One UPDATE adds and clears the flag, so two restocks at once can't lose one of them; the flag's condition tests
   // the new stock: Drizzle emits the SET clause in the order the columns are declared in the table, `stock` before
-  // `restockAlertedAt`, and MariaDB applies the assignments left to right.
+  // `restockAlertedAt`, and MariaDB applies the assignments left to right. A stock past ORDER_STOCK_MAX is refused with
+  // orderStockTooHigh, since the item's form could no longer save it.
   async restock(id: number, quantity: number): Promise<number | null> {
     return await this.db.transaction(
       async (transaction) => {
@@ -285,9 +289,23 @@ class OrderCatalogRepository {
             stock: sql`${itemsTable.stock} + ${quantity}`,
             restockAlertedAt: sql`if(${itemsTable.minStock} is not null and ${itemsTable.stock} >= ${itemsTable.minStock}, null, ${itemsTable.restockAlertedAt})`,
           })
-          .where(and(eq(itemsTable.id, id), isNotNull(itemsTable.stock)))
+          .where(
+            and(
+              eq(itemsTable.id, id),
+              isNotNull(itemsTable.stock),
+              sql`${itemsTable.stock} + ${quantity} <= ${ORDER_STOCK_MAX}`,
+            ),
+          )
           .execute()
         if (!result[0].affectedRows) {
+          const [item] = await transaction
+            .select({ stock: itemsTable.stock })
+            .from(itemsTable)
+            .where(eq(itemsTable.id, id))
+            .execute()
+          if (item && item.stock !== null) {
+            throw new OrderError(ErrorCodes.orderStockTooHigh)
+          }
           return null
         }
 

@@ -12,6 +12,7 @@ const editBody = {
   name: 'Halle',
   widthCm: 1200,
   depthCm: 1960,
+  version: 2,
   elements: [
     {
       kind: SeatingElementKind.AREA,
@@ -73,7 +74,12 @@ describe('useSeatingPlans', () => {
     [
       'save a plan',
       (plans: SeatingPlans) => plans.apiEdit(3, editBody),
-      ['/admin/seating/3', { method: 'put', body: editBody }],
+      [
+        '/admin/seating/3',
+        { method: 'put', body: editBody },
+        undefined,
+        undefined,
+      ],
     ],
     [
       'delete a plan',

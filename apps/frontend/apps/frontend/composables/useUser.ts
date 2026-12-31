@@ -77,16 +77,16 @@ export default () => {
     if (hasSession) {
       await forgetNotifications()
     }
-    const response = await useApiCall<LogoutPayloadSchema>(
+    await useApiCall<LogoutPayloadSchema>(
       apiConfig.route,
       {
         method: apiConfig.method,
       },
       'logout',
     )
-    if (response) {
-      resetState()
-    }
+    // The state is reset even when the request failed: the session may already be gone (logged out in another tab),
+    // and a cookie that survived restores it with the next checkUser.
+    resetState()
     // A session that is already gone or expired (the one of checkUser and of the auth middleware, which does not wait
     // for the logout) has nothing to delete the subscription with, so the browser only drops it, or the next user on it
     // would get this one's pushes. It runs after the request, which needs the Nuxt context an await before it would
@@ -121,7 +121,12 @@ export default () => {
       },
       'authenticate.me',
     )
-    if (!response || response.status === MeStatus.NOT_LOGGED_IN) {
+    if (!response) {
+      return false
+    }
+    // the session ended elsewhere, e.g. a logout in another tab, so this tab must not stay logged in
+    if (response.status === MeStatus.NOT_LOGGED_IN) {
+      resetState()
       return false
     }
     if (response.status === MeStatus.INVALID || checkExpiration(response.exp)) {
@@ -205,6 +210,8 @@ export default () => {
       method: 'put' as const,
     }
 
+    // grab the app before the first await, on the server the Nuxt context is gone after it
+    const nuxtApp = useNuxtApp()
     const response = await useApiCall<ChangePasswordPayloadSchema>(
       apiConfig.route,
       {
@@ -217,6 +224,8 @@ export default () => {
       return false
     }
     user.value.mustChangePassword = false
+    // the server set a new cookie with a new expiry, which only /authenticate/me tells
+    await nuxtApp.runWithContext(() => checkUser())
     return true
   }
 

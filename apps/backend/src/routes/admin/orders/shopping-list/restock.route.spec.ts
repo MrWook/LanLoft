@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
+import OrderError from '../../../../services/orders/OrderError'
+import { ErrorCodes } from '../../../../fastify/errors/customErrors'
 import {
   captureAudits,
   injectAs,
@@ -64,6 +66,17 @@ describe('POST /admin/orders/shopping-list/:id/restock', () => {
     const response = await restock(10)
 
     expect(response.statusCode).toBe(404)
+  })
+
+  it('should answer a stock past the maximum with conflict', async () => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'restock').mockRejectedValue(
+      new OrderError(ErrorCodes.orderStockTooHigh),
+    )
+
+    const response = await restock(10)
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe(ErrorCodes.orderStockTooHigh)
   })
 
   it('should refuse a quantity of 0', async () => {

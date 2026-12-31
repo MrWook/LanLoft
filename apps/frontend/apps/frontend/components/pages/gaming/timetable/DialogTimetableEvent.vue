@@ -63,7 +63,7 @@ interface Props extends LayoutWidgetFormProps {
 }
 
 const props = defineProps<Props>()
-const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
+const $emit = defineEmits(['update:modelValue', 'save', 'edit', 'changed'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const start = computed(() => {
   return settings.value.config.lanPartyStart!
@@ -113,8 +113,14 @@ const onSave = async () => {
 watch(
   () => props.data!,
   (newModelData: TimetableEntry) => {
+    // a copy, so the typing leaves the entry as it was loaded, which the save sends along
     if (newModelData) {
-      model.value = newModelData
+      model.value = {
+        title: newModelData.title,
+        details: newModelData.details,
+        start: newModelData.start,
+        end: newModelData.end,
+      }
     } else {
       resetForm()
     }
@@ -123,8 +129,26 @@ watch(
 )
 
 const onEdit = async () => {
-  const success = await $timetable.apiUpdate(props.data!.id, model.value)
+  const { id, ...loaded } = props.data!
+  let isChanged = false
+  const success = await $timetable.apiUpdate(
+    id,
+    { ...model.value, loaded },
+    (code) => {
+      isChanged = code === 'timetableEntryChanged'
+      // The toast still says why the edit was refused.
+      return false
+    },
+  )
 
+  // An entry that changed meanwhile can't be saved from this form, so the dialog closes and the page reloads the
+  // timetable: the next opening starts from the entry as it is now.
+  if (isChanged) {
+    $emit('changed')
+    resetForm()
+    dialogClose()
+    return
+  }
   if (success) {
     $emit('edit', {
       ...model.value,

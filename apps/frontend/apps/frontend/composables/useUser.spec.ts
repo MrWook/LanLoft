@@ -260,14 +260,15 @@ describe('useUser', () => {
       expect(forgetNotifications).not.toHaveBeenCalled()
     })
 
-    it('should stay logged in when the logout failed', async () => {
+    // the session may already be gone, e.g. logged out in another tab, a cookie that survived comes back with checkUser
+    it('should log the user out even when the logout failed', async () => {
       vi.mocked(useApiCall).mockResolvedValue(null)
       const { user, logout } = useUser()
       user.value = { ...loggedInUser }
 
       await logout()
 
-      expect(user.value).toEqual(loggedInUser)
+      expect(user.value).toEqual(loggedOutUser)
     })
   })
 
@@ -344,6 +345,30 @@ describe('useUser', () => {
       expect(user.value).toEqual(loggedOutUser)
     })
 
+    // a logout in another tab ended the session this tab still shows
+    it('should log out a user whose session ended elsewhere', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        status: MeStatus.NOT_LOGGED_IN,
+        permissions: [],
+      })
+      const { user, checkUser } = useUser()
+      user.value = { ...loggedInUser }
+
+      expect(await checkUser()).toBe(false)
+
+      expect(user.value).toEqual(loggedOutUser)
+    })
+
+    it('should keep the user when the request failed', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      const { user, checkUser } = useUser()
+      user.value = { ...loggedInUser }
+
+      expect(await checkUser()).toBe(false)
+
+      expect(user.value).toEqual(loggedInUser)
+    })
+
     it.each([
       ['is invalid', { status: MeStatus.INVALID, permissions: [] }],
       [
@@ -377,7 +402,9 @@ describe('useUser', () => {
     const body = { currentPassword: 'old-secret', newPassword: 'new-secret' }
 
     it('should change the password and drop the flag', async () => {
-      vi.mocked(useApiCall).mockResolvedValue({})
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce(null)
       const { user, changePassword } = useUser()
       user.value = { ...loggedInUser, mustChangePassword: true }
 
@@ -389,6 +416,33 @@ describe('useUser', () => {
         'pages.profile.changePassword',
       )
       expect(user.value.mustChangePassword).toBe(false)
+    })
+
+    // the change set a new cookie, whose expiry only me tells
+    it('should reload the user with the new session end', async () => {
+      vi.mocked(useApiCall).mockResolvedValueOnce({}).mockResolvedValueOnce({
+        status: MeStatus.LOGGED_IN,
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-17T12:00:00.000Z',
+        mustChangePassword: false,
+        isSuper: false,
+        permissions,
+      })
+      const { user, changePassword } = useUser()
+      user.value = { ...loggedInUser, mustChangePassword: true }
+
+      await changePassword(body)
+
+      expect(useApiCall).toHaveBeenLastCalledWith(
+        '/authenticate/me',
+        expect.objectContaining({ method: 'post' }),
+        'authenticate.me',
+      )
+      expect(user.value).toEqual({
+        ...loggedInUser,
+        exp: '2026-10-17T12:00:00.000Z',
+      })
     })
 
     it('should keep the flag when the change failed', async () => {

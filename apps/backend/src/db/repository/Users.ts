@@ -268,8 +268,12 @@ class UsersRepository {
   }
 
   // Only registered users change, so a user blocked or deleted since the admin loaded the list stays as they are. The
-  // ids are selected first, as an UPDATE reports no rows, only how many it changed.
-  async approve(userIds: number[]): Promise<number[]> {
+  // ids are selected first, as an UPDATE reports no rows, only how many it changed. The check runs on every locked row,
+  // so a requester approves only users of a group they hold, and one refusal approves nobody.
+  async approve(
+    userIds: number[],
+    check?: (user: { permissionGroupId: number }) => Promise<void>,
+  ): Promise<number[]> {
     if (userIds.length === 0) {
       return []
     }
@@ -280,13 +284,19 @@ class UsersRepository {
         eq(usersTable.status, UserStatus.REGISTERED),
       )
       const registered = await transaction
-        .select({ id: usersTable.id })
+        .select({
+          id: usersTable.id,
+          permissionGroupId: usersTable.permissionGroupId,
+        })
         .from(usersTable)
         .where(matching)
         .for('update')
         .execute()
       if (registered.length === 0) {
         return []
+      }
+      for (const user of registered) {
+        await check?.(user)
       }
 
       await transaction

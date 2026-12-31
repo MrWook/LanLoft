@@ -268,6 +268,20 @@ describe('useNotificationOptIn', () => {
       expect(optIn.pushAvailable.value).toBe(true)
     })
 
+    it('should unsubscribe in the browser when the server does not store the subscription', async () => {
+      stubServiceWorker()
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce({ publicKey: 'AQAB' })
+        .mockResolvedValueOnce(null)
+      const optIn = start()
+
+      await optIn.enable()
+
+      expect(unsubscribe).toHaveBeenCalledOnce()
+      expect(optIn.pushAvailable.value).toBe(false)
+      expect(optIn.enabled.value).toBe(true)
+    })
+
     it('should skip push when the server offers no key', async () => {
       stubServiceWorker()
       offerKey(null)

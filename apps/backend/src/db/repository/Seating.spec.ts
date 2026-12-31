@@ -33,6 +33,7 @@ const leftSeats = [
 
 // The body that saves a loaded plan unchanged
 const toBody = (plan: SeatingPlanEntry): EditSeatingPlanBodySchema => ({
+  version: plan.version,
   name: plan.name,
   widthCm: plan.widthCm,
   depthCm: plan.depthCm,
@@ -164,6 +165,7 @@ describe('SeatingRepository', () => {
         widthCm: 800,
         depthCm: 900,
         isActive: false,
+        version: 0,
         elements: [],
       })
     })
@@ -281,6 +283,31 @@ describe('SeatingRepository', () => {
       expect(added).toMatchObject({ x: 600, y: 200, widthCm: 140, depthCm: 70 })
       expect(added.seats.map((seat) => seat.label)).toEqual(['3', '4'])
       expect(added.seats.every((seat) => !seatIds.includes(seat.id))).toBe(true)
+    })
+
+    it('should raise the version with every save', async () => {
+      const plan = await seedPlan()
+      const before = await loadPlan(plan.id)
+
+      expect(await repository.saveLayout(plan.id, toBody(before))).toBe(true)
+
+      expect((await loadPlan(plan.id)).version).toBe(before.version + 1)
+    })
+
+    it('should refuse a save over a newer version, and change nothing', async () => {
+      const plan = await seedPlan({ name: 'unchanged' })
+      await repository.seedTable(plan.id, { seats: leftSeats })
+      const loaded = await loadPlan(plan.id)
+      expect(await repository.saveLayout(plan.id, toBody(loaded))).toBe(true)
+      const before = await loadPlan(plan.id)
+      const body = { ...toBody(loaded), name: 'changed', elements: [] }
+
+      await expectSeatingError(
+        repository.saveLayout(plan.id, body),
+        ErrorCodes.seatingPlanChanged,
+      )
+
+      expect(await loadPlan(plan.id)).toEqual(before)
     })
 
     it('should keep the occupant of a seat that moves to another side', async () => {
@@ -446,6 +473,7 @@ describe('SeatingRepository', () => {
     it('should resolve false for an unknown plan', async () => {
       expect(
         await repository.saveLayout(999999, {
+          version: 0,
           name: 'unknown',
           widthCm: 1200,
           depthCm: 1960,
@@ -527,6 +555,7 @@ describe('SeatingRepository', () => {
         widthCm: 1200,
         depthCm: 1960,
         isActive: true,
+        version: 0,
         elements: [
           {
             id: first.elementId,

@@ -145,31 +145,44 @@ describe('PUT /admin/settings/edit', () => {
   )
 
   it.each([
-    { quietHoursStart: '01:00', quietHoursEnd: '' },
-    { quietHoursStart: '', quietHoursEnd: '09:00' },
-    { quietHoursStart: '01:00' },
-    { quietHoursEnd: '09:00' },
-  ])('should save nothing with half a night %j', async (night) => {
-    const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
-    const findMenuMock = vi.spyOn(MenuRepository.prototype, 'findAll')
+    { night: { quietHoursStart: '01:00', quietHoursEnd: '' }, stored: '' },
+    { night: { quietHoursStart: '', quietHoursEnd: '09:00' }, stored: '' },
+    { night: { quietHoursStart: '01:00' }, stored: '' },
+    { night: { quietHoursEnd: '09:00' }, stored: '' },
+    { night: { quietHoursStart: '' }, stored: '09:00' },
+  ])(
+    'should save nothing with half a night $night',
+    async ({ night, stored }) => {
+      // the stored time is the half the body leaves out
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue(
+        stored,
+      )
+      const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+      const findMenuMock = vi.spyOn(MenuRepository.prototype, 'findAll')
 
-    const app = await setupApp()
-    const response = await app.inject({
-      method: 'PUT',
-      url: '/edit',
-      payload: { settings: { name: 'LanLoft', ...night }, menu: [1] },
-    })
+      const app = await setupApp()
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit',
+        payload: { settings: { name: 'LanLoft', ...night }, menu: [1] },
+      })
 
-    expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.settingsQuietHoursInvalid)
-    expect(updateSettingMock).not.toHaveBeenCalled()
-    expect(findMenuMock).not.toHaveBeenCalled()
-  })
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe(ErrorCodes.settingsQuietHoursInvalid)
+      expect(updateSettingMock).not.toHaveBeenCalled()
+      expect(findMenuMock).not.toHaveBeenCalled()
+    },
+  )
 
   it.each([
     { quietHoursStart: '01:00', quietHoursEnd: '09:00' },
     { quietHoursStart: '', quietHoursEnd: '' },
+    { quietHoursStart: '23:00' },
   ])('should save a whole night %j', async (night) => {
+    // the stored end completes a start sent alone
+    vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue(
+      '09:00',
+    )
     const updateSettingMock = vi
       .spyOn(SettingsRepository.prototype, 'update')
       .mockResolvedValue(undefined)
@@ -180,6 +193,57 @@ describe('PUT /admin/settings/edit', () => {
     expect(response.statusCode).toBe(200)
     expect(updateSettingMock).toHaveBeenCalled()
   })
+
+  it.each([
+    { settings: { lanPartyStart: '2026-11-23', lanPartyEnd: '2026-11-22' } },
+    {
+      settings: {
+        lanPartyStart: '2026-11-23T00:00:00.000Z',
+        lanPartyEnd: '2026-11-22T00:00:00.000Z',
+      },
+    },
+    { settings: { lanPartyStart: '2026-11-23' }, stored: '2026-11-22' },
+    {
+      settings: { lanPartyEnd: '2026-11-19' },
+      stored: '2026-11-20T00:00:00.000Z',
+    },
+  ])(
+    'should save nothing with a party that starts after it ends $settings',
+    async ({ settings, stored }) => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue(
+        stored ?? null,
+      )
+      const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+      const response = await edit({ name: 'LanLoft', ...settings }, [1])
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe(ErrorCodes.settingsPartyDatesInvalid)
+      expect(updateSettingMock).not.toHaveBeenCalled()
+      expect(transaction).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    { settings: { lanPartyStart: '2026-11-22', lanPartyEnd: '2026-11-22' } },
+    { settings: { lanPartyStart: '2026-11-21' }, stored: '2026-11-22' },
+    { settings: { lanPartyEnd: '2026-11-22' }, stored: '' },
+  ])(
+    'should save a party that ends on or after its start $settings',
+    async ({ settings, stored }) => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue(
+        stored ?? null,
+      )
+      vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+        undefined,
+      )
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit(settings)
+
+      expect(response.statusCode).toBe(200)
+    },
+  )
 
   it('should run every write in one transaction', async () => {
     const updateSettingMock = vi

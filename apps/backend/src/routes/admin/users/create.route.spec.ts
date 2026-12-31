@@ -269,6 +269,27 @@ describe('POST /admin/users/create', () => {
     expect(response.json().code).toBe('usernameTaken')
   })
 
+  it('should answer a group removed meanwhile with not found', async () => {
+    vi.spyOn(UsersRepository.prototype, 'create').mockRejectedValue(
+      Object.assign(
+        new Error(
+          'Cannot add or update a child row: a foreign key constraint fails (`users_permissionGroupId_permissionGroups_id_fk`)',
+        ),
+        { code: 'ER_NO_REFERENCED_ROW_2' },
+      ),
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: newUser,
+    })
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json().code).toBe('permissionGroupNotFound')
+  })
+
   it('should not let the requester create a user of a group that holds more than their own', async () => {
     vi.spyOn(
       PermissionsRepository.prototype,

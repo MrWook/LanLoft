@@ -36,6 +36,7 @@ export const seatingPlanTypebox = Type.Object({
   widthCm: Type.Number(),
   depthCm: Type.Number(),
   isActive: Type.Boolean(),
+  version: Type.Number(),
   elements: Type.Array(seatingElementTypebox),
 })
 export type SeatingPlanEntry = Static<typeof seatingPlanTypebox>

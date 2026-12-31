@@ -1,5 +1,15 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, count, eq, inArray, ne, or, type SQL } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm'
 import seatingPlansTable, {
   type SeatingPlansTable,
 } from '../schema/seating/seatingPlans'
@@ -170,13 +180,17 @@ class SeatingRepository {
     return await this.db.transaction(
       async (transaction) => {
         const locked = await transaction
-          .select({ id: seatingPlansTable.id })
+          .select({ version: seatingPlansTable.version })
           .from(seatingPlansTable)
           .where(eq(seatingPlansTable.id, planId))
           .for('update')
           .execute()
         if (!locked.length) {
           return false
+        }
+        // the body's layout replaces the whole stored one, so it may only replace the one its editor loaded
+        if (locked[0].version !== body.version) {
+          throw new SeatingError(ErrorCodes.seatingPlanChanged)
         }
         if (!validateLayout(body, body.elements)) {
           throw new SeatingError(ErrorCodes.seatingLayoutInvalid)
@@ -254,6 +268,7 @@ class SeatingRepository {
             name: body.name.trim(),
             widthCm: body.widthCm,
             depthCm: body.depthCm,
+            version: sql`${seatingPlansTable.version} + 1`,
           })
           .where(eq(seatingPlansTable.id, planId))
           .execute()
@@ -593,6 +608,7 @@ class SeatingRepository {
       widthCm: plan.widthCm,
       depthCm: plan.depthCm,
       isActive: plan.isActive,
+      version: plan.version,
       elements: [...elements.values()],
     }
   }

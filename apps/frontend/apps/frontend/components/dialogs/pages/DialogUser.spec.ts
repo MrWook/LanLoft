@@ -42,6 +42,7 @@ describe('DialogUser', () => {
     useTypes().types.value.permissionGroups = [
       { id: 1, name: 'Admin' },
       { id: 2, name: 'Helper' },
+      { id: 3, name: 'user' },
     ]
   })
 
@@ -53,7 +54,7 @@ describe('DialogUser', () => {
     ).toBeInTheDocument()
     expect(screen.getByLabelText('pages.users.dialog.username')).toHaveValue('')
     expect(screen.getByLabelText('pages.users.dialog.password')).toHaveValue('')
-    expect(screen.getByText('Admin')).toBeInTheDocument()
+    expect(screen.getByText('user')).toBeInTheDocument()
     expect(
       screen.getByText(`pages.users.status.${UserStatus.REGISTERED}`),
     ).toBeInTheDocument()
@@ -71,7 +72,7 @@ describe('DialogUser', () => {
   })
 
   it.each([
-    ['pages.users.dialog.permissionGroupId', ['Admin', 'Helper']],
+    ['pages.users.dialog.permissionGroupId', ['Admin', 'Helper', 'user']],
     [
       'pages.users.dialog.status',
       Object.values(UserStatus).map((status) => `pages.users.status.${status}`),
@@ -111,6 +112,17 @@ describe('DialogUser', () => {
 
     expect(await screen.findByText('form.validation.minLength')).toBeVisible()
     expect(apiCreate).not.toHaveBeenCalled()
+  })
+
+  it('should start a new user in the attendee group once the groups arrived', async () => {
+    const groups = useTypes().types.value.permissionGroups
+    useTypes().types.value.permissionGroups = []
+    renderComponent(DialogUser, { props: { modelValue: true } })
+    await screen.findByText('pages.users.dialog.header')
+
+    useTypes().types.value.permissionGroups = groups
+
+    expect(await screen.findByText('user')).toBeInTheDocument()
   })
 
   it('should create the user, emit it and close', async () => {

@@ -290,11 +290,13 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    // without the time of a change, so the sessions of the user go on
+    // Without a hash, so a password the user set since the dialog opened stays, and without the time of a change, so
+    // the sessions of the user go on
+    const unchanged: Partial<typeof body> = { ...body }
+    delete unchanged.password
     expect(updateMock).toHaveBeenCalledWith(3, {
-      ...body,
+      ...unchanged,
       status: UserStatus.BLOCKED,
-      password: 'existing-hash',
     })
   })
 
@@ -409,6 +411,7 @@ describe('PUT /admin/users/edit/:id', () => {
       url: '/edit/3',
       payload: {
         ...body,
+        password: 'new-secret',
         id: 1,
         nickname: 'squatter',
         paidAt: '2026-01-01T00:00:00.000Z',
@@ -422,6 +425,7 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(Object.keys(storedUser).sort()).toEqual([
       'mustChangePassword',
       'password',
+      'passwordChangedAt',
       'permissionGroupId',
       'status',
       'username',
@@ -755,6 +759,30 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('usernameTaken')
     expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer a group removed meanwhile with not found', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    vi.spyOn(UsersRepository.prototype, 'update').mockRejectedValue(
+      Object.assign(
+        new Error(
+          'Cannot add or update a child row: a foreign key constraint fails (`users_permissionGroupId_permissionGroups_id_fk`)',
+        ),
+        { code: 'ER_NO_REFERENCED_ROW_2' },
+      ),
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: body,
+    })
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json().code).toBe('permissionGroupNotFound')
   })
 
   it('should not check a username that stays the same', async () => {

@@ -13,6 +13,13 @@ export const editPermissionGroupParamsSchema = Type.Object({
 export const editPermissionGroupBodySchema = Type.Object({
   name: permissionGroupNameTypebox,
   routeNames: permissionRouteNamesTypebox,
+  // The name and the permissions of the list the dialog was opened with: the edit replaces every grantable
+  // permission, so it would silently undo what another edit changed meanwhile, and the server refuses it once the
+  // group changed
+  loaded: Type.Object({
+    name: Type.String(),
+    routeNames: Type.Array(Type.String()),
+  }),
 })
 
 export const editPermissionGroupPayloadSchema = emptyResponseTypebox

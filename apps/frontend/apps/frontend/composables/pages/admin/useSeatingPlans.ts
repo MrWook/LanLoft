@@ -35,11 +35,17 @@ export default function useSeatingPlans() {
     })
   }
 
-  const apiEdit = async (id: number, body: EditSeatingPlanBodySchema) => {
-    return await useApiCall<null>(`${apiBasePath}/${id}`, {
-      method: 'put',
-      body,
-    })
+  const apiEdit = async (
+    id: number,
+    body: EditSeatingPlanBodySchema,
+    onError?: (code: unknown) => boolean,
+  ) => {
+    return await useApiCall<null>(
+      `${apiBasePath}/${id}`,
+      { method: 'put', body },
+      undefined,
+      onError,
+    )
   }
 
   const apiDelete = async (id: number) => {

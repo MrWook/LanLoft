@@ -5,6 +5,7 @@ import pluginRoutes from '@fastify/routes'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import PermissionGroupChangedError from '../../../services/permissionGroups/PermissionGroupChangedError'
 import editPermissionGroupRoute from './edit.route'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
@@ -35,9 +36,16 @@ const setupApp = async ({ isSuper = true } = {}) => {
   return app
 }
 
+// what the dialog was opened with, which the repository compares under its lock
+const loaded = { name: 'Helpers', routeNames: ['timetableCreate'] }
+
 const inject = async (payload: object, url = '/permission-groups/5') => {
   const app = await setupApp()
-  return await app.inject({ method: 'PUT', url, payload })
+  return await app.inject({
+    method: 'PUT',
+    url,
+    payload: { loaded, ...payload },
+  })
 }
 
 const helpers = { id: 5, name: 'Helpers' }
@@ -97,6 +105,7 @@ describe('PUT /admin/permission-groups/:id', () => {
       { name: 'Orga' },
       ['timetableCreate'],
       ['permissionGroupsEdit', 'timetableCreate'],
+      loaded,
     )
   })
 
@@ -152,6 +161,36 @@ describe('PUT /admin/permission-groups/:id', () => {
     expect(response.json().code).toBe('permissionGroupAlreadyExists')
   })
 
+  it('should refuse a group that changed since the dialog was loaded', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue(helpers)
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findByName',
+    ).mockResolvedValue(null)
+    vi.spyOn(PermissionGroupsRepository.prototype, 'update').mockRejectedValue(
+      new PermissionGroupChangedError(),
+    )
+
+    const response = await inject({ name: 'Orga', routeNames: [] })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe('permissionGroupChanged')
+  })
+
+  it('should refuse an edit without the loaded group', async () => {
+    const app = await setupApp()
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/permission-groups/5',
+      payload: { name: 'Orga', routeNames: [] },
+    })
+
+    expect(response.statusCode).toBe(400)
+  })
+
   it('should not take the name of another group', async () => {
     vi.spyOn(
       PermissionGroupsRepository.prototype,
@@ -192,6 +231,7 @@ describe('PUT /admin/permission-groups/:id', () => {
       { name: 'helpers' },
       [],
       ['permissionGroupsEdit', 'timetableCreate'],
+      loaded,
     )
   })
 
@@ -241,6 +281,7 @@ describe('PUT /admin/permission-groups/:id', () => {
       { name: 'user' },
       ['timetableCreate'],
       ['permissionGroupsEdit', 'timetableCreate'],
+      loaded,
     )
   })
 
@@ -318,6 +359,7 @@ describe('PUT /admin/permission-groups/:id', () => {
       { name: 'tournaments' },
       ['timetableCreate'],
       ['permissionGroupsEdit', 'timetableCreate'],
+      loaded,
     )
   })
 
@@ -350,7 +392,7 @@ describe('PUT /admin/permission-groups/:id', () => {
       return await app.inject({
         method: 'PUT',
         url: '/permission-groups/5',
-        payload: { name: 'Helpers', routeNames },
+        payload: { name: 'Helpers', routeNames, loaded },
       })
     }
 

@@ -17,6 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: emptyResponseTypebox,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.put(

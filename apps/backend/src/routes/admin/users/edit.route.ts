@@ -9,6 +9,7 @@ import {
 import UsersRepository from '../../../db/repository/Users'
 import type { UsersTable } from '../../../db/schema/users'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
+import isMissingReference from '../../../db/isMissingReference'
 import { EnvironmentKey } from '../../../fastify/plugins/env'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
 import { passwordChangedNow } from '../../../fastify/plugins/authenticate/passwordChangedAt'
@@ -17,6 +18,8 @@ import { NotificationKey } from '../../../services/notifications/messages'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 
 const USERNAME_INDEX = 'username'
+const PERMISSION_GROUP_FOREIGN_KEY =
+  'users_permissionGroupId_permissionGroups_id_fk'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -28,6 +31,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: editUserPayloadSchema,
       400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
+      404: { $ref: 'HttpError' },
       409: { $ref: 'HttpError' },
     },
   }
@@ -72,9 +76,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             request.body.password,
             fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
           )
-        : userData.password
-      // the fields this route edits, never the whole body; the flag only when the body has it, so an edit without it
-      // never writes back a flag it read before a change
+        : null
+      // the fields this route edits, never the whole body; the flag and the password only when the body has them, so
+      // an edit without them never writes back a flag or a hash it read before a change
       const values = {
         username: request.body.username,
         status: request.body.status,
@@ -83,7 +87,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         ...(request.body.isSuper === undefined
           ? {}
           : { isSuper: request.body.isSuper }),
-        password,
+        ...(password ? { password } : {}),
         ...(passwordChangedAt ? { passwordChangedAt } : {}),
       }
       const { loaded } = request.body
@@ -168,6 +172,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         } catch (error) {
           if (isDuplicateEntry(error, USERNAME_INDEX)) {
             throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
+          }
+          // the group was removed after the requester's check, which takes an unknown group for the user group
+          if (isMissingReference(error, PERMISSION_GROUP_FOREIGN_KEY)) {
+            throw fastify.customErrors.permissionGroupNotFound({
+              origin: 'usersEdit',
+            })
           }
           throw error
         }

@@ -40,6 +40,7 @@ import {
   OrderScope,
   OrderStatus,
   PaymentMethodKind,
+  ORDER_STOCK_MAX,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import { ADMIN_ORDERS_PAGE_SIZE } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
@@ -852,6 +853,23 @@ describe('OrdersRepository', () => {
       expect(await catalog.findItemStock(colaId)).toBe(10)
       expect(await catalog.findItemStock(pizzaId)).toBe(10)
       expect(await catalog.findItemStock(chipsId)).toBeNull()
+    })
+
+    it('should give the stock back no higher than the maximum stock', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem({ stock: 10 })
+      const { id } = await place(
+        user.id,
+        { paymentMethodId, note: '', lines: [item(colaId, 3)] },
+        secondsBefore(nowInSeconds(), 60),
+      )
+      // restocked up to the cap while the order was open
+      await updateItem(colaId, { stock: ORDER_STOCK_MAX - 1 })
+
+      await repository.cancel(id, user.id, nowInSeconds())
+
+      expect(await catalog.findItemStock(colaId)).toBe(ORDER_STOCK_MAX)
     })
 
     describe('refusals', () => {

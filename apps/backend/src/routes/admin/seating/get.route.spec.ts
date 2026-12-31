@@ -34,6 +34,7 @@ describe('GET /admin/seating/:id', () => {
       widthCm: 2000,
       depthCm: 3000,
       isActive: false,
+      version: 0,
       elements: [],
     }
     const findMock = vi

@@ -7,6 +7,7 @@ import {
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
 import { auditRequest } from '../../../../services/auditLog/auditContext'
+import rethrowOrderError from '../../../../services/orders/rethrowOrderError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -18,6 +19,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: restockPayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.post(
@@ -32,10 +34,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { quantity } = request.body
-      const stock = await new OrderCatalogRepository(fastify.db).restock(
-        request.params.id,
-        quantity,
-      )
+      let stock: number | null
+      try {
+        stock = await new OrderCatalogRepository(fastify.db).restock(
+          request.params.id,
+          quantity,
+        )
+      } catch (error) {
+        return rethrowOrderError(fastify, error, 'ordersRestock')
+      }
       if (stock === null) {
         throw fastify.customErrors.notFound({ origin: 'ordersRestock' })
       }

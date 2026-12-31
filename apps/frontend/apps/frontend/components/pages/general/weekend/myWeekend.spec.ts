@@ -143,6 +143,7 @@ describe('ownSeat', () => {
     widthCm: 1000,
     depthCm: 1000,
     isActive: true,
+    version: 0,
     elements: [
       {
         id: 1,

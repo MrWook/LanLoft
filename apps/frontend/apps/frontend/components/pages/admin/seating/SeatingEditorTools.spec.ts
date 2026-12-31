@@ -25,6 +25,7 @@ const plan = toDraft({
   widthCm: 1200,
   depthCm: 1960,
   isActive: false,
+  version: 0,
   elements: [
     element(1, 920, 180, 80),
     element(2, 100, 80, 180),

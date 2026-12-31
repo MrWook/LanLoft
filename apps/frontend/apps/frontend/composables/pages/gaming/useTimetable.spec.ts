@@ -30,9 +30,10 @@ describe('useTimetable', () => {
     ],
     [
       'update',
-      (timetable: Timetable) => timetable.apiUpdate(3, body),
+      (timetable: Timetable) =>
+        timetable.apiUpdate(3, { ...body, loaded: body }),
       '/gaming/timetable/3',
-      { method: 'put', body },
+      { method: 'put', body: { ...body, loaded: body } },
     ],
     [
       'delete',
@@ -44,7 +45,10 @@ describe('useTimetable', () => {
     vi.mocked(useApiCall).mockResolvedValue({ id: 3 })
 
     expect(await request(useTimetable())).toEqual({ id: 3 })
-    expect(useApiCall).toHaveBeenCalledWith(url, options)
+    expect(vi.mocked(useApiCall).mock.calls[0].slice(0, 2)).toEqual([
+      url,
+      options,
+    ])
   })
 
   it.each([

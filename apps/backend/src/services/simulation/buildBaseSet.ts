@@ -173,6 +173,8 @@ const ensureSeatingPlan = async (
     method: 'PUT',
     url: `/api/admin/seating/${String(id)}`,
     body: {
+      // the plan was just created, so no layout save came in before this one
+      version: 0,
       name: PLAN_NAME,
       ...hall,
       elements: gridLayout(),

@@ -51,6 +51,7 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
       12,
       [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN],
       7,
+      5,
     )
   })
 

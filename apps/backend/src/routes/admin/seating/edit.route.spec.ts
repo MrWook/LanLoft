@@ -13,6 +13,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import editSeatingPlanRoute from './edit.route'
 
 const body: EditSeatingPlanBodySchema = {
+  version: 2,
   name: 'Halle',
   widthCm: 1200,
   depthCm: 1960,
@@ -97,6 +98,17 @@ describe('PUT /admin/seating/:id', () => {
       expect(response.json().code).toBe(code)
     },
   )
+
+  it('should answer with 409 when the plan changed since it was loaded', async () => {
+    vi.spyOn(SeatingRepository.prototype, 'saveLayout').mockRejectedValue(
+      new SeatingError(ErrorCodes.seatingPlanChanged),
+    )
+
+    const response = await inject(body)
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe(ErrorCodes.seatingPlanChanged)
+  })
 
   it('should refuse a seat label of blanks', async () => {
     const saveMock = vi.spyOn(SeatingRepository.prototype, 'saveLayout')

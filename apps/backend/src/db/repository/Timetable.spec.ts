@@ -51,14 +51,43 @@ describe('TimetableRepository', () => {
       start: new Date(),
       end: new Date(),
     })
-    expect(updated).toBe(true)
+    expect(updated).toBe('updated')
     const entry = await timetableRepository.findById(seeded.id)
     expect(entry?.title).toBe('new')
   })
 
+  it('should update an entry that is still as it was loaded', async () => {
+    const seeded = await timetableRepository.seedEntry({ title: 'old' })
+    const loaded = (await timetableRepository.findById(seeded.id))!
+
+    const updated = await timetableRepository.update(
+      seeded.id,
+      { title: 'new' },
+      loaded,
+    )
+
+    expect(updated).toBe('updated')
+    expect((await timetableRepository.findById(seeded.id))?.title).toBe('new')
+  })
+
+  it('should refuse an edit of an entry that changed since it was loaded', async () => {
+    const seeded = await timetableRepository.seedEntry({ title: 'old' })
+    const loaded = (await timetableRepository.findById(seeded.id))!
+    await timetableRepository.update(seeded.id, { title: 'other' })
+
+    const updated = await timetableRepository.update(
+      seeded.id,
+      { title: 'new' },
+      loaded,
+    )
+
+    expect(updated).toBe('changed')
+    expect((await timetableRepository.findById(seeded.id))?.title).toBe('other')
+  })
+
   it('should report that no entry was updated for an unknown id', async () => {
     const updated = await timetableRepository.update(999999, { title: 'new' })
-    expect(updated).toBe(false)
+    expect(updated).toBe('notFound')
   })
 
   it('should remove a timetable entry', async () => {

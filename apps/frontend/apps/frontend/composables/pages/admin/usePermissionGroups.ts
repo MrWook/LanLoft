@@ -59,11 +59,17 @@ export default function usePermissionGroups() {
     )
   }
 
-  const apiUpdate = async (id: number, body: EditPermissionGroupBodySchema) => {
+  const apiUpdate = async (
+    id: number,
+    body: EditPermissionGroupBodySchema,
+    onError?: (code: unknown) => boolean,
+  ) => {
     return await reloadTypes(
       await useApiCall<EditPermissionGroupPayloadSchema>(
         `${apiBasePath}/${id}`,
         { method: 'put', body },
+        undefined,
+        onError,
       ),
     )
   }

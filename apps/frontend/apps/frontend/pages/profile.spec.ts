@@ -7,6 +7,7 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import { MeStatus } from '@repo/shared/src/api/authenticate/me.schema'
 import Profile from './profile.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -178,7 +179,20 @@ describe('profile page', () => {
   })
 
   it('should change the password, drop the flag and empty the form', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(true)
+    // the change is followed by /authenticate/me, which answers the session with the new expiry
+    vi.mocked(useApiCall).mockImplementation(async (route) => {
+      return route === '/authenticate/me'
+        ? {
+            status: MeStatus.LOGGED_IN,
+            exp: '2099-01-01T00:00:00.000Z',
+            username: 'gordon',
+            userId: 1,
+            permissions: [],
+            mustChangePassword: false,
+            isSuper: false,
+          }
+        : true
+    })
     useUser().user.value.mustChangePassword = true
     renderComponent(Profile)
 

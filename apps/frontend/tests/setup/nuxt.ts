@@ -67,6 +67,7 @@ beforeEach(() => {
     d: vi.fn((date: Date, format: string) => `${format} ${date.toISOString()}`),
     te: vi.fn((_key: string) => false),
     locale: ref('de'),
+    localeCodes: ref(['de', 'en']),
   }
   const runtimeConfig = {
     apiUrl: 'http://backend:3000',

@@ -8,6 +8,7 @@ import {
 
 type Removal = ReturnType<typeof removedOccupiedSeats>[number]
 type SaveResult = 'saved' | 'confirm' | 'failed'
+type SendResult = 'saved' | 'changed' | 'failed'
 
 // The editor works on a draft of the plan and stores it as a whole. `saved` is the plan as stored, against which the
 // draft is compared and the seats it removes are found.
@@ -98,19 +99,33 @@ export default function useSeatingEditor(planId: number) {
     }
   }
 
-  const send = async (confirmedRemovals: Removal[]) => {
+  // The save carries the version the editor loaded. When another save came in since, the draft was built on a layout
+  // that is gone, so the editor loads the stored plan and the toast asks to apply the changes again.
+  const send = async (confirmedRemovals: Removal[]): Promise<SendResult> => {
+    let isChanged = false
     const response = await $seatingPlans.apiEdit(
       planId,
-      toEditBody(
-        draft.value!,
-        confirmedRemovals.map(({ seatId, userId }) => ({ seatId, userId })),
-      ),
+      {
+        ...toEditBody(
+          draft.value!,
+          confirmedRemovals.map(({ seatId, userId }) => ({ seatId, userId })),
+        ),
+        version: saved.value!.version,
+      },
+      (code) => {
+        isChanged = code === 'seatingPlanChanged'
+        return false
+      },
     )
+    if (isChanged) {
+      await load()
+      return 'changed'
+    }
     if (response) {
       // the new elements and seats get their ids
       await load()
     }
-    return Boolean(response)
+    return response ? 'saved' : 'failed'
   }
 
   const save = async (): Promise<SaveResult> => {
@@ -122,7 +137,8 @@ export default function useSeatingEditor(planId: number) {
       pendingRemovals.value = removals
       return 'confirm'
     }
-    return (await send([])) ? 'saved' : 'failed'
+    const result = await send([])
+    return result === 'saved' ? 'saved' : 'failed'
   }
 
   const pairsOf = (removals: Removal[]) =>
@@ -138,9 +154,9 @@ export default function useSeatingEditor(planId: number) {
       return 'failed'
     }
     const confirmed = pendingRemovals.value
-    const isSaved = await send(confirmed)
-    if (isSaved) {
-      return 'saved'
+    const result = await send(confirmed)
+    if (result !== 'failed') {
+      return result === 'saved' ? 'saved' : 'failed'
     }
     await refreshOccupants()
     const removals = saved.value

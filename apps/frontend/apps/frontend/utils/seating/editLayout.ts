@@ -405,11 +405,11 @@ export function removedOccupiedSeats(
 }
 
 // What the save route takes: the stored rows with their ids, the new ones without, and the occupants the admin agreed
-// to unseat
+// to unseat. The version comes from the stored plan, not from the draft.
 export function toEditBody(
   plan: DraftPlan,
   confirmedRemovals: { seatId: number; userId: number }[],
-): EditSeatingPlanBodySchema {
+): Omit<EditSeatingPlanBodySchema, 'version'> {
   return {
     name: plan.name.trim(),
     widthCm: plan.widthCm,

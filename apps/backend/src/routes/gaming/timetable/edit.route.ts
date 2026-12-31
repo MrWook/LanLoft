@@ -18,6 +18,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: editTimetablePayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
 
@@ -34,12 +35,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const timetableRepository = new TimetableRepository(fastify.db)
 
-      const updated = await timetableRepository.update(
+      const { loaded, ...entry } = request.body
+      const result = await timetableRepository.update(
         request.params.id,
-        parseEntry(fastify, request.body, 'timetableEdit'),
+        parseEntry(fastify, entry, 'timetableEdit'),
+        { ...loaded, start: new Date(loaded.start), end: new Date(loaded.end) },
       )
-      if (!updated) {
+      if (result === 'notFound') {
         throw fastify.customErrors.notFound({ origin: 'timetableEdit' })
+      }
+      if (result === 'changed') {
+        throw fastify.customErrors.timetableEntryChanged({
+          origin: 'timetableEdit',
+        })
       }
 
       return { id: request.params.id }

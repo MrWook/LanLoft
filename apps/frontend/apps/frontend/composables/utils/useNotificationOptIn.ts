@@ -139,13 +139,20 @@ export default function useNotificationOptIn() {
       if (endpoint === undefined || keys === undefined) {
         return
       }
-      await useApiCall<unknown>(apiPath, {
+      const saved = await useApiCall<unknown>(apiPath, {
         method: 'post',
         body: {
           endpoint,
           keys: { p256dh: keys.p256dh, auth: keys.auth },
         } satisfies PushSubscribeBodySchema,
       })
+      // A subscription the server never stored gets no push, while the browser would count it as one after a reload
+      // and the tab would no longer show the notifications itself
+      if (saved === null) {
+        await subscription.unsubscribe()
+        pushAvailable.value = false
+        return
+      }
       pushAvailable.value = true
     } catch (error) {
       // The key route or the browser can fail (e.g. no push service reachable). The notifications of the open tab

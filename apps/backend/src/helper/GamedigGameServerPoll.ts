@@ -32,6 +32,11 @@ const isSameInfo = (
 // A push still owed after this long is dropped instead, as a restart after a long stop would tell an old outage.
 export const DOWN_NOTIFICATION_MAX_AGE_MS = 10 * 60_000
 
+// The poll that pollNow runs right after another one is no second look yet: one lost reply would fail both, so the
+// second down poll counts only once most of an interval passed since the first
+export const DOWN_CONFIRMATION_MIN_AGE_MS =
+  (GAME_SERVER_POLL_INTERVAL_MS * 2) / 3
+
 export interface GamedigGameServerPollOptions {
   log: Pick<FastifyBaseLogger, 'info' | 'debug' | 'error'>
   // called once the info of every server is stored, when the info of one of them changed
@@ -80,6 +85,12 @@ export default class GamedigGameServerPoll {
           new Date(),
           !online && last?.online === true,
         )
+        return
+      }
+      if (
+        !online &&
+        Date.now() - last.at.getTime() < DOWN_CONFIRMATION_MIN_AGE_MS
+      ) {
         return
       }
       const isClaimed =

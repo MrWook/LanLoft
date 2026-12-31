@@ -11,6 +11,7 @@ import PermissionsRepository from '../../../db/repository/Permissions'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import getGrantablePermissions from './helper/getGrantablePermissions'
 import requireHeldPermissions from './helper/requireHeldPermissions'
+import PermissionGroupChangedError from '../../../services/permissionGroups/PermissionGroupChangedError'
 
 const NAME_INDEX = 'name'
 
@@ -25,6 +26,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
 
@@ -94,8 +96,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           { name },
           routeNames,
           grantableRouteNames,
+          request.body.loaded,
         )
       } catch (error) {
+        if (error instanceof PermissionGroupChangedError) {
+          throw fastify.customErrors.permissionGroupChanged({
+            origin: 'permissionGroupsEdit',
+          })
+        }
         if (isDuplicateEntry(error, NAME_INDEX)) {
           throw fastify.customErrors.permissionGroupAlreadyExists({
             origin: 'permissionGroupsEdit',

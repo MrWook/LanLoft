@@ -84,6 +84,7 @@ import useUsers from '~/composables/pages/admin/useUsers'
 import useUser from '~/composables/useUser'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import {
   type CreateUserBodySchema,
   PASSWORD_MAX_LENGTH,
@@ -119,10 +120,23 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
+const permissionGroups = computed(() => {
+  return $types.types.value.permissionGroups || []
+})
+
+// a new user starts as an attendee, not in the first group of the list, which is admin; 0 until the groups arrived
+const attendeeGroupId = () => {
+  return (
+    permissionGroups.value.find(
+      (group) => group.name === ATTENDEE_PERMISSION_GROUP_NAME,
+    )?.id ?? 0
+  )
+}
+
 const model = ref<CreateUserBodySchema>({
   username: '',
   password: '',
-  permissionGroupId: 1,
+  permissionGroupId: attendeeGroupId(),
   status: UserStatus.REGISTERED,
   mustChangePassword: true,
   isSuper: false,
@@ -132,7 +146,7 @@ const resetForm = () => {
   model.value = {
     username: '',
     password: '',
-    permissionGroupId: 1,
+    permissionGroupId: attendeeGroupId(),
     status: UserStatus.REGISTERED,
     mustChangePassword: true,
     isSuper: false,
@@ -203,8 +217,10 @@ const passwordFieldRules = computed(() => {
   return isEdit.value ? [ruleLength] : [ruleRequire, ruleLength]
 })
 
-const permissionGroups = computed(() => {
-  return $types.types.value.permissionGroups || []
+watch(permissionGroups, () => {
+  if (!isEdit.value && model.value.permissionGroupId === 0) {
+    model.value.permissionGroupId = attendeeGroupId()
+  }
 })
 
 const $i18n = useI18n()

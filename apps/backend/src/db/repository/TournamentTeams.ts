@@ -257,11 +257,20 @@ class TournamentTeamsRepository {
     memberId: number,
     allowedStatuses: TournamentStatus[],
     ofTeamId?: number,
+    captainUserId?: number,
   ): Promise<void> {
     await this.withLockedTournament(
       tournamentId,
       allowedStatuses,
       async (transaction) => {
+        if (captainUserId !== undefined && ofTeamId !== undefined) {
+          await this.requireCaptain(
+            transaction,
+            tournamentId,
+            ofTeamId,
+            captainUserId,
+          )
+        }
         const members = await transaction
           .select()
           .from(tournamentTeamMembersTable)
@@ -343,12 +352,21 @@ class TournamentTeamsRepository {
     teamId: number,
     changes: { name?: string },
     allowedStatuses: TournamentStatus[],
+    captainUserId?: number,
   ): Promise<void> {
     await this.withLockedTournament(
       tournamentId,
       allowedStatuses,
       async (transaction) => {
         await this.requireTeam(transaction, tournamentId, teamId)
+        if (captainUserId !== undefined) {
+          await this.requireCaptain(
+            transaction,
+            tournamentId,
+            teamId,
+            captainUserId,
+          )
+        }
         if (changes.name === undefined) {
           return
         }
@@ -545,6 +563,31 @@ class TournamentTeamsRepository {
       .execute()
     if (!result.length) {
       throw new TournamentError(ErrorCodes.notFound)
+    }
+  }
+
+  // The captain checked by the route may have left or handed the team on before the lock, so a captain's change checks
+  // again on what the lock lets it see
+  private async requireCaptain(
+    transaction: Transaction,
+    tournamentId: number,
+    teamId: number,
+    userId: number,
+  ): Promise<void> {
+    const result = await transaction
+      .select({ id: tournamentTeamMembersTable.id })
+      .from(tournamentTeamMembersTable)
+      .where(
+        and(
+          eq(tournamentTeamMembersTable.tournamentId, tournamentId),
+          eq(tournamentTeamMembersTable.teamId, teamId),
+          eq(tournamentTeamMembersTable.userId, userId),
+          eq(tournamentTeamMembersTable.isCaptain, true),
+        ),
+      )
+      .execute()
+    if (!result.length) {
+      throw new TournamentError(ErrorCodes.accessDenied)
     }
   }
 

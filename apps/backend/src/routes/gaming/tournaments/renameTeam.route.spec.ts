@@ -57,10 +57,13 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
     expect(response.statusCode).toBe(200)
     expect(findMembershipMock).toHaveBeenCalledWith(3, 5)
     expect(findTournamentMock).toHaveBeenCalledWith(3)
-    expect(updateTeamMock).toHaveBeenCalledWith(3, 7, { name: 'Team Rocket' }, [
-      TournamentStatus.REGISTRATION,
-      TournamentStatus.CHECK_IN,
-    ])
+    expect(updateTeamMock).toHaveBeenCalledWith(
+      3,
+      7,
+      { name: 'Team Rocket' },
+      [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN],
+      5,
+    )
   })
 
   it.each([

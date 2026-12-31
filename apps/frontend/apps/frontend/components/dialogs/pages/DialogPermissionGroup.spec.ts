@@ -228,7 +228,16 @@ describe('DialogPermissionGroup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
 
     const body = { name: 'Orga', routeNames: ['pollCreate', 'timetableCreate'] }
-    expect(apiUpdate).toHaveBeenCalledWith(5, body)
+    // the group as the list showed it, which the backend compares with the stored one
+    const loaded = {
+      name: 'Helpers',
+      routeNames: ['pollCreate', 'profileUpdate'],
+    }
+    expect(apiUpdate).toHaveBeenCalledWith(
+      5,
+      { ...body, loaded },
+      expect.any(Function),
+    )
     expect(apiCreate).not.toHaveBeenCalled()
     expect(view.emitted('edit')).toEqual([[{ ...body, id: 5 }]])
     expect(view.emitted('update:modelValue')).toEqual([[false]])
@@ -245,6 +254,24 @@ describe('DialogPermissionGroup', () => {
     expect(apiUpdate).toHaveBeenCalledOnce()
     expect(view.emitted('edit')).toBeUndefined()
     expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('should close and let the page reload when the group changed meanwhile', async () => {
+    apiUpdate.mockImplementation(
+      async (_id, _body, onError: (code: unknown) => boolean) => {
+        // the toast still shows why
+        expect(onError('permissionGroupChanged')).toBe(false)
+        return null
+      },
+    )
+    const view = renderDialog(helpers)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.edit' }),
+    )
+
+    expect(view.emitted('edit')).toHaveLength(1)
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
   // migrations grant to the predefined groups by their names
@@ -348,10 +375,18 @@ describe('DialogPermissionGroup', () => {
       }
       await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
 
-      expect(apiUpdate).toHaveBeenCalledWith(5, {
-        name: 'tournaments',
-        routeNames,
-      })
+      expect(apiUpdate).toHaveBeenCalledWith(
+        5,
+        {
+          name: 'tournaments',
+          routeNames,
+          loaded: {
+            name: 'tournaments',
+            routeNames: ['boardList', 'timetableCreate'],
+          },
+        },
+        expect.any(Function),
+      )
     },
   )
 

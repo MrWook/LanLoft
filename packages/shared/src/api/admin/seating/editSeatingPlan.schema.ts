@@ -60,8 +60,9 @@ export const layoutElementTypebox = Type.Object({
 export type LayoutElement = Static<typeof layoutElementTypebox>
 
 // The whole plan at once. confirmedRemovals names the occupants the admin agreed to unseat, a removed seat with anyone
-// else on it refuses the save
+// else on it refuses the save. version is the one the editor loaded, a save that came in meanwhile refuses this one.
 export const editSeatingPlanBodySchema = Type.Object({
+  version: Type.Integer({ minimum: 0 }),
   name: seatingPlanNameTypebox,
   widthCm: hallLengthTypebox,
   depthCm: hallLengthTypebox,

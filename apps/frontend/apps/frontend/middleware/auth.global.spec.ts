@@ -68,6 +68,19 @@ describe('auth.global middleware', () => {
     expect(navigateTo).not.toHaveBeenCalled()
   })
 
+  // the i18n module serves every page under the English prefix too, which no menu entry names
+  it('should abort navigating to the English copy of a protected page without permission', async () => {
+    await authMiddleware(route('/en/admin/users'), route('/general/rules'))
+
+    expect(abortNavigation).toHaveBeenCalled()
+  })
+
+  it('should send a logged out visitor from the English profile home', async () => {
+    await authMiddleware(route('/en/profile'), route('/en/profile'))
+
+    expect(navigateTo).toHaveBeenCalledWith('/')
+  })
+
   it('should send a protected page without permission home on page load', async () => {
     // on page load (or a reload) from and to are the same route
     await authMiddleware(

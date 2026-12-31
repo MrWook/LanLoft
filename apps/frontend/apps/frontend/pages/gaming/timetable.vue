@@ -42,6 +42,7 @@
       :data="editData!"
       @save="onAdded"
       @edit="onEdited"
+      @changed="refresh"
     />
     <DialogConfirm
       v-model="isConfirmDialogOpen"

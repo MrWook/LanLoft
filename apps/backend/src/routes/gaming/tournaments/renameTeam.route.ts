@@ -63,6 +63,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           request.params.teamId,
           { name: request.body.name.trim() },
           OPEN_STATUSES,
+          // checked again under the tournament's lock, as the captain may have left or handed the team on meanwhile
+          user.userId,
         )
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentTeamRename')

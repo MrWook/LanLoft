@@ -594,6 +594,7 @@ describe('GamedigGameServerPoll', () => {
       }
     }
 
+    // the clock moves on by an interval before every poll, as with the polls of the interval
     const pollOnce = async (
       fake: ReturnType<typeof setup>,
       poll = createPoll(undefined, {
@@ -601,9 +602,18 @@ describe('GamedigGameServerPoll', () => {
         onDown: fake.onDown,
       }),
     ) => {
+      vi.setSystemTime(Date.now() + GAME_SERVER_POLL_INTERVAL_MS)
       await poll.handlePolling()
       return poll
     }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
 
     it('should store the first state of a server that has no events yet', async () => {
       const fake = setup()
@@ -698,6 +708,23 @@ describe('GamedigGameServerPoll', () => {
 
       await pollOnce(fake, poll)
       expect(fake.events.map((event) => event.online)).toEqual([true, false])
+      expect(fake.onDown).not.toHaveBeenCalled()
+
+      await pollOnce(fake, poll)
+      expect(fake.onDown).toHaveBeenCalledTimes(1)
+    })
+
+    it('should not count a down poll that pollNow runs right after the first as the second', async () => {
+      const fake = setup({ online: true, at: new Date() })
+      const poll = createPoll(undefined, {
+        statusEvents: fake.statusEvents,
+        onDown: fake.onDown,
+      })
+      answer(false)
+      await pollOnce(fake, poll)
+
+      vi.setSystemTime(Date.now() + 2000)
+      await poll.pollNow()
       expect(fake.onDown).not.toHaveBeenCalled()
 
       await pollOnce(fake, poll)

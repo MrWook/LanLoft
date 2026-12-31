@@ -38,7 +38,14 @@ export const createSeatingPlan = async (
   const { id } = (await response.json()) as { id: number }
 
   const saveResponse = await request.put(apiUrl(`/admin/seating/${id}`), {
-    data: { name, ...hall, elements: layout, confirmedRemovals: [] },
+    // the plan was just created, so no layout save came in before this one
+    data: {
+      version: 0,
+      name,
+      ...hall,
+      elements: layout,
+      confirmedRemovals: [],
+    },
   })
   expect(saveResponse.status()).toBe(200)
   return id

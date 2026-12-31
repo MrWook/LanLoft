@@ -8,6 +8,8 @@ export const seatingPlansTable = mysqlTable('seatingPlans', {
   widthCm: int('widthCm').notNull(),
   depthCm: int('depthCm').notNull(),
   isActive: boolean('isActive').notNull().default(false),
+  // Raised by every layout save, so a save can tell that another one came in since its editor loaded the plan
+  version: int('version').default(0).notNull(),
 })
 
 export default seatingPlansTable

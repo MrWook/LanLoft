@@ -35,6 +35,7 @@ const plan = toDraft({
   widthCm: 1200,
   depthCm: 1960,
   isActive: false,
+  version: 0,
   elements: [table(1, 100, 1), table(2, 400, 2)],
 })
 

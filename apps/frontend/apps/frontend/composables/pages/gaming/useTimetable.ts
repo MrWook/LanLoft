@@ -5,7 +5,10 @@ import {
   type TimetableEntry,
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { type CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
-import { type EditTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/editTimetable.schema'
+import {
+  type EditTimetableBodySchema,
+  type EditTimetablePayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/editTimetable.schema'
 import { type ListTimetableRemindersPayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetableReminders.schema'
 import { type RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/timetable/removeTimetable.schema'
 
@@ -23,13 +26,20 @@ export default function useTimetable() {
     })
   }
 
-  const apiUpdate = async (id: number, body: Omit<TimetableEntry, 'id'>) => {
+  // The error handler lets the dialog close on an entry that changed meanwhile.
+  const apiUpdate = async (
+    id: number,
+    body: EditTimetableBodySchema,
+    onError?: (code: unknown) => boolean,
+  ) => {
     return await useApiCall<EditTimetablePayloadSchema>(
       `${apiBasePath}/${id}`,
       {
         method: 'put',
         body,
       },
+      undefined,
+      onError,
     )
   }
   const apiDelete = async (id: number) => {

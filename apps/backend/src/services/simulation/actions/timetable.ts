@@ -95,6 +95,12 @@ const timetable: SimulationAction = {
             details: shifted.details,
             start: addMinutes(shifted.start, SHIFT_MINUTES).toISOString(),
             end: addMinutes(shifted.end, SHIFT_MINUTES).toISOString(),
+            loaded: {
+              title: shifted.title,
+              details: shifted.details,
+              start: shifted.start.toISOString(),
+              end: shifted.end.toISOString(),
+            },
           },
         }),
       )

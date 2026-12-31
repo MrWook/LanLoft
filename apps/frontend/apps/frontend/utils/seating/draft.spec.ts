@@ -14,6 +14,7 @@ describe('toDraft', () => {
         widthCm: 1200,
         depthCm: 1960,
         isActive: true,
+        version: 0,
         elements: [
           {
             id: 7,

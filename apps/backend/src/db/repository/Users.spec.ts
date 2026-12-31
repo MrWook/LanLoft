@@ -1114,6 +1114,32 @@ describe('UsersRepository', () => {
       )
     })
 
+    it('approves nobody when the check refuses one of the users', async () => {
+      const first = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.REGISTERED,
+      })
+      const second = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.REGISTERED,
+      })
+      const checked: number[] = []
+
+      await expect(
+        usersRepository.approve([first.id, second.id], async (user) => {
+          checked.push(user.permissionGroupId)
+          if (checked.length === 2) {
+            throw new Error('refused')
+          }
+        }),
+      ).rejects.toThrow('refused')
+
+      expect(checked).toEqual([permissionGroup.id, permissionGroup.id])
+      expect((await usersRepository.findById(first.id))?.status).toBe(
+        UserStatus.REGISTERED,
+      )
+    })
+
     it('approves nothing for an empty list', async () => {
       expect(await usersRepository.approve([])).toEqual([])
     })

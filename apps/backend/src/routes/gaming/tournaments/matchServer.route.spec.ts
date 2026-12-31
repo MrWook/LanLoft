@@ -97,6 +97,28 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/server', () => {
     expect(setGameServerMock).not.toHaveBeenCalled()
   })
 
+  it('should answer a game server removed after the check with not found', async () => {
+    vi.spyOn(GameServersRepository.prototype, 'findById').mockResolvedValue(
+      gameServer,
+    )
+    vi.spyOn(
+      TournamentMatchesRepository.prototype,
+      'setGameServer',
+    ).mockRejectedValue(
+      Object.assign(
+        new Error(
+          'Cannot add or update a child row: a foreign key constraint fails (`tournamentMatches_gameServerId_gameServers_id_fkey`)',
+        ),
+        { code: 'ER_NO_REFERENCED_ROW_2' },
+      ),
+    )
+
+    const response = await setServer({ gameServerId: 12 })
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json().code).toBe('gameServerNotFound')
+  })
+
   it('should answer 404 for a match that is not in the tournament', async () => {
     vi.spyOn(GameServersRepository.prototype, 'findById').mockResolvedValue(
       gameServer,

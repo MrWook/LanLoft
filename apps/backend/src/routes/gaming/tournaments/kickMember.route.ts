@@ -50,13 +50,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      // The member has to be one of this team, the captain has no say over the other teams
+      // The member has to be one of this team, the captain has no say over the other teams. The captain is checked
+      // again under the tournament's lock, as they may have left or handed the team on meanwhile
       try {
         await new TournamentTeamsRepository(fastify.db).removeMember(
           id,
           memberId,
           OPEN_STATUSES,
           teamId,
+          user.userId,
         )
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentTeamKick')

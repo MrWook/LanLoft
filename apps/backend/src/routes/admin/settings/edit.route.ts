@@ -4,6 +4,7 @@ import {
   editSettingsPayloadSchema,
 } from '@repo/shared/src/api/admin/settings/editSettings.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import SettingsRepository from '../../../db/repository/Settings'
 import saveSettings from '../../../services/settings/saveSettings'
 
 // the zones Intl knows, the frontend formats every date in this one
@@ -45,17 +46,42 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
+      const settingsRepository = new SettingsRepository(fastify.db)
+      // A key the body leaves out keeps its stored value, so the checks below look at what the settings will hold
+      const valueAfterSave = async (
+        name:
+          'quietHoursStart' | 'quietHoursEnd' | 'lanPartyStart' | 'lanPartyEnd',
+      ) => {
+        const sent = request.body.settings[name]
+        if (sent !== undefined) {
+          return sent
+        }
+        return (await settingsRepository.findValue(name)) ?? ''
+      }
+
       // With one time only there would silently be no night, so both are saved or none; an empty time is no time.
       const { quietHoursStart, quietHoursEnd } = request.body.settings
-      const hasStart = quietHoursStart !== undefined && quietHoursStart !== ''
-      const hasEnd = quietHoursEnd !== undefined && quietHoursEnd !== ''
-      const isHalfNight =
-        (quietHoursStart !== undefined || quietHoursEnd !== undefined) &&
-        hasStart !== hasEnd
-      if (isHalfNight) {
-        throw fastify.customErrors.settingsQuietHoursInvalid({
-          origin: 'settingsEdit',
-        })
+      if (quietHoursStart !== undefined || quietHoursEnd !== undefined) {
+        const hasStart = (await valueAfterSave('quietHoursStart')) !== ''
+        const hasEnd = (await valueAfterSave('quietHoursEnd')) !== ''
+        if (hasStart !== hasEnd) {
+          throw fastify.customErrors.settingsQuietHoursInvalid({
+            origin: 'settingsEdit',
+          })
+        }
+      }
+
+      // The days come as yyyy-MM-dd or as midnight UTC, whose first ten characters compare as text the way the days
+      // compare; a party of one day starts and ends on the same day, like the archive takes it.
+      const { lanPartyStart, lanPartyEnd } = request.body.settings
+      if (lanPartyStart !== undefined || lanPartyEnd !== undefined) {
+        const start = (await valueAfterSave('lanPartyStart')).slice(0, 10)
+        const end = (await valueAfterSave('lanPartyEnd')).slice(0, 10)
+        if (start !== '' && end !== '' && start > end) {
+          throw fastify.customErrors.settingsPartyDatesInvalid({
+            origin: 'settingsEdit',
+          })
+        }
       }
 
       // the schema coerced the interval to a number, the table stores every value as text

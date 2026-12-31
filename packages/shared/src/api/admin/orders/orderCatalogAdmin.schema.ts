@@ -35,10 +35,14 @@ export const orderItemBodySchema = Type.Object({
 })
 
 // An edit names the stock its form was loaded with: orders and restocks change the stock while the form is open, so a
-// stock left as loaded keeps the current one, and a changed one is refused once the stock moved meanwhile
+// stock left as loaded keeps the current one, and a changed one is refused once the stock moved meanwhile. The loaded
+// stock has no maximum, so a stock stored above it before the cap existed can still be edited down.
 export const orderItemEditBodySchema = Type.Object({
   ...orderItemBodySchema.properties,
-  loadedStock: nullableStockTypebox,
+  loadedStock: Type.Unsafe<number | null>({
+    type: ['integer', 'null'],
+    minimum: 0,
+  }),
 })
 
 export const orderBundleBodySchema = Type.Object({

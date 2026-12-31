@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import isDuplicateEntry from '../isDuplicateEntry'
+import PermissionGroupChangedError from '../../services/permissionGroups/PermissionGroupChangedError'
 import { randomUUID } from 'node:crypto'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import PermissionsTestRepository from '~/tests/db/repositories/PermissionsTest'
@@ -132,6 +133,10 @@ describe('PermissionGroupsRepository', () => {
       { name },
       ['timetableCreate', 'timetableEdit'],
       ['timetableCreate', 'timetableEdit', 'timetableDelete'],
+      {
+        name: seeded.name,
+        routeNames: ['timetableDelete', 'timetableCreate'],
+      },
     )
 
     expect(await repository.findById(seeded.id)).toEqual({
@@ -157,6 +162,7 @@ describe('PermissionGroupsRepository', () => {
       { name: seeded.name },
       [],
       ['pollVote'],
+      { name: seeded.name, routeNames: ['profileUpdate'] },
     )
 
     // the name stays, which counts as found all the same
@@ -173,6 +179,7 @@ describe('PermissionGroupsRepository', () => {
       { name: seeded.name },
       ['pollVote'],
       ['pollVote'],
+      { name: seeded.name, routeNames: [] },
     )
 
     expect(isUpdated).toBe(false)
@@ -184,7 +191,10 @@ describe('PermissionGroupsRepository', () => {
     const other = await repository.seedEntry()
 
     await expect(
-      repository.update(edited.id, { name: other.name }, [], []),
+      repository.update(edited.id, { name: other.name }, [], [], {
+        name: edited.name,
+        routeNames: [],
+      }),
     ).rejects.toSatisfy((error) => isDuplicateEntry(error, 'name'))
   })
 
@@ -196,10 +206,42 @@ describe('PermissionGroupsRepository', () => {
       routeName: 'pollVote',
     })
 
-    await repository.update(edited.id, { name: edited.name }, [], ['pollVote'])
+    await repository.update(
+      edited.id,
+      { name: edited.name },
+      [],
+      ['pollVote'],
+      {
+        name: edited.name,
+        routeNames: [],
+      },
+    )
 
     expect(await routeNamesOf(other.id)).toEqual(['pollVote'])
   })
+
+  it.each([
+    ['a name', { name: 'renamed' }],
+    ['a permission', { routeNames: [] }],
+  ])(
+    'should refuse a group whose %s changed since it was loaded',
+    async (_, change) => {
+      const seeded = await repository.seedEntry()
+      await permissionsRepository.seedEntry({
+        permissionGroupId: seeded.id,
+        routeName: 'pollVote',
+      })
+
+      await expect(
+        repository.update(seeded.id, { name: seeded.name }, [], ['pollVote'], {
+          name: seeded.name,
+          routeNames: ['pollVote'],
+          ...change,
+        }),
+      ).rejects.toBeInstanceOf(PermissionGroupChangedError)
+      expect(await routeNamesOf(seeded.id)).toEqual(['pollVote'])
+    },
+  )
 
   it('should remove a group together with its permissions', async () => {
     const seeded = await repository.seedEntry()

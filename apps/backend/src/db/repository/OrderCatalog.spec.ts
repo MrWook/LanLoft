@@ -9,7 +9,10 @@ import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import ordersTable from '~/src/db/schema/orders/orders'
 import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
-import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  ORDER_STOCK_MAX,
+  PaymentMethodKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 import type {
   OrderBundleBody,
   OrderItemBody,
@@ -635,6 +638,18 @@ describe('OrderCatalogRepository', () => {
       expect(await repository.restock(unlimitedId, 5)).toBeNull()
       expect(await repository.findItemStock(unlimitedId)).toBeNull()
       expect(await repository.restock(2147483647, 5)).toBeNull()
+    })
+
+    it('should refuse a restock past the maximum stock and change nothing', async () => {
+      const id = await seedItem({ stock: ORDER_STOCK_MAX - 4 })
+
+      await expectOrderError(
+        repository.restock(id, 5),
+        ErrorCodes.orderStockTooHigh,
+      )
+      expect(await repository.findItemStock(id)).toBe(ORDER_STOCK_MAX - 4)
+
+      expect(await repository.restock(id, 4)).toBe(ORDER_STOCK_MAX)
     })
   })
 

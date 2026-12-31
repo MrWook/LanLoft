@@ -55,6 +55,7 @@ export enum ErrorCodes {
   permissionGroupAlreadyExists = 'permissionGroupAlreadyExists',
   permissionGroupInUse = 'permissionGroupInUse',
   permissionGroupProtected = 'permissionGroupProtected',
+  permissionGroupChanged = 'permissionGroupChanged',
   announcementRecipientNotFound = 'announcementRecipientNotFound',
   seatingSeatTaken = 'seatingSeatTaken',
   seatingOccupantChanged = 'seatingOccupantChanged',
@@ -62,6 +63,7 @@ export enum ErrorCodes {
   seatingLayoutInvalid = 'seatingLayoutInvalid',
   seatingOccupiedSeatRemoved = 'seatingOccupiedSeatRemoved',
   seatingPlanActive = 'seatingPlanActive',
+  seatingPlanChanged = 'seatingPlanChanged',
   gameSearchNotOpen = 'gameSearchNotOpen',
   gameSearchFull = 'gameSearchFull',
   gameSearchNotCreator = 'gameSearchNotCreator',
@@ -70,8 +72,10 @@ export enum ErrorCodes {
   gameSearchAlreadyCreated = 'gameSearchAlreadyCreated',
   settingsTimeZoneInvalid = 'settingsTimeZoneInvalid',
   settingsQuietHoursInvalid = 'settingsQuietHoursInvalid',
+  settingsPartyDatesInvalid = 'settingsPartyDatesInvalid',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
+  orderStockTooHigh = 'orderStockTooHigh',
   orderLineTooLarge = 'orderLineTooLarge',
   orderBundleContentTooLarge = 'orderBundleContentTooLarge',
   orderPaymentMethodUnavailable = 'orderPaymentMethodUnavailable',
@@ -109,6 +113,7 @@ export enum ErrorCodes {
   dutyShiftTaken = 'dutyShiftTaken',
   dutyShiftHolderChanged = 'dutyShiftHolderChanged',
   timetableEntryInvalid = 'timetableEntryInvalid',
+  timetableEntryChanged = 'timetableEntryChanged',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
@@ -136,6 +141,8 @@ export enum ErrorCodes {
   simulationRunning = 'simulationRunning',
   simulationSuspended = 'simulationSuspended',
   userChanged = 'userChanged',
+  permissionGroupNotFound = 'permissionGroupNotFound',
+  gameServerNotFound = 'gameServerNotFound',
 }
 
 interface ErrorDefinition {
@@ -323,6 +330,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message:
       'A predefined permission group keeps its name, and the groups of the attendees and the admins cannot be deleted.',
   },
+  [ErrorCodes.permissionGroupChanged]: {
+    message: 'The permission group has changed since it was loaded',
+    httpCode: 409,
+  },
   [ErrorCodes.announcementRecipientNotFound]: {
     message: 'One of the recipients of the announcement does not exist',
   },
@@ -341,6 +352,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.seatingOccupiedSeatRemoved]: {
     message: 'Someone sits on a seat the layout removes',
+  },
+  [ErrorCodes.seatingPlanChanged]: {
+    message: 'The seating plan has changed since it was loaded',
+    httpCode: 409,
   },
   [ErrorCodes.seatingPlanActive]: {
     message:
@@ -370,11 +385,18 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.settingsQuietHoursInvalid]: {
     message: 'The default night needs both times or none',
   },
+  [ErrorCodes.settingsPartyDatesInvalid]: {
+    message: 'The party starts after it ends',
+  },
   [ErrorCodes.orderItemUnavailable]: {
     message: "An item or bundle of the order isn't available",
   },
   [ErrorCodes.orderOutOfStock]: {
     message: 'Not enough in stock',
+  },
+  [ErrorCodes.orderStockTooHigh]: {
+    message: 'The stock would exceed its maximum',
+    httpCode: 409,
   },
   [ErrorCodes.orderLineTooLarge]: {
     message: 'An item or bundle is ordered more often than one line allows',
@@ -498,6 +520,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.timetableEntryInvalid]: {
     message: 'A timetable entry must end after it starts',
   },
+  [ErrorCodes.timetableEntryChanged]: {
+    message: 'The timetable entry changed since it was loaded',
+    httpCode: 409,
+  },
   [ErrorCodes.helpDeskTooManyOpen]: {
     message: 'There are already too many help desk tickets open',
   },
@@ -599,6 +625,15 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.userChanged]: {
     message: 'The user changed since the form was opened',
     httpCode: 409,
+  },
+  // Removed between loading the form and saving it
+  [ErrorCodes.permissionGroupNotFound]: {
+    message: 'The permission group could not be found',
+    httpCode: 404,
+  },
+  [ErrorCodes.gameServerNotFound]: {
+    message: 'The game server could not be found',
+    httpCode: 404,
   },
 }
 

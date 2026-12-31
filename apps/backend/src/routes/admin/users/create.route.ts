@@ -7,10 +7,13 @@ import {
 } from '@repo/shared/src/api/admin/users/createUser.schema'
 import UsersRepository from '../../../db/repository/Users'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
+import isMissingReference from '../../../db/isMissingReference'
 import { EnvironmentKey } from '../../../fastify/plugins/env'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
 
 const USERNAME_INDEX = 'username'
+const PERMISSION_GROUP_FOREIGN_KEY =
+  'users_permissionGroupId_permissionGroups_id_fk'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -73,6 +76,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       } catch (error) {
         if (isDuplicateEntry(error, USERNAME_INDEX)) {
           throw fastify.customErrors.usernameTaken({ origin: 'usersCreate' })
+        }
+        // the group was removed after the requester's check, which takes an unknown group for the user group
+        if (isMissingReference(error, PERMISSION_GROUP_FOREIGN_KEY)) {
+          throw fastify.customErrors.permissionGroupNotFound({
+            origin: 'usersCreate',
+          })
         }
         throw error
       }
