@@ -18,12 +18,14 @@ import {
   createOrderItem,
   createPaymentMethod,
   euros,
+  offerCard,
   ordersAdminPath,
+  ordersPath,
   placeOrder,
   removeCatalogLeftovers,
   removeOrderLeftovers,
 } from '../../support/orders'
-import { selectOption, showAllRows } from '../../support/vuetify'
+import { selectOption, showAllRows, typeOption } from '../../support/vuetify'
 
 const adminLabels = de.pages.ordersAdmin
 
@@ -52,9 +54,13 @@ test.afterEach(async ({ request }) => {
     () =>
       removeCatalogLeftovers(
         request,
-        [bundleName, itemName, otherItemName, paymentMethodName].flatMap(
-          (name) => [name, `${name}-edited`],
-        ),
+        [
+          bundleName,
+          itemName,
+          otherItemName,
+          `${base}-milk`,
+          paymentMethodName,
+        ].flatMap((name) => [name, `${name}-edited`]),
       ),
   )
 })
@@ -267,4 +273,56 @@ test('the admin adds a balance payment method in the dialog and edits it into an
     labels.isInactive,
   )
   await expect(row).toHaveCount(0)
+})
+
+test('tags an item and filters the shop by it', async ({ page, request }) => {
+  const labels = de.pages.orders
+  const taggedName = `${base}-milk`
+  const milkTagId = 11
+  await createOrderItem(request, { name: itemName })
+  await createOrderItem(request, { name: taggedName, tagIds: [milkTagId] })
+
+  await openTab(page, 'items')
+  await page.getByTestId('dialog-open-add').click()
+  const dialog = page.getByRole('dialog')
+  await dialog
+    .getByLabel(adminLabels.items.name, { exact: true })
+    .fill(otherItemName)
+  await dialog.getByLabel(adminLabels.items.price, { exact: true }).fill('1.50')
+  await typeOption(
+    dialog.getByRole('combobox', { name: labels.itemTags }),
+    labels.tags.vegan,
+  )
+  await dialog.getByRole('button', { name: de.form.submit }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await page.goto(ordersPath)
+  await waitForHydration(page)
+  const veganItem = offerCard(page, otherItemName)
+  const plainItem = offerCard(page, itemName)
+  const milkItem = offerCard(page, taggedName)
+  await expect(veganItem).toBeVisible()
+  await expect(plainItem).toBeVisible()
+  await expect(milkItem).toBeVisible()
+
+  const filter = page.getByTestId('order-tag-filter')
+  const veganChip = filter
+    .getByTestId('order-tag-filter-diets')
+    .getByText(labels.tags.vegan, { exact: true })
+  await veganChip.click()
+  await expect(veganItem).toBeVisible()
+  await expect(plainItem).toHaveCount(0)
+  await expect(milkItem).toHaveCount(0)
+
+  // a second click takes the chip off again
+  await veganChip.click()
+  await expect(plainItem).toBeVisible()
+
+  await typeOption(
+    filter.getByRole('combobox', { name: labels.filter.without }),
+    labels.tags.milk,
+  )
+  await expect(milkItem).toHaveCount(0)
+  await expect(plainItem).toBeVisible()
+  await expect(veganItem).toBeVisible()
 })

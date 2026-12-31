@@ -40,6 +40,7 @@ import seatingSeatsTable from '../../src/db/schema/seating/seatingSeats'
 import seatingOccupantsTable from '../../src/db/schema/seating/seatingOccupants'
 import paymentMethodsTable from '../../src/db/schema/orders/paymentMethods'
 import itemsTable from '../../src/db/schema/orders/items'
+import itemTagAssociationsTable from '../../src/db/schema/orders/itemTagAssociations'
 import itemGroupsTable from '../../src/db/schema/orders/itemGroups'
 import itemGroupAssociationsTable from '../../src/db/schema/orders/itemGroupAssociations'
 import ordersTable from '../../src/db/schema/orders/orders'
@@ -1356,6 +1357,17 @@ const seedOrders = async (
         price: 800,
         stock: null,
       },
+    ])
+    .execute()
+
+  // The tags have the fixed ids of ITEM_TAGS: 2 vegan, 3 caffeine, 5 gluten, 11 milk
+  await db
+    .insert(itemTagAssociationsTable)
+    .values([
+      { itemId: 1, itemTagId: 3 },
+      { itemId: 3, itemTagId: 2 },
+      { itemId: 4, itemTagId: 5 },
+      { itemId: 4, itemTagId: 11 },
     ])
     .execute()
 
