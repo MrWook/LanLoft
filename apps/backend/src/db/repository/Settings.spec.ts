@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import SettingsTestRepository from '../../../tests/db/repositories/SettingsTest'
-import getDrizzleClient, {
-  DrizzleSetup,
-} from '../../../tests/setup/getDrizzleClient'
+import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
 describe('SettingsRepository', () => {
   let drizzleSetup: DrizzleSetup

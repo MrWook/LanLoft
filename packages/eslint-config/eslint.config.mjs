@@ -13,7 +13,8 @@ export default defineConfig([
   globalIgnores([
     '**/node_modules',
     '**/dist',
-    'test/coverage',
+    'tests/coverage',
+    'tests/reports',
     '**/http',
     '**/.turbo',
     '**/migrations',

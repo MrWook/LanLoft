@@ -1,9 +1,14 @@
 {
   "extends": "@repo/typescript-config/base.json",
   "exclude": ["node_modules"],
+  "compilerOptions": {
+    "paths": {
+      "~/*": ["./*"]
+    }
+  },
   "include": [
     "src",
-    "specs",
+    "tests",
     "@types",
     "./drizzle.config.ts",
     "./vite.config.mts",
