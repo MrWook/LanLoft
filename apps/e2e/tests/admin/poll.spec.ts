@@ -1,6 +1,5 @@
 import {
   type APIRequestContext,
-  type Browser,
   expect,
   type Page,
   test,
@@ -11,8 +10,8 @@ import {
   removeLeftovers,
   uniqueName,
 } from '../../support/api'
+import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
-import { submitLogin } from '../../support/login'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 import { pollCard } from '../../support/poll'
 
@@ -31,14 +30,9 @@ interface UserEntry {
   username: string
 }
 
-interface TypeList {
-  permissionGroups: { id: number; name: string }[]
-}
-
 const labels = de.pages.poll
 const itemLabel = (number: number) =>
   labels.dialog.item.replace('{number}', String(number))
-const password = 'E2e-Password-1234!'
 let title: string
 let username: string
 let adminRequest: APIRequestContext
@@ -68,32 +62,6 @@ const voteAsAdmin = async (poll: PollEntry, itemName: string) => {
     { data: { itemIds: [item.id] } },
   )
   expect(response.status()).toBe(200)
-}
-
-// An attendee in the user group, which may vote but not manage polls
-const loginAsAttendee = async (browser: Browser) => {
-  const typesResponse = await adminRequest.get(apiUrl('/types'))
-  const { permissionGroups } = (await typesResponse.json()) as TypeList
-  const userGroup = permissionGroups.find((group) => group.name === 'user')
-  const response = await adminRequest.post(apiUrl('/admin/users'), {
-    data: {
-      username,
-      password,
-      permissionGroupId: userGroup!.id,
-      status: 'active',
-    },
-  })
-  expect(response.status()).toBe(200)
-
-  const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
-  })
-  const attendee = await context.newPage()
-  await attendee.goto('/general/poll')
-  await waitForHydration(attendee)
-  await submitLogin(attendee, username, password)
-  await expect(attendee.getByTestId('toast')).toContainText(de.login.success)
-  return { context, attendee }
 }
 
 const resultOf = (page: Page, itemName: string) =>
@@ -208,7 +176,12 @@ test('an attendee votes once and sees the results come in live', async ({
   browser,
 }) => {
   const poll = await createPoll()
-  const { context, attendee } = await loginAsAttendee(browser)
+  const { context, attendee } = await loginAsAttendee(
+    browser,
+    adminRequest,
+    '/general/poll',
+    username,
+  )
   await waitForLiveUpdates(attendee)
   const card = pollCard(attendee, title)
 

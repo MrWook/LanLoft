@@ -1,0 +1,55 @@
+import { type APIRequestContext, type Browser, expect } from '@playwright/test'
+import { apiUrl, uniqueName } from './api'
+import de from './i18n'
+import { submitLogin } from './login'
+import { waitForHydration } from './nuxt'
+
+interface TypeList {
+  permissionGroups: { id: number; name: string }[]
+}
+
+export const attendeePassword = 'E2e-Password-1234!'
+
+// An attendee in the user group, who may take part (vote, sign up, report) but not manage anything. The request needs
+// the admin session, the attendee logs in through the page in a browser context of their own, which the caller closes.
+// A test removes the user afterwards, so it names it (`username`) in a way its cleanup finds, even when the login
+// fails: the user exists as soon as the request returned, the context is closed here when the login throws.
+export const loginAsAttendee = async (
+  browser: Browser,
+  request: APIRequestContext,
+  path: string,
+  username = uniqueName('attendee'),
+) => {
+  const typesResponse = await request.get(apiUrl('/types'))
+  expect(typesResponse.status()).toBe(200)
+  const { permissionGroups } = (await typesResponse.json()) as TypeList
+  const userGroup = permissionGroups.find((group) => group.name === 'user')
+  if (!userGroup) {
+    throw new Error('There is no permission group "user", has the seed run?')
+  }
+
+  const response = await request.post(apiUrl('/admin/users'), {
+    data: {
+      username,
+      password: attendeePassword,
+      permissionGroupId: userGroup.id,
+      status: 'active',
+    },
+  })
+  expect(response.status()).toBe(200)
+
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  })
+  try {
+    const attendee = await context.newPage()
+    await attendee.goto(path)
+    await waitForHydration(attendee)
+    await submitLogin(attendee, username, attendeePassword)
+    await expect(attendee.getByTestId('toast')).toContainText(de.login.success)
+    return { context, attendee, username }
+  } catch (error) {
+    await context.close()
+    throw error
+  }
+}

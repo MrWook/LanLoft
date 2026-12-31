@@ -13,12 +13,12 @@ import {
   removeLeftovers,
   uniqueName,
 } from '../../support/api'
+import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 import {
   addGuestTeam,
   createTournament,
-  loginAsAttendee,
   matchTeamRow,
   setTournamentStatus,
   signUpSolo,
@@ -59,24 +59,42 @@ test.beforeEach(async () => {
   contexts = []
 })
 
-test.afterEach(async () => {
-  for (const context of contexts) {
-    await context.close()
+// Runs every step, also when one of the steps before failed, and fails with all the failures
+const runAll = async (...steps: (() => Promise<unknown>)[]) => {
+  const errors: unknown[] = []
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (error) {
+      errors.push(error)
+    }
   }
-  // the tournaments first, the attendees are members of their teams
-  await removeLeftovers<TournamentEntry>(
-    adminRequest,
-    '/gaming/tournaments',
-    (tournament) => tournament.name.startsWith(base),
-    (tournament) => `/gaming/tournaments/${tournament.id}`,
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'The cleanup of the test failed')
+  }
+}
+
+test.afterEach(async () => {
+  await runAll(
+    // the contexts of the attendees, closing one that is gone already is no failure
+    () => Promise.allSettled(contexts.map((context) => context.close())),
+    // the tournaments first, the attendees are members of their teams
+    () =>
+      removeLeftovers<TournamentEntry>(
+        adminRequest,
+        '/gaming/tournaments',
+        (tournament) => tournament.name.startsWith(base),
+        (tournament) => `/gaming/tournaments/${tournament.id}`,
+      ),
+    () =>
+      removeLeftovers<UserEntry>(
+        adminRequest,
+        '/admin/users',
+        (user) => user.username.startsWith(base),
+        (user) => `/admin/users/${user.id}`,
+      ),
+    () => adminRequest.dispose(),
   )
-  await removeLeftovers<UserEntry>(
-    adminRequest,
-    '/admin/users',
-    (user) => user.username.startsWith(base),
-    (user) => `/admin/users/${user.id}`,
-  )
-  await adminRequest.dispose()
 })
 
 const loginAttendee = async (
@@ -133,10 +151,18 @@ const startDuel = async (browser: Browser) => {
   const id = await createTournament(adminRequest, { name: base })
   await setTournamentStatus(adminRequest, id, 'registration')
   const path = `/gaming/tournaments/${id}`
-  const [first, second] = await Promise.all([
+  // Both logins are settled before a failure ends the test, so the cleanup does not run while the other one is still
+  // creating its user
+  const logins = await Promise.allSettled([
     loginAttendee(browser, path, 'a'),
     loginAttendee(browser, path, 'b'),
   ])
+  const [first, second] = logins.map((login) => {
+    if (login.status === 'rejected') {
+      throw login.reason as Error
+    }
+    return login.value
+  })
 
   await signUpSolo(first.context.request, id)
   await signUpSolo(second.context.request, id)

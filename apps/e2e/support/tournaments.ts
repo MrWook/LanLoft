@@ -1,13 +1,5 @@
-import {
-  type APIRequestContext,
-  type Browser,
-  expect,
-  type Page,
-} from '@playwright/test'
+import { type APIRequestContext, expect, type Page } from '@playwright/test'
 import { apiUrl, uniqueName } from './api'
-import de from './i18n'
-import { submitLogin } from './login'
-import { waitForHydration } from './nuxt'
 
 interface TournamentBody {
   name: string
@@ -21,12 +13,6 @@ interface TournamentBody {
   rules: string
   settings: Record<string, unknown>
 }
-
-interface TypeList {
-  permissionGroups: { id: number; name: string }[]
-}
-
-export const attendeePassword = 'E2e-Password-1234!'
 
 const tournamentsPath = (id: number) => `/gaming/tournaments/${id}`
 
@@ -94,38 +80,6 @@ export const signUpSolo = async (request: APIRequestContext, id: number) => {
     data: {},
   })
   expect(response.status()).toBe(200)
-}
-
-// An attendee in the user group, who may sign up and report results but not manage tournaments. The request needs the
-// admin session, the attendee logs in through the page in a browser context of their own, which the test closes.
-export const loginAsAttendee = async (
-  browser: Browser,
-  request: APIRequestContext,
-  path: string,
-  username = uniqueName('tournament-attendee'),
-) => {
-  const typesResponse = await request.get(apiUrl('/types'))
-  const { permissionGroups } = (await typesResponse.json()) as TypeList
-  const userGroup = permissionGroups.find((group) => group.name === 'user')
-  const response = await request.post(apiUrl('/admin/users'), {
-    data: {
-      username,
-      password: attendeePassword,
-      permissionGroupId: userGroup!.id,
-      status: 'active',
-    },
-  })
-  expect(response.status()).toBe(200)
-
-  const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
-  })
-  const attendee = await context.newPage()
-  await attendee.goto(path)
-  await waitForHydration(attendee)
-  await submitLogin(attendee, username, attendeePassword)
-  await expect(attendee.getByTestId('toast')).toContainText(de.login.success)
-  return { context, attendee, username }
 }
 
 // A tournament on the list page by its name
