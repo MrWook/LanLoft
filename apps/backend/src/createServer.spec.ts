@@ -430,7 +430,7 @@ describe('routes', () => {
       expect(asOrga.statusCode).toBe(200)
       expect(asAttendee.statusCode).toBe(403)
       expect(edit.statusCode).toBe(403)
-      expect(await liveUpdate).toEqual({ topics: ['markup'] })
+      expect(await liveUpdate).toEqual({ type: 'topics', topics: ['markup'] })
     })
 
     it('should let a tournaments member create a tournament and keep the attendee permissions', async () => {
@@ -468,7 +468,10 @@ describe('routes', () => {
       expect(asMember.statusCode).toBe(200)
       expect(asAttendee.statusCode).toBe(403)
       expect(board.statusCode).toBe(200)
-      expect(await liveUpdate).toEqual({ topics: ['tournaments'] })
+      expect(await liveUpdate).toEqual({
+        type: 'topics',
+        topics: ['tournaments'],
+      })
     })
 
     it('should let the entrance desk approve users but not create them', async () => {
@@ -509,6 +512,7 @@ describe('routes', () => {
       expect(create.statusCode).toBe(403)
       // the announcements for the notification that tells the approved user
       expect(await liveUpdate).toEqual({
+        type: 'topics',
         topics: ['announcements', 'attendees', 'users'],
       })
     })
@@ -535,7 +539,10 @@ describe('routes', () => {
         },
       })
       expect(group.statusCode).toBe(200)
-      expect(await groupUpdate).toEqual({ topics: ['permissionGroups'] })
+      expect(await groupUpdate).toEqual({
+        type: 'topics',
+        topics: ['permissionGroups'],
+      })
 
       const liveUpdate = nextLiveUpdate()
       const post = await app.inject({
@@ -561,7 +568,7 @@ describe('routes', () => {
 
       expect(asAttendee.statusCode).toBe(403)
       expect(asModerator.statusCode).toBe(200)
-      expect(await liveUpdate).toEqual({ topics: ['board'] })
+      expect(await liveUpdate).toEqual({ type: 'topics', topics: ['board'] })
     })
 
     // the admin page shows the name of a permission or an area when it has no label, a new route gets one here
@@ -673,7 +680,7 @@ describe('routes', () => {
         200,
       )
 
-      expect(await liveUpdate).toEqual({ topics: ['board'] })
+      expect(await liveUpdate).toEqual({ type: 'topics', topics: ['board'] })
     })
   })
 
@@ -830,7 +837,7 @@ describe('routes', () => {
       })
 
       expect(response.statusCode).toBe(200)
-      expect(await nextMessage).toEqual({ topics: ['playing'] })
+      expect(await nextMessage).toEqual({ type: 'topics', topics: ['playing'] })
     })
 
     it('should tell the clients about the topics of a route once it succeeded', async () => {
@@ -843,7 +850,10 @@ describe('routes', () => {
       })
 
       expect(response.statusCode).toBe(200)
-      expect(await nextMessage).toEqual({ topics: ['feedback'] })
+      expect(await nextMessage).toEqual({
+        type: 'topics',
+        topics: ['feedback'],
+      })
     })
   })
 })
@@ -1041,7 +1051,10 @@ describe('closing stale game searches', () => {
 
       await app.listen({ port: 0 })
 
-      expect(await nextMessage).toEqual({ topics: ['gameSearch'] })
+      expect(await nextMessage).toEqual({
+        type: 'topics',
+        topics: ['gameSearch'],
+      })
     } finally {
       await app.close()
     }
