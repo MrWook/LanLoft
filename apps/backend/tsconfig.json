@@ -5,5 +5,11 @@
     "rootDir": "./src"
   },
   "exclude": ["node_modules"],
-  "include": ["src", "@types", "drizzle.config.ts"]
+  "include": [
+    "src",
+    "specs",
+    "@types",
+    "drizzle.config.ts",
+    "./vite.config.mts"
+  ]
 }

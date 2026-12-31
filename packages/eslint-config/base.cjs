@@ -71,4 +71,12 @@ module.exports = {
     "@typescript-eslint/no-shadow": ["error"],
     "no-return-await": "off",
   },
+  overrides: [
+    {
+      files: ['*.spec.ts', '**/specs/**/*.ts'],
+      rules: {
+        'import/no-extraneous-dependencies': 'off',
+      },
+    },
+  ],
 };

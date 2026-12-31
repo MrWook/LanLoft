@@ -10,6 +10,7 @@ import buildFlatRoutesConfig from './helper/buildFlatRoutesConfig'
 
 const schema = {
   description: 'Login',
+  tags: ['authenticate'],
   body: Type.Object({
     username: Type.String(),
     password: Type.String(),

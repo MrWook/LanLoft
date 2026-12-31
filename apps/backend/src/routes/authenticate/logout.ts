@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 
 const schema = {
   description: 'Logout',
+  tags: ['authenticate'],
   response: {
     200: {
       type: 'null',

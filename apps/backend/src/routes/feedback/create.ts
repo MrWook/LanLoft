@@ -5,6 +5,7 @@ import FeedbackRepository from '../../db/repository/Feedback'
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Creates a feedback',
+    tags: ['feedback'],
     body: insertFeedbackSchema,
     response: {
       200: insertFeedbackSchema,
@@ -12,12 +13,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   }
 
-  // await feedbackRepository.create({
-  //   ip: '127.0.0.1',
-  //   username: 'hello',
-  //   feedback: 'asduhalsd',
-  //   createdAt: new Date(),
-  // })
   fastify.post(
     '/feedback',
     { schema, config: { isPermissionNeeded: true, name: 'feedbackCreate' } },

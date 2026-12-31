@@ -33,6 +33,7 @@ type MeResponseData = Static<typeof meResponseDataType>
 
 const schema = {
   description: 'Return user data',
+  tags: ['authenticate'],
   response: {
     200: meResponseDataType,
     404: { $ref: 'HttpError' },

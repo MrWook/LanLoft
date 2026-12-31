@@ -6,6 +6,7 @@ import feedbackTable, {
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Returns feedback entries',
+    tags: ['feedback'],
     response: {
       200: selectFeedbackSchema,
       404: { $ref: 'HttpError' },

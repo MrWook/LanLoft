@@ -7,6 +7,8 @@ import routeAuthenticate from './authenticate'
 const routesRegister: FastifyPluginAsync = async (fastify) => {
   await fastify.register(routeFeedback)
   await fastify.register(routeAuthenticate)
+
+  fastify.get('/.well-known/server-health', async (request, reply) => {})
 }
 
 export default fastifyPlugin(routesRegister)
