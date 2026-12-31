@@ -47,6 +47,7 @@ describe('PUT /gaming/game-search/:id/players/me', () => {
       conversationId: 12,
       added: [4, 5],
       removed: [6],
+      memberIds: [3, 4, 5],
     })
 
     const response = await injectAs(
@@ -58,7 +59,7 @@ describe('PUT /gaming/game-search/:id/players/me', () => {
     )
 
     expect(response.statusCode).toBe(200)
-    expect(sendToUsers).toHaveBeenCalledWith([4, 5, 6], {
+    expect(sendToUsers).toHaveBeenCalledWith([3, 4, 5, 6], {
       kind: 'conversation.changed',
       conversationId: 12,
     })

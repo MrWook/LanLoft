@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import kickMemberRoute from './kickMember.route'
+import { chatLiveUpdates } from '~/tests/chat/chatRoutes'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
@@ -69,6 +70,31 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
     expect(response.statusCode).toBe(403)
     expect(response.json<ErrorBody>().code).toBe('accessDenied')
     expect(removeMemberMock).not.toHaveBeenCalled()
+  })
+
+  it('should publish conversation.changed to the members of the team group, the added and the removed', async () => {
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendToUsers = vi.spyOn(liveUpdates, 'sendToUsers')
+    setup({ teamId: 7, isCaptain: true }).mockResolvedValue({
+      conversationId: 12,
+      added: [4],
+      removed: [6],
+      memberIds: [3, 4],
+    })
+
+    const response = await injectAs(
+      kickMemberRoute,
+      { method: 'DELETE', url: '/tournaments/3/teams/7/members/12' },
+      undefined,
+      undefined,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(sendToUsers).toHaveBeenCalledWith([3, 4, 6], {
+      kind: 'conversation.changed',
+      conversationId: 12,
+    })
   })
 
   it('should not let the captain remove themself', async () => {

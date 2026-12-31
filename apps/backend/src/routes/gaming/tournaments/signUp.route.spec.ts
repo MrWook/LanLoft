@@ -15,6 +15,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import signUpRoute from './signUp.route'
+import { chatLiveUpdates } from '~/tests/chat/chatRoutes'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
@@ -76,6 +77,42 @@ describe('POST /gaming/tournaments/:id/teams', () => {
       )
     },
   )
+
+  it('should publish conversation.changed to the members of the team group, the added and the removed', async () => {
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendToUsers = vi.spyOn(liveUpdates, 'sendToUsers')
+    findTournament(2)
+    vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'createTeam',
+    ).mockResolvedValue({
+      id: 12,
+      groupChange: {
+        conversationId: 12,
+        added: [4],
+        removed: [6],
+        memberIds: [3, 4],
+      },
+    })
+
+    const response = await injectAs(
+      signUpRoute,
+      {
+        method: 'POST',
+        url: '/tournaments/3/teams',
+        payload: { name: 'Team Rocket' },
+      },
+      undefined,
+      undefined,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(sendToUsers).toHaveBeenCalledWith([3, 4, 6], {
+      kind: 'conversation.changed',
+      conversationId: 12,
+    })
+  })
 
   it('should cut a username that does not fit a team name', async () => {
     findTournament(1)

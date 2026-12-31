@@ -9,6 +9,8 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import adminEditTeamRoute from './adminEditTeam.route'
+import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import { mockChatActive } from '~/tests/chat/chatRoutes'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const ANY_STATUS = [
@@ -90,6 +92,21 @@ describe('PUT /gaming/tournaments/:id/admin/teams/:teamId', () => {
     expect(updateTeamMock.mock.invocationCallOrder[0]).toBeLessThan(
       setCheckedInMock.mock.invocationCallOrder[0],
     )
+  })
+
+  it('should still check the team in when the group of the team could not be told about the rename', async () => {
+    const { updateTeamMock, setCheckedInMock } = spyOnTeams()
+    updateTeamMock.mockResolvedValue(12)
+    mockChatActive(true)
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findMemberIds',
+    ).mockRejectedValue(new Error('database gone'))
+
+    const response = await edit({ name: 'Team Rocket', checkedIn: true })
+
+    expect(response.statusCode).toBe(200)
+    expect(setCheckedInMock).toHaveBeenCalledWith(3, 7, true, OPEN)
   })
 
   it('should not check the team in when the rename is refused', async () => {

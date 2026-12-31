@@ -53,7 +53,12 @@ describe('POST /gaming/tournaments/:id/teams/:teamId/join', () => {
     vi.spyOn(
       TournamentTeamsRepository.prototype,
       'addMember',
-    ).mockResolvedValue({ conversationId: 12, added: [4, 5], removed: [] })
+    ).mockResolvedValue({
+      conversationId: 12,
+      added: [4, 5],
+      removed: [],
+      memberIds: [3, 4, 5],
+    })
 
     const response = await injectAs(
       joinTeamRoute,
@@ -64,7 +69,7 @@ describe('POST /gaming/tournaments/:id/teams/:teamId/join', () => {
     )
 
     expect(response.statusCode).toBe(200)
-    expect(sendToUsers).toHaveBeenCalledWith([4, 5], {
+    expect(sendToUsers).toHaveBeenCalledWith([3, 4, 5], {
       kind: 'conversation.changed',
       conversationId: 12,
     })

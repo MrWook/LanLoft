@@ -47,6 +47,7 @@ describe('DELETE /gaming/game-search/:id/players/me', () => {
       conversationId: 12,
       added: [],
       removed: [6],
+      memberIds: [3],
     })
 
     const response = await injectAs(
@@ -58,7 +59,7 @@ describe('DELETE /gaming/game-search/:id/players/me', () => {
     )
 
     expect(response.statusCode).toBe(200)
-    expect(sendToUsers).toHaveBeenCalledWith([6], {
+    expect(sendToUsers).toHaveBeenCalledWith([3, 6], {
       kind: 'conversation.changed',
       conversationId: 12,
     })

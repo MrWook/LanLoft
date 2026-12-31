@@ -147,6 +147,7 @@ describe('syncFeatureGroup', () => {
         conversationId: group.id,
         added: [first, second],
         removed: [],
+        memberIds: [first, second],
       })
       expect(await findMemberIds(tx, group.id)).toEqual([first, second])
     })
@@ -157,7 +158,12 @@ describe('syncFeatureGroup', () => {
     await inTransaction(async (tx) => {
       const result = await sync(tx, [first])
 
-      expect(result).toEqual({ conversationId: null, added: [], removed: [] })
+      expect(result).toEqual({
+        conversationId: null,
+        added: [],
+        removed: [],
+        memberIds: [],
+      })
       expect(await findGroups(tx)).toEqual([])
     })
   })
@@ -177,6 +183,7 @@ describe('syncFeatureGroup', () => {
         conversationId: created.conversationId,
         added: [third],
         removed: [],
+        memberIds: [first, second, third],
       })
       expect(await findMemberIds(tx, created.conversationId ?? 0)).toEqual([
         first,
@@ -201,6 +208,7 @@ describe('syncFeatureGroup', () => {
         conversationId: created.conversationId,
         added: [],
         removed: [second],
+        memberIds: [first, third],
       })
       expect(await findMemberIds(tx, created.conversationId ?? 0)).toEqual([
         first,
@@ -276,7 +284,12 @@ describe('syncFeatureGroup', () => {
 
       const result = await sync(tx, [first, second])
 
-      expect(result).toEqual({ conversationId: null, added: [], removed: [] })
+      expect(result).toEqual({
+        conversationId: null,
+        added: [],
+        removed: [],
+        memberIds: [],
+      })
       expect(await findGroups(tx)).toEqual([])
     })
   })
@@ -288,8 +301,67 @@ describe('syncFeatureGroup', () => {
 
       const result = await sync(tx, [first, second])
 
-      expect(result).toEqual({ conversationId: null, added: [], removed: [] })
+      expect(result).toEqual({
+        conversationId: null,
+        added: [],
+        removed: [],
+        memberIds: [],
+      })
       expect(await findGroups(tx)).toEqual([])
+    })
+  })
+
+  it('should remove a leaving member while the setting is off, and add nobody', async () => {
+    const [first, second, third] = [
+      await seedUser(),
+      await seedUser(),
+      await seedUser(),
+    ]
+    await inTransaction(async (tx) => {
+      const created = await sync(tx, [first, second])
+      await setSetting(tx, 'false')
+
+      const result = await sync(tx, [first, third])
+
+      expect(result).toEqual({
+        conversationId: created.conversationId,
+        added: [],
+        removed: [second],
+        memberIds: [first],
+      })
+      expect(await findMemberIds(tx, created.conversationId ?? 0)).toEqual([
+        first,
+      ])
+    })
+  })
+
+  it('should remove a leaving member while the chat is inactive', async () => {
+    const [first, second] = [await seedUser(), await seedUser()]
+    await inTransaction(async (tx) => {
+      await sync(tx, [first, second])
+      await setChatMenu(tx, false)
+
+      const result = await sync(tx, [first])
+
+      expect(result.removed).toEqual([second])
+      expect(result.added).toEqual([])
+    })
+  })
+
+  it('should report the members the group holds after the change', async () => {
+    const [first, second, third] = [
+      await seedUser(),
+      await seedUser(),
+      await seedUser(),
+    ]
+    await inTransaction(async (tx) => {
+      await sync(tx, [first, second])
+
+      const result = await sync(tx, [first, second, third])
+
+      expect([...result.memberIds].sort()).toEqual(
+        [first, second, third].sort(),
+      )
     })
   })
 

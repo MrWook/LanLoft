@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import adminRemoveMemberRoute from './adminRemoveMember.route'
+import { chatLiveUpdates } from '~/tests/chat/chatRoutes'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
@@ -64,6 +65,34 @@ describe('DELETE /gaming/tournaments/:id/admin/members/:memberId', () => {
       expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
+
+  it('should publish conversation.changed to the members of the team group, the added and the removed', async () => {
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendToUsers = vi.spyOn(liveUpdates, 'sendToUsers')
+    vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'removeMember',
+    ).mockResolvedValue({
+      conversationId: 12,
+      added: [4],
+      removed: [6],
+      memberIds: [3, 4],
+    })
+
+    const response = await injectAs(
+      adminRemoveMemberRoute,
+      { method: 'DELETE', url: '/tournaments/3/admin/members/12' },
+      undefined,
+      undefined,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(sendToUsers).toHaveBeenCalledWith([3, 4, 6], {
+      kind: 'conversation.changed',
+      conversationId: 12,
+    })
+  })
 
   it('should reject a non-numeric member id', async () => {
     const removeMemberMock = vi.spyOn(

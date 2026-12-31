@@ -22,12 +22,15 @@ export interface FeatureGroupChange {
   conversationId: number | null
   added: number[]
   removed: number[]
+  // the members the group holds after the change, so the route can tell the ones who stay as well
+  memberIds: number[]
 }
 
 export const noFeatureGroupChange = (): FeatureGroupChange => ({
   conversationId: null,
   added: [],
   removed: [],
+  memberIds: [],
 })
 
 // A name is cut by characters, so an emoji at the cut is not split in two.
@@ -74,7 +77,10 @@ const findFeatureGroup = async (
 // Keeps the chat group of a team or a game search in line with its members: the group opens at the second member, a
 // member who left it is not added again, a shrunk or empty group stays, and nobody is kept out for a block. It runs in
 // the transaction of the change that moved the members and only reports the user ids it changed, as the route
-// publishes the events once the transaction committed. While the setting is off or the chat is inactive it does nothing.
+// publishes the events once the transaction committed. While the setting is off or the chat is inactive it opens no
+// group and adds nobody, but it still takes a member out who left the team, as nobody else could remove them from the
+// group. The caller must hold the lock of the team's tournament or of the search, as that lock keeps a pair of
+// ownerFeature and ownerFeatureId to one group.
 const syncFeatureGroup = async (
   tx: Executor,
   input: FeatureGroupInput,
@@ -86,19 +92,14 @@ const syncFeatureGroup = async (
       .where(eq(settingsTable.name, 'chatFeatureGroups'))
       .execute()
   ).at(0)
-  if (setting?.value !== 'true') {
-    return noFeatureGroupChange()
-  }
-  const isActive = await isChatMenuActive(tx)
-  if (!isActive) {
-    return noFeatureGroupChange()
-  }
+  const isChatActive = await isChatMenuActive(tx)
+  const isAdding = setting?.value === 'true' && isChatActive
 
   const wanted = [...new Set(input.memberIds)]
   const name = cutName(input.name)
   let group = await findFeatureGroup(tx, input.feature, input.featureId, true)
   if (!group) {
-    if (wanted.length < 2) {
+    if (!isAdding || wanted.length < 2) {
       return noFeatureGroupChange()
     }
     const [{ insertId }] = await tx
@@ -132,9 +133,9 @@ const syncFeatureGroup = async (
   )
   const currentSet = new Set(current)
   const wantedSet = new Set(wanted)
-  const added = wanted.filter(
-    (userId) => !currentSet.has(userId) && !leavers.has(userId),
-  )
+  const added = isAdding
+    ? wanted.filter((userId) => !currentSet.has(userId) && !leavers.has(userId))
+    : []
   const removed = current.filter((userId) => !wantedSet.has(userId))
 
   if (added.length) {
@@ -168,7 +169,12 @@ const syncFeatureGroup = async (
       .where(eq(chatConversationsTable.id, group.id))
       .execute()
   }
-  return { conversationId: group.id, added, removed }
+  return {
+    conversationId: group.id,
+    added,
+    removed,
+    memberIds: [...current.filter((userId) => wantedSet.has(userId)), ...added],
+  }
 }
 
 // The name of a team or a search changed: the group, when there is one, follows it. Resolves the conversation id, so

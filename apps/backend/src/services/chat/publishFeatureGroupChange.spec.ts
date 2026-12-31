@@ -16,13 +16,14 @@ const fastifyWith = async () => {
 }
 
 describe('publishFeatureGroupChange', () => {
-  it('should publish conversation.changed to the added and the removed', async () => {
+  it('should publish conversation.changed to the members who stay, the added and the removed', async () => {
     const { fastify, sendToUsers } = await fastifyWith()
 
     publishFeatureGroupChange(fastify, {
       conversationId: 8,
-      added: [1, 2],
+      added: [2],
       removed: [3],
+      memberIds: [1, 2],
     })
 
     expect(sendToUsers).toHaveBeenCalledWith([1, 2, 3], {
@@ -72,5 +73,19 @@ describe('publishFeatureGroupRename', () => {
       kind: 'conversation.changed',
       conversationId: 8,
     })
+  })
+
+  it('should not throw when the publish fails after the commit', async () => {
+    mockChatActive(true)
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findMemberIds',
+    ).mockRejectedValue(new Error('database gone'))
+    const { fastify } = await fastifyWith()
+    const warn = vi.spyOn(fastify.log, 'warn')
+
+    await expect(publishFeatureGroupRename(fastify, 8)).resolves.toBeUndefined()
+
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })

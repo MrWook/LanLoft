@@ -4,8 +4,9 @@ import type { FeatureGroupChange } from './syncFeatureGroup'
 import isChatActive from './isChatActive'
 import publishChatEvent from './publishChatEvent'
 
-// Tells the users a sync added to a feature group or took out of it that their conversations changed. It runs after
-// the transaction committed. A removed user is no member any more, so the ids go straight to their sockets.
+// Tells the members of a feature group, the ones a sync added and the ones it took out that their conversations
+// changed, as the members who stay show the member count and the mentions. It runs after the transaction committed. A
+// removed user is no member any more, so the ids go straight to their sockets.
 const publishFeatureGroupChange = (
   fastify: FastifyInstance,
   change: FeatureGroupChange,
@@ -13,13 +14,17 @@ const publishFeatureGroupChange = (
   if (change.conversationId === null) {
     return
   }
-  fastify.liveUpdates.sendToUsers([...change.added, ...change.removed], {
-    kind: 'conversation.changed',
-    conversationId: change.conversationId,
-  })
+  fastify.liveUpdates.sendToUsers(
+    [...new Set([...change.memberIds, ...change.added, ...change.removed])],
+    {
+      kind: 'conversation.changed',
+      conversationId: change.conversationId,
+    },
+  )
 }
 
-// A renamed group tells its members, but only while the chat is active, as the rename itself ignores the chat.
+// A renamed group tells its members, but only while the chat is active, as the rename itself ignores the chat. The
+// rename is committed by now, so a failed publish is logged and does not turn the request into an error.
 export const publishFeatureGroupRename = async (
   fastify: FastifyInstance,
   conversationId: number | null,
@@ -27,15 +32,22 @@ export const publishFeatureGroupRename = async (
   if (conversationId === null) {
     return
   }
-  const isActive = await isChatActive(fastify.db)
-  if (!isActive) {
-    return
+  try {
+    const isActive = await isChatActive(fastify.db)
+    if (!isActive) {
+      return
+    }
+    await publishChatEvent(
+      fastify,
+      { id: conversationId, kind: ChatConversationKind.GROUP },
+      { kind: 'conversation.changed', conversationId },
+    )
+  } catch (error) {
+    fastify.log.warn(
+      { err: error, conversationId },
+      'could not tell the feature group about its rename',
+    )
   }
-  await publishChatEvent(
-    fastify,
-    { id: conversationId, kind: ChatConversationKind.GROUP },
-    { kind: 'conversation.changed', conversationId },
-  )
 }
 
 export default publishFeatureGroupChange

@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import leaveRoute from './leave.route'
+import { chatLiveUpdates } from '~/tests/chat/chatRoutes'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
@@ -48,6 +49,38 @@ describe('POST /gaming/tournaments/:id/leave', () => {
       TournamentStatus.REGISTRATION,
       TournamentStatus.CHECK_IN,
     ])
+  })
+
+  it('should publish conversation.changed to the members of the team group, the added and the removed', async () => {
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendToUsers = vi.spyOn(liveUpdates, 'sendToUsers')
+    vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'findMembership',
+    ).mockResolvedValue({ teamId: 7, memberId: 12, isCaptain: false })
+    vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'removeMember',
+    ).mockResolvedValue({
+      conversationId: 12,
+      added: [4],
+      removed: [6],
+      memberIds: [3, 4],
+    })
+
+    const response = await injectAs(
+      leaveRoute,
+      { method: 'POST', url: '/tournaments/3/leave' },
+      undefined,
+      undefined,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(sendToUsers).toHaveBeenCalledWith([3, 4, 6], {
+      kind: 'conversation.changed',
+      conversationId: 12,
+    })
   })
 
   it('should refuse a user who is in no team', async () => {

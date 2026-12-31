@@ -14,6 +14,7 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import adminAddTeamRoute from './adminAddTeam.route'
+import { chatLiveUpdates } from '~/tests/chat/chatRoutes'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 import { noFeatureGroupChange } from '../../../services/chat/syncFeatureGroup'
 
@@ -77,6 +78,45 @@ describe('POST /gaming/tournaments/:id/admin/teams', () => {
       },
       ADMIN_OPEN,
     )
+  })
+
+  it('should publish conversation.changed to the members of the team group, the added and the removed', async () => {
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const sendToUsers = vi.spyOn(liveUpdates, 'sendToUsers')
+    knownUsers()
+    vi.spyOn(
+      TournamentTeamsRepository.prototype,
+      'createTeam',
+    ).mockResolvedValue({
+      id: 30,
+      groupChange: {
+        conversationId: 12,
+        added: [4],
+        removed: [6],
+        memberIds: [3, 4],
+      },
+    })
+
+    const response = await injectAs(
+      adminAddTeamRoute,
+      {
+        method: 'POST',
+        url: '/tournaments/3/admin/teams',
+        payload: {
+          name: 'Team Rocket',
+          members: [{ username: 'alice' }, { username: 'carol' }],
+        },
+      },
+      undefined,
+      undefined,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(sendToUsers).toHaveBeenCalledWith([3, 4, 6], {
+      kind: 'conversation.changed',
+      conversationId: 12,
+    })
   })
 
   it('should create a team of guests as checked in', async () => {

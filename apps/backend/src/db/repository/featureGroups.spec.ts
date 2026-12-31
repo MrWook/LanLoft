@@ -18,6 +18,7 @@ import chatMembersTable from '~/src/db/schema/chat/chatMembers'
 import menuTable from '~/src/db/schema/independent/menu'
 import settingsTable from '~/src/db/schema/independent/settings'
 import GameSearchRepository from './GameSearch'
+import TournamentRepository from './Tournament'
 import TournamentTeamsRepository from './TournamentTeams'
 
 const OPEN = [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN]
@@ -311,6 +312,42 @@ describe('chat groups of teams and game searches', () => {
       expect(await memberIdsOf(change.conversationId ?? 0)).not.toContain(
         members[1].id,
       )
+    })
+
+    it('should keep the group with its members when the team is removed', async () => {
+      const { tournament, team, members } = await seedTeam(3, 1)
+      const change = await teams.addMember(
+        tournament.id,
+        team.id,
+        { userId: (await seedUser()).id },
+        OPEN,
+      )
+
+      await teams.removeTeam(tournament.id, team.id, OPEN)
+
+      const group = await findGroup(ChatOwnerFeature.TOURNAMENT_TEAM, team.id)
+      expect(group?.id).toBe(change.conversationId)
+      expect(await memberIdsOf(group?.id ?? 0)).toContain(members[0].id)
+      expect(await memberIdsOf(group?.id ?? 0)).toHaveLength(2)
+    })
+
+    it('should keep the group with its members when the tournament is done', async () => {
+      const { tournament, team } = await seedTeam(3, 1)
+      const change = await teams.addMember(
+        tournament.id,
+        team.id,
+        { userId: (await seedUser()).id },
+        OPEN,
+      )
+
+      const isFinished = await new TournamentRepository(
+        drizzleSetup.db,
+      ).setStatus(tournament.id, OPEN, TournamentStatus.DONE)
+
+      expect(isFinished).toBe(true)
+      const group = await findGroup(ChatOwnerFeature.TOURNAMENT_TEAM, team.id)
+      expect(group?.id).toBe(change.conversationId)
+      expect(await memberIdsOf(group?.id ?? 0)).toHaveLength(2)
     })
 
     it("should rename the team's group with the team", async () => {
