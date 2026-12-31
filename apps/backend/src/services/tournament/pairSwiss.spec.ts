@@ -101,6 +101,26 @@ describe('pairSwiss', () => {
     })
   })
 
+  it('gives an unavoidable rematch to the teams with the smallest points gap', () => {
+    // Every draw has one rematch: 2-3 is level on points, 2-4 and 3-4 are two points apart
+    const result = pairSwiss(
+      [team(1, 4), team(2, 2), team(3, 2), team(4, 0)],
+      [
+        [2, 3],
+        [2, 4],
+        [3, 4],
+      ],
+    )
+
+    expect(result).toEqual({
+      pairs: [
+        [1, 4],
+        [2, 3],
+      ],
+      byeTeamId: null,
+    })
+  })
+
   it('pairs two teams that met already rather than none', () => {
     expect(pairSwiss([team(1, 2), team(2, 0)], [[1, 2]])).toEqual({
       pairs: [[1, 2]],
@@ -147,5 +167,49 @@ describe('pairSwiss', () => {
     expect(result.pairs).toHaveLength(32)
     expect(result.pairs.some(([a, b]) => met.has(keyOf(a, b)))).toBe(false)
     expect(new Set(result.pairs.flat()).size).toBe(64)
+  })
+
+  it('plays 20 rounds of 32 teams without a rematch', () => {
+    // The results come from a fixed pseudo-random sequence, so every run plays the same tournament. A draw that has to
+    // look deep for a draw without rematches must still find it.
+    const halves = new Map<number, number>()
+    const history: [number, number][] = []
+    const met = new Set<string>()
+    const rematches: string[] = []
+    const random = { state: 9 }
+    const next = () => {
+      random.state = (random.state * 1103515245 + 12345) % 2147483648
+
+      return random.state / 2147483648
+    }
+
+    for (let round = 1; round <= 20; round += 1) {
+      const { pairs } = pairSwiss(
+        Array.from({ length: 32 }, (_, index) =>
+          team(index + 1, halves.get(index + 1) ?? 0),
+        ),
+        history,
+      )
+
+      for (const [a, b] of pairs) {
+        if (met.has(keyOf(a, b))) {
+          rematches.push(`${round}: ${keyOf(a, b)}`)
+        }
+        met.add(keyOf(a, b))
+        history.push([a, b])
+
+        const roll = next()
+
+        if (roll < 0.1) {
+          halves.set(a, (halves.get(a) ?? 0) + 1)
+          halves.set(b, (halves.get(b) ?? 0) + 1)
+        } else {
+          const winner = roll < 0.55 ? a : b
+          halves.set(winner, (halves.get(winner) ?? 0) + 2)
+        }
+      }
+    }
+
+    expect(rematches).toEqual([])
   })
 })
