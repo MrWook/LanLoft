@@ -41,7 +41,7 @@ describe('GameServerStatusEventsRepository', () => {
     await repository.insert(other, true, new Date('2026-11-21T13:00:00.000Z'))
 
     expect(await repository.findLast(id)).toEqual({
-      id: expect.any(Number),
+      id: expect.any(Number) as number,
       online: false,
       at: new Date('2026-11-21T12:00:00.000Z'),
       notifyPending: false,

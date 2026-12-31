@@ -1,3 +1,4 @@
+import type { MultipartFile } from '@fastify/multipart'
 import type { FastifyInstance } from 'fastify'
 import {
   afterAll,
@@ -145,8 +146,8 @@ describe('POST /general/downloads', () => {
       expect.objectContaining({ fieldname: 'image', filename: 'cover.png' }),
       false,
     )
-    const [filePart] = createFile.mock.calls[0]
-    const [imagePart] = createFile.mock.calls[1]
+    const [filePart] = createFile.mock.calls[0] as [MultipartFile]
+    const [imagePart] = createFile.mock.calls[1] as [MultipartFile]
     expect((await filePart.toBuffer()).toString()).toBe('zip-bytes')
     expect((await imagePart.toBuffer()).toString()).toBe('png-bytes')
 

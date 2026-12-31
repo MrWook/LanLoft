@@ -28,7 +28,9 @@ const addClient = (service: LiveUpdatesService) => {
 }
 
 const sentTopics = (client: ReturnType<typeof createClient>) => {
-  return client.send.mock.calls.map(([data]) => JSON.parse(data as string))
+  return client.send.mock.calls.map(
+    ([data]) => JSON.parse(data as string) as unknown,
+  )
 }
 
 describe('LiveUpdatesService', () => {

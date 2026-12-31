@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { MultipartFile } from '@fastify/multipart'
 import setupFastify from '../../../tests/setup/setupFastify'
 import registerMultipart from '../../../tests/setup/registerMultipart'
 import createMarkupFileRoute from './createFile.route'
@@ -25,7 +26,7 @@ describe('POST /markup/file', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ filename: 'banner.png', fileId: 7 })
     expect(createFile).toHaveBeenCalledOnce()
-    const [part, isFile] = createFile.mock.calls[0]
+    const [part, isFile] = createFile.mock.calls[0] as [MultipartFile, boolean?]
     // an image, which always gets a random suffix and is kept by the browser for good
     expect(isFile).toBe(false)
     expect(part.filename).toBe('banner.png')

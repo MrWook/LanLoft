@@ -624,7 +624,7 @@ describe('LanServerSync', () => {
 
     expect(log.warn).toHaveBeenCalledTimes(1)
     expect(log.warn).toHaveBeenCalledWith(
-      { err: expect.any(LanServerSchemaError) },
+      { err: expect.any(LanServerSchemaError) as LanServerSchemaError },
       expect.any(String),
     )
     expect(onChanged).not.toHaveBeenCalled()

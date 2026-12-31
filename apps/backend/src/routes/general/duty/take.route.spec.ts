@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import DutyShiftsRepository from '../../../db/repository/DutyShifts'
@@ -28,9 +28,9 @@ const send = (url = '/general/duty/3/take') =>
 
 // The taker is the logged in user 5, the previous holder is user 8
 describe('POST /general/duty/:id/take', () => {
-  let takeMock: ReturnType<typeof vi.spyOn>
-  let notifyMock: ReturnType<typeof vi.spyOn>
-  let orgaMock: ReturnType<typeof vi.spyOn>
+  let takeMock: MockInstance<DutyShiftsRepository['take']>
+  let notifyMock: MockInstance<Notifier['notify']>
+  let orgaMock: MockInstance<UsersRepository['findActiveIdsByGroupNames']>
 
   beforeEach(() => {
     vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(

@@ -62,7 +62,7 @@ describe('GET /admin/settings/backup', () => {
     )
     expect(createBackup).toHaveBeenCalledWith(
       expect.objectContaining({
-        connection: expect.objectContaining({ user: 'test' }),
+        connection: expect.objectContaining({ user: 'test' }) as unknown,
         version: 'dev',
       }),
     )

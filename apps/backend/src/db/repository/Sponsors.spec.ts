@@ -53,7 +53,7 @@ describe('SponsorsRepository', () => {
     const created = await repository.create({ name: 'New', link: null })
 
     expect(created).toEqual({
-      id: expect.any(Number),
+      id: expect.any(Number) as number,
       name: 'New',
       link: null,
       logoUrl: null,

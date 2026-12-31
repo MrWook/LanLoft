@@ -9,7 +9,7 @@ const readLocale = (locale: string): { fetch: { errors: object } } =>
       path.join(__dirname, `../../../../frontend/i18n/locales/${locale}.json`),
       'utf8',
     ),
-  )
+  ) as { fetch: { errors: object } }
 
 describe('customErrors', () => {
   it('should define exactly one error per error code', () => {

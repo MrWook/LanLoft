@@ -343,8 +343,8 @@ describe('OrdersRepository', () => {
         ],
       }
       expect(await repository.findLines(id)).toEqual([
-        { id: expect.any(Number), orderId: id, ...colaLine },
-        { id: expect.any(Number), orderId: id, ...menuLine },
+        { id: expect.any(Number) as number, orderId: id, ...colaLine },
+        { id: expect.any(Number) as number, orderId: id, ...menuLine },
       ])
       expect(await repository.findByUser(user.id)).toEqual([
         {
@@ -361,9 +361,13 @@ describe('OrdersRepository', () => {
           createdAt: now.toISOString(),
           statusChangedAt: now.toISOString(),
           lines: [
-            { id: expect.any(Number), kind: OrderLineKind.ITEM, ...colaLine },
             {
-              id: expect.any(Number),
+              id: expect.any(Number) as number,
+              kind: OrderLineKind.ITEM,
+              ...colaLine,
+            },
+            {
+              id: expect.any(Number) as number,
               kind: OrderLineKind.BUNDLE,
               ...menuLine,
             },
@@ -497,7 +501,7 @@ describe('OrdersRepository', () => {
         expect(await balances.findTransactionsOf(user.id)).toEqual([
           expect.objectContaining({ kind: BalanceTransactionKind.TOP_UP }),
           {
-            id: expect.any(Number),
+            id: expect.any(Number) as number,
             userId: user.id,
             amount: -600,
             kind: BalanceTransactionKind.PAYMENT,
@@ -767,7 +771,7 @@ describe('OrdersRepository', () => {
       expect(order.total).toBe(250 + 2 * 400 + 300)
       expect(order.lines).toEqual([
         {
-          id: expect.any(Number),
+          id: expect.any(Number) as number,
           kind: OrderLineKind.ITEM,
           itemId: colaId,
           itemGroupId: null,
@@ -777,7 +781,7 @@ describe('OrdersRepository', () => {
           contents: null,
         },
         {
-          id: expect.any(Number),
+          id: expect.any(Number) as number,
           kind: OrderLineKind.BUNDLE,
           itemId: null,
           itemGroupId: null,
@@ -787,7 +791,7 @@ describe('OrdersRepository', () => {
           contents: [{ itemId: colaId, name: colaName, quantity: 2 }],
         },
         {
-          id: expect.any(Number),
+          id: expect.any(Number) as number,
           kind: OrderLineKind.ITEM,
           itemId: null,
           itemGroupId: null,
@@ -955,7 +959,7 @@ describe('OrdersRepository', () => {
         })
         expect(await refundsOf(user.id)).toEqual([
           {
-            id: expect.any(Number),
+            id: expect.any(Number) as number,
             userId: user.id,
             amount: 600,
             kind: BalanceTransactionKind.REFUND,
@@ -1387,7 +1391,7 @@ describe('OrdersRepository', () => {
           })
           expect(await refundsOf(user.id)).toEqual([
             {
-              id: expect.any(Number),
+              id: expect.any(Number) as number,
               userId: user.id,
               amount: 600,
               kind: BalanceTransactionKind.REFUND,
@@ -1586,7 +1590,7 @@ describe('OrdersRepository', () => {
             orderId: null,
           }),
           {
-            id: expect.any(Number),
+            id: expect.any(Number) as number,
             userId: user.id,
             amount: 600,
             kind: BalanceTransactionKind.REFUND,
@@ -1654,7 +1658,7 @@ describe('OrdersRepository', () => {
       })
       expect(await repository.findLines(id)).toEqual([
         {
-          id: expect.any(Number),
+          id: expect.any(Number) as number,
           orderId: id,
           itemId: colaId,
           itemGroupId: null,
@@ -1723,7 +1727,7 @@ describe('OrdersRepository', () => {
       expect(await balances.findTransactionsOf(user.id)).toEqual([
         expect.objectContaining({ kind: BalanceTransactionKind.TOP_UP }),
         {
-          id: expect.any(Number),
+          id: expect.any(Number) as number,
           userId: user.id,
           amount: -600,
           kind: BalanceTransactionKind.PAYMENT,
@@ -2538,7 +2542,7 @@ describe('BalanceRepository', () => {
 
       expect(await repository.findTransactionsOf(user.id)).toEqual([
         {
-          id: expect.any(Number),
+          id: expect.any(Number) as number,
           userId: user.id,
           amount: 2000,
           kind: BalanceTransactionKind.TOP_UP,
@@ -2880,14 +2884,14 @@ describe('BalanceRepository', () => {
             kind: BalanceTransactionKind.PAYMENT,
             amount: -600,
             orderId: null,
-            createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+            createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/) as string,
           },
           {
             id: topUpId,
             kind: BalanceTransactionKind.TOP_UP,
             amount: 2000,
             orderId: null,
-            createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+            createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/) as string,
           },
         ],
       })
@@ -2959,7 +2963,7 @@ describe('BalanceRepository', () => {
             kind: BalanceTransactionKind.TOP_UP,
             amount: 900,
             orderId: null,
-            createdAt: expect.any(String),
+            createdAt: expect.any(String) as string,
           },
         ],
       })

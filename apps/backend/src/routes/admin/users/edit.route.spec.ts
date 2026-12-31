@@ -7,7 +7,7 @@ import type { RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
-import type { UsersTable } from '../../../db/schema/users'
+import type { UsersTable, UsersTableNew } from '../../../db/schema/users'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -95,7 +95,7 @@ const mockUser = (
 ) => {
   lockedUser = current
   vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(current)
-  const storeMock = vi.fn()
+  const storeMock = vi.fn<(id: number, data: Partial<UsersTableNew>) => void>()
   vi.spyOn(UsersRepository.prototype, 'update').mockImplementation(
     async function (this: UsersRepository, id, data, check) {
       await check?.(current, this)
@@ -165,7 +165,9 @@ describe('PUT /admin/users/edit/:id', () => {
     const [id, storedUser] = updateMock.mock.calls[0]
     expect(id).toBe(3)
     expect(storedUser).toMatchObject({ username: 'renamed' })
-    expect(await bcrypt.compare('new-secret', storedUser.password)).toBe(true)
+    expect(await bcrypt.compare('new-secret', storedUser.password ?? '')).toBe(
+      true,
+    )
   })
 
   // whoever knew the old password, e.g. on a computer left logged in, is logged out
@@ -519,7 +521,9 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(response.statusCode).toBe(200)
     const [, storedUser] = updateMock.mock.calls[0]
     expect(storedUser).toMatchObject({ username: 'renamed' })
-    expect(await bcrypt.compare('new-secret', storedUser.password)).toBe(true)
+    expect(await bcrypt.compare('new-secret', storedUser.password ?? '')).toBe(
+      true,
+    )
   })
 
   // whoever knew the old password, e.g. on a computer left logged in, is logged out

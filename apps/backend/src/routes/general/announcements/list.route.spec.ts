@@ -174,13 +174,11 @@ describe('GET /general/announcements', () => {
 
     expect(
       response
-        .json()
-        .announcements.map(
-          ({ id, silent }: { id: number; silent: boolean }) => ({
-            id,
-            silent,
-          }),
-        ),
+        .json<{ announcements: { id: number; silent: boolean }[] }>()
+        .announcements.map(({ id, silent }) => ({
+          id,
+          silent,
+        })),
     ).toEqual([
       { id: 1, silent: true },
       { id: 2, silent: false },

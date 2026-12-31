@@ -237,7 +237,7 @@ describe('AnnouncementsRepository', () => {
           transaction(
             (tx) =>
               run(
-                Object.assign(Object.create(tx), {
+                Object.assign(Object.create(tx) as typeof tx, {
                   select: () => ({
                     from: () => ({
                       where: () => ({
@@ -336,7 +336,7 @@ describe('AnnouncementsRepository', () => {
           transaction(
             (tx) =>
               run(
-                Object.assign(Object.create(tx), {
+                Object.assign(Object.create(tx) as typeof tx, {
                   select: () => ({
                     from: () => ({
                       where: () => ({

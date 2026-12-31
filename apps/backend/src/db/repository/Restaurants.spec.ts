@@ -126,8 +126,8 @@ describe('RestaurantRepository', () => {
           phone: null,
           updatedAt: '2026-11-30T10:00:00.000Z',
           menu: [
-            { id: expect.any(Number), ...PIZZA },
-            { id: expect.any(Number), ...SALAD },
+            { id: expect.any(Number) as number, ...PIZZA },
+            { id: expect.any(Number) as number, ...SALAD },
           ],
         },
         {
@@ -135,7 +135,7 @@ describe('RestaurantRepository', () => {
           name: 'Zorba',
           phone: '0123',
           updatedAt: '2026-11-30T10:00:00.000Z',
-          menu: [{ id: expect.any(Number), ...COLA }],
+          menu: [{ id: expect.any(Number) as number, ...COLA }],
         },
       ])
     })
@@ -329,8 +329,8 @@ describe('RestaurantRepository', () => {
           phone: '0123',
           updatedAt: NOW.toISOString(),
           menu: [
-            { id: expect.any(Number), ...PIZZA },
-            { id: expect.any(Number), ...COLA },
+            { id: expect.any(Number) as number, ...PIZZA },
+            { id: expect.any(Number) as number, ...COLA },
           ],
         },
       ])

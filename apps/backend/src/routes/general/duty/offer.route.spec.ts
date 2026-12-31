@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import DutyShiftsRepository from '../../../db/repository/DutyShifts'
@@ -28,8 +28,8 @@ const send = (url = '/general/duty/3/offer') =>
   injectAs(offerDutyRoute, { method: 'POST', url }, undefined, '/general/duty')
 
 describe('POST /general/duty/:id/offer', () => {
-  let offerMock: ReturnType<typeof vi.spyOn>
-  let notifyMock: ReturnType<typeof vi.spyOn>
+  let offerMock: MockInstance<DutyShiftsRepository['offer']>
+  let notifyMock: MockInstance<Notifier['notify']>
 
   beforeEach(() => {
     vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(

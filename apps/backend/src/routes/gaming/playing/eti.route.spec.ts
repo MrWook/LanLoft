@@ -47,11 +47,11 @@ describe('GET /eti', () => {
 
     expect(add).toHaveBeenCalledOnce()
     expect(add).toHaveBeenCalledWith({
-      hash: expect.any(String),
+      hash: expect.any(String) as string,
       ip: '127.0.0.2',
       name: 'PlayerOne',
       etiGameId: 'game-123',
-      hardware: expect.any(Object),
+      hardware: expect.any(Object) as object,
     })
 
     await app.close()

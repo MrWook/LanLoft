@@ -223,7 +223,7 @@ describe('DELETE /profile', () => {
         LiveUpdateTopic.ATTENDEES,
         LiveUpdateTopic.SEATING,
         LiveUpdateTopic.FEEDBACK,
-      ]),
+      ]) as unknown,
     })
   })
 })

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
@@ -25,8 +25,8 @@ const send = (body: object = { category: 'network', text: 'need a cable' }) =>
   })
 
 describe('POST /general/help-desk', () => {
-  let createMock: ReturnType<typeof vi.spyOn>
-  let notifyMock: ReturnType<typeof vi.spyOn>
+  let createMock: MockInstance<HelpDeskTicketsRepository['create']>
+  let notifyMock: MockInstance<Notifier['notify']>
 
   beforeEach(() => {
     createMock = vi
@@ -57,7 +57,7 @@ describe('POST /general/help-desk', () => {
           rateLimit: expect.objectContaining({
             max: 5,
             timeWindow: '15 minutes',
-          }),
+          }) as unknown,
         },
       },
     ])
@@ -76,7 +76,7 @@ describe('POST /general/help-desk', () => {
       category: 'network',
       text: 'need a cable',
       seatLabel: 'A3',
-      createdAt: expect.any(Date),
+      createdAt: expect.any(Date) as Date,
     })
   })
 

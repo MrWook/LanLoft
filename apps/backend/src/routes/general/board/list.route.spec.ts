@@ -144,8 +144,8 @@ describe('GET /general/board', () => {
           user,
         )
       )
-        .json()
-        .posts.map(({ canManage }: { canManage: boolean }) => canManage)
+        .json<{ posts: { canManage: boolean }[] }>()
+        .posts.map(({ canManage }) => canManage)
 
     expect(await flags(ATTENDEE)).toEqual([true, false])
     expect(permissionMock).toHaveBeenCalledTimes(1)

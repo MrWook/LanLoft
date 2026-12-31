@@ -26,7 +26,7 @@ describe('seedUsers', () => {
     expect(insertedRows()).toEqual([
       {
         username: 'admin',
-        password: expect.any(String),
+        password: expect.any(String) as string,
         status: UserStatus.ACTIVE,
         isSuper: true,
         permissionGroupId: 1,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
@@ -26,9 +26,9 @@ const send = () =>
   )
 
 describe('POST /general/help-desk/:id/claim', () => {
-  let findByIdMock: ReturnType<typeof vi.spyOn>
-  let claimMock: ReturnType<typeof vi.spyOn>
-  let notifyMock: ReturnType<typeof vi.spyOn>
+  let findByIdMock: MockInstance<HelpDeskTicketsRepository['findById']>
+  let claimMock: MockInstance<HelpDeskTicketsRepository['claim']>
+  let notifyMock: MockInstance<Notifier['notify']>
 
   beforeEach(() => {
     findByIdMock = vi

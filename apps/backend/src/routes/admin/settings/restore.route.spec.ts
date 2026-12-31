@@ -130,7 +130,7 @@ describe('POST /admin/settings/restore', () => {
       expect.objectContaining({
         archivePath: '/uploads/.incoming/abc',
         version: 'dev',
-        uploadDir: expect.any(String),
+        uploadDir: expect.any(String) as string,
       }),
     )
     expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.SERVER_RESTART])

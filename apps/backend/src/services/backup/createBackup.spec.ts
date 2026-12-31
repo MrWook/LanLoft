@@ -82,7 +82,7 @@ describe('createBackup', () => {
 
     const manifest = JSON.parse(
       await fs.promises.readFile(path.join(extractTo, 'manifest.json'), 'utf8'),
-    )
+    ) as unknown
     expect(manifest).toEqual({
       format: 1,
       version: '1.4.0',

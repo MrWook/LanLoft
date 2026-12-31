@@ -86,7 +86,11 @@ describe('summarizeChange', () => {
     }))
     const summary = summarizeChange({ text: 'a'.repeat(5000) }, { bookings })!
     expect(summary.length).toBeGreaterThan(AUDIT_CHANGE_MAX_LENGTH)
-    const parsed = JSON.parse(summary)
+    const parsed = JSON.parse(summary) as {
+      bookings: unknown[]
+      body: string
+      text?: string
+    }
     expect(parsed.bookings).toHaveLength(100)
     expect(parsed.body).toBe('…')
     expect(parsed.text).toBeUndefined()
@@ -99,7 +103,11 @@ describe('summarizeChange', () => {
         {},
         { token: 'abc', nested: { newPassword: 'x' }, bookings },
       )!,
-    )
+    ) as {
+      token: string
+      nested: { newPassword: string }
+      bookings: unknown[]
+    }
     expect(parsed.token).toBe(REDACTED)
     expect(parsed.nested.newPassword).toBe(REDACTED)
     expect(parsed.bookings).toHaveLength(30)
@@ -108,27 +116,29 @@ describe('summarizeChange', () => {
   it('shows an invalid date as null instead of throwing', () => {
     const parsed = JSON.parse(
       summarizeChange({ at: new Date('nope'), on: new Date(0) })!,
-    )
+    ) as unknown
     expect(parsed).toEqual({ at: null, on: '1970-01-01T00:00:00.000Z' })
   })
 
   it('keeps an array body as a capped array', () => {
     const body = Array.from({ length: 25 }, (_, i) => ({ id: i }))
-    const parsed = JSON.parse(summarizeChange(body)!)
+    const parsed = JSON.parse(summarizeChange(body)!) as unknown[]
     expect(parsed).toHaveLength(21)
     expect(parsed[0]).toEqual({ id: 0 })
     expect(parsed[20]).toBe('…+5')
   })
 
   it('puts an array body beside the explicit change under body', () => {
-    const parsed = JSON.parse(summarizeChange([{ id: 1 }], { note: 'n' })!)
+    const parsed = JSON.parse(
+      summarizeChange([{ id: 1 }], { note: 'n' })!,
+    ) as unknown
     expect(parsed).toEqual({ body: [{ id: 1 }], note: 'n' })
   })
 
   it('caps an array at 20 entries', () => {
     const parsed = JSON.parse(
       summarizeChange({ ids: Array.from({ length: 25 }, (_, i) => i) })!,
-    )
+    ) as { ids: unknown[] }
     expect(parsed.ids).toHaveLength(21)
     expect(parsed.ids[20]).toBe('…+5')
   })

@@ -84,9 +84,9 @@ describe('PUT /profile/password', () => {
     const [id, stored] = updateMock.mock.calls[0]
     expect(id).toBe(5)
     expect(stored).toEqual({
-      password: expect.any(String),
+      password: expect.any(String) as string,
       mustChangePassword: false,
-      passwordChangedAt: expect.any(Date),
+      passwordChangedAt: expect.any(Date) as Date,
     })
     expect(await bcrypt.compare('new-secret', stored.password!)).toBe(true)
   })

@@ -119,7 +119,7 @@ describe('POST /admin/games/update-data', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
     // a stalled download gives up
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('game.db'), {
-      signal: expect.any(AbortSignal),
+      signal: expect.any(AbortSignal) as AbortSignal,
     })
     expect(etiDownloadFolders()).toEqual(foldersBefore)
   })

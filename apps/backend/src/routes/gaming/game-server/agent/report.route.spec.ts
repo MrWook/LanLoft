@@ -80,8 +80,8 @@ describe('POST /gaming/game-server/agent/report', () => {
       [
         {
           server: expect.objectContaining({
-            gameServers: expect.objectContaining({ id: 1 }),
-          }),
+            gameServers: expect.objectContaining({ id: 1 }) as unknown,
+          }) as unknown,
           info: {
             serverId: 1,
             online: true,

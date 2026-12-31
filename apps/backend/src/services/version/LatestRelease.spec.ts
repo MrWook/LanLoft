@@ -82,7 +82,7 @@ describe('LatestRelease', () => {
     await release.find()
 
     expect(timeout).toHaveBeenCalledWith(3000)
-    expect(fetchMock.mock.calls[0][1].signal).toBe(
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal).toBe(
       timeout.mock.results[0].value,
     )
     timeout.mockRestore()

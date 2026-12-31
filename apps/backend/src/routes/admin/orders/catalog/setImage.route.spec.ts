@@ -1,3 +1,4 @@
+import type { MultipartFile } from '@fastify/multipart'
 import type { FastifyInstance } from 'fastify'
 import {
   afterAll,
@@ -104,7 +105,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       expect.objectContaining({ fieldname: 'image', filename: 'cola.png' }),
       false,
     )
-    const [imagePart] = createFile.mock.calls[0]
+    const [imagePart] = createFile.mock.calls[0] as [MultipartFile]
     expect((await imagePart.toBuffer()).toString()).toBe('png-bytes')
     expect(swapImageMock).toHaveBeenCalledWith('items', 5, 21)
     expect(removeFile).toHaveBeenCalledExactlyOnceWith('/images/old.png')

@@ -118,15 +118,9 @@ export default defineConfig([
       'no-return-await': 'off',
       'import/no-extraneous-dependencies': 'off',
       'no-underscore-dangle': 'off', // these happen intentionally
-      // TODO temporary disable strict any rules to fix the "easy" once first
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unsafe-return': 'off',
-      '@typescript-eslint/no-unsafe-argument': 'off',
+      // TODO temporary disable the strict rules that still have hits, until those are fixed
       '@typescript-eslint/no-unnecessary-condition': 'off',
-      '@typescript-eslint/no-unsafe-assignment': 'off',
-      '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
-      '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/prefer-ts-expect-error': 'off', // disable as it is deprecated in favor of @typescript-eslint/ban-ts-comment
     },
   },

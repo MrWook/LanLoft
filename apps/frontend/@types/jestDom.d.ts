@@ -6,7 +6,7 @@ import type { TestingLibraryMatchers } from '@testing-library/jest-dom/matchers'
 // while Yarn keeps a copy of Vitest in this workspace (its magic-string differs from the root's),
 // so they would extend another module than the one the specs get `expect` from.
 declare module 'vitest' {
-  // The default any repeats Vitest's own declaration, which a merged interface has to match
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the default repeats Vitest's own declaration, which a merged interface has to match
   interface Assertion<T = any> extends TestingLibraryMatchers<unknown, T> {}
   interface AsymmetricMatchersContaining extends TestingLibraryMatchers<
     unknown,

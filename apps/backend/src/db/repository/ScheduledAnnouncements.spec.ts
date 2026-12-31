@@ -429,11 +429,11 @@ describe('ScheduledAnnouncementsRepository', () => {
       })
       expect(options.permissionGroups).toContainEqual({
         id: groupId,
-        name: expect.any(String),
+        name: expect.any(String) as string,
       })
       expect(options.seatingPlans).toContainEqual({
         id: plan.id,
-        name: expect.any(String),
+        name: expect.any(String) as string,
       })
     })
   })

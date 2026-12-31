@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import DutyShiftsRepository from '../../../db/repository/DutyShifts'
@@ -19,8 +19,8 @@ const send = (url = '/general/duty/3/offer') =>
   )
 
 describe('DELETE /general/duty/:id/offer', () => {
-  let withdrawMock: ReturnType<typeof vi.spyOn>
-  let notifyMock: ReturnType<typeof vi.spyOn>
+  let withdrawMock: MockInstance<DutyShiftsRepository['withdraw']>
+  let notifyMock: MockInstance<Notifier['notify']>
 
   beforeEach(() => {
     vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue({

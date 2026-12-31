@@ -28,7 +28,7 @@ describe('GET /gaming/game-server/list', () => {
 
     const findAllWithInfoMock = vi
       .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
-      .mockResolvedValue(mockServers as any)
+      .mockResolvedValue(mockServers as never)
 
     const app = await setupFastify()
     app.decorate('gameServerPoll', { isAgentOffline: false } as never)

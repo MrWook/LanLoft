@@ -296,13 +296,13 @@ describe('FoodRunRepository', () => {
 
     expect(run?.menu).toEqual([
       {
-        id: expect.any(Number),
+        id: expect.any(Number) as number,
         name: 'Margherita',
         price: 750,
         addedByUserId: null,
       },
       {
-        id: expect.any(Number),
+        id: expect.any(Number) as number,
         name: 'Salami',
         price: 900,
         addedByUserId: null,
@@ -343,7 +343,7 @@ describe('FoodRunRepository', () => {
 
     expect(cola).toEqual({
       ...COLA,
-      id: expect.any(Number),
+      id: expect.any(Number) as number,
       foodRunId: run.id,
       addedByUserId: null,
     })
@@ -399,7 +399,7 @@ describe('FoodRunRepository', () => {
     ])
     expect(await repository.findLines(id)).toEqual([
       {
-        id: expect.any(Number),
+        id: expect.any(Number) as number,
         foodRunId: id,
         userId: user.id,
         menuItemId: cola.id,
@@ -507,7 +507,7 @@ describe('FoodRunRepository', () => {
       })),
     ).toEqual([
       { id: pizza.id, name: 'Pizza XL', price: 1200 },
-      { id: expect.any(Number), name: 'Water', price: 100 },
+      { id: expect.any(Number) as number, name: 'Water', price: 100 },
     ])
   })
 
@@ -653,7 +653,7 @@ describe('FoodRunRepository', () => {
     })
     expect(await repository.findTransactionsOfRun(id)).toEqual([
       {
-        id: expect.any(Number),
+        id: expect.any(Number) as number,
         userId: a.id,
         amount: -2200,
         kind: BalanceTransactionKind.FOOD_RUN_PAYMENT,
@@ -663,7 +663,7 @@ describe('FoodRunRepository', () => {
         createdAt: SENT_AT,
       },
       {
-        id: expect.any(Number),
+        id: expect.any(Number) as number,
         userId: b.id,
         amount: -800,
         kind: BalanceTransactionKind.FOOD_RUN_PAYMENT,
@@ -673,7 +673,7 @@ describe('FoodRunRepository', () => {
         createdAt: SENT_AT,
       },
       {
-        id: expect.any(Number),
+        id: expect.any(Number) as number,
         userId: host.id,
         amount: 3000,
         kind: BalanceTransactionKind.FOOD_RUN_CREDIT,

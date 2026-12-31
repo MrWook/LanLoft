@@ -234,10 +234,8 @@ describe('GET /gaming/tournaments/current', () => {
     expect(findMatchesMock).toHaveBeenCalledWith(2)
     expect(
       response
-        .json()
-        .liveMatches.map(
-          (match: { tournamentName: string }) => match.tournamentName,
-        ),
+        .json<{ liveMatches: { tournamentName: string }[] }>()
+        .liveMatches.map((match) => match.tournamentName),
     ).toEqual(['Second', 'Second'])
   })
 

@@ -44,7 +44,7 @@ describe('NotificationPreferencesRepository', () => {
     const found = (await repository.findByUserIds([user.id])).get(user.id)
     expect(found).toEqual({
       ...preferences,
-      mutedAreas: expect.arrayContaining(preferences.mutedAreas),
+      mutedAreas: expect.arrayContaining(preferences.mutedAreas) as unknown,
     })
     expect(found?.mutedAreas).toHaveLength(2)
   })

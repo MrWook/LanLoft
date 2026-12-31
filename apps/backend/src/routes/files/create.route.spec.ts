@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { MultipartFile } from '@fastify/multipart'
 import setupFastify from '../../../tests/setup/setupFastify'
 import registerMultipart from '../../../tests/setup/registerMultipart'
 import createFileRoute from './create.route'
@@ -27,7 +28,7 @@ describe('POST /files', () => {
     expect(createFile).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ fieldname: 'file', filename: 'banner.png' }),
     )
-    const [part] = createFile.mock.calls[0]
+    const [part] = createFile.mock.calls[0] as [MultipartFile]
     expect((await part.toBuffer()).toString()).toBe('image-bytes')
   })
 

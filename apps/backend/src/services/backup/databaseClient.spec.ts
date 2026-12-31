@@ -12,7 +12,16 @@ import {
   toDatabaseConnection,
 } from './databaseClient'
 
-const spawnMock = vi.hoisted(() => vi.fn())
+// The fake child it returns has only the streams and events databaseClient uses
+const spawnMock = vi.hoisted(() =>
+  vi.fn<
+    (
+      command: string,
+      args: string[],
+      options: { env: NodeJS.ProcessEnv },
+    ) => unknown
+  >(),
+)
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 
 const connection = toDatabaseConnection(createTestConfig())

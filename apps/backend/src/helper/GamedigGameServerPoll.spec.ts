@@ -311,7 +311,7 @@ describe('GamedigGameServerPoll', () => {
 
     expect(updateMock).toHaveBeenCalledWith(2, queriedInfo(2))
     expect(log.error).toHaveBeenCalledWith(
-      { err: expect.any(Error), serverId: 1 },
+      { err: expect.any(Error) as Error, serverId: 1 },
       'Storing the info of the game server failed',
     )
     expect(onPolled).toHaveBeenCalledOnce()
@@ -579,8 +579,18 @@ describe('GamedigGameServerPoll', () => {
             ),
           ),
           insert: vi.fn(
-            (_id: number, online: boolean, at: Date, notifyPending = false) => {
-              events.push({ id: events.length + 1, online, at, notifyPending })
+            (
+              _id: number,
+              online: boolean,
+              at: Date,
+              notifyPending?: boolean,
+            ) => {
+              events.push({
+                id: events.length + 1,
+                online,
+                at,
+                notifyPending: notifyPending ?? false,
+              })
               return Promise.resolve()
             },
           ),
@@ -983,8 +993,13 @@ describe('GamedigGameServerPoll', () => {
           Promise.resolve({ ...events[events.length - 1] }),
         ),
         insert: vi.fn(
-          (_id: number, online: boolean, at: Date, notifyPending = false) => {
-            events.push({ id: events.length + 1, online, at, notifyPending })
+          (_id: number, online: boolean, at: Date, notifyPending?: boolean) => {
+            events.push({
+              id: events.length + 1,
+              online,
+              at,
+              notifyPending: notifyPending ?? false,
+            })
             return Promise.resolve()
           },
         ),
@@ -1053,7 +1068,7 @@ describe('GamedigGameServerPoll', () => {
 
       expect(agent.poll.isAgentOffline).toBe(true)
       expect(log.error).toHaveBeenCalledWith(
-        { err: expect.any(Error) },
+        { err: expect.any(Error) as Error },
         'Telling that the poll agent is offline failed',
       )
     })

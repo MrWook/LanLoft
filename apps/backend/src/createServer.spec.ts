@@ -304,7 +304,10 @@ describe('routes', () => {
       expect(permissionGroups).toContainEqual(
         expect.objectContaining({
           name: 'user',
-          routeNames: expect.arrayContaining(['pollVote', 'profileUpdate']),
+          routeNames: expect.arrayContaining([
+            'pollVote',
+            'profileUpdate',
+          ]) as unknown,
         }),
       )
     })
@@ -570,7 +573,14 @@ describe('routes', () => {
             ),
             'utf8',
           ),
-        )
+        ) as {
+          pages: {
+            permissionGroups: {
+              permissions: Record<string, string>
+              areas: Record<string, string>
+            }
+          }
+        }
         const labels = locale.pages.permissionGroups
         const { grantablePermissions } = await listPermissionGroups()
 
@@ -725,7 +735,7 @@ describe('routes', () => {
       expect(asAdmin.statusCode).toBe(200)
       expect(asAdmin.json<DutyUsersPayloadSchema>().users).toContainEqual({
         id: 1,
-        displayName: expect.any(String),
+        displayName: expect.any(String) as string,
       })
     })
 
@@ -1165,7 +1175,7 @@ describe('reminding about timetable entries', () => {
       expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
         [3, 4],
         NotificationKey.TIMETABLE_REMINDER,
-        { title: 'Opening', time: expect.any(String) },
+        { title: 'Opening', time: expect.any(String) as string },
       )
     } finally {
       await app.close()
