@@ -251,13 +251,35 @@
       "brackets": {
         "main": "Bracket",
         "winners": "Winners bracket",
-        "losers": "Losers bracket"
+        "losers": "Losers bracket",
+        "placement": "Placement matches"
       },
       "tabs": {
         "overview": "Overview",
         "teams": "Teams",
         "matches": "Matches",
         "standings": "Standings"
+      },
+      "table": {
+        "header": "Table",
+        "place": "Place",
+        "team": "Team",
+        "played": "P",
+        "wins": "W",
+        "draws": "D",
+        "losses": "L",
+        "score": "Score",
+        "difference": "Diff.",
+        "points": "Pts",
+        "total": "Total",
+        "round": "Round {n}",
+        "goesThrough": "Goes through"
+      },
+      "leaderboard": {
+        "header": "Leaderboard"
+      },
+      "standings": {
+        "hint": "The places are known once the tournament is over."
       },
       "overview": {
         "description": "Description",

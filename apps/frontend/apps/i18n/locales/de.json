@@ -251,13 +251,35 @@
       "brackets": {
         "main": "Turnierbaum",
         "winners": "Gewinner-Bracket",
-        "losers": "Verlierer-Bracket"
+        "losers": "Verlierer-Bracket",
+        "placement": "Platzierungsspiele"
       },
       "tabs": {
         "overview": "Übersicht",
         "teams": "Teams",
         "matches": "Matches",
         "standings": "Platzierungen"
+      },
+      "table": {
+        "header": "Tabelle",
+        "place": "Platz",
+        "team": "Team",
+        "played": "Sp.",
+        "wins": "S",
+        "draws": "U",
+        "losses": "N",
+        "score": "Punktzahl",
+        "difference": "Diff.",
+        "points": "Pkt.",
+        "total": "Gesamt",
+        "round": "Runde {n}",
+        "goesThrough": "Kommt weiter"
+      },
+      "leaderboard": {
+        "header": "Rangliste"
+      },
+      "standings": {
+        "hint": "Die Platzierungen stehen fest, sobald das Turnier beendet ist."
       },
       "overview": {
         "description": "Beschreibung",

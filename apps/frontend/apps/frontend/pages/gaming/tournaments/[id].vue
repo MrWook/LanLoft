@@ -48,12 +48,11 @@
         @add-member="openAddMember"
         @admin-check-in="onAdminCheckIn"
       />
-      <!-- filled in by the tabs of the matches and the standings -->
-      <div
+      <TournamentMatches
         v-else-if="activeTab === 'matches'"
-        data-testid="tournament-matches"
+        :details="details"
       />
-      <div v-else data-testid="tournament-standings" />
+      <TournamentStandings v-else :details="details" />
     </VCol>
 
     <DialogTournament
@@ -101,7 +100,9 @@ import DialogTournamentMember from '~/components/dialogs/pages/DialogTournamentM
 import DialogTournamentSeeds from '~/components/dialogs/pages/DialogTournamentSeeds.vue'
 import DialogTournamentTeam from '~/components/dialogs/pages/DialogTournamentTeam.vue'
 import TournamentHeader from '~/components/pages/gaming/tournaments/TournamentHeader.vue'
+import TournamentMatches from '~/components/pages/gaming/tournaments/TournamentMatches.vue'
 import TournamentOverview from '~/components/pages/gaming/tournaments/TournamentOverview.vue'
+import TournamentStandings from '~/components/pages/gaming/tournaments/TournamentStandings.vue'
 import TournamentTeams from '~/components/pages/gaming/tournaments/TournamentTeams.vue'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'

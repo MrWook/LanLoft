@@ -177,6 +177,31 @@ const TournamentTeams = defineComponent({
     },
 })
 
+// The tabs of the matches and the standings show that the page hands the details down
+const TournamentMatches = defineComponent({
+  props: {
+    details: { type: Object as PropType<TournamentDetails>, required: true },
+  },
+  setup: (props) => () =>
+    h(
+      'div',
+      { 'data-testid': 'tournament-matches' },
+      props.details.tournament.name,
+    ),
+})
+
+const TournamentStandings = defineComponent({
+  props: {
+    details: { type: Object as PropType<TournamentDetails>, required: true },
+  },
+  setup: (props) => () =>
+    h(
+      'div',
+      { 'data-testid': 'tournament-standings' },
+      props.details.tournament.name,
+    ),
+})
+
 // The dialogs show that the page opens them for the right data and let a test emit their events
 const DialogTournament = defineComponent({
   props: {
@@ -300,6 +325,8 @@ const stubs = {
   TournamentHeader,
   TournamentOverview,
   TournamentTeams,
+  TournamentMatches,
+  TournamentStandings,
   DialogTournament,
   DialogTournamentTeam,
   DialogTournamentMember,
@@ -485,6 +512,22 @@ describe('tournament page', () => {
       await userEvent.click(tabButton('teams'))
 
       expect(screen.getByTestId('teams-names')).toHaveTextContent('Crowd')
+    })
+
+    it('should fill the matches and the standings with the details', async () => {
+      api.apiDetails.mockResolvedValue(
+        createDetails({ tournament: { status: RUNNING, name: 'Final Cup' } }),
+      )
+      await renderPage()
+
+      expect(screen.getByTestId('tournament-matches')).toHaveTextContent(
+        'Final Cup',
+      )
+      await userEvent.click(tabButton('standings'))
+
+      expect(screen.getByTestId('tournament-standings')).toHaveTextContent(
+        'Final Cup',
+      )
     })
 
     it('should open the tab of the query', async () => {

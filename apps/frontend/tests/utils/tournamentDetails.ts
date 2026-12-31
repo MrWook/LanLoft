@@ -3,6 +3,7 @@ import {
   type TournamentDetailsMatch,
   type TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import { type TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMatchStage,
@@ -76,6 +77,24 @@ export const createMatch = (
   finishedAt: null,
   server: null,
   teams: [],
+  ...overrides,
+})
+
+// A team that has not played yet: no place, no points
+export const createStandingRow = (
+  teamId: number,
+  overrides: Partial<TournamentStandingRow> = {},
+): TournamentStandingRow => ({
+  teamId,
+  place: null,
+  played: 0,
+  wins: 0,
+  draws: 0,
+  losses: 0,
+  scoreFor: 0,
+  scoreAgainst: 0,
+  points: null,
+  roundValues: null,
   ...overrides,
 })
 

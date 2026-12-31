@@ -1,0 +1,250 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import { type TournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import {
+  TournamentMode,
+  TournamentStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import renderComponent from '~~/tests/utils/renderComponent'
+import {
+  createDetails,
+  createStandingRow,
+  createTeam,
+} from '~~/tests/utils/tournamentDetails'
+import TournamentStandings from './TournamentStandings.vue'
+
+const {
+  SINGLE_ELIMINATION,
+  PLACEMENT_ELIMINATION,
+  DOUBLE_ELIMINATION,
+  GROUPS_PLAYOFFS,
+  ROUND_ROBIN,
+  FFA_RANK_POINTS,
+  FFA_SCORE,
+} = TournamentMode
+
+const teams = Array.from({ length: 8 }, (_, index) => createTeam(index + 1))
+
+const renderStandings = (
+  mode: TournamentMode,
+  overrides: Partial<Omit<TournamentDetails, 'tournament'>> = {},
+  settings: TournamentSettings = {},
+) =>
+  renderComponent(TournamentStandings, {
+    props: {
+      details: createDetails({
+        tournament: {
+          mode,
+          status: TournamentStatus.DONE,
+          settings: resolveTournamentSettings(mode, settings),
+        },
+        teams,
+        ...overrides,
+      }),
+    },
+  })
+
+const rows = () => screen.getAllByTestId('tournament-table-row')
+const cellsOf = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent.replace(/\s+/g, ' ').trim())
+
+// Eight teams that went out of an elimination tournament: two shared the 5th place
+const finalStandings = () =>
+  [
+    [1, 1],
+    [2, 2],
+    [3, 3],
+    [4, 3],
+    [5, 5],
+    [6, 5],
+    [7, 7],
+    [8, 7],
+  ].map(([teamId, place]) => createStandingRow(teamId, { place }))
+
+const hint = 'pages.tournaments.standings.hint'
+
+describe('TournamentStandings', () => {
+  it('should have the test id of the standings tab on its root', () => {
+    renderStandings(SINGLE_ELIMINATION)
+
+    expect(screen.getByTestId('tournament-standings')).toBeInTheDocument()
+  })
+
+  it('should put the places under a level 2 heading', () => {
+    renderStandings(SINGLE_ELIMINATION, { standings: finalStandings() })
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent.trim()).toBe(
+      'pages.tournaments.tabs.standings',
+    )
+  })
+
+  describe.each([
+    [SINGLE_ELIMINATION],
+    [PLACEMENT_ELIMINATION],
+    [DOUBLE_ELIMINATION],
+    [GROUPS_PLAYOFFS],
+  ])('%s', (mode) => {
+    it('should list the teams with their places, equal places staying equal', () => {
+      renderStandings(mode, { standings: finalStandings() })
+
+      expect(
+        screen
+          .getAllByRole('columnheader')
+          .map((header) => header.textContent.trim()),
+      ).toEqual([
+        'pages.tournaments.table.place',
+        'pages.tournaments.table.team',
+      ])
+      expect(rows().map(cellsOf)).toEqual([
+        ['1', 'Team 1'],
+        ['2', 'Team 2'],
+        ['3', 'Team 3'],
+        ['3', 'Team 4'],
+        ['5', 'Team 5'],
+        ['5', 'Team 6'],
+        ['7', 'Team 7'],
+        ['7', 'Team 8'],
+      ])
+      expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    })
+
+    it('should show the hint instead of the table while no team has a place', () => {
+      renderStandings(mode, {
+        standings: [1, 2, 3, 4].map((teamId) => createStandingRow(teamId)),
+      })
+
+      expect(screen.getByText(hint)).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+
+    it('should mark the own team and tell it in words', () => {
+      renderStandings(mode, { standings: finalStandings(), ownTeamId: 4 })
+
+      expect(rows().map((row) => row.getAttribute('aria-current'))).toEqual([
+        null,
+        null,
+        null,
+        'true',
+        null,
+        null,
+        null,
+        null,
+      ])
+      expect(
+        within(rows()[3]).getByText('pages.tournaments.teams.ownTeam'),
+      ).toBeInTheDocument()
+    })
+
+    it('should tell a team the list does not know', () => {
+      renderStandings(mode, {
+        standings: [createStandingRow(99, { place: 1 })],
+      })
+
+      expect(cellsOf(rows()[0])[1]).toBe('pages.tournaments.match.unknownTeam')
+    })
+  })
+
+  it('should show the hint when there are no standings at all', () => {
+    renderStandings(SINGLE_ELIMINATION, { standings: [] })
+
+    expect(screen.getByText(hint)).toBeInTheDocument()
+  })
+
+  describe('round robin', () => {
+    it('should show the league table once a team has a place', () => {
+      renderStandings(ROUND_ROBIN, {
+        standings: [
+          createStandingRow(2, {
+            place: 1,
+            played: 1,
+            wins: 1,
+            scoreFor: 2,
+            scoreAgainst: 0,
+            points: 3,
+          }),
+          createStandingRow(1, {
+            place: 2,
+            played: 1,
+            losses: 1,
+            scoreFor: 0,
+            scoreAgainst: 2,
+            points: 0,
+          }),
+          createStandingRow(3, { points: 0 }),
+        ],
+      })
+
+      expect(screen.getAllByRole('columnheader')).toHaveLength(9)
+      expect(rows().map((row) => cellsOf(row).slice(0, 2))).toEqual([
+        ['1', 'Team 2'],
+        ['2', 'Team 1'],
+        ['–', 'Team 3'],
+      ])
+      expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    })
+
+    it('should mark no team as going through', () => {
+      renderStandings(ROUND_ROBIN, {
+        standings: [createStandingRow(1, { place: 1, points: 3 })],
+      })
+
+      expect(
+        screen.queryAllByTestId('tournament-table-advancing'),
+      ).toHaveLength(0)
+    })
+
+    it('should show the hint while no team has a place', () => {
+      renderStandings(ROUND_ROBIN, {
+        standings: [createStandingRow(1, { points: 0 })],
+      })
+
+      expect(screen.getByText(hint)).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+  })
+
+  describe.each([[FFA_RANK_POINTS], [FFA_SCORE]])('%s', (mode) => {
+    it('should show the leaderboard with a column per round once a team has a place', () => {
+      renderStandings(
+        mode,
+        {
+          standings: [
+            createStandingRow(2, {
+              place: 1,
+              points: 8,
+              roundValues: [8, null],
+            }),
+            createStandingRow(1, {
+              place: 2,
+              points: 5,
+              roundValues: [5, null],
+            }),
+          ],
+        },
+        { rounds: 2 },
+      )
+
+      expect(screen.getAllByRole('columnheader')).toHaveLength(5)
+      expect(rows().map(cellsOf)).toEqual([
+        ['1', 'Team 2', '8', '–', '8'],
+        ['2', 'Team 1', '5', '–', '5'],
+      ])
+    })
+
+    it('should show the hint while no team has a place', () => {
+      renderStandings(mode, {
+        standings: [
+          createStandingRow(1, { points: 0, roundValues: [null, null, null] }),
+        ],
+      })
+
+      expect(screen.getByText(hint)).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+  })
+})
