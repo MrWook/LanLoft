@@ -33,6 +33,8 @@ const pages: { name: string; path: string; readyTestId?: string }[] = [
   { name: 'faq', path: '/general/faq' },
   // the example venue of seedExampleData.ts with four attendees seated
   { name: 'seating', path: '/general/seating' },
+  // the shop of seedExampleData.ts with a sold out item and bundle, and the admin's own orders
+  { name: 'orders', path: '/general/orders' },
   { name: 'admin-settings', path: '/admin/settings' },
   { name: 'admin-games', path: '/admin/games' },
   { name: 'admin-users', path: '/admin/users' },
@@ -40,6 +42,15 @@ const pages: { name: string; path: string; readyTestId?: string }[] = [
   { name: 'admin-permission-groups', path: '/admin/permissionGroups' },
   { name: 'admin-announcements', path: '/admin/announcements' },
   { name: 'admin-seating', path: '/admin/seating' },
+  // the counter's queue: the open orders of seedExampleData.ts, one of them locked
+  { name: 'admin-orders', path: '/admin/orders' },
+  { name: 'admin-orders-items', path: '/admin/orders?tab=items' },
+  { name: 'admin-orders-bundles', path: '/admin/orders?tab=bundles' },
+  {
+    name: 'admin-orders-payment-methods',
+    path: '/admin/orders?tab=paymentMethods',
+  },
+  { name: 'admin-orders-report', path: '/admin/orders?tab=report' },
   // loads its plan in the browser, once hydrated
   {
     name: 'admin-seating-editor',
@@ -50,10 +61,18 @@ const pages: { name: string; path: string; readyTestId?: string }[] = [
   { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
 
-// VImg loads its image only once it is scrolled into view, which the full page screenshot does not do
+// VImg loads its image only once it is scrolled into view, which the full page screenshot does not do. It notices that
+// it is in view only with the next frame, so each one stays in view until then: the last image of a page would
+// otherwise be scrolled out again before it noticed, and show up in some screenshots and not in others.
 const loadLazyImages = async (page: Page) => {
   for (const image of await page.locator('.v-img').all()) {
     await image.scrollIntoViewIfNeeded()
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve))
+        }),
+    )
   }
   await page.waitForFunction(() =>
     [...document.images].every((image) => image.complete),

@@ -6,6 +6,7 @@ import { visual } from './env'
 import { pollCard } from '../support/poll'
 import { openPollPage, unvotedPoll, votedPoll } from './pollPage'
 import { tournamentMatch } from '../support/tournaments'
+import { offerCard, queueOrder } from '../support/orders'
 
 // Every dialog as the admin sees it, opened on its page. The content is the seed plus
 // apps/backend/tests/visual/seedExampleData.ts. Only the dialog is compared, so a change of
@@ -35,6 +36,10 @@ const openTournament = '/gaming/tournaments/6'
 // a game search of seedExampleData.ts, the full one of ben and troll
 const removedGameSearch = 'Rocket League'
 const openTournamentName = 'Unreal Tournament 2004 – Capture the Flag 2on2'
+// the shop of seedExampleData.ts: an item and a bundle of the catalog, and anna's open order in the counter's queue
+const orderItem = 'Club-Mate'
+const orderBundle = 'Pizza-Menü'
+const rejectedOrderNote = 'Ohne Basilikum'
 
 const rowWithCell = (page: Page, cell: string) =>
   page
@@ -348,6 +353,61 @@ const dialogs: Dialog[] = [
         pollCard(page, unvotedPoll).getByTestId('button-close-poll'),
       )
     },
+  },
+  {
+    // the cart holds an item, the only active payment method is chosen
+    name: 'order-checkout',
+    path: '/general/orders',
+    open: async (page) => {
+      await offerCard(page, orderItem).getByTestId('order-offer-add').click()
+      return openDialog(page, page.getByTestId('order-cart-checkout'))
+    },
+  },
+  {
+    name: 'order-item-edit',
+    path: '/admin/orders?tab=items',
+    open: async (page) => {
+      const dialog = await openDialog(
+        page,
+        rowWithCell(page, orderItem).getByTestId('button-edit'),
+      )
+      await expect(
+        dialog.getByLabel(de.pages.ordersAdmin.items.name, { exact: true }),
+      ).toHaveValue(orderItem)
+      return dialog
+    },
+  },
+  {
+    name: 'order-bundle-edit',
+    path: '/admin/orders?tab=bundles',
+    open: async (page) => {
+      const dialog = await openDialog(
+        page,
+        rowWithCell(page, orderBundle).getByTestId('button-edit'),
+      )
+      await expect(
+        dialog.getByLabel(de.pages.ordersAdmin.bundles.name, { exact: true }),
+      ).toHaveValue(orderBundle)
+      return dialog
+    },
+  },
+  {
+    name: 'order-payment-method-add',
+    path: '/admin/orders?tab=paymentMethods',
+    open: (page) => openDialog(page, page.getByTestId('dialog-open-add')),
+  },
+  {
+    // the counter rejects an open order
+    name: 'order-reject',
+    path: '/admin/orders',
+    open: (page) =>
+      openDialog(
+        page,
+        queueOrder(page, rejectedOrderNote).getByRole('button', {
+          name: de.pages.ordersAdmin.queue.to.rejected,
+          exact: true,
+        }),
+      ),
   },
   {
     name: 'user-add',

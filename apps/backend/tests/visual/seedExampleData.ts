@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import bcrypt from 'bcrypt'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import usersTable from '../../src/db/schema/users'
@@ -31,6 +31,12 @@ import seatingPlansTable from '../../src/db/schema/seating/seatingPlans'
 import seatingElementsTable from '../../src/db/schema/seating/seatingElements'
 import seatingSeatsTable from '../../src/db/schema/seating/seatingSeats'
 import seatingOccupantsTable from '../../src/db/schema/seating/seatingOccupants'
+import paymentMethodsTable from '../../src/db/schema/orders/paymentMethods'
+import itemsTable from '../../src/db/schema/orders/items'
+import itemGroupsTable from '../../src/db/schema/orders/itemGroups'
+import itemGroupAssociationsTable from '../../src/db/schema/orders/itemGroupAssociations'
+import ordersTable from '../../src/db/schema/orders/orders'
+import orderItemsTable from '../../src/db/schema/orders/orderItems'
 import {
   disputeResult,
   reportResult,
@@ -47,6 +53,8 @@ import {
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
+import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
+import type { OrderLineContent } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import {
   SeatingElementKind,
   SeatingSide,
@@ -460,6 +468,7 @@ export default async function seedExampleData(
   await seedTournaments(db, userId)
   await seedSeating(db, userId)
   await seedGameSearches(db, userId)
+  await seedOrders(db, userId)
 }
 
 // A member of an example team: a guest by name or a user by username
@@ -1130,5 +1139,281 @@ const seedGameSearches = async (
     .update(menuTable)
     .set({ isActive: true })
     .where(eq(menuTable.id, 11))
+    .execute()
+}
+
+// A line of an example order, as the order route stores it: the name, the price and a bundle's contents of the moment
+type ExampleOrderLine =
+  | { itemId: number; name: string; price: number; quantity: number }
+  | {
+      itemGroupId: number
+      name: string
+      price: number
+      quantity: number
+      contents: OrderLineContent[]
+    }
+
+// The contents of the bundles as an order keeps them, sorted by the items' names as the shop shows them
+const pizzaMenuContents: OrderLineContent[] = [
+  { itemId: 2, name: 'Cola', quantity: 1 },
+  { itemId: 5, name: 'Pizza Margherita', quantity: 1 },
+]
+const snackPackContents: OrderLineContent[] = [
+  { itemId: 4, name: 'Chips', quantity: 2 },
+  { itemId: 1, name: 'Club-Mate', quantity: 1 },
+]
+
+// The shop with a sold out item (Cola, which also sells out the Pizza-Menü), a few left (Chips) and unlimited ones, a
+// payment method switched off since it was used, and orders of the admin and the attendees in every status before the
+// fixed clock of the screenshots (14:00 Europe/Berlin, the instants are UTC): three open ones for the counter's queue,
+// one of them locked, and the admin's own on the shop page. The stock is what is left after the orders. Menus 7 and 23
+// show the pages.
+const seedOrders = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  await db
+    .insert(paymentMethodsTable)
+    .values([
+      { id: 1, name: 'Bar', isActive: true },
+      { id: 2, name: 'PayPal', isActive: false },
+    ])
+    .execute()
+
+  await db
+    .insert(itemsTable)
+    .values([
+      {
+        id: 1,
+        name: 'Club-Mate',
+        description: '0,5 l, gekühlt',
+        price: 200,
+        stock: 12,
+      },
+      { id: 2, name: 'Cola', description: '0,33 l Dose', price: 150, stock: 0 },
+      {
+        id: 3,
+        name: 'Wasser',
+        description: '0,5 l, still',
+        price: 100,
+        stock: null,
+      },
+      {
+        id: 4,
+        name: 'Chips',
+        description: 'Paprika, 175 g',
+        price: 150,
+        stock: 3,
+      },
+      {
+        id: 5,
+        name: 'Pizza Margherita',
+        description: 'Tomaten, Mozzarella, Basilikum',
+        price: 700,
+        stock: null,
+      },
+      {
+        id: 6,
+        name: 'Pizza Salami',
+        description: 'Tomaten, Mozzarella, Salami',
+        price: 800,
+        stock: null,
+      },
+    ])
+    .execute()
+
+  await db
+    .insert(itemGroupsTable)
+    .values([
+      {
+        id: 1,
+        name: 'Pizza-Menü',
+        description: 'Eine Pizza Margherita und eine Cola',
+        price: 800,
+      },
+      {
+        id: 2,
+        name: 'Snack-Paket',
+        description: 'Für die lange Nacht',
+        price: 450,
+      },
+    ])
+    .execute()
+  await db
+    .insert(itemGroupAssociationsTable)
+    .values([
+      { itemGroupId: 1, itemId: 5, quantity: 1 },
+      { itemGroupId: 1, itemId: 2, quantity: 1 },
+      { itemGroupId: 2, itemId: 4, quantity: 2 },
+      { itemGroupId: 2, itemId: 1, quantity: 1 },
+    ])
+    .execute()
+
+  const orders: {
+    id: number
+    username: string
+    paymentMethodId: number
+    status: OrderStatus
+    isLocked: boolean
+    isPaid: boolean
+    note: string
+    createdAt: Date
+    statusChangedAt: Date
+    lines: ExampleOrderLine[]
+  }[] = [
+    {
+      id: 1,
+      username: 'anna',
+      paymentMethodId: 1,
+      status: OrderStatus.DONE,
+      isLocked: false,
+      isPaid: true,
+      note: '',
+      createdAt: new Date('2019-11-22T11:30:00Z'),
+      statusChangedAt: new Date('2019-11-22T11:50:00Z'),
+      lines: [
+        {
+          itemGroupId: 1,
+          name: 'Pizza-Menü',
+          price: 800,
+          quantity: 1,
+          contents: pizzaMenuContents,
+        },
+        { itemId: 1, name: 'Club-Mate', price: 200, quantity: 1 },
+      ],
+    },
+    {
+      // PayPal was switched off since
+      id: 2,
+      username: 'orga',
+      paymentMethodId: 2,
+      status: OrderStatus.DONE,
+      isLocked: false,
+      isPaid: true,
+      note: '',
+      createdAt: new Date('2019-11-22T11:35:00Z'),
+      statusChangedAt: new Date('2019-11-22T11:55:00Z'),
+      lines: [{ itemId: 6, name: 'Pizza Salami', price: 800, quantity: 1 }],
+    },
+    {
+      id: 3,
+      username: 'ben',
+      paymentMethodId: 1,
+      status: OrderStatus.REJECTED,
+      isLocked: false,
+      isPaid: false,
+      note: 'Mit extra Käse',
+      createdAt: new Date('2019-11-22T11:45:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:00:00Z'),
+      lines: [{ itemId: 6, name: 'Pizza Salami', price: 800, quantity: 2 }],
+    },
+    {
+      // handed out, paid later
+      id: 4,
+      username: 'admin',
+      paymentMethodId: 1,
+      status: OrderStatus.DONE,
+      isLocked: false,
+      isPaid: false,
+      note: '',
+      createdAt: new Date('2019-11-22T11:50:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:10:00Z'),
+      lines: [{ itemId: 1, name: 'Club-Mate', price: 200, quantity: 2 }],
+    },
+    {
+      id: 5,
+      username: 'ben',
+      paymentMethodId: 1,
+      status: OrderStatus.CANCELED,
+      isLocked: false,
+      isPaid: false,
+      note: '',
+      createdAt: new Date('2019-11-22T12:05:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:08:00Z'),
+      lines: [{ itemId: 4, name: 'Chips', price: 150, quantity: 1 }],
+    },
+    {
+      id: 6,
+      username: 'orga',
+      paymentMethodId: 1,
+      status: OrderStatus.READY,
+      isLocked: false,
+      isPaid: true,
+      note: '',
+      createdAt: new Date('2019-11-22T12:20:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:45:00Z'),
+      lines: [
+        {
+          itemGroupId: 2,
+          name: 'Snack-Paket',
+          price: 450,
+          quantity: 1,
+          contents: snackPackContents,
+        },
+      ],
+    },
+    {
+      // the counter has started on it, so anna can't cancel it anymore
+      id: 7,
+      username: 'anna',
+      paymentMethodId: 1,
+      status: OrderStatus.ORDERED,
+      isLocked: true,
+      isPaid: false,
+      note: 'Ohne Basilikum',
+      createdAt: new Date('2019-11-22T12:40:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:40:00Z'),
+      lines: [{ itemId: 5, name: 'Pizza Margherita', price: 700, quantity: 2 }],
+    },
+    {
+      id: 8,
+      username: 'admin',
+      paymentMethodId: 1,
+      status: OrderStatus.ORDERED,
+      isLocked: false,
+      isPaid: false,
+      note: 'Hole ich an der Theke ab',
+      createdAt: new Date('2019-11-22T12:55:00Z'),
+      statusChangedAt: new Date('2019-11-22T12:55:00Z'),
+      lines: [
+        { itemId: 3, name: 'Wasser', price: 100, quantity: 1 },
+        { itemId: 4, name: 'Chips', price: 150, quantity: 1 },
+      ],
+    },
+  ]
+
+  await db
+    .insert(ordersTable)
+    .values(
+      orders.map(({ lines: _lines, username, ...order }) => ({
+        ...order,
+        userId: userId(username),
+      })),
+    )
+    .execute()
+  // the lines' ids count up in the order of the orders, an order lists its lines by id
+  await db
+    .insert(orderItemsTable)
+    .values(
+      orders
+        .flatMap(({ id: orderId, lines }) =>
+          lines.map((line) => ({
+            orderId,
+            itemId: 'itemId' in line ? line.itemId : null,
+            itemGroupId: 'itemGroupId' in line ? line.itemGroupId : null,
+            name: line.name,
+            price: line.price,
+            quantity: line.quantity,
+            contents: 'contents' in line ? line.contents : null,
+          })),
+        )
+        .map((line, index) => ({ id: index + 1, ...line })),
+    )
+    .execute()
+
+  await db
+    .update(menuTable)
+    .set({ isActive: true })
+    .where(inArray(menuTable.id, [7, 23]))
     .execute()
 }
