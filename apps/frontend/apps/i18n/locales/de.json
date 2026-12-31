@@ -427,7 +427,7 @@
         "waitingForConfirmation": "Wartet auf die Bestätigung eines anderen Teams.",
         "disputedHint": "Das Ergebnis ist angefochten, ein Admin entscheidet.",
         "decideHint": "Das Ergebnis ist angefochten, trag das richtige Ergebnis ein.",
-        "guestsHint": "Ein Admin bestätigt das Ergebnis",
+        "guestsHint": "Ein Admin bestätigt das Ergebnis.",
         "disputeDialog": {
           "header": "Ergebnis anfechten",
           "text": "Möchtest du das gemeldete Ergebnis wirklich anfechten? Ein Admin entscheidet dann über das Ergebnis.",

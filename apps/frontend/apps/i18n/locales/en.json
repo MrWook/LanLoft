@@ -427,7 +427,7 @@
         "waitingForConfirmation": "Waiting for another team to confirm.",
         "disputedHint": "The result is disputed, an admin decides.",
         "decideHint": "The result is disputed, enter the correct result.",
-        "guestsHint": "An admin confirms the result",
+        "guestsHint": "An admin confirms the result.",
         "disputeDialog": {
           "header": "Dispute result",
           "text": "Do you really want to dispute the reported result? An admin then decides on the result.",

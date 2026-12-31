@@ -292,6 +292,26 @@ describe('DialogTournamentMatch', () => {
       )
     })
 
+    it('should name an unknown team the same way in the labels of the form and in who reported', async () => {
+      grantPermissions(SET_RESULT)
+      const match = createMatch(5, {
+        status: REPORTED,
+        reportedByTeamId: 404,
+        teams: [
+          createMatchTeam(1, 0, { score: 3 }),
+          createMatchTeam(404, 1, { score: 1 }),
+        ],
+      })
+      await renderDialog(match)
+
+      expect(
+        screen.getByLabelText(named('scoreOf', `${t}.unknownTeam`)),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText(named('reportedBy', `${t}.unknownTeam`)),
+      ).toBeInTheDocument()
+    })
+
     it('should show nothing but the way out to someone who may not do anything', async () => {
       await renderDialog(versus(READY), { ownTeamId: 1 })
 
@@ -1104,6 +1124,39 @@ describe('DialogTournamentMatch', () => {
       ).toBeInTheDocument()
     })
 
+    const shownServer = () =>
+      getServer()
+        .closest('.v-field')
+        ?.querySelector('.v-select__selection-text')?.textContent
+
+    it('should show a server that is set while nobody picked one', async () => {
+      const view = await renderDialog(versus(READY))
+      expect(shownServer()).toBeUndefined()
+
+      await view.rerender({
+        match: versus(READY, null, {
+          server: { id: 1, address: '10.0.0.5:27015' },
+        }),
+      })
+
+      expect(shownServer()).toBe('10.0.0.5:27015')
+      expect(getButton('form.save')).toBeDisabled()
+    })
+
+    it('should keep the server that was picked when the match gets another', async () => {
+      const view = await renderDialog(versus(READY))
+      await pickServer(/10\.0\.0\.6:27016/)
+
+      await view.rerender({
+        match: versus(READY, null, {
+          server: { id: 1, address: '10.0.0.5:27015' },
+        }),
+      })
+
+      expect(shownServer()).toBe('10.0.0.6:27016')
+      expect(getButton('form.save')).toBeEnabled()
+    })
+
     it('should offer the server for a match that waits for its teams as well', async () => {
       await renderDialog(createMatch(5, { status: PENDING }))
 
@@ -1136,6 +1189,159 @@ describe('DialogTournamentMatch', () => {
       })
 
       expect(getScore('Alpha')).toHaveValue(16)
+    })
+
+    describe('a form that nobody touched', () => {
+      it('should show the result that a team reports to an admin', async () => {
+        grantPermissions(SET_RESULT)
+        const view = await renderDialog(versus(READY))
+        expect(getScore('Alpha')).toHaveValue(null)
+
+        await view.rerender({
+          match: versus(REPORTED, [16, 12], { reportedByTeamId: 1 }),
+        })
+
+        expect(getScore('Alpha')).toHaveValue(16)
+        expect(getScore('Bravo')).toHaveValue(12)
+      })
+
+      it('should enter the correction of a report, not the report the admin saw first', async () => {
+        grantPermissions(SET_RESULT)
+        const view = await renderDialog(
+          versus(REPORTED, [16, 12], { reportedByTeamId: 1 }),
+        )
+
+        await view.rerender({
+          match: versus(REPORTED, [14, 12], { reportedByTeamId: 1 }),
+        })
+        await submit('setResult')
+
+        expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(7, 5, [
+          { teamId: 1, score: 14, rank: null },
+          { teamId: 2, score: 12, rank: null },
+        ])
+      })
+
+      it('should show the changed report in the form of the team that reported', async () => {
+        const view = await renderDialog(
+          versus(REPORTED, [16, 12], { reportedByTeamId: 1 }),
+          { ownTeamId: 1 },
+        )
+
+        await view.rerender({
+          match: versus(REPORTED, [10, 12], { reportedByTeamId: 1 }),
+        })
+
+        expect(getScore('Alpha')).toHaveValue(10)
+      })
+
+      it('should show the ranks that change', async () => {
+        const reported = (first: number) => {
+          const match = fourWay(REPORTED)
+          match.reportedByTeamId = 1
+          match.teams = [1, 2, 3, 4].map((teamId, index) =>
+            createMatchTeam(teamId, index, {
+              rank: teamId === 1 ? first : teamId === first ? 1 : teamId,
+            }),
+          )
+          return match
+        }
+        const view = await renderDialog(reported(1), {
+          ...fourWayOptions,
+          ownTeamId: 1,
+        })
+        expect(getRank('Alpha')).toHaveValue('1')
+
+        await view.rerender({ match: reported(2) })
+
+        expect(getRank('Alpha')).toHaveValue('2')
+        expect(getRank('Bravo')).toHaveValue('1')
+      })
+    })
+
+    describe('a form somebody typed in', () => {
+      it('should keep what was typed when a report arrives', async () => {
+        grantPermissions(SET_RESULT)
+        const view = await renderDialog(versus(READY))
+        await enterScores(['Alpha', '5'])
+
+        await view.rerender({
+          match: versus(REPORTED, [16, 12], { reportedByTeamId: 2 }),
+        })
+
+        expect(getScore('Alpha')).toHaveValue(5)
+      })
+
+      it('should keep the place that was picked', async () => {
+        const view = await renderDialog(fourWay(), {
+          ...fourWayOptions,
+          ownTeamId: 1,
+        })
+        await pickRank('Alpha', 3)
+
+        await view.rerender({ match: fourWay() })
+
+        expect(getRank('Alpha')).toHaveValue('3')
+      })
+
+      it('should not carry the text over to another match', async () => {
+        grantPermissions(SET_RESULT)
+        const view = await renderDialog(versus(READY))
+        await enterScores(['Alpha', '5'])
+
+        await view.rerender({
+          match: versus(REPORTED, [3, 1], { id: 8, reportedByTeamId: 1 }),
+        })
+        await submit('setResult')
+
+        expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(7, 8, [
+          { teamId: 1, score: 3, rank: null },
+          { teamId: 2, score: 1, rank: null },
+        ])
+      })
+
+      it('should follow the server while only the scores were typed', async () => {
+        grantPermissions(SET_RESULT, SET_SERVER)
+        const view = await renderDialog(versus(READY))
+        await enterScores(['Alpha', '5'])
+
+        await view.rerender({
+          match: versus(READY, null, {
+            server: { id: 1, address: '10.0.0.5:27015' },
+          }),
+        })
+
+        expect(getScore('Alpha')).toHaveValue(5)
+        expect(
+          screen
+            .getByRole('combobox', { name: `${t}.server` })
+            .closest('.v-field')
+            ?.querySelector('.v-select__selection-text'),
+        ).toHaveTextContent('10.0.0.5:27015')
+      })
+
+      it('should follow the scores while only the server was picked', async () => {
+        grantPermissions(SET_RESULT, SET_SERVER)
+        const view = await renderDialog(versus(READY))
+        await userEvent.click(
+          screen.getByRole('combobox', { name: `${t}.server` }),
+        )
+        await userEvent.click(
+          await screen.findByRole('option', { name: /10\.0\.0\.6:27016/ }),
+        )
+
+        await view.rerender({
+          match: versus(REPORTED, [16, 12], { reportedByTeamId: 1 }),
+        })
+
+        expect(getScore('Alpha')).toHaveValue(16)
+        expect(
+          screen
+            .getByRole('combobox', { name: `${t}.server` })
+            .closest('.v-field')
+            ?.querySelector('.v-select__selection-text'),
+        ).toHaveTextContent('10.0.0.6:27016')
+      })
     })
 
     it('should offer what the new status allows', async () => {

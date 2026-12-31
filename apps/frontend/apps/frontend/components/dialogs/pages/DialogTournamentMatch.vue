@@ -54,7 +54,7 @@
                 :items="rankOptions"
                 :label="
                   $t('pages.tournaments.match.rankOf', {
-                    name: nameOf(team.teamId),
+                    name: teamName(team.teamId),
                   })
                 "
                 density="compact"
@@ -67,7 +67,7 @@
                 inputmode="numeric"
                 :label="
                   $t('pages.tournaments.match.scoreOf', {
-                    name: nameOf(team.teamId),
+                    name: teamName(team.teamId),
                   })
                 "
                 density="compact"
@@ -97,10 +97,7 @@
               data-testid="match-dialog-team"
             >
               <span class="match-dialog__name">
-                {{
-                  nameOf(team.teamId) ??
-                  $t('pages.tournaments.match.unknownTeam')
-                }}
+                {{ teamName(team.teamId) }}
               </span>
               <span
                 v-if="hasRanks && team.rank !== null"
@@ -159,13 +156,14 @@
           </span>
           <div v-if="canSetServer" class="match-dialog__server-form">
             <VSelect
-              v-model="serverId"
+              :model-value="serverId"
               :items="serverOptions"
               :label="$t('pages.tournaments.match.server')"
               :loading="isLoadingServers"
               density="compact"
               hide-details
               clearable
+              @update:model-value="setServer"
             />
             <VBtn
               color="primary"
@@ -233,14 +231,17 @@ const { PENDING, READY, REPORTED, DISPUTED, DONE } = TournamentMatchStatus
 const props = defineProps<Props>()
 const $emit = defineEmits(['update:modelValue', 'changed'])
 const isDialogOpen = useModelWrapper<boolean>(props)
+const $i18n = useI18n()
 const $tournaments = useTournaments()
 
 const tournamentId = computed(() => props.details.tournament.id)
 const matchTeams = computed(() =>
   [...(props.match?.teams ?? [])].sort((a, b) => a.slot - b.slot),
 )
-const nameOf = (teamId: number) =>
-  props.details.teams.find((team) => team.id === teamId)?.name ?? null
+// A team the list doesn't know has no name to show, which the text for an unknown team stands in for
+const teamName = (teamId: number) =>
+  props.details.teams.find((team) => team.id === teamId)?.name ??
+  $i18n.t('pages.tournaments.match.unknownTeam')
 const isGuestTeam = (teamId: number) =>
   props.details.teams
     .find((team) => team.id === teamId)
@@ -271,7 +272,7 @@ const reportedByName = computed(() => {
   if (!isReported || match.reportedByTeamId === null) {
     return null
   }
-  return nameOf(match.reportedByTeamId) ?? '?'
+  return teamName(match.reportedByTeamId)
 })
 // The teams that can confirm have no user to do it when they are all guests, an admin does
 const isWaitingForGuests = computed(() => {
@@ -381,28 +382,46 @@ const hints = computed(() => {
   }
   return keys
 })
-// The form. It is filled when the dialog opens, which keeps a live update from taking the text from under the fingers
-// of whoever types: a match that is new while the dialog is open leaves it alone.
+// The form. It is filled when the dialog opens. While it is open a live update fills in what nobody touched, so that the
+// form does not show, or send, what the match has long left behind, and leaves alone what somebody typed or picked: the
+// result (all its fields) and the server are touched separately.
 const entries = ref<Record<number, ResultEntry>>({})
+const serverId = ref<number | null>(null)
+const isResultTouched = ref(false)
+const isServerTouched = ref(false)
+const hasSubmitted = ref(false)
+
 const entryOf = (teamId: number): ResultEntry =>
   entries.value[teamId] ?? emptyResultEntry
 const setScore = (teamId: number, score: string) => {
   entries.value[teamId] = { ...entryOf(teamId), score }
+  isResultTouched.value = true
 }
 const setRank = (teamId: number, rank: number | null) => {
   entries.value[teamId] = { ...entryOf(teamId), rank }
+  isResultTouched.value = true
 }
-const serverId = ref<number | null>(null)
-const hasSubmitted = ref(false)
+const setServer = (id: number | null) => {
+  serverId.value = id
+  isServerTouched.value = true
+}
 
-const fill = () => {
+const fillResult = () => {
   entries.value = Object.fromEntries(
     (props.match?.teams ?? []).map(({ teamId, score, rank }) => [
       teamId,
       { score: score === null ? '' : String(score), rank },
     ]),
   )
+  isResultTouched.value = false
+}
+const fillServer = () => {
   serverId.value = props.match?.server?.id ?? null
+  isServerTouched.value = false
+}
+const fill = () => {
+  fillResult()
+  fillServer()
   hasSubmitted.value = false
 }
 
@@ -448,7 +467,6 @@ const serverOptions = computed(() => {
   return options
 })
 
-fill()
 watch(
   isDialogOpen,
   (isOpen) => {
@@ -465,16 +483,24 @@ watch(
 )
 watch(
   () => props.match,
-  (match) => {
-    if (!match) {
-      // e.g. a reset took the matches away
-      if (isDialogOpen.value) {
-        isDialogOpen.value = false
-      }
+  (match, previous) => {
+    if (!isDialogOpen.value) {
+      // the dialog fills itself when it opens
       return
     }
-    if (!isDialogOpen.value) {
+    if (!match) {
+      // e.g. a reset took the matches away
+      isDialogOpen.value = false
+    } else if (match.id !== previous?.id) {
+      // what was typed is not meant for another match
       fill()
+    } else {
+      if (!isResultTouched.value) {
+        fillResult()
+      }
+      if (!isServerTouched.value) {
+        fillServer()
+      }
     }
   },
 )
