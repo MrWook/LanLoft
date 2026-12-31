@@ -1,9 +1,9 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import configTable from '../schema/independent/config'
+import settingsTable from '../schema/independent/settings'
 
 export default async function seedConfig(db: MySql2Database) {
   await db
-    .insert(configTable)
+    .insert(settingsTable)
     .values([
       {
         name: 'lanPartyStart',
