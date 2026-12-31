@@ -8,6 +8,7 @@ import {
   eq,
   inArray,
   isNotNull,
+  sql,
   type SQL,
 } from 'drizzle-orm'
 import {
@@ -33,6 +34,7 @@ import pollItemsTable from '../../db/schema/poll/pollItems'
 import pollVotesTable from '../../db/schema/poll/pollVotes'
 import ordersTable from '../../db/schema/orders/orders'
 import sponsorsTable from '../../db/schema/independent/sponsors'
+import sponsorClicksTable from '../../db/schema/sponsorClicks'
 import usersTable from '../../db/schema/users'
 import OrdersRepository from '../../db/repository/Orders'
 import BalanceRepository from '../../db/repository/Balance'
@@ -213,6 +215,26 @@ const readSponsors = async (
     .orderBy(asc(sponsorsTable.position), asc(sponsorsTable.id))
     .execute()
 
+// Every sponsor of the party with its clicks, 0 included, by name: a sponsor can be deleted after the party. A sponsor
+// deleted before the archive took its row in the clicks table along.
+const readSponsorClicks = async (
+  db: MySql2Database | Transaction,
+): Promise<NonNullable<PartyRecap['sponsorClicks']>> =>
+  await db
+    .select({
+      name: sponsorsTable.name,
+      clicks: sql<number>`COALESCE(${sponsorClicksTable.count}, 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(sponsorsTable)
+    .leftJoin(
+      sponsorClicksTable,
+      eq(sponsorClicksTable.sponsorId, sponsorsTable.id),
+    )
+    .orderBy(asc(sponsorsTable.position), asc(sponsorsTable.id))
+    .execute()
+
 const countUsers = async (
   db: MySql2Database | Transaction,
   where: SQL | undefined,
@@ -226,7 +248,7 @@ const countUsers = async (
 }
 
 // It runs one query per section, so the builder is cheap enough for a live preview. It takes a transaction as well, so
-// the archive builds the recap from exactly the data it then wipes. It always returns the money, and the public routes leave it out for whoever may not see the orders report.
+// the archive builds the recap from exactly the data it then wipes. It always returns the money and the sponsor clicks, and the public routes leave them out for whoever may not see the orders report or the sponsors admin list.
 const buildRecap = async (
   db: MySql2Database | Transaction,
 ): Promise<PartyRecap & { money: OrderReportPayload }> => {
@@ -256,6 +278,7 @@ const buildRecap = async (
     tournaments: await readTournaments(db),
     polls: await readPolls(db),
     sponsors: await readSponsors(db),
+    sponsorClicks: await readSponsorClicks(db),
     orders: { count: doneOrders, topItems },
     money,
     attendees: {

@@ -1,4 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import { sponsorEntrySchema } from '../../general/sponsors/listSponsors.schema'
 
 export const SPONSOR_NAME_MAX_LENGTH = 100
 // the length of the link column of the sponsors table
@@ -36,3 +37,17 @@ export const sponsorLogoBodySchema = Type.Object({
 export const sponsorLogoPayloadSchema = Type.Object({
   logoUrl: Type.Union([Type.String(), Type.Null()]),
 })
+
+// The admin page adds the clicks the link got during the running party
+export const adminSponsorEntrySchema = Type.Object({
+  ...sponsorEntrySchema.properties,
+  clicks: Type.Integer(),
+})
+export type AdminSponsorEntry = Static<typeof adminSponsorEntrySchema>
+
+export const adminListSponsorsPayloadSchema = Type.Object({
+  sponsors: Type.Array(adminSponsorEntrySchema),
+})
+export type AdminListSponsorsPayload = Static<
+  typeof adminListSponsorsPayloadSchema
+>

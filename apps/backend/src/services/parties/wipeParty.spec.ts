@@ -6,6 +6,8 @@ import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import wipeParty from './wipeParty'
 import sponsorsTable from '~/src/db/schema/independent/sponsors'
+import sponsorClicksTable from '~/src/db/schema/sponsorClicks'
+import SponsorClicksRepository from '~/src/db/repository/SponsorClicks'
 import usersTable from '~/src/db/schema/users'
 import gamesTable from '~/src/db/schema/independent/games'
 import settingsTable from '~/src/db/schema/independent/settings'
@@ -125,6 +127,7 @@ const WIPED: Record<string, MySqlTable> = {
   boardPosts: boardPostsTable,
   dutyShifts: dutyShiftsTable,
   helpDeskTickets: helpDeskTicketsTable,
+  sponsorClicks: sponsorClicksTable,
   foodRuns: foodRunsTable,
   foodRunMenuItems: foodRunMenuItemsTable,
   foodRunParticipants: foodRunParticipantsTable,
@@ -296,7 +299,8 @@ describe('wipeParty', () => {
     const team = await tournaments.seedTeam(tournament.id, {}, [{ userId }])
     await tournaments.seedMatch(tournament.id, {}, [{ teamId: team.id }])
 
-    await new SponsorsTestRepository(db).seedEntry()
+    const sponsor = await new SponsorsTestRepository(db).seedEntry()
+    await new SponsorClicksRepository(db).count(sponsor.id)
 
     const announcement = await new AnnouncementsTestRepository(db).seedEntry()
     await db
@@ -458,6 +462,22 @@ describe('wipeParty', () => {
       { paidAt: null, checkedInAt: null },
       { paidAt: null, checkedInAt: null },
     ])
+  })
+
+  it('empties the clicks and keeps the sponsors', async () => {
+    const clicks = new SponsorClicksRepository(isolated.db)
+    const sponsors = new SponsorsTestRepository(isolated.db)
+    const sponsor = await sponsors.seedEntry({ name: 'Clicked' })
+    await clicks.count(sponsor.id)
+    expect(await clicks.list()).toEqual([{ sponsorId: sponsor.id, count: 1 }])
+    const sponsorsBefore = await countRows(sponsorsTable)
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await clicks.list()).toEqual([])
+    expect(await countRows(sponsorsTable)).toBe(sponsorsBefore)
   })
 
   // the link names the machine by its source and key, so it finds the player again once it reports at the next party

@@ -103,4 +103,44 @@ describe('GET /general/parties/live', () => {
       'money',
     )
   })
+
+  it('returns the clicks to sponsorsAdminList', async () => {
+    vi.mocked(buildRecap).mockResolvedValue({
+      ...recap(),
+      sponsorClicks: [{ name: 'Acme', clicks: 12 }],
+    })
+    const app = await setupPartiesApp(liveRoute)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/parties/live',
+      cookies: sessionCookies(app, 'admin', 'sponsorsAdminList'),
+    })
+
+    expect(response.json<PartyRecapLivePayload>().recap.sponsorClicks).toEqual([
+      { name: 'Acme', clicks: 12 },
+    ])
+  })
+
+  it('drops the clicks for an attendee and a guest', async () => {
+    vi.mocked(buildRecap).mockResolvedValue({
+      ...recap(),
+      sponsorClicks: [{ name: 'Acme', clicks: 12 }],
+    })
+    const app = await setupPartiesApp(liveRoute)
+
+    const guest = await app.inject({ method: 'GET', url: '/parties/live' })
+    const attendee = await app.inject({
+      method: 'GET',
+      url: '/parties/live',
+      cookies: sessionCookies(app, 'attendee', 'sponsorsAdminList'),
+    })
+
+    for (const response of [guest, attendee]) {
+      expect(response.statusCode).toBe(200)
+      expect(response.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
+        'sponsorClicks',
+      )
+    }
+  })
 })

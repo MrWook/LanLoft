@@ -26,6 +26,7 @@ import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessio
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
+import SponsorClicksRepository from '~/src/db/repository/SponsorClicks'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
@@ -80,6 +81,7 @@ describe('buildRecap', () => {
       'itemGroups',
       'items',
       'paymentMethods',
+      'sponsorClicks',
       'sponsors',
       'users',
     ]) {
@@ -219,6 +221,7 @@ describe('buildRecap', () => {
       tournaments: [],
       polls: [],
       sponsors: [],
+      sponsorClicks: [],
       orders: { count: 0, topItems: [] },
       money: {
         itemTotals: [],
@@ -570,6 +573,37 @@ describe('buildRecap', () => {
       expect(sponsor).not.toHaveProperty('logoId')
       expect(sponsor).not.toHaveProperty('logoUrl')
     }
+  })
+
+  it('keeps the clicks per sponsor by name, 0 included, in the order of the sponsors', async () => {
+    const clicks = new SponsorClicksRepository(isolated.db)
+    const second = await sponsors.seedEntry({ name: 'Second', position: 2 })
+    await sponsors.seedEntry({ name: 'Silent', position: 3 })
+    const first = await sponsors.seedEntry({ name: 'First', position: 1 })
+    await clicks.count(first.id)
+    await clicks.count(second.id)
+    await clicks.count(second.id)
+
+    const { sponsorClicks } = await buildRecap(isolated.db)
+
+    expect(sponsorClicks).toEqual([
+      { name: 'First', clicks: 1 },
+      { name: 'Second', clicks: 2 },
+      { name: 'Silent', clicks: 0 },
+    ])
+  })
+
+  it('archives without a deleted sponsor', async () => {
+    const clicks = new SponsorClicksRepository(isolated.db)
+    const gone = await sponsors.seedEntry({ name: 'Gone', position: 1 })
+    const kept = await sponsors.seedEntry({ name: 'Kept', position: 2 })
+    await clicks.count(gone.id)
+    await clicks.count(kept.id)
+    await sponsors.deleteEntry(gone.id)
+
+    const { sponsorClicks } = await buildRecap(isolated.db)
+
+    expect(sponsorClicks).toEqual([{ name: 'Kept', clicks: 1 }])
   })
 
   it('reads inside a transaction', async () => {

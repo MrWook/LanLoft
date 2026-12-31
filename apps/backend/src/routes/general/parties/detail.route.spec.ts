@@ -112,4 +112,70 @@ describe('GET /general/parties/:id', () => {
       { name: 'Acme', link: 'https://acme.example' },
     ])
   })
+
+  const recapWithClicks = () => ({
+    ...party(),
+    recap: {
+      ...emptyRecap(),
+      sponsorClicks: [{ name: 'Acme', clicks: 12 }],
+    },
+  })
+
+  it('returns the clicks to sponsorsAdminList', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(
+      recapWithClicks(),
+    )
+    const app = await setupPartiesApp(detailRoute)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'admin', 'sponsorsAdminList'),
+    })
+
+    expect(response.json<PartyDetailPayload>().recap.sponsorClicks).toEqual([
+      { name: 'Acme', clicks: 12 },
+    ])
+  })
+
+  it('drops the clicks for an attendee', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(
+      recapWithClicks(),
+    )
+    const app = await setupPartiesApp(detailRoute)
+
+    const attendee = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'attendee', 'sponsorsAdminList'),
+    })
+    // an admin without that permission is no sponsors admin either
+    const moneyAdmin = await app.inject({
+      method: 'GET',
+      url: '/parties/3',
+      cookies: sessionCookies(app, 'admin'),
+    })
+
+    expect(attendee.statusCode).toBe(200)
+    expect(attendee.json<PartyDetailPayload>().recap).not.toHaveProperty(
+      'sponsorClicks',
+    )
+    expect(moneyAdmin.json<PartyDetailPayload>().recap).not.toHaveProperty(
+      'sponsorClicks',
+    )
+  })
+
+  it('drops the clicks for a guest', async () => {
+    vi.spyOn(PartiesRepository.prototype, 'findById').mockResolvedValue(
+      recapWithClicks(),
+    )
+    const app = await setupPartiesApp(detailRoute)
+
+    const guest = await app.inject({ method: 'GET', url: '/parties/3' })
+
+    expect(guest.statusCode).toBe(200)
+    expect(guest.json<PartyDetailPayload>().recap).not.toHaveProperty(
+      'sponsorClicks',
+    )
+  })
 })

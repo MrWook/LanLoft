@@ -3,6 +3,8 @@ import { partyRecapLivePayloadSchema } from '@repo/shared/src/api/general/partie
 import buildRecap from '../../../services/parties/buildRecap'
 import canSeeMoney from './helper/canSeeMoney'
 import withoutMoney from './helper/withoutMoney'
+import canSeeSponsorClicks from './helper/canSeeSponsorClicks'
+import withoutSponsorClicks from './helper/withoutSponsorClicks'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -19,7 +21,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const recap = await buildRecap(fastify.db)
       return {
-        recap: withoutMoney(recap, await canSeeMoney(fastify, request)),
+        recap: withoutSponsorClicks(
+          withoutMoney(recap, await canSeeMoney(fastify, request)),
+          await canSeeSponsorClicks(fastify, request),
+        ),
       }
     },
   )

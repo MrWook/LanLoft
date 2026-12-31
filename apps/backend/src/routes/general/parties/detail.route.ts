@@ -6,6 +6,8 @@ import {
 import PartiesRepository from '../../../db/repository/Parties'
 import canSeeMoney from './helper/canSeeMoney'
 import withoutMoney from './helper/withoutMoney'
+import canSeeSponsorClicks from './helper/canSeeSponsorClicks'
+import withoutSponsorClicks from './helper/withoutSponsorClicks'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -33,7 +35,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         start: party.start.toISOString(),
         end: party.end.toISOString(),
         createdAt: party.createdAt.toISOString(),
-        recap: withoutMoney(party.recap, await canSeeMoney(fastify, request)),
+        recap: withoutSponsorClicks(
+          withoutMoney(party.recap, await canSeeMoney(fastify, request)),
+          await canSeeSponsorClicks(fastify, request),
+        ),
       }
     },
   )

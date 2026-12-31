@@ -41,6 +41,12 @@ export const partyRecapSchema = Type.Object({
       }),
     ),
   ),
+  // The clicks on the sponsors' links during the party, by name like the sponsors, every sponsor with its count (0
+  // too). Only for the holders of the sponsors admin list: the routes leave it out for everyone else. Optional, since
+  // a recap stored before the clicks were counted has none.
+  sponsorClicks: Type.Optional(
+    Type.Array(Type.Object({ name: Type.String(), clicks: Type.Integer() })),
+  ),
   // The orders with the status done count, and the top items are the 5 they hold most.
   orders: Type.Object({
     count: Type.Integer(),

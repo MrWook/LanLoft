@@ -38,6 +38,16 @@ class SponsorsRepository {
       .execute()
   }
 
+  // The link of the sponsor: null for one without a link, undefined for one that doesn't exist
+  async findLink(id: number): Promise<string | null | undefined> {
+    const rows = await this.db
+      .select({ link: sponsorsTable.link })
+      .from(sponsorsTable)
+      .where(eq(sponsorsTable.id, id))
+      .execute()
+    return rows.at(0)?.link
+  }
+
   // A new sponsor goes to the end of the list
   async create({ name, link }: SponsorBody): Promise<SponsorEntry> {
     const [{ id }] = await this.db

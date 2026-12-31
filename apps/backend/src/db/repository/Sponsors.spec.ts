@@ -24,6 +24,15 @@ describe('SponsorsRepository', () => {
     await drizzleSetup.stop()
   })
 
+  it('should find the link of a sponsor, null without one and undefined for an unknown one', async () => {
+    const linked = await repository.seedEntry({ link: 'https://a.example' })
+    const unlinked = await repository.seedEntry({ link: null })
+
+    expect(await repository.findLink(linked.id)).toBe('https://a.example')
+    expect(await repository.findLink(unlinked.id)).toBeNull()
+    expect(await repository.findLink(unlinked.id + 1000)).toBeUndefined()
+  })
+
   it('should list the sponsors by position with the path of the logo', async () => {
     const logo = await files.seedEntry({ filePath: '/files/logo.png' })
     const second = await repository.seedEntry({ name: 'Second', position: 2 })

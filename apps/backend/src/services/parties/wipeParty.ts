@@ -31,6 +31,7 @@ import feedbackTable from '../../db/schema/independent/feedback'
 import boardPostsTable from '../../db/schema/boardPosts'
 import dutyShiftsTable from '../../db/schema/dutyShifts'
 import helpDeskTicketsTable from '../../db/schema/helpDeskTickets'
+import sponsorClicksTable from '../../db/schema/sponsorClicks'
 import foodRunsTable from '../../db/schema/foodRuns/foodRuns'
 import foodRunMenuItemsTable from '../../db/schema/foodRuns/foodRunMenuItems'
 import foodRunParticipantsTable from '../../db/schema/foodRuns/foodRunParticipants'
@@ -78,6 +79,7 @@ const WIPED_TABLES = [
   boardPostsTable,
   dutyShiftsTable,
   helpDeskTicketsTable,
+  sponsorClicksTable,
   gameServerStatusEventsTable,
   chatReactionsTable,
   chatMentionsTable,
