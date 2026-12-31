@@ -223,7 +223,8 @@ const onEdit = async () => {
   if (!data) {
     return
   }
-  let isChanged = false
+  // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+  const refusal = { isChanged: false }
   const success = await $permissionGroups.apiUpdate(
     data.id,
     {
@@ -231,12 +232,12 @@ const onEdit = async () => {
       loaded: { name: data.name, routeNames: data.routeNames },
     },
     (code) => {
-      isChanged = code === 'permissionGroupChanged'
+      refusal.isChanged = code === 'permissionGroupChanged'
       // The toast still says why the edit was refused.
       return false
     },
   )
-  if (success || isChanged) {
+  if (success || refusal.isChanged) {
     $emit('edit', { ...model.value, id: data.id })
     resetForm()
     dialogClose()

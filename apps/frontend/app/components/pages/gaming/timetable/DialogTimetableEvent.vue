@@ -136,12 +136,13 @@ const onEdit = async () => {
     return
   }
   const { id, ...loaded } = data
-  let isChanged = false
+  // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+  const refusal = { isChanged: false }
   const success = await $timetable.apiUpdate(
     id,
     { ...model.value, loaded },
     (code) => {
-      isChanged = code === 'timetableEntryChanged'
+      refusal.isChanged = code === 'timetableEntryChanged'
       // The toast still says why the edit was refused.
       return false
     },
@@ -149,7 +150,7 @@ const onEdit = async () => {
 
   // An entry that changed meanwhile can't be saved from this form, so the dialog closes and the page reloads the
   // timetable: the next opening starts from the entry as it is now.
-  if (isChanged) {
+  if (refusal.isChanged) {
     $emit('changed')
     resetForm()
     dialogClose()

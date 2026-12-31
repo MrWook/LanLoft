@@ -282,6 +282,7 @@ import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import type { Config, MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
+import { findClipboard } from '~/composables/utils/useCopy'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
 import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.vue'
@@ -401,8 +402,9 @@ const tokenField = ref<{ $el: HTMLElement } | null>(null)
 // The LAN is usually served over plain http, where browsers have no clipboard api, so the selected text of the field
 // is copied with execCommand there.
 const copyText = async (text: string) => {
-  if (navigator.clipboard) {
-    await navigator.clipboard.writeText(text)
+  const clipboard = findClipboard()
+  if (clipboard) {
+    await clipboard.writeText(text)
     return
   }
   tokenField.value?.$el.querySelector('input')?.select()

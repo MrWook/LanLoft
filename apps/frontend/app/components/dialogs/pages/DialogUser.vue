@@ -121,7 +121,7 @@ const dialogClose = () => {
 }
 
 const permissionGroups = computed(() => {
-  return $types.types.value.permissionGroups || []
+  return $types.types.value.permissionGroups
 })
 
 // a new user starts as an attendee, not in the first group of the list, which is admin; 0 until the groups arrived
@@ -229,7 +229,7 @@ watch(permissionGroups, () => {
 
 const $i18n = useI18n()
 const statusOptions = computed(() => {
-  return ($types.types.value.userStatus || []).map((status) => ({
+  return $types.types.value.userStatus.map((status) => ({
     id: status,
     name: $i18n.t(`pages.users.status.${status}`),
   }))

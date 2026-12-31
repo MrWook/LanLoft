@@ -12,8 +12,10 @@ export default function parseLanServerTime(
   if (!match) {
     return 'invalid'
   }
-  const [, year, month, day, hour, minute, second, fraction, sign, oh, om] =
-    match
+  const [, year, month, day, hour, minute, second, , , oh, om] = match
+  // the optional groups are undefined when they didn't match, which the type of an index leaves out
+  const fraction = match.at(7)
+  const sign = match.at(8)
   const milliseconds = Number((fraction ?? '').padEnd(3, '0').slice(0, 3))
   const offsetMinutes =
     sign === undefined

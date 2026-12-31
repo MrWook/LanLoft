@@ -14,14 +14,16 @@ const pickScreenPoll = (
 
   const open = polls
     .filter((poll) => expiresOf(poll) > nowMs)
-    .sort((pollA, pollB) => expiresOf(pollA) - expiresOf(pollB))[0]
+    .sort((pollA, pollB) => expiresOf(pollA) - expiresOf(pollB))
+    .at(0)
   if (open) {
     return { poll: open, isClosed: false }
   }
 
   const closed = polls
     .filter((poll) => nowMs - expiresOf(poll) <= RECENT_POLL_MS)
-    .sort((pollA, pollB) => expiresOf(pollB) - expiresOf(pollA))[0]
+    .sort((pollA, pollB) => expiresOf(pollB) - expiresOf(pollA))
+    .at(0)
   return closed ? { poll: closed, isClosed: true } : null
 }
 

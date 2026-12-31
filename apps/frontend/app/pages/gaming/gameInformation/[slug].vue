@@ -63,18 +63,19 @@ if (!data.value) {
 // version on screen. Only the newest reload's answer is shown, as a live update and a language change can overlap.
 const newestRequest = useNewestRequest()
 const reload = async () => {
-  let isGone = false
+  // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+  const refusal = { isGone: false }
   const response = await newestRequest(() =>
     $gameInformation.apiDetail(slug, settings.value.config.language, (code) => {
-      isGone = code === 'notFound'
-      return isGone
+      refusal.isGone = code === 'notFound'
+      return refusal.isGone
     }),
   )
   if (response) {
     data.value = response
     return
   }
-  if (isGone) {
+  if (refusal.isGone) {
     showError(createError({ status: 404, fatal: true }))
   }
 }

@@ -112,10 +112,11 @@ class SeatingRepository {
       return true
     }
 
-    const [plan] = await this.db
+    const plans = await this.db
       .select({ id: seatingPlansTable.id })
       .from(seatingPlansTable)
       .where(eq(seatingPlansTable.id, id))
+    const plan = plans.at(0)
     if (plan) {
       throw new SeatingError(ErrorCodes.seatingPlanActive)
     }

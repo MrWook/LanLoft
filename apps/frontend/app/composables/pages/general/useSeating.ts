@@ -13,7 +13,7 @@ export default function useSeating() {
 
   // sits the user down, or lets them leave their seat (null)
   const apiCheckIn = async (seatId: number | null) => {
-    return await useApiCall<null>(
+    return await useApiCall<true>(
       `${apiBasePath}/own-seat`,
       { method: 'put', body: { seatId } },
       `${messagePath}.${seatId === null ? 'leave' : 'checkIn'}`,
@@ -22,7 +22,7 @@ export default function useSeating() {
 
   // the desk: sits the user on the seat
   const apiAssign = async (seatId: number, userId: number) => {
-    return await useApiCall<null>(
+    return await useApiCall<true>(
       `${apiBasePath}/seats/${seatId}/occupant`,
       { method: 'put', body: { userId } },
       `${messagePath}.assign`,
@@ -31,7 +31,7 @@ export default function useSeating() {
 
   // the desk: clears the seat of the occupant it shows, which the server refuses once someone else sits there
   const apiClear = async (seatId: number, occupantUserId: number) => {
-    return await useApiCall<null>(
+    return await useApiCall<true>(
       `${apiBasePath}/seats/${seatId}/occupant`,
       { method: 'put', body: { userId: null, occupantUserId } },
       `${messagePath}.clear`,

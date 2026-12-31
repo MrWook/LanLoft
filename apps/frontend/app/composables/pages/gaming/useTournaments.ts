@@ -60,20 +60,21 @@ export default function useTournaments() {
     id: number,
     body: EditTournamentBodySchema,
   ): Promise<'saved' | 'failed' | 'tournamentChanged'> => {
-    let isTournamentChanged = false
+    // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+    const refusal = { isTournamentChanged: false }
     const result = await useApiCall<EditTournamentPayloadSchema>(
       `${apiBasePath}/${id}`,
       { method: 'put', body },
       undefined,
       (code) => {
-        isTournamentChanged = code === 'tournamentChanged'
+        refusal.isTournamentChanged = code === 'tournamentChanged'
         return false
       },
     )
     if (result) {
       return 'saved'
     }
-    return isTournamentChanged ? 'tournamentChanged' : 'failed'
+    return refusal.isTournamentChanged ? 'tournamentChanged' : 'failed'
   }
 
   const apiDelete = async (id: number) => {
@@ -235,20 +236,21 @@ export default function useTournaments() {
     options: { method: 'post' | 'put'; body: object },
     message: string,
   ): Promise<'saved' | 'failed' | 'matchChanged'> => {
-    let isMatchChanged = false
+    // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+    const refusal = { isMatchChanged: false }
     const result = await useApiCall<EmptyPayload>(
       url,
       options,
       message,
       (code) => {
-        isMatchChanged = code === 'tournamentMatchChanged'
+        refusal.isMatchChanged = code === 'tournamentMatchChanged'
         return false
       },
     )
     if (result) {
       return 'saved'
     }
-    return isMatchChanged ? 'matchChanged' : 'failed'
+    return refusal.isMatchChanged ? 'matchChanged' : 'failed'
   }
 
   const apiConfirm = async (

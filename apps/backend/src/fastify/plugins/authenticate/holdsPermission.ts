@@ -19,7 +19,7 @@ const holdsPermission = async (
   }
   // The routes of the permission may also be granted by others, which let the call through as well (see
   // authentication.ts). A spec that registers single routes has no route list, which leaves the permission alone.
-  const alsoGrantedBy = fastify.routes
+  const alsoGrantedBy = fastify.hasDecorator('routes')
     ? buildFlatRoutesConfig(fastify.routes)
         .filter((route) => route.name === permission)
         .flatMap((route) => route.alsoGrantedBy)

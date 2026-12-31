@@ -20,7 +20,7 @@ class GameServerStatusEventsRepository {
   async findLast(
     gameServerId: number,
   ): Promise<LastGameServerStatusEvent | null> {
-    const [row] = await this.db
+    const rows = await this.db
       .select({
         id: gameServerStatusEventsTable.id,
         online: gameServerStatusEventsTable.online,
@@ -35,6 +35,7 @@ class GameServerStatusEventsRepository {
       )
       .limit(1)
       .execute()
+    const row = rows.at(0)
     return row ?? null
   }
 
@@ -43,7 +44,7 @@ class GameServerStatusEventsRepository {
     gameServerId: number,
     before: Date,
   ): Promise<GameServerStatusEvent | null> {
-    const [row] = await this.db
+    const rows = await this.db
       .select({
         online: gameServerStatusEventsTable.online,
         at: gameServerStatusEventsTable.at,
@@ -61,6 +62,7 @@ class GameServerStatusEventsRepository {
       )
       .limit(1)
       .execute()
+    const row = rows.at(0)
     return row ?? null
   }
 

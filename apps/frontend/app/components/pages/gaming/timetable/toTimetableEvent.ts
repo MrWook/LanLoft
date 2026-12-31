@@ -51,7 +51,7 @@ const toTimetableEvent = (
     start,
     end,
     title: entry.title,
-    content: entry.details ?? '',
+    content: entry.details,
     deletable,
     editable,
     color: timetableEventColors[status],

@@ -34,7 +34,7 @@ export default function useSponsorsAdmin() {
         body,
       })
     }
-    const response = await useApiCall<null>(`${apiBasePath}/${id}`, {
+    const response = await useApiCall<true>(`${apiBasePath}/${id}`, {
       method: 'put',
       body,
     })
@@ -43,14 +43,14 @@ export default function useSponsorsAdmin() {
 
   // every sponsor's id in the new order, the backend refuses a list that misses or adds one
   const apiOrder = async (ids: SponsorOrderBody['ids']) => {
-    return await useApiCall<null>(`${apiBasePath}/order`, {
+    return await useApiCall<true>(`${apiBasePath}/order`, {
       method: 'put',
       body: { ids },
     })
   }
 
   const apiDelete = async (id: number) => {
-    return await useApiCall<null>(`${apiBasePath}/${id}`, {
+    return await useApiCall<true>(`${apiBasePath}/${id}`, {
       method: 'delete',
     })
   }

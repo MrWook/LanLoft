@@ -296,11 +296,12 @@ class OrderCatalogRepository {
           )
           .execute()
         if (!result[0].affectedRows) {
-          const [item] = await transaction
+          const items = await transaction
             .select({ stock: itemsTable.stock })
             .from(itemsTable)
             .where(eq(itemsTable.id, id))
             .execute()
+          const item = items.at(0)
           if (item && item.stock !== null) {
             throw new OrderError(ErrorCodes.orderStockTooHigh)
           }

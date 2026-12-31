@@ -43,11 +43,12 @@ const exportUserData = async (
   db: MySql2Database,
   userId: number,
 ): Promise<ExportProfilePayloadSchema | null> => {
-  const [user] = await db
+  const users = await db
     .select()
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .execute()
+  const user = users.at(0)
   if (!user) {
     return null
   }
@@ -207,7 +208,7 @@ const exportUserData = async (
     .orderBy(asc(gameSearchTable.id))
     .execute()
 
-  const [seat] = await db
+  const seats = await db
     .select({
       planName: seatingPlansTable.name,
       label: seatingSeatsTable.label,
@@ -227,6 +228,7 @@ const exportUserData = async (
     )
     .where(eq(seatingOccupantsTable.userId, userId))
     .execute()
+  const seat = seats.at(0)
 
   const timetableReminders = await db
     .select({
@@ -285,7 +287,7 @@ const exportUserData = async (
     .orderBy(asc(foodRunsTable.id))
     .execute()
 
-  const [balanceCard] = await db
+  const balanceCards = await db
     .select({
       uid: balanceCardsTable.uid,
       linkedAt: balanceCardsTable.linkedAt,
@@ -293,6 +295,7 @@ const exportUserData = async (
     .from(balanceCardsTable)
     .where(eq(balanceCardsTable.userId, userId))
     .execute()
+  const balanceCard = balanceCards.at(0)
 
   const etiPlayerLinks = await db
     .select({

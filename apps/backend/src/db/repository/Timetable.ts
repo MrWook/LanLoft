@@ -57,12 +57,13 @@ class TimetableRepository {
     loaded?: TimetableTableNew,
   ): Promise<TimetableUpdateResult> {
     return await this.db.transaction(async (transaction) => {
-      const [stored] = await transaction
+      const storedRows = await transaction
         .select()
         .from(timetableTable)
         .where(eq(timetableTable.id, id))
         .for('update')
         .execute()
+      const stored = storedRows.at(0)
       if (!stored) {
         return 'notFound'
       }

@@ -51,12 +51,13 @@ class EtiPlayerLinksRepository {
         // Read committed takes no gap lock, so a missing link is not locked: a claim that inserts at the same time
         // makes the insert below find a duplicate, and the second pass locks and checks that claim's link.
         for (let pass = 0; pass < 2; pass += 1) {
-          const [link] = await tx
+          const links = await tx
             .select({ userId: etiPlayerLinksTable.userId })
             .from(etiPlayerLinksTable)
             .where(isLinkOfPlayer)
             .for('update')
             .execute()
+          const link = links.at(0)
           if (!link) {
             const [inserted] = await tx
               .insert(etiPlayerLinksTable)
@@ -73,11 +74,12 @@ class EtiPlayerLinksRepository {
           }
           // Only the link row is locked, not the holder's: a lock on a user row here, taken after the link's, could
           // deadlock with the deletion of a user, which locks the user first and then its links.
-          const [holder] = await tx
+          const holders = await tx
             .select({ status: usersTable.status })
             .from(usersTable)
             .where(eq(usersTable.id, link.userId))
             .execute()
+          const holder = holders.at(0)
           if (holder?.status === UserStatus.ACTIVE) {
             return false
           }
@@ -149,7 +151,7 @@ class EtiPlayerLinksRepository {
   }
 
   private async findPlayerKey(playerId: number) {
-    const [player] = await this.db
+    const players = await this.db
       .select({
         source: etiPlayersTable.source,
         sourceKey: etiPlayersTable.sourceKey,
@@ -157,7 +159,7 @@ class EtiPlayerLinksRepository {
       .from(etiPlayersTable)
       .where(eq(etiPlayersTable.id, playerId))
       .execute()
-    return player
+    return players.at(0)
   }
 }
 

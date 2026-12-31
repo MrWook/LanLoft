@@ -25,12 +25,16 @@ const copyLegacy = (text: string) => {
 }
 /* eslint-enable @typescript-eslint/no-deprecated */
 
+// The DOM types declare the clipboard api always present, but it is missing outside a secure context
+export const findClipboard = (): Clipboard | undefined => navigator.clipboard
+
 // resolves false when the browser has no clipboard api
 const copyWithApi = async (text: string) => {
-  if (!navigator.clipboard) {
+  const clipboard = findClipboard()
+  if (!clipboard) {
     return copyLegacy(text)
   }
-  await navigator.clipboard.writeText(text)
+  await clipboard.writeText(text)
   return true
 }
 

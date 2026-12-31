@@ -39,20 +39,21 @@ export default function useUsers() {
     id: number,
     body: EditUserBodySchema,
   ): Promise<'saved' | 'failed' | 'userChanged'> => {
-    let isUserChanged = false
+    // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+    const refusal = { isUserChanged: false }
     const result = await useApiCall<EditUserPayloadSchema>(
       `${apiBasePath}/${id}`,
       { method: 'put', body },
       undefined,
       (code) => {
-        isUserChanged = code === 'userChanged'
+        refusal.isUserChanged = code === 'userChanged'
         return false
       },
     )
     if (result) {
       return 'saved'
     }
-    return isUserChanged ? 'userChanged' : 'failed'
+    return refusal.isUserChanged ? 'userChanged' : 'failed'
   }
   const apiDelete = async (id: number) => {
     return await useApiCall<RemoveUserPayloadSchema>(`${apiBasePath}/${id}`, {

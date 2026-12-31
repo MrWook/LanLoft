@@ -176,7 +176,7 @@ class HelpDeskTicketsRepository {
   ): Promise<{ claimedByUserId: number | null } | null> {
     return await this.db.transaction(
       async (transaction) => {
-        const [ticket] = await transaction
+        const tickets = await transaction
           .select({
             claimedByUserId: helpDeskTicketsTable.claimedByUserId,
             closedAt: helpDeskTicketsTable.closedAt,
@@ -185,6 +185,7 @@ class HelpDeskTicketsRepository {
           .where(eq(helpDeskTicketsTable.id, id))
           .for('update')
           .execute()
+        const ticket = tickets.at(0)
         if (ticket?.closedAt !== null) {
           return null
         }

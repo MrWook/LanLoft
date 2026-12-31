@@ -120,7 +120,10 @@ const isListShown = computed(
     (groups.value.length > 0 || (hasAnswer.value && !isLoading.value)),
 )
 const hits = computed(() => groups.value.flatMap((group) => group.hits))
-const activeHit = computed(() => hits.value[activeIndex.value])
+// -1 while no hit is active, which an index misses, where at() would pick the last hit
+const activeHit = computed(() =>
+  activeIndex.value < 0 ? undefined : hits.value.at(activeIndex.value),
+)
 
 // VTextField puts a `role` prop on its field wrapper as well as on the input, which would announce two comboboxes, so
 // the role goes onto the input alone.

@@ -285,7 +285,7 @@ const addItem = () => {
 }
 
 const removeItem = (index: number) => {
-  const [removed] = model.value.menu.splice(index, 1)
+  const removed = model.value.menu.splice(index, 1).at(0)
   if (removed?.id !== undefined) {
     model.value.removedMenuItemIds.push(removed.id)
   }

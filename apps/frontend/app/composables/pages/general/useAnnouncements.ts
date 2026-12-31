@@ -54,7 +54,7 @@ export default function useAnnouncements() {
     id: number,
     body: EditScheduledAnnouncementBodySchema,
   ) => {
-    return await useApiCall<null>(`/admin/announcements/scheduled/${id}`, {
+    return await useApiCall<true>(`/admin/announcements/scheduled/${id}`, {
       method: 'put',
       body,
     })

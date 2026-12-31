@@ -55,7 +55,7 @@ export const useScreenRotation = (
     const count = panels.value.length
     for (let step = 1; step <= count; step++) {
       const index = (((position + step) % count) + count) % count
-      const panel = panels.value[index]
+      const panel = panels.value.at(index)
       if (panel && !isEmpty(panel)) {
         position = index
         current.value = panel

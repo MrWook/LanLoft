@@ -161,7 +161,7 @@ class EtiGameSessionsRepository {
   }
   // 0 when no lan-server session is stored, so the sync reads the source from its first id.
   async findMaxLanServerSessionId(): Promise<number> {
-    const [result] = await this.db
+    const results = await this.db
       .select({
         maxId: sql<
           number | null
@@ -169,6 +169,7 @@ class EtiGameSessionsRepository {
       })
       .from(etiGameSessionsTable)
       .execute()
+    const result = results.at(0)
     return result?.maxId ?? 0
   }
 

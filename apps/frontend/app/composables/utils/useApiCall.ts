@@ -66,7 +66,7 @@ const useApiCall = async <Response>(
       if (successMessage) {
         toast.success(successMessage)
       }
-      // want the || explicit
+      // want the || explicit: a route without a body (204) resolves to true, so such a call is typed useApiCall<true>
       // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
       return response || true
     })

@@ -164,7 +164,8 @@ const onEdit = async () => {
     return
   }
   const phone = model.value.phone.trim()
-  let isChanged = false
+  // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+  const refusal = { isChanged: false }
   const isEdited = await $restaurants.edit(
     props.data.id,
     {
@@ -178,14 +179,14 @@ const onEdit = async () => {
       loadedUpdatedAt: props.data.updatedAt,
     },
     (code) => {
-      isChanged = code === 'restaurantChanged'
+      refusal.isChanged = code === 'restaurantChanged'
       // The toast still says why the edit was refused.
       return false
     },
   )
   // A restaurant that changed meanwhile can't be saved from this form, so the dialog closes and the page reloads the
   // list: the next opening starts from the restaurant as it is now.
-  if (isEdited || isChanged) {
+  if (isEdited || refusal.isChanged) {
     $emit('edit')
     isDialogOpen.value = false
   }

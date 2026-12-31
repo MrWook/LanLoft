@@ -67,12 +67,13 @@ class RestaurantRepository {
     try {
       return await this.db.transaction(async (transaction) => {
         // The row lock keeps a removal that runs meanwhile from leaving dishes behind a restaurant that is gone
-        const [stored] = await transaction
+        const storedRows = await transaction
           .select({ updatedAt: restaurantsTable.updatedAt })
           .from(restaurantsTable)
           .where(eq(restaurantsTable.id, id))
           .for('update')
           .execute()
+        const stored = storedRows.at(0)
         if (!stored) {
           return false
         }
@@ -165,7 +166,7 @@ class RestaurantRepository {
         // The restaurant's row lock is the one `replace` and `remove` take, so a removal that runs meanwhile can't
         // leave dishes behind. A missing restaurant is a defensive guard: under the run's lock, the SET NULL of a removal
         // has either already committed, which the link check above catches, or the restaurant still exists.
-        const [restaurant] = await transaction
+        const restaurants = await transaction
           .select({
             id: restaurantsTable.id,
             updatedAt: restaurantsTable.updatedAt,
@@ -174,6 +175,7 @@ class RestaurantRepository {
           .where(eq(restaurantsTable.id, run.restaurantId))
           .for('update')
           .execute()
+        const restaurant = restaurants.at(0)
         if (!restaurant) {
           throw new RestaurantError(ErrorCodes.foodRunRestaurantMissing)
         }
@@ -222,12 +224,13 @@ class RestaurantRepository {
   }
 
   private async lockRun(transaction: Transaction, runId: number) {
-    const [run] = await transaction
+    const runs = await transaction
       .select({ restaurantId: foodRunsTable.restaurantId })
       .from(foodRunsTable)
       .where(eq(foodRunsTable.id, runId))
       .for('update')
       .execute()
+    const run = runs.at(0)
     if (!run) {
       throw new RestaurantError(ErrorCodes.notFound)
     }

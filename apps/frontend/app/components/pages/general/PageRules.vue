@@ -106,7 +106,7 @@ const { highlightedId } = useHighlight(
 
 const dataFiltered = computed(() => {
   if (data.value && props.maxEntries) {
-    return data.value?.slice(0, props.maxEntries)
+    return data.value.slice(0, props.maxEntries)
   }
   return data.value
 })

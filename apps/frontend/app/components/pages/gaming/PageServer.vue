@@ -290,7 +290,7 @@ interface StripHistory {
   // the state of the server in the list when the history was loaded, a change of it is a new event at the right edge
   online: boolean | null
 }
-const histories = ref<Record<number, StripHistory>>({})
+const histories = ref<Partial<Record<number, StripHistory>>>({})
 // The number of the last request per server. The list updates on every poll that changes a server, so a slow answer
 // can arrive after the one of a later request, and only the answer of the last request is kept.
 const historyRequests = new Map<number, number>()
@@ -324,7 +324,7 @@ const loadHistory = async (server: ListGameServerEntry) => {
 // The list changes with every player who joins, so only the strips whose state changed, the new ones and the old
 // ones are loaded again, side by side.
 const loadHistories = async () => {
-  const polled = (servers.value ?? []).filter((server) => !server.customServer)
+  const polled = servers.value.filter((server) => !server.customServer)
   const ids = new Set(polled.map(({ id }) => id))
   for (const id of historyRequests.keys()) {
     if (!ids.has(id)) {
@@ -398,8 +398,8 @@ const historyLabelOf = (serverId: number) => {
 }
 
 const serversFiltered = computed(() => {
-  if (servers.value && props.maxEntries) {
-    return servers.value?.slice(0, props.maxEntries)
+  if (props.maxEntries) {
+    return servers.value.slice(0, props.maxEntries)
   }
   return servers.value
 })

@@ -26,12 +26,12 @@ const canMerge = (target: GamesTable, source: GamesTable) =>
   (hasOnlyEtiId(target) && hasOnlyGamedigId(source))
 
 const findLockedByName = async (transaction: Transaction, name: string) => {
-  const [game] = await transaction
+  const games = await transaction
     .select()
     .from(gamesTable)
     .where(eq(gamesTable.name, name))
     .execute()
-  return game
+  return games.at(0)
 }
 
 class GamesRepository {

@@ -37,7 +37,7 @@ export default function useSeatingPlans() {
     body: EditSeatingPlanBodySchema,
     onError?: (code: unknown) => boolean,
   ) => {
-    return await useApiCall<null>(
+    return await useApiCall<true>(
       `${apiBasePath}/${id}`,
       { method: 'put', body },
       undefined,
@@ -46,14 +46,14 @@ export default function useSeatingPlans() {
   }
 
   const apiDelete = async (id: number) => {
-    return await useApiCall<null>(`${apiBasePath}/${id}`, {
+    return await useApiCall<true>(`${apiBasePath}/${id}`, {
       method: 'delete',
     })
   }
 
   // the plan the attendees see from now on, with every seat free
   const apiActivate = async (id: number) => {
-    return await useApiCall<null>(
+    return await useApiCall<true>(
       `${apiBasePath}/${id}/activate`,
       { method: 'post' },
       `${messagePath}.activate`,
@@ -62,7 +62,7 @@ export default function useSeatingPlans() {
 
   // frees every seat of the active plan, e.g. before the next party
   const apiClear = async () => {
-    return await useApiCall<null>(
+    return await useApiCall<true>(
       `${apiBasePath}/clear`,
       { method: 'post' },
       `${messagePath}.clear`,

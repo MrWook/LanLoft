@@ -119,8 +119,6 @@ export default defineConfig([
       'import/no-extraneous-dependencies': 'off',
       'no-underscore-dangle': 'off', // these happen intentionally
       '@typescript-eslint/prefer-ts-expect-error': 'off', // disable as it is deprecated in favor of @typescript-eslint/ban-ts-comment
-      // TODO temporary disable the strict rule that still has hits in the source, until those are fixed
-      '@typescript-eslint/no-unnecessary-condition': 'off',
     },
   },
   {
@@ -129,7 +127,6 @@ export default defineConfig([
     files: ['**/*.spec.ts', '**/tests/**'],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'off',
-      '@typescript-eslint/no-unnecessary-condition': 'error',
     },
   },
   {

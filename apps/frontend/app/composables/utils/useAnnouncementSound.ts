@@ -55,8 +55,11 @@ const claimChime = async (storage: Storage, id: number) => {
 
 // Browsers play sound only once the user clicked or typed on the page since it loaded. A tab that can't play
 // leaves the chime to one that can.
-// eslint-disable-next-line compat/compat -- optional, a browser without it counts as active
-const canPlay = () => navigator.userActivation?.hasBeenActive ?? true
+// The DOM types declare it always present, but older browsers lack it
+const findUserActivation = (): UserActivation | undefined =>
+  // eslint-disable-next-line compat/compat -- optional, a browser without it counts as active
+  navigator.userActivation
+const canPlay = () => findUserActivation()?.hasBeenActive ?? true
 
 // The chime for new announcements, off by default. The switch is stored per browser, so it holds for every tab and
 // every visit, and only one of the open tabs plays the chime.

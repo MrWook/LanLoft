@@ -97,17 +97,18 @@ export default function useDuty() {
     id: number,
     body: EditDutyShiftBodySchema,
   ): Promise<'saved' | 'failed' | 'holderChanged'> => {
-    let isHolderChanged = false
+    // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+    const refusal = { isHolderChanged: false }
     const result = await useApiCall(
       `${apiBasePath}/${id}`,
       { method: 'put', body },
       undefined,
       (code) => {
-        isHolderChanged = code === 'dutyShiftHolderChanged'
+        refusal.isHolderChanged = code === 'dutyShiftHolderChanged'
         return false
       },
     )
-    if (!result && !isHolderChanged) {
+    if (!result && !refusal.isHolderChanged) {
       return 'failed'
     }
     await load()

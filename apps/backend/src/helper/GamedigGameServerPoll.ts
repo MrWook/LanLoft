@@ -339,6 +339,8 @@ export default class GamedigGameServerPoll {
         this.options.onPolled?.()
       }
       await this.pollServers()
+      // pollNow sets it again while the poll runs, which TypeScript doesn't see across the awaits
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     } while (this.isPollRequested)
   }
 

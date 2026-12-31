@@ -10,7 +10,11 @@ const request = {} as FastifyRequest
 
 // The route list as @fastify/routes keeps it: the options of each method per url
 const fastifyWith = (routes?: Map<string, object[]>) =>
-  ({ db: {}, routes }) as unknown as FastifyInstance
+  ({
+    db: {},
+    routes,
+    hasDecorator: (name: string) => name === 'routes' && routes !== undefined,
+  }) as unknown as FastifyInstance
 
 const restaurantsRoutes = new Map([
   [

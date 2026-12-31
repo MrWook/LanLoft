@@ -99,7 +99,7 @@ const computeFfaStandings = (
   })
 
   return rankTeams(tournament, entries, (a, b) => {
-    const byPoints = (b.row.points ?? 0) - (a.row.points ?? 0)
+    const byPoints = b.row.points - a.row.points
 
     if (byPoints !== 0 || !isRankPoints) {
       return byPoints

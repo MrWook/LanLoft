@@ -119,7 +119,7 @@ class ScheduledAnnouncementsRepository {
 
   // One entry with its targets, for a route that sends it before its time; null when it is gone.
   async findById(id: number): Promise<DueScheduledAnnouncement | null> {
-    const [entry] = await this.db
+    const entries = await this.db
       .select({
         id: scheduledAnnouncementsTable.id,
         message: scheduledAnnouncementsTable.message,
@@ -127,6 +127,7 @@ class ScheduledAnnouncementsRepository {
       .from(scheduledAnnouncementsTable)
       .where(eq(scheduledAnnouncementsTable.id, id))
       .execute()
+    const entry = entries.at(0)
     if (!entry) {
       return null
     }

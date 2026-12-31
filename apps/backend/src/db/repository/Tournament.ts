@@ -156,8 +156,10 @@ class TournamentRepository {
 
         const changes = compute(result[0])
         await refuseLimitsBelowSignUps(transaction, id, changes)
-        // Drizzle leaves the undefined values out and refuses to update with nothing to set
-        if (Object.values(changes).some((value) => value !== undefined)) {
+        // Drizzle leaves the undefined values out and refuses to update with nothing to set; Partial types its values
+        // without the undefined a computed change may still hold
+        const values: readonly unknown[] = Object.values(changes)
+        if (values.some((value) => value !== undefined)) {
           await transaction
             .update(tournamentsTable)
             .set(changes)

@@ -25,18 +25,19 @@ class PartiesRepository {
   }
 
   async findById(id: number): Promise<PartiesTable | null> {
-    const [party] = await this.db
+    const parties = await this.db
       .select()
       .from(partiesTable)
       .where(eq(partiesTable.id, id))
       .execute()
+    const party = parties.at(0)
     return party ?? null
   }
 
   // It locks the newest row until the transaction ends. The database's clock wrote createdAt, so it measures the minute
   // too.
   async lockArchivedWithinAMinute(): Promise<boolean> {
-    const [party] = await this.db
+    const parties = await this.db
       .select({
         isRecent: sql<number>`${partiesTable.createdAt} > NOW() - INTERVAL 60 SECOND`,
       })
@@ -45,17 +46,19 @@ class PartiesRepository {
       .limit(1)
       .for('update')
       .execute()
+    const party = parties.at(0)
     return Boolean(party?.isRecent)
   }
 
   // The time of the last archive, from which on the lan-server sync copies sessions and players; null before the first.
   async findLastArchivedAt(): Promise<Date | null> {
-    const [party] = await this.db
+    const parties = await this.db
       .select({ createdAt: partiesTable.createdAt })
       .from(partiesTable)
       .orderBy(desc(partiesTable.createdAt), desc(partiesTable.id))
       .limit(1)
       .execute()
+    const party = parties.at(0)
     return party?.createdAt ?? null
   }
 

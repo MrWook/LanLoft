@@ -108,12 +108,13 @@ class UsersRepository {
     check?: (current: UsersTable, users: UsersRepository) => Promise<void>,
   ): Promise<UsersTable | null> {
     const isUpdated = await this.db.transaction(async (transaction) => {
-      const [current] = await transaction
+      const currentRows = await transaction
         .select()
         .from(usersTable)
         .where(eq(usersTable.id, id))
         .for('update')
         .execute()
+      const current = currentRows.at(0)
       if (!current) {
         return false
       }

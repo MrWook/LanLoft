@@ -71,11 +71,12 @@ class GameServersRepository {
   // event and report a change that never happened.
   async update(id: number, gameServer: GameServersTableNew): Promise<boolean> {
     return await this.db.transaction(async (tx) => {
-      const [current] = await tx
+      const currentRows = await tx
         .select()
         .from(gameServersTable)
         .where(eq(gameServersTable.id, id))
         .for('update')
+      const current = currentRows.at(0)
       if (!current) {
         return false
       }

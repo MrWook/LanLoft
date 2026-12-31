@@ -113,18 +113,19 @@ export function notificationPath(
   key: NotificationKey,
   params: Record<string, string | number>,
 ): string {
-  let isComplete = true
+  // TypeScript doesn't see the callback clear a let and would keep it narrowed to true, so the flag sits in an object
+  const placeholders = { isComplete: true }
   const path = NOTIFICATION_PATHS[key].replace(
     /\{(\w+)\}/g,
     (placeholder, name: string) => {
       if (!(name in params)) {
-        isComplete = false
+        placeholders.isComplete = false
         return placeholder
       }
       return encodeURIComponent(String(params[name]))
     },
   )
-  return isComplete ? path : '/'
+  return placeholders.isComplete ? path : '/'
 }
 
 export function notificationText(

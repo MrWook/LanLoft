@@ -74,12 +74,13 @@ class NotificationPreferencesRepository {
   ): Promise<boolean> {
     return await this.db.transaction(async (transaction) => {
       // The user row is the one to lock, and a user whose hours are unchanged still counts as found.
-      const [user] = await transaction
+      const users = await transaction
         .select({ id: usersTable.id })
         .from(usersTable)
         .where(eq(usersTable.id, userId))
         .for('update')
         .execute()
+      const user = users.at(0)
       if (!user) {
         return false
       }

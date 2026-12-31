@@ -140,7 +140,7 @@ export default function useSeatingEditor(planId: number) {
   }
 
   const redo = () => {
-    const next = future.value[0]
+    const next = future.value.at(0)
     if (!next || !draft.value) {
       return
     }
@@ -166,7 +166,8 @@ export default function useSeatingEditor(planId: number) {
     if (!draft.value || !saved.value) {
       return 'failed'
     }
-    let isChanged = false
+    // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+    const refusal = { isChanged: false }
     const response = await $seatingPlans.apiEdit(
       planId,
       {
@@ -177,11 +178,11 @@ export default function useSeatingEditor(planId: number) {
         version: saved.value.version,
       },
       (code) => {
-        isChanged = code === 'seatingPlanChanged'
+        refusal.isChanged = code === 'seatingPlanChanged'
         return false
       },
     )
-    if (isChanged) {
+    if (refusal.isChanged) {
       await load()
       return 'changed'
     }
@@ -223,6 +224,8 @@ export default function useSeatingEditor(planId: number) {
       return result === 'saved' ? 'saved' : 'failed'
     }
     await refreshOccupants()
+    // a reload of the plan during the awaits may have cleared it, which TypeScript doesn't see
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     const removals = saved.value
       ? removedOccupiedSeats(saved.value, draft.value)
       : []

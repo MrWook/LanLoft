@@ -164,7 +164,7 @@ const { data: gameOptions, status: gamesLoading } = await useAsyncData(
 )
 
 const selectedGame = computed(() => {
-  if (!model.value.gamedigId || !gameOptions.value) return null
+  if (!model.value.gamedigId) return null
   return gameOptions.value.find(
     (game) => game.gamedigId === model.value.gamedigId,
   )

@@ -452,11 +452,12 @@ class FoodRunRepository {
         if (!this.isAcceptingLines(run, now)) {
           throw new FoodRunError(ErrorCodes.foodRunNotOpen)
         }
-        const [menuSize] = await transaction
+        const menuSizes = await transaction
           .select({ count: count() })
           .from(foodRunMenuItemsTable)
           .where(eq(foodRunMenuItemsTable.foodRunId, id))
           .execute()
+        const menuSize = menuSizes.at(0)
         if ((menuSize?.count ?? 0) >= FOOD_RUN_MENU_MAX_ITEMS) {
           throw new FoodRunError(ErrorCodes.foodRunMenuFull)
         }
@@ -1024,7 +1025,7 @@ class FoodRunRepository {
     now: Date,
   ) {
     const run = await this.lockRun(transaction, id)
-    const [dish] = await transaction
+    const dishes = await transaction
       .select({
         price: foodRunMenuItemsTable.price,
         addedByUserId: foodRunMenuItemsTable.addedByUserId,
@@ -1037,6 +1038,7 @@ class FoodRunRepository {
         ),
       )
       .execute()
+    const dish = dishes.at(0)
     if (!dish) {
       throw new FoodRunError(ErrorCodes.foodRunMenuItemUnknown)
     }

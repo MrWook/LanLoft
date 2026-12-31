@@ -150,12 +150,13 @@ class PollRepository {
   ): Promise<PollUpdateResult> {
     return await this.db.transaction(
       async (transaction) => {
-        const [locked] = await transaction
+        const lockedRows = await transaction
           .select({ multiSelect: pollTable.multiSelect })
           .from(pollTable)
           .where(eq(pollTable.id, id))
           .for('update')
           .execute()
+        const locked = lockedRows.at(0)
         if (!locked) {
           return 'notFound'
         }
@@ -237,11 +238,12 @@ class PollRepository {
       return true
     }
     // nothing changed either for a poll that is closed already, which counts as closed
-    const [existing] = await this.db
+    const existingRows = await this.db
       .select({ id: pollTable.id })
       .from(pollTable)
       .where(eq(pollTable.id, id))
       .execute()
+    const existing = existingRows.at(0)
     return existing !== undefined
   }
 
@@ -266,7 +268,7 @@ class PollRepository {
       async (transaction) => {
         // The route checks the expiry before, but a close that ran in between set it to its now; close updates the
         // row, so this lock waits for it and reads the expiry it wrote
-        const [poll] = await transaction
+        const polls = await transaction
           .select({
             expires: pollTable.expires,
             multiSelect: pollTable.multiSelect,
@@ -275,6 +277,7 @@ class PollRepository {
           .where(eq(pollTable.id, pollId))
           .for('update')
           .execute()
+        const poll = polls.at(0)
         if (!poll) {
           return 'notFound'
         }

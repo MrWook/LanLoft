@@ -162,7 +162,7 @@ const onClick = (event: MouseEvent) => {
   }
 }
 
-const nudges: Record<string, { dx: number; dy: number }> = {
+const nudges: Partial<Record<string, { dx: number; dy: number }>> = {
   ArrowLeft: { dx: -SEATING_GRID_CM, dy: 0 },
   ArrowRight: { dx: SEATING_GRID_CM, dy: 0 },
   ArrowUp: { dx: 0, dy: -SEATING_GRID_CM },

@@ -40,7 +40,7 @@ const useHighlight = (isReady: Ref<boolean>) => {
     ]
     return (
       elements.find((element) => element.getClientRects().length > 0) ??
-      elements[0]
+      elements.at(0)
     )
   }
 

@@ -133,7 +133,7 @@ useLiveUpdates(LiveUpdateTopic.GAME_INFORMATION, refresh)
 
 const dataFiltered = computed(() => {
   if (data.value && props.maxEntries) {
-    return data.value?.slice(0, props.maxEntries)
+    return data.value.slice(0, props.maxEntries)
   }
   return data.value
 })
