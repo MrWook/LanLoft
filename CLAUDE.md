@@ -39,6 +39,18 @@ Never run the kinds of tests at the same time: run `yarn test`, `yarn test:e2e` 
 
 In an agent session (std-env's `isAgent`, e.g. Claude Code) the tests print little: Vitest reports with `minimal` (the failed tests with their console output, then the totals) and coverage as `text-summary`, Playwright with `dot`, and the backend's full-server specs log nothing (`APP_LOG_LEVEL=silent`, set in `tests/setup/setupVitest.ts`). Turbo's strict env mode would hide the agent from the tasks, so `turbo.json` passes the agents' variables through (`globalPassThroughEnv`) and hashes them into `test`, so a cache hit never replays a person's full log to an agent. A new variable std-env detects goes into both lists. For the full output, add `--reporter=default` (Vitest) or `--reporter=list` (Playwright), or set `APP_LOG_LEVEL=info`.
 
+### Dependency updates
+
+The versions are pinned exactly. An update leaves out these, whatever `yarn outdated` says:
+
+- `@nuxt/devtools` (stays on 3), `typescript` (stays on 6, not 7) and `@types/node` (stays on 24, the Node of `.nvmrc`): not to be updated.
+- `@vite-pwa/nuxt` (stays on 1): 2 renames the `workbox` option to `generateSW`, which has no `importScripts` any more, so `importScripts: ['/push-sw.js']` in `nuxt.config.ts` fails the build and the push handler would need a service worker of our own (`injectManifest`/`buildSW`). That is a migration of its own.
+- `jsdom` (stays on 30): with 31, `FormDayTimePicker.spec.ts` "should clear the fields when the value is reset right after choosing" fails, the time field keeps `14:30` after the reset. Vuetify and user-event are not the cause; the reason is not known yet.
+
+The `resolutions` of the root `package.json` force fixed versions of audit findings. The ones with a parent in their path (`**/@mapbox/node-pre-gyp/tar`, `**/workbox-build/glob`, `**/readdir-glob/minimatch`) force a major that the parent does not allow. An update checks each one and drops it once the parent depends on a fixed version itself. Two moderate `minimatch` findings stay open: 10.2.6 of `nodemon` and of `editorconfig` (`@vue/test-utils` > `js-beautify`), dev tools that would also need a major.
+
+After switching a package's major back and forth, `yarn install` can leave a broken hoisting (`_lruCache is not a constructor` in the build): restore the lockfile from git and run `yarn install --force`.
+
 ### Code style
 
 Prettier runs inside ESLint (`prettier/prettier` in `packages/eslint-config`), so `yarn lint` formats every file it lints, `.vue` included, while `yarn format` covers only `ts`, `tsx` and `md`. That config switches `no-explicit-any` and the `no-unsafe-*` rules off for now (a TODO), so lint lets an `any` through: type the value anyway. Comments are `//` lines in full sentences that say why (see `services/orders/orderLines.ts`); the code uses no JSDoc. An `if` condition never holds an `await`: the awaited value goes into a named const first and the `if` tests that (`const isRemoved = await repository.remove(id)`, then `if (!isRemoved)`); an await that only ran behind a `&&` or `||` stays behind it, in a nested `if` or in the const's own `&&`. `no-restricted-syntax` in `packages/eslint-config` enforces it.
