@@ -133,27 +133,47 @@ describe('DownloadsRepository', () => {
     ).toBeNull()
   })
 
-  it('should remove a download with its file rows', async () => {
+  it('should remove a download with its file rows and return the files it held', async () => {
     const file = await filesRepository.seedEntry()
     const image = await filesRepository.seedEntry()
     const seeded = await downloadsRepository.seedEntry({
       fileId: file.id,
       imageId: image.id,
     })
-    const removed = await downloadsRepository.remove(seeded.id, [
-      file.id,
-      image.id,
-    ])
-    expect(removed).toBe(true)
+    const removed = await downloadsRepository.remove(seeded.id)
+    expect(removed).toEqual({
+      fileId: file.id,
+      imageId: image.id,
+      filePath: file.filePath,
+      imagePath: image.filePath,
+    })
     expect(await downloadsRepository.findById(seeded.id)).toBeNull()
     expect(await filesRepository.findById(file.id)).toBeNull()
     expect(await filesRepository.findById(image.id)).toBeNull()
   })
 
-  it('should leave the file rows when the download is gone', async () => {
+  it('should remove the files an edit swapped in, not the ones it replaced', async () => {
     const file = await filesRepository.seedEntry()
-    const removed = await downloadsRepository.remove(2_000_000_000, [file.id])
-    expect(removed).toBe(false)
+    const image = await filesRepository.seedEntry()
+    const newFile = await filesRepository.seedEntry()
+    const seeded = await downloadsRepository.seedEntry({
+      fileId: file.id,
+      imageId: image.id,
+    })
+    await downloadsRepository.edit(seeded.id, { fileId: newFile.id })
+    const removed = await downloadsRepository.remove(seeded.id)
+    expect(removed?.fileId).toBe(newFile.id)
+    expect(removed?.filePath).toBe(newFile.filePath)
+    expect(await filesRepository.findById(newFile.id)).toBeNull()
+    expect(await filesRepository.findById(image.id)).toBeNull()
+    // The replaced file is the edit's to release, its row is not the remove's
+    expect(await filesRepository.findById(file.id)).not.toBeNull()
+  })
+
+  it('should answer null and leave the file rows when the download is gone', async () => {
+    const file = await filesRepository.seedEntry()
+    const removed = await downloadsRepository.remove(2_000_000_000)
+    expect(removed).toBeNull()
     expect(await filesRepository.findById(file.id)).not.toBeNull()
   })
 })

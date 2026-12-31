@@ -29,27 +29,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const downloadsRepository = new DownloadsRepository(fastify.db)
 
-      const downloadData = await downloadsRepository.findById(request.params.id)
-      if (!downloadData) {
-        throw fastify.customErrors.notFound({ origin: 'downloadsDelete' })
-      }
       // The rows go first, in one transaction, so a failure leaves no row that points at a file already gone from disk.
-      // A link download has no file row.
-      const fileIds = [downloadData.fileId, downloadData.imageId].filter(
-        (fileId) => fileId !== null,
-      )
-      const isRemoved = await downloadsRepository.remove(
-        request.params.id,
-        fileIds,
-      )
-      if (!isRemoved) {
+      // The transaction reads the files the download holds now, so an edit that swapped them meanwhile is included.
+      const removed = await downloadsRepository.remove(request.params.id)
+      if (!removed) {
         throw fastify.customErrors.notFound({ origin: 'downloadsDelete' })
       }
-      if (downloadData.filePath) {
-        await fastify.removeFile(downloadData.filePath)
+      // A link download has no file
+      if (removed.filePath) {
+        await fastify.removeFile(removed.filePath)
       }
-      if (downloadData.imagePath) {
-        await fastify.removeFile(downloadData.imagePath)
+      if (removed.imagePath) {
+        await fastify.removeFile(removed.imagePath)
       }
     },
   )

@@ -127,24 +127,40 @@ class DownloadsRepository {
     })
   }
 
-  // Removes the download and its file rows together, the download first, since it references them. False when the
-  // download is gone already, which leaves the file rows alone.
-  async remove(id: number, fileIds: number[]): Promise<boolean> {
+  // Removes the download and its file rows together, the download first, since it references them. It reads the row
+  // FOR UPDATE, so an edit that swaps the files meanwhile is waited for and its new files go too. Returns the files
+  // the download held, whose paths the caller deletes from disk, or null when the download is gone already.
+  async remove(id: number): Promise<DownloadFiles | null> {
     return await this.db.transaction(async (transaction) => {
-      const result = await transaction
+      const rows = await transaction
+        .select({
+          fileId: downloadsTable.fileId,
+          imageId: downloadsTable.imageId,
+          filePath: fileAlias.filePath,
+          imagePath: imageAlias.filePath,
+        })
+        .from(downloadsTable)
+        .leftJoin(fileAlias, eq(downloadsTable.fileId, fileAlias.id))
+        .leftJoin(imageAlias, eq(downloadsTable.imageId, imageAlias.id))
+        .where(eq(downloadsTable.id, id))
+        .for('update')
+        .execute()
+      const held = rows.at(0)
+      if (!held) {
+        return null
+      }
+      await transaction
         .delete(downloadsTable)
         .where(eq(downloadsTable.id, id))
         .execute()
-      if (result[0].affectedRows === 0) {
-        return false
-      }
-      if (fileIds.length) {
-        await transaction
-          .delete(filesTable)
-          .where(inArray(filesTable.id, fileIds))
-          .execute()
-      }
-      return true
+      const fileIds = [held.fileId, held.imageId].filter(
+        (fileId) => fileId !== null,
+      )
+      await transaction
+        .delete(filesTable)
+        .where(inArray(filesTable.id, fileIds))
+        .execute()
+      return held
     })
   }
 }
