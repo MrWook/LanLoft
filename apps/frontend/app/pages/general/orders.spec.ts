@@ -1328,6 +1328,10 @@ describe('orders page', () => {
         expect.any(Function) as (code: unknown) => boolean,
       )
       expect(apiCatalog).toHaveBeenCalledTimes(2)
+      // the second load follows the refused order, it is no load of its own
+      expect(apiPlace.mock.invocationCallOrder[0]).toBeLessThan(
+        apiCatalog.mock.invocationCallOrder[1],
+      )
       const row = within(screen.getByTestId('order-cart-row'))
       expect(row.getByTestId('order-cart-name')).toHaveTextContent('Cola')
       expect(row.getByTestId('order-cart-price')).toHaveTextContent(

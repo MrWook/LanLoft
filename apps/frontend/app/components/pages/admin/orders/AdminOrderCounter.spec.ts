@@ -1005,6 +1005,35 @@ describe('AdminOrderCounter', () => {
         })
       })
 
+      // useApiCall resolves null for the 409 orderPriceChanged, after its toast
+      it('should load the offer again after a refused sale and keep the cart', async () => {
+        await renderCounter()
+        await addToSale('Cola')
+        await addToSale('Chips')
+        apiSell.mockResolvedValue(null)
+        apiCatalog.mockResolvedValue({
+          ...offer,
+          items: [
+            { ...offer.items[0], price: 200, listPrice: 200 },
+            offer.items[1],
+          ],
+        })
+
+        await sellWith(1)
+
+        expect(apiCatalog).toHaveBeenCalledTimes(2)
+        expect(apiSell.mock.invocationCallOrder[0]).toBeLessThan(
+          apiCatalog.mock.invocationCallOrder[1],
+        )
+        expect(screen.getAllByTestId('order-cart-row')).toHaveLength(2)
+        expect(screen.getByTestId('order-cart-total')).toHaveTextContent(
+          'currency 5',
+        )
+        expect(
+          screen.queryByTestId('counter-sale-empty'),
+        ).not.toBeInTheDocument()
+      })
+
       it('should sell for cash to nobody for an account picked by name', async () => {
         await renderCounter()
         await pick('anna')

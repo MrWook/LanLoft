@@ -1661,7 +1661,7 @@
         "endsAt": "Ende",
         "dailyFrom": "Täglich ab",
         "dailyUntil": "Täglich bis",
-        "dailyHint": "Optional: nur zu diesen Uhrzeiten an jedem Tag",
+        "dailyHint": "Optional: nur zu diesen Uhrzeiten an jedem Tag, zweimal dieselbe Uhrzeit heißt ganztägig",
         "items": "Artikel",
         "bundles": "Pakete",
         "tags": "Tags",

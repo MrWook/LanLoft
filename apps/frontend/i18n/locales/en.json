@@ -1729,7 +1729,7 @@
         "endsAt": "Ends",
         "dailyFrom": "Daily from",
         "dailyUntil": "Daily until",
-        "dailyHint": "Optional: only at these times of each day",
+        "dailyHint": "Optional: only at these times of each day, the same time twice means all day",
         "items": "Items",
         "bundles": "Bundles",
         "tags": "Tags",

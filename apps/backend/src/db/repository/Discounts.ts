@@ -67,6 +67,8 @@ class DiscountsRepository {
         and(eq(discountsTable.isActive, true), gt(discountsTable.endsAt, now)),
       )
       .orderBy(asc(discountsTable.startsAt), asc(discountsTable.id))
+    // Two reads, not one: a discount edited in between only mixes its old and new targets, and the expected
+    // prices refuse an order priced from that mix.
     const targets = await this.targetsOf(
       rows.map(({ id }) => id),
       db,

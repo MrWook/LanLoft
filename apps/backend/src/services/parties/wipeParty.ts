@@ -104,9 +104,10 @@ const WIPED_TABLES = [
 ]
 
 // Empties what belongs to one party and keeps what the next one reuses: users and groups, games, seating plans, the
-// catalog, the cards and the settings. The discounts go: they name the dates of this party. A card's balance is the sum of its user's transactions, so it is 0 afterwards. The custom
-// panels of the big screen belong to the party, so they go and the screenPanels setting loses their entries. It resolves
-// with the stored paths of the help desk pictures and the panels' images
+// catalog, the cards and the settings. The discounts go: they name the dates of this party. A card's balance is the
+// sum of its user's transactions, so it is 0 afterwards. The custom panels of the big screen belong to the party, so
+// they go and the screenPanels setting loses their entries. It resolves with the stored paths of the help desk
+// pictures and the panels' images
 const wipeParty = async (tx: Transaction): Promise<string[]> => {
   // The pictures first: their file rows go with the rows that point at them, and the caller removes the files once the
   // transaction committed.

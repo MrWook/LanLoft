@@ -109,10 +109,11 @@ discount with a **Name**, which attendees read, and a **Type**:
 - **Fixed price** sets the price, e.g. a bundle for 6,50 €.
 
 It runs from **Starts** to **Ends**. Fill in **Daily from** and **Daily until** as well to limit it to the same
-hours every day, e.g. 22:00 to 23:00; a window past midnight works too. Under **Items**, **Bundles** and **Tags**
-choose what it applies to, e.g. the tag caffeine for every energy drink. A tag lowers the price of the items that
-carry it, never of a bundle, even one that holds such an item: add the bundle under **Bundles** to discount it too.
-Switch off **Active** to pause it. When two discounts apply to an item at once, the lower price wins.
+hours every day, e.g. 22:00 to 23:00; a window past midnight works too, and the same time in both means all day.
+Under **Items**, **Bundles** and **Tags** choose what it applies to, e.g. the tag caffeine for every energy drink. A
+tag lowers the price of the items that carry it, never of a bundle, even one that holds such an item: add the bundle
+under **Bundles** to discount it too. Switch off **Active** to pause it. When two discounts apply to an item at once,
+the lower price wins.
 
 In the shop, in the cart and at the counter a discounted item shows its usual price struck out and the discount's
 name. The prices change by themselves when a discount starts or ends, without a reload. When the price changed after
