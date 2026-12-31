@@ -422,4 +422,21 @@ describe('settings page', () => {
 
     expect(screen.getByText('pages.settings.openScreenHint')).toBeVisible()
   })
+
+  it('should open the archive dialog from its own section', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await renderPage()
+    const section = screen.getByTestId('settings-archive-party')
+    expect(section).toHaveTextContent('pages.settings.archivePartyHeader')
+
+    await userEvent.click(
+      within(section).getByRole('button', {
+        name: /pages.settings.archiveParty$/,
+      }),
+    )
+
+    expect(
+      await screen.findByText('pages.settings.archive.title'),
+    ).toBeVisible()
+  })
 })

@@ -76,6 +76,15 @@ const pages: {
       await expect(page.getByTestId('duty-running-chip')).toHaveCount(2)
     },
   },
+  // the live recap of the seeded party and the Hall of Fame with the archived party of seedExampleData.ts
+  {
+    name: 'recap',
+    path: '/general/recap',
+    prepare: async (page) => {
+      await expect(page.getByTestId('hall-of-fame-party')).toHaveCount(1)
+      await expect(page.getByTestId('recap-live')).toBeVisible()
+    },
+  },
   { name: 'admin-settings', path: '/admin/settings' },
   { name: 'admin-games', path: '/admin/games' },
   { name: 'admin-users', path: '/admin/users' },

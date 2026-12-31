@@ -1,0 +1,200 @@
+<template>
+  <VDialog v-model="isOpen" max-width="600px" persistent>
+    <VCard data-testid="archive-party-dialog">
+      <VCardTitle>{{ $t('pages.settings.archive.title') }}</VCardTitle>
+
+      <VCardText>
+        <VAlert type="warning" class="mb-4">
+          {{ $t('pages.settings.archive.warning') }}
+        </VAlert>
+
+        <VAlert
+          v-if="hasOpenMoney"
+          type="error"
+          class="mb-4"
+          data-testid="archive-open-money"
+        >
+          <strong>{{ $t('pages.settings.archive.openMoneyTitle') }}</strong>
+          <div>
+            {{ $t('pages.settings.archive.outstanding') }}:
+            {{ $n(outstanding / 100, 'currency') }}
+          </div>
+          <div>
+            {{ $t('pages.settings.archive.unpaid') }}:
+            {{ $n(unpaid / 100, 'currency') }}
+          </div>
+          <VCheckbox
+            v-model="acceptOpenMoney"
+            :label="$t('pages.settings.archive.acceptOpenMoney')"
+            hide-details
+          />
+        </VAlert>
+
+        <div class="text-subtitle-2 mb-2">
+          {{ $t('pages.settings.archive.nextParty') }}
+        </div>
+        <VTextField
+          v-model="nextName"
+          :label="$t('pages.settings.archive.nextName')"
+          :rules="[ruleRequire]"
+        />
+        <VRow>
+          <VCol cols="12" sm="6">
+            <VTextField
+              v-model="nextStart"
+              type="date"
+              :label="$t('pages.settings.archive.nextStart')"
+              :rules="[ruleRequire]"
+            />
+          </VCol>
+          <VCol cols="12" sm="6">
+            <VTextField
+              v-model="nextEnd"
+              type="date"
+              :label="$t('pages.settings.archive.nextEnd')"
+              :rules="[ruleRequire]"
+              :error-messages="
+                isEndValid ? [] : [$t('pages.settings.archive.endAfterStart')]
+              "
+            />
+          </VCol>
+        </VRow>
+
+        <div class="mb-2">
+          {{ $t('pages.settings.archive.confirm', { name: currentName }) }}
+        </div>
+        <VTextField
+          v-model="typedName"
+          :label="$t('pages.settings.archive.confirmLabel')"
+          autocomplete="off"
+        />
+      </VCardText>
+
+      <VCardActions>
+        <VSpacer />
+        <VBtn variant="outlined" :disabled="isLoading" @click="close">
+          {{ $t('form.cancel') }}
+        </VBtn>
+        <VBtn
+          color="error"
+          :loading="isLoading"
+          :disabled="!canSubmit"
+          @click="archive"
+        >
+          {{ $t('pages.settings.archive.submit') }}
+        </VBtn>
+      </VCardActions>
+    </VCard>
+  </VDialog>
+</template>
+
+<script lang="ts" setup>
+import useDatabaseExport from '~/composables/admin/useDatabaseExport'
+import useParties from '~/composables/pages/general/useParties'
+import useSettings from '~/composables/useSettings'
+import useApiCall from '~/composables/utils/useApiCall'
+import { ruleRequire } from '~/utils/formRules'
+import type { ArchivePartyPayload } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
+
+const isOpen = defineModel<boolean>()
+const emit = defineEmits<{ archived: [id: number] }>()
+
+const { settings, getSettings } = useSettings()
+const { live, load } = useParties()
+const { exportDatabase } = useDatabaseExport()
+
+const isLoading = ref(false)
+const typedName = ref('')
+const acceptOpenMoney = ref(false)
+const nextName = ref('')
+const nextStart = ref('')
+const nextEnd = ref('')
+// the name to type is the one of the party at the time the dialog opened
+const currentName = ref('')
+
+// the party days are midnight UTC, so the calendar day is read in UTC too
+const toDay = (date: Date | null) => {
+  return date ? date.toISOString().slice(0, 10) : ''
+}
+
+const outstanding = computed(() => {
+  return live.value?.money?.balance.outstanding ?? 0
+})
+const unpaid = computed(() => {
+  return (live.value?.money?.revenue ?? []).reduce(
+    (sum, row) => sum + row.unpaidTotal,
+    0,
+  )
+})
+const hasOpenMoney = computed(() => {
+  return outstanding.value !== 0 || unpaid.value !== 0
+})
+const isEndValid = computed(() => {
+  return !nextStart.value || !nextEnd.value || nextEnd.value > nextStart.value
+})
+const canSubmit = computed(() => {
+  return (
+    !isLoading.value &&
+    currentName.value !== '' &&
+    typedName.value === currentName.value &&
+    nextName.value.trim() !== '' &&
+    nextStart.value !== '' &&
+    nextEnd.value !== '' &&
+    isEndValid.value &&
+    (!hasOpenMoney.value || acceptOpenMoney.value)
+  )
+})
+
+watch(
+  isOpen,
+  async (open) => {
+    if (!open) {
+      return
+    }
+    typedName.value = ''
+    acceptOpenMoney.value = false
+    currentName.value = settings.value.config.name
+    nextName.value = settings.value.config.name
+    nextStart.value = toDay(settings.value.config.lanPartyStart)
+    nextEnd.value = toDay(settings.value.config.lanPartyEnd)
+    await load()
+  },
+  { immediate: true },
+)
+
+const close = () => {
+  isOpen.value = false
+}
+
+const archive = async () => {
+  if (!canSubmit.value) {
+    return
+  }
+  isLoading.value = true
+  // the wipe cannot be undone, so the dump has to be on the disk before
+  const exported = await exportDatabase()
+  if (!exported) {
+    isLoading.value = false
+    return
+  }
+  const result = await useApiCall<ArchivePartyPayload>(
+    '/admin/parties/archive',
+    {
+      method: 'post',
+      body: {
+        name: nextName.value.trim(),
+        start: nextStart.value,
+        end: nextEnd.value,
+        acceptOpenMoney: acceptOpenMoney.value,
+      },
+    },
+    'pages.settings.archive',
+  )
+  isLoading.value = false
+  if (result) {
+    await getSettings()
+    emit('archived', result.id)
+    close()
+  }
+}
+</script>

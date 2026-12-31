@@ -141,6 +141,18 @@ describe('getMenu', () => {
     })
   })
 
+  it('should have the public recap entry with id 32', () => {
+    const general = getMenu().find((entry) => entry.key === 'general')
+
+    const recap = general?.children?.find((entry) => entry.id === 32)
+    expect(recap).toMatchObject({
+      key: 'recap',
+      props: { to: '/general/recap' },
+    })
+    // everyone may browse the Hall of Fame, the recap leaves out the money for them
+    expect(recap?.needPermission).toBeUndefined()
+  })
+
   it('should only name a permission route for protected entries', () => {
     // usePermissions ignores the route name of entries without needPermission
     const ignoredRouteNames = entries.filter(

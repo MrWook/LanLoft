@@ -681,6 +681,26 @@
       "exportDatabase": "Export database",
       "exportDatabaseHeader": "Database",
       "exportDatabaseDescription": "Downloads the whole database as an SQL dump, for example as a backup before an update.",
+      "archiveParty": "Archive party",
+      "archivePartyHeader": "Close the party",
+      "archivePartyDescription": "Saves the recap in the Hall of Fame and empties the data of the party, so the next one starts clean.",
+      "archive": {
+        "title": "Archive party",
+        "warning": "Archiving deletes the players, tournaments, polls, orders, balances, seat bookings, announcements, board, duty rota and feedback. The database is downloaded as an SQL dump first.",
+        "openMoneyTitle": "Open money",
+        "outstanding": "Balances of the attendees",
+        "unpaid": "Unpaid orders",
+        "acceptOpenMoney": "I know this money is deleted by archiving.",
+        "nextParty": "The next party",
+        "nextName": "Name",
+        "nextStart": "Start",
+        "nextEnd": "End",
+        "endAfterStart": "The end must be after the start.",
+        "confirm": "Type the name of the party to confirm: {name}",
+        "confirmLabel": "Name of the party",
+        "submit": "Export and archive",
+        "success": "The party was archived."
+      },
       "openScreen": "Open big screen",
       "openScreenHint": "Over plain http the browser cannot keep the screen awake: turn off the sleep of the display in the operating system or the kiosk browser. With https or localhost the screen stays awake on its own."
     },
@@ -1371,6 +1391,28 @@
         "borrower": "Borrower"
       }
     },
+    "recap": {
+      "header": "Party recap",
+      "live": "This party so far",
+      "liveHint": "The state of the running party, as the archive would store it now.",
+      "hallOfFame": "Hall of Fame",
+      "noParties": "No party has been archived yet.",
+      "notFound": "This party does not exist.",
+      "back": "Back to the recap",
+      "attendees": "Attendees",
+      "registered": "Registered",
+      "checkedIn": "Checked in",
+      "topGames": "Most played games",
+      "noGames": "Nothing has been played yet.",
+      "tournaments": "Tournaments",
+      "noTournaments": "No tournament has finished yet.",
+      "polls": "Polls",
+      "noPolls": "There were no polls.",
+      "orders": "Orders",
+      "ordersDone": "Completed orders",
+      "noOrders": "Nothing has been ordered yet.",
+      "money": "Money"
+    },
     "duty": {
       "header": "Duty rota",
       "noShifts": "No shifts are planned yet.",
@@ -1438,6 +1480,7 @@
       "seating": "Seating plan",
       "attendees": "Attendees",
       "board": "Board",
+      "recap": "Recap",
       "duty": "Duty rota",
       "orders": "Order"
     },

@@ -25,6 +25,7 @@ import {
   mdiServer,
   mdiShieldAccount,
   mdiTournament,
+  mdiTrophy,
   mdiTwitch,
 } from '@mdi/js'
 import type { MenuRoutes } from '~/composables/useSettings'
@@ -87,6 +88,11 @@ export default () => {
           props: { to: '/general/duty', prependIcon: mdiCalendarClock },
           needPermission: true,
           permissionRouteName: 'dutyList',
+        },
+        {
+          id: 32,
+          key: 'recap',
+          props: { to: '/general/recap', prependIcon: mdiTrophy },
         },
         {
           id: 7,

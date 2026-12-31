@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/vue'
+import type { PartyRecap } from '@repo/shared/src/api/general/parties/partyRecap.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useApiCall from '~/composables/utils/useApiCall'
+import RecapPage from './index.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const recap: PartyRecap = {
+  version: 1,
+  topGames: [{ name: 'Trackmania', players: 7 }],
+  tournaments: [],
+  polls: [],
+  orders: { count: 0, topItems: [] },
+  attendees: { registered: 12, checkedIn: null },
+}
+
+const mockApi = (parties: unknown[]) => {
+  vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+    url === '/general/parties/live' ? { recap } : { parties },
+  )
+}
+
+describe('recap page', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+  })
+
+  it('should set the page title', () => {
+    mockApi([])
+    renderComponent(RecapPage)
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.recap' })
+  })
+
+  it('should show the running party so far', async () => {
+    mockApi([])
+    renderComponent(RecapPage)
+
+    const live = await screen.findByTestId('recap-live')
+    expect(within(live).getByTestId('recap-game')).toHaveTextContent(
+      'Trackmania',
+    )
+  })
+
+  it('should link each past party of the Hall of Fame to /general/recap/<id>', async () => {
+    mockApi([
+      {
+        id: 7,
+        name: 'LanLoft 2025',
+        start: '2025-11-21T00:00:00.000Z',
+        end: '2025-11-23T00:00:00.000Z',
+      },
+      {
+        id: 3,
+        name: 'LanLoft 2024',
+        start: '2024-11-22T00:00:00.000Z',
+        end: '2024-11-24T00:00:00.000Z',
+      },
+    ])
+    renderComponent(RecapPage)
+
+    const links = await screen.findAllByTestId('hall-of-fame-party')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/general/recap/7',
+      '/general/recap/3',
+    ])
+    expect(links[0]).toHaveTextContent('LanLoft 2025')
+    // the days in UTC, the stored midnight is not a day earlier in any zone
+    expect(links[0]).toHaveTextContent('21.11.2025')
+    expect(links[0]).toHaveTextContent('23.11.2025')
+  })
+
+  it('should show an empty state without past parties', async () => {
+    mockApi([])
+    renderComponent(RecapPage)
+
+    expect(await screen.findByTestId('hall-of-fame-empty')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByTestId('hall-of-fame-party')).not.toBeInTheDocument()
+    })
+  })
+})

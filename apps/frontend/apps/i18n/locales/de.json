@@ -624,6 +624,26 @@
       "exportDatabase": "Datenbank exportieren",
       "exportDatabaseHeader": "Datenbank",
       "exportDatabaseDescription": "Lädt die komplette Datenbank als SQL-Dump herunter, zum Beispiel als Sicherung vor einem Update.",
+      "archiveParty": "Party archivieren",
+      "archivePartyHeader": "Party abschließen",
+      "archivePartyDescription": "Speichert den Rückblick in der Hall of Fame und leert die Daten der Party, damit die nächste frisch startet.",
+      "archive": {
+        "title": "Party archivieren",
+        "warning": "Das Archivieren löscht Spielstände, Turniere, Umfragen, Bestellungen, Guthaben, Sitzplätze, Ankündigungen, Pinnwand, Dienstplan und Feedback. Vorher wird die Datenbank als SQL-Dump heruntergeladen.",
+        "openMoneyTitle": "Offenes Geld",
+        "outstanding": "Guthaben der Teilnehmer",
+        "unpaid": "Unbezahlte Bestellungen",
+        "acceptOpenMoney": "Ich weiß, dass dieses Geld mit dem Archivieren gelöscht wird.",
+        "nextParty": "Die nächste Party",
+        "nextName": "Name",
+        "nextStart": "Beginn",
+        "nextEnd": "Ende",
+        "endAfterStart": "Das Ende muss nach dem Beginn liegen.",
+        "confirm": "Tippe zur Bestätigung den Namen der Party ein: {name}",
+        "confirmLabel": "Name der Party",
+        "submit": "Exportieren und archivieren",
+        "success": "Die Party wurde archiviert."
+      },
       "openScreen": "Großbildschirm öffnen",
       "openScreenHint": "Über http kann der Browser den Bildschirm nicht wachhalten: Schalte den Ruhezustand des Anzeigegeräts im Betriebssystem oder Kiosk-Browser aus. Mit https oder localhost bleibt der Bildschirm von selbst an."
     },
@@ -1371,6 +1391,28 @@
         "borrower": "Ausleiher"
       }
     },
+    "recap": {
+      "header": "Party-Rückblick",
+      "live": "Diese Party bisher",
+      "liveHint": "Der Stand der laufenden Party, so wie das Archiv ihn speichern würde.",
+      "hallOfFame": "Hall of Fame",
+      "noParties": "Es wurde noch keine Party archiviert.",
+      "notFound": "Diese Party gibt es nicht.",
+      "back": "Zurück zum Rückblick",
+      "attendees": "Teilnehmer",
+      "registered": "Angemeldet",
+      "checkedIn": "Eingecheckt",
+      "topGames": "Meistgespielte Spiele",
+      "noGames": "Es wurde noch nichts gespielt.",
+      "tournaments": "Turniere",
+      "noTournaments": "Es ist noch kein Turnier beendet.",
+      "polls": "Umfragen",
+      "noPolls": "Es gab keine Umfragen.",
+      "orders": "Bestellungen",
+      "ordersDone": "Abgeschlossene Bestellungen",
+      "noOrders": "Es wurde noch nichts bestellt.",
+      "money": "Geld"
+    },
     "duty": {
       "header": "Dienstplan",
       "noShifts": "Es sind noch keine Dienste geplant.",
@@ -1438,6 +1480,7 @@
       "seating": "Sitzplan",
       "attendees": "Teilnehmer",
       "board": "Schwarzes Brett",
+      "recap": "Rückblick",
       "duty": "Dienstplan",
       "orders": "Bestellen"
     },

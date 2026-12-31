@@ -27,6 +27,7 @@ import TournamentMatchesRepository from '../../src/db/repository/TournamentMatch
 import BalanceRepository from '../../src/db/repository/Balance'
 import OrdersRepository from '../../src/db/repository/Orders'
 import menuTable from '../../src/db/schema/independent/menu'
+import partiesTable from '../../src/db/schema/independent/parties'
 import gameSearchTable from '../../src/db/schema/gameSearch'
 import gameSearchUsersTable from '../../src/db/schema/gameSearchUsers'
 import seatingPlansTable from '../../src/db/schema/seating/seatingPlans'
@@ -527,6 +528,7 @@ export default async function seedExampleData(
   await seedBoard(db, userId)
   await seedDuty(db, userId)
   await seedGameServerHistory(db)
+  await seedParties(db)
 }
 
 // A member of an example team: a guest by name or a user by username
@@ -1707,5 +1709,48 @@ const seedGameServerHistory = async (db: MySql2Database) => {
       { gameServerId: 3, online: true, at: new Date('2019-11-21T10:00:00Z') },
       { gameServerId: 3, online: false, at: new Date('2019-11-22T11:30:00Z') },
     ])
+    .execute()
+}
+
+// One archived party for the Hall of Fame of the recap page: fixed dates and a fixed recap, never one built from the
+// running data. The podium of the first tournament holds four names, the extra one shares third place.
+const seedParties = async (db: MySql2Database) => {
+  await db
+    .insert(partiesTable)
+    .values({
+      id: 1,
+      name: 'LanLoft 2018',
+      start: new Date('2018-11-16T00:00:00Z'),
+      end: new Date('2018-11-18T00:00:00Z'),
+      createdAt: new Date('2018-11-19T10:00:00Z'),
+      recap: {
+        version: 1,
+        topGames: [
+          { name: 'Counter-Strike 2', players: 9 },
+          { name: 'Trackmania', players: 5 },
+        ],
+        tournaments: [
+          {
+            name: 'CS2 Cup',
+            game: 'Counter-Strike 2',
+            podium: ['Team Alpha', 'Team Beta', 'Team Gamma', 'Team Delta'],
+          },
+        ],
+        polls: [
+          {
+            question: 'Pizza oder Burger?',
+            options: [
+              { label: 'Pizza', votes: 11 },
+              { label: 'Burger', votes: 7 },
+            ],
+          },
+        ],
+        orders: {
+          count: 42,
+          topItems: [{ name: 'Cola', amount: 31 }],
+        },
+        attendees: { registered: 18, checkedIn: 16 },
+      },
+    })
     .execute()
 }

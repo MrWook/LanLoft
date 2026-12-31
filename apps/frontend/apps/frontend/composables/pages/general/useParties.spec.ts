@@ -1,0 +1,58 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PartyRecap } from '@repo/shared/src/api/general/parties/partyRecap.schema'
+import useApiCall from '~/composables/utils/useApiCall'
+import useParties from './useParties'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const recap: PartyRecap = {
+  version: 1,
+  topGames: [],
+  tournaments: [],
+  polls: [],
+  orders: { count: 0, topItems: [] },
+  attendees: { registered: 0, checkedIn: null },
+}
+
+const entry = { id: 1, name: 'LanLoft 2025', start: '', end: '' }
+
+describe('useParties', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+  })
+
+  it('should load the recap of the running party and the archived parties', async () => {
+    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+      url === '/general/parties/live' ? { recap } : { parties: [entry] },
+    )
+    const $parties = useParties()
+    await $parties.load()
+
+    expect(useApiCall).toHaveBeenCalledWith('/general/parties/live', {})
+    expect(useApiCall).toHaveBeenCalledWith('/general/parties', {})
+    expect($parties.live.value).toEqual(recap)
+    expect($parties.parties.value).toEqual([entry])
+  })
+
+  it('should keep what is shown when a reload fails', async () => {
+    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+      url === '/general/parties/live' ? { recap } : { parties: [entry] },
+    )
+    const $parties = useParties()
+    await $parties.load()
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await $parties.load()
+
+    expect($parties.live.value).toEqual(recap)
+    expect($parties.parties.value).toEqual([entry])
+  })
+
+  it('should load one archived party', async () => {
+    const party = { id: 3, name: 'X', start: '', end: '', createdAt: '', recap }
+    vi.mocked(useApiCall).mockResolvedValue(party)
+    const $parties = useParties()
+
+    expect(await $parties.apiDetail(3)).toEqual(party)
+    expect(useApiCall).toHaveBeenCalledWith('/general/parties/3', {})
+  })
+})

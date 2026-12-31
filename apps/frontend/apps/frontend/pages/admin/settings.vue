@@ -154,11 +154,34 @@
         </template>
       </LayoutWidget>
     </VCol>
+    <!-- not a setting either: it empties the data of the party and starts the next one -->
+    <VCol cols="12">
+      <LayoutWidget
+        :title="$t('pages.settings.archivePartyHeader')"
+        :enable-content-actions="true"
+        data-testid="settings-archive-party"
+      >
+        <template #widget-content>
+          {{ $t('pages.settings.archivePartyDescription') }}
+        </template>
+        <template #widget-content-action>
+          <VSpacer />
+          <VBtn
+            color="error"
+            :prepend-icon="mdiArchive"
+            @click="isArchiveDialogOpen = true"
+          >
+            {{ $t('pages.settings.archiveParty') }}
+          </VBtn>
+        </template>
+      </LayoutWidget>
+    </VCol>
+    <DialogArchiveParty v-model="isArchiveDialogOpen" />
   </VRow>
 </template>
 
 <script lang="ts" setup>
-import { mdiDownload, mdiMonitor } from '@mdi/js'
+import { mdiArchive, mdiDownload, mdiMonitor } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 import { format } from 'date-fns'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
@@ -166,7 +189,8 @@ import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import { ruleRequire } from '~/utils/formRules'
 import { Language } from '~/types'
-import download from '~/utils/download'
+import useDatabaseExport from '~/composables/admin/useDatabaseExport'
+import DialogArchiveParty from '~/components/pages/admin/settings/DialogArchiveParty.vue'
 import useSettings from '~/composables/useSettings'
 import type { MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
@@ -228,19 +252,8 @@ watch(
 watch(lanPartyEnd, (newValue) => {
   settings.value.config.lanPartyEnd = new Date(newValue)
 })
-const isExportLoading = ref(false)
-const exportDatabase = async () => {
-  isExportLoading.value = true
-  const file = await useApiCall<Blob>('/admin/settings/export-database', {
-    method: 'get',
-    responseType: 'blob',
-  })
-  if (file) {
-    download(file, 'dump.sql')
-  }
-
-  isExportLoading.value = false
-}
+const { exportDatabase, isLoading: isExportLoading } = useDatabaseExport()
+const isArchiveDialogOpen = ref(false)
 
 const hasActiveChildren = (
   menuSettings: string[],
