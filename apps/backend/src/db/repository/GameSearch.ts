@@ -252,12 +252,14 @@ class GameSearchRepository {
     // status index records, as the status changes do; an update that went through the status index would lock in the
     // reverse order and could deadlock with them. The update checks the staleness again under the lock, so a search
     // started or reopened in between stays as it is.
-    const staleSearches = await this.db
-      .select({ id: gameSearchTable.id })
+    // the rows are read before the update, as reading them back by the change time would never match: the database
+    // stores whole seconds, and now carries milliseconds
+    const closed = await this.db
+      .select({ id: gameSearchTable.id, game: gameSearchTable.gameName })
       .from(gameSearchTable)
       .where(isStale)
       .execute()
-    if (!staleSearches.length) {
+    if (!closed.length) {
       return []
     }
 
@@ -268,29 +270,12 @@ class GameSearchRepository {
         and(
           inArray(
             gameSearchTable.id,
-            staleSearches.map((search) => search.id),
+            closed.map((search) => search.id),
           ),
           isStale,
         ),
       )
       .execute()
-
-    // a search another request closed or reopened in between is not in the list, as the update skipped it
-    const staleIds = staleSearches.map((search) => search.id)
-    const closed = await this.db
-      .select({ id: gameSearchTable.id, game: gameSearchTable.gameName })
-      .from(gameSearchTable)
-      .where(
-        and(
-          inArray(gameSearchTable.id, staleIds),
-          eq(gameSearchTable.status, GameSearchStatus.DONE),
-          eq(gameSearchTable.statusChangedAt, now),
-        ),
-      )
-      .execute()
-    if (!closed.length) {
-      return []
-    }
 
     const players = await this.db
       .select({

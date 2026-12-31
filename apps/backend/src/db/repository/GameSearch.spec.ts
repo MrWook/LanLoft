@@ -592,6 +592,21 @@ describe('GameSearchRepository', () => {
     })
   })
 
+  describe('closeStale with milliseconds', () => {
+    it('should return the closed searches although now has milliseconds the database drops', async () => {
+      const now = new Date(nowInSeconds().getTime() + 789)
+      const creator = await seedUser()
+      const id = await seedSearch(creator.id, {
+        statusChangedAt: secondsBefore(now, 3 * 60 * 60),
+        createdAt: secondsBefore(now, 3 * 60 * 60),
+      })
+
+      const closed = await repository.closeStale(now)
+
+      expect(closed.map((search) => search.id)).toContain(id)
+    })
+  })
+
   describe('closeStale members', () => {
     it('should list every player of a closed search, the creator first', async () => {
       const now = nowInSeconds()

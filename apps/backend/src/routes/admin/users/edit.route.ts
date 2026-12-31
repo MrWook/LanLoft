@@ -5,8 +5,6 @@ import {
   editUserBodySchema,
   editUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
-import { NotificationKey } from '../../../services/notifications/messages'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import { EnvironmentKey } from '../../../fastify/plugins/env'
@@ -97,19 +95,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
         }
         throw error
-      }
-
-      // the desk approved the sign-up
-      if (
-        userData.status === UserStatus.REGISTERED &&
-        request.body.status === UserStatus.ACTIVE
-      ) {
-        await fastify.notifier.notify(
-          [userData.id],
-          NotificationKey.SIGN_UP_APPROVED,
-          {},
-          request.user?.userId,
-        )
       }
 
       // an admin who sets their own password here stays logged in in this session, like on the profile
