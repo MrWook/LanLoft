@@ -35,6 +35,12 @@ docker push ghcr.io/mrwook/lanloft-frontend:latest
 docker push ghcr.io/mrwook/lanloft-backend:latest
 ```
 
+Update Images on host:
+```
+docker compose pull
+docker compose up -d
+```
+
 Idee für preview modus:
 neue seite preview mode
 dort kann man sich eine preview zusammen bauen

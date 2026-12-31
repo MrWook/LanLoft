@@ -18,4 +18,4 @@ RUN chown -R node:node /app
 USER node
 
 WORKDIR /app/apps/backend
-CMD ["node", "-r", "esbuild-register", "./src/index.ts"]
+CMD ["node", "-r", "esbuild-register", "./src/startServer.ts"]
