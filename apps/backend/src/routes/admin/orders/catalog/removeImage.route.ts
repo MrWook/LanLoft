@@ -1,0 +1,52 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  catalogImageParamsSchema,
+  catalogImagePayloadSchema,
+} from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
+import rethrowOrderError from '../../../../services/orders/rethrowOrderError'
+import removeCatalogImage from './helper/removeCatalogImage'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Remove the image of an item or a bundle',
+    tags: ['orders'],
+    params: catalogImageParamsSchema,
+    response: {
+      200: catalogImagePayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
+  fastify.delete(
+    '/:kind/:id/image',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'ordersCatalogEdit',
+        liveUpdateTopics: [LiveUpdateTopic.ORDERS],
+      },
+    },
+    async (request) => {
+      const { kind, id } = request.params
+      const catalogRepository = new OrderCatalogRepository(fastify.db)
+
+      try {
+        const image = await catalogRepository.findImage(kind, id)
+        if (!image) {
+          throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })
+        }
+
+        // the item lets go of the image first, since it references the row
+        await catalogRepository.setImage(kind, id, null)
+        await removeCatalogImage(fastify, image)
+        return { imagePath: null }
+      } catch (error) {
+        return rethrowOrderError(fastify, error, 'ordersCatalogEdit')
+      }
+    },
+  )
+}
+
+export default routes

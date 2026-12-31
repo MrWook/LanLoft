@@ -1,0 +1,20 @@
+import type { FastifyInstance } from 'fastify'
+import FilesRepository from '../../../../../db/repository/Files'
+import type { CatalogImage } from '../../../../../db/repository/OrderCatalog'
+
+// Deletes the file and the files row of an image the item or bundle let go of; the row comes second, since it can't go
+// while an item or bundle still references it
+const removeCatalogImage = async (
+  fastify: FastifyInstance,
+  image: CatalogImage | null,
+): Promise<void> => {
+  if (!image?.imageId) {
+    return
+  }
+  if (image.imagePath) {
+    fastify.removeFile(image.imagePath)
+  }
+  await new FilesRepository(fastify.db).remove(image.imageId)
+}
+
+export default removeCatalogImage

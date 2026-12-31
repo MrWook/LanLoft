@@ -637,6 +637,7 @@
         "adminAnnouncements": "Ansagen-Übersicht",
         "adminFeedback": "Feedback",
         "adminGames": "Spiele",
+        "adminOrdersCatalog": "Bestellangebot",
         "adminPermissionGroups": "Berechtigungsgruppen",
         "adminSeating": "Sitzpläne",
         "adminSettings": "Einstellungen",
@@ -735,7 +736,9 @@
         "seatingPlanEdit": "Sitzpläne bearbeiten",
         "seatingPlanDelete": "Sitzpläne löschen",
         "seatingPlanActivate": "Einen Sitzplan aktivieren",
-        "seatingClear": "Alle Plätze freigeben"
+        "seatingClear": "Alle Plätze freigeben",
+        "ordersCatalogList": "Bestellangebot ansehen",
+        "ordersCatalogEdit": "Bestellangebot bearbeiten"
       }
     },
     "ordersAdmin": {

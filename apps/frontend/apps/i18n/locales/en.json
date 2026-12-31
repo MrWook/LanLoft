@@ -687,6 +687,7 @@
         "adminAnnouncements": "Announcement overview",
         "adminFeedback": "Feedback",
         "adminGames": "Games",
+        "adminOrdersCatalog": "Order catalog",
         "adminPermissionGroups": "Permission groups",
         "adminSeating": "Seating plans",
         "adminSettings": "Settings",
@@ -785,7 +786,9 @@
         "seatingPlanEdit": "Edit seating plans",
         "seatingPlanDelete": "Delete seating plans",
         "seatingPlanActivate": "Activate a seating plan",
-        "seatingClear": "Clear every seat"
+        "seatingClear": "Clear every seat",
+        "ordersCatalogList": "View the order catalog",
+        "ordersCatalogEdit": "Edit the order catalog"
       }
     },
     "seating": {
