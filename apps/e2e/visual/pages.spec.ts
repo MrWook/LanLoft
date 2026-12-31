@@ -77,6 +77,20 @@ const pages: {
       await expect(page.getByTestId('duty-running-chip')).toHaveCount(2)
     },
   },
+  // the help requests of seedExampleData.ts: the admin's two and the three of the queue that are not closed; both lists
+  // load in the browser
+  {
+    name: 'help-desk',
+    path: '/general/help-desk',
+    prepare: async (page) => {
+      await expect(
+        page.getByTestId('help-desk-mine').getByTestId('help-desk-ticket'),
+      ).toHaveCount(2)
+      await expect(
+        page.getByTestId('help-desk-queue').getByTestId('help-desk-ticket'),
+      ).toHaveCount(3)
+    },
+  },
   // the live recap of the seeded party and the Hall of Fame with the archived party of seedExampleData.ts
   {
     name: 'recap',

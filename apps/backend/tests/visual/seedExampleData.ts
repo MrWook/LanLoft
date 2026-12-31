@@ -43,6 +43,8 @@ import orderItemsTable from '../../src/db/schema/orders/orderItems'
 import balanceTransactionsTable from '../../src/db/schema/orders/balanceTransactions'
 import boardPostsTable from '../../src/db/schema/boardPosts'
 import dutyShiftsTable from '../../src/db/schema/dutyShifts'
+import helpDeskTicketsTable from '../../src/db/schema/helpDeskTickets'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import gameServerStatusEventsTable from '../../src/db/schema/gameServerStatusEvents'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import {
@@ -527,6 +529,7 @@ export default async function seedExampleData(
   await seedBalance(db, userId)
   await seedBoard(db, userId)
   await seedDuty(db, userId)
+  await seedHelpDesk(db, userId)
   await seedGameServerHistory(db)
   await seedParties(db)
 }
@@ -1692,6 +1695,57 @@ const seedDuty = async (
         userId: user === null ? null : userId(user),
       })),
     )
+    .execute()
+}
+
+// The help requests before the fixed clock of the screenshots (14:00 Europe/Berlin, the instants are UTC): an open one
+// with a seat, one in progress without a seat, and the admin's own, an open one and a closed one, so that the admin's
+// "my requests" is not empty. The seats are the ones seedSeating gives the users.
+const seedHelpDesk = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  await db
+    .insert(helpDeskTicketsTable)
+    .values([
+      {
+        id: 1,
+        userId: userId('anna'),
+        category: HelpDeskCategory.NETWORK,
+        text: 'Mein Netzwerkkabel hat keinen Empfang, der Switch blinkt nicht.',
+        seatLabel: '24',
+        createdAt: new Date('2019-11-22T12:40:00Z'),
+      },
+      {
+        id: 2,
+        userId: userId('ben'),
+        category: HelpDeskCategory.SUPPLIES,
+        text: 'Uns gehen die Steckdosenleisten aus.',
+        seatLabel: null,
+        createdAt: new Date('2019-11-22T12:15:00Z'),
+        claimedByUserId: userId('orga'),
+        claimedAt: new Date('2019-11-22T12:20:00Z'),
+      },
+      {
+        id: 3,
+        userId: userId('admin'),
+        category: HelpDeskCategory.OTHER,
+        text: 'Wo finde ich den Schlüssel für den Lagerraum?',
+        seatLabel: '1',
+        createdAt: new Date('2019-11-22T12:50:00Z'),
+      },
+      {
+        id: 4,
+        userId: userId('admin'),
+        category: HelpDeskCategory.HARDWARE,
+        text: 'Die Maus an meinem Platz springt über den Bildschirm.',
+        seatLabel: '1',
+        createdAt: new Date('2019-11-22T10:00:00Z'),
+        claimedByUserId: userId('orga'),
+        claimedAt: new Date('2019-11-22T10:05:00Z'),
+        closedAt: new Date('2019-11-22T10:30:00Z'),
+      },
+    ])
     .execute()
 }
 
