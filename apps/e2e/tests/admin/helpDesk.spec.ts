@@ -143,12 +143,15 @@ test('an attendee asks for help and the orga claims and closes the request', asy
     labels.claimedBy.replace('{name}', env.adminUsername),
   )
 
+  // the duty's close opens a dialog with a field for the answer, not the plain confirm of the asker's withdrawal
   await queued.getByTestId('help-desk-close').click()
-  const confirm = page.getByRole('dialog')
-  await expect(confirm.getByTestId('dialog-confirm-text')).toHaveText(
-    labels.closeDialog.text,
-  )
-  await confirm.getByRole('button', { name: labels.close, exact: true }).click()
+  const closeDialog = page.getByRole('dialog')
+  await expect(closeDialog.getByText(labels.closeDialog.text)).toBeVisible()
+  const answer = `${base}-answer`
+  await closeDialog.getByLabel(labels.closeDialog.answer).fill(answer)
+  await closeDialog
+    .getByRole('button', { name: labels.close, exact: true })
+    .click()
   await expect(page.getByTestId('toast')).toContainText(
     labels.messages.close.success,
   )
@@ -157,6 +160,8 @@ test('an attendee asks for help and the orga claims and closes the request', asy
   await expect(own.getByTestId('help-desk-status')).toHaveText(
     labels.statuses.closed,
   )
+  // the asker reads the answer on their closed request
+  await expect(own.getByTestId('help-desk-answer')).toContainText(answer)
   // a closed request has no button left
   await expect(own.getByTestId('help-desk-close')).toHaveCount(0)
 })
