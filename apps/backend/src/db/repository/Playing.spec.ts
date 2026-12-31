@@ -27,6 +27,13 @@ describe('PlayingRepository', () => {
     expect(entries).toHaveLength(2)
   })
 
+  it('should count the machines', async () => {
+    const before = await playingRepository.count()
+    await playingRepository.seedEntry()
+
+    expect(await playingRepository.count()).toBeGreaterThanOrEqual(before + 1)
+  })
+
   it('should add/update playing entry', async () => {
     const data = {
       hash: randomUUID(),

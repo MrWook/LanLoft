@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import PlayingRepository from '../db/repository/Playing'
-import PlayingService, { PlayingServiceEvent } from './Playing'
+import PlayingService, {
+  MAX_PLAYING_MACHINES,
+  PlayingServiceEvent,
+} from './Playing'
 
 const createService = () =>
   new PlayingService(new PlayingRepository({} as MySql2Database))
@@ -17,6 +20,7 @@ describe('PlayingService', () => {
   it('should add an entry and notify listeners afterwards', async () => {
     const calls: string[] = []
     vi.spyOn(PlayingRepository.prototype, 'findByHash').mockResolvedValue([])
+    vi.spyOn(PlayingRepository.prototype, 'count').mockResolvedValue(0)
     const addMock = vi
       .spyOn(PlayingRepository.prototype, 'add')
       .mockImplementation(async (data) => {
@@ -24,14 +28,46 @@ describe('PlayingService', () => {
         return data
       })
     const service = createService()
-    service.onUpdate(async () => {
+    service.onUpdate(() => {
       calls.push('updated')
     })
 
-    await service.add(entry)
+    expect(await service.add(entry)).toBe(true)
 
     expect(addMock).toHaveBeenCalledWith(entry)
     expect(calls).toEqual(['add', 'updated'])
+  })
+
+  it('should not store a new machine once the list is full', async () => {
+    vi.spyOn(PlayingRepository.prototype, 'findByHash').mockResolvedValue([])
+    vi.spyOn(PlayingRepository.prototype, 'count').mockResolvedValue(
+      MAX_PLAYING_MACHINES,
+    )
+    const addMock = vi.spyOn(PlayingRepository.prototype, 'add')
+    const service = createService()
+    const listener = vi.fn()
+    service.event.on(PlayingServiceEvent.UPDATED, listener)
+
+    expect(await service.add(entry)).toBe(false)
+
+    expect(addMock).not.toHaveBeenCalled()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('should still store a known machine once the list is full', async () => {
+    vi.spyOn(PlayingRepository.prototype, 'findByHash').mockResolvedValue([
+      { ...entry, etiGameId: 'game2' },
+    ])
+    const countMock = vi.spyOn(PlayingRepository.prototype, 'count')
+    const addMock = vi
+      .spyOn(PlayingRepository.prototype, 'add')
+      .mockImplementation(async (data) => data)
+    const service = createService()
+
+    expect(await service.add(entry)).toBe(true)
+
+    expect(countMock).not.toHaveBeenCalled()
+    expect(addMock).toHaveBeenCalledWith(entry)
   })
 
   it('should remove entries and notify listeners afterwards', async () => {
@@ -43,7 +79,7 @@ describe('PlayingService', () => {
         return true
       })
     const service = createService()
-    service.onUpdate(async () => {
+    service.onUpdate(() => {
       calls.push('updated')
     })
 
@@ -95,6 +131,7 @@ describe('PlayingService', () => {
 
   it('should not notify listeners when the repository fails', async () => {
     vi.spyOn(PlayingRepository.prototype, 'findByHash').mockResolvedValue([])
+    vi.spyOn(PlayingRepository.prototype, 'count').mockResolvedValue(0)
     vi.spyOn(PlayingRepository.prototype, 'add').mockRejectedValue(
       new Error('Database error'),
     )

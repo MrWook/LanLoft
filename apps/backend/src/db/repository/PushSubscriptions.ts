@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, or } from 'drizzle-orm'
 import pushSubscriptionsTable, {
   type PushSubscriptionsTable,
 } from '../schema/pushSubscriptions'
@@ -15,7 +15,8 @@ class PushSubscriptionsRepository {
     this.db = db
   }
 
-  // The endpoint is unique, so a browser another user subscribes in changes its owner and keys.
+  // The endpoint is unique. A browser another user logs in on sends the keys of its subscription again and changes
+  // its owner; whoever knows only the endpoint of another user's browser sends other keys and leaves the row alone.
   async upsert(
     userId: number,
     sub: PushSubscriptionKeys,
@@ -23,15 +24,24 @@ class PushSubscriptionsRepository {
   ): Promise<void> {
     await this.db
       .insert(pushSubscriptionsTable)
+      .ignore()
       .values({ userId, ...sub, createdAt: now })
-      .onDuplicateKeyUpdate({
-        set: {
-          userId,
-          p256dh: sub.p256dh,
-          auth: sub.auth,
-          createdAt: now,
-        },
-      })
+      .execute()
+    await this.db
+      .update(pushSubscriptionsTable)
+      .set({ userId, p256dh: sub.p256dh, auth: sub.auth, createdAt: now })
+      .where(
+        and(
+          eq(pushSubscriptionsTable.endpoint, sub.endpoint),
+          or(
+            eq(pushSubscriptionsTable.userId, userId),
+            and(
+              eq(pushSubscriptionsTable.p256dh, sub.p256dh),
+              eq(pushSubscriptionsTable.auth, sub.auth),
+            ),
+          ),
+        ),
+      )
       .execute()
   }
 

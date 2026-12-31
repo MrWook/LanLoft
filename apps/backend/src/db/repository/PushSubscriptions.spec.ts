@@ -44,6 +44,37 @@ describe('PushSubscriptionsRepository', () => {
     expect(rows[0].userId).toBe(secondUserId)
   })
 
+  it('should keep the owner of an endpoint that another user sends with other keys', async () => {
+    await repository.upsert(firstUserId, sub('https://push/a'), now)
+    await repository.upsert(
+      secondUserId,
+      { endpoint: 'https://push/a', p256dh: 'other', auth: 'other' },
+      now,
+    )
+
+    const rows = await repository.findAll()
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      userId: firstUserId,
+      p256dh: 'key',
+      auth: 'auth',
+    })
+  })
+
+  it('should take the new keys of the own endpoint', async () => {
+    await repository.upsert(firstUserId, sub('https://push/a'), now)
+    await repository.upsert(
+      firstUserId,
+      { endpoint: 'https://push/a', p256dh: 'new', auth: 'new' },
+      now,
+    )
+
+    const rows = await repository.findAll()
+
+    expect(rows[0]).toMatchObject({ p256dh: 'new', auth: 'new' })
+  })
+
   it('should find the rows of the given users', async () => {
     await repository.upsert(firstUserId, sub('https://push/a'), now)
     await repository.upsert(secondUserId, sub('https://push/b'), now)

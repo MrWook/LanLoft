@@ -15,10 +15,10 @@ const hardware = {
   windows_edition: 'windows',
 }
 
-const setupApp = async (trustedProxy?: string) => {
+const setupApp = async (trustedProxy?: string, { isStored = true } = {}) => {
   const app = await setupFastify({ trustProxy: trustProxy(trustedProxy) })
 
-  const add = vi.fn<PlayingService['add']>().mockResolvedValue(undefined)
+  const add = vi.fn<PlayingService['add']>().mockResolvedValue(isStored)
 
   app.decorate('playingService', { add } as unknown as PlayingService)
 
@@ -200,6 +200,21 @@ describe('GET /eti', () => {
         .update('mac-manufacturer-baseboard-product-bios-cpu-windows')
         .digest('hex'),
     )
+
+    await app.close()
+  })
+
+  it('answers 200 to a new machine the full list refused, as ETI ignores the answer', async () => {
+    const { app, add } = await setupApp(undefined, { isStored: false })
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/eti',
+      query: { player_name: 'PlayerOne', ...hardware },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(add).toHaveBeenCalledOnce()
 
     await app.close()
   })

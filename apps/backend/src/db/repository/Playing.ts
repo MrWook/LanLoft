@@ -4,7 +4,7 @@ import playingTable, {
   PlayingTableNew,
 } from '../schema/independent/playing'
 import { gamesTable } from '../schema/independent/games'
-import { eq } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
 
 export type PlayingWithGameInfo = PlayingTable & {
   gameName: string
@@ -19,6 +19,14 @@ class PlayingRepository {
   async findAll(): Promise<PlayingTable[]> {
     const result = await this.db.select().from(playingTable).execute()
     return result
+  }
+
+  async count(): Promise<number> {
+    const [result] = await this.db
+      .select({ machines: count() })
+      .from(playingTable)
+      .execute()
+    return result.machines
   }
 
   async findByHash(hash: string): Promise<PlayingTable[]> {

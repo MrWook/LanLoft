@@ -23,7 +23,7 @@ const setupApp = async ({ isLoggedIn = true } = {}) => {
 }
 
 const payload = {
-  endpoint: 'https://push/a',
+  endpoint: 'https://fcm.googleapis.com/fcm/send/a',
   keys: { p256dh: 'key', auth: 'auth' },
 }
 
@@ -39,7 +39,11 @@ describe('POST /profile/push', () => {
     expect(response.statusCode).toBe(200)
     expect(upsertMock).toHaveBeenCalledWith(
       5,
-      { endpoint: 'https://push/a', p256dh: 'key', auth: 'auth' },
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/a',
+        p256dh: 'key',
+        auth: 'auth',
+      },
       expect.any(Date),
     )
   })
@@ -56,7 +60,34 @@ describe('POST /profile/push', () => {
     expect(upsertMock).not.toHaveBeenCalled()
   })
 
-  it.each(['http://10.0.0.1:22/x', 'ftp://x'])(
+  it.each([
+    'https://updates.push.services.mozilla.com/wpush/v2/a',
+    'https://web.push.apple.com/a',
+    'https://wns2-par02p.notify.windows.com/w/?token=a',
+  ])('should take the endpoint %s of a push service', async (endpoint) => {
+    const upsertMock = vi
+      .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
+      .mockResolvedValue()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/push',
+      payload: { ...payload, endpoint },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(upsertMock).toHaveBeenCalled()
+  })
+
+  it.each([
+    'http://10.0.0.1:22/x',
+    'ftp://x',
+    'https://192.168.1.1/x',
+    'https://intranet.local/x',
+    'https://fcm.googleapis.com.evil.example/x',
+    'https://fcm.googleapis.com:8443/x',
+  ])(
     'should refuse the endpoint %s, as the server would call it',
     async (endpoint) => {
       const upsertMock = vi
@@ -78,7 +109,7 @@ describe('POST /profile/push', () => {
   it.each([
     [
       'an endpoint over 512 characters',
-      { endpoint: `https://push/${'a'.repeat(500)}` },
+      { endpoint: `https://fcm.googleapis.com/${'a'.repeat(500)}` },
     ],
     ['an empty key', { keys: { p256dh: '', auth: 'secret' } }],
   ])('should refuse %s', async (_name, change) => {

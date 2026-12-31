@@ -2,6 +2,10 @@ import EventEmitter from 'events'
 import { PlayingTableNew } from '../db/schema/independent/playing'
 import PlayingRepository from '../db/repository/Playing'
 
+// ETI reports need no login and a machine is whatever hash the caller's fields give, so the list is bounded: far more
+// machines than any LAN party brings, and a new machine past it is not stored.
+export const MAX_PLAYING_MACHINES = 1000
+
 export enum PlayingServiceEvent {
   UPDATED = 'updated',
 }
@@ -11,8 +15,15 @@ class PlayingService {
 
   constructor(private playingRepository: PlayingRepository) {}
 
-  public async add(data: PlayingTableNew) {
+  // false when the machine is new and the list is full
+  public async add(data: PlayingTableNew): Promise<boolean> {
     const [previous] = await this.playingRepository.findByHash(data.hash)
+    if (
+      !previous &&
+      (await this.playingRepository.count()) >= MAX_PLAYING_MACHINES
+    ) {
+      return false
+    }
     await this.playingRepository.add(data)
 
     // The list of the played games only changes with another game or player name; a repeated report of the same
@@ -23,6 +34,7 @@ class PlayingService {
     ) {
       this.event.emit(PlayingServiceEvent.UPDATED)
     }
+    return true
   }
 
   public async remove(etiGameId: string) {
@@ -39,8 +51,7 @@ class PlayingService {
     this.event.emit(PlayingServiceEvent.UPDATED)
   }
 
-  onUpdate(callback: () => Promise<void>) {
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
+  onUpdate(callback: () => void) {
     this.event.on(PlayingServiceEvent.UPDATED, callback)
   }
 }
