@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
 import pluginRoutes from '@fastify/routes'
+import type { RouteOptions } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
@@ -79,6 +81,23 @@ describe('PUT /admin/users/edit/:id', () => {
         permissionGroupId: groupId,
       })),
     )
+  })
+
+  it('should publish the attendees topic', async () => {
+    const app = await setupFastify()
+    const configs: RouteOptions['config'][] = []
+    app.addHook('onRoute', ({ config }) => {
+      configs.push(config)
+    })
+    await app.register(editUserRoute, { prefix: '/edit' })
+
+    expect(configs).toEqual([
+      {
+        isPermissionNeeded: true,
+        name: 'usersEdit',
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+      },
+    ])
   })
 
   it('should hash a new password before storing it', async () => {

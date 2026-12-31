@@ -99,6 +99,28 @@ describe('ProfileCard', () => {
     expect(screen.getByText('fetch.errors.nicknameTaken')).toBeInTheDocument()
   })
 
+  it('should show the fields read-only without the edit permission', () => {
+    isAllowedToEdit.value = false
+
+    renderComponent(ProfileCard)
+
+    for (const field of [
+      'nickname',
+      'clanTag',
+      'steam',
+      'discord',
+      'battleNet',
+      'epic',
+    ]) {
+      expect(
+        screen.getByLabelText(`pages.profile.fields.${field}`),
+      ).toHaveAttribute('readonly')
+    }
+    expect(
+      screen.queryByRole('button', { name: 'form.save' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('should load once the forced password change is done', async () => {
     useUser().user.value.mustChangePassword = true
     renderComponent(ProfileCard)

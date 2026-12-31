@@ -61,6 +61,7 @@ describe('GET /profile', () => {
 
     const response = await app.inject({ method: 'GET', url: '/' })
 
+    expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('userNotFound')
   })
 
