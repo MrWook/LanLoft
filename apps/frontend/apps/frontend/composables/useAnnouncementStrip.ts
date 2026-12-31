@@ -21,7 +21,7 @@ export default function useAnnouncementStrip() {
   const remaining = ref(ANNOUNCEMENT_DISPLAY_MS)
   const isHovered = ref(false)
   const isFocused = ref(false)
-  // null until the first successful response, whose announcements existed before the page loaded
+  // the highest id this tab has queued or skipped, null until the first successful response
   let lastSeenId: number | null = null
   // server time minus browser time, attendee PCs often have a wrong clock
   let clockOffset = 0
@@ -34,6 +34,16 @@ export default function useAnnouncementStrip() {
   const isFresh = (announcement: AnnouncementEntry) => {
     const age = Date.now() + clockOffset - Date.parse(announcement.createdAt)
     return age <= ANNOUNCEMENT_MAX_AGE_MS
+  }
+
+  // New to this tab: in the first response the ones posted after the page loaded (on the server's
+  // clock), whichever request answers first; from then on the ones with a higher id
+  const isNew = (announcement: AnnouncementEntry) => {
+    if (lastSeenId === null) {
+      const pageLoadedAt = performance.timeOrigin + clockOffset
+      return Date.parse(announcement.createdAt) > pageLoadedAt
+    }
+    return announcement.id > lastSeenId
   }
 
   // Ends the current one and shows the next fresh one, which waits while the tab is hidden
@@ -70,19 +80,14 @@ export default function useAnnouncementStrip() {
     }
     newestServerTime = serverTime
     clockOffset = serverTime - Date.now()
-    const ids = response.announcements.map(({ id }) => id)
-    if (lastSeenId === null) {
-      lastSeenId = Math.max(0, ...ids)
-      return
-    }
 
+    const ids = response.announcements.map(({ id }) => id)
     dropDeleted(ids)
-    const since = lastSeenId
     const newOnes = response.announcements
-      .filter(({ id }) => id > since)
+      .filter(isNew)
       .sort((first, second) => first.id - second.id)
     queue.value.push(...newOnes)
-    lastSeenId = Math.max(since, ...ids)
+    lastSeenId = Math.max(lastSeenId ?? 0, ...ids)
     if (current.value === null) {
       showNext()
     }

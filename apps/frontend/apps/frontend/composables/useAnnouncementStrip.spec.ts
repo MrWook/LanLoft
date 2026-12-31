@@ -114,6 +114,10 @@ describe('useAnnouncementStrip', () => {
       ],
     })
     vi.setSystemTime(new Date('2019-11-22T13:00:00.000Z'))
+    // The page loaded a second before the strip mounts, by the browser's clock
+    vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(
+      Date.now() - 1_000,
+    )
     serverClockAhead = 0
     await setVisible(true)
     scope = effectScope()
@@ -122,6 +126,7 @@ describe('useAnnouncementStrip', () => {
   afterEach(() => {
     scope.stop()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('should not show the announcements that existed when the page loaded', async () => {
@@ -132,6 +137,43 @@ describe('useAnnouncementStrip', () => {
 
     expect(strip.current.value).toBeNull()
     expect(strip.waitingCount.value).toBe(0)
+  })
+
+  it('should show an announcement posted while the page was loading', async () => {
+    respond(entry(2, 0), entry(1, 1))
+    const strip = await setup()
+
+    expect(strip.current.value?.id).toBe(2)
+
+    // Not queued a second time by the next response
+    await publish()
+    expect(strip.waitingCount.value).toBe(0)
+  })
+
+  it('should tell the page load apart on the server clock', async () => {
+    // The browser's clock is an hour behind, so by its own clock 1 was posted after the page loaded
+    serverClockAhead = 60 * 60_000
+    respond(entry(1, 1))
+
+    const strip = await setup()
+
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should show an announcement posted after the page loaded when the first-connect response lands first', async () => {
+    // The request at mount answers late, with the list from before 2 was posted
+    const releaseFirst = respondLater(entry(1, 1))
+    const strip = await start()
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    respond(entry(2, 0), entry(1, 1))
+    setLiveUpdatesConnected(true)
+    await flushPromises()
+    expect(strip.current.value?.id).toBe(2)
+
+    releaseFirst()
+    await flushPromises()
+    expect(strip.current.value?.id).toBe(2)
   })
 
   it('should show a new announcement once its topic is published', async () => {
@@ -336,11 +378,11 @@ describe('useAnnouncementStrip', () => {
     failRequests()
     const strip = await setup()
 
-    respond(entry(1, 0))
+    respond(entry(1, 1))
     await publish()
     expect(strip.current.value).toBeNull()
 
-    respond(entry(2, 0), entry(1, 0))
+    respond(entry(2, 0), entry(1, 1))
     await publish()
     expect(strip.current.value?.id).toBe(2)
   })
