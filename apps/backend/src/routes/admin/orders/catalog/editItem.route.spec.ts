@@ -17,6 +17,7 @@ const item = {
   stock: 12,
   minStock: null,
   isActive: true,
+  tagIds: [],
 }
 const body = { ...item, loadedStock: 10 }
 
@@ -77,6 +78,32 @@ describe('PUT /admin/orders/catalog/items/:id', () => {
     },
   )
 
+  it('should hand the tags on', async () => {
+    const updateMock = vi
+      .spyOn(OrderCatalogRepository.prototype, 'updateItem')
+      .mockResolvedValue(true)
+
+    const response = await edit({ ...body, tagIds: [2, 11] })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateMock.mock.calls[0][1].tagIds).toEqual([2, 11])
+  })
+
+  it.each([[[0]], [[19]], [[1, 1]], ['vegan']])(
+    'should refuse the tags %j with 400',
+    async (tagIds) => {
+      const updateMock = vi.spyOn(
+        OrderCatalogRepository.prototype,
+        'updateItem',
+      )
+
+      const response = await edit({ ...body, tagIds })
+
+      expect(response.statusCode).toBe(400)
+      expect(updateMock).not.toHaveBeenCalled()
+    },
+  )
+
   it('should answer 409 once the stock changed since it was loaded', async () => {
     vi.spyOn(OrderCatalogRepository.prototype, 'updateItem').mockRejectedValue(
       new OrderError(ErrorCodes.orderItemStockChanged),
@@ -106,6 +133,7 @@ describe('PUT /admin/orders/catalog/items/:id', () => {
     ['a name of whitespace', { ...body, name: '   ' }],
     ['a negative stock', { ...body, stock: -1 }],
     ['a missing loaded stock', item],
+    ['no tags', { ...body, tagIds: undefined }],
   ])('should reject %s', async (_name, payload) => {
     const updateMock = vi.spyOn(OrderCatalogRepository.prototype, 'updateItem')
 

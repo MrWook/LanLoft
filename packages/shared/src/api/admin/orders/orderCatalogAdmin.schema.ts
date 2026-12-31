@@ -4,6 +4,7 @@ import {
   offerItemTypebox,
   offerPaymentMethodTypebox,
 } from '../../general/orders/orderCatalog.schema'
+import { itemTagIdsTypebox } from '../../general/orders/itemTags'
 import {
   ORDER_BUNDLE_MAX_CONTENTS,
   ORDER_DESCRIPTION_MAX_LENGTH,
@@ -32,6 +33,7 @@ export const orderItemBodySchema = Type.Object({
   stock: nullableStockTypebox,
   minStock: nullableStockTypebox,
   isActive: Type.Boolean(),
+  tagIds: itemTagIdsTypebox,
 })
 
 // An edit names the stock its form was loaded with: orders and restocks change the stock while the form is open, so a

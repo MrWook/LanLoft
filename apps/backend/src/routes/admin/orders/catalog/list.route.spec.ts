@@ -20,6 +20,7 @@ const catalog: AdminOrderCatalogPayload = {
       restockAlertedAt: null,
       imagePath: '/images/cola.png',
       isActive: false,
+      tagIds: [1, 2],
     },
   ],
   bundles: [

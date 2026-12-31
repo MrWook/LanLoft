@@ -25,6 +25,7 @@ const itemBody: OrderItemBody = {
   stock: 0,
   minStock: null,
   isActive: true,
+  tagIds: [],
 }
 
 const bundleBody: OrderBundleBody = {

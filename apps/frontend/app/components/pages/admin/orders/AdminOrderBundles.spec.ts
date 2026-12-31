@@ -67,6 +67,7 @@ const createItem = (id: number, name: string): AdminOrderItem => ({
   minStock: null,
   restockAlertedAt: null,
   imagePath: null,
+  tagIds: [],
   isActive: true,
 })
 const items = [createItem(1, 'Cola'), createItem(2, 'Pizza')]

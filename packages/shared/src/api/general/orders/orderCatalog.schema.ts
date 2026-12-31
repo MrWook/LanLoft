@@ -16,6 +16,8 @@ export const offerItemTypebox = Type.Object({
   // null: unlimited
   stock: Type.Union([Type.Integer(), Type.Null()]),
   imagePath: Type.Union([Type.String(), Type.Null()]),
+  // The ids of the item's tags, ascending
+  tagIds: Type.Array(Type.Integer()),
 })
 
 export const offerBundleTypebox = Type.Object({

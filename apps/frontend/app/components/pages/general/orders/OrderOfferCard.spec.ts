@@ -25,6 +25,7 @@ const cola: OfferItem = {
   price: 250,
   stock: 3,
   imagePath: '/files/cola.png',
+  tagIds: [],
 }
 const menu: OfferBundle = {
   id: 4,

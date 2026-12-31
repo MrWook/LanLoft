@@ -57,6 +57,7 @@ const catalog: OrderCatalogPayload = {
       price: 250,
       stock: null,
       imagePath: null,
+      tagIds: [],
     },
     {
       id: 2,
@@ -65,6 +66,7 @@ const catalog: OrderCatalogPayload = {
       price: 300,
       stock: 3,
       imagePath: null,
+      tagIds: [],
     },
     {
       id: 3,
@@ -73,6 +75,7 @@ const catalog: OrderCatalogPayload = {
       price: 100,
       stock: 0,
       imagePath: null,
+      tagIds: [],
     },
   ],
   bundles: [

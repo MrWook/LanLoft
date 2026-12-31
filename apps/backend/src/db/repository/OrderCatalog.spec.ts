@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { asc, inArray } from 'drizzle-orm'
+import { asc, eq, inArray } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
@@ -14,6 +14,7 @@ import itemTagsTable from '~/src/db/schema/orders/itemTags'
 import { ITEM_TAGS } from '@repo/shared/src/api/general/orders/itemTags'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import ordersTable from '~/src/db/schema/orders/orders'
+import itemTagAssociationsTable from '~/src/db/schema/orders/itemTagAssociations'
 import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 import {
@@ -129,6 +130,7 @@ describe('OrderCatalogRepository', () => {
     stock: 10,
     minStock: null,
     isActive: true,
+    tagIds: [],
     ...overrides,
   })
 
@@ -148,6 +150,7 @@ describe('OrderCatalogRepository', () => {
     drizzleSetup = await getDrizzleClient()
     repository = new OrderCatalogTestRepository(drizzleSetup.db)
     filesRepository = new FilesTestRepository(drizzleSetup.db)
+    await repository.seedItemTags()
   })
 
   afterEach(async () => {
@@ -197,8 +200,24 @@ describe('OrderCatalogRepository', () => {
           price: 250,
           stock: 5,
           imagePath: file.filePath,
+          tagIds: [],
         },
       ])
+    })
+
+    it('should return the tags in the offer', async () => {
+      const { id: taggedId } = await repository.createItem(
+        itemBody({ tagIds: [2] }),
+      )
+      itemIds.push(taggedId)
+      const untaggedId = await seedItem()
+
+      const { items } = await repository.findOffer()
+
+      const tagIdsOf = (id: number) =>
+        items.find((item) => item.id === id)?.tagIds
+      expect(tagIdsOf(taggedId)).toEqual([2])
+      expect(tagIdsOf(untaggedId)).toEqual([])
     })
 
     it('should offer the active bundles with their contents and as many as the stock of their items allows, not the inactive ones', async () => {
@@ -358,6 +377,7 @@ describe('OrderCatalogRepository', () => {
           restockAlertedAt: null,
           imagePath: file.filePath,
           isActive: false,
+          tagIds: [],
         },
       ])
       // only the offer works out how many bundles are available
@@ -404,13 +424,14 @@ describe('OrderCatalogRepository', () => {
     it('should change every field of the item', async () => {
       const { id } = await repository.createItem(itemBody())
       itemIds.push(id)
-      const changed = {
+      const changed: OrderItemBody = {
         name: uniqueName('Fanta'),
         description: 'Orange',
         price: 300,
         stock: 0,
         minStock: 4,
         isActive: false,
+        tagIds: [3],
       }
 
       expect(await repository.updateItem(id, changed, 10)).toBe(true)
@@ -419,6 +440,66 @@ describe('OrderCatalogRepository', () => {
       expect(ownOf(items, [id])).toEqual([
         { id, ...changed, restockAlertedAt: null, imagePath: null },
       ])
+    })
+
+    describe('the tags', () => {
+      const tagsOf = async (id: number) =>
+        ownOf((await repository.findAll()).items, [id])[0].tagIds
+
+      it('should create an item with its tags, ascending', async () => {
+        const { id } = await repository.createItem(
+          itemBody({ tagIds: [11, 2] }),
+        )
+        itemIds.push(id)
+
+        expect(await tagsOf(id)).toEqual([2, 11])
+      })
+
+      it('should replace the tags on an edit', async () => {
+        const { id } = await repository.createItem(itemBody({ tagIds: [1, 3] }))
+        itemIds.push(id)
+
+        await repository.updateItem(id, itemBody({ tagIds: [5] }), 10)
+
+        expect(await tagsOf(id)).toEqual([5])
+      })
+
+      it('should keep the tags when an edit sends them as loaded', async () => {
+        const { id } = await repository.createItem(itemBody({ tagIds: [1] }))
+        itemIds.push(id)
+
+        await repository.updateItem(
+          id,
+          itemBody({ name: uniqueName('Fanta'), tagIds: [1] }),
+          10,
+        )
+
+        expect(await tagsOf(id)).toEqual([1])
+      })
+
+      it('should clear the tags on an edit with none', async () => {
+        const { id } = await repository.createItem(itemBody({ tagIds: [1] }))
+        itemIds.push(id)
+
+        await repository.updateItem(id, itemBody({ tagIds: [] }), 10)
+
+        expect(await tagsOf(id)).toEqual([])
+      })
+
+      it('should leave the tags as they were when the edit is refused', async () => {
+        const { id } = await repository.createItem(
+          itemBody({ stock: 10, tagIds: [1] }),
+        )
+        itemIds.push(id)
+        await repository.restock(id, 4)
+
+        await expectOrderError(
+          repository.updateItem(id, itemBody({ stock: 20, tagIds: [5] }), 10),
+          ErrorCodes.orderItemStockChanged,
+        )
+
+        expect(await tagsOf(id)).toEqual([1])
+      })
     })
 
     describe('the restock flag', () => {
@@ -683,6 +764,19 @@ describe('OrderCatalogRepository', () => {
         imagePath: file.filePath,
       })
       expect(ownOf((await repository.findAll()).items, [itemId])).toEqual([])
+    })
+
+    it('should remove a tagged item with its tags', async () => {
+      const { id } = await repository.createItem(itemBody({ tagIds: [1, 2] }))
+      itemIds.push(id)
+
+      await repository.removeItem(id)
+
+      const rows = await drizzleSetup.db
+        .select()
+        .from(itemTagAssociationsTable)
+        .where(eq(itemTagAssociationsTable.itemId, id))
+      expect(rows).toEqual([])
     })
 
     it('should resolve null for an item or bundle that does not exist', async () => {

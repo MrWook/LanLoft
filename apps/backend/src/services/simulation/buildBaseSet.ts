@@ -207,7 +207,7 @@ const ensureCatalog = async (
     await requireOk(client, seller, {
       method: 'POST',
       url: '/api/admin/orders/catalog/items',
-      body: { ...item, minStock: null, isActive: true },
+      body: { ...item, minStock: null, isActive: true, tagIds: [] },
     })
   }
 }

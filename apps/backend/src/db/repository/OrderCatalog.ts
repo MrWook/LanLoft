@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import itemsTable from '../schema/orders/items'
 import itemGroupsTable from '../schema/orders/itemGroups'
 import itemGroupAssociationsTable from '../schema/orders/itemGroupAssociations'
+import itemTagAssociationsTable from '../schema/orders/itemTagAssociations'
 import paymentMethodsTable from '../schema/orders/paymentMethods'
 import ordersTable from '../schema/orders/orders'
 import filesTable from '../schema/independent/files'
@@ -112,6 +113,7 @@ class OrderCatalogRepository {
       .where(eq(itemsTable.isActive, true))
       .orderBy(asc(itemsTable.name), asc(itemsTable.id))
       .execute()
+    const tagIdsByItem = await this.findTagIds(items.map((item) => item.id))
     const bundles = await this.db
       .select(bundleColumns)
       .from(itemGroupsTable)
@@ -128,7 +130,10 @@ class OrderCatalogRepository {
       .execute()
 
     return {
-      items,
+      items: items.map((item) => ({
+        ...item,
+        tagIds: tagIdsByItem.get(item.id) ?? [],
+      })),
       bundles: bundles.map((bundle) => {
         const bundleContents = contents.get(bundle.id) ?? []
         return {
@@ -149,6 +154,7 @@ class OrderCatalogRepository {
       .leftJoin(filesTable, eq(filesTable.id, itemsTable.imageId))
       .orderBy(asc(itemsTable.name), asc(itemsTable.id))
       .execute()
+    const tagIdsByItem = await this.findTagIds(items.map((item) => item.id))
     const bundles = await this.db
       .select({ ...bundleColumns, isActive: itemGroupsTable.isActive })
       .from(itemGroupsTable)
@@ -169,6 +175,7 @@ class OrderCatalogRepository {
       items: items.map((item) => ({
         ...item,
         restockAlertedAt: item.restockAlertedAt?.toISOString() ?? null,
+        tagIds: tagIdsByItem.get(item.id) ?? [],
       })),
       bundles: bundles.map((bundle) => ({
         ...bundle,
@@ -179,11 +186,17 @@ class OrderCatalogRepository {
   }
 
   async createItem(item: OrderItemBody): Promise<{ id: number }> {
-    const [{ id }] = await this.db
-      .insert(itemsTable)
-      .values(itemFields(item))
-      .$returningId()
-    return { id }
+    return await this.db.transaction(
+      async (transaction) => {
+        const [{ id }] = await transaction
+          .insert(itemsTable)
+          .values(itemFields(item))
+          .$returningId()
+        await this.replaceTags(transaction, id, item.tagIds)
+        return { id }
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   // Orders and restocks change the stock while the admin's form is open, so the form's loadedStock decides: a stock
@@ -233,6 +246,7 @@ class OrderCatalogRepository {
           })
           .where(eq(itemsTable.id, id))
           .execute()
+        await this.replaceTags(transaction, id, item.tagIds)
         return true
       },
       { isolationLevel: 'read committed' },
@@ -554,6 +568,51 @@ class OrderCatalogRepository {
       contentsByBundle.set(bundleId, bundleContents)
     }
     return contentsByBundle
+  }
+
+  // The tag ids of the items, ascending; an item without tags is missing from the map
+  private async findTagIds(
+    itemIds: readonly number[],
+  ): Promise<Map<number, number[]>> {
+    const tagIdsByItem = new Map<number, number[]>()
+    if (!itemIds.length) {
+      return tagIdsByItem
+    }
+
+    const rows = await this.db
+      .select({
+        itemId: itemTagAssociationsTable.itemId,
+        itemTagId: itemTagAssociationsTable.itemTagId,
+      })
+      .from(itemTagAssociationsTable)
+      .where(inArray(itemTagAssociationsTable.itemId, [...itemIds]))
+      .orderBy(asc(itemTagAssociationsTable.itemTagId))
+      .execute()
+    for (const { itemId, itemTagId } of rows) {
+      const tagIds = tagIdsByItem.get(itemId) ?? []
+      tagIds.push(itemTagId)
+      tagIdsByItem.set(itemId, tagIds)
+    }
+    return tagIdsByItem
+  }
+
+  // Replaces the item's tags with the given ones. The associations need no lock of their own: the item's write holds
+  // the item's row, so the lock order stays as it was.
+  private async replaceTags(
+    transaction: Transaction,
+    itemId: number,
+    tagIds: readonly number[],
+  ): Promise<void> {
+    await transaction
+      .delete(itemTagAssociationsTable)
+      .where(eq(itemTagAssociationsTable.itemId, itemId))
+      .execute()
+    if (tagIds.length) {
+      await transaction
+        .insert(itemTagAssociationsTable)
+        .values(tagIds.map((itemTagId) => ({ itemId, itemTagId })))
+        .execute()
+    }
   }
 
   // Locks the row of the item or bundle; false when there is none

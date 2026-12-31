@@ -32,6 +32,7 @@ const createItem = (
   minStock: null,
   restockAlertedAt: null,
   imagePath: null,
+  tagIds: [],
   isActive,
 })
 // the admin's catalog lists the items that are switched off as well

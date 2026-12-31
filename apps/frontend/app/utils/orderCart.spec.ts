@@ -25,6 +25,7 @@ const cola: OfferItem = {
   price: 250,
   stock: null,
   imagePath: null,
+  tagIds: [],
 }
 
 const chips: OfferItem = {
@@ -34,6 +35,7 @@ const chips: OfferItem = {
   price: 300,
   stock: 3,
   imagePath: '/files/chips.png',
+  tagIds: [],
 }
 
 const menu: OfferBundle = {

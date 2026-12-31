@@ -93,6 +93,7 @@ const offer: OrderCatalogPayload = {
       price: 250,
       stock: null,
       imagePath: null,
+      tagIds: [],
     },
     {
       id: 2,
@@ -101,6 +102,7 @@ const offer: OrderCatalogPayload = {
       price: 300,
       stock: 5,
       imagePath: null,
+      tagIds: [],
     },
   ],
   bundles: [],

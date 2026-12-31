@@ -56,6 +56,7 @@ export const createOrderItem = async (
     stock: null,
     minStock: null,
     isActive: true,
+    tagIds: [],
     ...fields,
   }
   return await idOf(

@@ -25,6 +25,7 @@ const item: AdminOrderItem = {
   minStock: null,
   restockAlertedAt: null,
   imagePath: '/files/cola.png',
+  tagIds: [],
   isActive: true,
 }
 const image = new File(['image'], 'cola.png', { type: 'image/png' })
@@ -140,6 +141,7 @@ describe('DialogOrderItem', () => {
           price: 250,
           stock: 12,
           minStock: null,
+          tagIds: [],
           isActive: true,
         },
         undefined,
@@ -420,6 +422,7 @@ describe('DialogOrderItem', () => {
           price: 300,
           stock: null,
           minStock: null,
+          tagIds: [],
           isActive: true,
           loadedStock: 12,
         },
@@ -429,6 +432,18 @@ describe('DialogOrderItem', () => {
       expect(apiRemoveImage).not.toHaveBeenCalled()
       expect(view.emitted('saved')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('should send the tags of the item as loaded', async () => {
+      renderDialog({ ...item, tagIds: [2, 11] })
+      await screen.findByText(`${labels}.editHeader`)
+
+      await submit('form.edit')
+
+      expect(apiSaveItem).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ tagIds: [2, 11] }),
+        3,
+      )
     })
 
     // orders and restocks change the stock while the dialog is open, the server keeps theirs for a stock left alone

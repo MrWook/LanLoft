@@ -63,6 +63,7 @@ const cola: AdminOrderItem = {
   minStock: null,
   restockAlertedAt: null,
   imagePath: '/files/cola.png',
+  tagIds: [],
   isActive: true,
 }
 const pizza: AdminOrderItem = {
@@ -74,6 +75,7 @@ const pizza: AdminOrderItem = {
   minStock: null,
   restockAlertedAt: null,
   imagePath: null,
+  tagIds: [],
   isActive: true,
 }
 const chips: AdminOrderItem = {
@@ -85,6 +87,7 @@ const chips: AdminOrderItem = {
   minStock: null,
   restockAlertedAt: null,
   imagePath: null,
+  tagIds: [],
   isActive: false,
 }
 

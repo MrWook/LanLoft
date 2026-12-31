@@ -236,6 +236,8 @@ const toBody = (): OrderItemBody | null => {
     stock,
     minStock,
     isActive: model.value.isActive,
+    // The tags are edited in a later step of the dialog, until then an edit sends them as loaded
+    tagIds: props.data?.tagIds ?? [],
   }
 }
 

@@ -17,6 +17,7 @@ const offer: OrderCatalogPayload = {
       price: 250,
       stock: 0,
       imagePath: '/images/cola.png',
+      tagIds: [1],
     },
   ],
   bundles: [

@@ -14,6 +14,7 @@ const item = {
   stock: 12,
   minStock: null,
   isActive: true,
+  tagIds: [],
 }
 
 const create = async (body: object = item) =>
@@ -53,6 +54,32 @@ describe('POST /admin/orders/catalog/items', () => {
     expect(createMock).toHaveBeenCalledWith(item)
   })
 
+  it('should hand the tags on', async () => {
+    const createMock = vi
+      .spyOn(OrderCatalogRepository.prototype, 'createItem')
+      .mockResolvedValue({ id: 9 })
+
+    const response = await create({ ...item, tagIds: [2, 11] })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith({ ...item, tagIds: [2, 11] })
+  })
+
+  it.each([[[0]], [[19]], [[1, 1]], ['vegan']])(
+    'should refuse the tags %j with 400',
+    async (tagIds) => {
+      const createMock = vi.spyOn(
+        OrderCatalogRepository.prototype,
+        'createItem',
+      )
+
+      const response = await create({ ...item, tagIds })
+
+      expect(response.statusCode).toBe(400)
+      expect(createMock).not.toHaveBeenCalled()
+    },
+  )
+
   // Review focus 4: the admin enters stock 0 and the item is sold out, an empty stock field is unlimited
   it.each([0, null, 100_000])(
     'should hand the stock %s on as it is',
@@ -84,6 +111,7 @@ describe('POST /admin/orders/catalog/items', () => {
     ['a stock above 100000', { ...item, stock: 100_001 }],
     ['no stock', { name: 'Cola', description: '', price: 250, isActive: true }],
     ['no active flag', { ...item, isActive: undefined }],
+    ['no tags', { ...item, tagIds: undefined }],
   ])('should reject %s', async (_name, body) => {
     const createMock = vi.spyOn(OrderCatalogRepository.prototype, 'createItem')
 

@@ -36,6 +36,7 @@ const catalog: AdminOrderCatalogPayload = {
       minStock: null,
       restockAlertedAt: null,
       isActive: true,
+      tagIds: [],
       imagePath: null,
     },
   ],
