@@ -1,5 +1,6 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import GameServersRepository from '../../../db/repository/GameServers'
+import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -9,10 +10,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       id: Type.Number(),
     }),
     response: {
-      200: {
-        type: 'null',
-        description: 'No Content',
-      },
+      200: emptyResponseTypebox,
       404: { $ref: 'HttpError' },
     },
   }

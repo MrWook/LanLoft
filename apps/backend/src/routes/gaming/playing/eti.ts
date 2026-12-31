@@ -5,6 +5,7 @@ import {
   Type,
 } from '@fastify/type-provider-typebox'
 import PlayingRepository from '../../../db/repository/Playing'
+import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 
 const queryTypeBox = Type.Object({
   macaddr1: Type.String(),
@@ -23,10 +24,7 @@ const schema = {
   tags: ['playing'],
   querystring: queryTypeBox,
   response: {
-    200: {
-      type: 'null',
-      description: 'No Content',
-    },
+    200: emptyResponseTypebox,
     404: { $ref: 'HttpError' },
   },
 }

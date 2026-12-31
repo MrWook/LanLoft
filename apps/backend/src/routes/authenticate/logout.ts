@@ -1,13 +1,11 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import emptyResponseTypebox from '../../helper/emptyResponseTypebox'
 
 const schema = {
   description: 'Logout',
   tags: ['authenticate'],
   response: {
-    200: {
-      type: 'null',
-      description: 'No Content',
-    },
+    200: emptyResponseTypebox,
     404: { $ref: 'HttpError' },
   },
 }

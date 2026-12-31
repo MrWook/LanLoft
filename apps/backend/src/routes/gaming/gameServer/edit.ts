@@ -30,7 +30,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
 
       // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression
-      const result = await gameServersRepository.update(request.params.id, {
+      await gameServersRepository.update(request.params.id, {
         ...request.body,
         port: request.body.port ?? '',
       })
@@ -43,8 +43,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         // eslint-disable-next-line @typescript-eslint/no-floating-promises
         gamedigGameServerPoll.handlePolling()
       }
-
-      return result
     },
   )
 }
