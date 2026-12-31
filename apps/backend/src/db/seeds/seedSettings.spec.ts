@@ -29,4 +29,11 @@ describe('seedSettings', () => {
       simulationAvailable: 'false',
     })
   })
+
+  it('should seed the default night from 01:00 to 09:00', async () => {
+    expect(await seededSettings()).toMatchObject({
+      quietHoursStart: '01:00',
+      quietHoursEnd: '09:00',
+    })
+  })
 })

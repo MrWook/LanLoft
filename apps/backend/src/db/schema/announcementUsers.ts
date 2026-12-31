@@ -1,4 +1,10 @@
-import { mysqlTable, int, index, primaryKey } from 'drizzle-orm/mysql-core'
+import {
+  mysqlTable,
+  int,
+  boolean,
+  index,
+  primaryKey,
+} from 'drizzle-orm/mysql-core'
 import announcementsTable from './independent/announcements'
 import usersTable from './users'
 
@@ -19,6 +25,8 @@ const announcementUsersTable = mysqlTable(
         onDelete: 'cascade',
         onUpdate: 'restrict',
       }),
+    // the recipient gets the announcement without a push notification
+    isSilent: boolean('isSilent').notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.announcementId, table.userId] }),

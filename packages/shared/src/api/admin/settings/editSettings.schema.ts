@@ -27,6 +27,8 @@ const dayTypebox = Type.Union([
 
 const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
 
+const QUIET_HOURS_PATTERN = '^$|^([01]\\d|2[0-3]):[0-5]\\d$'
+
 const screenPanelPattern = `(${SCREEN_PANELS.join('|')})`
 
 // Every setting is optional, so a client may save one of them. An unknown key fails instead of being stripped by
@@ -55,6 +57,11 @@ export const editableSettingsTypebox = Type.Object(
         pattern: `^${screenPanelPattern}(,${screenPanelPattern})*$`,
       }),
     ),
+    // the default night of the push notifications: empty for none, else a time of day
+    quietHoursStart: Type.Optional(
+      Type.String({ pattern: QUIET_HOURS_PATTERN }),
+    ),
+    quietHoursEnd: Type.Optional(Type.String({ pattern: QUIET_HOURS_PATTERN })),
     screenInterval: Type.Optional(
       Type.Integer({
         minimum: SCREEN_INTERVAL_MIN,

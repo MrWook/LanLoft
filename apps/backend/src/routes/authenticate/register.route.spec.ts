@@ -1,3 +1,4 @@
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import mockNameLock from '../../../tests/users/mockNameLock'
 import bcrypt from 'bcrypt'
@@ -51,6 +52,9 @@ const mockCreate = () =>
       mustChangePassword: data.mustChangePassword ?? false,
       passwordChangedAt: null,
       isSimulated: false,
+      quietHoursMode: QuietHoursMode.DEFAULT,
+      quietHoursStart: null,
+      quietHoursEnd: null,
       nickname: null,
       clanTag: null,
       steam: null,

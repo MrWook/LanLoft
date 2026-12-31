@@ -1,3 +1,4 @@
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
 import pluginRoutes from '@fastify/routes'
@@ -46,6 +47,9 @@ const createUser = (status = UserStatus.ACTIVE) => ({
   mustChangePassword: false,
   passwordChangedAt: null,
   isSimulated: false,
+  quietHoursMode: QuietHoursMode.DEFAULT,
+  quietHoursStart: null,
+  quietHoursEnd: null,
   nickname: null,
   clanTag: null,
   steam: null,

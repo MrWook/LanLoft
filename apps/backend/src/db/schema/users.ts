@@ -19,9 +19,14 @@ import { relations } from 'drizzle-orm/_relations'
 import permissionGroupsTable from './permissionGroups'
 import gameSearchUsersTable from './gameSearchUsers'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 
 // this is needed so it has the correct type
 const statusArray = Object.values(UserStatus) as [string, ...string[]]
+const quietHoursModeArray = Object.values(QuietHoursMode) as [
+  string,
+  ...string[],
+]
 const usersTable = mysqlTable(
   'users',
   {
@@ -49,6 +54,13 @@ const usersTable = mysqlTable(
     checkedInAt: datetime('checkedInAt', { mode: 'date' }),
     // marks the fake users of the party simulation, so the archive and the user lists can tell them from real ones
     isSimulated: boolean('isSimulated').notNull().default(false),
+    // The user's own quiet hours for the push notifications. The mode default stores no hours, so a change of the
+    // default night in the settings reaches the user; custom stores both, off none.
+    quietHoursMode: mysqlEnum('quietHoursMode', quietHoursModeArray)
+      .notNull()
+      .default(QuietHoursMode.DEFAULT),
+    quietHoursStart: varchar('quietHoursStart', { length: 5 }),
+    quietHoursEnd: varchar('quietHoursEnd', { length: 5 }),
     permissionGroupId: int('permissionGroupId')
       .notNull()
       .references(() => permissionGroupsTable.id, {
@@ -88,4 +100,5 @@ export const updateUsersSchema = createUpdateSchema(usersTable)
 // Schema for selecting a user - can be used to validate API responses
 export const userSelectEntry = createSelectSchema(usersTable, {
   status: Type.Enum(UserStatus),
+  quietHoursMode: Type.Enum(QuietHoursMode),
 })

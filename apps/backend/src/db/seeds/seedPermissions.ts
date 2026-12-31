@@ -45,6 +45,8 @@ export default async function seedPermissions(db: MySql2Database) {
       { id: 40, routeName: 'foodRunsJoin', permissionGroupId: 2 },
       { id: 41, routeName: 'foodRunsHost', permissionGroupId: 2 },
       { id: 42, routeName: 'playingClaim', permissionGroupId: 2 },
+      { id: 43, routeName: 'profileNotificationsDetail', permissionGroupId: 2 },
+      { id: 44, routeName: 'profileNotificationsEdit', permissionGroupId: 2 },
     ])
     .execute()
 }

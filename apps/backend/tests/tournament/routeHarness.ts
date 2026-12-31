@@ -1,3 +1,4 @@
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import type {
   FastifyInstance,
@@ -32,6 +33,9 @@ export const storedUser = (
   mustChangePassword: false,
   passwordChangedAt: null,
   isSimulated: false,
+  quietHoursMode: QuietHoursMode.DEFAULT,
+  quietHoursStart: null,
+  quietHoursEnd: null,
   nickname: null,
   clanTag: null,
   steam: null,

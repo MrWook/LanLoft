@@ -25,6 +25,8 @@ export interface AnnouncementRow {
 // An announcement of the list a user sees, `personal` when it is targeted at that user
 export interface VisibleAnnouncementRow extends AnnouncementRow {
   personal: boolean
+  // targeted at the user without a push notification, false for a public one
+  silent: boolean
 }
 
 export interface AnnouncementWithRecipients extends AnnouncementRow {
@@ -66,6 +68,12 @@ class AnnouncementsRepository {
       userId === null
         ? sql<boolean>`false`.mapWith(Boolean)
         : sql<boolean>`${isTargetedAtUser(userId)}`.mapWith(Boolean)
+    const silent =
+      userId === null
+        ? sql<boolean>`false`.mapWith(Boolean)
+        : sql<boolean>`coalesce((select ${announcementUsersTable.isSilent} from ${announcementUsersTable} where ${announcementUsersTable.announcementId} = ${announcementsTable.id} and ${announcementUsersTable.userId} = ${userId}), false)`.mapWith(
+            Boolean,
+          )
     const conditions: (SQL | undefined)[] = [visible]
     if (since) {
       conditions.push(gte(announcementsTable.createdAt, since))
@@ -77,6 +85,7 @@ class AnnouncementsRepository {
         message: announcementsTable.message,
         createdAt: announcementsTable.createdAt,
         personal,
+        silent,
       })
       .from(announcementsTable)
       .where(and(...conditions))
@@ -136,12 +145,14 @@ class AnnouncementsRepository {
 
   // Creates an announcement for everyone, or for the given users only. Resolves null and creates nothing when one of
   // the users doesn't exist, also one deleted between the read and the insert, whose foreign key error would else
-  // answer with a 500.
+  // answer with a 500. The silent users are the recipients who get it without a push notification.
   async create(
     entry: { message: string; createdAt: Date },
     userIds: number[] = [],
+    silentUserIds: number[] = [],
   ): Promise<{ id: number } | null> {
     const recipientIds = [...new Set(userIds)]
+    const silentIds = new Set(silentUserIds)
 
     try {
       return await this.db.transaction(async (transaction) => {
@@ -167,6 +178,7 @@ class AnnouncementsRepository {
               recipientIds.map((userId) => ({
                 announcementId: created.id,
                 userId,
+                isSilent: silentIds.has(userId),
               })),
             )
             .execute()

@@ -57,6 +57,15 @@ export default async function seedSettings(db: MySql2Database) {
         name: 'simulationAvailable',
         value: 'false',
       },
+      {
+        // the default night of the push notifications as HH:mm, empty for none; a user may use their own hours
+        name: 'quietHoursStart',
+        value: '01:00',
+      },
+      {
+        name: 'quietHoursEnd',
+        value: '09:00',
+      },
     ])
     .execute()
 }

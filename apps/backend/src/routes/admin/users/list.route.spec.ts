@@ -1,3 +1,4 @@
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import { describe, expect, it, vi } from 'vitest'
 import UsersRepository from '../../../db/repository/Users'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -15,6 +16,9 @@ describe('GET /admin/users/list', () => {
     mustChangePassword: false,
     passwordChangedAt: null,
     isSimulated: false,
+    quietHoursMode: QuietHoursMode.DEFAULT,
+    quietHoursStart: null,
+    quietHoursEnd: null,
     nickname: null,
     clanTag: null,
     steam: null,

@@ -1,3 +1,4 @@
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import type { RouteOptions } from 'fastify'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { describe, expect, it, vi } from 'vitest'
@@ -76,6 +77,9 @@ describe('PUT /profile', () => {
       mustChangePassword: false,
       passwordChangedAt: null,
       isSimulated: false,
+      quietHoursMode: QuietHoursMode.DEFAULT,
+      quietHoursStart: null,
+      quietHoursEnd: null,
       permissionGroupId: 2,
       nickname: 'Nick',
       clanTag: null,

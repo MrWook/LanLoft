@@ -142,6 +142,34 @@ describe('AnnouncementsRepository', () => {
       expect(await personalOf(null)).toEqual([['public', false]])
     })
 
+    it('should mark the recipients that got the announcement silently', async () => {
+      const loud = await seedUser()
+      const quiet = await seedUser()
+      await repository.seedEntry({
+        message: 'public',
+        createdAt: new Date('2025-10-10T09:00:00Z'),
+      })
+      await repository.create(
+        { message: 'targeted', createdAt: new Date('2025-10-10T11:00:00Z') },
+        [loud.id, quiet.id],
+        [quiet.id],
+      )
+
+      const silentOf = async (userId: number) => {
+        const entries = await repository.findNewest(null, 10, userId)
+        return entries.map(({ message, silent }) => [message, silent])
+      }
+
+      expect(await silentOf(quiet.id)).toEqual([
+        ['targeted', true],
+        ['public', false],
+      ])
+      expect(await silentOf(loud.id)).toEqual([
+        ['targeted', false],
+        ['public', false],
+      ])
+    })
+
     it('should apply the limit after leaving out the announcements of others', async () => {
       const user = await seedUser()
       const otherUser = await seedUser()

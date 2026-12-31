@@ -1,3 +1,4 @@
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
@@ -41,6 +42,9 @@ const storedUser = () => ({
   mustChangePassword: true,
   passwordChangedAt: null,
   isSimulated: false,
+  quietHoursMode: QuietHoursMode.DEFAULT,
+  quietHoursStart: null,
+  quietHoursEnd: null,
   nickname: null,
   clanTag: null,
   steam: null,

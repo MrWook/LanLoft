@@ -1,3 +1,4 @@
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import pluginRoutes from '@fastify/routes'
 import { type RouteOptions } from 'fastify'
@@ -25,6 +26,9 @@ const existingUser = {
   mustChangePassword: false,
   passwordChangedAt: null,
   isSimulated: false,
+  quietHoursMode: QuietHoursMode.DEFAULT,
+  quietHoursStart: null,
+  quietHoursEnd: null,
   nickname: null,
   clanTag: null,
   steam: null,

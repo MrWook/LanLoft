@@ -1,3 +1,4 @@
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
 import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
@@ -14,6 +15,9 @@ const user = (id: number, paidAt: Date | null, checkedInAt: Date | null) => ({
   mustChangePassword: false,
   passwordChangedAt: null,
   isSimulated: false,
+  quietHoursMode: QuietHoursMode.DEFAULT,
+  quietHoursStart: null,
+  quietHoursEnd: null,
   nickname: null,
   clanTag: null,
   steam: null,
