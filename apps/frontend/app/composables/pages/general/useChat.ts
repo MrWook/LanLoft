@@ -56,11 +56,11 @@ const replaceMessage = (
   return known.map((entry) => (entry.id === message.id ? message : entry))
 }
 
-// HH:mm strings of the same length compare like the minutes of the day, which is how the backend decides it too
 const logFailure = (error: unknown) => {
   console.error(error)
 }
 
+// HH:mm strings of the same length compare like the minutes of the day, which is how the backend decides it too
 const isWithinHours = (minuteOfDay: string, start: string, end: string) => {
   if (start === end) {
     return false

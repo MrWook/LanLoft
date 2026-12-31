@@ -4,7 +4,7 @@ import {
   type TokenizerAndRendererExtension,
   type Tokens,
 } from 'marked'
-import xss, { getDefaultWhiteList } from 'xss'
+import xss, { type IWhiteList } from 'xss'
 import {
   createHeadingIdCounter,
   HEADING_CUSTOM_ID_REGEX,
@@ -16,6 +16,21 @@ export interface ChatMarkdownOptions {
   readonly viewerId: number | null
   // shown after the @ for an id without a nickname, an i18n text of the caller
   readonly unknownName: string
+}
+
+// xss is CommonJS and hangs its helpers on the function it exports, which is all the server build can read of an
+// external CommonJS module, as it has no named exports there. The typings declare the helpers as named exports only.
+const hasDefaultWhiteList = (
+  filter: typeof xss,
+): filter is typeof xss & { getDefaultWhiteList: () => IWhiteList } =>
+  'getDefaultWhiteList' in filter &&
+  typeof filter.getDefaultWhiteList === 'function'
+
+const getDefaultWhiteList = (): IWhiteList => {
+  if (!hasDefaultWhiteList(xss)) {
+    throw new Error('The xss package no longer has getDefaultWhiteList')
+  }
+  return xss.getDefaultWhiteList()
 }
 
 const MENTION_CLASS = 'chat-mention'

@@ -11,7 +11,6 @@ export default defineNuxtConfig({
   build: {
     transpile: [
       'vuetify', // We need to import some components directly for dynamic components, those have to be transpiled when importing them like that
-      'xss', // CJS: the server build can't read the named export getDefaultWhiteList of markdownFactory.ts from the external module
     ],
   },
   vite: {
