@@ -33,6 +33,14 @@ If the answer helps others too, click **Close and add to FAQ** instead. Write th
 the end of the FAQ. The dialog has the same list of saved answers, and what you write is also the answer of the closed
 request.
 
+## Reminders
+
+A request nobody takes doesn't stay forgotten. After the delay set in the [settings](./settings#notifications) (10 minutes
+by default) LanLoft reminds the people on [duty](./duty) once; after twice the delay it reminds the `orga` group once.
+Then it stays quiet. A request someone took or closed gets no reminder, and when someone hands a request back, the wait
+starts again. The reminder follows the usual [push notification](./announcements-screen#push-notifications) rules: quiet hours and muted areas hold the push back. Set the
+delay to 0 to switch the reminders off.
+
 ## Saved answers
 
 Answers you give again and again, such as "Please check that the cable is plugged in", can be saved once. Click

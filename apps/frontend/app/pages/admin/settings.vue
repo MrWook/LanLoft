@@ -263,6 +263,19 @@
               type="time"
             />
           </VCol>
+          <VCol cols="12" md="6">
+            <VTextField
+              v-model.number="form.helpDeskReminderMinutes"
+              name="helpDeskReminderMinutes"
+              :label="$t('pages.settings.helpDeskReminderMinutes')"
+              :hint="$t('pages.settings.helpDeskReminderMinutesHint')"
+              :rules="[helpDeskReminderMinutesRule]"
+              type="number"
+              min="0"
+              max="120"
+              persistent-hint
+            />
+          </VCol>
           <VCol cols="12">
             <h2
               class="settings-group"
@@ -575,6 +588,10 @@ const screenIntervalRule = (value: unknown) =>
   (Number.isInteger(value) && Number(value) >= 5 && Number(value) <= 300) ||
   $i18n.t('pages.settings.screenIntervalRange')
 
+const helpDeskReminderMinutesRule = (value: unknown) =>
+  (Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 120) ||
+  $i18n.t('pages.settings.helpDeskReminderMinutesRange')
+
 // Both party days are calendar days as YYYY-MM-DD, which compare as text. The backend refuses an end before the start
 // as well, but only as a toast after the save; here both fields show it.
 const partyDaysRule = () =>
@@ -863,6 +880,7 @@ const save = async () => {
         screenQrCorner: String(form.value.screenQrCorner),
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
+        helpDeskReminderMinutes: String(form.value.helpDeskReminderMinutes),
         gameServerPollAgentToken: form.value.gameServerPollAgentToken.trim(),
       },
       // The menu has its own tab and save, so this one sends the stored menu as it is rather than an unsaved selection

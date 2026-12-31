@@ -30,6 +30,8 @@ export interface Config {
   // the default night of the push notifications as HH:mm, both empty while there is none
   quietHoursStart: string
   quietHoursEnd: string
+  // the minutes an open help request waits before it reminds the duty (twice as long for the orga), 0 switches it off
+  helpDeskReminderMinutes: number
   // the secret of the game server poll agent, empty while the server polls itself; only a holder of settingsEdit gets it
   gameServerPollAgentToken: string
 }
@@ -71,6 +73,7 @@ interface SettingsResponse {
     screenQrCorner?: string
     quietHoursStart?: string
     quietHoursEnd?: string
+    helpDeskReminderMinutes?: string
     gameServerPollAgentToken?: string
   }
   menu: string[]
@@ -95,6 +98,7 @@ export default () => {
         screenQrCorner: false,
         quietHoursStart: '',
         quietHoursEnd: '',
+        helpDeskReminderMinutes: 10,
         gameServerPollAgentToken: '',
       },
       activeMenuKeys: null,
@@ -173,6 +177,15 @@ export default () => {
         response.settings.quietHoursStart ?? ''
       settings.value.config.quietHoursEnd =
         response.settings.quietHoursEnd ?? ''
+      // only a holder of settingsEdit gets it, the default is the backend's
+      const reminderMinutes = Number(
+        response.settings.helpDeskReminderMinutes ?? '10',
+      )
+      settings.value.config.helpDeskReminderMinutes = Number.isInteger(
+        reminderMinutes,
+      )
+        ? reminderMinutes
+        : 10
       settings.value.config.gameServerPollAgentToken =
         response.settings.gameServerPollAgentToken ?? ''
 

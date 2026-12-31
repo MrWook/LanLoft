@@ -105,6 +105,7 @@ const renderDialog = async ({ withDates = true } = {}) => {
     screenQrCorner: false,
     quietHoursStart: '',
     quietHoursEnd: '',
+    helpDeskReminderMinutes: 10,
     gameServerPollAgentToken: '',
   }
   renderComponent(DialogArchiveParty, { props: { modelValue: true } })

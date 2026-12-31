@@ -52,6 +52,10 @@ from the saved one, **Discard changes** next to the save button brings the saved
 **Quiet hours from** and **Quiet hours until** set the party's quiet hours, e.g. `02:00` to `09:00`. In that time nobody
 gets a push or a chime, unless they set their own quiet hours in their profile. Set both times or neither.
 
+**Help request reminder after (minutes)** is how long an open [help request](./help-desk#reminders) waits before LanLoft
+reminds the duty; the `orga` group follows after twice as long. The default is 10, up to 120 is allowed, and 0 switches
+the reminders off.
+
 ## Integrations
 
 - **Livestream URL:** the address of your stream. See [Livestream](./livestream).

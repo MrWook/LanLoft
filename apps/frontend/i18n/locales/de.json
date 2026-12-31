@@ -991,6 +991,9 @@
       "quietHoursHint": "In der Ruhezeit bekommen Nutzer keinen Push und keinen Ton, außer sie wählen eigene Zeiten. Die Einträge erscheinen trotzdem in den Ansagen. Beide Felder leer lassen für keine Ruhezeit; dieselbe Uhrzeit zweimal bedeutet ebenfalls keine.",
       "quietHoursInvalid": "Gib eine Uhrzeit als HH:mm ein oder lass das Feld leer.",
       "quietHoursPair": "Gib beide Zeiten der Ruhezeit an oder lass beide leer.",
+      "helpDeskReminderMinutes": "Erinnerung an Hilfe-Anfragen nach (Minuten)",
+      "helpDeskReminderMinutesHint": "Wie lange eine offene Hilfe-Anfrage wartet, bis sie den Dienst erinnert; die Orga folgt nach der doppelten Zeit. 0 schaltet sie aus.",
+      "helpDeskReminderMinutesRange": "Bitte eine ganze Zahl von 0 bis 120 angeben.",
       "groups": {
         "party": "Party",
         "accounts": "Konten",

@@ -1059,6 +1059,9 @@
       "quietHoursHint": "During the quiet hours users get no push and no chime, unless they set their own hours. The entries still show up in the announcements. Leave both empty for no quiet hours; the same time twice also means none.",
       "quietHoursInvalid": "Enter a time as HH:mm or leave it empty.",
       "quietHoursPair": "Set both times of the quiet hours or leave both empty.",
+      "helpDeskReminderMinutes": "Help request reminder after (minutes)",
+      "helpDeskReminderMinutesHint": "How long an open help request waits before it reminds the duty; the orga follows after twice as long. 0 switches it off.",
+      "helpDeskReminderMinutesRange": "Enter a whole number from 0 to 120.",
       "groups": {
         "party": "Party",
         "accounts": "Accounts",

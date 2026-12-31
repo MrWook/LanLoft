@@ -78,6 +78,7 @@ describe('useSettings', () => {
         // the default night is no public setting, so a visitor's response has none
         quietHoursStart: '',
         quietHoursEnd: '',
+        helpDeskReminderMinutes: 10,
         gameServerPollAgentToken: '',
       })
     })

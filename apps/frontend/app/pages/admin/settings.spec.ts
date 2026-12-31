@@ -45,6 +45,7 @@ const renderPage = async (
     screenQrCorner: false,
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
+    helpDeskReminderMinutes: 10,
     gameServerPollAgentToken: '',
     ...config,
   }
@@ -212,6 +213,7 @@ describe('settings page', () => {
           screenQrCorner: 'false',
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
+          helpDeskReminderMinutes: '10',
           gameServerPollAgentToken: '',
         },
         menu: [],
@@ -253,6 +255,7 @@ describe('settings page', () => {
       screenQrCorner: 'false',
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
+      helpDeskReminderMinutes: '10',
       gameServerPollAgentToken: '',
     })
     // the app keeps the stored settings until the backend took the new ones
@@ -332,6 +335,43 @@ describe('settings page', () => {
       quietHoursStart: '02:30',
       quietHoursEnd: '08:00',
     })
+  })
+
+  it('should save helpDeskReminderMinutes', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.helpDeskReminderMinutes'),
+      '15',
+    )
+    await save()
+
+    expect(sentBody().settings).toMatchObject({ helpDeskReminderMinutes: '15' })
+  })
+
+  it('should save 0 to switch the help desk reminder off', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.helpDeskReminderMinutes'),
+      '0',
+    )
+    await save()
+
+    expect(sentBody().settings).toMatchObject({ helpDeskReminderMinutes: '0' })
+  })
+
+  it('should refuse a help desk reminder delay above 120 minutes', async () => {
+    await renderPage()
+
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.helpDeskReminderMinutes'),
+      '121',
+    )
+
+    expect(
+      await screen.findByText('pages.settings.helpDeskReminderMinutesRange'),
+    ).toBeInTheDocument()
   })
 
   it('should save no default night with both fields empty', async () => {
