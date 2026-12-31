@@ -3,6 +3,8 @@ import {
   LAUNCHER_BASE_SETTINGS,
   type LauncherSetting,
 } from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import LauncherSettingsChangedError from '../../../services/launcherSettings/LauncherSettingsChangedError'
 import LauncherSettingsRepository from '../../../db/repository/LauncherSettings'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -14,22 +16,29 @@ const base: LauncherSetting[] = LAUNCHER_BASE_SETTINGS.map((setting) => ({
   ...setting,
 }))
 
-const put = async (payload: readonly object[]) => {
+const put = async (
+  settings: readonly object[],
+  loaded: readonly object[] = base,
+) => {
   const app = await setupFastify()
   app.register(editRoute, { prefix: '/admin/launcher-settings' })
   return await app.inject({
     method: 'PUT',
     url: '/admin/launcher-settings',
-    payload,
+    payload: { settings, loaded },
   })
 }
 
 describe('PUT /admin/launcher-settings', () => {
-  it('should need the edit permission and publish no topic', async () => {
+  it('should need the edit permission and publish its topic', async () => {
     expect(await routeConfigsOf(editRoute)).toEqual([
       {
         method: 'PUT',
-        config: { name: 'launcherSettingsEdit', isPermissionNeeded: true },
+        config: {
+          name: 'launcherSettingsEdit',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.LAUNCHER_SETTINGS],
+        },
       },
     ])
   })
@@ -43,10 +52,10 @@ describe('PUT /admin/launcher-settings', () => {
       .spyOn(LauncherSettingsRepository.prototype, 'findAll')
       .mockResolvedValue(body)
 
-    const response = await put(body)
+    const response = await put(body, base)
 
     expect(response.statusCode).toBe(200)
-    expect(replaceAll).toHaveBeenCalledWith(body)
+    expect(replaceAll).toHaveBeenCalledWith(body, base)
     expect(findAll).toHaveBeenCalled()
     expect(response.json()).toEqual(body)
   })
@@ -62,10 +71,46 @@ describe('PUT /admin/launcher-settings', () => {
     const response = await put(base)
 
     expect(response.statusCode).toBe(200)
-    expect(replaceAll).toHaveBeenCalledWith(base)
+    expect(replaceAll).toHaveBeenCalledWith(base, base)
     expect(replaceAll.mock.calls[0]?.[0]).not.toContainEqual(
       expect.objectContaining({ key: 'my_key' }),
     )
+  })
+
+  it('answers 409 when the list changed since it was loaded', async () => {
+    vi.spyOn(
+      LauncherSettingsRepository.prototype,
+      'replaceAll',
+    ).mockRejectedValue(new LauncherSettingsChangedError())
+
+    const response = await put(base)
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.launcherSettingsChanged,
+    )
+  })
+
+  it('takes exactly 200 entries and refuses 201', async () => {
+    const replaceAll = vi
+      .spyOn(LauncherSettingsRepository.prototype, 'replaceAll')
+      .mockResolvedValue()
+    vi.spyOn(LauncherSettingsRepository.prototype, 'findAll').mockResolvedValue(
+      [],
+    )
+    const entries = (count: number) => [
+      ...base,
+      ...Array.from({ length: count - base.length }, (_, index) => ({
+        key: `key_${index}`,
+        value: 'x',
+      })),
+    ]
+
+    expect((await put(entries(200))).statusCode).toBe(200)
+    expect(replaceAll).toHaveBeenCalledOnce()
+    expect((await put(entries(201))).statusCode).toBe(400)
+    expect((await put(base, entries(201))).statusCode).toBe(400)
+    expect(replaceAll).toHaveBeenCalledOnce()
   })
 
   it('refuses a key twice', async () => {

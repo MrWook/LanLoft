@@ -2268,6 +2268,7 @@
       "sponsorOrderMismatch": "The order must list every sponsor exactly once.",
       "launcherSettingDuplicateKey": "A key of the launcher settings can be used only once.",
       "launcherSettingBaseKeyMissing": "The launcher settings must keep every base key.",
+      "launcherSettingsChanged": "The launcher settings were changed meanwhile. The page shows the current state, apply your changes again.",
       "orderBalanceInsufficient": "Your balance isn't enough.",
       "orderCardInvalid": "This card id is invalid.",
       "orderCardTaken": "This card belongs to someone else.",

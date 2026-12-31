@@ -24,13 +24,19 @@ describe('useLauncherSettings', () => {
     expect(await useLauncherSettings().apiList()).toBeNull()
   })
 
-  it('should send the whole list and return the saved one', async () => {
+  it('should send the whole list with the loaded one and return the saved one', async () => {
+    const loaded = [{ key: 'lan_title', value: 'Old' }]
+    const onError = vi.fn<(code: unknown) => boolean>()
     vi.mocked(useApiCall).mockResolvedValue(settings)
 
-    expect(await useLauncherSettings().apiEdit(settings)).toEqual(settings)
-    expect(useApiCall).toHaveBeenCalledWith(base, {
-      method: 'put',
-      body: settings,
-    })
+    expect(
+      await useLauncherSettings().apiEdit(settings, loaded, onError),
+    ).toEqual(settings)
+    expect(useApiCall).toHaveBeenCalledWith(
+      base,
+      { method: 'put', body: { settings, loaded } },
+      undefined,
+      onError,
+    )
   })
 })

@@ -97,6 +97,7 @@
             <VBtn
               v-if="isAllowedToEdit"
               :prepend-icon="mdiPlus"
+              :disabled="rows.length >= LAUNCHER_MAX_ENTRIES"
               variant="tonal"
               data-testid="launcher-add"
               @click="add"
@@ -131,9 +132,11 @@ import {
   LAUNCHER_BASE_KEYS,
   LAUNCHER_KEY_MAX_LENGTH,
   LAUNCHER_KEY_PATTERN,
+  LAUNCHER_MAX_ENTRIES,
   LAUNCHER_VALUE_MAX_LENGTH,
   LAUNCHER_VALUE_PATTERN,
 } from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { formatLauncherIni } from '@repo/shared/src/api/admin/launcherSettings/launcherIni'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
@@ -141,6 +144,7 @@ import useLauncherSettings from '~/composables/pages/admin/useLauncherSettings'
 import usePermissions from '~/composables/usePermissions'
 import useCopy from '~/composables/utils/useCopy'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 interface Row {
   // A new row has no stored key to identify it by, and the key of a loaded row is read-only, so v-for needs an id of its own.
@@ -182,6 +186,30 @@ const toRows = (list: readonly LauncherSetting[]): Row[] =>
   }))
 // The form edits a copy, so an unsaved or refused change never shows as stored.
 const rows = ref<Row[]>(toRows(stored.value))
+
+const isSameList = (list: readonly Row[], other: readonly LauncherSetting[]) =>
+  list.length === other.length &&
+  list.every(
+    ({ key, value }, index) =>
+      key === other.at(index)?.key && value === other.at(index)?.value,
+  )
+// The form differs from the stored list as soon as a field, the order or the number of rows changed.
+const isDirty = computed(() => !isSameList(rows.value, stored.value))
+
+// A later load (after a failed first one, or another admin's save) fills the form while it still shows the list it
+// was filled from, so it never overwrites what the admin typed.
+watch(stored, (next, previous) => {
+  if (isSameList(rows.value, previous)) {
+    rows.value = toRows(next)
+  }
+})
+
+// A refresh while the form has an unsaved change would only be dropped, and the save is refused if the list changed.
+useLiveUpdates(LiveUpdateTopic.LAUNCHER_SETTINGS, async () => {
+  if (!isDirty.value) {
+    await refresh()
+  }
+})
 
 // The origin is known in the browser only, so the server renders no address that the hydrated page would replace.
 const address = ref('')
@@ -230,13 +258,28 @@ const move = (index: number, step: -1 | 1) => {
 const isLoading = ref(false)
 const save = async () => {
   isLoading.value = true
+  // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+  const refusal = { isChanged: false }
   try {
     const response = await $launcher.apiEdit(
       rows.value.map(({ key, value }) => ({
         key: key.trim(),
         value: value.trim(),
       })),
+      stored.value,
+      (code) => {
+        refusal.isChanged = code === 'launcherSettingsChanged'
+        // The toast still says why the save was refused.
+        return false
+      },
     )
+    if (refusal.isChanged) {
+      // Another save came first: the form takes the current list, and the changes are applied again on it.
+      await refresh()
+      if (loaded.value) {
+        rows.value = toRows(loaded.value)
+      }
+    }
     if (response) {
       // The rows come from the answer, as a failed refresh keeps the old list and would revert the form.
       rows.value = toRows(response)

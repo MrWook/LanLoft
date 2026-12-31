@@ -1,10 +1,12 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   editLauncherSettingsBodySchema,
   LAUNCHER_BASE_KEYS,
   listLauncherSettingsPayloadSchema,
 } from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
 import LauncherSettingsRepository from '../../../db/repository/LauncherSettings'
+import LauncherSettingsChangedError from '../../../services/launcherSettings/LauncherSettingsChangedError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -15,6 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: listLauncherSettingsPayloadSchema,
       400: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
 
@@ -22,10 +25,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '',
     {
       schema,
-      config: { isPermissionNeeded: true, name: 'launcherSettingsEdit' },
+      config: {
+        isPermissionNeeded: true,
+        name: 'launcherSettingsEdit',
+        liveUpdateTopics: [LiveUpdateTopic.LAUNCHER_SETTINGS],
+      },
     },
     async (request) => {
-      const keys = request.body.map(({ key }) => key)
+      const keys = request.body.settings.map(({ key }) => key)
       if (new Set(keys).size !== keys.length) {
         throw fastify.customErrors.launcherSettingDuplicateKey({
           origin: 'launcherSettingsEdit',
@@ -38,7 +45,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
       const repository = new LauncherSettingsRepository(fastify.db)
-      await repository.replaceAll(request.body)
+      try {
+        await repository.replaceAll(request.body.settings, request.body.loaded)
+      } catch (error) {
+        if (error instanceof LauncherSettingsChangedError) {
+          throw fastify.customErrors.launcherSettingsChanged({
+            origin: 'launcherSettingsEdit',
+          })
+        }
+        throw error
+      }
       return await repository.findAll()
     },
   )

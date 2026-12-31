@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import type { LauncherSetting } from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
+import {
+  LAUNCHER_MAX_ENTRIES,
+  type LauncherSetting,
+} from '@repo/shared/src/api/admin/launcherSettings/launcherSettings.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useLauncherSettings from '~/composables/pages/admin/useLauncherSettings'
@@ -22,7 +27,11 @@ const settings: LauncherSetting[] = [
 const apiList = vi.fn<() => Promise<LauncherSetting[] | null>>()
 const apiEdit =
   vi.fn<
-    (list: readonly LauncherSetting[]) => Promise<LauncherSetting[] | null>
+    (
+      list: readonly LauncherSetting[],
+      loaded: readonly LauncherSetting[],
+      onError?: (code: unknown) => boolean,
+    ) => Promise<LauncherSetting[] | null>
   >()
 const copy = vi.fn<(text: string) => Promise<boolean>>()
 
@@ -114,11 +123,15 @@ describe('launcher settings page', () => {
     await userEvent.click(rowOf('lan_title').getByTestId('launcher-move-down'))
     await save()
 
-    expect(apiEdit).toHaveBeenCalledWith([
-      { key: 'motd', value: 'Hello' },
-      { key: 'lan_title', value: 'My LAN' },
-      { key: 'my_key', value: 'mine' },
-    ])
+    expect(apiEdit).toHaveBeenCalledWith(
+      [
+        { key: 'motd', value: 'Hello' },
+        { key: 'lan_title', value: 'My LAN' },
+        { key: 'my_key', value: 'mine' },
+      ],
+      settings,
+      expect.any(Function),
+    )
   })
 
   it('adds an entry and saves it', async () => {
@@ -130,7 +143,7 @@ describe('launcher settings page', () => {
     await userEvent.type(fields[1], 'one')
     await save()
 
-    expect(apiEdit).toHaveBeenCalledWith([
+    expect(apiEdit.mock.calls[0]?.[0]).toEqual([
       ...settings,
       { key: 'extra', value: 'one' },
     ])
@@ -145,7 +158,7 @@ describe('launcher settings page', () => {
     await userEvent.type(fields[1], '  y ')
     await save()
 
-    expect(apiEdit).toHaveBeenCalledWith([
+    expect(apiEdit.mock.calls[0]?.[0]).toEqual([
       ...settings,
       { key: 'x', value: 'y' },
     ])
@@ -196,7 +209,7 @@ describe('launcher settings page', () => {
     await userEvent.click(rowOf('my_key').getByTestId('launcher-remove'))
     await save()
 
-    expect(apiEdit).toHaveBeenCalledWith([
+    expect(apiEdit.mock.calls[0]?.[0]).toEqual([
       { key: 'lan_title', value: 'My LAN' },
       { key: 'motd', value: 'Hello' },
     ])
@@ -208,7 +221,7 @@ describe('launcher settings page', () => {
     await userEvent.clear(within(rows()[1]).getAllByRole('textbox')[1])
     await save()
 
-    expect(apiEdit).toHaveBeenCalledWith([
+    expect(apiEdit.mock.calls[0]?.[0]).toEqual([
       { key: 'lan_title', value: 'My LAN' },
       { key: 'motd', value: '' },
       { key: 'my_key', value: 'mine' },
@@ -251,5 +264,140 @@ describe('launcher settings page', () => {
 
     expect(apiEdit).toHaveBeenCalledOnce()
     expect(apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends the loaded list with the save', async () => {
+    await renderPage()
+
+    await save()
+
+    expect(apiEdit).toHaveBeenCalledWith(
+      settings,
+      settings,
+      expect.any(Function),
+    )
+  })
+
+  it('reloads and shows the current list when the save is refused as changed', async () => {
+    const current = [...settings, { key: 'foo', value: 'by another admin' }]
+    apiEdit.mockImplementation(async (_list, _loaded, onError) => {
+      onError?.('launcherSettingsChanged')
+      return await Promise.resolve(null)
+    })
+    await renderPage()
+    await userEvent.type(within(rows()[1]).getAllByRole('textbox')[1], ' mine')
+    apiList.mockResolvedValue(current)
+
+    await save()
+
+    expect(apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByDisplayValue('by another admin')).toBeVisible()
+    expect(screen.queryByDisplayValue('Hello mine')).toBeNull()
+  })
+
+  it('keeps the edited rows when a refused save cannot reload the list', async () => {
+    apiEdit.mockImplementation(async (_list, _loaded, onError) => {
+      onError?.('launcherSettingsChanged')
+      return await Promise.resolve(null)
+    })
+    await renderPage()
+    await userEvent.type(within(rows()[1]).getAllByRole('textbox')[1], ' mine')
+    apiList.mockResolvedValue(null)
+
+    await save()
+
+    expect(screen.getByDisplayValue('Hello mine')).toBeVisible()
+  })
+
+  it('does not reload for another error', async () => {
+    apiEdit.mockImplementation(async (_list, _loaded, onError) => {
+      onError?.('somethingElse')
+      return await Promise.resolve(null)
+    })
+    await renderPage()
+
+    await save()
+
+    expect(apiList).toHaveBeenCalledOnce()
+  })
+
+  it('fills the form with the list a later load brings', async () => {
+    apiList.mockResolvedValueOnce(null)
+    await renderPage()
+    expect(screen.queryAllByTestId('launcher-row')).toHaveLength(0)
+
+    publishLiveUpdate(LiveUpdateTopic.LAUNCHER_SETTINGS)
+
+    expect(await screen.findByDisplayValue('Hello')).toBeVisible()
+    expect(rows()).toHaveLength(settings.length)
+  })
+
+  it('takes the list another admin saved while the form has no unsaved change', async () => {
+    await renderPage()
+    apiList.mockResolvedValue([
+      { key: 'lan_title', value: 'My LAN' },
+      { key: 'motd', value: 'Changed elsewhere' },
+      { key: 'my_key', value: 'mine' },
+    ])
+
+    publishLiveUpdate(LiveUpdateTopic.LAUNCHER_SETTINGS)
+
+    expect(await screen.findByDisplayValue('Changed elsewhere')).toBeVisible()
+    await userEvent.click(screen.getByTestId('launcher-copy-ini'))
+    expect(copy).toHaveBeenLastCalledWith(
+      'lan_title { My LAN }\nmotd { Changed elsewhere }\nmy_key { mine }\n',
+    )
+  })
+
+  it('leaves an unsaved change alone when a live update arrives', async () => {
+    await renderPage()
+    await userEvent.type(within(rows()[1]).getAllByRole('textbox')[1], ' mine')
+    apiList.mockClear()
+
+    publishLiveUpdate(LiveUpdateTopic.LAUNCHER_SETTINGS)
+    await flushPromises()
+
+    expect(apiList).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue('Hello mine')).toBeVisible()
+  })
+
+  it('does not overwrite a change typed while a reload was on its way', async () => {
+    await renderPage()
+    const { promise, resolve } = Promise.withResolvers<LauncherSetting[]>()
+    apiList.mockReturnValue(promise)
+    publishLiveUpdate(LiveUpdateTopic.LAUNCHER_SETTINGS)
+    await userEvent.type(within(rows()[1]).getAllByRole('textbox')[1], ' mine')
+
+    resolve([
+      { key: 'lan_title', value: 'My LAN' },
+      { key: 'motd', value: 'Changed elsewhere' },
+      { key: 'my_key', value: 'mine' },
+    ])
+    await flushPromises()
+
+    expect(screen.getByDisplayValue('Hello mine')).toBeVisible()
+  })
+
+  it('offers no further entry at the limit', async () => {
+    const full = Array.from({ length: LAUNCHER_MAX_ENTRIES }, (_, index) => ({
+      key: `key_${index}`,
+      value: 'x',
+    }))
+    apiList.mockResolvedValue(full)
+    await renderPage()
+
+    expect(screen.getByTestId('launcher-add')).toBeDisabled()
+  })
+
+  it('offers an entry one below the limit', async () => {
+    apiList.mockResolvedValue(
+      Array.from({ length: LAUNCHER_MAX_ENTRIES - 1 }, (_, index) => ({
+        key: `key_${index}`,
+        value: 'x',
+      })),
+    )
+    await renderPage()
+
+    expect(screen.getByTestId('launcher-add')).toBeEnabled()
   })
 })

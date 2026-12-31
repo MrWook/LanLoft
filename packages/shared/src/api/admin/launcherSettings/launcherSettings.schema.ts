@@ -20,12 +20,26 @@ export const launcherSettingTypebox = Type.Object({
 })
 export type LauncherSetting = Static<typeof launcherSettingTypebox>
 
+// The launcher reads the whole file on every start, so a script can't store tens of thousands of entries.
+export const LAUNCHER_MAX_ENTRIES = 200
+
 export const listLauncherSettingsPayloadSchema = Type.Array(
   launcherSettingTypebox,
 )
 
-// the same list as the payload: the PUT answers the saved list
-export const editLauncherSettingsBodySchema = Type.Array(launcherSettingTypebox)
+// The PUT answers the saved list. It carries the list as it was loaded as well, and the backend refuses the save
+// when another one changed the list meanwhile.
+export const editLauncherSettingsBodySchema = Type.Object({
+  loaded: Type.Array(launcherSettingTypebox, {
+    maxItems: LAUNCHER_MAX_ENTRIES,
+  }),
+  settings: Type.Array(launcherSettingTypebox, {
+    maxItems: LAUNCHER_MAX_ENTRIES,
+  }),
+})
+export type EditLauncherSettingsBody = Static<
+  typeof editLauncherSettingsBodySchema
+>
 
 export const LAUNCHER_BASE_SETTINGS = [
   { key: 'lan_title', value: 'My LAN Party' },

@@ -9,14 +9,19 @@ export default function useLauncherSettings() {
     return await useApiCall<LauncherSetting[]>(apiBasePath, {})
   }
 
-  // The backend replaces the whole list, so the order of the given one is the order of the launcher.ini.
+  // The backend replaces the whole list, so the order of the given one is the order of the launcher.ini. It refuses
+  // the save with 409 when the list is no longer the loaded one.
   const apiEdit = async (
     settings: readonly LauncherSetting[],
+    loaded: readonly LauncherSetting[],
+    onError?: (code: unknown) => boolean,
   ): Promise<LauncherSetting[] | null> => {
-    return await useApiCall<LauncherSetting[]>(apiBasePath, {
-      method: 'put',
-      body: settings,
-    })
+    return await useApiCall<LauncherSetting[]>(
+      apiBasePath,
+      { method: 'put', body: { settings, loaded } },
+      undefined,
+      onError,
+    )
   }
 
   return { apiList, apiEdit }

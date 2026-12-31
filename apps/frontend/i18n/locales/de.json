@@ -2268,6 +2268,7 @@
       "sponsorOrderMismatch": "Die Reihenfolge muss jeden Sponsor genau einmal nennen.",
       "launcherSettingDuplicateKey": "Ein Schlüssel der Launcher-Einstellungen darf nur einmal vorkommen.",
       "launcherSettingBaseKeyMissing": "Die Launcher-Einstellungen müssen jeden Basisschlüssel behalten.",
+      "launcherSettingsChanged": "Die Launcher-Einstellungen wurden inzwischen geändert. Die Seite zeigt den aktuellen Stand, übernimm deine Änderungen erneut.",
       "orderBalanceInsufficient": "Dein Guthaben reicht nicht.",
       "orderCardInvalid": "Diese Karten-ID ist ungültig.",
       "orderCardTaken": "Die Karte gehört schon jemand anderem.",

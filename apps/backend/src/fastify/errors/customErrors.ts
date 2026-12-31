@@ -89,6 +89,7 @@ export enum ErrorCodes {
   sponsorOrderMismatch = 'sponsorOrderMismatch',
   launcherSettingDuplicateKey = 'launcherSettingDuplicateKey',
   launcherSettingBaseKeyMissing = 'launcherSettingBaseKeyMissing',
+  launcherSettingsChanged = 'launcherSettingsChanged',
   orderBalanceInsufficient = 'orderBalanceInsufficient',
   orderCardInvalid = 'orderCardInvalid',
   orderCardTaken = 'orderCardTaken',
@@ -445,6 +446,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.launcherSettingBaseKeyMissing]: {
     message: 'The launcher settings must keep every base key',
+  },
+  [ErrorCodes.launcherSettingsChanged]: {
+    message: 'The launcher settings have changed since they were loaded',
+    httpCode: 409,
   },
   [ErrorCodes.orderBalanceInsufficient]: {
     message: "The balance isn't enough",
