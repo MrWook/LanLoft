@@ -2,6 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import tournamentsTable from '~/src/db/schema/tournament/tournaments'
+import {
+  TournamentMode,
+  TournamentStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 describe('GamesRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -110,5 +116,41 @@ describe('GamesRepository', () => {
       etiId: source.etiId,
     })
     expect(await repository.findByName(source.name)).toBeNull()
+  })
+
+  it('should move the tournaments of the source game to the target game', async () => {
+    const target = await repository.seedEntry({ etiId: null })
+    const source = await repository.seedEntry({ gamedigId: null })
+    const [tournament] = await drizzleSetup.db
+      .insert(tournamentsTable)
+      .values({
+        name: randomUUID(),
+        gameName: source.name,
+        mode: TournamentMode.SINGLE_ELIMINATION,
+        status: TournamentStatus.DRAFT,
+        teamSize: 1,
+        minTeamSize: 1,
+        startsAt: new Date(),
+        description: '',
+        rules: '',
+        settings: {},
+        createdAt: new Date(),
+      })
+      .$returningId()
+
+    await repository.merge(target.name, source.name, {
+      gamedigId: target.gamedigId,
+      etiId: source.etiId,
+    })
+
+    const [moved] = await drizzleSetup.db
+      .select()
+      .from(tournamentsTable)
+      .where(eq(tournamentsTable.id, tournament.id))
+    expect(moved.gameName).toBe(target.name)
+
+    await drizzleSetup.db
+      .delete(tournamentsTable)
+      .where(eq(tournamentsTable.id, tournament.id))
   })
 })
