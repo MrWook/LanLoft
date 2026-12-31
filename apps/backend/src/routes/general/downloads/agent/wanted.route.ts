@@ -1,5 +1,6 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { agentWantedPayloadSchema } from '@repo/shared/src/api/general/downloads/agent/agentWanted.schema'
+import agentFetchName from '../helper/agentFetchName'
 import DownloadsRepository from '../../../../db/repository/Downloads'
 import { agentTokenPreHandler } from '../../../gaming/game-server/agent/helper/checkAgentToken'
 
@@ -40,12 +41,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // reached the backend by.
       const origin = `${request.protocol}://${request.host}`
       return downloads.flatMap((download) => {
-        // a download of the agent itself has neither a file nor a link, and the agent has it already
+        // a download of the agent itself is a file the agent has already, so there is nothing to fetch
+        if (download.agentFileName !== null) {
+          return []
+        }
         if (download.fileId !== null && download.filename) {
           return [
             {
               downloadId: download.id,
-              name: download.filename,
+              name: agentFetchName(download),
               size: download.size,
               checksum: download.checksum,
               source: `${origin}/api/files/${encodeURIComponent(download.filename)}`,
@@ -56,7 +60,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           return [
             {
               downloadId: download.id,
-              name: download.name,
+              name: agentFetchName(download),
               size: download.size,
               checksum: download.checksum,
               source: download.url,

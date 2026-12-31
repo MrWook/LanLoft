@@ -21,6 +21,8 @@ const download = (
   size: null,
   checksum: null,
   fetchCount: 0,
+  agentFileName: null,
+  agentFileSize: null,
   filename: null,
   imageName: 'image.png',
   filePath: null,
@@ -93,6 +95,21 @@ describe('GET /general/downloads/agent/wanted', () => {
         source: 'https://example.com/a.iso',
       },
     ])
+  })
+
+  it('should never want a download of the agent itself', async () => {
+    const app = await setupApp([
+      download(1, {
+        agentFileName: 'extra.iso',
+        agentFileSize: 99,
+        url: 'https://example.com/a.iso',
+      }),
+      download(2, { agentFileName: 'other.iso', agentFileSize: 5 }),
+    ])
+
+    const response = await get(app)
+
+    expect(response.json()).toEqual([])
   })
 
   it('should leave out steam and share links', async () => {

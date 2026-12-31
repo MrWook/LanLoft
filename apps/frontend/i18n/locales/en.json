@@ -2902,6 +2902,7 @@
       "nicknameTaken": "This nickname is taken already.",
       "downloadNameTaken": "A download with this name already exists.",
       "downloadSourceInvalid": "A download needs either a file or a valid link. Size and checksum are typed only for a link and must be valid, a file gets both computed.",
+      "downloadAgentFileMissing": "The download agent does not list this file. Check that it runs and that the file is in its folder.",
       "boardLendInvalid": "Only an open lend post has a borrower, and the borrower cannot be the owner.",
       "boardLoanActive": "It is lent out. Mark it as returned first.",
       "boardNotLent": "It is not lent out, so there is nothing to return.",

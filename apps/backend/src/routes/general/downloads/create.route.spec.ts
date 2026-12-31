@@ -11,6 +11,7 @@ import {
 } from 'vitest'
 import DownloadsRepository from '../../../db/repository/Downloads'
 import FilesRepository from '../../../db/repository/Files'
+import DownloadAgentState from '../../../helper/DownloadAgentState'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
@@ -30,6 +31,8 @@ function createForm({
   url,
   size,
   checksum,
+  agentFileName,
+  agentFileSize,
 }: {
   withFile?: boolean
   withImage?: boolean
@@ -39,6 +42,8 @@ function createForm({
   url?: string
   size?: string
   checksum?: string
+  agentFileName?: string
+  agentFileSize?: string
 } = {}) {
   const form = new FormData()
   if (withFile) {
@@ -52,6 +57,12 @@ function createForm({
   }
   if (checksum !== undefined) {
     form.append('checksum', checksum)
+  }
+  if (agentFileName !== undefined) {
+    form.append('agentFileName', agentFileName)
+  }
+  if (agentFileSize !== undefined) {
+    form.append('agentFileSize', agentFileSize)
   }
   if (withImage) {
     form.append(
@@ -79,6 +90,8 @@ const createdDownload = {
   size: null,
   checksum: null,
   fetchCount: 0,
+  agentFileName: null,
+  agentFileSize: null,
 }
 
 describe('POST /general/downloads', () => {
@@ -94,6 +107,7 @@ describe('POST /general/downloads', () => {
     await registerMultipart(app)
     app.decorate('createFile', createFile)
     app.decorate('removeFile', removeFile)
+    app.decorate('downloadAgent', new DownloadAgentState())
     app.register(createDownloadsRoute, { prefix: '/general/downloads' })
     await app.ready()
   })
@@ -180,6 +194,8 @@ describe('POST /general/downloads', () => {
       url: null,
       size: 9,
       checksum: CHECKSUM,
+      agentFileName: null,
+      agentFileSize: null,
     })
   })
 
@@ -215,6 +231,121 @@ describe('POST /general/downloads', () => {
       url: 'smb://nas/games',
       size: 1610612736,
       checksum: CHECKSUM,
+      agentFileName: null,
+      agentFileSize: null,
+    })
+  })
+
+  describe('a loose file of the agent', () => {
+    const reportLooseFile = () => {
+      app.downloadAgent.receive({
+        roles: ['downloads'],
+        publicUrl: 'http://192.168.0.5:8080',
+        downloads: [],
+        looseFiles: [{ name: 'extra.iso', size: 99 }],
+        freeBytes: 1,
+      })
+    }
+
+    it('should publish a loose file as a download of kind agent', async () => {
+      reportLooseFile()
+      createFile.mockResolvedValueOnce({
+        id: 12,
+        filename: 'cover.png',
+        filePath: '/images/cover.png',
+      })
+      const createMock = vi
+        .spyOn(DownloadsRepository.prototype, 'create')
+        .mockResolvedValue({ ...createdDownload, fileId: null })
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/general/downloads',
+        payload: createForm({
+          withFile: false,
+          agentFileName: 'extra.iso',
+          agentFileSize: '99',
+        }),
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.json<CreateDownloadsPayloadSchema>().filename).toBeNull()
+      expect(createFile).toHaveBeenCalledOnce()
+      expect(createMock).toHaveBeenCalledWith({
+        fileId: null,
+        imageId: 12,
+        name: 'Cool Game',
+        description: null,
+        url: null,
+        size: 99,
+        checksum: null,
+        agentFileName: 'extra.iso',
+        agentFileSize: 99,
+      })
+    })
+
+    it('should refuse a loose file the agent does not report', async () => {
+      reportLooseFile()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/general/downloads',
+        payload: createForm({
+          withFile: false,
+          agentFileName: 'other.iso',
+          agentFileSize: '99',
+        }),
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.downloadAgentFileMissing,
+      )
+      expect(createFile).not.toHaveBeenCalled()
+    })
+
+    it('should refuse a loose file whose size differs from the report', async () => {
+      reportLooseFile()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/general/downloads',
+        payload: createForm({
+          withFile: false,
+          agentFileName: 'extra.iso',
+          agentFileSize: '98',
+        }),
+      })
+
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.downloadAgentFileMissing,
+      )
+    })
+
+    it.each([
+      ['an upload', { withFile: true }],
+      ['a link', { withFile: false, url: 'https://example.com/a.zip' }],
+      ['a checksum', { withFile: false, checksum: 'a'.repeat(64) }],
+      ['no size', { withFile: false, agentFileSize: undefined }],
+      ['a size that is no number', { withFile: false, agentFileSize: '9x' }],
+    ])('should refuse a loose file together with %s', async (_label, extra) => {
+      reportLooseFile()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/general/downloads',
+        payload: createForm({
+          agentFileName: 'extra.iso',
+          agentFileSize: '99',
+          ...extra,
+        }),
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.downloadSourceInvalid,
+      )
+      expect(createFile).not.toHaveBeenCalled()
     })
   })
 

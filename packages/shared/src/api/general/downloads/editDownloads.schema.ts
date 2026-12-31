@@ -9,7 +9,9 @@ export const editDownloadsParamsSchema = Type.Object({
 // url makes it a link, and one without a new image keeps its image. Name and description replace the stored ones, a
 // missing description clears it, and so does a missing size or checksum of a link.
 export const editDownloadsBodySchema = Type.Object({
-  ...createDownloadsBodySchema.properties,
+  // a loose file of the agent is published with the create only
+  ...Type.Omit(createDownloadsBodySchema, ['agentFileName', 'agentFileSize'])
+    .properties,
   image: Type.Optional(
     Type.Ref('#multipartSharedSchema', {
       isFile: true,

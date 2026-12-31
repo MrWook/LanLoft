@@ -15,6 +15,8 @@ const linkDownload = (url: string | null) => ({
   size: null,
   checksum: null,
   fetchCount: 0,
+  agentFileName: null,
+  agentFileSize: null,
   filename: null,
   imageName: 'cover.png',
   filePath: null,

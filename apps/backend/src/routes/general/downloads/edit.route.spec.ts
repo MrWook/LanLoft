@@ -75,6 +75,8 @@ const fileDownload = {
   size: 9,
   checksum: CHECKSUM,
   fetchCount: 0,
+  agentFileName: null,
+  agentFileSize: null,
   filename: 'game.zip',
   imageName: 'cover.png',
   filePath: '/files/old.zip',
@@ -176,6 +178,35 @@ describe('PUT /general/downloads/:id', () => {
     expect(removeRowMock).not.toHaveBeenCalled()
   })
 
+  it('should keep the loose file of a download of the agent', async () => {
+    vi.spyOn(DownloadsRepository.prototype, 'findById').mockResolvedValue({
+      ...linkDownload,
+      agentFileName: 'extra.iso',
+      agentFileSize: 99,
+    })
+    const editMock = vi
+      .spyOn(DownloadsRepository.prototype, 'edit')
+      .mockResolvedValue({ ...heldFiles, fileId: null, filePath: null })
+
+    const response = await put(editForm({ name: 'Renamed' }))
+
+    expect(response.statusCode).toBe(200)
+    expect(editMock).toHaveBeenCalledExactlyOnceWith(3, {
+      name: 'Renamed',
+      description: null,
+    })
+  })
+
+  it('should refuse a loose file in the edit form', async () => {
+    const form = editForm()
+    form.append('agentFileName', 'extra.iso')
+    form.append('agentFileSize', '99')
+
+    const response = await put(form)
+
+    expect(response.statusCode).toBe(400)
+  })
+
   it('should clear the description when the form leaves it out', async () => {
     const editMock = vi
       .spyOn(DownloadsRepository.prototype, 'edit')
@@ -226,6 +257,8 @@ describe('PUT /general/downloads/:id', () => {
       url: null,
       size: 9,
       checksum: CHECKSUM,
+      agentFileName: null,
+      agentFileSize: null,
     })
     expect(removeFile.mock.calls).toEqual([
       ['/files/old.zip'],
@@ -254,6 +287,8 @@ describe('PUT /general/downloads/:id', () => {
         url: 'smb://nas/games',
         size: 5,
         checksum: CHECKSUM,
+        agentFileName: null,
+        agentFileSize: null,
       }),
     )
     expect(removeFile).toHaveBeenCalledExactlyOnceWith('/files/old.zip')

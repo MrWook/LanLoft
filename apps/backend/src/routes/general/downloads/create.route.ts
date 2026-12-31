@@ -52,10 +52,25 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
 
       const file = request.body.file as MultipartFile | undefined
-      // exactly one of file and url, checked before anything is stored
+      // exactly one of file, url and a loose file of the agent, checked before anything is stored
       const source = readDownloadSource(request.body, Boolean(file))
-      if (!source || (!file && source.url === null)) {
+      if (!source || (!file && source.url === null && !source.agentFile)) {
         throw downloadSourceInvalid()
+      }
+      const { agentFile } = source
+      // The agent's last report is the only proof the file is there, and it may be gone by the time the form is sent
+      if (
+        agentFile &&
+        !fastify.downloadAgent
+          .looseFiles()
+          .some(
+            (loose) =>
+              loose.name === agentFile.name && loose.size === agentFile.size,
+          )
+      ) {
+        throw fastify.customErrors.downloadAgentFileMissing({
+          origin: 'downloadsCreate',
+        })
       }
 
       const image = request.body.image as MultipartFile
@@ -107,6 +122,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           checksum: storedFile
             ? storedFile.checksum.toLowerCase()
             : source.checksum,
+          agentFileName: agentFile?.name ?? null,
+          agentFileSize: agentFile?.size ?? null,
         })
         return {
           ...result,

@@ -115,6 +115,7 @@ export enum ErrorCodes {
   registrationClosed = 'registrationClosed',
   downloadNameTaken = 'downloadNameTaken',
   downloadSourceInvalid = 'downloadSourceInvalid',
+  downloadAgentFileMissing = 'downloadAgentFileMissing',
   permissionNotHeld = 'permissionNotHeld',
   boardLendInvalid = 'boardLendInvalid',
   boardLoanActive = 'boardLoanActive',
@@ -552,6 +553,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.downloadSourceInvalid]: {
     message:
       'A download needs either a file or a valid link, a size and a checksum must be valid too',
+  },
+  [ErrorCodes.downloadAgentFileMissing]: {
+    message: 'The download agent does not report this file',
   },
   [ErrorCodes.boardLendInvalid]: {
     message:

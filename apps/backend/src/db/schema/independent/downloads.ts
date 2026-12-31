@@ -27,6 +27,10 @@ export const downloadsTable = mysqlTable(
     size: bigint('size', { mode: 'number' }),
     // SHA-256 as lowercase hex
     checksum: char('checksum', { length: 64 }),
+    // A file the download agent keeps in its folder without an upload: the name it lists as a loose file and its size in
+    // bytes. A download is of kind agent when this is set and neither fileId nor url is.
+    agentFileName: varchar('agentFileName', { length: 255 }),
+    agentFileSize: bigint('agentFileSize', { mode: 'number' }),
     imageId: int('imageId')
       .notNull()
       .references(() => filesTable.id, {

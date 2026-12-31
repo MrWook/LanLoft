@@ -60,7 +60,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const file = request.body.file as MultipartFile | undefined
       const image = request.body.image as MultipartFile | undefined
       const source = readDownloadSource(request.body, Boolean(file))
-      if (!source) {
+      // a loose file of the agent is published with the create only, so a form that names one is refused
+      if (!source || source.agentFile) {
         throw downloadSourceInvalid()
       }
       // Served from the public folder like the other images, so a zip or an svg is refused before anything is stored
@@ -75,8 +76,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!current) {
         throw notFound()
       }
-      // without a new file and a url, the download keeps its file, so a link has to name its url again
-      if (!file && source.url === null && current.fileId === null) {
+      // without a new file and a url, the download keeps its file or its loose file, so a link has to name its url again
+      if (
+        !file &&
+        source.url === null &&
+        current.fileId === null &&
+        current.agentFileName === null
+      ) {
         throw downloadSourceInvalid()
       }
       const holder = await downloadsRepository.findByName(name)
@@ -109,11 +115,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           data.url = null
           data.size = storedFile.size
           data.checksum = storedFile.checksum.toLowerCase()
+          data.agentFileName = null
+          data.agentFileSize = null
         } else if (source.url !== null) {
           data.fileId = null
           data.url = source.url
           data.size = source.size
           data.checksum = source.checksum
+          data.agentFileName = null
+          data.agentFileSize = null
         }
         if (image) {
           const storedImage = await fastify.createFile(image, false)

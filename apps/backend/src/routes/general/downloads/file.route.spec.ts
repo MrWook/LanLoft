@@ -21,6 +21,8 @@ const fileDownload = {
   size: 9,
   checksum: 'a'.repeat(64),
   fetchCount: 0,
+  agentFileName: null,
+  agentFileSize: null,
   filename: 'game.zip',
   imageName: 'cover.png',
   filePath: '/files/game.zip',

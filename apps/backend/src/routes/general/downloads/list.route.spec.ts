@@ -10,6 +10,7 @@ import registerJwt from '../../../../tests/setup/registerJwt'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import createFilePlugin from '../../../fastify/plugins/createFile'
+import DownloadAgentState from '../../../helper/DownloadAgentState'
 import listDownloadsRoute from './list.route'
 import type { ListDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 
@@ -27,6 +28,8 @@ const createDownload = (id: number, filename: string) => ({
   size: 3,
   checksum: 'a'.repeat(64),
   fetchCount: 7,
+  agentFileName: null,
+  agentFileSize: null,
 })
 
 describe('GET /general/downloads/list', () => {
@@ -41,8 +44,20 @@ describe('GET /general/downloads/list', () => {
     fs.rmSync(publicPath, { recursive: true, force: true })
   })
 
+  let agent: DownloadAgentState
+  let isAgentOnline: boolean
+
+  beforeEach(() => {
+    agent = new DownloadAgentState()
+    isAgentOnline = false
+  })
+
   async function createApp() {
     const app = await setupFastify()
+    app.decorate('downloadAgent', agent)
+    app.decorate('gameServerPoll', {
+      isAgentOnline: () => isAgentOnline,
+    } as never)
     app.decorate('config', createTestConfig({ uploadPath: publicPath }))
     await app.register(createFilePlugin)
     await registerJwt(app)
@@ -77,6 +92,8 @@ describe('GET /general/downloads/list', () => {
         size: 3,
         checksum: 'a'.repeat(64),
         fetchCount: null,
+        lanUrl: null,
+        lanStatus: null,
       },
     ])
     expect(findAllMock).toHaveBeenCalledTimes(1)
@@ -146,6 +163,116 @@ describe('GET /general/downloads/list', () => {
     expect(
       response.json<ListDownloadsPayloadSchema>()[0].description,
     ).toBeNull()
+  })
+
+  describe('the LAN copy', () => {
+    const report = (
+      downloads: {
+        downloadId: number
+        status: 'ready' | 'fetching'
+        bytes: number
+      }[],
+      looseFiles: { name: string; size: number }[] = [],
+    ) => {
+      agent.receive({
+        roles: ['downloads'],
+        publicUrl: 'http://192.168.0.5:8080/',
+        downloads,
+        looseFiles,
+        freeBytes: 1,
+      })
+    }
+
+    const listOne = async (
+      download: Awaited<ReturnType<DownloadsRepository['findAll']>>[number],
+    ) => {
+      vi.spyOn(DownloadsRepository.prototype, 'findAll').mockResolvedValue([
+        download,
+      ])
+      const app = await createApp()
+      const response = await app.inject({ method: 'GET', url: '/list' })
+      return response.json<ListDownloadsPayloadSchema>()[0]
+    }
+
+    it('should return the lanUrl of a ready download while the agent is online', async () => {
+      isAgentOnline = true
+      report([{ downloadId: 1, status: 'ready', bytes: 3 }])
+
+      const entry = await listOne(createDownload(1, 'my game.zip'))
+
+      expect(entry.lanUrl).toBe('http://192.168.0.5:8080/files/1/my%20game.zip')
+      expect(entry.lanStatus).toEqual({ status: 'ready', percent: 100 })
+    })
+
+    it('should return no lanUrl while the agent is offline', async () => {
+      report([{ downloadId: 1, status: 'ready', bytes: 3 }])
+
+      const entry = await listOne(createDownload(1, 'file.zip'))
+
+      expect(entry.lanUrl).toBeNull()
+    })
+
+    it('should return the percent of a fetching download', async () => {
+      isAgentOnline = true
+      report([{ downloadId: 1, status: 'fetching', bytes: 1 }])
+
+      const entry = await listOne({ ...createDownload(1, 'file.zip'), size: 4 })
+
+      expect(entry.lanUrl).toBeNull()
+      expect(entry.lanStatus).toEqual({ status: 'fetching', percent: 25 })
+    })
+
+    it('should return no percent for a download of unknown size', async () => {
+      isAgentOnline = true
+      report([{ downloadId: 1, status: 'fetching', bytes: 1 }])
+
+      const entry = await listOne({
+        ...createDownload(1, 'file.zip'),
+        size: null,
+      })
+
+      expect(entry.lanStatus).toEqual({ status: 'fetching', percent: null })
+    })
+
+    it('should link a loose file of the agent and use its size', async () => {
+      isAgentOnline = true
+      report([], [{ name: 'extra.iso', size: 99 }])
+
+      const entry = await listOne({
+        ...createDownload(1, 'x'),
+        fileId: null,
+        filename: null,
+        filePath: null,
+        size: 99,
+        checksum: null,
+        agentFileName: 'extra.iso',
+        agentFileSize: 99,
+      })
+
+      expect(entry).toMatchObject({
+        lanUrl: 'http://192.168.0.5:8080/files/1/extra.iso',
+        lanStatus: null,
+        fileSize: 99,
+        filePath: null,
+        url: null,
+      })
+    })
+
+    it('should return no lanUrl for a loose file the agent no longer lists', async () => {
+      isAgentOnline = true
+      report([], [])
+
+      const entry = await listOne({
+        ...createDownload(1, 'x'),
+        fileId: null,
+        filename: null,
+        filePath: null,
+        agentFileName: 'extra.iso',
+        agentFileSize: 99,
+      })
+
+      expect(entry.lanUrl).toBeNull()
+    })
   })
 
   describe('the fetch counts', () => {

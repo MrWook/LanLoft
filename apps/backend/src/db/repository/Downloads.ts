@@ -32,6 +32,8 @@ class DownloadsRepository {
         url: downloadsTable.url,
         size: downloadsTable.size,
         checksum: downloadsTable.checksum,
+        agentFileName: downloadsTable.agentFileName,
+        agentFileSize: downloadsTable.agentFileSize,
         fetchCount: downloadsTable.fetchCount,
         filename: fileAlias.name,
         imageName: imageAlias.name,
@@ -55,6 +57,8 @@ class DownloadsRepository {
         url: downloadsTable.url,
         size: downloadsTable.size,
         checksum: downloadsTable.checksum,
+        agentFileName: downloadsTable.agentFileName,
+        agentFileSize: downloadsTable.agentFileSize,
         filename: fileAlias.name,
         imageName: imageAlias.name,
         filePath: fileAlias.filePath,
@@ -101,6 +105,8 @@ class DownloadsRepository {
       url: data.url ?? null,
       size: data.size ?? null,
       checksum: data.checksum ?? null,
+      agentFileName: data.agentFileName ?? null,
+      agentFileSize: data.agentFileSize ?? null,
       fetchCount: data.fetchCount ?? 0,
     }
   }

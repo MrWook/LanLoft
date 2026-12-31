@@ -14,6 +14,22 @@ export const listDownloadsEntry = Type.Object({
   checksum: Type.Union([Type.String(), Type.Null()]),
   // in bytes, null when the file is missing on the disk
   fileSize: Type.Union([Type.Number(), Type.Null()]),
+  // The link to the copy the download agent keeps in the LAN: set while the agent is online and has the file ready
+  lanUrl: Type.Union([Type.String(), Type.Null()]),
+  // The agent's progress with the download, null for a download it does not fetch (an upload of its own folder included)
+  lanStatus: Type.Union([
+    Type.Object({
+      status: Type.Union([
+        Type.Literal('ready'),
+        Type.Literal('fetching'),
+        Type.Literal('failed'),
+        Type.Literal('noSpace'),
+      ]),
+      // of the size, null while the size is unknown
+      percent: Type.Union([Type.Number(), Type.Null()]),
+    }),
+    Type.Null(),
+  ]),
   // how often it was fetched: null for whoever may not edit downloads
   fetchCount: Type.Union([Type.Number(), Type.Null()]),
 })
