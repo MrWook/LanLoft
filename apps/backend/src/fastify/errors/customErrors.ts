@@ -87,6 +87,8 @@ export enum ErrorCodes {
   orderImageType = 'orderImageType',
   sponsorLogoType = 'sponsorLogoType',
   sponsorOrderMismatch = 'sponsorOrderMismatch',
+  launcherSettingDuplicateKey = 'launcherSettingDuplicateKey',
+  launcherSettingBaseKeyMissing = 'launcherSettingBaseKeyMissing',
   orderBalanceInsufficient = 'orderBalanceInsufficient',
   orderCardInvalid = 'orderCardInvalid',
   orderCardTaken = 'orderCardTaken',
@@ -437,6 +439,12 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.sponsorOrderMismatch]: {
     message: 'The order must list every sponsor exactly once',
+  },
+  [ErrorCodes.launcherSettingDuplicateKey]: {
+    message: 'A key of the launcher settings must be used only once',
+  },
+  [ErrorCodes.launcherSettingBaseKeyMissing]: {
+    message: 'The launcher settings must keep every base key',
   },
   [ErrorCodes.orderBalanceInsufficient]: {
     message: "The balance isn't enough",
