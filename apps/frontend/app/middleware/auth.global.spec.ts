@@ -92,6 +92,36 @@ describe('auth.global middleware', () => {
     expect(abortNavigation).not.toHaveBeenCalled()
   })
 
+  describe('on the English pages', () => {
+    beforeEach(() => {
+      useNuxtApp().$i18n.locale.value = 'en'
+    })
+
+    it('should send a protected page without permission to the English home on page load', async () => {
+      await authMiddleware(route('/en/admin/users'), route('/en/admin/users'))
+
+      expect(navigateTo).toHaveBeenCalledWith('/en')
+    })
+
+    it('should send a user with a password to change to the English profile', async () => {
+      useUser().user.value.mustChangePassword = true
+      grantPermissions()
+
+      await authMiddleware(route('/en/general/rules'), route('/en'))
+
+      expect(navigateTo).toHaveBeenCalledWith('/en/profile')
+    })
+
+    it('should send a visitor with an expired session to the English home', async () => {
+      grantPermissions('usersList')
+      useUser().user.value.exp = '2026-10-15T11:00:00.000Z'
+
+      await authMiddleware(route('/en/admin/users'), route('/en'))
+
+      expect(navigateTo).toHaveBeenCalledWith('/en')
+    })
+  })
+
   describe('with a password to change', () => {
     beforeEach(() => {
       grantPermissions('usersList')

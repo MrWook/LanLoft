@@ -1,18 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import settingsAndPermissions from './settingsAndPermissions.client'
 
 vi.mock('~/composables/useSettings', () => ({ default: vi.fn() }))
+vi.mock('~/composables/usePermissions', () => ({ default: vi.fn() }))
 vi.mock('~/composables/useUser', () => ({ default: vi.fn() }))
 
 describe('settingsAndPermissions plugin', () => {
   const getSettings = vi.fn()
   const checkUser = vi.fn()
+  const checkIfRouteIsAllowed = vi.fn(() => true)
   const user = ref({ isLoggedIn: true })
   const listeners = new Map<LiveUpdateTopic, () => void>()
   const nuxtApp = {
+    $i18n: { localeCodes: ref(['de', 'en']) },
+    $localePath: (path: string) => `/en${path === '/' ? '' : path}`,
     $liveUpdates: {
       subscribe: (topic: LiveUpdateTopic, listener: () => void) => {
         listeners.set(topic, listener)
@@ -28,6 +34,13 @@ describe('settingsAndPermissions plugin', () => {
     vi.mocked(useSettings).mockReturnValue({
       getSettings,
     } as unknown as ReturnType<typeof useSettings>)
+    checkIfRouteIsAllowed.mockReturnValue(true)
+    getSettings.mockResolvedValue(undefined)
+    checkUser.mockResolvedValue(undefined)
+    useRoute().path = '/en/admin/games'
+    vi.mocked(usePermissions).mockReturnValue({
+      checkIfRouteIsAllowed,
+    } as unknown as ReturnType<typeof usePermissions>)
     vi.mocked(useUser).mockReturnValue({
       user,
       checkUser,
@@ -57,5 +70,50 @@ describe('settingsAndPermissions plugin', () => {
     listeners.get(LiveUpdateTopic.PERMISSIONS)!()
 
     expect(checkUser).not.toHaveBeenCalled()
+  })
+
+  it('should send the viewer to the localized home once the open page is revoked by a permission', async () => {
+    checkIfRouteIsAllowed.mockReturnValue(false)
+
+    listeners.get(LiveUpdateTopic.PERMISSIONS)!()
+    await flushPromises()
+
+    expect(checkIfRouteIsAllowed).toHaveBeenCalledWith('/admin/games')
+    expect(navigateTo).toHaveBeenCalledWith('/en')
+  })
+
+  it('should send the viewer away once the open page is switched off in the settings', async () => {
+    checkIfRouteIsAllowed.mockReturnValue(false)
+
+    listeners.get(LiveUpdateTopic.SETTINGS)!()
+    await flushPromises()
+
+    expect(navigateTo).toHaveBeenCalledWith('/en')
+  })
+
+  it('should keep the viewer on a page that is still allowed', async () => {
+    listeners.get(LiveUpdateTopic.PERMISSIONS)!()
+    listeners.get(LiveUpdateTopic.SETTINGS)!()
+    await flushPromises()
+
+    expect(navigateTo).not.toHaveBeenCalled()
+  })
+
+  it('should check the route only after the reload has finished', async () => {
+    checkIfRouteIsAllowed.mockReturnValue(false)
+    let finish: () => void = () => undefined
+    checkUser.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+    )
+
+    listeners.get(LiveUpdateTopic.PERMISSIONS)!()
+    await flushPromises()
+    expect(navigateTo).not.toHaveBeenCalled()
+
+    finish()
+    await flushPromises()
+    expect(navigateTo).toHaveBeenCalledWith('/en')
   })
 })

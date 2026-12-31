@@ -7,6 +7,8 @@ const PROFILE_PATH = '/profile'
 export default defineNuxtRouteMiddleware((to, from) => {
   const { checkIfRouteIsAllowed } = usePermissions()
   const { user, isExpired, logout } = useUser()
+  // a visitor on `/en/...` stays on the English pages, the redirects below carry the prefix
+  const localePath = useLocalePath()
   // `/en/admin/users` is the same page as `/admin/users`, and only the latter has a menu entry
   const path = pathWithoutLocale(to.path, useNuxtApp().$i18n.localeCodes.value)
   if (isExpired.value) {
@@ -15,7 +17,7 @@ export default defineNuxtRouteMiddleware((to, from) => {
     logout()
     // home is public, and redirecting it to itself would loop until the logout above has reset the user
     if (path !== '/') {
-      return navigateTo('/')
+      return navigateTo(localePath('/'))
     }
   }
   // the backend refuses everything else until then, logged out the page has nothing to show
@@ -24,15 +26,15 @@ export default defineNuxtRouteMiddleware((to, from) => {
     user.value.mustChangePassword &&
     path !== PROFILE_PATH
   ) {
-    return navigateTo(PROFILE_PATH)
+    return navigateTo(localePath(PROFILE_PATH))
   }
   if (!user.value.isLoggedIn && path === PROFILE_PATH) {
-    return navigateTo('/')
+    return navigateTo(localePath('/'))
   }
   const isAllowedToNavigate = checkIfRouteIsAllowed(path)
   if (!isAllowedToNavigate) {
     if (to.fullPath === from.fullPath) {
-      return navigateTo('/')
+      return navigateTo(localePath('/'))
     }
     return abortNavigation()
   }
