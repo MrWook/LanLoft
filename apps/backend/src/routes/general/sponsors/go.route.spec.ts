@@ -9,7 +9,7 @@ import goRoute from './go.route'
 const setupApp = async () => {
   const app = await setupFastify()
   await registerRateLimit(app)
-  app.register(goRoute, { prefix: '/general/sponsors' })
+  app.register(goRoute, { prefix: '/api/general/sponsors' })
   await app.ready()
   return app
 }
@@ -20,11 +20,11 @@ const go = async (
 ) =>
   await app.inject({
     method: 'GET',
-    url: `/general/sponsors/${id}/go`,
+    url: `/api/general/sponsors/${id}/go`,
     remoteAddress: ip,
   })
 
-describe('GET /general/sponsors/:id/go', () => {
+describe('GET /api/general/sponsors/:id/go', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -147,6 +147,39 @@ describe('GET /general/sponsors/:id/go', () => {
       expect(countMock).not.toHaveBeenCalled()
     },
   )
+
+  it('redirects to the encoded link when it holds characters above U+00FF', async () => {
+    vi.spyOn(SponsorsRepository.prototype, 'findLink').mockResolvedValue(
+      'https://acme.example/日本語',
+    )
+    vi.spyOn(SponsorClicksRepository.prototype, 'count').mockResolvedValue()
+    const app = await setupApp()
+
+    const response = await go(app)
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(
+      'https://acme.example/%E6%97%A5%E6%9C%AC%E8%AA%9E',
+    )
+  })
+
+  it('does not block the next click when the count fails', async () => {
+    vi.spyOn(SponsorsRepository.prototype, 'findLink').mockResolvedValue(
+      'https://acme.example',
+    )
+    const countMock = vi
+      .spyOn(SponsorClicksRepository.prototype, 'count')
+      .mockRejectedValueOnce(new Error('database down'))
+      .mockResolvedValue()
+    const app = await setupApp()
+
+    const failed = await go(app)
+    const retry = await go(app)
+
+    expect(failed.statusCode).toBe(500)
+    expect(retry.statusCode).toBe(302)
+    expect(countMock).toHaveBeenCalledTimes(2)
+  })
 
   it('answers 429 beyond the limit', async () => {
     vi.spyOn(SponsorsRepository.prototype, 'findLink').mockResolvedValue(

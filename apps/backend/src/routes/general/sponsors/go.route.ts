@@ -5,7 +5,17 @@ import SponsorClicksRepository from '../../../db/repository/SponsorClicks'
 
 const REPEAT_WINDOW_MS = 60_000
 // What the redirect may lead to: a stored link of another scheme (a javascript: link) is no redirect
-const HTTP_LINK = /^https?:\/\//i
+const HTTP_PROTOCOLS: readonly string[] = ['http:', 'https:']
+
+// The parsed link, which percent-encodes a path and punycodes a host, so a character above U+00FF cannot break the
+// Location header; undefined for a link that is no http(s) URL.
+const redirectTarget = (link: string | null | undefined) => {
+  if (!link || !URL.canParse(link)) {
+    return undefined
+  }
+  const url = new URL(link)
+  return HTTP_PROTOCOLS.includes(url.protocol) ? url.href : undefined
+}
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -36,8 +46,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params
-      const link = await new SponsorsRepository(fastify.db).findLink(id)
-      if (!link || !HTTP_LINK.test(link)) {
+      const storedLink = await new SponsorsRepository(fastify.db).findLink(id)
+      const link = redirectTarget(storedLink)
+      if (!link) {
         throw fastify.customErrors.notFound({ origin: 'sponsorsGo' })
       }
 
@@ -49,8 +60,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       const key = `${request.ip}:${id}`
       if (!lastCounted.has(key)) {
-        lastCounted.set(key, now)
+        // Only a counted click blocks the next one, so a failed count does not swallow it
         await new SponsorClicksRepository(fastify.db).count(id)
+        lastCounted.set(key, now)
       }
 
       // A browser must not replay the redirect from its cache, or the click would go uncounted
