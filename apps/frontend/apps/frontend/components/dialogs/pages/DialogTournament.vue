@@ -76,6 +76,7 @@
         </VCol>
         <VCol cols="12" sm="4">
           <VTextField
+            :ref="(field) => setField('minTeamSize', field)"
             v-model="model.minTeamSize"
             name="minTeamSize"
             type="number"
@@ -109,6 +110,7 @@
             sm="6"
           >
             <VTextField
+              :ref="(field) => setField(setting, field)"
               v-model="model[setting]"
               :name="setting"
               type="number"
@@ -140,7 +142,6 @@
               name="thirdPlaceMatch"
               color="primary"
               :label="$t('pages.tournaments.dialog.thirdPlaceMatch')"
-              :rules="[ruleThirdPlaceMatch]"
               :disabled="isLocked"
               hide-details="auto"
             />
@@ -300,8 +301,6 @@ const isFfa = (mode: TournamentMode) =>
 const isNumberSetting = (setting: Setting): setting is NumberSetting =>
   setting !== 'thirdPlaceMatch' && setting !== 'pointsPerRank'
 
-const isShown = (setting: Setting) =>
-  settingsOfMode[model.value.mode].includes(setting)
 const shownNumberSettings = computed(() => {
   return settingsOfMode[model.value.mode].filter(isNumberSetting)
 })
@@ -336,6 +335,33 @@ const createEmptyForm = (): TournamentForm => ({
 })
 
 const model = ref<TournamentForm>(createEmptyForm())
+
+// null for anything but a whole number
+const parseInteger = (value: string): number | null => {
+  return /^-?\d+$/.test(value.trim()) ? Number(value) : null
+}
+
+// A third place match is played by two teams, so it needs a resolved match size of 2, which an empty field is too.
+// Groups + playoffs always play 1v1. The other modes don't list the toggle.
+const isThirdPlaceMatchPossible = computed(() => {
+  const matchSize = parseInteger(model.value.matchSize)
+  return (
+    resolveTournamentSettings(
+      model.value.mode,
+      matchSize === null ? {} : { matchSize },
+    ).matchSize === 2
+  )
+})
+// a match size that is no longer 2 takes the choice with it, so it is not back when the size is 2 again
+watch(isThirdPlaceMatchPossible, (isPossible) => {
+  if (!isPossible) {
+    model.value.thirdPlaceMatch = false
+  }
+})
+
+const isShown = (setting: Setting) =>
+  settingsOfMode[model.value.mode].includes(setting) &&
+  (setting !== 'thirdPlaceMatch' || isThirdPlaceMatchPossible.value)
 
 const resetForm = () => {
   model.value = createEmptyForm()
@@ -409,10 +435,6 @@ const maxTeamsLimits = { min: TOURNAMENT_MIN_TEAMS, max: TOURNAMENT_MAX_TEAMS }
 const message = (key: string, params?: Record<string, unknown>) =>
   $i18n.t(`pages.tournaments.dialog.validation.${key}`, params ?? {})
 
-// null for anything but a whole number
-const parseInteger = (value: string): number | null => {
-  return /^-?\d+$/.test(value.trim()) ? Number(value) : null
-}
 const isInRange = (
   value: string,
   { min, max }: { min: number; max: number },
@@ -439,9 +461,12 @@ const ruleMinTeamSize = (value: string) => {
   if (result !== true) {
     return result
   }
-  // a team of the full size always plays, so the minimum can't ask for more
-  const teamSize = parseInteger(model.value.teamSize)
-  if (teamSize !== null && Number(value) > teamSize) {
+  // A team of the full size always plays, so the minimum can't ask for more. A team size that is out of range says so
+  // itself, the minimum is not to blame for it.
+  if (
+    ruleTeamSize(model.value.teamSize) === true &&
+    Number(value) > Number(model.value.teamSize)
+  ) {
     return message('minTeamSize')
   }
   return true
@@ -449,21 +474,18 @@ const ruleMinTeamSize = (value: string) => {
 
 // The numbers of the points per rank, null when the text is not a list of them
 const parsePointsPerRank = (value: string): number[] | null => {
-  const numbers = value.split(',').map((part) => parseInteger(part))
-  const { minCount, maxCount } = pointsPerRankLimits
-  if (
-    numbers.length < minCount ||
-    numbers.length > maxCount ||
-    numbers.some(
-      (number) =>
-        number === null ||
-        number < pointsPerRankLimits.min ||
-        number > pointsPerRankLimits.max,
-    )
-  ) {
-    return null
+  const { min, max, minCount, maxCount } = pointsPerRankLimits
+  const numbers: number[] = []
+  for (const part of value.split(',')) {
+    const number = parseInteger(part)
+    if (number === null || number < min || number > max) {
+      return null
+    }
+    numbers.push(number)
   }
-  return numbers as number[]
+  return numbers.length >= minCount && numbers.length <= maxCount
+    ? numbers
+    : null
 }
 const rulePointsPerRank = (value: string) => {
   if (value.trim() === '' || parsePointsPerRank(value)) {
@@ -473,9 +495,7 @@ const rulePointsPerRank = (value: string) => {
 }
 
 // The settings of the chosen mode, null as long as a field of them holds something that is not a number
-const buildSettings = (
-  withThirdPlaceMatch = true,
-): TournamentSettings | null => {
+const buildSettings = (): TournamentSettings | null => {
   const { mode } = model.value
   const settings: TournamentSettings = {}
 
@@ -500,35 +520,63 @@ const buildSettings = (
     }
     settings.pointsPerRank = pointsPerRank
   }
-  if (
-    withThirdPlaceMatch &&
-    isShown('thirdPlaceMatch') &&
-    model.value.thirdPlaceMatch
-  ) {
+  if (isShown('thirdPlaceMatch') && model.value.thirdPlaceMatch) {
     settings.thirdPlaceMatch = true
   }
   return settings
 }
 
 // What the backend refuses of the settings together, it is the shared check itself
-const isValidWith = (withThirdPlaceMatch: boolean) => {
-  const settings = buildSettings(withThirdPlaceMatch)
+const areSettingsValid = () => {
+  const settings = buildSettings()
   // a field with a text that is no number says so itself
   return !settings || validateTournamentSettings(model.value.mode, settings)
 }
+const isInRangeOrEmpty = (setting: NumberSetting) => {
+  return (
+    ruleInteger(numberLimits[setting], false)(model.value[setting]) === true
+  )
+}
+// The two rules flag a field only when it is the one at fault: a match size or a group count that is out of range says
+// so itself, and an empty one is the default, which is fine.
 const ruleAdvancePerMatch = () => {
-  return isValidWith(false) ? true : message('advanceInvalid')
-}
-const ruleAdvancePerGroup = () => {
-  return isValidWith(true) ? true : message('groupsInvalid')
-}
-const ruleThirdPlaceMatch = (value: boolean) => {
-  // a match size or a number of advancing teams that don't fit say so themselves
-  if (!value || !isValidWith(false)) {
+  if (!isInRangeOrEmpty('matchSize')) {
     return true
   }
-  return isValidWith(true) ? true : message('thirdPlaceInvalid')
+  return areSettingsValid() ? true : message('advanceInvalid')
 }
+const ruleAdvancePerGroup = () => {
+  if (!isInRangeOrEmpty('groupCount')) {
+    return true
+  }
+  return areSettingsValid() ? true : message('groupsInvalid')
+}
+
+// A field is validated when its own text changes, so the message of one that depends on another stays after the other
+// is corrected: these are validated again when the field they depend on changes
+interface ValidatableField {
+  validate: () => Promise<string[]>
+}
+const fields: Record<string, ValidatableField | null> = {}
+const setField = (name: string, field: unknown) => {
+  fields[name] = field as ValidatableField | null
+}
+const revalidate = (name: string) => {
+  void fields[name]?.validate()
+}
+// after the render, so the fields exist whose text a change of the form (e.g. filling it) just put in place
+const revalidateWhenChanged = (source: () => string, name: string) => {
+  watch(
+    source,
+    () => {
+      revalidate(name)
+    },
+    { flush: 'post' },
+  )
+}
+revalidateWhenChanged(() => model.value.matchSize, 'advancePerMatch')
+revalidateWhenChanged(() => model.value.groupCount, 'advancePerGroup')
+revalidateWhenChanged(() => model.value.teamSize, 'minTeamSize')
 
 const getRules = (setting: NumberSetting) => {
   const rules = [ruleInteger(numberLimits[setting], false)]
@@ -541,19 +589,27 @@ const getRules = (setting: NumberSetting) => {
   return rules
 }
 
-const toBody = (): CreateTournamentBodySchema => ({
-  name: model.value.name.trim(),
-  gameName: model.value.gameName ?? null,
-  mode: model.value.mode,
-  startsAt: new Date(model.value.startsAt).toISOString(),
-  teamSize: Number(model.value.teamSize),
-  minTeamSize: Number(model.value.minTeamSize),
-  maxTeams:
-    model.value.maxTeams.trim() === '' ? null : Number(model.value.maxTeams),
-  description: model.value.description.trim(),
-  rules: model.value.rules.trim(),
-  settings: buildSettings() ?? {},
-})
+// null when a setting holds something that is no number. The rules refuse that before, this keeps a bypassed validation
+// from sending the other settings without it.
+const toBody = (): CreateTournamentBodySchema | null => {
+  const settings = buildSettings()
+  if (!settings) {
+    return null
+  }
+  return {
+    name: model.value.name.trim(),
+    gameName: model.value.gameName ?? null,
+    mode: model.value.mode,
+    startsAt: new Date(model.value.startsAt).toISOString(),
+    teamSize: Number(model.value.teamSize),
+    minTeamSize: Number(model.value.minTeamSize),
+    maxTeams:
+      model.value.maxTeams.trim() === '' ? null : Number(model.value.maxTeams),
+    description: model.value.description.trim(),
+    rules: model.value.rules.trim(),
+    settings,
+  }
+}
 
 const dialogClose = () => {
   isDialogOpen.value = false
@@ -562,7 +618,11 @@ const dialogClose = () => {
 const $tournaments = useTournaments()
 // add
 const onSave = async () => {
-  const response = await $tournaments.apiCreate(toBody())
+  const body = toBody()
+  if (!body) {
+    return
+  }
+  const response = await $tournaments.apiCreate(body)
   if (response) {
     $emit('save', { id: response.id })
     resetForm()
@@ -630,7 +690,11 @@ watch(isDialogOpen, (isOpen) => {
 })
 
 const onEdit = async () => {
-  const success = await $tournaments.apiUpdate(props.data!.id, toBody())
+  const body = toBody()
+  if (!body) {
+    return
+  }
+  const success = await $tournaments.apiUpdate(props.data!.id, body)
   if (success) {
     $emit('edit', { id: props.data!.id })
     dialogClose()

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
 import { type ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
@@ -88,6 +89,10 @@ const type = async (name: string, value: string) => {
   if (value) {
     await userEvent.type(field, value)
   }
+}
+// Sets the text in one go, without the empty field in between that clearing and typing pass through
+const setValue = async (name: string, value: string) => {
+  await fireEvent.update(getField(name), value)
 }
 const selectMode = async (mode: TournamentMode) => {
   await userEvent.click(getMode())
@@ -319,7 +324,7 @@ describe('DialogTournament', () => {
       it('should drop the settings typed for the mode before', async () => {
         await renderDialog()
         await type('matchSize', '4')
-        await userEvent.click(getField('thirdPlaceMatch'))
+        await type('bestOf', '3')
 
         await selectMode(TournamentMode.FFA_SCORE)
 
@@ -328,7 +333,89 @@ describe('DialogTournament', () => {
         await selectMode(TournamentMode.SINGLE_ELIMINATION)
 
         expect(getField('matchSize')).toHaveValue(null)
+        expect(getField('bestOf')).toHaveValue(null)
+      })
+
+      it('should drop the third place match when the mode changes', async () => {
+        await renderDialog()
+        await userEvent.click(getField('thirdPlaceMatch'))
+        expect(getField('thirdPlaceMatch')).toBeChecked()
+
+        await selectMode(TournamentMode.GROUPS_PLAYOFFS)
+
         expect(getField('thirdPlaceMatch')).not.toBeChecked()
+      })
+    })
+
+    describe('third place match', () => {
+      it('should offer it for a match size of two and for an empty one', async () => {
+        await renderDialog()
+
+        expect(queryField('thirdPlaceMatch')).toBeInTheDocument()
+
+        await type('matchSize', '2')
+
+        expect(queryField('thirdPlaceMatch')).toBeInTheDocument()
+      })
+
+      it('should offer it for groups, which always play 1v1', async () => {
+        await renderDialog()
+
+        await selectMode(TournamentMode.GROUPS_PLAYOFFS)
+
+        expect(queryField('thirdPlaceMatch')).toBeInTheDocument()
+      })
+
+      it('should not offer it for another match size, nor send it', async () => {
+        apiCreate.mockResolvedValue({ id: 8 })
+        await renderDialog()
+        await fillName()
+
+        await type('matchSize', '4')
+
+        expect(queryField('thirdPlaceMatch')).not.toBeInTheDocument()
+
+        await submit()
+
+        expect(apiCreate).toHaveBeenCalledOnce()
+        expect(apiCreate.mock.calls[0][0].settings).toEqual({ matchSize: 4 })
+      })
+
+      it('should not send a choice made before the match size changed', async () => {
+        apiCreate.mockResolvedValue({ id: 8 })
+        await renderDialog()
+        await fillName()
+        await userEvent.click(getField('thirdPlaceMatch'))
+
+        await type('matchSize', '4')
+        await submit()
+
+        expect(apiCreate.mock.calls[0][0].settings).toEqual({ matchSize: 4 })
+      })
+
+      it('should not bring back a choice when the match size is two again', async () => {
+        await renderDialog()
+        await userEvent.click(getField('thirdPlaceMatch'))
+        expect(getField('thirdPlaceMatch')).toBeChecked()
+
+        await type('matchSize', '4')
+        await type('matchSize', '2')
+
+        expect(getField('thirdPlaceMatch')).not.toBeChecked()
+      })
+
+      it('should not offer it for a tournament with another match size', async () => {
+        await renderDialog({
+          ...tournament,
+          settings: {
+            ...tournament.settings,
+            matchSize: 4,
+            thirdPlaceMatch: false,
+          },
+        })
+
+        expect(queryField('matchSize')).toHaveValue(4)
+        expect(queryField('thirdPlaceMatch')).not.toBeInTheDocument()
       })
     })
 
@@ -641,20 +728,6 @@ describe('DialogTournament', () => {
         expect(apiCreate).toHaveBeenCalledOnce()
       })
 
-      it('should refuse a third place match when the matches are not played by two', async () => {
-        await renderDialog()
-        await fillName()
-        await type('matchSize', '4')
-        await userEvent.click(getField('thirdPlaceMatch'))
-
-        await submit()
-
-        expect(
-          await screen.findByText(`${validation}.thirdPlaceInvalid`),
-        ).toBeInTheDocument()
-        expect(apiCreate).not.toHaveBeenCalled()
-      })
-
       it('should not offer a third place match for placement matches', async () => {
         await renderDialog()
 
@@ -720,6 +793,198 @@ describe('DialogTournament', () => {
           await screen.findByText(`${validation}.range`),
         ).toBeInTheDocument()
         expect(apiCreate).not.toHaveBeenCalled()
+      })
+
+      describe('of fields that depend on each other', () => {
+        const advanceInvalid = `${validation}.advanceInvalid`
+        const groupsInvalid = `${validation}.groupsInvalid`
+        const minTeamSizeInvalid = `${validation}.minTeamSize`
+
+        it.each(['0', '1', '65'])(
+          'should flag the match size %s and not the advancing teams',
+          async (matchSize) => {
+            await renderDialog()
+            await fillName()
+            await type('matchSize', matchSize)
+
+            await submit()
+
+            expect(
+              await screen.findByText(`${validation}.range`),
+            ).toBeInTheDocument()
+            expect(screen.queryByText(advanceInvalid)).not.toBeInTheDocument()
+            expect(apiCreate).not.toHaveBeenCalled()
+          },
+        )
+
+        it('should flag a group count of 0 and not the advancing teams', async () => {
+          await renderDialog()
+          await fillName()
+          await selectMode(TournamentMode.GROUPS_PLAYOFFS)
+          await type('groupCount', '0')
+
+          await submit()
+
+          expect(
+            await screen.findByText(`${validation}.range`),
+          ).toBeInTheDocument()
+          expect(screen.queryByText(groupsInvalid)).not.toBeInTheDocument()
+          expect(apiCreate).not.toHaveBeenCalled()
+        })
+
+        it('should flag a team size out of range and not the minimum', async () => {
+          await renderDialog()
+          await fillName()
+          await type('teamSize', '0')
+
+          await submit()
+
+          expect(
+            await screen.findByText(`${validation}.range`),
+          ).toBeInTheDocument()
+          expect(screen.queryByText(minTeamSizeInvalid)).not.toBeInTheDocument()
+          expect(apiCreate).not.toHaveBeenCalled()
+        })
+
+        it('should clear the message of the advancing teams once the match size fits', async () => {
+          await renderDialog()
+          await type('matchSize', '4')
+          await type('advancePerMatch', '3')
+          expect(await screen.findByText(advanceInvalid)).toBeInTheDocument()
+
+          await setValue('matchSize', '6')
+
+          await waitFor(() => {
+            expect(screen.queryByText(advanceInvalid)).not.toBeInTheDocument()
+          })
+        })
+
+        it('should flag the advancing teams once a new match size does not fit them', async () => {
+          await renderDialog()
+          await type('matchSize', '4')
+          await type('advancePerMatch', '2')
+          expect(screen.queryByText(advanceInvalid)).not.toBeInTheDocument()
+
+          await setValue('matchSize', '3')
+
+          expect(await screen.findByText(advanceInvalid)).toBeInTheDocument()
+        })
+
+        it('should clear the message of the advancing teams of a group once the group count fits', async () => {
+          await renderDialog()
+          await selectMode(TournamentMode.GROUPS_PLAYOFFS)
+          await type('groupCount', '1')
+          await type('advancePerGroup', '1')
+          expect(await screen.findByText(groupsInvalid)).toBeInTheDocument()
+
+          await setValue('groupCount', '2')
+
+          await waitFor(() => {
+            expect(screen.queryByText(groupsInvalid)).not.toBeInTheDocument()
+          })
+        })
+
+        it('should clear the message of the minimum once the team size fits', async () => {
+          await renderDialog()
+          await type('teamSize', '3')
+          await type('minTeamSize', '4')
+          expect(
+            await screen.findByText(minTeamSizeInvalid),
+          ).toBeInTheDocument()
+
+          await setValue('teamSize', '5')
+
+          await waitFor(() => {
+            expect(
+              screen.queryByText(minTeamSizeInvalid),
+            ).not.toBeInTheDocument()
+          })
+        })
+
+        it('should flag the minimum once a new team size is below it', async () => {
+          await renderDialog()
+          await type('teamSize', '5')
+          await type('minTeamSize', '4')
+          expect(screen.queryByText(minTeamSizeInvalid)).not.toBeInTheDocument()
+
+          await setValue('teamSize', '3')
+
+          expect(
+            await screen.findByText(minTeamSizeInvalid),
+          ).toBeInTheDocument()
+        })
+      })
+
+      describe('bypassed', () => {
+        // Hands on the save of the form without the validation of its fields in between
+        const DialogEditAddWithoutValidation = defineComponent({
+          emits: ['save', 'edit'],
+          setup:
+            (_, { slots, emit }) =>
+            () =>
+              h('div', [
+                slots.default?.(),
+                h(
+                  'button',
+                  {
+                    onClick: () => {
+                      emit('save')
+                    },
+                  },
+                  'save without validation',
+                ),
+                h(
+                  'button',
+                  {
+                    onClick: () => {
+                      emit('edit')
+                    },
+                  },
+                  'edit without validation',
+                ),
+              ]),
+        })
+
+        const renderWithoutValidation = async (data?: Tournament) => {
+          const view = renderComponent(DialogTournament, {
+            props: { modelValue: true, data },
+            global: {
+              stubs: { DialogEditAdd: DialogEditAddWithoutValidation },
+            },
+          })
+          await flushPromises()
+          return view
+        }
+
+        it('should not create a tournament when a setting is no number', async () => {
+          const view = await renderWithoutValidation()
+          await fillName()
+          await selectMode(TournamentMode.FFA_RANK_POINTS)
+          await type('pointsPerRank', 'a, b')
+
+          await userEvent.click(
+            screen.getByRole('button', { name: 'save without validation' }),
+          )
+
+          expect(apiCreate).not.toHaveBeenCalled()
+          expect(view.emitted('save')).toBeUndefined()
+          expect(view.emitted('update:modelValue')).toBeUndefined()
+        })
+
+        it('should not update a tournament when a setting is no number', async () => {
+          const view = await renderWithoutValidation({
+            ...tournament,
+            mode: TournamentMode.FFA_RANK_POINTS,
+          })
+          await type('pointsPerRank', 'a, b')
+
+          await userEvent.click(
+            screen.getByRole('button', { name: 'edit without validation' }),
+          )
+
+          expect(apiUpdate).not.toHaveBeenCalled()
+          expect(view.emitted('edit')).toBeUndefined()
+        })
       })
     })
   })
