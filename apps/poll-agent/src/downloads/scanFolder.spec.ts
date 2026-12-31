@@ -24,8 +24,12 @@ describe('scanFolder', () => {
 
     const scan = await scanFolder(folder)
 
-    expect(scan.ready).toEqual(new Map([[7, 4]]))
-    expect(scan.downloadIds.toSorted()).toEqual([7, 8])
+    expect(scan.files).toEqual(
+      new Map([
+        [7, [{ name: 'game.zip', size: 4 }]],
+        [8, [{ name: 'half.zip.part', size: 2 }]],
+      ]),
+    )
     expect(scan.looseFiles).toEqual([{ name: 'map.bsp', size: 3 }])
   })
 })

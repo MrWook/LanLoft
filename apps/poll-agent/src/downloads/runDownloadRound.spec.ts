@@ -91,7 +91,7 @@ describe('runDownloadRound', () => {
     await mkdir(join(folder, '1'))
     await writeFile(join(folder, '1', 'game.zip'), content)
     await writeFile(join(folder, 'map.bsp'), 'xyz')
-    // the first one that is not ready fails, so the second one is still waiting
+    // both not ready ones fail, a failure does not end the round
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -101,6 +101,7 @@ describe('runDownloadRound', () => {
           wantedItem(3, 'c.zip'),
         ]),
       )
+      .mockResolvedValueOnce(answer(200, 'wrong content!!'))
       .mockResolvedValueOnce(answer(200, 'wrong content!!'))
       .mockResolvedValueOnce(answer(204))
 
@@ -112,7 +113,7 @@ describe('runDownloadRound', () => {
       downloads: [
         { downloadId: 1, status: 'ready', bytes: content.length },
         { downloadId: 2, status: 'failed', bytes: 0 },
-        { downloadId: 3, status: 'fetching', bytes: 0 },
+        { downloadId: 3, status: 'failed', bytes: 0 },
       ],
       looseFiles: [{ name: 'map.bsp', size: 3 }],
       freeBytes: expect.any(Number) as number,
@@ -158,5 +159,43 @@ describe('runDownloadRound', () => {
     await runDownloadRound(config, deps(fetchMock, log))
 
     expect(log).toHaveBeenCalledWith(expect.stringContaining('token is wrong'))
+  })
+
+  it('replaces the file of a download whose name changed', async () => {
+    await mkdir(join(folder, '1'))
+    await writeFile(join(folder, '1', 'old.zip'), content)
+    await writeFile(join(folder, '1', 'old.zip.part'), 'ol')
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [wantedItem(1, 'new.zip')]))
+      .mockResolvedValueOnce(new Response(content))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(await readdir(join(folder, '1'))).toEqual(['new.zip'])
+    expect(reportOf(fetchMock)).toMatchObject({
+      downloads: [{ downloadId: 1, status: 'ready', bytes: content.length }],
+    })
+  })
+
+  it('a failed file does not block the next one', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        answer(200, [wantedItem(1), wantedItem(2, 'b.zip')]),
+      )
+      .mockResolvedValueOnce(answer(500))
+      .mockResolvedValueOnce(new Response(content))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(reportOf(fetchMock)).toMatchObject({
+      downloads: [
+        { downloadId: 1, status: 'failed' },
+        { downloadId: 2, status: 'ready' },
+      ],
+    })
   })
 })

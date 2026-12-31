@@ -30,10 +30,21 @@ const AGENT_PATH = '/api/general/downloads/agent'
 // A fetch of a big file outlasts the time after which the LanLoft shows the agent as offline, so it reports on the way.
 const PROGRESS_REPORT_INTERVAL_MS = 10_000
 
-const isReady = (wanted: AgentWanted, scan: FolderScan): boolean => {
-  const size = scan.ready.get(wanted.downloadId)
-  return size !== undefined && (wanted.size === null || wanted.size === size)
+const findReadySize = (
+  wanted: AgentWanted,
+  scan: FolderScan,
+): number | undefined => {
+  const file = scan.files
+    .get(wanted.downloadId)
+    ?.find((candidate) => candidate.name === wanted.name)
+  if (file && (wanted.size === null || wanted.size === file.size)) {
+    return file.size
+  }
+  return undefined
 }
+
+const isReady = (wanted: AgentWanted, scan: FolderScan): boolean =>
+  findReadySize(wanted, scan) !== undefined
 
 const readPartBytes = async (
   fs: Pick<FolderFs, 'stat'>,
@@ -83,13 +94,30 @@ export async function runDownloadRound(
     const wantedIds = new Set(wanted.map((item) => item.downloadId))
     let scan = await scanFolder(downloads.folder, deps.fs)
     // loose files stay, only the folders of downloads that were removed online go
-    for (const downloadId of scan.downloadIds) {
+    for (const downloadId of scan.files.keys()) {
       if (!wantedIds.has(downloadId)) {
         await deps.fs.rm(join(downloads.folder, String(downloadId)), {
           recursive: true,
           force: true,
         })
         deps.log(`Removed download ${downloadId}, it is no longer wanted`)
+      }
+    }
+    // a replaced download keeps its id, so a file of another name is a stale one
+    for (const item of wanted) {
+      for (const file of scan.files.get(item.downloadId) ?? []) {
+        if (
+          file.name !== item.name &&
+          file.name !== `${item.name}${PART_SUFFIX}`
+        ) {
+          await deps.fs.rm(
+            join(downloads.folder, String(item.downloadId), file.name),
+            { force: true },
+          )
+          deps.log(
+            `Removed ${file.name} of download ${item.downloadId}, it is stale`,
+          )
+        }
       }
     }
     scan = await scanFolder(downloads.folder, deps.fs)
@@ -107,7 +135,7 @@ export async function runDownloadRound(
           reported.push({
             downloadId: item.downloadId,
             status: 'ready',
-            bytes: scan.ready.get(item.downloadId) ?? 0,
+            bytes: findReadySize(item, scan) ?? 0,
           })
         } else {
           reported.push({
@@ -160,10 +188,7 @@ export async function runDownloadRound(
         status: result,
         bytes: await readPartBytes(deps.fs, downloads.folder, item),
       })
-      // a file too big for the disk must not hold back the smaller ones behind it
-      if (result === 'failed') {
-        break
-      }
+      // a file that fails or does not fit must not hold back the ones behind it
     }
     scan = await scanFolder(downloads.folder, deps.fs)
     await postReport(config, deps, await buildReport())
