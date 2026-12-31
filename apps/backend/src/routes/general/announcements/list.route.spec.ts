@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { parseISO } from 'date-fns'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
 import SettingsRepository from '../../../db/repository/Settings'
 import UsersRepository from '../../../db/repository/Users'
@@ -79,8 +78,9 @@ describe('GET /general/announcements', () => {
       ],
     })
     expect(findNewestMock).toHaveBeenCalledOnce()
+    // 00:00 of the start day in the party's default time zone (Europe/Berlin), whatever the zone of the machine
     expect(findNewestMock).toHaveBeenCalledWith(
-      parseISO('2019-11-21'),
+      new Date('2019-11-20T23:00:00.000Z'),
       10,
       null,
     )
