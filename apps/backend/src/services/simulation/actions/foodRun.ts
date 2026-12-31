@@ -243,9 +243,9 @@ const foodRun: SimulationAction = {
       const hostId = run.host.id
       const live = await liveUsers(context)
       const host = live.find((user) => user.id === hostId)
-      return run.status === FoodRunStatus.OPEN
-        ? await advanceOpenRun(context, run, host, attendees)
-        : await advanceOrderedRun(context, run, host)
+      return await (run.status === FoodRunStatus.OPEN
+        ? advanceOpenRun(context, run, host, attendees)
+        : advanceOrderedRun(context, run, host))
     }
 
     return await openRun(context, attendees)

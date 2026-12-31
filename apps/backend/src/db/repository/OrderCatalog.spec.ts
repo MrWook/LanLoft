@@ -991,9 +991,10 @@ describe('OrderCatalogRepository', () => {
 
     it('should refuse a bundle with an item that does not exist and store nothing', async () => {
       const itemId = await seedItem()
+      const goneId = await goneItemId()
       const body = bundleBody([
         { itemId, quantity: 1 },
-        { itemId: await goneItemId(), quantity: 1 },
+        { itemId: goneId, quantity: 1 },
       ])
 
       await expectOrderError(repository.createBundle(body), ErrorCodes.notFound)
@@ -1054,11 +1055,12 @@ describe('OrderCatalogRepository', () => {
       const body = bundleBody([{ itemId, quantity: 1 }])
       const { id } = await repository.createBundle(body)
       bundleIds.push(id)
+      const goneId = await goneItemId()
 
       await expectOrderError(
         repository.updateBundle(
           id,
-          bundleBody([{ itemId: await goneItemId(), quantity: 1 }]),
+          bundleBody([{ itemId: goneId, quantity: 1 }]),
         ),
         ErrorCodes.notFound,
       )

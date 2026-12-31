@@ -385,11 +385,12 @@ describe('archiveParty', () => {
   // A host who spent the credit of a food run that was canceled since owes it, so the balances net to 0 while one
   // attendee still holds money; the archive must see both.
   it('refuses a balance and a debt that net to 0 without acceptOpenMoney', async () => {
+    const debtorGroup = await new PermissionGroupsTestRepository(
+      isolated.db,
+    ).seedEntry()
     const debtorId = (
       await new UsersTestRepository(isolated.db).seedEntry({
-        permissionGroupId: (
-          await new PermissionGroupsTestRepository(isolated.db).seedEntry()
-        ).id,
+        permissionGroupId: debtorGroup.id,
       })
     ).id
     await balances.seedTransaction(userId, 2200, BalanceTransactionKind.TOP_UP)
@@ -421,18 +422,14 @@ describe('archiveParty', () => {
   // A done order nobody paid is open money too, even when no balance is outstanding.
   it('refuses an unpaid order without acceptOpenMoney', async () => {
     const catalog = new OrderCatalogTestRepository(isolated.db)
+    const paymentMethodId = await catalog.seedPaymentMethod()
+    const itemId = await catalog.seedItem()
     const { id: orderId } = await new OrdersTestRepository(isolated.db).place(
       userId,
       {
-        paymentMethodId: await catalog.seedPaymentMethod(),
+        paymentMethodId,
         note: '',
-        lines: [
-          {
-            kind: OrderLineKind.ITEM,
-            id: await catalog.seedItem(),
-            quantity: 2,
-          },
-        ],
+        lines: [{ kind: OrderLineKind.ITEM, id: itemId, quantity: 2 }],
       },
       new Date(),
     )
@@ -472,18 +469,14 @@ describe('archiveParty', () => {
     'refuses a paid %s order without acceptOpenMoney',
     async (status) => {
       const catalog = new OrderCatalogTestRepository(isolated.db)
+      const paymentMethodId = await catalog.seedPaymentMethod()
+      const itemId = await catalog.seedItem()
       const { id: orderId } = await new OrdersTestRepository(isolated.db).place(
         userId,
         {
-          paymentMethodId: await catalog.seedPaymentMethod(),
+          paymentMethodId,
           note: '',
-          lines: [
-            {
-              kind: OrderLineKind.ITEM,
-              id: await catalog.seedItem(),
-              quantity: 1,
-            },
-          ],
+          lines: [{ kind: OrderLineKind.ITEM, id: itemId, quantity: 1 }],
         },
         new Date(),
       )

@@ -83,12 +83,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const passwordChangedAt = request.body.password
         ? passwordChangedNow(userData.passwordChangedAt)
         : null
-      const password = request.body.password
-        ? await bcrypt.hash(
+      const password = await (request.body.password
+        ? bcrypt.hash(
             request.body.password,
             fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
           )
-        : null
+        : null)
       // the fields this route edits, never the whole body; the flag and the password only when the body has them, so
       // an edit without them never writes back a flag or a hash it read before a change
       // The collation ignores trailing spaces only, so a leading one would let a name pass the check next to the same

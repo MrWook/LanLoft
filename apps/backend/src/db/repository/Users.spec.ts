@@ -1452,10 +1452,13 @@ describe('UsersRepository', () => {
       const { count, listed } = await drizzleSetup.db.transaction(
         async (transaction) => {
           const snapshot = new UsersRepository(transaction)
-          return {
-            count: await snapshot.countByStatus(UserStatus.REGISTERED),
-            listed: await snapshot.findByStatus(UserStatus.REGISTERED),
-          }
+          const registeredCount = await snapshot.countByStatus(
+            UserStatus.REGISTERED,
+          )
+          const registeredUsers = await snapshot.findByStatus(
+            UserStatus.REGISTERED,
+          )
+          return { count: registeredCount, listed: registeredUsers }
         },
         { isolationLevel: 'repeatable read' },
       )

@@ -129,8 +129,8 @@ class ChatConversationsRepository {
     ]
 
     const groupedIds = memberRows.map((row) => row.conversation.id)
-    const memberships = groupedIds.length
-      ? await this.db
+    const memberships = await (groupedIds.length
+      ? this.db
           .select({
             conversationId: chatMembersTable.conversationId,
             userId: chatMembersTable.userId,
@@ -139,7 +139,7 @@ class ChatConversationsRepository {
           .where(inArray(chatMembersTable.conversationId, groupedIds))
           .orderBy(asc(chatMembersTable.joinedAt), asc(chatMembersTable.userId))
           .execute()
-      : []
+      : [])
     const memberIdsByConversation = new Map<number, number[]>()
     for (const row of memberships) {
       const ids = memberIdsByConversation.get(row.conversationId) ?? []

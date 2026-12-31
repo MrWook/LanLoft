@@ -71,10 +71,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // claimer of that moment, since the ticket may have been claimed or released since the read above.
       // Only the duty's close carries an answer, a withdrawal ignores a sent one.
       const answer = isAsker ? null : (request.body.answer ?? null)
-      const closed =
-        ticket.closedAt === null
-          ? await tickets.close(ticket.id, new Date(), answer)
-          : null
+      const closed = await (ticket.closedAt === null
+        ? tickets.close(ticket.id, new Date(), answer)
+        : null)
       if (!closed) {
         throw fastify.customErrors.helpDeskTicketClosed({
           origin: 'helpDeskClose',

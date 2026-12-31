@@ -6,6 +6,9 @@ import { META_NAME } from './fileNames'
 import type { FolderFs } from './folderFs'
 
 const downloadMetaSchema = Type.Object({
+  // The download the folder was made for. Only a sidecar that names the id of its folder makes the folder the agent's,
+  // so a folder somebody copied in from another LanLoft or another folder number is left alone.
+  downloadId: Type.Integer(),
   source: Type.String(),
   // The checksum the LanLoft wanted, null for a download without one.
   checksum: Type.Union([Type.String(), Type.Null()]),
@@ -22,6 +25,7 @@ export const buildMeta = (
   sha256: string | null,
   validator: string | null = null,
 ): DownloadMeta => ({
+  downloadId: wanted.downloadId,
   source: wanted.source,
   checksum: wanted.checksum?.toLowerCase() ?? null,
   sha256,
@@ -31,6 +35,7 @@ export const buildMeta = (
 // Whether the file next to the sidecar is the one the LanLoft wants now: a link edited to another address or an upload
 // replaced under the same name leaves a file of the same name (and often size) that must be fetched again.
 export const isMetaOf = (meta: DownloadMeta, wanted: AgentWanted): boolean =>
+  meta.downloadId === wanted.downloadId &&
   meta.source === wanted.source &&
   meta.checksum === (wanted.checksum?.toLowerCase() ?? null)
 

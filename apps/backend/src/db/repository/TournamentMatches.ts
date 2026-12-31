@@ -300,10 +300,11 @@ class TournamentMatchesRepository {
         const { settings, ...tournament } = tournaments[0]
 
         const stored = await loadMatches(transaction, tournamentId)
+        const teams = await loadTeams(transaction, tournamentId)
         const state: TournamentState = {
           ...tournament,
           settings: resolveTournamentSettings(tournament.mode, settings),
-          teams: await loadTeams(transaction, tournamentId),
+          teams,
           matches: stored.map(toEngineMatch),
         }
 

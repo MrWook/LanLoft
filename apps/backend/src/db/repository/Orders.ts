@@ -184,10 +184,9 @@ class OrdersRepository {
     lowStock: LowStockItem[]
   }> {
     const balances = new BalanceRepository(this.db)
-    const userId =
-      sale.cardUid === undefined
-        ? null
-        : await balances.findUserIdByCard(sale.cardUid)
+    const userId = await (sale.cardUid === undefined
+      ? null
+      : balances.findUserIdByCard(sale.cardUid))
     if (sale.cardUid !== undefined && userId === null) {
       throw new OrderError(ErrorCodes.orderCardUnknown)
     }
@@ -207,10 +206,9 @@ class OrdersRepository {
           await balances.lockUser(transaction, userId)
           // The card was looked up before the lock and may have gone to someone else meanwhile: a sale charges nobody
           // but the card's holder. The lock keeps the user from linking another card until the sale is stored.
-          const holderId =
-            sale.cardUid === undefined
-              ? null
-              : await balances.findUserIdByCard(sale.cardUid, transaction)
+          const holderId = await (sale.cardUid === undefined
+            ? null
+            : balances.findUserIdByCard(sale.cardUid, transaction))
           if (holderId !== userId) {
             throw new OrderError(ErrorCodes.orderCardUnknown)
           }
@@ -232,18 +230,14 @@ class OrdersRepository {
         if (userId === null) {
           return { id, balance: null, isCharged: false, lowStock }
         }
-        return {
-          id,
-          isCharged,
-          lowStock,
-          balance: isCharged
-            ? await this.chargeBalance(
-                transaction,
-                { userId, orderId: id, amount: total, bookerId: staffUserId },
-                now,
-              )
-            : await balances.balanceOf(userId, transaction),
-        }
+        const balance = await (isCharged
+          ? this.chargeBalance(
+              transaction,
+              { userId, orderId: id, amount: total, bookerId: staffUserId },
+              now,
+            )
+          : balances.balanceOf(userId, transaction))
+        return { id, isCharged, lowStock, balance }
       },
       { isolationLevel: 'read committed' },
     )
@@ -349,9 +343,9 @@ class OrdersRepository {
     return await this.db.transaction(
       async (transaction) => {
         const isFinal = isOrderFinal(status)
-        const order = isFinal
-          ? await this.lockOrderAndUser(transaction, id)
-          : await this.lockOrder(transaction, id)
+        const order = await (isFinal
+          ? this.lockOrderAndUser(transaction, id)
+          : this.lockOrder(transaction, id))
         if (!order) {
           throw new OrderError(ErrorCodes.notFound)
         }
@@ -571,17 +565,14 @@ class OrdersRepository {
         (line) => line.contents?.map((content) => content.itemId) ?? [],
       ),
     )
-    const existingItemIds = new Set(
-      contentItemIds.length
-        ? (
-            await this.db
-              .select({ id: itemsTable.id })
-              .from(itemsTable)
-              .where(inArray(itemsTable.id, contentItemIds))
-              .execute()
-          ).map((item) => item.id)
-        : [],
-    )
+    const existingItems = await (contentItemIds.length
+      ? this.db
+          .select({ id: itemsTable.id })
+          .from(itemsTable)
+          .where(inArray(itemsTable.id, contentItemIds))
+          .execute()
+      : [])
+    const existingItemIds = new Set(existingItems.map((item) => item.id))
     const itemLines = bundleLinesAsItems(lines, existingItemIds)
 
     const lineTotal = sql`${orderItemsTable.price} * ${orderItemsTable.quantity}`
@@ -765,8 +756,8 @@ class OrdersRepository {
         bundle.contents.map((content) => content.itemId),
       ),
     ])
-    const items = itemIds.length
-      ? await transaction
+    const items = await (itemIds.length
+      ? transaction
           .select({
             id: itemsTable.id,
             name: itemsTable.name,
@@ -781,12 +772,12 @@ class OrdersRepository {
           .orderBy(asc(itemsTable.id))
           .for('update')
           .execute()
-      : []
+      : [])
 
     // The tags and the discounts are read in the transaction without a lock: a discount changed at the same moment
     // prices the order as it was or as it is, and the prices the client showed catch the difference.
-    const tags = itemIds.length
-      ? await transaction
+    const tags = await (itemIds.length
+      ? transaction
           .select({
             itemId: itemTagAssociationsTable.itemId,
             itemTagId: itemTagAssociationsTable.itemTagId,
@@ -794,7 +785,7 @@ class OrdersRepository {
           .from(itemTagAssociationsTable)
           .where(inArray(itemTagAssociationsTable.itemId, itemIds))
           .execute()
-      : []
+      : [])
     const tagIdsOf = (itemId: number) =>
       tags.filter((tag) => tag.itemId === itemId).map((tag) => tag.itemTagId)
     const discounts = await new DiscountsRepository(this.db).findCurrent(

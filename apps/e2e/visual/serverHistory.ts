@@ -32,10 +32,8 @@ export const routeServerHistory = async (page: Page) => {
         /\/(\d+)\/history$/.exec(
           new URL(route.request().url()).pathname,
         )?.[1] ?? ''
-      await route.fulfill({
-        response,
-        json: histories[id] ?? ((await response.json()) as unknown),
-      })
+      const json = histories[id] ?? ((await response.json()) as unknown)
+      await route.fulfill({ response, json })
     },
   )
 }

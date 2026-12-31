@@ -207,9 +207,10 @@ describe('routes', () => {
     it('an own password change writes an attendee row without the passwords', async () => {
       await auditLog().deleteAll()
       const { id, cookies } = await createAttendee()
+      const password = await bcrypt.hash('old-password-1', 4)
       await app.db
         .update(usersTable)
-        .set({ password: await bcrypt.hash('old-password-1', 4) })
+        .set({ password })
         .where(eq(usersTable.id, id))
         .execute()
 
@@ -420,22 +421,25 @@ describe('routes', () => {
       }
 
       const liveUpdate = nextLiveUpdate()
+      const asOrgaCookies = await attendeeCookie(orga)
       const asOrga = await app.inject({
         method: 'POST',
         url: '/api/markup/faq/questions',
-        cookies: await attendeeCookie(orga),
+        cookies: asOrgaCookies,
         payload: question,
       })
+      const asAttendeeCookies = await attendeeCookie(2)
       const asAttendee = await app.inject({
         method: 'POST',
         url: '/api/markup/faq/questions',
-        cookies: await attendeeCookie(2),
+        cookies: asAttendeeCookies,
         payload: question,
       })
+      const editCookies = await attendeeCookie(orga)
       const edit = await app.inject({
         method: 'PUT',
         url: '/api/markup/1',
-        cookies: await attendeeCookie(orga),
+        cookies: editCookies,
         payload: { name: 'faq', language: 'en', content: '' },
       })
 
@@ -451,16 +455,18 @@ describe('routes', () => {
       const open = { isClosed: false, reason: '', reopensAt: null }
 
       const liveUpdate = nextLiveUpdate()
+      const asAttendeeCookies = await attendeeCookie(2)
       const asAttendee = await app.inject({
         method: 'PUT',
         url,
-        cookies: await attendeeCookie(2),
+        cookies: asAttendeeCookies,
         payload: open,
       })
+      const asOrdersCookies = await attendeeCookie(orders)
       const asOrders = await app.inject({
         method: 'PUT',
         url,
-        cookies: await attendeeCookie(orders),
+        cookies: asOrdersCookies,
         payload: open,
       })
 
@@ -483,16 +489,18 @@ describe('routes', () => {
       }
 
       const created = nextLiveUpdate()
+      const asAttendeeCookies = await attendeeCookie(2)
       const asAttendee = await app.inject({
         method: 'POST',
         url: '/api/admin/screen/panels',
-        cookies: await attendeeCookie(2),
+        cookies: asAttendeeCookies,
         payload: panel,
       })
+      const asAdminCookies = await attendeeCookie(admin)
       const asAdmin = await app.inject({
         method: 'POST',
         url: '/api/admin/screen/panels',
-        cookies: await attendeeCookie(admin),
+        cookies: asAdminCookies,
         payload: panel,
       })
 
@@ -505,15 +513,17 @@ describe('routes', () => {
 
       const { id } = asAdmin.json<{ id: number }>()
       const removed = nextLiveUpdate()
+      const removeAsAttendeeCookies = await attendeeCookie(2)
       const removeAsAttendee = await app.inject({
         method: 'DELETE',
         url: `/api/admin/screen/panels/${id}`,
-        cookies: await attendeeCookie(2),
+        cookies: removeAsAttendeeCookies,
       })
+      const removeAsAdminCookies = await attendeeCookie(admin)
       const removeAsAdmin = await app.inject({
         method: 'DELETE',
         url: `/api/admin/screen/panels/${id}`,
-        cookies: await attendeeCookie(admin),
+        cookies: removeAsAdminCookies,
       })
       const list = await app.inject({
         method: 'GET',
@@ -534,15 +544,17 @@ describe('routes', () => {
       const content = await groupIdOf('content')
       const url = '/api/admin/download-categories'
 
+      const asAttendeeCookies = await attendeeCookie(2)
       const asAttendee = await app.inject({
         method: 'GET',
         url,
-        cookies: await attendeeCookie(2),
+        cookies: asAttendeeCookies,
       })
+      const asContentCookies = await attendeeCookie(content)
       const asContent = await app.inject({
         method: 'GET',
         url,
-        cookies: await attendeeCookie(content),
+        cookies: asContentCookies,
       })
 
       expect(asAttendee.statusCode).toBe(403)
@@ -564,21 +576,24 @@ describe('routes', () => {
         rules: '',
         settings: { bestOf: 3 },
       }
-      const create = async (permissionGroupId: number) =>
-        app.inject({
+      const create = async (permissionGroupId: number) => {
+        const cookies = await attendeeCookie(permissionGroupId)
+        return app.inject({
           method: 'POST',
           url: '/api/gaming/tournaments',
-          cookies: await attendeeCookie(permissionGroupId),
+          cookies,
           payload: tournament,
         })
+      }
 
       const liveUpdate = nextLiveUpdate()
       const asMember = await create(await groupIdOf('tournaments'))
       const asAttendee = await create(2)
+      const boardCookies = await attendeeCookie(await groupIdOf('tournaments'))
       const board = await app.inject({
         method: 'GET',
         url: '/api/general/board',
-        cookies: await attendeeCookie(await groupIdOf('tournaments')),
+        cookies: boardCookies,
       })
 
       expect(asMember.statusCode).toBe(200)
@@ -672,16 +687,18 @@ describe('routes', () => {
         .execute()
 
       const liveUpdate = nextLiveUpdate()
+      const approveCookies = await attendeeCookie(entrance)
       const approve = await app.inject({
         method: 'POST',
         url: '/api/admin/users/approve',
-        cookies: await attendeeCookie(entrance),
+        cookies: approveCookies,
         payload: { userIds: [pending[0].insertId] },
       })
+      const createCookies = await attendeeCookie(entrance)
       const create = await app.inject({
         method: 'POST',
         url: '/api/admin/users',
-        cookies: await attendeeCookie(entrance),
+        cookies: createCookies,
         payload: {
           username: `new-${Date.now()}`,
           password: 'secret-password',
@@ -729,25 +746,30 @@ describe('routes', () => {
       })
 
       const liveUpdate = nextLiveUpdate()
+      const postCookies = await attendeeCookie()
       const post = await app.inject({
         method: 'POST',
         url: '/api/general/board',
-        cookies: await attendeeCookie(),
+        cookies: postCookies,
         payload: { kind: BoardPostKind.FOUND, title: 'Headset', body: '' },
       })
       expect(post.statusCode).toBe(200)
       const url = `/api/general/board/${post.json<{ id: number }>().id}`
 
       // another attendee may not remove it, a member of the new group may
+      const asAttendeeCookies = await attendeeCookie()
       const asAttendee = await app.inject({
         method: 'DELETE',
         url,
-        cookies: await attendeeCookie(),
+        cookies: asAttendeeCookies,
       })
+      const asModeratorCookies = await attendeeCookie(
+        group.json<{ id: number }>().id,
+      )
       const asModerator = await app.inject({
         method: 'DELETE',
         url,
-        cookies: await attendeeCookie(group.json<{ id: number }>().id),
+        cookies: asModeratorCookies,
       })
 
       expect(asAttendee.statusCode).toBe(403)
@@ -789,10 +811,11 @@ describe('routes', () => {
 
   describe('audit log list', () => {
     it('auditLogList is refused for group 2 (403)', async () => {
+      const responseCookies = await attendeeCookie()
       const response = await app.inject({
         method: 'GET',
         url: '/api/admin/audit-log',
-        cookies: await attendeeCookie(),
+        cookies: responseCookies,
       })
 
       expect(response.statusCode).toBe(403)
@@ -878,10 +901,11 @@ describe('routes', () => {
     }
 
     it('create needs dutyCreate (403 for group 2)', async () => {
+      const responseCookies = await attendeeCookie()
       const response = await app.inject({
         method: 'POST',
         url: '/api/general/duty',
-        cookies: await attendeeCookie(),
+        cookies: responseCookies,
         payload: shift,
       })
 
@@ -947,10 +971,11 @@ describe('routes', () => {
     })
 
     it('lists the users to assign only to the planners', async () => {
+      const asAttendeeCookies = await attendeeCookie()
       const asAttendee = await app.inject({
         method: 'GET',
         url: '/api/general/duty/users',
-        cookies: await attendeeCookie(),
+        cookies: asAttendeeCookies,
       })
       const asAdmin = await app.inject({
         method: 'GET',
@@ -983,10 +1008,11 @@ describe('routes', () => {
 
   describe('parties', () => {
     it('archive needs the permission (403 for group 2)', async () => {
+      const responseCookies = await attendeeCookie()
       const response = await app.inject({
         method: 'POST',
         url: '/api/admin/parties/archive',
-        cookies: await attendeeCookie(),
+        cookies: responseCookies,
         payload: {
           name: 'LanLoft 2027',
           start: '2027-03-12',
@@ -999,10 +1025,11 @@ describe('routes', () => {
     })
 
     it('the open loans need the permission to archive (403 for group 2)', async () => {
+      const responseCookies = await attendeeCookie()
       const response = await app.inject({
         method: 'GET',
         url: '/api/admin/parties/open-loans',
-        cookies: await attendeeCookie(),
+        cookies: responseCookies,
       })
 
       expect(response.statusCode).toBe(403)

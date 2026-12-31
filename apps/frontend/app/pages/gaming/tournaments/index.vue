@@ -107,9 +107,10 @@ watch(
 const { data: templateData, refresh: refreshTemplates } = await useAsyncData(
   'tournament-templates',
   async () => {
-    return $tournaments.isAllowedToListTemplates.value
-      ? await $tournaments.apiTemplateList()
-      : null
+    if (!$tournaments.isAllowedToListTemplates.value) {
+      return null
+    }
+    return await $tournaments.apiTemplateList()
   },
 )
 const templates = useLastLoaded<TournamentTemplate[]>(templateData, [])

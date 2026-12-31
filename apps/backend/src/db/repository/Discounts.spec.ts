@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { sql } from 'drizzle-orm'
 import {
   DiscountKind,
   DiscountTargetKind,
@@ -6,6 +9,7 @@ import {
 import DiscountsTestRepository, {
   discountValues,
 } from '~/tests/db/repositories/DiscountsTest'
+import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -143,6 +147,55 @@ describe('DiscountsRepository', () => {
     expect(current.find(({ id }) => id === running)).toEqual({
       ...discountValues({ name: 'Running' }),
       id: running,
+    })
+  })
+
+  describe('the migration that drops the targets of deleted items and bundles', () => {
+    const MIGRATION = path.join(
+      __dirname,
+      '../migrations/20261229095119_discount_targets_orphans/migration.sql',
+    )
+
+    it('deletes the item and bundle targets whose item or bundle is gone and keeps every other target', async () => {
+      const catalog = new OrderCatalogTestRepository(drizzleSetup.db)
+      const itemId = await catalog.seedItem()
+      const { id: bundleId } = await catalog.createBundle({
+        name: 'Menu',
+        description: '',
+        price: 700,
+        isActive: true,
+        contents: [{ itemId, quantity: 1 }],
+      })
+      // The missing ids lie past every row the spec made, as the delete of an earlier version left them.
+      const missingId = Math.max(itemId, bundleId) + 1000
+      const discountId = await repository.seedEntry({
+        targets: [
+          { kind: DiscountTargetKind.ITEM, targetId: itemId },
+          { kind: DiscountTargetKind.ITEM, targetId: missingId },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: bundleId },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: missingId },
+          // A tag is no item or bundle, so the migration leaves it to the dialog, which drops an unknown one.
+          { kind: DiscountTargetKind.ITEM_TAG, targetId: missingId },
+        ],
+      })
+
+      const statements = readFileSync(MIGRATION, 'utf8')
+        .split('--> statement-breakpoint')
+        .map((statement) => statement.trim())
+      for (const statement of statements) {
+        await drizzleSetup.db.execute(sql.raw(statement))
+      }
+
+      const [discount] = await repository.findAll()
+      expect(discount.id).toBe(discountId)
+      expect(discount.targets).toEqual([
+        { kind: DiscountTargetKind.ITEM, targetId: itemId },
+        { kind: DiscountTargetKind.ITEM_GROUP, targetId: bundleId },
+        { kind: DiscountTargetKind.ITEM_TAG, targetId: missingId },
+      ])
+      await repository.deleteAll()
+      await catalog.deleteBundles([bundleId])
+      await catalog.deleteItems([itemId])
     })
   })
 })

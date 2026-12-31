@@ -240,7 +240,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     try {
       await fs.promises.rename(receivedFile, filePath)
       receivedFiles.delete(part)
-      const hash = isFile ? await hashFile(filePath) : {}
+      const hash = await (isFile ? hashFile(filePath) : {})
       return { ...claimed, ...hash }
     } catch (error) {
       await removeFile(claimed.filePath)

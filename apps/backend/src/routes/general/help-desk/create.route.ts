@@ -99,8 +99,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         userId,
       )
       const now = new Date()
-      const stored =
-        image === undefined ? null : await storeHelpDeskImage(fastify, image)
+      const stored = await (image === undefined
+        ? null
+        : storeHelpDeskImage(fastify, image))
       let id: number
       try {
         id = await tickets.create({

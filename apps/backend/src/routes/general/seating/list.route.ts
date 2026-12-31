@@ -21,7 +21,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async () => {
       const seatingRepository = new SeatingRepository(fastify.db)
 
-      return { plan: await seatingRepository.findActivePlan() }
+      const plan = await seatingRepository.findActivePlan()
+      return { plan }
     },
   )
 }

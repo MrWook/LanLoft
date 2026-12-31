@@ -48,9 +48,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // the public ones, and for a logged in user the ones targeted at them as well, unless only the public ones are
       // asked for, so that the limit counts no personal one
-      const user = request.query.publicOnly
+      const user = await (request.query.publicOnly
         ? null
-        : await findRequestUser(fastify.db, request)
+        : findRequestUser(fastify.db, request))
       const now = new Date()
       const announcements = await announcementsRepository.findNewest(
         getAnnouncementsSince(lanPartyStart, now, timeZone),

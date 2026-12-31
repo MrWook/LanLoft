@@ -48,8 +48,8 @@ interface PartyDays {
 // are not read, as the series generates them again.
 export const readCarryOver = async (
   tx: Transaction,
-): Promise<CarryOverSource> => ({
-  timetable: await tx
+): Promise<CarryOverSource> => {
+  const timetable = await tx
     .select({
       title: timetableTable.title,
       details: timetableTable.details,
@@ -58,8 +58,8 @@ export const readCarryOver = async (
     })
     .from(timetableTable)
     .orderBy(asc(timetableTable.start), asc(timetableTable.id))
-    .execute(),
-  dutyShifts: await tx
+    .execute()
+  const dutyShifts = await tx
     .select({
       title: dutyShiftsTable.title,
       note: dutyShiftsTable.note,
@@ -69,8 +69,8 @@ export const readCarryOver = async (
     .from(dutyShiftsTable)
     .where(isNull(dutyShiftsTable.seriesId))
     .orderBy(asc(dutyShiftsTable.start), asc(dutyShiftsTable.id))
-    .execute(),
-  dutySeries: await tx
+    .execute()
+  const dutySeries = await tx
     .select({
       title: dutyShiftSeriesTable.title,
       note: dutyShiftSeriesTable.note,
@@ -81,8 +81,9 @@ export const readCarryOver = async (
     })
     .from(dutyShiftSeriesTable)
     .orderBy(asc(dutyShiftSeriesTable.firstStart), asc(dutyShiftSeriesTable.id))
-    .execute(),
-})
+    .execute()
+  return { timetable, dutyShifts, dutySeries }
+}
 
 // Recreates the timetable entries, the single duty shifts and the duty series for the next party, each moved by the
 // calendar days between the two starts, with the length kept. A shift comes without holder and offer. An entry or a

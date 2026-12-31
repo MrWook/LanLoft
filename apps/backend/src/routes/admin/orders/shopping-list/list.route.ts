@@ -40,12 +40,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         valueOf('timeZone') ?? DEFAULT_TIME_ZONE,
       )
       // Without a window there is no rate to project, so nothing is read
-      const sold = window
-        ? await new OrdersRepository(fastify.db).findSoldSince(
+      const sold = await (window
+        ? new OrdersRepository(fastify.db).findSoldSince(
             shortItems.map((item) => item.id),
             window.start,
           )
-        : new Map<number, number>()
+        : new Map<number, number>())
 
       const now = new Date()
       return {

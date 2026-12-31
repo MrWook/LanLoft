@@ -73,18 +73,17 @@ class PollRepository {
       .from(pollVotesTable)
       .groupBy(pollVotesTable.pollId)
       .execute()
-    const ownVotes =
-      userId === null
-        ? []
-        : await this.db
-            .select({
-              pollId: pollVotesTable.pollId,
-              itemId: pollVotesTable.itemId,
-            })
-            .from(pollVotesTable)
-            .where(eq(pollVotesTable.userId, userId))
-            .orderBy(asc(pollVotesTable.itemId))
-            .execute()
+    const ownVotes = await (userId === null
+      ? []
+      : this.db
+          .select({
+            pollId: pollVotesTable.pollId,
+            itemId: pollVotesTable.itemId,
+          })
+          .from(pollVotesTable)
+          .where(eq(pollVotesTable.userId, userId))
+          .orderBy(asc(pollVotesTable.itemId))
+          .execute())
 
     return polls.map((poll) => ({
       ...poll,

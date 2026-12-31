@@ -159,8 +159,9 @@ export default class Notifier {
         return { outcome: 'nobody', id: null }
       }
 
-      const pushUserIds =
-        userIds === null ? await this.dependencies.activeUserIds() : targets
+      const pushUserIds = await (userIds === null
+        ? this.dependencies.activeUserIds()
+        : targets)
       return await this.deliver(
         message,
         NotificationArea.ANNOUNCEMENTS,
@@ -272,10 +273,9 @@ export default class Notifier {
   ): Promise<number[]> {
     const { settings, preferences } = this.dependencies
     const timeZone = (await settings.findValue('timeZone')) ?? DEFAULT_TIME_ZONE
-    const defaults = {
-      start: await settings.findValue('quietHoursStart'),
-      end: await settings.findValue('quietHoursEnd'),
-    }
+    const start = await settings.findValue('quietHoursStart')
+    const end = await settings.findValue('quietHoursEnd')
+    const defaults = { start, end }
     const byUser = await preferences.findByUserIds(recipients)
     const now = this.now()
     return recipients.filter((id) => {

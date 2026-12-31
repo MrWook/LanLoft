@@ -2451,6 +2451,8 @@ describe('OrdersRepository', () => {
           ),
         ])
 
+        const order = await repository.findOrder(id)
+        const stock = await catalog.findItemStock(colaId)
         expect([
           {
             cancel: { value: undefined },
@@ -2467,8 +2469,8 @@ describe('OrdersRepository', () => {
         ]).toContainEqual({
           cancel: outcomeOf(cancel),
           ready: outcomeOf(ready),
-          status: (await repository.findOrder(id))?.status,
-          stock: await catalog.findItemStock(colaId),
+          status: order?.status,
+          stock,
         })
       }
     })
@@ -2485,6 +2487,7 @@ describe('OrdersRepository', () => {
         ])
 
         const order = await repository.findOrder(id)
+        const stock = await catalog.findItemStock(colaId)
         expect([
           {
             cancel: { value: undefined },
@@ -2505,7 +2508,7 @@ describe('OrdersRepository', () => {
           lock: outcomeOf(lock),
           status: order?.status,
           isLocked: order?.isLocked,
-          stock: await catalog.findItemStock(colaId),
+          stock,
         })
       }
     })
@@ -2588,10 +2591,9 @@ describe('OrdersRepository', () => {
         const balanceMethodId = await seedPaymentMethod({
           kind: PaymentMethodKind.BALANCE,
         })
-        const placedMethodId =
-          placedKind === PaymentMethodKind.BALANCE
-            ? balanceMethodId
-            : await seedPaymentMethod({ kind: placedKind })
+        const placedMethodId = await (placedKind === PaymentMethodKind.BALANCE
+          ? balanceMethodId
+          : seedPaymentMethod({ kind: placedKind }))
         const colaId = await seedItem({ price: 100, stock: 100 })
         const user = await seedUser()
         await balances.seedTransaction(user.id, 10_000)

@@ -505,9 +505,9 @@ class LiveUpdatesService {
     const viewAs = session.user.viewAs ?? null
     let held: ReadonlySet<string> | null = null
     try {
-      const loaded = viewAs
-        ? await this.loadHeldPermissions(groupId, viewAs)
-        : await this.loadHeldPermissions(groupId)
+      const loaded = await (viewAs
+        ? this.loadHeldPermissions(groupId, viewAs)
+        : this.loadHeldPermissions(groupId))
       held = new Set(loaded)
     } catch {
       // Handled below, the same way for the sockets that closed meanwhile

@@ -79,21 +79,24 @@ describe('seedLauncherSettings', () => {
       .values({ name: 'admin' })
       .execute()
 
-    const read = async () => ({
-      settings: await readSettings(),
-      permissions: (
-        await isolated.db
-          .select({ name: permissionsTable.routeName })
-          .from(permissionsTable)
-          .orderBy(asc(permissionsTable.routeName))
-          .execute()
-      ).map(({ name }) => name),
-      menu: await isolated.db
+    const read = async () => {
+      const settings = await readSettings()
+      const permissions = await isolated.db
+        .select({ name: permissionsTable.routeName })
+        .from(permissionsTable)
+        .orderBy(asc(permissionsTable.routeName))
+        .execute()
+      const menu = await isolated.db
         .select()
         .from(menuTable)
         .where(eq(menuTable.id, 44))
-        .execute(),
-    })
+        .execute()
+      return {
+        settings,
+        permissions: permissions.map(({ name }) => name),
+        menu,
+      }
+    }
 
     await runMigrationData()
     const first = await read()

@@ -115,14 +115,16 @@ describe('ScheduledAnnouncementsRepository', () => {
     })
 
     it('should delete its targets with the entry', async () => {
+      const createdBy = await seedUser()
+      const targetId = await seedUser()
       const { id } = await repository.create(
         {
           message: 'x',
           sendAt: new Date('2025-10-10T12:00:00.000Z'),
           createdAt: new Date('2025-10-10T10:00:00.000Z'),
-          createdBy: await seedUser(),
+          createdBy,
         },
-        [{ kind: USER, id: await seedUser() }],
+        [{ kind: USER, id: targetId }],
       )
 
       await expect(repository.remove(id)).resolves.toBe(true)
@@ -194,14 +196,16 @@ describe('ScheduledAnnouncementsRepository', () => {
     })
 
     it('should turn a targeted entry into one for everyone', async () => {
+      const createdBy = await seedUser()
+      const targetId = await seedUser()
       const { id } = await repository.create(
         {
           message: 'x',
           sendAt: new Date('2025-10-10T12:00:00.000Z'),
           createdAt: new Date('2025-10-10T10:00:00.000Z'),
-          createdBy: await seedUser(),
+          createdBy,
         },
-        [{ kind: USER, id: await seedUser() }],
+        [{ kind: USER, id: targetId }],
       )
 
       await repository.update(
@@ -318,12 +322,13 @@ describe('ScheduledAnnouncementsRepository', () => {
         depthCm: 500,
       })
       const game = await games.seedEntry({ name: randomUUID() })
+      const createdBy = await seedUser()
       const entry = await repository.create(
         {
           message: 'named',
           sendAt: new Date('2025-10-10T12:00:00.000Z'),
           createdAt: new Date('2025-10-10T10:00:00.000Z'),
-          createdBy: (await users.seedEntry({ permissionGroupId: groupId })).id,
+          createdBy,
         },
         [
           { kind: SEATING_TABLE, id: table.elementId },
@@ -350,12 +355,13 @@ describe('ScheduledAnnouncementsRepository', () => {
     it('should leave out a table that is gone from the names of a pending entry', async () => {
       const plan = await seating.seedPlan()
       const table = await seating.seedTable(plan.id)
+      const createdBy = await seedUser()
       const entry = await repository.create(
         {
           message: 'gone',
           sendAt: new Date('2025-10-10T12:00:00.000Z'),
           createdAt: new Date('2025-10-10T10:00:00.000Z'),
-          createdBy: (await users.seedEntry({ permissionGroupId: groupId })).id,
+          createdBy,
         },
         [{ kind: SEATING_TABLE, id: table.elementId }],
       )
@@ -370,12 +376,13 @@ describe('ScheduledAnnouncementsRepository', () => {
 
   describe('findPending without any target left', () => {
     it('should tell an entry whose targets are all gone from one for everyone', async () => {
+      const targetedCreatedBy = await seedUser()
       const targeted = await repository.create(
         {
           message: 'gone',
           sendAt: new Date('2025-10-10T12:00:00.000Z'),
           createdAt: new Date('2025-10-10T10:00:00.000Z'),
-          createdBy: await seedUser(),
+          createdBy: targetedCreatedBy,
         },
         [{ kind: TOURNAMENT, id: 99999 }],
       )

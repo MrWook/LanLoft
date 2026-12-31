@@ -248,9 +248,10 @@ const $i18n = useI18n()
 const { data: accountsData, refresh: refreshAccounts } = await useAsyncData(
   'admin-orders-counter-accounts',
   async () => {
-    return $counter.isAllowedToView.value
-      ? await $counter.apiAccounts()
-      : ([] as BalanceAccount[])
+    if (!$counter.isAllowedToView.value) {
+      return [] as BalanceAccount[]
+    }
+    return await $counter.apiAccounts()
   },
 )
 // a failed reload keeps the accounts to pick from

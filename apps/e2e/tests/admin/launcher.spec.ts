@@ -62,8 +62,9 @@ test.beforeEach(async ({ request }) => {
 
 // The entries are shared by every launcher in the LAN, so the list is put back as it was, also when a test failed
 test.afterEach(async ({ request }) => {
+  const loaded = await getEntries(request)
   const response = await request.put(apiUrl('/admin/launcher-settings'), {
-    data: { settings: original, loaded: await getEntries(request) },
+    data: { settings: original, loaded },
   })
   expect(response.status()).toBe(200)
 })

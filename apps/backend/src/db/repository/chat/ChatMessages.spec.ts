@@ -558,8 +558,9 @@ describe('ChatMessagesRepository', () => {
   describe('reactions', () => {
     it('should add, list and remove a reaction, and add the same one twice without a duplicate', async () => {
       const [author, other] = [await seedUser(), await seedUser()]
+      const messageConversationId = await seedConversation()
       const message = await repository.seedEntry({
-        conversationId: await seedConversation(),
+        conversationId: messageConversationId,
         authorId: author,
       })
 
@@ -584,8 +585,9 @@ describe('ChatMessagesRepository', () => {
 
     it('should keep emojis that differ in a variation selector apart', async () => {
       const author = await seedUser()
+      const messageConversationId = await seedConversation()
       const message = await repository.seedEntry({
-        conversationId: await seedConversation(),
+        conversationId: messageConversationId,
         authorId: author,
       })
 
@@ -597,8 +599,9 @@ describe('ChatMessagesRepository', () => {
 
     it('should refuse a new emoji at the limit but still take a known one', async () => {
       const [author, other] = [await seedUser(), await seedUser()]
+      const messageConversationId = await seedConversation()
       const message = await repository.seedEntry({
-        conversationId: await seedConversation(),
+        conversationId: messageConversationId,
         authorId: author,
       })
       for (let index = 0; index < CHAT_REACTION_EMOJI_LIMIT; index++) {
@@ -640,8 +643,9 @@ describe('ChatMessagesRepository', () => {
           await seedUser(),
           await seedUser(),
         ]
+        const messageConversationId = await seedConversation()
         const message = await repository.seedEntry({
-          conversationId: await seedConversation(),
+          conversationId: messageConversationId,
           authorId: author,
         })
         for (let index = 0; index < CHAT_REACTION_EMOJI_LIMIT - 1; index++) {

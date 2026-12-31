@@ -154,7 +154,7 @@ const timetable: SimulationAction = {
     }
 
     const move = pick(context.random, moves)
-    return move ? await move() : 'skipped'
+    return await (move ? move() : 'skipped')
   },
 }
 

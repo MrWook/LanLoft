@@ -102,13 +102,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (status !== UserStatus.ACTIVE) {
         return { status }
       }
-      return {
-        status,
-        session: await startSession(fastify, reply, {
-          ...user,
-          passwordChangedAt: null,
-        }),
-      }
+      const session = await startSession(fastify, reply, {
+        ...user,
+        passwordChangedAt: null,
+      })
+      return { status, session }
     },
   )
 }

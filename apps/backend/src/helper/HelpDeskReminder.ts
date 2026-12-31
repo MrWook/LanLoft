@@ -83,10 +83,9 @@ export default class HelpDeskReminder {
     // it.
     const askerId =
       ticket.category === HelpDeskCategory.PASSWORD ? null : ticket.userId
-    const recipients =
-      ticket.nextStage === 1
-        ? await this.options.findDutyUserIds(now, askerId)
-        : await this.options.findOrgaUserIds()
+    const recipients = await (ticket.nextStage === 1
+      ? this.options.findDutyUserIds(now, askerId)
+      : this.options.findOrgaUserIds())
     const [key, params] = reminderMessage(ticket)
     // The notifier takes no null, and a request without an asker has nobody to leave out.
     await notifier.notify(

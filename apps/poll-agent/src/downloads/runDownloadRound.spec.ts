@@ -4,6 +4,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  rename,
   rm,
   writeFile,
 } from 'node:fs/promises'
@@ -226,8 +227,7 @@ describe('runDownloadRound', () => {
   })
 
   it('replaces the file of a download whose name changed', async () => {
-    await mkdir(join(folder, '1'))
-    await writeFile(join(folder, '1', 'old.zip'), content)
+    await writeReady(wantedItem(1, 'old.zip'))
     await writeFile(join(folder, '1', 'old.zip.part'), 'ol')
     const fetchMock = vi
       .fn<typeof fetch>()
@@ -317,9 +317,82 @@ describe('runDownloadRound', () => {
     expect(checksums.get(1)).toBe(sha256(replaced))
   })
 
-  it('fetches a file again that has no sidecar', async () => {
+  it('neither fetches into nor cleans up a folder made by hand that a download id now names', async () => {
     await mkdir(join(folder, '1'))
-    await writeFile(join(folder, '1', 'game.zip'), content)
+    await writeFile(join(folder, '1', 'game.zip'), 'their copy')
+    await writeFile(join(folder, '1', 'notes.txt'), 'keep me')
+    const log = vi.fn()
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [wantedItem(1)]))
+      .mockResolvedValueOnce(answer(204))
+    const checksums = new Map([[1, 'stale']])
+
+    await runDownloadRound(config, { ...deps(fetchMock, log), checksums })
+
+    expect((await readdir(join(folder, '1'))).sort()).toEqual([
+      'game.zip',
+      'notes.txt',
+    ])
+    expect(await readFile(join(folder, '1', 'game.zip'), 'utf8')).toBe(
+      'their copy',
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(checksums).toEqual(new Map())
+    expect(log).toHaveBeenCalledWith(
+      'Skipped download 1, its folder holds files the agent did not put there',
+    )
+    expect(reportOf(fetchMock)).toMatchObject({
+      downloads: [
+        { ...pickIdentity(wantedItem(1)), status: 'failed', bytes: 0 },
+      ],
+    })
+  })
+
+  it('counts a folder whose sidecar names another download as made by hand', async () => {
+    await writeReady(wantedItem(2))
+    await rename(join(folder, '2'), join(folder, '1'))
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [wantedItem(3)]))
+      .mockResolvedValueOnce(new Response(content))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    // Download 1 is not wanted, but the folder is not the agent's, so it stays.
+    expect((await readdir(join(folder, '1'))).sort()).toEqual([
+      '.meta.json',
+      'game.zip',
+    ])
+  })
+
+  it('fetches a download again whose sidecar an older agent wrote without the id', async () => {
+    const item = wantedItem(1)
+    await writeReady(item)
+    const oldMeta = Object.fromEntries(
+      Object.entries(buildMeta(item, sha256(content))).filter(
+        ([key]) => key !== 'downloadId',
+      ),
+    )
+    await writeFile(join(folder, '1', '.meta.json'), JSON.stringify(oldMeta))
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, [item]))
+      .mockResolvedValueOnce(new Response(content))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(await readFile(join(folder, '1', 'game.zip'), 'utf8')).toBe(content)
+    expect(reportOf(fetchMock)).toMatchObject({
+      downloads: [{ downloadId: 1, status: 'ready' }],
+    })
+  })
+
+  it('fetches into an empty folder without a sidecar', async () => {
+    await mkdir(join(folder, '1'))
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(answer(200, [wantedItem(1)]))
@@ -328,9 +401,9 @@ describe('runDownloadRound', () => {
 
     await runDownloadRound(config, deps(fetchMock))
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      wantedItem(1).source,
-      expect.anything(),
-    )
+    expect(await readFile(join(folder, '1', 'game.zip'), 'utf8')).toBe(content)
+    expect(reportOf(fetchMock)).toMatchObject({
+      downloads: [{ downloadId: 1, status: 'ready' }],
+    })
   })
 })

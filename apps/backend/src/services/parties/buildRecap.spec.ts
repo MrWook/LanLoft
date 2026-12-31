@@ -517,10 +517,9 @@ describe('buildRecap', () => {
 
     const { money } = await buildRecap(isolated.db)
 
-    expect(money).toEqual({
-      ...(await new OrdersRepository(isolated.db).report()),
-      balance: await new BalanceRepository(isolated.db).totals(),
-    })
+    const report = await new OrdersRepository(isolated.db).report()
+    const balance = await new BalanceRepository(isolated.db).totals()
+    expect(money).toEqual({ ...report, balance })
     expect(money.revenue).toEqual([
       {
         paymentMethodId: cash,

@@ -84,9 +84,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           })
         })
       try {
-        const manifest = fastify.lanServerSync
-          ? await fastify.lanServerSync.pause(run)
-          : await run()
+        const manifest = await (fastify.lanServerSync
+          ? fastify.lanServerSync.pause(run)
+          : run())
         // Tells every open page to reload, it flushes before the restart closes the server
         fastify.liveUpdates.publish([LiveUpdateTopic.SERVER_RESTART])
         // The users of the backup are others than the ones the sockets were opened for

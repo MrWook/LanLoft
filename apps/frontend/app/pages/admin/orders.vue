@@ -97,7 +97,10 @@ const $counter = useOrderCounter()
 const { data: catalogData, refresh: refreshCatalog } = await useAsyncData(
   'admin-orders-catalog',
   async () => {
-    return $catalog.isAllowedToList.value ? await $catalog.apiCatalog() : null
+    if (!$catalog.isAllowedToList.value) {
+      return null
+    }
+    return await $catalog.apiCatalog()
   },
 )
 

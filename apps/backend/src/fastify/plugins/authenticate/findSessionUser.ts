@@ -70,10 +70,10 @@ const findSessionUser = async (
   ) {
     return null
   }
-  const viewAs =
-    token.viewAsGroupId === undefined || token.viewAsGroupId === null
-      ? null
-      : await findViewAs(db, token.viewAsGroupId, user)
+  const viewAsGroupId = token.viewAsGroupId ?? null
+  const viewAs = await (viewAsGroupId === null
+    ? null
+    : findViewAs(db, viewAsGroupId, user))
   // the name of now too, as an admin may have renamed the user since the login. While viewing, the user is no super
   // user: the view gives what the group holds, and the shortcuts of a super user would give everything.
   return {

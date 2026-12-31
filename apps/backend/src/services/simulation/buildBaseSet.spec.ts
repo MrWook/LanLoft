@@ -101,20 +101,19 @@ describe('buildBaseSet', () => {
   })
 
   it('a second call creates nothing new', async () => {
-    const before = {
-      users: await countRows(usersTable),
-      plans: await countRows(seatingPlansTable),
-      items: await countRows(itemsTable),
+    const readCounts = async () => {
+      const userCount = await countRows(usersTable)
+      const planCount = await countRows(seatingPlansTable)
+      const itemCount = await countRows(itemsTable)
+      return { users: userCount, plans: planCount, items: itemCount }
     }
+    const before = await readCounts()
 
     const users = await buildBaseSet(fastify, new SimulationClient(fastify))
 
     expect(users).toHaveLength(44)
-    expect({
-      users: await countRows(usersTable),
-      plans: await countRows(seatingPlansTable),
-      items: await countRows(itemsTable),
-    }).toEqual(before)
+    const after = await readCounts()
+    expect(after).toEqual(before)
   })
 
   it('creates the simulated game servers once', async () => {

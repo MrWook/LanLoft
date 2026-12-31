@@ -100,7 +100,7 @@ describe('GET /general/help-desk/:id/image', () => {
 
   const get = async (userId: number | null, isSuper = false) => {
     const app = await setupApp()
-    const cookies = userId === null ? {} : await asUser(app, userId, isSuper)
+    const cookies = await (userId === null ? {} : asUser(app, userId, isSuper))
     return await app.inject({
       method: 'GET',
       url: '/help-desk/9/image',

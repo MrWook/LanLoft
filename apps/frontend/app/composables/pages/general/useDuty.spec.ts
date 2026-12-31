@@ -257,13 +257,14 @@ describe('useDuty', () => {
 
   it('refuses a second swap of a shift while its first one runs', async () => {
     let answer: (value: unknown) => void = vi.fn()
-    vi.mocked(useApiCall).mockImplementation(async (url) =>
-      url === '/general/duty/1/offer'
-        ? await new Promise((resolve) => {
-            answer = resolve
-          })
-        : { shifts: [evening] },
-    )
+    vi.mocked(useApiCall).mockImplementation(async (url) => {
+      if (url === '/general/duty/1/offer') {
+        return await new Promise((resolve) => {
+          answer = resolve
+        })
+      }
+      return { shifts: [evening] }
+    })
     const $duty = useDuty()
 
     const first = $duty.offer(evening)

@@ -125,9 +125,22 @@ export async function runDownloadRound(
       return
     }
     await deps.fs.mkdir(downloads.folder, { recursive: true })
-    const wanted: AgentWantedPayload = payload
-    const wantedIds = new Set(wanted.map((item) => item.downloadId))
+    const wantedIds = new Set(payload.map((item) => item.downloadId))
     let scan = await scanFolder(downloads.folder, deps.fs)
+    // A folder somebody made by hand whose number became a download's id is not the agent's to fill or clean up: the
+    // download is reported as failed until an organizer moves the folder away.
+    const blocked: AgentWantedPayload = []
+    const wanted: AgentWantedPayload = []
+    for (const item of payload) {
+      if (scan.foreignFolders.has(item.downloadId)) {
+        blocked.push(item)
+        deps.log(
+          `Skipped download ${item.downloadId}, its folder holds files the agent did not put there`,
+        )
+      } else {
+        wanted.push(item)
+      }
+    }
     // Loose files stay, only the folders of downloads that were removed online go. A folder without the sidecar was not
     // made by the agent (every fetch writes it before the first byte), so it stays too.
     for (const downloadId of scan.agentFolders) {
@@ -186,8 +199,9 @@ export async function runDownloadRound(
     scan = await scanFolder(downloads.folder, deps.fs)
     const { checksums } = deps
     if (checksums) {
+      // A blocked download has no file of the agent's, so its id leaves the checksums too.
       for (const downloadId of checksums.keys()) {
-        if (!wantedIds.has(downloadId)) {
+        if (!wanted.some((item) => item.downloadId === downloadId)) {
           checksums.delete(downloadId)
         }
       }
@@ -203,12 +217,14 @@ export async function runDownloadRound(
       }
     }
 
-    const outcomes = new Map<number, ReportedDownload>()
+    const outcomes = new Map<number, ReportedDownload>(
+      blocked.map((item) => [item.downloadId, entryOf(item, 'failed', 0)]),
+    )
     const pending = wanted.filter((item) => !isReady(item, scan, metas))
     const freeBytes = await readFreeBytes(deps.fs, downloads.folder)
     const buildReport = async (): Promise<AgentDownloadReportBody> => {
       const reported: ReportedDownload[] = []
-      for (const item of wanted) {
+      for (const item of payload) {
         const outcome = outcomes.get(item.downloadId)
         if (outcome) {
           reported.push(outcome)

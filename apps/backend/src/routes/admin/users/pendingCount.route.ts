@@ -19,9 +19,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async () => {
       const usersRepository = new UsersRepository(fastify.db)
 
-      return {
-        count: await usersRepository.countByStatus(UserStatus.REGISTERED),
-      }
+      const count = await usersRepository.countByStatus(UserStatus.REGISTERED)
+      return { count }
     },
   )
 }

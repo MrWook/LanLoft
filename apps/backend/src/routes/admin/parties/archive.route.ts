@@ -84,9 +84,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           }),
         )
       try {
-        const result = fastify.lanServerSync
-          ? await fastify.lanServerSync.pause(run)
-          : await run()
+        const result = await (fastify.lanServerSync
+          ? fastify.lanServerSync.pause(run)
+          : run())
         // The pictures of the help requests and the images of the screen's panels went with the rows, so their files
         // go once the commit holds.
         await removeHelpDeskImages(fastify, imagePaths)

@@ -149,7 +149,7 @@ class UsersRepository {
       }
       return true
     })
-    return isUpdated ? await this.findById(id) : null
+    return await (isUpdated ? this.findById(id) : null)
   }
 
   // The super users but one, so the flag is never taken from the last of them. Call it inside withNameLock, which

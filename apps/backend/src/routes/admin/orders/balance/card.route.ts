@@ -22,11 +22,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: { isPermissionNeeded: true, name: 'ordersBalanceView' },
     },
-    async (request) => ({
-      userId: await new BalanceRepository(fastify.db).findUserIdByCard(
+    async (request) => {
+      const userId = await new BalanceRepository(fastify.db).findUserIdByCard(
         request.params.uid,
-      ),
-    }),
+      )
+      return { userId }
+    },
   )
 }
 

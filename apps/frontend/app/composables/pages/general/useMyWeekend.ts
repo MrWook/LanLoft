@@ -94,9 +94,9 @@ export default async function useMyWeekend() {
   // request.
   const ordersLoad = useAsyncData('weekend-orders', async () => {
     const balanceLoad = ownBalance.loadMissing()
-    const orders = ownBalance.isAvailable.value
-      ? await $orders.apiOwnOrders()
-      : []
+    const orders = await (ownBalance.isAvailable.value
+      ? $orders.apiOwnOrders()
+      : [])
     await balanceLoad
     return orders
   })

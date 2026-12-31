@@ -127,7 +127,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const data: Partial<DownloadsTableNew> = { name, ...placement }
       try {
         // the size and checksum of a file are computed while storing it
-        const storedFile = file ? await fastify.createFile(file) : null
+        const storedFile = await (file ? fastify.createFile(file) : null)
         if (storedFile) {
           storedFiles.push(storedFile)
           data.fileId = storedFile.id

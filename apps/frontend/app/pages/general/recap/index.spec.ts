@@ -243,13 +243,14 @@ describe('recap page', () => {
 
   it('should not claim an empty Hall of Fame while the list loads', async () => {
     let answerList: ((payload: unknown) => void) | undefined
-    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
-      url === '/general/parties/live'
-        ? { recap }
-        : await new Promise((resolve) => {
-            answerList = resolve
-          }),
-    )
+    vi.mocked(useApiCall).mockImplementation(async (url: string) => {
+      if (url === '/general/parties/live') {
+        return { recap }
+      }
+      return await new Promise((resolve) => {
+        answerList = resolve
+      })
+    })
     renderComponent(RecapPage)
 
     expect(await screen.findByTestId('hall-of-fame-loading')).toBeVisible()

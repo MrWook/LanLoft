@@ -91,14 +91,14 @@ const exportUserData = async (
     .orderBy(asc(ordersTable.id))
     .execute()
   const orderIds = orders.map((order) => order.id)
-  const orderItems = orderIds.length
-    ? await db
+  const orderItems = await (orderIds.length
+    ? db
         .select()
         .from(orderItemsTable)
         .where(inArray(orderItemsTable.orderId, orderIds))
         .orderBy(asc(orderItemsTable.id))
         .execute()
-    : []
+    : [])
 
   const balanceTransactions = await db
     .select()

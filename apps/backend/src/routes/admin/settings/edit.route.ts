@@ -98,9 +98,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // page sends every setting with each save, so only a room that differs from the stored one is checked: a stale
       // tab or a race must not refuse every other change.
       const { announcementsChatRoomId } = request.body.settings
-      const storedRoomId = announcementsChatRoomId
-        ? await settingsRepository.findValue('announcementsChatRoomId')
-        : undefined
+      const storedRoomId = await (announcementsChatRoomId
+        ? settingsRepository.findValue('announcementsChatRoomId')
+        : undefined)
       if (announcementsChatRoomId && announcementsChatRoomId !== storedRoomId) {
         const rooms = await new ChatConversationsRepository(
           fastify.db,
@@ -160,11 +160,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // The page sends the token with every save, so only another one than stored is news to the poll.
       const sentToken = request.body.settings.gameServerPollAgentToken
-      const storedToken =
-        sentToken === undefined
-          ? undefined
-          : ((await settingsRepository.findValue('gameServerPollAgentToken')) ??
-            '')
+      const storedToken = await (sentToken === undefined
+        ? undefined
+        : settingsRepository
+            .findValue('gameServerPollAgentToken')
+            .then((value) => value ?? ''))
 
       // the schema coerced the interval to a number, the table stores every value as text
       const settings = Object.fromEntries(

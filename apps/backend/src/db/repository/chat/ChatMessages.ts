@@ -142,13 +142,13 @@ class ChatMessagesRepository {
     const replyIds = rows.flatMap((row) =>
       row.replyToMessageId === null ? [] : [row.replyToMessageId],
     )
-    const originals = replyIds.length
-      ? await this.db
+    const originals = await (replyIds.length
+      ? this.db
           .select()
           .from(chatMessagesTable)
           .where(inArray(chatMessagesTable.id, replyIds))
           .execute()
-      : []
+      : [])
     const originalById = new Map(originals.map((row) => [row.id, row]))
 
     const authorIds = [

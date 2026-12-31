@@ -590,14 +590,22 @@ const { data, refresh } = await useAsyncData('downloads-list', async () => {
 // Only an editor asks for the agent's status, the route needs the permission to edit downloads.
 const { data: agentData, refresh: refreshAgent } = await useAsyncData(
   'downloads-agent',
-  async () =>
-    $downloads.isAllowedToEdit.value ? await $downloads.apiAgentStatus() : null,
+  async () => {
+    if (!$downloads.isAllowedToEdit.value) {
+      return null
+    }
+    return await $downloads.apiAgentStatus()
+  },
 )
 // The category list needs the permission to edit, so an attendee never asks for it and reads the order from the rows.
 const { data: categoriesData, refresh: refreshCategories } = await useAsyncData(
   'downloads-categories',
-  async () =>
-    $categories.isAllowedToEdit.value ? await $categories.apiList() : null,
+  async () => {
+    if (!$categories.isAllowedToEdit.value) {
+      return null
+    }
+    return await $categories.apiList()
+  },
 )
 const reload = async () => {
   await Promise.all([refresh(), refreshAgent(), refreshCategories()])

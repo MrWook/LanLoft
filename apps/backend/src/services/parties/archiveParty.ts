@@ -70,13 +70,13 @@ const archiveParty = async (
         throw new PartyArchiveError(ErrorCodes.partyOpenMoney)
       }
 
+      const name = await settings.findValue('name')
+      const start = await settings.findValue('lanPartyStart')
+      const end = await settings.findValue('lanPartyEnd')
       const party = {
-        name: (await settings.findValue('name')) ?? '',
-        start: toDay(
-          'lanPartyStart',
-          await settings.findValue('lanPartyStart'),
-        ),
-        end: toDay('lanPartyEnd', await settings.findValue('lanPartyEnd')),
+        name: name ?? '',
+        start: toDay('lanPartyStart', start),
+        end: toDay('lanPartyEnd', end),
         recap,
       }
 

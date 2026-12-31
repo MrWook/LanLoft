@@ -274,9 +274,9 @@ const tournament: SimulationAction = {
       return details.result
     }
     const data = details.data as TournamentDetails
-    return data.tournament.status === TournamentStatus.RUNNING
-      ? await play(context, data)
-      : await register(context, data)
+    return await (data.tournament.status === TournamentStatus.RUNNING
+      ? play(context, data)
+      : register(context, data))
   },
 }
 

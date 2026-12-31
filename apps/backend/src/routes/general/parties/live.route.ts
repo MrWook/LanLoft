@@ -24,16 +24,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     { schema, config: { isPermissionNeeded: false, name: 'partyRecapLive' } },
     async (request) => {
       const recap = await buildRecap(fastify.db)
+      const isMoneyVisible = await canSeeMoney(fastify, request)
+      const isSponsorClicksVisible = await canSeeSponsorClicks(fastify, request)
+      const isRatingsVisible = await canSeeRatings(fastify, request)
+      const isDownloadsVisible = await canSeeDownloads(fastify, request)
       return {
         recap: withoutDownloads(
           withoutRatings(
             withoutSponsorClicks(
-              withoutMoney(recap, await canSeeMoney(fastify, request)),
-              await canSeeSponsorClicks(fastify, request),
+              withoutMoney(recap, isMoneyVisible),
+              isSponsorClicksVisible,
             ),
-            await canSeeRatings(fastify, request),
+            isRatingsVisible,
           ),
-          await canSeeDownloads(fastify, request),
+          isDownloadsVisible,
         ),
       }
     },

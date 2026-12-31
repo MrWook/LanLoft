@@ -276,10 +276,8 @@ class TournamentTeamsRepository {
           },
         )
         // the chat group follows the team in the transaction that holds the tournament's lock
-        return {
-          id: teamId,
-          groupChange: await syncTeamGroup(transaction, teamId),
-        }
+        const groupChange = await syncTeamGroup(transaction, teamId)
+        return { id: teamId, groupChange }
       },
     )
   }

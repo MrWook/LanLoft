@@ -93,6 +93,7 @@ describe('fetchDownload', () => {
     expect(
       JSON.parse(await readFile(join(folder, '3', '.meta.json'), 'utf8')),
     ).toEqual({
+      downloadId: 3,
       source: wanted.source,
       checksum: wanted.checksum,
       sha256: wanted.checksum,

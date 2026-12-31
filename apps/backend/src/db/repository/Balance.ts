@@ -67,11 +67,9 @@ class BalanceRepository {
       .from(balanceCardsTable)
       .where(eq(balanceCardsTable.userId, userId))
       .execute()
-    return {
-      balance: await this.balanceOf(userId),
-      hasCard: cards.length > 0,
-      transactions: await this.findTransactions(userId),
-    }
+    const balance = await this.balanceOf(userId)
+    const transactions = await this.findTransactions(userId)
+    return { balance, hasCard: cards.length > 0, transactions }
   }
 
   // The active users with the card and the balance, sorted by username. A registered, blocked or deleted user is
@@ -118,11 +116,9 @@ class BalanceRepository {
       return null
     }
 
-    return {
-      ...users[0],
-      balance: await this.balanceOf(userId),
-      transactions: await this.findTransactions(userId),
-    }
+    const balance = await this.balanceOf(userId)
+    const transactions = await this.findTransactions(userId)
+    return { ...users[0], balance, transactions }
   }
 
   // The user holding the card, whatever the notation of the uid; null for an invalid or unknown uid. Within a

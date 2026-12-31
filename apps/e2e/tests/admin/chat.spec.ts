@@ -120,11 +120,12 @@ const loginAttendee = async (
   )
   contexts.push(login.context)
   await waitForLiveUpdates(login.attendee)
+  const id = await userIdOf(login.username)
   return {
     context: login.context,
     page: login.attendee,
     username: login.username,
-    id: await userIdOf(login.username),
+    id,
   }
 }
 

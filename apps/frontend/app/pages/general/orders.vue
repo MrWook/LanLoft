@@ -231,9 +231,10 @@ const catalogLoad = useAsyncData('orders-catalog', async () => {
   return await $orders.apiCatalog()
 })
 const ownLoad = useAsyncData('orders-own', async () => {
-  return $orders.isAllowedToListOwn.value
-    ? await $orders.apiOwnOrders()
-    : ([] as OrderListPayload)
+  if (!$orders.isAllowedToListOwn.value) {
+    return [] as OrderListPayload
+  }
+  return await $orders.apiOwnOrders()
 })
 const balanceLoad = useAsyncData<ViewerBalance | null>(
   'orders-balance',

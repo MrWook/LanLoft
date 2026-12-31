@@ -33,6 +33,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!party) {
         throw fastify.customErrors.notFound({ origin: 'partyDetail' })
       }
+      const isMoneyVisible = await canSeeMoney(fastify, request)
+      const isSponsorClicksVisible = await canSeeSponsorClicks(fastify, request)
+      const isRatingsVisible = await canSeeRatings(fastify, request)
+      const isDownloadsVisible = await canSeeDownloads(fastify, request)
       return {
         id: party.id,
         name: party.name,
@@ -42,12 +46,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         recap: withoutDownloads(
           withoutRatings(
             withoutSponsorClicks(
-              withoutMoney(party.recap, await canSeeMoney(fastify, request)),
-              await canSeeSponsorClicks(fastify, request),
+              withoutMoney(party.recap, isMoneyVisible),
+              isSponsorClicksVisible,
             ),
-            await canSeeRatings(fastify, request),
+            isRatingsVisible,
           ),
-          await canSeeDownloads(fastify, request),
+          isDownloadsVisible,
         ),
       }
     },
