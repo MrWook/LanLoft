@@ -249,6 +249,12 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
   }
 
   const handleRead = (conversationId: number, messageId: number) => {
+    // A load on its way may have read the count before the marker moved, and its answer would bring the read messages
+    // back, so one more load follows it.
+    if (queue.isRunning) {
+      request(false)
+      return
+    }
     const entry = state.value.byConversation[conversationId]
     if (entry?.lastMessageId === undefined || entry.lastMessageId === null) {
       return

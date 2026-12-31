@@ -260,6 +260,25 @@ describe('useChatUnread', () => {
     expect(count.value).toBe(1)
   })
 
+  it('asks again for a read that arrived while a refetch was on its way', async () => {
+    const { count } = await setup()
+    const answer = holdListAnswer()
+
+    publishChatEvent({ kind: 'conversation.changed', conversationId: 10 })
+    publishChatEvent({
+      kind: 'conversation.read',
+      conversationId: 10,
+      messageId: 5,
+    })
+    // The answer was read before the read marker moved, the next one after it.
+    answer.resolve({ conversations })
+    conversations = [conversation(), conversation({ id: 11, unreadCount: 1 })]
+    await flushPromises()
+
+    expect(listCalls()).toHaveLength(3)
+    expect(count.value).toBe(1)
+  })
+
   it('leaves the events to an open chat page, which knows what is on screen', async () => {
     const { count } = await setup()
     useChatUnreadState().value.pages = 1
