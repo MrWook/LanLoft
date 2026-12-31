@@ -22,12 +22,10 @@ export const downloadsTable = mysqlTable(
         onUpdate: 'restrict',
       }),
   },
-  (table) => {
-    return {
-      fileId: index('fileId').on(table.fileId),
-      imageId: index('imageId').on(table.imageId),
-    }
-  },
+  (table) => [
+    index('fileId').on(table.fileId),
+    index('imageId').on(table.imageId),
+  ],
 )
 
 export const downloadsRelations = relations(downloadsTable, ({ one }) => ({

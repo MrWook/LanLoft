@@ -40,11 +40,7 @@ export const ordersTable = mysqlTable(
     description: text('description').notNull(),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
   },
-  (table) => {
-    return {
-      paymentMethodId: index('paymentMethodId').on(table.paymentMethodId),
-    }
-  },
+  (table) => [index('paymentMethodId').on(table.paymentMethodId)],
 )
 
 export const ordersRelations = relations(ordersTable, ({ one, many }) => ({

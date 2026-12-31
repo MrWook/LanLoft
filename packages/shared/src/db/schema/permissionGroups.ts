@@ -11,11 +11,7 @@ const permissionGroupsTable = mysqlTable(
     id: int('id').autoincrement().primaryKey(),
     name: varchar('name', { length: 191 }).notNull(),
   },
-  (table) => {
-    return {
-      name: unique('name').on(table.name),
-    }
-  },
+  (table) => [unique('name').on(table.name)],
 )
 
 export const permissionGroupsRelations = relations(

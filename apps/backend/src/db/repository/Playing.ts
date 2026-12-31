@@ -6,6 +6,11 @@ import playingTable, {
 import { gamesTable } from '@repo/shared/src/db/schema/independent/games'
 import { eq } from 'drizzle-orm'
 
+export type PlayingWithGameInfo = PlayingTable & {
+  gameName: string
+  gamedigId: string | null
+}
+
 class PlayingRepository {
   constructor(private db: MySql2Database) {
     this.db = db
@@ -51,8 +56,3 @@ class PlayingRepository {
 }
 
 export default PlayingRepository
-
-export type PlayingWithGameInfo = PlayingTable & {
-  gameName: string
-  gamedigId: string | null
-}

@@ -16,11 +16,7 @@ const permissionsTable = mysqlTable(
         onUpdate: 'restrict',
       }),
   },
-  (table) => {
-    return {
-      routeName: unique('routeName').on(table.routeName),
-    }
-  },
+  (table) => [unique('routeName').on(table.routeName)],
 )
 
 export const permissionGroupsRelations = relations(

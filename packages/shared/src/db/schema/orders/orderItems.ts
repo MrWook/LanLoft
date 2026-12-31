@@ -27,13 +27,11 @@ export const orderItemsTable = mysqlTable(
     quantity: int('quantity').notNull(),
     price: int('price').notNull(),
   },
-  (table) => {
-    return {
-      orderId: index('orderId').on(table.orderId),
-      itemId: index('itemId').on(table.itemId),
-      itemGroupId: index('itemGroupId').on(table.itemGroupId),
-    }
-  },
+  (table) => [
+    index('orderId').on(table.orderId),
+    index('itemId').on(table.itemId),
+    index('itemGroupId').on(table.itemGroupId),
+  ],
 )
 
 export const orderItemsRelations = relations(orderItemsTable, ({ one }) => ({

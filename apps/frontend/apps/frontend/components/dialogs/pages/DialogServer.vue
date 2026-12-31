@@ -75,7 +75,7 @@
               <VCardText class="pa-0">
                 <div class="mb-1">
                   <strong>{{ $t('pages.gaming.server.dialog.game') }}:</strong>
-                  {{ selectedGame.displayName }}
+                  {{ selectedGame.name }}
                 </div>
                 <div class="mb-1">
                   <strong>
@@ -225,7 +225,7 @@ const onEdit = async () => {
   const { valid } = await formRef.value.validate()
   if (!valid) return
 
-  const success = await $gameServers.apiEdit(props.data.id, model.value)
+  const success = await $gameServers.apiEdit(props.data.id!, model.value)
   if (success) {
     $emit('edit', {
       ...model.value,

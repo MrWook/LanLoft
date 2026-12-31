@@ -16,12 +16,7 @@ export const gameInformationTable = mysqlTable(
     content: longtext('content').default('').notNull(),
     language: varchar('language', { length: 4 }).default('').notNull(),
   },
-  (table) => ({
-    uniqueSlugLanguage: uniqueIndex('idx_slug_language').on(
-      table.slug,
-      table.language,
-    ),
-  }),
+  (table) => [uniqueIndex('uniqueSlugLanguage').on(table.slug, table.language)],
 )
 
 export default gameInformationTable

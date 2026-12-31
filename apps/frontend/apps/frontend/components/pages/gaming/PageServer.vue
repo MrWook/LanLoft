@@ -40,7 +40,7 @@
               <template v-if="!server.customServer">
                 <div class="mb-2">
                   <strong>Server Name:</strong>
-                  {{ server.info.name || 'N/A' }}
+                  {{ server.info.serverName || 'N/A' }}
                 </div>
                 <div class="mb-2">
                   <strong>Status:</strong>
@@ -164,7 +164,7 @@ const serversFiltered = computed(() => {
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListGameServerEntry>()
 const onConfirmRemove = async (server: ListGameServerEntry) => {
-  const success = await $gameServers.apiDelete(server.id)
+  const success = await $gameServers.apiDelete(server.id!)
   if (success) {
     await refresh()
   }

@@ -21,11 +21,7 @@ export const listsTable = mysqlTable(
     text: varchar('text', { length: 191 }).notNull(),
     language: varchar('language', { length: 4 }).default('').notNull(),
   },
-  (table) => {
-    return {
-      type: index('type').on(table.type),
-    }
-  },
+  (table) => [index('type').on(table.type)],
 )
 
 export default listsTable
