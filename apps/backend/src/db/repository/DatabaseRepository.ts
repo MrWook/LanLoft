@@ -4,7 +4,7 @@
 //
 // abstract class DatabaseRepository<Table extends MySqlTable, TableNew> {
 //   constructor(
-//     private db: MySql2Database,
+//     protected db: MySql2Database,
 //     private table: Table,
 //   ) {
 //     this.db = db

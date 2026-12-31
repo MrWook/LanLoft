@@ -6,7 +6,7 @@ import gamesTable, {
 } from '../schema/independent/games'
 
 class GamesRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 

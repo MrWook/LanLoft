@@ -1,0 +1,87 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
+import FilesTestRepository from '~/tests/db/repositories/FilesTest'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import { randomUUID } from 'node:crypto'
+
+describe('DownloadsRepository', () => {
+  let drizzleSetup: DrizzleSetup
+  let downloadsRepository: DownloadsTestRepository
+  let filesRepository: FilesTestRepository
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    downloadsRepository = new DownloadsTestRepository(drizzleSetup.db)
+    filesRepository = new FilesTestRepository(drizzleSetup.db)
+  })
+
+  afterAll(async () => {
+    await drizzleSetup.stop()
+  })
+
+  it('should find all downloads with file info', async () => {
+    const file = await filesRepository.seedEntry()
+    const image = await filesRepository.seedEntry()
+    const seeded = await downloadsRepository.seedEntry({
+      fileId: file.id,
+      imageId: image.id,
+    })
+
+    const downloads = await downloadsRepository.findAll()
+    expect(downloads).toHaveLength(1)
+    expect(downloads[0].name).toBe(seeded.name)
+    expect(downloads[0].filename).toBe(file.name)
+    expect(downloads[0].imageName).toBe(image.name)
+  })
+
+  it('should find by id', async () => {
+    const file = await filesRepository.seedEntry()
+    const seeded = await downloadsRepository.seedEntry({
+      fileId: file.id,
+      imageId: file.id,
+    })
+
+    const download = await downloadsRepository.findById(seeded.id)
+    expect(download?.name).toBe(seeded.name)
+    expect(download?.filename).toBe(file.name)
+  })
+
+  it('should create a download', async () => {
+    const file = await filesRepository.seedEntry()
+    const image = await filesRepository.seedEntry()
+    const newName = randomUUID()
+    const seeded = await downloadsRepository.create({
+      name: newName,
+      fileId: file.id,
+      imageId: image.id,
+    })
+    const entry = await downloadsRepository.findById(seeded.id)
+    expect(entry?.name).toBe(newName)
+  })
+
+  it('should update a download', async () => {
+    const file = await filesRepository.seedEntry()
+    const seeded = await downloadsRepository.seedEntry({
+      name: randomUUID(),
+      fileId: file.id,
+      imageId: file.id,
+    })
+    const newName = randomUUID()
+    const newData = await downloadsRepository.update(seeded.id, {
+      name: newName,
+    })
+    expect(newData?.name).toBe(newName)
+  })
+
+  it('should remove a download', async () => {
+    const file = await filesRepository.seedEntry()
+    const seeded = await downloadsRepository.seedEntry({
+      fileId: file.id,
+      imageId: file.id,
+    })
+    const removed = await downloadsRepository.remove(seeded.id)
+    expect(removed).toBe(true)
+    const entry = await downloadsRepository.findById(seeded.id)
+    expect(entry).toBeNull()
+  })
+})

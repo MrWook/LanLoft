@@ -7,8 +7,16 @@ import gameServersInfoTable, {
 import { gamesTable } from '../schema/independent/games'
 
 class GameServersRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
+  }
+  async findById(id: number) {
+    const result = await this.db
+      .select()
+      .from(gameServersTable)
+      .where(eq(gameServersTable.id, id))
+      .execute()
+    return result.length ? result[0] : null
   }
 
   async findAllWithInfo() {

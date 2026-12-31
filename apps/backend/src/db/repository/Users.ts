@@ -4,7 +4,7 @@ import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
 
 class UsersRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 

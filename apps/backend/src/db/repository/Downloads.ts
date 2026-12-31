@@ -10,7 +10,7 @@ import filesTable from '../schema/independent/files'
 const fileAlias = aliasedTable(filesTable, 'file')
 const imageAlias = aliasedTable(filesTable, 'image')
 class DownloadsRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 

@@ -4,7 +4,7 @@ import permissionGroupsTable, {
 } from '../schema/permissionGroups'
 
 class PermissionGroupsRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 

@@ -1,0 +1,64 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import TimetableTestRepository from '~/tests/db/repositories/TimetableTest'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+
+describe('TimetableRepository', () => {
+  let drizzleSetup: DrizzleSetup
+  let timetableRepository: TimetableTestRepository
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    timetableRepository = new TimetableTestRepository(drizzleSetup.db)
+  })
+
+  afterAll(async () => {
+    await drizzleSetup.stop()
+  })
+
+  it('should find all timetable entries', async () => {
+    const e1 = await timetableRepository.seedEntry()
+    const e2 = await timetableRepository.seedEntry()
+
+    const entries = await timetableRepository.findAll()
+    const foundEntries = entries.filter((entry) => {
+      return entry.title === e1.title || entry.title === e2.title
+    })
+    expect(foundEntries).toHaveLength(2)
+  })
+
+  it('should find entries using find()', async () => {
+    const seeded = await timetableRepository.seedEntry()
+    const entry = await timetableRepository.findById(seeded.id)
+    expect(entry?.title).toBe(seeded.title)
+  })
+
+  it('should create a timetable entry', async () => {
+    const seeded = await timetableRepository.create({
+      title: 'new',
+      details: 'desc',
+      start: new Date(),
+      end: new Date(),
+    })
+    const entry = await timetableRepository.findById(seeded.id)
+    expect(entry?.title).toBe('new')
+  })
+
+  it('should update a timetable entry', async () => {
+    const seeded = await timetableRepository.seedEntry({ title: 'old' })
+    await timetableRepository.update(seeded.id, {
+      title: 'new',
+      details: 'desc',
+      start: new Date(),
+      end: new Date(),
+    })
+    const entry = await timetableRepository.findById(seeded.id)
+    expect(entry?.title).toBe('new')
+  })
+
+  it('should remove a timetable entry', async () => {
+    const seeded = await timetableRepository.seedEntry()
+    await timetableRepository.remove(seeded.id)
+    const entries = await timetableRepository.findById(seeded.id)
+    expect(entries).toBeNull()
+  })
+})

@@ -6,7 +6,7 @@ import timetableTable, {
 } from '../schema/independent/timetable'
 
 class TimetableRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 
@@ -14,8 +14,14 @@ class TimetableRepository {
     return await this.db.select().from(timetableTable).execute()
   }
 
-  async find(): Promise<TimetableTable[]> {
-    return await this.db.select().from(timetableTable).execute()
+  async findById(id: number): Promise<TimetableTable | null> {
+    const result = await this.db
+      .select()
+      .from(timetableTable)
+      .where(eq(timetableTable.id, id))
+      .execute()
+
+    return result.length ? result[0] : null
   }
 
   async remove(id: number) {
@@ -33,11 +39,12 @@ class TimetableRepository {
     return result[0]
   }
 
-  async update(id: number, listEntry: TimetableTableNew) {
+  async update(id: number, listEntry: Partial<TimetableTableNew>) {
     await this.db
       .update(timetableTable)
       .set(listEntry)
       .where(eq(timetableTable.id, id))
+      .execute()
   }
 }
 

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import menuTable, { MenuTable } from '../schema/independent/menu'
 
 class MenuRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 

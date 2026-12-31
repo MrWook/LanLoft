@@ -4,7 +4,7 @@ import type { FilesTable, FilesTableNew } from '../schema/independent/files'
 import filesTable from '../schema/independent/files'
 
 class FilesRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 

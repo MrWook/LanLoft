@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import permissionsTable from '../schema/permissions'
 
 class PermissionsRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 

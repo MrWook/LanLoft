@@ -7,7 +7,7 @@ import listsTable, {
 } from '../schema/independent/list'
 
 class ListsRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 

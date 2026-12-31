@@ -17,7 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async () => {
       const timetableRepository = new TimetableRepository(fastify.db)
 
-      return await timetableRepository.find()
+      return await timetableRepository.findAll()
     },
   )
 }

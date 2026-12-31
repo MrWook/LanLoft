@@ -12,12 +12,21 @@ export type PlayingWithGameInfo = PlayingTable & {
 }
 
 class PlayingRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 
   async findAll(): Promise<PlayingTable[]> {
     const result = await this.db.select().from(playingTable).execute()
+    return result
+  }
+
+  async findByHash(hash: string): Promise<PlayingTable[]> {
+    const result = await this.db
+      .select()
+      .from(playingTable)
+      .where(eq(playingTable.hash, hash))
+      .execute()
     return result
   }
 
