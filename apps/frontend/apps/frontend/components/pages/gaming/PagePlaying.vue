@@ -32,7 +32,7 @@
               <VRow>
                 <VCol cols="12">
                   <ImageWithFallback
-                    :src="getGameImage(game.gamedigId)"
+                    :src="getGameImage(game.etiGameId)"
                     :alt="game.gameName"
                     contain
                     max-height="230"
@@ -92,7 +92,7 @@
 <script lang="ts" setup>
 import {
   type GamesListPayloadSchema,
-  type GamesListResponseDataType,
+  type GamesListPayloadEntry,
 } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
@@ -142,8 +142,8 @@ const getGameImage = (gamedigId: string): string => {
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
-  useConfirmationDialog<GamesListResponseDataType>()
-const onConfirmRemove = async (entry: GamesListResponseDataType) => {
+  useConfirmationDialog<GamesListPayloadEntry>()
+const onConfirmRemove = async (entry: GamesListPayloadEntry) => {
   const success = await $playing.apiDelete(entry.gamedigId)
   if (success) {
     playing.value = playing.value!.filter((filteredEntry) => {

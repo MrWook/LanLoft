@@ -5,6 +5,13 @@ export default defineNuxtPlugin((nuxtApp) => {
     ssr: true,
     theme: {
       defaultTheme: 'dark',
+      themes: {
+        dark: {
+          colors: {
+            background: '#161618',
+          },
+        },
+      },
     },
     defaults: {
       VSelect: {

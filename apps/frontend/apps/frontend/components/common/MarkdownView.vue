@@ -29,7 +29,7 @@ const markdownContent = computed(() => {
 
 <style>
 .max-height {
-  height: 240px;
+  height: 280px;
   overflow: hidden;
 }
 

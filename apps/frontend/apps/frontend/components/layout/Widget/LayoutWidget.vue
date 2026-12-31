@@ -10,9 +10,8 @@
     <VToolbar
       v-if="enableHeader"
       color="transparent"
-      flat
-      dense
       data-testid="widget-header"
+      density="comfortable"
     >
       <slot name="widget-header-text">
         <VToolbarTitle data-testid="widget-header-text">

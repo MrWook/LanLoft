@@ -1,7 +1,7 @@
 <template>
   <VRow>
     <VCol cols="12" :lg="viewSize">
-      <LayoutWidget :enable-header="false">
+      <LayoutWidget :enable-header="false" variant="text">
         <template #widget-content>
           <VBtn
             v-if="isPreview"
