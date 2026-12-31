@@ -1,0 +1,52 @@
+version: '3.8'
+name: 'lan-loft'
+networks:
+  lan-loft:
+    driver: bridge
+volumes:
+  mariadbdata: {}
+services:
+  mysql:
+    image: mariadb:11.4.2
+    volumes:
+      # Preload files for MySQL data
+      - ./src/db/setup:/docker-entrypoint-initdb.d:z
+      # We have to save MySQL volume that will be used in upgrade
+      - mariadbdata:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${APP_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${APP_MYSQL_DATABASE}
+      MYSQL_USER: ${APP_MYSQL_USER}
+      MYSQL_PASSWORD: ${APP_MYSQL_PASSWORD}
+    ports:
+      - 3306:3306
+    networks:
+      - lan-loft
+  frontend:
+    image: lanloft-frontend
+    environment:
+      LAN_LOFT_API_URL: "http://backend:3000"
+      LAN_LOFT_PUBLIC_API_URL: "http://localhost:3000"
+      LAN_LOFT_BASE_URL: "http://frontend:2999"
+      LAN_LOFT_PUBLIC_BASE_URL: "http://localhost:2999"
+      LAN_LOFT_LIVE_STREAM_URL: "http://backend:3000"
+      LAN_LOFT_PUBLIC_LIVE_STREAM_URL: "http://localhost:3000"
+    ports:
+      - 2999:2999
+    networks:
+      - lan-loft
+  backend:
+    image: lanloft-backend
+    environment:
+      APP_PORT: "3000"
+      APP_FRONTEND: "http://localhost:2999"
+      APP_MYSQL_DATABASE: "orga"
+      APP_MYSQL_HOST: "mysql"
+      APP_MYSQL_USER: "orga"
+      APP_MYSQL_PASSWORD: "abced12345"
+      APP_MYSQL_PORT: "3306"
+      APP_ENV: "stage"
+    ports:
+      - 3000:3000
+    networks:
+      - lan-loft

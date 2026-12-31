@@ -58,7 +58,9 @@ const { data, refresh } = await useAsyncData('faq-details', async () => {
   return await $markup.apiDetail(markupName)
 })
 const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+if (!$markup.isAllowedToUpdate.value) {
+  poll.resume()
+}
 
 const viewSize = computed(() => {
   return $markup.isAllowedToUpdate.value ? 6 : 12

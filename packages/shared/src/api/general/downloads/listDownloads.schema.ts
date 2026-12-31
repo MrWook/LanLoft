@@ -5,7 +5,7 @@ export const listDownloadsEntry = Type.Object({
   name: Type.String(),
   filePath: Type.String(),
   imagePath: Type.String(),
-  fileName: Type.String(),
+  filename: Type.String(),
   imageName: Type.String(),
 })
 

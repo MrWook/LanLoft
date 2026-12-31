@@ -37,6 +37,14 @@ export default defineNuxtConfig({
   ],
 
   runtimeConfig: {
+    apiUrl: '',
+    baseUrl: '',
+    liveStreamUrl: '',
+    publicUrl: '',
+    staticUrl: '',
+    imageUrl: '',
+    imageNotFound: '',
+    filesUrl: '',
     public: {
       apiUrl: '',
       baseUrl: '',

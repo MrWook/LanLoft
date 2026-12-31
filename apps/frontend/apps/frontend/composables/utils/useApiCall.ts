@@ -8,6 +8,7 @@ const useApiCall = async <Response>(
   messagePath?: string,
 ) => {
   const $config = useRuntimeConfig()
+
   const { $i18n } = useNuxtApp()
   const toast = useToast()
 
@@ -28,10 +29,14 @@ const useApiCall = async <Response>(
   let headers = {
     ...(options.headers && { ...options.headers }),
   }
+
+  let { apiUrl } = $config.public
   if (import.meta.server) {
     headers = useRequestHeaders(['cookie']) as string
+    // eslint-disable-next-line prefer-destructuring
+    apiUrl = $config.apiUrl
   }
-  const result = await $fetch(`${$config.public.apiUrl}/api${url}`, {
+  const result = await $fetch(`${apiUrl}/api${url}`, {
     credentials: 'include',
     ...options,
     headers,
@@ -44,7 +49,6 @@ const useApiCall = async <Response>(
       return response || true
     })
     .catch((error: unknown) => {
-      console.log('error', error)
       if (error instanceof FetchError) {
         if (error.status && error.data.meaning) {
           toast.error($i18n.t(`fetch.errors.${error.data.meaning}`))

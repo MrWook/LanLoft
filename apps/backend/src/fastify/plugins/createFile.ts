@@ -3,19 +3,21 @@ import fastifyPlugin from 'fastify-plugin'
 import { MultipartFile } from '@fastify/multipart'
 import path from 'path'
 import fs from 'fs'
+import slugify from 'slugify'
 import FilesRepository from '../../db/repository/Files'
 
 export type CreateFile = (
   part: MultipartFile,
   isFile?: boolean,
-) => Promise<number>
+) => Promise<{ id: number; filename: string }>
 
 const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
   const createFile: CreateFile = async (part: MultipartFile, isFile = true) => {
     const filesRepository = new FilesRepository(fastify.db)
     const { publicPaths } = fastify.config.APP_STATIC
     const usedPath = isFile ? publicPaths.filesPath : publicPaths.imagesPath
-    const filePath = path.join(usedPath, part.filename)
+    const filename = slugify(part.filename)
+    const filePath = path.join(usedPath, filename)
     const fileAlreadyExists = fs.existsSync(filePath)
     if (fileAlreadyExists) {
       throw fastify.customErrors.fileAlreadyExists({
@@ -23,13 +25,16 @@ const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
       })
     }
     const result = await filesRepository.create({
-      name: part.filename,
+      name: filename,
       filePath: filePath.split('/public')[1],
     })
     const buffer = await part.toBuffer()
     fs.writeFileSync(filePath, buffer)
 
-    return result.id
+    return {
+      id: result.id,
+      filename,
+    }
   }
 
   fastify.decorate('createFile', createFile)

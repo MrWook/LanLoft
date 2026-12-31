@@ -15,7 +15,7 @@ export const createDownloadsBodySchema = Type.Object({
 export const createDownloadsPayloadSchema = Type.Object({
   id: Type.Number(),
   name: Type.String(),
-  fileName: Type.String(),
+  filename: Type.String(),
   imageName: Type.String(),
 })
 

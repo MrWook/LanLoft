@@ -1,9 +1,10 @@
 import type { Ref } from 'vue'
 import useApiCall from '~/composables/utils/useApiCall'
+import { type CreateMarkupFilePayloadSchema } from '@repo/shared/src/api/markup/createMarkupFile.schema'
 
-export interface UploadeMarkdownFilePayload {
+export interface UploadMarkdownFilePayload {
   file: File
-  fileName: string
+  filename: string
 }
 
 interface UpdateModelOptions {
@@ -18,6 +19,7 @@ interface FileLoopOptions {
 }
 
 const usePasteFile = () => {
+  const $config = useRuntimeConfig()
   const updateModel = ({ element, model, result }: UpdateModelOptions) => {
     // merged the newly pasted text with original text
     if (!element) {
@@ -43,27 +45,31 @@ const usePasteFile = () => {
     })
   }
 
-  const uploadMarkdownFile = async (payload: UploadeMarkdownFilePayload) => {
-    const response = await useApiCall<string[]>('/markupContent/uploadFile', {
-      method: 'post',
-      body: {
-        images: payload.file,
+  const uploadMarkdownFile = async ({ file }: UploadMarkdownFilePayload) => {
+    const formData = new FormData()
+    formData.append('file', file)
+
+    const response = await useApiCall<CreateMarkupFilePayloadSchema>(
+      '/markup/file',
+      {
+        method: 'post',
+        body: formData,
       },
-    })
+    )
     if (response) {
-      const imageUrl = `/static/${response[0]}`
-      return `![${payload.fileName}](${imageUrl})`
+      const imageUrl = `${$config.public.staticUrl}/${response.filename}`
+      return `![${response.filename}](${imageUrl})`
     }
     return null
   }
 
   const fileLoop = async ({ event, model }: FileLoopOptions, index: number) => {
     const file = event.clipboardData!.files[index]
-    const fileName = event.clipboardData!.getData('Text')
+    const filename = event.clipboardData!.getData('Text')
     // eslint-disable-next-line no-await-in-loop
     const result = await uploadMarkdownFile({
       file,
-      fileName,
+      filename,
     })
     if (result) {
       updateModel({

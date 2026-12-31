@@ -39,7 +39,7 @@
               <VCol cols="12" class="text-center">
                 <a
                   :href="$config.public.publicUrl + download.filePath"
-                  :download="download.fileName"
+                  :download="download.filename"
                   data-testid="download-link"
                   target="_blank"
                 >

@@ -26,8 +26,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const file = request.body.file as MultipartFile
       const image = request.body.image as MultipartFile
-      const fileId = await fastify.createFile(file)
-      const imageId = await fastify.createFile(image, false)
+      const { id: fileId, filename: fileFileName } =
+        await fastify.createFile(file)
+      const { id: imageId, filename: fileImageName } = await fastify.createFile(
+        image,
+        false,
+      )
 
       const result = await downloadsRepository.create({
         fileId,
@@ -36,8 +40,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       })
       return {
         ...result,
-        fileName: file.filename,
-        imageName: image.filename,
+        filename: fileFileName,
+        imageName: fileImageName,
       }
     },
   )
