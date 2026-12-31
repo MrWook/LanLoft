@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { etiMachine, reportPlaying } from '../../support/eti'
+import { etiMachine, playedGames, reportPlaying } from '../../support/eti'
 import { waitForLiveUpdates } from '../../support/nuxt'
 import { widgetByTitle } from '../../support/vuetify'
 
@@ -93,8 +93,23 @@ test('the home page lists the games that are being played', async ({
   page,
   request,
 }) => {
-  const machine = etiMachine('playing-home')
-  await reportPlaying(request, machine, deathRally.etiId)
+  // The home page shows only the most played games, and an environment may have more players on others than a test
+  // brings, e.g. through the lan-server sync. So Death Rally gets one player more than the most played other game.
+  const otherGames = (await playedGames(request)).filter(
+    (game) => game.etiGameId !== deathRally.etiId,
+  )
+  const mostPlayers = Math.max(
+    0,
+    ...otherGames.map((game) => game.playerAmount),
+  )
+  const machines = Array.from({ length: mostPlayers + 1 }, (_, index) =>
+    etiMachine(`playing-home-${index}`),
+  )
+  await Promise.all(
+    machines.map((machine) =>
+      reportPlaying(request, machine, deathRally.etiId),
+    ),
+  )
 
   await page.goto('/')
 
@@ -104,5 +119,5 @@ test('the home page lists the games that are being played', async ({
       .getByText(deathRally.name, { exact: true }),
   ).toBeVisible()
 
-  await reportPlaying(request, machine)
+  await Promise.all(machines.map((machine) => reportPlaying(request, machine)))
 })

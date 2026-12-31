@@ -27,3 +27,33 @@ export const reportPlaying = async (
   })
   expect(response.status()).toBe(200)
 }
+
+export interface PlayedGame {
+  etiGameId: string
+  playerAmount: number
+  players: { id: number; name: string; userId: number | null }[]
+}
+
+// The games of the playing page with their players, as everyone sees them
+export const playedGames = async (request: APIRequestContext) => {
+  const response = await request.get(apiUrl('/gaming/playing/games'))
+  expect(response.status()).toBe(200)
+  return (await response.json()) as PlayedGame[]
+}
+
+// The id of the player a machine reported, found by the name it shows on the game it plays. The link routes take the id,
+// which the backend gives a machine when it first reports.
+export const playerIdOf = async (
+  request: APIRequestContext,
+  etiGameId: string,
+  name: string,
+) => {
+  const games = await playedGames(request)
+  const player = games
+    .find((game) => game.etiGameId === etiGameId)
+    ?.players.find((entry) => entry.name === name)
+  if (!player) {
+    throw new Error(`No player "${name}" plays "${etiGameId}"`)
+  }
+  return player.id
+}

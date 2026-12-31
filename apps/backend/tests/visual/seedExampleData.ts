@@ -1,5 +1,5 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import bcrypt from 'bcrypt'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import usersTable from '../../src/db/schema/users'
@@ -15,6 +15,7 @@ import etiPlayersTable, {
   EtiPlayerSource,
 } from '../../src/db/schema/independent/etiPlayers'
 import etiGameSessionsTable from '../../src/db/schema/independent/etiGameSessions'
+import etiPlayerLinksTable from '../../src/db/schema/independent/etiPlayerLinks'
 import feedbackTable from '../../src/db/schema/independent/feedback'
 import announcementsTable from '../../src/db/schema/independent/announcements'
 import announcementUsersTable from '../../src/db/schema/announcementUsers'
@@ -388,6 +389,32 @@ export default async function seedExampleData(
         startedAt: new Date(),
       })),
     )
+    .execute()
+  // The attendee list finds a user's game only through a link, so anna's machine is linked to her. The machine of
+  // jonas is orga's, so the playing page shows a linked chip with the nickname in place of the machine's name.
+  const linkedUsers = await db
+    .select({ id: usersTable.id, username: usersTable.username })
+    .from(usersTable)
+    .where(inArray(usersTable.username, ['anna', 'orga']))
+    .execute()
+  const linkedUserId = (username: string) =>
+    linkedUsers.find((user) => user.username === username)!.id
+  await db
+    .insert(etiPlayerLinksTable)
+    .values([
+      {
+        source: EtiPlayerSource.ETI,
+        sourceKey: 'visual-css-0',
+        userId: linkedUserId('anna'),
+        linkedAt: new Date('2019-11-22T09:30:00Z'),
+      },
+      {
+        source: EtiPlayerSource.ETI,
+        sourceKey: 'visual-wc3-0',
+        userId: linkedUserId('orga'),
+        linkedAt: new Date('2019-11-22T09:45:00Z'),
+      },
+    ])
     .execute()
 
   await db

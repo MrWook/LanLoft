@@ -1,4 +1,4 @@
-/* The page behind a dialog, hidden for its screenshot (see dialogs.spec.ts) */
+/* The page behind a dialog, hidden for its screenshot (see overlay.ts) */
 .v-main,
 .v-app-bar,
 .v-navigation-drawer {
