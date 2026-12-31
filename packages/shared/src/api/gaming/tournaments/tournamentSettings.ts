@@ -68,7 +68,7 @@ const ONE_VS_ONE_MODES = [
   TournamentMode.SWISS,
 ]
 
-const SWISS_TOP_CUTS = [0, 2, 4, 8]
+export const SWISS_TOP_CUTS: readonly number[] = [0, 2, 4, 8]
 
 // A Swiss tournament plays enough rounds to leave one team without a loss, ⌈log2(teams)⌉, but never more than there
 // are opponents, so no team has to meet another one twice

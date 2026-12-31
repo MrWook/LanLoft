@@ -957,6 +957,38 @@ describe('computeStandings of a Swiss tournament', () => {
     ])
   })
 
+  it('serves the tiebreaks of the Swiss table with each row', () => {
+    const start = tournamentOf(TournamentMode.SWISS, 4)
+    const played = start.matches.reduce(
+      (current, match) =>
+        playBySeed(
+          current,
+          current.matches.find((candidate) => candidate.key === match.key)!,
+        ),
+      start,
+    )
+    const table = swissStandings({
+      teams: played.teams.map((team) => ({
+        ...team,
+        status: TournamentTeamStatus.PLAYING,
+      })),
+      matches: played.matches,
+    })
+
+    expect(
+      computeStandings(played).map((row) => [row.teamId, row.tiebreaks]),
+    ).toEqual(
+      table.map((standing) => [
+        standing.teamId,
+        {
+          buchholz: standing.buchholz,
+          medianBuchholz: standing.medianBuchholz,
+          sonnebornBerger: standing.sonnebornBerger,
+        },
+      ]),
+    )
+  })
+
   it('places the top cut first, then the others by the Swiss table', () => {
     // By seed, 101 wins both rounds, 102 and 103 one each and 102 is ahead on the seed, so 101 and 102 play the cut
     let swissDone = tournamentOf(TournamentMode.SWISS, 4, { topCut: 2 })

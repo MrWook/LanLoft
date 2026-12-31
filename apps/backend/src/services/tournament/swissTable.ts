@@ -184,15 +184,21 @@ export const swissTable = (
         a.tally.seed - b.tally.seed ||
         a.tally.teamId - b.tally.teamId,
     )
-    .map((entry, index) => ({
-      teamId: entry.tally.teamId,
-      points: entry.tally.halves / 2,
-      buchholz: entry.buchholz / 2,
-      medianBuchholz: entry.medianBuchholz / 2,
-      sonnebornBerger: entry.sonnebornBerger / 4,
-      rank: index + 1,
-      row: { ...entry.tally.row, place: index + 1 },
-    }))
+    .map((entry, index) => {
+      const tiebreaks = {
+        buchholz: entry.buchholz / 2,
+        medianBuchholz: entry.medianBuchholz / 2,
+        sonnebornBerger: entry.sonnebornBerger / 4,
+      }
+
+      return {
+        teamId: entry.tally.teamId,
+        points: entry.tally.halves / 2,
+        ...tiebreaks,
+        rank: index + 1,
+        row: { ...entry.tally.row, place: index + 1, tiebreaks },
+      }
+    })
 }
 
 // The Swiss table, best first: points (a win 1, a draw ½, a bye a win), then Buchholz, median Buchholz,

@@ -146,6 +146,17 @@
               persistent-placeholder
             />
           </VCol>
+          <VCol v-if="isShown('topCut')" cols="12" sm="6">
+            <VSelect
+              v-model="model.topCut"
+              name="topCut"
+              :items="topCutOptions"
+              :label="$t('pages.tournaments.dialog.topCut')"
+              :hint="$t('pages.tournaments.dialog.topCutHint')"
+              :disabled="isLocked"
+              persistent-hint
+            />
+          </VCol>
           <VCol v-if="isShown('pointsPerRank')" cols="12">
             <VTextField
               v-model="model.pointsPerRank"
@@ -219,6 +230,7 @@ import type { TournamentTemplate } from '@repo/shared/src/api/gaming/tournaments
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   resolveTournamentSettings,
+  SWISS_TOP_CUTS,
   validateTournamentSettings,
   type TournamentSettings,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
@@ -248,7 +260,7 @@ type NumberSetting =
   | 'pointsDraw'
   | 'pointsLoss'
   | 'rounds'
-type Setting = NumberSetting | 'thirdPlaceMatch' | 'pointsPerRank'
+type Setting = NumberSetting | 'thirdPlaceMatch' | 'pointsPerRank' | 'topCut'
 
 // The fields are texts, so an empty one is "not set": the setting is left out and the backend resolves its default
 type TournamentForm = Record<NumberSetting | 'pointsPerRank', string> & {
@@ -264,6 +276,8 @@ type TournamentForm = Record<NumberSetting | 'pointsPerRank', string> & {
   description: string
   rules: string
   thirdPlaceMatch: boolean
+  // 0 for no top cut
+  topCut: number
 }
 
 const props = defineProps<Props>()
@@ -320,14 +334,24 @@ const settingsOfMode: Record<TournamentMode, Setting[]> = {
     'pointsLoss',
     'bestOf',
   ],
-  // The form of a Swiss tournament's settings comes with its own task
-  [TournamentMode.SWISS]: [],
+  [TournamentMode.SWISS]: ['rounds', 'bestOf', 'topCut'],
 }
+const topCutOptions = computed(() =>
+  SWISS_TOP_CUTS.map((value) => ({
+    title:
+      value === 0
+        ? $i18n.t('pages.tournaments.dialog.topCutNone')
+        : String(value),
+    value,
+  })),
+)
 const isFfa = (mode: TournamentMode) =>
   mode === TournamentMode.FFA_RANK_POINTS || mode === TournamentMode.FFA_SCORE
 
 const isNumberSetting = (setting: Setting): setting is NumberSetting =>
-  setting !== 'thirdPlaceMatch' && setting !== 'pointsPerRank'
+  setting !== 'thirdPlaceMatch' &&
+  setting !== 'pointsPerRank' &&
+  setting !== 'topCut'
 
 const shownNumberSettings = computed(() => {
   return settingsOfMode[model.value.mode].filter(isNumberSetting)
@@ -347,6 +371,7 @@ const emptySettings = {
   rounds: '',
   pointsPerRank: '',
   thirdPlaceMatch: false,
+  topCut: 0,
 }
 
 const createEmptyForm = (): TournamentForm => ({
@@ -419,7 +444,8 @@ const placeholders = computed(() => {
     pointsWin: String(resolved.pointsWin),
     pointsDraw: String(resolved.pointsDraw),
     pointsLoss: String(resolved.pointsLoss),
-    rounds: String(resolved.rounds),
+    // the rounds of a Swiss tournament follow its teams, which the form doesn't know
+    rounds: resolved.rounds === 0 ? '' : String(resolved.rounds),
     pointsPerRank: resolved.pointsPerRank.join(', '),
   }
 })
@@ -428,6 +454,9 @@ const getHint = (setting: NumberSetting) => {
   // everyone plays in one match when it stays empty, which is not what an empty field of a bracket means
   if (setting === 'matchSize' && isFfa(model.value.mode)) {
     return $i18n.t('pages.tournaments.dialog.matchSizeHint')
+  }
+  if (setting === 'rounds' && model.value.mode === TournamentMode.SWISS) {
+    return $i18n.t('pages.tournaments.dialog.roundsSwissHint')
   }
   return undefined
 }
@@ -513,6 +542,7 @@ const fillFromTemplate = (id: number | null) => {
     rounds: text(settings.rounds),
     pointsPerRank: settings.pointsPerRank?.join(', ') ?? '',
     thirdPlaceMatch: settings.thirdPlaceMatch ?? false,
+    topCut: settings.topCut ?? 0,
   }
   // the game was removed from the list since, or the template never had one
   isGameRequired.value = template.gameName === null
@@ -628,6 +658,9 @@ const buildSettings = (): TournamentSettings | null => {
   }
   if (isShown('thirdPlaceMatch') && model.value.thirdPlaceMatch) {
     settings.thirdPlaceMatch = true
+  }
+  if (isShown('topCut') && model.value.topCut > 0) {
+    settings.topCut = model.value.topCut
   }
   return settings
 }
@@ -772,9 +805,11 @@ const fillForm = (tournament: TournamentDetails['tournament']) => {
     pointsWin: String(settings.pointsWin),
     pointsDraw: String(settings.pointsDraw),
     pointsLoss: String(settings.pointsLoss),
-    rounds: String(settings.rounds),
+    // 0 rounds of a Swiss tournament follow its teams, which is what an empty field says
+    rounds: settings.rounds === 0 ? '' : String(settings.rounds),
     pointsPerRank: settings.pointsPerRank.join(', '),
     thirdPlaceMatch: settings.thirdPlaceMatch,
+    topCut: settings.topCut,
   }
 }
 

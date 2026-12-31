@@ -503,7 +503,9 @@
         "place": "Platz {from}",
         "group": "Gruppe {name}",
         "playoffs": "Playoffs",
-        "ffaRound": "Runde {n}"
+        "ffaRound": "Runde {n}",
+        "swissRound": "Schweizer Runde {n}",
+        "topCut": "Top Cut"
       },
       "brackets": {
         "main": "Turnierbaum",
@@ -537,7 +539,14 @@
         "drawsFull": "Unentschieden",
         "lossesFull": "Niederlagen",
         "differenceFull": "Differenz",
-        "pointsFull": "Punkte"
+        "pointsFull": "Punkte",
+        "buchholz": "Bh.",
+        "buchholzFull": "Buchholz: die Punkte der Gegner",
+        "medianBuchholz": "MBh.",
+        "medianBuchholzFull": "Median-Buchholz: die Punkte der Gegner ohne den besten und den schlechtesten",
+        "sonnebornBerger": "SB",
+        "sonnebornBergerFull": "Sonneborn-Berger: die Punkte der besiegten Gegner und die Hälfte der Punkte bei einem Unentschieden",
+        "withdrawn": "ausgestiegen"
       },
       "leaderboard": {
         "header": "Rangliste"
@@ -567,7 +576,8 @@
         "points": "Punkte: Sieg {win}, Unentschieden {draw}, Niederlage {loss}",
         "rounds": "{n} Runde | {n} Runden",
         "pointsPerRank": "Punkte pro Rang: {points}",
-        "inGameScore": "Es zählt die Punktzahl aus dem Spiel"
+        "inGameScore": "Es zählt die Punktzahl aus dem Spiel",
+        "topCut": "Die besten {n} spielen einen Top Cut"
       },
       "teams": {
         "header": "Teams",
@@ -668,7 +678,13 @@
           "text": "Soll „{name}“ zurück zum Entwurf? Dann sehen es nur noch die, die Turniere bearbeiten, und niemand kann mehr teilnehmen oder einchecken. Die Teams und ihre Check-ins bleiben erhalten.",
           "confirm": "Zurück zum Entwurf"
         },
-        "saveAsTemplate": "Als Vorlage speichern"
+        "saveAsTemplate": "Als Vorlage speichern",
+        "withdrawTeam": "Aussteigen lassen",
+        "withdrawTeamDialog": {
+          "header": "Aussteigen lassen",
+          "text": "„{name}“ aus den nächsten Runden nehmen? Das Team behält die gespielten Runden und verliert die, die es verpasst. Das lässt sich nicht rückgängig machen.",
+          "confirm": "Aussteigen lassen"
+        }
       },
       "match": {
         "header": "Match",
@@ -754,7 +770,11 @@
         },
         "template": "Vorlage",
         "templateHint": "Füllt das Formular, das du danach noch ändern kannst",
-        "templateGameMissing": "Das Spiel dieser Vorlage wurde entfernt. Wähle ein anderes."
+        "templateGameMissing": "Das Spiel dieser Vorlage wurde entfernt. Wähle ein anderes.",
+        "topCut": "Top Cut",
+        "topCutNone": "Keiner",
+        "topCutHint": "Die besten Teams der Tabelle spielen nach den Runden ein K.-o.-System",
+        "roundsSwissHint": "Leer lassen, um so viele Runden zu spielen, wie die Teams für ein Team ohne Niederlage brauchen"
       },
       "messages": {
         "setStatus": {
@@ -804,6 +824,9 @@
         },
         "streamMatch": {
           "success": "Das Match im Stream ist gespeichert."
+        },
+        "withdrawTeam": {
+          "success": "Das Team ist ausgestiegen."
         }
       },
       "home": {

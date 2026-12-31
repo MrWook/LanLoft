@@ -32,6 +32,7 @@ const {
   DOUBLE_ELIMINATION,
   GROUPS_PLAYOFFS,
   ROUND_ROBIN,
+  SWISS,
   FFA_RANK_POINTS,
   FFA_SCORE,
 } = TournamentMode
@@ -882,6 +883,109 @@ describe('TournamentMatches', () => {
       await userEvent.click(screen.getAllByTestId('tournament-match')[2])
 
       expect(view.emitted('select')).toEqual([[all[2]]])
+    })
+  })
+
+  describe('swiss', () => {
+    const roundMatches = () => [
+      match(1, TournamentMatchStage.ROUND, [1, 2], {
+        round: 1,
+        position: 0,
+        status: DONE,
+      }),
+      match(2, TournamentMatchStage.ROUND, [3, 4], {
+        round: 1,
+        position: 1,
+        status: DONE,
+      }),
+      match(3, TournamentMatchStage.ROUND, [1, 3], {
+        round: 2,
+        position: 0,
+        status: DONE,
+      }),
+      match(4, TournamentMatchStage.ROUND, [2, 4], {
+        round: 2,
+        position: 1,
+        status: DONE,
+      }),
+    ]
+    const standings = () =>
+      [1, 3, 2, 4].map((teamId, index) =>
+        createStandingRow(teamId, { place: index + 1, played: 2 }),
+      )
+    const table = 'pages.tournaments.table.header'
+    const rounds = 'pages.tournaments.tabs.matches'
+    const topCut = 'pages.tournaments.stages.topCut'
+
+    it('shows the table and the rounds, without a bracket before the top cut', () => {
+      renderMatches(
+        detailsOf(
+          SWISS,
+          { topCut: 2 },
+          { matches: roundMatches(), standings: standings() },
+        ),
+      )
+
+      expect(headings()).toEqual([table, rounds])
+      expect(rowsOf(sectionOf(table))).toHaveLength(4)
+      expect(
+        within(sectionOf(rounds))
+          .getAllByTestId('tournament-match-list-title')
+          .map((title) => title.textContent.trim()),
+      ).toEqual([
+        'pages.tournaments.stages.swissRound {"n":1}',
+        'pages.tournaments.stages.swissRound {"n":2}',
+      ])
+      expect(screen.queryByTestId('tournament-bracket')).toBeNull()
+    })
+
+    it('marks the teams of the top cut in the table once a round has a result', () => {
+      renderMatches(
+        detailsOf(
+          SWISS,
+          { topCut: 2 },
+          { matches: roundMatches(), standings: standings() },
+        ),
+      )
+
+      expect(advancingOf(sectionOf(table))).toEqual([true, true, false, false])
+    })
+
+    it('marks no team before a round has a result', () => {
+      renderMatches(
+        detailsOf(
+          SWISS,
+          { topCut: 2 },
+          {
+            matches: roundMatches(),
+            standings: [1, 2, 3, 4].map((teamId) => createStandingRow(teamId)),
+          },
+        ),
+      )
+
+      expect(advancingOf(sectionOf(table))).toEqual([
+        false,
+        false,
+        false,
+        false,
+      ])
+    })
+
+    it('shows the top cut bracket', () => {
+      renderMatches(
+        detailsOf(
+          SWISS,
+          { topCut: 2 },
+          {
+            matches: [...roundMatches(), match(5, PLAYOFFS, [1, 3])],
+            standings: standings(),
+          },
+        ),
+      )
+
+      expect(headings()).toEqual([table, rounds, topCut])
+      expect(cardsOf(sectionOf(topCut))).toHaveLength(1)
+      expect(cardsOf(sectionOf(rounds))).toHaveLength(4)
     })
   })
 

@@ -33,6 +33,20 @@
         :own-team-id="details.ownTeamId"
         :advance-count="section.leagueTable.advanceCount"
       />
+      <TournamentSwissTable
+        v-if="section.swissTable"
+        :rows="section.swissTable.rows"
+        :teams="details.teams"
+        :own-team-id="details.ownTeamId"
+        :advance-count="section.swissTable.advanceCount"
+      />
+      <TournamentSwissRounds
+        v-if="section.swissRounds"
+        :matches="section.swissRounds.matches"
+        :teams="details.teams"
+        :own-team-id="details.ownTeamId"
+        @select="$emit('select', $event)"
+      />
       <TournamentLeaderboard
         v-if="section.leaderboard"
         :rows="section.leaderboard.rows"
@@ -58,6 +72,8 @@ import TournamentBracket from '~/components/pages/gaming/tournaments/TournamentB
 import TournamentLeaderboard from '~/components/pages/gaming/tournaments/TournamentLeaderboard.vue'
 import TournamentLeagueTable from '~/components/pages/gaming/tournaments/TournamentLeagueTable.vue'
 import TournamentMatchList from '~/components/pages/gaming/tournaments/TournamentMatchList.vue'
+import TournamentSwissRounds from '~/components/pages/gaming/tournaments/TournamentSwissRounds.vue'
+import TournamentSwissTable from '~/components/pages/gaming/tournaments/TournamentSwissTable.vue'
 import {
   groupName,
   hasGrandFinal,
@@ -96,6 +112,8 @@ interface MatchSection {
   brackets: BracketView[]
   leagueTable?: { rows: TournamentStandingRow[]; advanceCount: number }
   leaderboard?: { rows: TournamentStandingRow[]; rounds: number }
+  swissTable?: { rows: TournamentStandingRow[]; advanceCount: number }
+  swissRounds?: { matches: TournamentDetailsMatch[] }
   list?: {
     matches: TournamentDetailsMatch[]
     roundKey?: string
@@ -249,6 +267,29 @@ const roundRobinSections = (): MatchSection[] => [
   ),
 ]
 
+// The Swiss table and its rounds, and once the rounds are over the top cut as a bracket of its own. The table marks
+// the teams of the top cut from the first result on, before it the order is the seeds'.
+const swissSections = (): MatchSection[] => [
+  sectionOf(
+    'table',
+    { key: 'pages.tournaments.table.header' },
+    {
+      swissTable: {
+        rows: props.details.standings,
+        advanceCount: props.details.standings.some(({ played }) => played > 0)
+          ? settings.value.topCut
+          : 0,
+      },
+    },
+  ),
+  sectionOf(
+    ROUND,
+    { key: 'pages.tournaments.tabs.matches' },
+    { swissRounds: { matches: matchesOf(ROUND) } },
+  ),
+  ...stageSection(PLAYOFFS, { key: `${stageKey}.topCut` }),
+]
+
 // The teams of a heat are all known when the tournament starts, so a card has a row for each, whatever the setting for
 // the size of a heat says: a heat is smaller than that when the teams don't divide evenly.
 const ffaSections = (): MatchSection[] => [
@@ -304,8 +345,9 @@ const sections = computed<MatchSection[]>(() => {
         ...stageSection(THIRD_PLACE, { key: `${stageKey}.thirdPlace` }),
       ]
     case TournamentMode.ROUND_ROBIN:
-    case TournamentMode.SWISS:
       return roundRobinSections()
+    case TournamentMode.SWISS:
+      return swissSections()
     case TournamentMode.FFA_RANK_POINTS:
     case TournamentMode.FFA_SCORE:
       return ffaSections()

@@ -168,6 +168,7 @@ const settingFields = [
   'rounds',
   'pointsPerRank',
   'thirdPlaceMatch',
+  'topCut',
 ]
 
 describe('DialogTournament', () => {
@@ -313,6 +314,39 @@ describe('DialogTournament', () => {
             expect(queryField(field), field).not.toBeInTheDocument()
           }
         })
+      })
+
+      it('offers the swiss settings', async () => {
+        apiCreate.mockResolvedValue({ id: 8 })
+        await renderDialog()
+
+        await selectMode(TournamentMode.SWISS)
+
+        settingFields.forEach((field) => {
+          if (['rounds', 'bestOf', 'topCut'].includes(field)) {
+            expect(queryField(field), field).toBeInTheDocument()
+          } else {
+            expect(queryField(field), field).not.toBeInTheDocument()
+          }
+        })
+        // an empty number of rounds follows the teams, it has no default of its own
+        expect(getField('rounds')).toHaveAttribute('placeholder', '')
+        expect(screen.getByText(`${dialog}.roundsSwissHint`)).toBeVisible()
+
+        await fillName()
+        await type('rounds', '5')
+        await userEvent.click(
+          screen.getByRole('combobox', { name: `${dialog}.topCut` }),
+        )
+        await userEvent.click(await screen.findByRole('option', { name: '4' }))
+        await submit()
+
+        expect(apiCreate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            mode: TournamentMode.SWISS,
+            settings: { rounds: 5, topCut: 4 },
+          }),
+        )
       })
 
       it('should switch to the fields of free-for-all with rank points', async () => {

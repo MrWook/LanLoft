@@ -17,6 +17,13 @@
       :own-team-id="details.ownTeamId"
       :compact="compact"
     />
+    <TournamentSwissTable
+      v-else-if="hasPlaces && mode === TournamentMode.SWISS"
+      :rows="details.standings"
+      :teams="details.teams"
+      :own-team-id="details.ownTeamId"
+      :compact="compact"
+    />
     <TournamentLeaderboard
       v-else-if="hasPlaces && isFfa"
       :rows="details.standings"
@@ -40,6 +47,7 @@
 <script lang="ts" setup>
 import TournamentLeaderboard from '~/components/pages/gaming/tournaments/TournamentLeaderboard.vue'
 import TournamentLeagueTable from '~/components/pages/gaming/tournaments/TournamentLeagueTable.vue'
+import TournamentSwissTable from '~/components/pages/gaming/tournaments/TournamentSwissTable.vue'
 import TournamentTable from '~/components/pages/gaming/tournaments/TournamentTable.vue'
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'

@@ -42,6 +42,7 @@ const api = vi.hoisted(() => ({
   apiAdminEditTeam: vi.fn(),
   apiAdminRemoveTeam: vi.fn(),
   apiAdminRemoveMember: vi.fn(),
+  apiWithdrawTeam: vi.fn(),
   apiTemplateCreate: vi.fn(),
 }))
 // The requests are mocked, the permissions follow the logged in user like in the app
@@ -146,6 +147,7 @@ const TournamentTeams = defineComponent({
     'removeTeam',
     'addMember',
     'adminCheckIn',
+    'withdraw',
   ],
   setup:
     (props, { emit }) =>
@@ -186,6 +188,9 @@ const TournamentTeams = defineComponent({
         }),
         button('teams admin check in', () => {
           emit('adminCheckIn', team, true)
+        }),
+        button('teams withdraw', () => {
+          emit('withdraw', team)
         }),
       ])
     },
@@ -422,6 +427,7 @@ describe('tournament page', () => {
       api.apiAdminEditTeam,
       api.apiAdminRemoveTeam,
       api.apiAdminRemoveMember,
+      api.apiWithdrawTeam,
     ]) {
       request.mockResolvedValue(true)
     }
@@ -1093,6 +1099,22 @@ describe('tournament page', () => {
       await confirm('pages.tournaments.admin.removeTeamDialog.confirm')
 
       expect(api.apiAdminRemoveTeam).toHaveBeenCalledExactlyOnceWith(7, 3)
+      expect(api.apiDetails).toHaveBeenCalledTimes(2)
+    })
+
+    it('drops out a team after asking', async () => {
+      await withTeams(RUNNING)
+
+      await click('teams withdraw')
+      expect(
+        await screen.findByText(
+          'pages.tournaments.admin.withdrawTeamDialog.header',
+        ),
+      ).toBeInTheDocument()
+      expect(api.apiWithdrawTeam).not.toHaveBeenCalled()
+      await confirm('pages.tournaments.admin.withdrawTeamDialog.confirm')
+
+      expect(api.apiWithdrawTeam).toHaveBeenCalledExactlyOnceWith(7, 3)
       expect(api.apiDetails).toHaveBeenCalledTimes(2)
     })
 

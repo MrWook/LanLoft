@@ -62,6 +62,7 @@
         @edit-seeds="isSeedsDialogOpen = true"
         @remove-member="askRemoveMember"
         @remove-team="askRemoveTeam"
+        @withdraw="askWithdraw"
         @add-member="openAddMember"
         @admin-check-in="onAdminCheckIn"
       />
@@ -412,6 +413,20 @@ const askRemoveTeam = (team: TournamentDetailsTeam) => {
     confirmText: $i18n.t('pages.tournaments.admin.removeTeamDialog.confirm'),
     action: async () => {
       await reloadAfter($tournaments.apiAdminRemoveTeam(id.value, team.id))
+    },
+  })
+}
+
+// A team that drops out stays in the table with the rounds it played, and is no longer drawn
+const askWithdraw = (team: TournamentDetailsTeam) => {
+  ask({
+    title: $i18n.t('pages.tournaments.admin.withdrawTeamDialog.header'),
+    text: $i18n.t('pages.tournaments.admin.withdrawTeamDialog.text', {
+      name: team.name,
+    }),
+    confirmText: $i18n.t('pages.tournaments.admin.withdrawTeamDialog.confirm'),
+    action: async () => {
+      await reloadAfter($tournaments.apiWithdrawTeam(id.value, team.id))
     },
   })
 }

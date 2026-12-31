@@ -421,6 +421,25 @@ describe('settingsSummary', () => {
     })
   })
 
+  describe('swiss', () => {
+    it('should name neither rounds that follow the teams nor a missing top cut', () => {
+      expect(summary(TournamentMode.SWISS)).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+      ])
+    })
+
+    it('should name the rounds, the best of and the top cut', () => {
+      expect(
+        summary(TournamentMode.SWISS, { rounds: 5, bestOf: 3, topCut: 4 }),
+      ).toEqual([
+        { key: `${settingsKey}.teamSize`, params: { n: 1 } },
+        { key: `${settingsKey}.rounds`, params: { n: 5 } },
+        { key: `${settingsKey}.bestOf`, params: { n: 3 } },
+        { key: `${settingsKey}.topCut`, params: { n: 4 } },
+      ])
+    })
+  })
+
   describe('double elimination', () => {
     it('should name the best of only when it is more than one', () => {
       expect(summary(TournamentMode.DOUBLE_ELIMINATION)).toEqual([

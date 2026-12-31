@@ -186,6 +186,15 @@ const requests: [string, (tournaments: Tournaments) => unknown, unknown[]][] = [
     ['/gaming/tournaments/3/admin/teams/5', { method: 'delete' }],
   ],
   [
+    'drop a team out of a Swiss tournament',
+    (t) => t.apiWithdrawTeam(3, 5),
+    [
+      '/gaming/tournaments/3/admin/teams/5/withdraw',
+      { method: 'post' },
+      `${messages}.withdrawTeam`,
+    ],
+  ],
+  [
     'add a member to a team as an admin',
     (t) => t.apiAdminAddMember(3, 5, { guestName: 'Ben' }),
     [
@@ -307,6 +316,7 @@ const permissions = [
   ['isAllowedToRenameTeam', 'tournamentTeamRename'],
   ['isAllowedToKick', 'tournamentTeamKick'],
   ['isAllowedToRemoveTeam', 'tournamentTeamRemove'],
+  ['isAllowedToWithdraw', 'tournamentTeamWithdraw'],
   ['isAllowedToAddMember', 'tournamentMemberAdd'],
   ['isAllowedToRemoveMember', 'tournamentMemberRemove'],
   ['isAllowedToEditSeeds', 'tournamentSeedsEdit'],

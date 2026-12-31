@@ -27,6 +27,7 @@ const {
   DOUBLE_ELIMINATION,
   GROUPS_PLAYOFFS,
   ROUND_ROBIN,
+  SWISS,
   FFA_RANK_POINTS,
   FFA_SCORE,
 } = TournamentMode
@@ -215,6 +216,35 @@ describe('TournamentStandings', () => {
 
       expect(screen.getByText(hint)).toBeInTheDocument()
       expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('swiss', () => {
+    it('should show the Swiss table with its tiebreaks once a team has a place', () => {
+      renderStandings(SWISS, {
+        standings: [
+          createStandingRow(2, {
+            place: 1,
+            played: 1,
+            wins: 1,
+            points: 1,
+            tiebreaks: { buchholz: 0, medianBuchholz: 0, sonnebornBerger: 0 },
+          }),
+          createStandingRow(1, {
+            place: 2,
+            played: 1,
+            losses: 1,
+            points: 0,
+            tiebreaks: { buchholz: 1, medianBuchholz: 1, sonnebornBerger: 0 },
+          }),
+        ],
+      })
+
+      expect(headerTexts()).toContain('pages.tournaments.table.buchholz')
+      expect(tableRows().map((row) => cellTexts(row).slice(0, 2))).toEqual([
+        ['1', 'Team 2'],
+        ['2', 'Team 1'],
+      ])
     })
   })
 

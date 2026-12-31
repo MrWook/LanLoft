@@ -503,7 +503,9 @@
         "place": "Place {from}",
         "group": "Group {name}",
         "playoffs": "Playoffs",
-        "ffaRound": "Round {n}"
+        "ffaRound": "Round {n}",
+        "swissRound": "Swiss round {n}",
+        "topCut": "Top cut"
       },
       "brackets": {
         "main": "Bracket",
@@ -537,7 +539,14 @@
         "drawsFull": "Draws",
         "lossesFull": "Losses",
         "differenceFull": "Difference",
-        "pointsFull": "Points"
+        "pointsFull": "Points",
+        "buchholz": "Bh.",
+        "buchholzFull": "Buchholz: the points of the opponents",
+        "medianBuchholz": "MBh.",
+        "medianBuchholzFull": "Median Buchholz: the points of the opponents without the best and the worst one",
+        "sonnebornBerger": "SB",
+        "sonnebornBergerFull": "Sonneborn-Berger: the points of the beaten opponents and half of the ones of a draw",
+        "withdrawn": "dropped out"
       },
       "leaderboard": {
         "header": "Leaderboard"
@@ -567,7 +576,8 @@
         "points": "Points: win {win}, draw {draw}, loss {loss}",
         "rounds": "{n} round | {n} rounds",
         "pointsPerRank": "Points per rank: {points}",
-        "inGameScore": "The score from the game counts"
+        "inGameScore": "The score from the game counts",
+        "topCut": "The best {n} play a top cut"
       },
       "teams": {
         "header": "Teams",
@@ -668,7 +678,13 @@
           "text": "Move “{name}” back to draft? Then only those who edit tournaments see it, and nobody can sign up or check in. The teams and their check-ins stay.",
           "confirm": "Back to draft"
         },
-        "saveAsTemplate": "Save as template"
+        "saveAsTemplate": "Save as template",
+        "withdrawTeam": "Drop out",
+        "withdrawTeamDialog": {
+          "header": "Drop out",
+          "text": "Take “{name}” out of the next rounds? The team keeps the rounds it played and loses the ones it misses. This can’t be undone.",
+          "confirm": "Drop out"
+        }
       },
       "match": {
         "header": "Match",
@@ -754,7 +770,11 @@
         },
         "template": "Template",
         "templateHint": "Fills the form, which you can still change",
-        "templateGameMissing": "The game of this template was removed. Select another one."
+        "templateGameMissing": "The game of this template was removed. Select another one.",
+        "topCut": "Top cut",
+        "topCutNone": "None",
+        "topCutHint": "The best teams of the table play a single elimination after the rounds",
+        "roundsSwissHint": "Leave empty to play as many rounds as the teams need for one team without a loss"
       },
       "messages": {
         "setStatus": {
@@ -804,6 +824,9 @@
         },
         "streamMatch": {
           "success": "The match on stream is saved."
+        },
+        "withdrawTeam": {
+          "success": "The team dropped out."
         }
       },
       "home": {

@@ -62,6 +62,15 @@
         </td>
         <td class="tournament-table__team">
           {{ entry.name ?? $t('pages.tournaments.match.unknownTeam') }}
+          <VChip
+            v-if="entry.isWithdrawn"
+            class="tournament-table__withdrawn"
+            size="x-small"
+            variant="tonal"
+            data-testid="tournament-table-withdrawn"
+          >
+            {{ $t('pages.tournaments.table.withdrawn') }}
+          </VChip>
           <span v-if="entry.isOwn" class="d-sr-only">
             {{ $t('pages.tournaments.teams.ownTeam') }}
           </span>
@@ -84,6 +93,7 @@ import { mdiArrowRightBold } from '@mdi/js'
 import type { TournamentTableColumn } from '~/components/pages/gaming/tournaments/tournamentTableColumn'
 import type { TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
+import { TournamentTeamStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 interface Props {
   // best first
@@ -104,12 +114,17 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const entries = computed(() =>
-  props.rows.map((row, index) => ({
-    row,
-    name: props.teams.find((team) => team.id === row.teamId)?.name,
-    isOwn: row.teamId === props.ownTeamId,
-    isAdvancing: index < props.advanceCount,
-  })),
+  props.rows.map((row, index) => {
+    const team = props.teams.find(({ id }) => id === row.teamId)
+    return {
+      row,
+      name: team?.name,
+      isOwn: row.teamId === props.ownTeamId,
+      isAdvancing: index < props.advanceCount,
+      // A team that dropped out of a Swiss tournament keeps its row, the rounds it missed count as lost
+      isWithdrawn: team?.status === TournamentTeamStatus.WITHDRAWN,
+    }
+  }),
 )
 </script>
 
@@ -162,6 +177,10 @@ $place-width: 5rem;
   overflow-wrap: break-word;
   hyphens: auto;
   border-inline-end: var(--arena-seam);
+}
+
+.tournament-table__withdrawn {
+  margin-inline-start: 4px;
 }
 
 .tournament-table__total {

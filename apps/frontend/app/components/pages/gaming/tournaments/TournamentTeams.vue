@@ -92,6 +92,16 @@
               data-testid="team-remove"
               @click="$emit('removeTeam', team)"
             />
+            <VBtn
+              v-if="canWithdraw(team)"
+              :icon="mdiFlagOutline"
+              :aria-label="$t('pages.tournaments.admin.withdrawTeam')"
+              :title="$t('pages.tournaments.admin.withdrawTeam')"
+              density="compact"
+              variant="plain"
+              data-testid="team-withdraw"
+              @click="$emit('withdraw', team)"
+            />
           </template>
           <template #widget-content>
             <div class="team-card__chips">
@@ -285,6 +295,7 @@ import {
   mdiCloseCircleOutline,
   mdiCrown,
   mdiDeleteOutline,
+  mdiFlagOutline,
   mdiFormatListNumbered,
   mdiLogout,
   mdiPencil,
@@ -301,6 +312,8 @@ import type {
   TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
+  TournamentMatchStage,
+  TournamentMode,
   TournamentStatus,
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
@@ -321,6 +334,7 @@ defineEmits<{
   editSeeds: []
   removeMember: [team: TournamentDetailsTeam, member: Member]
   removeTeam: [team: TournamentDetailsTeam]
+  withdraw: [team: TournamentDetailsTeam]
   addMember: [team: TournamentDetailsTeam]
   adminCheckIn: [team: TournamentDetailsTeam, checkedIn: boolean]
 }>()
@@ -380,6 +394,17 @@ const canEditSeeds = computed(
 const canRemoveTeam = computed(
   () => isBeforeStart.value && $tournaments.isAllowedToRemoveTeam.value,
 )
+
+// A team drops out of a running Swiss tournament only during its rounds: the top cut is a bracket, where a team that
+// stops playing loses its match instead
+const canWithdraw = (team: TournamentDetailsTeam) =>
+  props.details.tournament.mode === TournamentMode.SWISS &&
+  status.value === TournamentStatus.RUNNING &&
+  team.status === TournamentTeamStatus.PLAYING &&
+  !props.details.matches.some(
+    (match) => match.stage === TournamentMatchStage.PLAYOFFS,
+  ) &&
+  $tournaments.isAllowedToWithdraw.value
 
 const hasFreeSlot = (team: TournamentDetailsTeam) =>
   team.members.length < teamSize.value
