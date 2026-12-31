@@ -54,6 +54,7 @@ import DutyShiftsTestRepository from '~/tests/db/repositories/DutyShiftsTest'
 import GameServersTestRepository from '~/tests/db/repositories/GameServersTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
 import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
 } from '~/tests/setup/createIsolatedDatabase'
 
@@ -205,7 +206,7 @@ describe('wipeParty', () => {
     userId = (await users.seedEntry({ permissionGroupId })).id
     otherUserId = (await users.seedEntry({ permissionGroupId })).id
     await seedParty()
-  })
+  }, ISOLATED_DATABASE_TIMEOUT)
 
   afterAll(async () => {
     await isolated.stop()

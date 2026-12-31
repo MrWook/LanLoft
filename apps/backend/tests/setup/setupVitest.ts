@@ -8,7 +8,12 @@ import os from 'node:os'
 import { isAgent } from 'std-env'
 
 export default async function setup() {
-  const container = await new MariaDbContainer('mariadb:11.4.2').start()
+  // Every DDL statement of a migration syncs to the disk, and the full server and each isolated database run all
+  // migrations while the other specs run, which made their hooks time out. The data of a test run may be lost anyway,
+  // so it lives in memory.
+  const container = await new MariaDbContainer('mariadb:11.4.2')
+    .withTmpFs({ '/var/lib/mysql': 'rw' })
+    .start()
 
   const connection = await mysql.createConnection({
     host: container.getHost(),

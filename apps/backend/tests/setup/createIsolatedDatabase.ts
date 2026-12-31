@@ -11,6 +11,10 @@ export interface IsolatedDatabase {
   stop: () => Promise<void>
 }
 
+// Every migration runs again for the new database, which takes longer than a hook may while the other specs keep the
+// server busy, so the spec's beforeAll waits this long.
+export const ISOLATED_DATABASE_TIMEOUT = 60_000
+
 // A migrated database no other spec touches, for a spec that counts or empties whole tables. The test user may create
 // the databases named `isolated_*` only (setupVitest).
 export default async function createIsolatedDatabase(): Promise<IsolatedDatabase> {
@@ -25,14 +29,27 @@ export default async function createIsolatedDatabase(): Promise<IsolatedDatabase
   await admin.query(`CREATE DATABASE \`${name}\``)
   await admin.end()
 
+  const drop = async () => {
+    const cleanup = await mysql.createConnection(options)
+    await cleanup.query(`DROP DATABASE \`${name}\``)
+    await cleanup.end()
+  }
+
   const connection = await mysql.createConnection({
     ...options,
     database: name,
   })
   const db = drizzle({ client: connection })
-  await migrate(db, {
-    migrationsFolder: path.join(__dirname, '../../src/db/migrations'),
-  })
+  // A failed migration never reaches the spec's stop, so the database is dropped here, or it would outlive the run.
+  try {
+    await migrate(db, {
+      migrationsFolder: path.join(__dirname, '../../src/db/migrations'),
+    })
+  } catch (error) {
+    await connection.end()
+    await drop()
+    throw error
+  }
 
   const others: mysql.Connection[] = []
 
@@ -49,9 +66,7 @@ export default async function createIsolatedDatabase(): Promise<IsolatedDatabase
           await open.end()
         }),
       )
-      const cleanup = await mysql.createConnection(options)
-      await cleanup.query(`DROP DATABASE \`${name}\``)
-      await cleanup.end()
+      await drop()
     },
   }
 }
