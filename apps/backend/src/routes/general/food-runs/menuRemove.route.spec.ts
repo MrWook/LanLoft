@@ -70,6 +70,19 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
     expect(audits[0]).toBeUndefined()
   })
 
+  it("should not audit the host who acts on someone else's dish as staff", async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'removeMenuItem').mockResolvedValue({
+      isOwn: false,
+    })
+    const { audits, prepare } = captureAudits()
+
+    const response = await call(ATTENDEE, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(audits[0]).toBeUndefined()
+  })
+
   it('should pass a manager who is not the host as such and audit it as staff', async () => {
     vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
     mockPermission(true)

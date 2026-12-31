@@ -24,6 +24,7 @@ import PollRepository from '~/src/db/repository/Poll'
 import TimetableRepository from '~/src/db/repository/Timetable'
 import UsersRepository from '~/src/db/repository/Users'
 import TournamentRepository from '~/src/db/repository/Tournament'
+import foodRunLinesTable from '~/src/db/schema/foodRuns/foodRunLines'
 import foodRunMenuItemsTable from '~/src/db/schema/foodRuns/foodRunMenuItems'
 import usersTable from '~/src/db/schema/users'
 import createIsolatedDatabase, {
@@ -127,6 +128,17 @@ describe('simulation actions', () => {
     }
 
     expect(added.length).toBeGreaterThan(0)
+    const [dish] = added
+    const ordered = await fastify.db
+      .select()
+      .from(foodRunLinesTable)
+      .where(eq(foodRunLinesTable.menuItemId, dish.id))
+    expect(ordered).toContainEqual(
+      expect.objectContaining({
+        foodRunId: dish.foodRunId,
+        userId: dish.addedByUserId,
+      }),
+    )
   }, 120_000)
 
   it('the poll action leaves a real poll with the title of its own alone', async () => {

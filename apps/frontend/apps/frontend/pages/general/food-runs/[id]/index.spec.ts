@@ -528,6 +528,29 @@ describe('food run page', () => {
       expect(screen.queryByTestId('food-run-menu-add-own')).toBeNull()
     })
 
+    it.each([FoodRunStatus.ORDERED, FoodRunStatus.CANCELED])(
+      'offers a manager no change of a dish once the run is %s',
+      async (status) => {
+        get.mockResolvedValue(createRun({ menu, canManage: true, status }))
+        await renderPage()
+
+        // The join form, which lists the dishes with their icons, shows only while the run is open.
+        expect(screen.queryAllByTestId('food-run-menu-item-edit')).toEqual([])
+        expect(screen.queryAllByTestId('food-run-menu-item-remove')).toEqual([])
+      },
+    )
+
+    it('offers an adder no change of their dish after the deadline', async () => {
+      get.mockResolvedValue(
+        createRun({ menu, deadline: '2020-11-24T19:00:00.000Z' }),
+      )
+      await renderPage()
+
+      expect(screen.getAllByTestId('food-run-join-row')).toHaveLength(3)
+      expect(screen.queryAllByTestId('food-run-menu-item-edit')).toEqual([])
+      expect(screen.queryAllByTestId('food-run-menu-item-remove')).toEqual([])
+    })
+
     it('shows a hint for an empty menu', async () => {
       get.mockResolvedValue(createRun({ menu: [] }))
       await renderPage()
