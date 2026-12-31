@@ -58,23 +58,41 @@ const findPushManager = async () => {
   return registration?.pushManager
 }
 
-// Called by the logout while the session still exists: the server must not keep pushing to this browser for the
-// next person who uses it, and the switch starts off again. Never throws, the logout has to go on.
-export const forgetNotifications = async () => {
+// Unsubscribes this browser from push without telling the server, which drops the dead endpoint on its next push.
+// For a subscription a session left behind when it ended without a logout: the next person on this browser must not
+// get its pushes, and the tab shows no notification of its own while one exists. Never throws.
+export const dropPushSubscription = async () => {
   try {
-    const subscription = await (
-      await findRegistration()
-    )?.pushManager.getSubscription()
-    if (subscription) {
-      const { endpoint } = subscription
-      await useApiCall<unknown>(apiPath, {
-        method: 'delete',
-        body: { endpoint } satisfies PushUnsubscribeBodySchema,
-      })
-      await subscription.unsubscribe()
-    }
+    await (
+      await (await findRegistration())?.pushManager.getSubscription()
+    )?.unsubscribe()
   } catch (error) {
     console.warn('Removing the web push subscription failed', error)
+  }
+}
+
+// Called by the logout: the server must not keep pushing to this browser for the next person who uses it, and the
+// switch starts off again. Only a session that still exists can delete the subscription on the server, an expired one
+// just drops it in the browser. Never throws, the logout has to go on.
+export const forgetNotifications = async (hasSession = true) => {
+  if (hasSession) {
+    try {
+      const subscription = await (
+        await findRegistration()
+      )?.pushManager.getSubscription()
+      if (subscription) {
+        const { endpoint } = subscription
+        await useApiCall<unknown>(apiPath, {
+          method: 'delete',
+          body: { endpoint } satisfies PushUnsubscribeBodySchema,
+        })
+        await subscription.unsubscribe()
+      }
+    } catch (error) {
+      console.warn('Removing the web push subscription failed', error)
+    }
+  } else {
+    await dropPushSubscription()
   }
   try {
     findStorage()?.removeItem(STORAGE_KEY)

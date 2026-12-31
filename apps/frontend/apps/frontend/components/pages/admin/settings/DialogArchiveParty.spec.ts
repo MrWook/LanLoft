@@ -200,6 +200,41 @@ describe('DialogArchiveParty', () => {
     expect(archiveCalls()[0][1].body).toMatchObject({ acceptOpenMoney: true })
   })
 
+  it('asks again with the confirmation when the server refuses open money the recap hid', async () => {
+    // Without the order report the recap carries no money, so only the refusal tells of it.
+    const { recap } = liveRecap()
+    mockApi({ live: { recap: { ...recap, money: undefined } } })
+    const mockedApi = vi.mocked(useApiCall)
+    const answer = mockedApi.getMockImplementation()!
+    mockedApi.mockImplementation(async (url, options, messagePath, onError) => {
+      const body = options.body as { acceptOpenMoney?: boolean } | undefined
+      if (url === '/admin/parties/archive' && !body?.acceptOpenMoney) {
+        onError?.('partyOpenMoney')
+        return null
+      }
+      return answer(url, options, messagePath, onError)
+    })
+    await renderDialog()
+    await typeName()
+    await waitFor(() => expect(submit()).toBeEnabled())
+    expect(screen.queryByTestId('archive-open-money')).not.toBeInTheDocument()
+
+    await userEvent.click(submit())
+
+    await screen.findByTestId('archive-open-money-hidden')
+    expect(submit()).toBeDisabled()
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.archive.acceptOpenMoney'),
+    )
+    await waitFor(() => expect(submit()).toBeEnabled())
+    await userEvent.click(submit())
+
+    await waitFor(() => {
+      expect(archiveCalls()).toHaveLength(2)
+    })
+    expect(archiveCalls()[1][1].body).toMatchObject({ acceptOpenMoney: true })
+  })
+
   it('hides the open money section when nothing is open', async () => {
     mockApi()
     await renderDialog()

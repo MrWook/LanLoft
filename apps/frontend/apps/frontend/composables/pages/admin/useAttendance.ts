@@ -30,7 +30,8 @@ export default function useAttendance() {
 
   const entries = ref<AttendanceEntry[]>([])
   const counts = ref({ active: 0, paid: 0, checkedIn: 0 })
-  const search = ref('')
+  // Vuetify's clear button sets the field to null.
+  const search = ref<string | null>('')
   // tells the empty list of the first load from a list nobody is on
   const isLoaded = ref(false)
   // The page keys its switches by it. A failed toggle leaves the list as it was, so the reload changes nothing and the
@@ -51,7 +52,7 @@ export default function useAttendance() {
   }
 
   const filtered = computed(() => {
-    const needle = normalize(search.value.trim())
+    const needle = normalize((search.value ?? '').trim())
     if (!needle) {
       return entries.value
     }

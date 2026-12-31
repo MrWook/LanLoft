@@ -18,7 +18,8 @@ export default function useAttendees() {
   }
 
   const attendees = ref<AttendeeEntry[]>([])
-  const search = ref('')
+  // Vuetify's clear button sets the field to null.
+  const search = ref<string | null>('')
   // tells the empty list of the first load from a list nobody is on
   const isLoaded = ref(false)
 
@@ -32,7 +33,7 @@ export default function useAttendees() {
   }
 
   const filtered = computed(() => {
-    const needle = search.value.trim().toLowerCase()
+    const needle = (search.value ?? '').trim().toLowerCase()
     if (!needle) {
       return attendees.value
     }

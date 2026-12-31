@@ -92,6 +92,17 @@ describe('useAttendees', () => {
     expect($attendees.filtered.value).toEqual([])
   })
 
+  it('should list everyone when the search is cleared to null', async () => {
+    const $attendees = useAttendees()
+    await $attendees.load()
+    $attendees.search.value = 'nobody'
+
+    $attendees.search.value = null
+
+    expect($attendees.filtered.value).toEqual($attendees.attendees.value)
+    expect($attendees.filtered.value).not.toEqual([])
+  })
+
   it('should tell whether the user may list the attendees', () => {
     expect(useAttendees().isAllowedToList.value).toBe(false)
 

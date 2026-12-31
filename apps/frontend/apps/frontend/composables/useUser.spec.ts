@@ -2,11 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MeStatus } from '@repo/shared/src/api/authenticate/me.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import useApiCall from '~/composables/utils/useApiCall'
-import { forgetNotifications } from '~/composables/utils/useNotificationOptIn'
+import {
+  dropPushSubscription,
+  forgetNotifications,
+} from '~/composables/utils/useNotificationOptIn'
 import useUser from './useUser'
 
 vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/composables/utils/useNotificationOptIn', () => ({
+  dropPushSubscription: vi.fn(),
   forgetNotifications: vi.fn(),
 }))
 
@@ -83,6 +87,28 @@ describe('useUser', () => {
       await login({ username: 'admin', password: 'secret' })
 
       expect(user.value.mustChangePassword).toBe(true)
+    })
+
+    // a session that expired while the browser was closed left its subscription, the next user must not get its pushes
+    it('should drop the push subscription a previous session left before the session starts', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        username: 'guest',
+        userId: 2,
+        exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: false,
+        permissions,
+      })
+      let isLoggedInWhenDropped: boolean | undefined
+      const { user, login } = useUser()
+      vi.mocked(dropPushSubscription).mockImplementation(async () => {
+        isLoggedInWhenDropped = user.value.isLoggedIn
+      })
+
+      await login({ username: 'guest', password: 'secret' })
+
+      expect(dropPushSubscription).toHaveBeenCalledOnce()
+      expect(isLoggedInWhenDropped).toBe(false)
+      expect(user.value.userId).toBe(2)
     })
 
     it('should stay logged out when the login failed', async () => {
@@ -178,20 +204,25 @@ describe('useUser', () => {
 
       await logout()
 
-      expect(forgetNotifications).toHaveBeenCalledOnce()
+      expect(forgetNotifications).toHaveBeenCalledExactlyOnceWith()
       expect(
         vi.mocked(forgetNotifications).mock.invocationCallOrder[0],
       ).toBeLessThan(vi.mocked(useApiCall).mock.invocationCallOrder[0])
     })
 
-    it('should not forget the notifications of an expired session', async () => {
+    // the subscription and the switch of an expired session would stay for the next user on this browser
+    it('should forget the notifications of an expired session in the browser only', async () => {
       vi.mocked(useApiCall).mockResolvedValue(true)
       const { user, logout } = useUser()
       user.value = { ...loggedInUser, exp: '2026-10-15T11:00:00.000Z' }
 
       await logout()
 
-      expect(forgetNotifications).not.toHaveBeenCalled()
+      expect(forgetNotifications).toHaveBeenCalledExactlyOnceWith(false)
+      // the request goes first, the server rendering needs the Nuxt context an await before it would lose
+      expect(vi.mocked(useApiCall).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(forgetNotifications).mock.invocationCallOrder[0],
+      )
     })
 
     it('should not forget the notifications when nobody is logged in', async () => {

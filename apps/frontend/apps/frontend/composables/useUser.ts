@@ -1,5 +1,8 @@
 import useApiCall from '~/composables/utils/useApiCall'
-import { forgetNotifications } from '~/composables/utils/useNotificationOptIn'
+import {
+  dropPushSubscription,
+  forgetNotifications,
+} from '~/composables/utils/useNotificationOptIn'
 import {
   type LoginBodySchema,
   type LoginPayloadSchema,
@@ -64,9 +67,10 @@ export default () => {
       method: 'post' as const,
     }
 
-    // the push subscription is deleted while the session still exists; a session that is already gone or expired (the
-    // one of checkUser and of the auth middleware, which does not wait for the logout) has nothing to delete it with
-    if (user.value.isLoggedIn && !checkExpiration(user.value.exp)) {
+    // the push subscription is deleted on the server while the session still exists
+    const wasLoggedIn = user.value.isLoggedIn
+    const hasSession = wasLoggedIn && !checkExpiration(user.value.exp)
+    if (hasSession) {
       await forgetNotifications()
     }
     const response = await useApiCall<LogoutPayloadSchema>(
@@ -78,6 +82,13 @@ export default () => {
     )
     if (response) {
       resetState()
+    }
+    // A session that is already gone or expired (the one of checkUser and of the auth middleware, which does not wait
+    // for the logout) has nothing to delete the subscription with, so the browser only drops it, or the next user on it
+    // would get this one's pushes. It runs after the request, which needs the Nuxt context an await before it would
+    // lose on the server.
+    if (wasLoggedIn && !hasSession) {
+      await forgetNotifications(false)
     }
   }
 
@@ -113,7 +124,10 @@ export default () => {
     return true
   }
 
-  const startSession = (session: LoginPayloadSchema) => {
+  // A subscription in the browser before a login belongs to a session that ended without a logout, e.g. one that
+  // expired while the browser was closed, so it goes before the new user's pushes could mix with it.
+  const startSession = async (session: LoginPayloadSchema) => {
+    await dropPushSubscription()
     user.value.exp = session.exp
     user.value.username = session.username
     user.value.userId = session.userId
@@ -139,7 +153,7 @@ export default () => {
     if (!response) {
       return false
     }
-    startSession(response)
+    await startSession(response)
     return true
   }
 
@@ -163,7 +177,7 @@ export default () => {
       return null
     }
     if (response.session) {
-      startSession(response.session)
+      await startSession(response.session)
     }
     return response.status
   }

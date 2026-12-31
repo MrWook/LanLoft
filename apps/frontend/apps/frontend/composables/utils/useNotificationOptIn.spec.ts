@@ -5,6 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import useApiCall from '~/composables/utils/useApiCall'
 import useSettings from '~/composables/useSettings'
 import useNotificationOptIn, {
+  dropPushSubscription,
   forgetNotifications,
 } from './useNotificationOptIn'
 
@@ -442,6 +443,45 @@ describe('useNotificationOptIn', () => {
 
       expect(console.warn).toHaveBeenCalledOnce()
       expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    })
+  })
+
+  describe('forgetNotifications without a session', () => {
+    // an expired session can no longer delete it on the server, which drops the dead endpoint on its next push
+    it('should unsubscribe and clear the flag without asking the server', async () => {
+      stubServiceWorker()
+      localStorage.setItem(STORAGE_KEY, 'true')
+      getSubscription.mockResolvedValue(subscription)
+
+      await forgetNotifications(false)
+
+      expect(useApiCall).not.toHaveBeenCalled()
+      expect(unsubscribe).toHaveBeenCalledOnce()
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    })
+  })
+
+  describe('dropPushSubscription', () => {
+    it('should unsubscribe without asking the server and keep the switch', async () => {
+      stubServiceWorker()
+      localStorage.setItem(STORAGE_KEY, 'true')
+      getSubscription.mockResolvedValue(subscription)
+
+      await dropPushSubscription()
+
+      expect(useApiCall).not.toHaveBeenCalled()
+      expect(unsubscribe).toHaveBeenCalledOnce()
+      expect(localStorage.getItem(STORAGE_KEY)).toBe('true')
+    })
+
+    it('should not throw when unsubscribing fails', async () => {
+      stubServiceWorker()
+      getSubscription.mockResolvedValue(subscription)
+      unsubscribe.mockRejectedValue(new Error('gone'))
+
+      await expect(dropPushSubscription()).resolves.toBeUndefined()
+
+      expect(console.warn).toHaveBeenCalledOnce()
     })
   })
 

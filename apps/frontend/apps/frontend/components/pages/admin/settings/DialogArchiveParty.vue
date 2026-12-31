@@ -15,13 +15,18 @@
           data-testid="archive-open-money"
         >
           <strong>{{ $t('pages.settings.archive.openMoneyTitle') }}</strong>
-          <div>
-            {{ $t('pages.settings.archive.outstanding') }}:
-            {{ $n(outstanding / 100, 'currency') }}
-          </div>
-          <div>
-            {{ $t('pages.settings.archive.unpaid') }}:
-            {{ $n(unpaid / 100, 'currency') }}
+          <template v-if="live?.money">
+            <div>
+              {{ $t('pages.settings.archive.outstanding') }}:
+              {{ $n(outstanding / 100, 'currency') }}
+            </div>
+            <div>
+              {{ $t('pages.settings.archive.unpaid') }}:
+              {{ $n(unpaid / 100, 'currency') }}
+            </div>
+          </template>
+          <div v-else data-testid="archive-open-money-hidden">
+            {{ $t('pages.settings.archive.openMoneyHidden') }}
           </div>
           <VCheckbox
             v-model="acceptOpenMoney"
@@ -105,6 +110,9 @@ const { exportDatabase } = useDatabaseExport()
 const isLoading = ref(false)
 const typedName = ref('')
 const acceptOpenMoney = ref(false)
+// The recap carries the money only for a holder of the order report, so an admin without it learns of open money
+// from the refused archive.
+const isOpenMoneyRefused = ref(false)
 const nextName = ref('')
 const nextStart = ref('')
 const nextEnd = ref('')
@@ -126,7 +134,9 @@ const unpaid = computed(() => {
   )
 })
 const hasOpenMoney = computed(() => {
-  return outstanding.value !== 0 || unpaid.value !== 0
+  return (
+    isOpenMoneyRefused.value || outstanding.value !== 0 || unpaid.value !== 0
+  )
 })
 const isEndValid = computed(() => {
   return !nextStart.value || !nextEnd.value || nextEnd.value > nextStart.value
@@ -154,6 +164,7 @@ watch(
     }
     typedName.value = ''
     acceptOpenMoney.value = false
+    isOpenMoneyRefused.value = false
     currentName.value = settings.value.config.name
     nextName.value = settings.value.config.name
     nextStart.value = toDay(settings.value.config.lanPartyStart)
@@ -192,6 +203,11 @@ const archive = async () => {
       },
     },
     'pages.settings.archive',
+    (code) => {
+      if (code === 'partyOpenMoney') {
+        isOpenMoneyRefused.value = true
+      }
+    },
   )
   isLoading.value = false
   if (result) {

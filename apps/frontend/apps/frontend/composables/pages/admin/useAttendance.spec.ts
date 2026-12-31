@@ -65,6 +65,17 @@ describe('useAttendance', () => {
     expect($attendance.filtered.value).toHaveLength(3)
   })
 
+  it('should list everyone when the search is cleared to null', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+    const $attendance = useAttendance()
+    await $attendance.load()
+    $attendance.search.value = 'zoe'
+
+    $attendance.search.value = null
+
+    expect($attendance.filtered.value).toEqual(payload.users)
+  })
+
   it('should send only the paid key when toggling paid', async () => {
     vi.mocked(useApiCall).mockResolvedValue(payload)
     const $attendance = useAttendance()
