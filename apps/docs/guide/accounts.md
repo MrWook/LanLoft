@@ -83,5 +83,6 @@ first. Changing your own password in a view keeps the view, and logging out ends
 Their **Profile** page has a tab per topic. Under **Profile** attendees set a nickname, a clan tag and their Steam,
 Discord, Battle.net and Epic names; under **Account** they change their password, download their data and delete their
 account; under **Notifications** they choose which notifications they get; under **Home page** they order and hide the
-sections of the home page; and under **Chat** they lift the blocks they set.
+sections of the home page; and under **Chat** they lift the blocks they set. When their own order can't be loaded,
+the home page says so above the default order and keeps a change from being saved until it loads.
 :::

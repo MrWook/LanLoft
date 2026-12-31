@@ -46,7 +46,8 @@ background, and they need no login. Each one is a **Browser** source in OBS:
 The `<id>` is the number at the end of the tournament's address. The overlays follow changes by themselves, so you
 never reload them. A tournament that is still a draft, or that doesn't exist, shows nothing; one in registration or check-in shows
 the waiting line of the match view, and nothing in the bracket and standings views. The ticker shows nothing
-without an announcement, and leaves out those that go to chosen attendees only.
+without an announcement, and leaves out those that go to chosen attendees only. Now and next and the ticker go by the
+server's time, so a stream PC whose clock is off still shows what runs.
 
 Add these to the address to change the look:
 

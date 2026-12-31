@@ -34,7 +34,10 @@
         "fixed": "always shown",
         "up": "Move {section} up",
         "down": "Move {section} down",
-        "error": "The home page could not be saved."
+        "error": "The home page could not be saved.",
+        "loadFailed": "Your own layout of the home page could not be loaded, so the default order shows.",
+        "notSaved": "Your layout of the home page could not be loaded, so the change was not saved.",
+        "reloaded": "Your layout of the home page has been loaded now. Make the change again."
       },
       "sections": {
         "announcements": "Announcements",

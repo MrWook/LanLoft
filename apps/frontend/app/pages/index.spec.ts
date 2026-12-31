@@ -374,6 +374,36 @@ describe('home page', () => {
       expect(screen.getByTestId('home-rules')).toBeInTheDocument()
     })
 
+    it('should say that the own layout could not be loaded and show the default order meanwhile', async () => {
+      logIn()
+      vi.mocked(useApiCall).mockResolvedValue(null)
+
+      await renderPage(allPages)
+
+      expect(screen.getByTestId('own-layout-load-failed')).toHaveTextContent(
+        'pages.home.layout.loadFailed',
+      )
+      expect(allShownSections()).toEqual([
+        'announcements',
+        ...HOME_SECTIONS,
+        'sponsors',
+      ])
+    })
+
+    it('should show no hint once the own layout arrived', async () => {
+      logIn()
+      vi.mocked(useApiCall).mockResolvedValue({
+        order: null,
+        hiddenSections: [],
+      })
+
+      await renderPage(allPages)
+
+      expect(
+        screen.queryByTestId('own-layout-load-failed'),
+      ).not.toBeInTheDocument()
+    })
+
     it('should leave out a section whose page is switched off although the layout puts it first', async () => {
       logIn()
       vi.mocked(useApiCall).mockResolvedValue({

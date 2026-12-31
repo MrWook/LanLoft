@@ -199,6 +199,9 @@
       data-testid="admin-orders-loading"
     />
 
+    <!-- orders that could not be loaded are not the same as having none either -->
+    <LoadFailed v-else-if="isLoadFailed" :on-retry="refresh" />
+
     <div v-else class="text-center py-8" data-testid="admin-orders-empty">
       <VIcon
         :icon="mdiClipboardTextOutline"
@@ -250,6 +253,7 @@ import {
   mdiMagnify,
 } from '@mdi/js'
 import { refDebounced } from '@vueuse/core'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import OrderLines from '~/components/pages/general/orders/OrderLines.vue'
@@ -340,6 +344,10 @@ const query = computed<OrdersQuery>(() => ({
   search: search.value,
 }))
 
+// The query whose last load failed. Nuxt may keep the data of another query when a load fails, so the failure is
+// noted by its query, and only a later success of the same query clears it.
+const failedQuery = ref<OrdersQuery | null>(null)
+
 const { data, refresh } = await useAsyncData<QueriedOrders | null>(
   'admin-orders-queue',
   async () => {
@@ -351,13 +359,25 @@ const { data, refresh } = await useAsyncData<QueriedOrders | null>(
       requested.status,
       requested.search,
     )
-    return payload && { query: requested, payload }
+    if (!payload) {
+      failedQuery.value = requested
+      return null
+    }
+    if (failedQuery.value && isSameQuery(failedQuery.value, requested)) {
+      failedQuery.value = null
+    }
+    return { query: requested, payload }
   },
 )
+// A first load that failed on the server reaches the browser as null without the handler running there, so the
+// failure is noted for the query shown, or the hydrated queue would claim there are no orders.
+if (data.value === null) {
+  failedQuery.value = query.value
+}
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
-// Until the orders of the chosen query arrive nothing is shown, and a bar says so. When their load fails there is
-// nothing to show, like for a first load that fails.
+// Until the orders of the chosen query arrive nothing is shown, and a bar says so. When their load fails, the first
+// one included, the queue says so and offers to load them again instead of claiming there are none.
 const isSwitching = ref(false)
 watch(query, async (next, previous) => {
   if (isSameQuery(next, previous)) {
@@ -380,6 +400,12 @@ const current = computed(() =>
     : null,
 )
 const orders = computed(() => current.value?.orders ?? [])
+const isLoadFailed = computed(
+  () =>
+    current.value === null &&
+    failedQuery.value !== null &&
+    isSameQuery(failedQuery.value, query.value),
+)
 
 // The pages stay while another page of the same scope, status and search is on its way
 const pageCount = computed(() => {

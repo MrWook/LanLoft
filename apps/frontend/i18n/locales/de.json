@@ -34,7 +34,10 @@
         "fixed": "immer angezeigt",
         "up": "{section} nach oben",
         "down": "{section} nach unten",
-        "error": "Die Startseite konnte nicht gespeichert werden."
+        "error": "Die Startseite konnte nicht gespeichert werden.",
+        "loadFailed": "Deine eigene Anordnung der Startseite konnte nicht geladen werden, du siehst die Standardreihenfolge.",
+        "notSaved": "Deine Anordnung der Startseite konnte nicht geladen werden, die Änderung wurde nicht gespeichert.",
+        "reloaded": "Deine Anordnung der Startseite ist jetzt geladen. Nimm die Änderung bitte noch einmal vor."
       },
       "sections": {
         "announcements": "Ansagen",

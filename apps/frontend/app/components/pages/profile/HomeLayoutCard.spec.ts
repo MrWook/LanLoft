@@ -20,6 +20,8 @@ vi.mock('sortablejs')
 const save = vi.fn()
 const reset = vi.fn()
 const layout = ref(defaultHomeLayout())
+const isLoadFailed = ref(false)
+const retry = vi.fn()
 
 const entry = (id: number, to: string, isActive = true) => ({
   id,
@@ -33,9 +35,13 @@ describe('HomeLayoutCard', () => {
     save.mockReset()
     reset.mockReset()
     layout.value = defaultHomeLayout()
+    isLoadFailed.value = false
+    retry.mockReset()
     vi.mocked(useHomeLayout).mockResolvedValue({
       layout,
       sections: computed(() => []),
+      isLoadFailed: computed(() => isLoadFailed.value),
+      retry,
       save,
       hide: vi.fn(),
       reset,
@@ -60,6 +66,22 @@ describe('HomeLayoutCard', () => {
       entry(3, '/general/rules'),
       entry(4, '/gaming/server', false),
     ])
+  })
+
+  it('should show the hint with a retry in place of the list while the layout could not be loaded', async () => {
+    isLoadFailed.value = true
+    await renderAsyncComponent(HomeLayoutCard)
+
+    expect(screen.getByTestId('own-layout-load-failed')).toHaveTextContent(
+      'pages.home.layout.loadFailed',
+    )
+    expect(screen.queryByTestId('home-section-nowNext')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('home-layout-reset')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('own-layout-load-failed-retry'))
+
+    expect(retry).toHaveBeenCalledTimes(1)
+    expect(save).not.toHaveBeenCalled()
   })
 
   it('should list the sections without a page and those whose page is open, not the others', async () => {
