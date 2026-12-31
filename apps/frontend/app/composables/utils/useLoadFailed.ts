@@ -12,7 +12,8 @@ const useLoadFailed = (data: Ref<unknown>) => {
         hasArrived.value = true
       }
     },
-    { immediate: true },
+    // Synchronous, so an answer that a failed reload replaces within the same tick still counts as arrived.
+    { immediate: true, flush: 'sync' },
   )
   return computed(() => !hasArrived.value && data.value === null)
 }

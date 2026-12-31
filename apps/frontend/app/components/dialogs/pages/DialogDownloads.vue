@@ -123,6 +123,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useDownloads from '~/composables/pages/general/useDownloads'
 import {
   DOWNLOAD_CHECKSUM_PATTERN,
@@ -167,28 +168,24 @@ const resetForm = () => {
 }
 
 // An edit starts from the download as it is, the files stay unless a new one is chosen
-watch(
-  () => props.data,
-  (download) => {
-    if (!download) {
-      resetForm()
-      return
-    }
-    model.value = {
-      ...emptyModel(),
-      name: download.name,
-      description: download.description ?? '',
-      url: download.url ?? '',
-      size:
-        download.url !== null && download.size !== null
-          ? String(download.size)
-          : '',
-      checksum: download.url !== null ? (download.checksum ?? '') : '',
-    }
-    source.value = download.url === null ? 'file' : 'link'
-  },
-  { immediate: true },
-)
+useFillOnOpen(props, (download) => {
+  if (!download) {
+    resetForm()
+    return
+  }
+  model.value = {
+    ...emptyModel(),
+    name: download.name,
+    description: download.description ?? '',
+    url: download.url ?? '',
+    size:
+      download.url !== null && download.size !== null
+        ? String(download.size)
+        : '',
+    checksum: download.url !== null ? (download.checksum ?? '') : '',
+  }
+  source.value = download.url === null ? 'file' : 'link'
+})
 // a file download keeps its file without a new one, a link turned into a file needs one
 const isFileKept = computed(() => props.data?.url === null)
 

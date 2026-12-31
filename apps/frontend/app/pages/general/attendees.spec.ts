@@ -32,12 +32,14 @@ const entry = (id: number, displayName: string): AttendeeEntry => ({
 const mockAttendees = (list: AttendeeEntry[]) => {
   const attendees = ref(list)
   const search = ref('')
+  const isLoadFailed = ref(false)
   const $attendees = {
     isAllowedToList: computed(() => true),
     apiList: vi.fn(),
     load: vi.fn().mockResolvedValue(undefined),
     attendees,
     isLoaded: ref(true),
+    isLoadFailed: computed(() => isLoadFailed.value),
     search,
     filtered: computed(() =>
       attendees.value.filter(({ displayName }) =>
@@ -46,7 +48,10 @@ const mockAttendees = (list: AttendeeEntry[]) => {
     ),
   }
   vi.mocked(useAttendees).mockReturnValue($attendees)
-  return $attendees
+  return {
+    ...$attendees,
+    setLoadFailed: (value: boolean) => (isLoadFailed.value = value),
+  }
 }
 
 describe('attendees page', () => {
@@ -80,6 +85,23 @@ describe('attendees page', () => {
       screen.queryByText('pages.attendees.noAttendees'),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('attendees-loading')).toBeInTheDocument()
+  })
+
+  it('should say that the first load failed and load again on retry', async () => {
+    const $attendees = mockAttendees([])
+    $attendees.isLoaded.value = false
+    $attendees.setLoadFailed(true)
+
+    await renderAsyncComponent(Attendees)
+
+    expect(screen.getByTestId('load-failed')).toHaveTextContent(
+      'fetch.loadFailed',
+    )
+    expect(screen.queryByTestId('attendees-loading')).not.toBeInTheDocument()
+    $attendees.load.mockClear()
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+    expect($attendees.load).toHaveBeenCalledOnce()
   })
 
   it('should tell that nobody is there', async () => {

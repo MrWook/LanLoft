@@ -75,7 +75,7 @@ describe('food run print page', () => {
     expect(vi.mocked(definePageMeta).mock.calls).toContainEqual([
       { layout: false },
     ])
-    expect(get).toHaveBeenCalledWith(5)
+    expect(get).toHaveBeenCalledWith(5, expect.any(Function))
     expect(screen.getByTestId('food-run-print-title')).toHaveTextContent(
       'Pizza',
     )
@@ -91,10 +91,38 @@ describe('food run print page', () => {
   })
 
   it('says so when the run does not exist', async () => {
-    get.mockResolvedValue(null)
+    get.mockImplementation(
+      async (_id: number, onError: (code: unknown) => boolean) => {
+        expect(onError('notFound')).toBe(true)
+        return null
+      },
+    )
     renderComponent(PrintPage)
     await flushPromises()
 
     expect(screen.getByTestId('food-run-not-found')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).toBeNull()
+  })
+
+  it('says that the load failed and loads again on retry', async () => {
+    get.mockImplementation(
+      async (_id: number, onError: (code: unknown) => boolean) => {
+        expect(onError('internalServerError')).toBe(false)
+        return null
+      },
+    )
+    renderComponent(PrintPage)
+    await flushPromises()
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('food-run-not-found')).toBeNull()
+
+    get.mockReset().mockResolvedValue(run)
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.getByTestId('food-run-print-title')).toHaveTextContent(
+      'Pizza',
+    )
   })
 })

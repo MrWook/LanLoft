@@ -1,4 +1,5 @@
 import useApiCall from '~/composables/utils/useApiCall'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
 import type { CreateFoodRunBody } from '@repo/shared/src/api/general/foodRuns/createFoodRun.schema'
@@ -21,12 +22,19 @@ export default function useFoodRuns() {
   const runs = ref<ListFoodRunsEntry[]>([])
   // Tells the empty list of the first load from a party where nobody started a run.
   const isLoaded = ref(false)
+  // The last answer, undefined while the first load is on its way, so a first load that failed says so instead of
+  // showing nothing.
+  const lastAnswer = shallowRef<ListFoodRunsPayload | null>()
+  const isLoadFailed = useLoadFailed(lastAnswer)
 
   const newestRequest = useNewestRequest()
   const refresh = async () => {
     const payload = await newestRequest(
       async () => await useApiCall<ListFoodRunsPayload>(apiBasePath, {}),
     )
+    if (payload !== undefined) {
+      lastAnswer.value = payload
+    }
     // An answer older than the newest load is dropped, a failed reload keeps the list that is shown.
     if (payload) {
       runs.value = payload
@@ -34,9 +42,14 @@ export default function useFoodRuns() {
     }
   }
 
-  const get = async (id: number) => {
-    return await useApiCall<GetFoodRunResponse>(`${apiBasePath}/${id}`, {})
-  }
+  // The error handler lets a page tell a run that does not exist from a load that failed.
+  const get = async (id: number, onError?: (code: unknown) => boolean) =>
+    await useApiCall<GetFoodRunResponse>(
+      `${apiBasePath}/${id}`,
+      {},
+      undefined,
+      onError,
+    )
 
   // The changes do not reload on their own: the pages reload on the dialog's events and on the live updates. A DELETE
   // goes without a body.
@@ -112,6 +125,7 @@ export default function useFoodRuns() {
   return {
     runs,
     isLoaded,
+    isLoadFailed,
     refresh,
     get,
     create,

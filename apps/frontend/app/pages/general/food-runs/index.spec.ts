@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 import type { ListFoodRunsEntry } from '@repo/shared/src/api/general/foodRuns/listFoodRuns.schema'
 import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -126,9 +127,22 @@ describe('food runs page', () => {
 
     const [open, ordered] = screen.getAllByTestId('food-run-card')
     expect(within(open).getByTestId('food-run-countdown')).toHaveTextContent(
-      'pages.foodRuns.closesIn {"time":"1:05"}',
+      'pages.foodRuns.closesIn {"time":"timeLeft.hoursMinutes {\\"hours\\":1,\\"minutes\\":5}"}',
     )
     expect(within(ordered).queryByTestId('food-run-countdown')).toBeNull()
+  })
+
+  // An hour count past a day read as a clock time ("26:30 h"), and the deadline's date stands next to it.
+  it('counts down nothing while the deadline is a day or more away', async () => {
+    vi.useFakeTimers({
+      now: new Date('2026-11-21T17:55:00.000Z'),
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    })
+    mockList([run(1)])
+    await renderAsyncComponent(FoodRunsPage)
+
+    expect(screen.getByTestId('food-run-deadline')).toBeInTheDocument()
+    expect(screen.queryByTestId('food-run-countdown')).toBeNull()
   })
 
   it('links every card to the page of its run', async () => {
@@ -148,6 +162,20 @@ describe('food runs page', () => {
 
     expect(screen.getByTestId('food-runs-empty')).toBeTruthy()
     expect(screen.queryByTestId('food-run-card')).toBeNull()
+  })
+
+  it('says that the first load failed and loads again on retry', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await renderAsyncComponent(FoodRunsPage)
+
+    expect(screen.getByTestId('load-failed')).toBeTruthy()
+    expect(screen.queryByTestId('food-runs-empty')).toBeNull()
+
+    mockList([run(1)])
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await screen.findByText('Run 1')).toBeTruthy()
+    expect(screen.queryByTestId('load-failed')).toBeNull()
   })
 
   it('shows the start button only with foodRunsHost', async () => {

@@ -73,7 +73,7 @@ const keptItems = [
   'transactions',
   'dutyShifts',
   'foodRuns',
-  'activityLog',
+  'auditLog',
   'feedback',
 ] as const
 

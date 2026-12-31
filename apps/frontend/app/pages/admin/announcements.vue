@@ -62,6 +62,7 @@
           />
           <ButtonDelete
             v-if="$announcements.isAllowedToDelete.value"
+            :label="item.message"
             @click.stop="onDelete(item)"
           />
         </template>

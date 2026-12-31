@@ -26,16 +26,20 @@
     <VCol v-if="party" cols="12">
       <PartyRecap :recap="party.recap" />
     </VCol>
-    <VCol v-else-if="isLoaded" cols="12">
+    <VCol v-else-if="loadState === 'notFound'" cols="12">
       <p class="text-medium-emphasis" data-testid="party-not-found">
         {{ $t('pages.recap.notFound') }}
       </p>
+    </VCol>
+    <VCol v-else-if="loadState === 'failed'" cols="12">
+      <LoadFailed :on-retry="load" />
     </VCol>
   </VRow>
 </template>
 
 <script lang="ts" setup>
 import { mdiArrowLeft } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import PartyRecap from '~/components/pages/general/PartyRecap.vue'
 import useParties from '~/composables/pages/general/useParties'
@@ -46,19 +50,37 @@ const $i18n = useI18n()
 const { locale } = $i18n
 
 const party = ref<PartyDetailPayload | null>(null)
-// tells a party that does not exist from one that is still loading
-const isLoaded = ref(false)
+// Tells a party that is still loading from one that does not exist and from a request that failed, which only a retry
+// helps.
+const loadState = ref<'loading' | 'notFound' | 'failed' | 'loaded'>('loading')
 
 const $parties = useParties()
-// the money of the recap depends on the login, so the browser loads it
-onMounted(async () => {
-  const id = String(useRoute().params.id)
+const id = String(useRoute().params.id)
+const load = async (): Promise<void> => {
   // An id that is no number names no party, so the page says so without asking the server for /parties/NaN.
-  if (/^[1-9]\d*$/.test(id)) {
-    party.value = await $parties.apiDetail(Number(id))
+  if (!/^[1-9]\d*$/.test(id)) {
+    loadState.value = 'notFound'
+    return
   }
-  isLoaded.value = true
-})
+  // A retry keeps the failed state on screen until the answer arrives, so the retry button stays where the focus is.
+  const answer = await $parties.apiDetail(Number(id))
+  switch (answer.status) {
+    case 'found':
+      party.value = answer.party
+      loadState.value = 'loaded'
+      break
+    case 'notFound':
+    case 'failed':
+      loadState.value = answer.status
+      break
+    default: {
+      const unhandled: never = answer
+      throw new Error(`Unhandled answer ${String(unhandled)}`)
+    }
+  }
+}
+// the money of the recap depends on the login, so the browser loads it
+onMounted(load)
 
 useHead({
   title: computed(() => party.value?.name ?? $i18n.t('menu.party.recap')),

@@ -37,6 +37,7 @@ You can keep several plans, e.g. one per hall you rent.
 
 - Attendees open **Info → Seating plan**, click a free seat and **Sit here**. **Leave seat** frees it again.
 - At the check-in desk, the `entrance` group clicks a seat, picks the **Attendee** and clicks **Assign**.
+- On a taken seat, the desk clicks **Clear** and confirms **Clear the seat**, which names who is taken off.
 - **Find a person or seat** searches the plan.
 - **Clear every seat** in the list of plans frees all seats at once.
 

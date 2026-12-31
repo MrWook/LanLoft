@@ -102,6 +102,60 @@ describe('help desk page', () => {
     })
   })
 
+  it('says that the first load failed and loads again on retry', async () => {
+    grantPermissions('helpDeskMine')
+    const answer = { isFailing: true }
+    vi.mocked(useApiCall).mockImplementation(async () =>
+      answer.isFailing ? null : { tickets: mineTickets },
+    )
+    await renderAsyncComponent(HelpDeskPage)
+
+    const mine = await screen.findByTestId('help-desk-mine')
+    expect(await within(mine).findByTestId('load-failed')).toHaveTextContent(
+      'fetch.loadFailed',
+    )
+    expect(
+      within(mine).queryByTestId('help-desk-mine-empty'),
+    ).not.toBeInTheDocument()
+
+    answer.isFailing = false
+    await userEvent.click(within(mine).getByTestId('load-failed-retry'))
+
+    expect(await within(mine).findByText('Problem 1')).toBeInTheDocument()
+    expect(within(mine).queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
+  it('sends one claim for a double click', async () => {
+    grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')
+    const claim: { resolve: (value: { ok: boolean }) => void } = {
+      resolve: () => undefined,
+    }
+    vi.mocked(useApiCall).mockImplementation(async (url, options) => {
+      if (options.method === 'post') {
+        return await new Promise((resolve) => {
+          claim.resolve = resolve
+        })
+      }
+      return { tickets: url.endsWith('/mine') ? mineTickets : queueTickets }
+    })
+    await renderAsyncComponent(HelpDeskPage)
+    const queue = await screen.findByTestId('help-desk-queue')
+    await within(queue).findByText('Problem 3')
+
+    await userEvent.click(within(queue).getByTestId('help-desk-claim'))
+    await userEvent.click(within(queue).getByTestId('help-desk-claim'), {
+      pointerEventsCheck: 0,
+    })
+
+    expect(
+      vi
+        .mocked(useApiCall)
+        .mock.calls.filter(([url]) => url === '/general/help-desk/3/claim'),
+    ).toHaveLength(1)
+    expect(within(queue).getByTestId('help-desk-claim')).toBeDisabled()
+    claim.resolve({ ok: true })
+  })
+
   it('reloads on a help desk push', async () => {
     await renderAsyncComponent(HelpDeskPage)
     await screen.findByText('Problem 1')

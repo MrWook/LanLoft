@@ -46,14 +46,18 @@
             <VBtn
               v-if="canChangeTo(FoodRunStatus.ORDERED)"
               :prepend-icon="mdiSend"
+              :loading="isStatusChanging"
+              :disabled="isStatusChanging"
               data-testid="food-run-send"
-              @click="changeStatus(FoodRunStatus.ORDERED)"
+              @click="isSendOpen = true"
             >
               {{ $t('pages.foodRuns.detail.send') }}
             </VBtn>
             <VBtn
               v-if="canChangeTo(FoodRunStatus.DELIVERED)"
               :prepend-icon="mdiCheck"
+              :loading="isStatusChanging"
+              :disabled="isStatusChanging"
               data-testid="food-run-deliver"
               @click="changeStatus(FoodRunStatus.DELIVERED)"
             >
@@ -63,6 +67,7 @@
               v-if="canChangeTo(FoodRunStatus.CANCELED)"
               :prepend-icon="mdiClose"
               color="error"
+              :disabled="isStatusChanging"
               data-testid="food-run-cancel"
               @click="isCancelOpen = true"
             >
@@ -99,7 +104,7 @@
               <dd data-testid="food-run-deadline">
                 {{ $d(new Date(run.deadline), 'dateDayTime') }}
                 <span
-                  v-if="isAccepting"
+                  v-if="isAccepting && timeLeft !== null"
                   class="text-medium-emphasis"
                   data-testid="food-run-countdown"
                 >
@@ -181,7 +186,11 @@
                       :icon="mdiPencil"
                       size="small"
                       variant="text"
-                      :aria-label="$t('pages.foodRuns.join.editDish')"
+                      :aria-label="
+                        $t('pages.foodRuns.join.editDish', {
+                          name: item.name,
+                        })
+                      "
                       data-testid="food-run-menu-item-edit"
                       @click="openMenuItemDialog(item)"
                     />
@@ -189,7 +198,11 @@
                       :icon="mdiDelete"
                       size="small"
                       variant="text"
-                      :aria-label="$t('pages.foodRuns.join.removeDish')"
+                      :aria-label="
+                        $t('pages.foodRuns.join.removeDishNamed', {
+                          name: item.name,
+                        })
+                      "
                       data-testid="food-run-menu-item-remove"
                       @click="askToRemove(item)"
                     />
@@ -199,7 +212,9 @@
                     :icon="mdiMinus"
                     size="small"
                     variant="text"
-                    :aria-label="$t('pages.foodRuns.join.less')"
+                    :aria-label="
+                      $t('pages.foodRuns.join.less', { name: item.name })
+                    "
                     :disabled="quantityOf(item.id) === 0"
                     data-testid="food-run-quantity-less"
                     @click="changeQuantity(item.id, -1)"
@@ -212,7 +227,9 @@
                     :icon="mdiPlus"
                     size="small"
                     variant="text"
-                    :aria-label="$t('pages.foodRuns.join.more')"
+                    :aria-label="
+                      $t('pages.foodRuns.join.more', { name: item.name })
+                    "
                     :disabled="!canAddOne(item.id)"
                     data-testid="food-run-quantity-more"
                     @click="changeQuantity(item.id, 1)"
@@ -356,12 +373,26 @@
         :confirm-text="$t('pages.foodRuns.detail.cancel')"
         @confirm="changeStatus(FoodRunStatus.CANCELED)"
       />
+      <DialogConfirm
+        v-if="run.canManage"
+        v-model="isSendOpen"
+        :data="run.id"
+        :title="$t('pages.foodRuns.detail.send')"
+        :text="$t('pages.foodRuns.detail.sendWarning')"
+        :confirm-text="$t('pages.foodRuns.detail.send')"
+        confirm-color="primary"
+        @confirm="changeStatus(FoodRunStatus.ORDERED)"
+      />
     </template>
 
-    <VCol v-else-if="isLoaded" cols="12">
+    <VCol v-else-if="loadState === 'notFound'" cols="12">
       <p class="text-medium-emphasis" data-testid="food-run-not-found">
         {{ $t('pages.foodRuns.detail.notFound') }}
       </p>
+    </VCol>
+
+    <VCol v-else-if="loadState === 'failed'" cols="12">
+      <LoadFailed :on-retry="refresh" />
     </VCol>
   </VRow>
 </template>
@@ -379,6 +410,7 @@ import {
   mdiPrinter,
   mdiSend,
 } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogFoodRunMenuItem from '~/components/dialogs/pages/DialogFoodRunMenuItem.vue'
 import DialogFoodRun from '~/components/dialogs/pages/DialogFoodRun.vue'
@@ -429,8 +461,8 @@ const $restaurants = useRestaurants()
 const { user } = useUser()
 
 const run = ref<GetFoodRunResponse | null>(null)
-// Tells a run that does not exist from one that is still loading.
-const isLoaded = ref(false)
+// Tells a run that does not exist from one that is still loading and from a load that failed, which only a retry helps.
+const loadState = ref<'loading' | 'notFound' | 'failed' | 'loaded'>('loading')
 const balance = ref<number | null>(null)
 
 const routeId = String(useRoute().params.id)
@@ -447,23 +479,40 @@ const loadBalance = async () => {
 // A change of the page and the live updates reload at once, so only the answers of the newest reload are shown.
 const newestRequest = useNewestRequest()
 const refresh = async () => {
-  if (runId !== null) {
-    const answers = await newestRequest(
-      async () => await Promise.all([$foodRuns.get(runId), loadBalance()]),
-    )
-    if (answers === undefined) {
-      return
-    }
-    const [loaded, ownBalance] = answers
-    // A failed reload keeps the run and the balance shown.
-    if (loaded) {
-      run.value = loaded
-    }
-    if (ownBalance) {
-      balance.value = ownBalance.balance
-    }
+  if (runId === null) {
+    loadState.value = 'notFound'
+    return
   }
-  isLoaded.value = true
+  // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object.
+  // The page says that the run does not exist, so the toast stays away.
+  const refusal = { isNotFound: false }
+  const answers = await newestRequest(
+    async () =>
+      await Promise.all([
+        $foodRuns.get(runId, (code) => {
+          refusal.isNotFound = code === 'notFound'
+          return refusal.isNotFound
+        }),
+        loadBalance(),
+      ]),
+  )
+  if (answers === undefined) {
+    return
+  }
+  const [loaded, ownBalance] = answers
+  if (ownBalance) {
+    balance.value = ownBalance.balance
+  }
+  if (loaded) {
+    run.value = loaded
+    loadState.value = 'loaded'
+  } else if (refusal.isNotFound) {
+    run.value = null
+    loadState.value = 'notFound'
+  } else if (!run.value) {
+    // A failed reload keeps the run shown, only a failed first load says so.
+    loadState.value = 'failed'
+  }
 }
 
 // The run and the balance depend on the login, so the browser loads them.
@@ -483,7 +532,7 @@ const isAccepting = computed(
   () => run.value !== null && isFoodRunAcceptingLines(run.value, now.value),
 )
 const timeLeft = computed(() =>
-  run.value ? formatTimeLeft(run.value.deadline, now.value) : '',
+  run.value ? formatTimeLeft(run.value.deadline, now.value, $i18n.t) : null,
 )
 
 // Once the run is ordered, the own lines show in the summary only.
@@ -604,13 +653,21 @@ const saveLines = async () => {
 const canChangeTo = (status: FoodRunStatus) =>
   run.value !== null && isFoodRunStatusChangeAllowed(run.value.status, status)
 
+// A second click while the change is on its way would be refused as a change the run already made, with an error
+// toast, so the buttons wait for the answer.
+const isStatusChanging = ref(false)
 const changeStatus = async (status: FoodRunStatus) => {
-  if (!run.value) {
+  if (!run.value || isStatusChanging.value) {
     return
   }
-  const isChanged = await $foodRuns.setStatus(run.value.id, status)
-  if (isChanged) {
-    await refresh()
+  isStatusChanging.value = true
+  try {
+    const isChanged = await $foodRuns.setStatus(run.value.id, status)
+    if (isChanged) {
+      await refresh()
+    }
+  } finally {
+    isStatusChanging.value = false
   }
 }
 
@@ -690,6 +747,8 @@ const removeMenuItem = async (itemId: number) => {
 
 const isEditOpen = ref(false)
 const isCancelOpen = ref(false)
+// Sending charges every balance payer, so it asks first.
+const isSendOpen = ref(false)
 const isSaveOpen = ref(false)
 const isSaveBackOpen = ref(false)
 </script>

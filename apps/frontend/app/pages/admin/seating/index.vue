@@ -59,6 +59,7 @@
             />
             <ButtonDelete
               v-if="$seatingPlans.isAllowedToDelete.value && !item.isActive"
+              :label="item.name"
               @click.stop="onDelete(item)"
             />
           </div>

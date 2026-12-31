@@ -31,6 +31,7 @@ const render = (
     canRelease?: boolean
     canClose?: boolean
     canAddToFaq?: boolean
+    isPending?: boolean
   } = {},
 ) =>
   renderComponent(HelpDeskTicketCard, {
@@ -149,5 +150,19 @@ describe('HelpDeskTicketCard', () => {
 
     render({ ...claimed, status: HelpDeskStatus.CLOSED }, { canRelease: true })
     expect(screen.queryByTestId('help-desk-release')).not.toBeInTheDocument()
+  })
+
+  it('disables the actions of a ticket whose change is running', async () => {
+    const view = render(
+      { ...openTicket, status: HelpDeskStatus.CLAIMED },
+      { canRelease: true, canClose: true, isPending: true },
+    )
+
+    expect(screen.getByTestId('help-desk-release')).toBeDisabled()
+    expect(screen.getByTestId('help-desk-close')).toBeDisabled()
+    await userEvent.click(screen.getByTestId('help-desk-release'), {
+      pointerEventsCheck: 0,
+    })
+    expect(view.emitted().release).toBeUndefined()
   })
 })

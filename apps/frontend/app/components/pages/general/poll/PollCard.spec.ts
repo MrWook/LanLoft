@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import useUser from '~/composables/useUser'
 import PollCard from './PollCard.vue'
 
@@ -98,10 +99,26 @@ describe('PollCard', () => {
   })
 
   it('should count down to the end of an open poll', () => {
+    vi.mocked(useI18n().t).mockImplementation(
+      (key: string | number, params?: Record<string, unknown>) =>
+        translateWithParams(String(key), params),
+    )
     renderCard({ now: Date.parse('2019-11-22T13:35:00.000Z') })
 
     expect(screen.getByTestId('poll-expires')).toHaveTextContent(
-      'pages.poll.closesIn {"time":"1:25"}',
+      'pages.poll.closesIn {"time":"timeLeft.hoursMinutes {\\"hours\\":1,\\"minutes\\":25}"}',
+    )
+  })
+
+  // "72:15 h" read as a clock time, and the end's date stands right before it.
+  it('should count down nothing while the end is a day or more away', () => {
+    renderCard({ now: Date.parse('2019-11-19T14:45:00.000Z') })
+
+    expect(screen.getByTestId('poll-expires')).toHaveTextContent(
+      'pages.poll.endsAt dateDayTime 2019-11-22T15:00:00.000Z',
+    )
+    expect(screen.getByTestId('poll-expires')).not.toHaveTextContent(
+      'pages.poll.closesIn',
     )
   })
 

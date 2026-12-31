@@ -32,10 +32,10 @@ describe('useMarkup', () => {
   it('should load a markup silently, so a missing one shows no error', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useMarkup().apiDetail('faq', true)).toBeNull()
+    const onError = () => true
+    expect(await useMarkup().apiDetail('faq', onError)).toBeNull()
 
-    const onError = vi.mocked(useApiCall).mock.calls[0][3]
-    expect(onError?.('notFound')).toBe(true)
+    expect(vi.mocked(useApiCall).mock.calls[0][3]).toBe(onError)
   })
 
   it('should load no markup when the request failed', async () => {

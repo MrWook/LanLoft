@@ -165,6 +165,22 @@ describe('seating page', () => {
     expect(screen.queryByTestId('seat-1')).not.toBeInTheDocument()
   })
 
+  it('should say that the first load failed and load again on retry', async () => {
+    const $seating = mockSeating(null)
+
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('seating-no-plan')).not.toBeInTheDocument()
+
+    $seating.apiList.mockResolvedValue({ plan })
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    expect(screen.getByTestId('seat-1')).toBeInTheDocument()
+  })
+
   it('should draw the active plan', async () => {
     mockSeating({ plan })
 

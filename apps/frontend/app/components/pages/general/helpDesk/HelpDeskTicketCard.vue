@@ -60,6 +60,8 @@
         v-if="canClaimNow"
         :prepend-icon="mdiHandBackRight"
         variant="text"
+        :loading="isPending"
+        :disabled="isPending"
         data-testid="help-desk-claim"
         @click="$emit('claim')"
       >
@@ -69,6 +71,8 @@
         v-if="canReleaseNow"
         :prepend-icon="mdiUndo"
         variant="text"
+        :loading="isPending"
+        :disabled="isPending"
         data-testid="help-desk-release"
         @click="$emit('release')"
       >
@@ -87,6 +91,8 @@
         v-if="canCloseNow"
         :prepend-icon="mdiCheck"
         variant="text"
+        :loading="isPending"
+        :disabled="isPending"
         data-testid="help-desk-close"
         @click="$emit('close')"
       >
@@ -110,11 +116,14 @@ interface Props {
   canRelease?: boolean
   canClose: boolean
   canAddToFaq?: boolean
+  // a claim, release or close of this ticket is running
+  isPending?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   canRelease: false,
   canAddToFaq: false,
+  isPending: false,
 })
 defineEmits<{
   claim: []
@@ -144,8 +153,10 @@ const canCloseNow = computed(
 
 <style lang="scss" scoped>
 .help-desk-ticket--closed {
-  // greyed out, the ticket stays readable as a record of what happened
-  opacity: 0.6;
+  // The chip says that the ticket is closed and a dashed border without a shadow sets it apart, while the text keeps its
+  // full contrast as a record of what happened.
+  border: thin dashed rgba(var(--v-border-color), var(--v-border-opacity));
+  box-shadow: none;
 }
 
 // the actions of a card the orga may close don't fit into one row, so they wrap instead of cutting off the

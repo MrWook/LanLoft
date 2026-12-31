@@ -33,6 +33,7 @@
         <template #[`item.actions`]="{ item }">
           <ButtonEdit
             v-if="$permissionGroups.isAllowedToUpdate.value"
+            :label="item.name"
             @click.stop="openEdit(item)"
           />
           <ButtonDelete
@@ -40,6 +41,7 @@
               $permissionGroups.isAllowedToDelete.value &&
               $permissionGroups.isRemovableGroup(item)
             "
+            :label="item.name"
             @click.stop="onDelete(item)"
           />
         </template>

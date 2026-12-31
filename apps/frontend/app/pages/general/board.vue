@@ -101,10 +101,12 @@
           <template #widget-header-action>
             <ButtonEdit
               v-if="$board.canEdit(post)"
+              :label="post.title"
               @click.stop="openEdit(post)"
             />
             <ButtonDelete
               v-if="$board.canDelete(post)"
+              :label="post.title"
               @click.stop="onDelete(post)"
             />
           </template>
@@ -168,8 +170,10 @@
               v-if="canTakeBack(post)"
               :prepend-icon="mdiKeyboardReturn"
               variant="text"
+              :loading="$board.isLendPending(post.id)"
+              :disabled="$board.isLendPending(post.id)"
               data-testid="board-return"
-              @click="onReturn(post)"
+              @click="askReturn(post)"
             >
               {{ $t('pages.board.returned') }}
             </VBtn>
@@ -186,6 +190,10 @@
           </template>
         </LayoutWidget>
       </LayoutWidgetGrid>
+    </VCol>
+
+    <VCol v-else-if="$board.isLoadFailed.value" cols="12">
+      <LoadFailed :on-retry="$board.load" />
     </VCol>
 
     <VCol v-else-if="$board.isLoaded.value" cols="12">
@@ -240,6 +248,22 @@
       :item-name="confirmDialogData?.title"
       @confirm="onConfirmRemove"
     />
+    <!-- The return resolves the post and ends the loan, which only a new loan would undo. -->
+    <DialogConfirm
+      v-model="isReturnDialogOpen"
+      :data="returnDialogData"
+      :title="$t('pages.board.returnDialog.header')"
+      :text="
+        returnDialogData &&
+        $t('pages.board.returnDialog.text', {
+          title: returnDialogData.title,
+          name: returnDialogData.borrower?.displayName ?? '',
+        })
+      "
+      :confirm-text="$t('pages.board.returned')"
+      confirm-color="primary"
+      @confirm="onReturn"
+    />
   </VRow>
 </template>
 
@@ -256,6 +280,7 @@ import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import DialogBoardLend from '~/components/dialogs/pages/DialogBoardLend.vue'
 import DialogBoardPost from '~/components/dialogs/pages/DialogBoardPost.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useBoard from '~/composables/pages/general/useBoard'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -294,6 +319,11 @@ const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<BoardPostEntry>()
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<BoardPostEntry>()
+const {
+  isConfirmDialogOpen: isReturnDialogOpen,
+  confirmDialogData: returnDialogData,
+  onDelete: askReturn,
+} = useConfirmationDialog<BoardPostEntry>()
 
 const isLendDialogOpen = ref(false)
 const lendData = ref<BoardPostEntry>()
@@ -338,8 +368,10 @@ const onConfirmRemove = async (post: BoardPostEntry) => {
 }
 
 .board-post--resolved {
-  // greyed out, the post stays readable as a record of what happened
-  opacity: 0.6;
+  // The "Resolved" chip says it and a dashed border without a shadow sets the post apart, while the text keeps its full
+  // contrast as a record of what happened.
+  border: thin dashed rgba(var(--v-border-color), var(--v-border-opacity));
+  box-shadow: none;
 }
 
 .board-post__chips {

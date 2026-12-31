@@ -166,7 +166,7 @@
       "everyone": "Alle",
       "noRecipientsLeft": "Keine Empfänger mehr",
       "useAsTemplate": "Als Vorlage nutzen",
-      "limited": "Es werden nur die neuesten {count} Ankündigungen angezeigt.",
+      "limited": "Es werden nur die neuesten {count} Ansagen angezeigt.",
       "sendNow": "Jetzt senden",
       "sendNowHeader": "Ansage jetzt senden",
       "sendNowText": "„{message}“ jetzt statt zur geplanten Zeit senden?"
@@ -248,7 +248,7 @@
       "closed": "Beendete Abstimmungen",
       "noPolls": "Es gibt noch keine Abstimmungen.",
       "endsAt": "Endet am",
-      "closesIn": "endet in {time} h",
+      "closesIn": "endet in {time}",
       "endedAt": "Endete am",
       "voters": "Noch keine Stimme | Eine Person hat abgestimmt | {n} Personen haben abgestimmt",
       "multiSelect": "Mehrfachauswahl",
@@ -739,8 +739,8 @@
       "screenIntervalHint": "Wie lange ein Panel zu sehen ist (5 bis 300).",
       "screenIntervalRange": "Bitte eine ganze Zahl von 5 bis 300 angeben.",
       "screenPanel": {
-        "nowNext": "Jetzt und gleich",
-        "announcement": "Ankündigung",
+        "nowNext": "Jetzt und als Nächstes",
+        "announcement": "Ansage",
         "tournaments": "Turniere",
         "playing": "Wer spielt was",
         "livestream": "Livestream",
@@ -818,9 +818,9 @@
         "deleted": {
           "playing": "was gerade gespielt wird",
           "tournaments": "die Turniere",
-          "orders": "die Bestellungen, Essensrunden und Guthaben",
-          "polls": "die Umfragen",
-          "announcements": "die Ankündigungen",
+          "orders": "die Bestellungen, Sammelbestellungen und Guthaben",
+          "polls": "die Abstimmungen",
+          "announcements": "die Ansagen",
           "timetable": "den Zeitplan",
           "seats": "wer wo sitzt",
           "gameSearch": "die Mitspielersuche",
@@ -840,7 +840,7 @@
       "updateNoticeOpen": "Zur Wartung",
       "simulation": {
         "header": "Party-Simulation",
-        "warning": "Die Simulation legt erfundene Teilnehmer, Bestellungen, Ankündigungen und mehr an, die alle auf der Seite sehen. Starte sie nie während einer echten Party.",
+        "warning": "Die Simulation legt erfundene Teilnehmer, Bestellungen, Ansagen und mehr an, die alle auf der Seite sehen. Starte sie nie während einer echten Party.",
         "description": "Simuliert Teilnehmer, die einchecken, Plätze belegen, spielen, bestellen und mehr. Sie verändert Partydaten.",
         "archiveHint": "Das Archivieren der Party stoppt die Simulation und entfernt die simulierten Daten.",
         "superOnly": "Nur ein Superuser kann die Simulation starten oder stoppen.",
@@ -850,7 +850,7 @@
         "stoppedChip": "Gestoppt",
         "switchedOff": "Die Simulation ist auf diesem Server abgeschaltet und lässt sich nicht starten.",
         "startConfirmHeader": "Simulation starten?",
-        "startConfirmText": "Erfundene Teilnehmer fangen an einzuchecken, zu bestellen und Ankündigungen zu schreiben, und alle sehen sie. Starte sie nur auf einer Test-Party.",
+        "startConfirmText": "Erfundene Teilnehmer fangen an einzuchecken, zu bestellen und Ansagen zu machen, und alle sehen sie. Starte sie nur auf einer Test-Party.",
         "stopped": "Die Simulation läuft nicht.",
         "startedAt": "Läuft seit {time}",
         "refused": "Vom Server abgelehnt",
@@ -864,12 +864,12 @@
           "playGame": "Spiele gespielt",
           "order": "Bestellungen",
           "handleOrder": "Bestellungen bearbeitet",
-          "foodRun": "Essensrunden",
+          "foodRun": "Sammelbestellungen",
           "tournament": "Turniere",
           "gameSearch": "Mitspielersuchen",
           "helpDesk": "Hilfe-Anfragen",
           "board": "Schwarzes Brett",
-          "poll": "Umfragen",
+          "poll": "Abstimmungen",
           "announcement": "Ansagen",
           "timetable": "Zeitplaneinträge",
           "duty": "Dienstschichten",
@@ -881,7 +881,7 @@
       },
       "quietHoursStart": "Ruhezeit von",
       "quietHoursEnd": "Ruhezeit bis",
-      "quietHoursHint": "In der Ruhezeit bekommen Nutzer keinen Push und keinen Ton, außer sie wählen eigene Zeiten. Die Einträge erscheinen trotzdem in den Ankündigungen. Beide Felder leer lassen für keine Ruhezeit; dieselbe Uhrzeit zweimal bedeutet ebenfalls keine.",
+      "quietHoursHint": "In der Ruhezeit bekommen Nutzer keinen Push und keinen Ton, außer sie wählen eigene Zeiten. Die Einträge erscheinen trotzdem in den Ansagen. Beide Felder leer lassen für keine Ruhezeit; dieselbe Uhrzeit zweimal bedeutet ebenfalls keine.",
       "quietHoursInvalid": "Gib eine Uhrzeit als HH:mm ein oder lass das Feld leer.",
       "quietHoursPair": "Gib beide Zeiten der Ruhezeit an oder lass beide leer.",
       "groups": {
@@ -898,7 +898,7 @@
     },
     "users": {
       "filters": {
-        "search": "Nach Benutzername oder Nickname suchen"
+        "search": "Nach Benutzername oder Spitzname suchen"
       },
       "pendingCount": "{count} wartet auf Freigabe | {count} warten auf Freigabe",
       "approve": "Freigeben",
@@ -1463,7 +1463,7 @@
     },
     "checkIn": {
       "header": "Einlass",
-      "search": "Nach Benutzername oder Nickname suchen",
+      "search": "Nach Benutzername oder Spitzname suchen",
       "onlyOpen": "Nur noch nicht Eingecheckte",
       "checkedIn": "Eingecheckt",
       "paid": "Bezahlt",
@@ -1519,6 +1519,11 @@
         "clear": {
           "success": "Platz freigegeben."
         }
+      },
+      "clearConfirm": {
+        "text": "{name} von Platz {label} nehmen?",
+        "cancel": "Abbrechen",
+        "confirm": "Platz freigeben"
       }
     },
     "seatingAdmin": {
@@ -1674,7 +1679,7 @@
         }
       },
       "home": {
-        "header": "Mitspieler gesucht"
+        "header": "Mitspieler finden"
       },
       "copyServer": "Adresse {address} kopieren"
     },
@@ -1699,9 +1704,9 @@
         "insecure": "Benachrichtigungen funktionieren nur, wenn die Seite über HTTPS geöffnet wird. Frag die Orga nach der gesicherten Adresse.",
         "blocked": "Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Seiteneinstellungen des Browsers.",
         "areasTitle": "Worüber ich benachrichtigt werden will",
-        "areasHint": "Ausgeschaltete Bereiche bleiben still: kein Push und kein Ton. Die Einträge erscheinen trotzdem in den Ankündigungen.",
+        "areasHint": "Ausgeschaltete Bereiche bleiben still: kein Push und kein Ton. Die Einträge erscheinen trotzdem in den Ansagen.",
         "quietTitle": "Ruhezeit",
-        "quietHint": "In der Nacht gibt es keinen Push und keinen Ton. Die Einträge erscheinen trotzdem in den Ankündigungen.",
+        "quietHint": "In der Nacht gibt es keinen Push und keinen Ton. Die Einträge erscheinen trotzdem in den Ansagen.",
         "quietDefault": "Nacht der Orga ({hours})",
         "quietDefaultNone": "keine festgelegt",
         "quietCustom": "Meine eigenen Zeiten",
@@ -1712,13 +1717,13 @@
         "areas": {
           "orders": "Bestellungen",
           "tournaments": "Turniere",
-          "gameSearch": "Spielersuche",
+          "gameSearch": "Mitspielersuche",
           "seating": "Sitzplätze",
-          "board": "Verleihbrett",
+          "board": "Schwarzes Brett",
           "gameServers": "Spieleserver",
           "timetable": "Zeitplan",
-          "helpDesk": "Hilfe-Schalter",
-          "foodRuns": "Essenstouren",
+          "helpDesk": "Helpdesk",
+          "foodRuns": "Sammelbestellungen",
           "duty": "Dienstplan",
           "account": "Konto",
           "announcements": "Ansagen"
@@ -1754,21 +1759,21 @@
           "items": {
             "profile": "Dein Profil",
             "posts": "Deine Beiträge am Brett",
-            "gameSearches": "Deine Spielersuchen",
+            "gameSearches": "Deine Mitspielersuchen",
             "teams": "Deine Teammitgliedschaften",
             "seat": "Dein Sitzplatz",
             "votes": "Deine Stimmen",
             "tickets": "Deine Helpdesk-Tickets",
-            "foodRunShares": "Deine Anteile an Essensrunden",
+            "foodRunShares": "Deine Anteile an Sammelbestellungen",
             "reminders": "Deine Erinnerungen im Zeitplan",
             "card": "Deine Guthabenkarte",
             "notificationSettings": "Deine Benachrichtigungseinstellungen",
             "orders": "Bestellungen",
             "transactions": "Guthabenbuchungen",
             "dutyShifts": "Dienstschichten",
-            "foodRuns": "Essensrunden, die du ausrichtest",
-            "activityLog": "Deine Einträge im Aktivitätsprotokoll",
-            "feedback": "Feedback, das du gesendet hast"
+            "foodRuns": "Sammelbestellungen, die du ausrichtest",
+            "feedback": "Feedback, das du gesendet hast",
+            "auditLog": "Deine Einträge im Änderungsprotokoll"
           },
           "password": "Dein Passwort",
           "submit": "Endgültig löschen"
@@ -1776,15 +1781,15 @@
       }
     },
     "screen": {
-      "title": "Screen",
+      "title": "Großbildschirm",
       "now": "Jetzt",
       "next": "Als Nächstes",
-      "announcement": "Ankündigung",
+      "announcement": "Ansage",
       "tournaments": "Turniere",
       "playing": "Wer spielt was",
       "players": "{n} Spieler",
       "server": "Server: {address}",
-      "dutyNow": "Dienst",
+      "dutyNow": "Im Dienst",
       "dutyNext": "Als Nächstes im Dienst",
       "dutyOpen": "Noch offen",
       "helpDeskOpen": "{n} offene Hilfeanfrage | {n} offene Hilfeanfragen",
@@ -1845,6 +1850,10 @@
         "header": "Verleihen",
         "text": "Wer leiht sich das aus?",
         "borrower": "Ausleiher"
+      },
+      "returnDialog": {
+        "header": "Als zurückgegeben markieren",
+        "text": "Hat {name} „{title}“ zurückgegeben? Der Beitrag gilt dann als erledigt."
       }
     },
     "recap": {
@@ -1863,8 +1872,8 @@
       "noGames": "Es wurde noch nichts gespielt.",
       "tournaments": "Turniere",
       "noTournaments": "Es ist noch kein Turnier beendet.",
-      "polls": "Umfragen",
-      "noPolls": "Es gab keine Umfragen.",
+      "polls": "Abstimmungen",
+      "noPolls": "Es gab keine Abstimmungen.",
       "orders": "Bestellungen",
       "ordersDone": "Abgeschlossene Bestellungen",
       "noOrders": "Es wurde noch nichts bestellt.",
@@ -1893,12 +1902,12 @@
         }
       },
       "header": "Dienstplan",
-      "noShifts": "Es sind noch keine Dienste geplant.",
+      "noShifts": "Es sind noch keine Schichten geplant.",
       "open": "Noch offen",
       "running": "Läuft gerade",
       "dialog": {
-        "header": "Neuer Dienst",
-        "editHeader": "Dienst bearbeiten",
+        "header": "Neue Schicht",
+        "editHeader": "Schicht bearbeiten",
         "title": "Titel",
         "user": "Zuständig",
         "unassigned": "Noch offen",
@@ -1972,12 +1981,12 @@
       "noRuns": "Noch hat niemand eine Sammelbestellung gestartet.",
       "deletedHost": "Gelöschter Account",
       "deadline": "Bestellschluss",
-      "closesIn": "Schließt in {time} h",
+      "closesIn": "Schließt in {time}",
       "sections": {
         "running": "Laufend",
         "finished": "Abgeschlossen"
       },
-      "host": "Bestellt von",
+      "host": "Host",
       "participants": "Teilnehmende",
       "total": "Gesamt",
       "ownShare": "Dein Anteil",
@@ -2017,13 +2026,14 @@
         "cancel": "Bestellung absagen",
         "cancelWarning": "Die Bestellung wird für alle abgesagt. Vom Guthaben gebuchte Anteile werden erstattet, bar an den Host gezahltes Geld muss von Hand zurückgegeben werden.",
         "print": "Drucken",
-        "notFound": "Diese Sammelbestellung gibt es nicht."
+        "notFound": "Diese Sammelbestellung gibt es nicht.",
+        "sendWarning": "Die Bestellung lässt sich danach nicht mehr ändern, und jeder Anteil, der vom Guthaben bezahlt wird, wird jetzt abgebucht."
       },
       "join": {
         "title": "Deine Bestellung",
         "note": "Hinweis",
-        "less": "Eins weniger",
-        "more": "Eins mehr",
+        "less": "Eins weniger {name}",
+        "more": "Eins mehr {name}",
         "paymentLabel": "Bezahlung",
         "payment": {
           "balance": "Von meinem Guthaben",
@@ -2034,11 +2044,12 @@
         "closed": "Die Frist ist abgelaufen, die Bestellung lässt sich nicht mehr ändern.",
         "emptyMenu": "Noch hat niemand ein Gericht auf die Speisekarte gesetzt.",
         "addDish": "Gericht hinzufügen",
-        "editDish": "Gericht ändern",
+        "editDish": "{name} ändern",
         "removeDish": "Gericht entfernen",
         "removeDishWarning": "Das Gericht wird von der Speisekarte entfernt.",
         "total": "Dein Anteil",
-        "save": "Meine Bestellung speichern"
+        "save": "Meine Bestellung speichern",
+        "removeDishNamed": "{name} entfernen"
       },
       "summary": {
         "itemTotals": "Zu bestellen",
@@ -2119,15 +2130,15 @@
       "saveBack": "Zurückspeichern",
       "saveDialog": {
         "header": "Als Restaurant speichern",
-        "hint": "Die Gerichte dieser Essensrunde, auch die der Teilnehmer, werden zur Karte des Restaurants."
+        "hint": "Die Gerichte dieser Sammelbestellung, auch die der Teilnehmer, werden zur Karte des Restaurants."
       },
       "saveBackDialog": {
         "header": "Im Restaurant speichern",
         "confirm": "Zurückspeichern",
         "loading": "Restaurant wird geladen...",
         "unavailable": "Das Restaurant konnte nicht geladen werden, die Karte lässt sich daher nicht vergleichen.",
-        "upToDate": "{name} ist aktuell, die Karte entspricht dieser Essensrunde.",
-        "text": "Die Karte von {name} wird durch die Gerichte dieser Essensrunde ersetzt. Das ändert sich:",
+        "upToDate": "{name} ist aktuell, die Karte entspricht dieser Sammelbestellung.",
+        "text": "Die Karte von {name} wird durch die Gerichte dieser Sammelbestellung ersetzt. Das ändert sich:",
         "added": "Hinzugefügt",
         "changed": "Preis geändert",
         "removed": "Entfernt"
@@ -2137,7 +2148,7 @@
         "dishCount": "Gerichte",
         "updatedAt": "Zuletzt gespeichert",
         "actions": "Aktionen",
-        "removeText": "{name} entfernen? Essensrunden, die damit gestartet wurden, behalten ihre Gerichte und verlieren die Verknüpfung."
+        "removeText": "{name} entfernen? Sammelbestellungen, die damit gestartet wurden, behalten ihre Gerichte und verlieren die Verknüpfung."
       },
       "messages": {
         "save": {
@@ -2168,7 +2179,7 @@
     "hint": "Anmelden, nur mit einem Konto von der Orga",
     "hintSignUp": "Anmelden oder ein eigenes Konto erstellen",
     "logout": "Abmelden",
-    "username": "Nickname",
+    "username": "Benutzername",
     "password": "Passwort",
     "error": "Anmeldung fehlgeschlagen",
     "success": "Erfolgreich angemeldet",
@@ -2459,5 +2470,12 @@
       "text": "Die Seite konnte gerade nicht geladen werden. Versuch es in einem Moment noch einmal."
     }
   },
-  "imageNotAvailable": "Kein Bild von {name}"
+  "imageNotAvailable": "Kein Bild von {name}",
+  "editNamed": "{name} bearbeiten",
+  "removeNamed": "{name} entfernen",
+  "timeLeft": {
+    "minutes": "{minutes} Min.",
+    "hours": "{hours} Std.",
+    "hoursMinutes": "{hours} Std. {minutes} Min."
+  }
 }

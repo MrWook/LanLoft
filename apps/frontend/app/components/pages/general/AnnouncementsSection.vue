@@ -40,6 +40,7 @@
             <span class="announcement-entry__message">{{ entry.message }}</span>
             <ButtonDelete
               v-if="$announcements.isAllowedToDelete.value"
+              :label="entry.message"
               @click.stop="onDelete(entry)"
             />
           </div>

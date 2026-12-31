@@ -203,7 +203,12 @@ test.describe.serial('seating plan', () => {
     )
 
     await seatButton(page, '1').click()
-    await page.getByRole('button', { name: labels.clear }).click()
+    await page.getByRole('button', { name: labels.clear, exact: true }).click()
+    // clearing asks first, naming who is taken off
+    await expect(page.getByTestId('seat-clear-confirm')).toContainText(username)
+    await page
+      .getByRole('button', { name: labels.clearConfirm.confirm, exact: true })
+      .click()
     await expect(seatButton(page, '1')).toHaveAttribute(
       'aria-label',
       seatFree('1'),

@@ -25,10 +25,12 @@
             <template #widget-header-action>
               <ButtonEdit
                 v-if="$downloads.isAllowedToEdit.value"
+                :label="download.name"
                 @click.stop="openEdit(download)"
               />
               <ButtonDelete
                 v-if="$downloads.isAllowedToDelete.value"
+                :label="download.name"
                 @click.stop="onDelete(download)"
               />
             </template>

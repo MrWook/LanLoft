@@ -32,6 +32,7 @@
             <template #widget-header-action>
               <ButtonDelete
                 v-if="$playing.isAllowedToDelete.value"
+                :label="game.gameName"
                 @click.stop="onDelete(game)"
               />
             </template>

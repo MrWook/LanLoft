@@ -115,6 +115,7 @@
           />
           <ButtonEdit
             v-if="$users.isAllowedToUpdate.value"
+            :label="item.username"
             @click.stop="openEdit(item)"
           />
           <!-- Rejecting a sign-up deletes the account, so it asks like a delete. -->
@@ -130,6 +131,7 @@
           />
           <ButtonDelete
             v-else-if="$users.isAllowedToDelete.value && !item.isSuper"
+            :label="item.username"
             @click.stop="onDelete(item)"
           />
         </template>

@@ -288,4 +288,26 @@ describe('DialogGame', () => {
       screen.getByRole('button', { name: 'form.submit' }),
     ).toBeInTheDocument()
   })
+
+  // The page opens the same game again without changing data, which a watch on data alone would miss.
+  it('should drop a cancelled edit when the same game opens again', async () => {
+    apiDetail.mockResolvedValue(details)
+    const view = renderComponent(DialogGame, {
+      props: { modelValue: true, data: listEntry },
+    })
+    const name = await screen.findByLabelText('pages.games.dialog.name')
+    await waitFor(() => {
+      expect(name).toHaveValue('Counter-Strike')
+    })
+    await userEvent.type(name, ' 2')
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    await waitFor(async () => {
+      expect(
+        await screen.findByLabelText('pages.games.dialog.name'),
+      ).toHaveValue('Counter-Strike')
+    })
+  })
 })

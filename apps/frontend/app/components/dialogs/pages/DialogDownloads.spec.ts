@@ -485,4 +485,22 @@ describe('DialogDownloads', () => {
       expect(view.emitted('update:modelValue')).toBeUndefined()
     })
   })
+
+  // The page opens the same download again without changing data, which a watch on data alone would miss.
+  it('should drop a cancelled edit when the same download opens again', async () => {
+    const view = renderComponent(DialogDownloads, {
+      props: { modelValue: true, data: fileDownload },
+    })
+    await userEvent.type(
+      await screen.findByLabelText('pages.downloads.dialog.name'),
+      ' 2',
+    )
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    expect(
+      await screen.findByLabelText('pages.downloads.dialog.name'),
+    ).toHaveValue('Game patch')
+  })
 })

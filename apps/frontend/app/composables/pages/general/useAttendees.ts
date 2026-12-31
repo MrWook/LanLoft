@@ -1,6 +1,7 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import type {
   AttendeeEntry,
   ListAttendeesPayloadSchema,
@@ -24,9 +25,17 @@ export default function useAttendees() {
   // tells the empty list of the first load from a list nobody is on
   const isLoaded = ref(false)
 
+  // The last answer, undefined while the first load is on its way, so a first load that failed says so instead of
+  // showing an empty list.
+  const lastAnswer = shallowRef<ListAttendeesPayloadSchema | null>()
+  const isLoadFailed = useLoadFailed(lastAnswer)
+
   const newestRequest = useNewestRequest()
   const load = async () => {
     const payload = await newestRequest(apiList)
+    if (payload !== undefined) {
+      lastAnswer.value = payload
+    }
     // an answer older than the newest load is dropped, a failed reload keeps the list that is shown
     if (payload) {
       attendees.value = payload.attendees
@@ -61,6 +70,7 @@ export default function useAttendees() {
     load,
     attendees,
     isLoaded,
+    isLoadFailed,
     search,
     filtered,
   }

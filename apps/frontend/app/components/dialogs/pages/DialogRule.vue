@@ -40,6 +40,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useRules from '~/composables/pages/general/useRules'
 import type { ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
 import {
@@ -109,21 +110,17 @@ const onSave = async () => {
 }
 
 // Edit
-watch(
-  () => props.data,
-  async (newModelData) => {
-    if (newModelData) {
-      const newModel: RuleForm = {
-        language: newModelData.language as Language,
-        text: newModelData.text,
-      }
-      model.value = newModel
-    } else {
-      resetForm()
+useFillOnOpen(props, async (newModelData) => {
+  if (newModelData) {
+    const newModel: RuleForm = {
+      language: newModelData.language as Language,
+      text: newModelData.text,
     }
-  },
-  { immediate: true },
-)
+    model.value = newModel
+  } else {
+    resetForm()
+  }
+})
 
 const onEdit = async () => {
   const { data } = props

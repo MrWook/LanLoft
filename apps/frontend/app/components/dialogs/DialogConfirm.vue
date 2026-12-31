@@ -25,6 +25,7 @@
 <script lang="ts" setup>
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import shortName from '~/utils/shortName'
 
 // Asks before deleting unless other texts are given
 interface Props {
@@ -48,9 +49,6 @@ const props = withDefaults(defineProps<Props>(), {
 const $emit = defineEmits(['update:modelValue', 'confirm'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 
-// long names such as the text of a rule are cut, the name only has to make the entry recognisable
-const maxNameLength = 80
-
 const $i18n = useI18n()
 const shownText = computed(() => {
   if (props.text) {
@@ -59,11 +57,9 @@ const shownText = computed(() => {
   if (!props.itemName) {
     return $i18n.t('dialog.confirm.text')
   }
-  const name =
-    props.itemName.length > maxNameLength
-      ? `${props.itemName.slice(0, maxNameLength - 1).trimEnd()}…`
-      : props.itemName
-  return $i18n.t('dialog.confirm.textNamed', { name })
+  return $i18n.t('dialog.confirm.textNamed', {
+    name: shortName(props.itemName),
+  })
 })
 
 const dialogClose = () => {

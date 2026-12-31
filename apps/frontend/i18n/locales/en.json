@@ -25,7 +25,7 @@
         "seating": "Find your seat",
         "rules": "Read the house rules",
         "downloads": "Grab the tools and patches",
-        "gameSearch": "Find players for a game",
+        "gameSearch": "Find teammates for a game",
         "helpDesk": "Something broken? Ask the crew"
       }
     },
@@ -248,7 +248,7 @@
       "closed": "Closed polls",
       "noPolls": "There are no polls yet.",
       "endsAt": "Ends on",
-      "closesIn": "closes in {time} h",
+      "closesIn": "closes in {time}",
       "endedAt": "Ended on",
       "voters": "No votes yet | One person voted | {n} people voted",
       "multiSelect": "Multiple choice",
@@ -1519,6 +1519,11 @@
         "clear": {
           "success": "Seat cleared."
         }
+      },
+      "clearConfirm": {
+        "text": "Take {name} off seat {label}?",
+        "cancel": "Cancel",
+        "confirm": "Clear the seat"
       }
     },
     "seatingAdmin": {
@@ -1674,7 +1679,7 @@
         }
       },
       "home": {
-        "header": "Players wanted"
+        "header": "Find teammates"
       },
       "copyServer": "Copy the address {address}"
     },
@@ -1714,7 +1719,7 @@
           "tournaments": "Tournaments",
           "gameSearch": "Game search",
           "seating": "Seating",
-          "board": "Lending board",
+          "board": "Notice board",
           "gameServers": "Game servers",
           "timetable": "Timetable",
           "helpDesk": "Help desk",
@@ -1767,8 +1772,8 @@
             "transactions": "Balance transactions",
             "dutyShifts": "Duty shifts",
             "foodRuns": "Food runs you host",
-            "activityLog": "Your entries in the activity log",
-            "feedback": "Feedback you sent"
+            "feedback": "Feedback you sent",
+            "auditLog": "Your entries in the audit log"
           },
           "password": "Your password",
           "submit": "Delete account for good"
@@ -1776,7 +1781,7 @@
       }
     },
     "screen": {
-      "title": "Screen",
+      "title": "Big screen",
       "now": "Now",
       "next": "Next",
       "announcement": "Announcement",
@@ -1845,6 +1850,10 @@
         "header": "Lend",
         "text": "Who borrows it?",
         "borrower": "Borrower"
+      },
+      "returnDialog": {
+        "header": "Mark as returned",
+        "text": "Did {name} give back “{title}”? The post then counts as resolved."
       }
     },
     "recap": {
@@ -1972,7 +1981,7 @@
       "noRuns": "Nobody has started a food run yet.",
       "deletedHost": "Deleted account",
       "deadline": "Order deadline",
-      "closesIn": "Closes in {time} h",
+      "closesIn": "Closes in {time}",
       "sections": {
         "running": "Running",
         "finished": "Finished"
@@ -2017,13 +2026,14 @@
         "cancel": "Cancel the run",
         "cancelWarning": "The run is canceled for everyone. Shares charged from a balance are refunded, cash paid to the host has to be handed back by hand.",
         "print": "Print",
-        "notFound": "This food run does not exist."
+        "notFound": "This food run does not exist.",
+        "sendWarning": "The run closes for changes, and every share paid from a balance is charged now."
       },
       "join": {
         "title": "Your order",
         "note": "Note",
-        "less": "One less",
-        "more": "One more",
+        "less": "One less {name}",
+        "more": "One more {name}",
         "paymentLabel": "Payment",
         "payment": {
           "balance": "From my balance",
@@ -2034,11 +2044,12 @@
         "closed": "The deadline has passed, the order can no longer be changed.",
         "emptyMenu": "Nobody has put a dish on the menu yet.",
         "addDish": "Add a dish",
-        "editDish": "Change the dish",
+        "editDish": "Change {name}",
         "removeDish": "Remove the dish",
         "removeDishWarning": "The dish is removed from the menu.",
         "total": "Your share",
-        "save": "Save my order"
+        "save": "Save my order",
+        "removeDishNamed": "Remove {name}"
       },
       "summary": {
         "itemTotals": "To order",
@@ -2168,7 +2179,7 @@
     "hint": "Log in, only with an account from the organisers",
     "hintSignUp": "Log in, or sign up for an account of your own",
     "logout": "Log out",
-    "username": "Nickname",
+    "username": "Username",
     "password": "Password",
     "error": "Login failed",
     "success": "Logged in",
@@ -2459,5 +2470,12 @@
       "text": "The page could not be loaded right now. Please try again in a moment."
     }
   },
-  "imageNotAvailable": "No image of {name}"
+  "imageNotAvailable": "No image of {name}",
+  "editNamed": "Edit {name}",
+  "removeNamed": "Remove {name}",
+  "timeLeft": {
+    "minutes": "{minutes} min",
+    "hours": "{hours} h",
+    "hoursMinutes": "{hours} h {minutes} min"
+  }
 }

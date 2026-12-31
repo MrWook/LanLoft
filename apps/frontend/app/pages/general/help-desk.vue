@@ -25,9 +25,14 @@
           :ticket="ticket"
           :can-claim="false"
           :can-close="true"
+          :is-pending="$helpDesk.isTicketPending(ticket.id)"
           @close="askClose(ticket)"
         />
       </LayoutWidgetGrid>
+      <LoadFailed
+        v-else-if="$helpDesk.isMineLoadFailed.value"
+        :on-retry="$helpDesk.loadMine"
+      />
       <p
         v-else-if="$helpDesk.isMineLoaded.value"
         class="text-medium-emphasis"
@@ -51,6 +56,7 @@
           :can-claim="$helpDesk.isAllowedToClaim.value"
           :can-add-to-faq="$helpDesk.isAllowedToAddFaq.value"
           :can-release="$helpDesk.isAllowedToClaim.value"
+          :is-pending="$helpDesk.isTicketPending(ticket.id)"
           :can-close="
             $helpDesk.isAllowedToClose.value &&
             ($helpDesk.isAllowedToClaim.value ||
@@ -62,6 +68,10 @@
           @close-to-faq="faqTicket = ticket"
         />
       </LayoutWidgetGrid>
+      <LoadFailed
+        v-else-if="$helpDesk.isQueueLoadFailed.value"
+        :on-retry="$helpDesk.loadQueue"
+      />
       <p
         v-else-if="$helpDesk.isQueueLoaded.value"
         class="text-medium-emphasis"
@@ -92,6 +102,7 @@
 </template>
 
 <script lang="ts" setup>
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import DialogFaqQuestion from '~/components/pages/general/helpDesk/DialogFaqQuestion.vue'

@@ -48,13 +48,16 @@
                   <dd data-testid="food-run-deadline">
                     {{ $d(new Date(run.deadline), 'dateDayTime') }}
                     <span
-                      v-if="isFoodRunAcceptingLines(run, now)"
+                      v-if="
+                        isFoodRunAcceptingLines(run, now) &&
+                        formatTimeLeft(run.deadline, now, $t) !== null
+                      "
                       class="text-medium-emphasis"
                       data-testid="food-run-countdown"
                     >
                       ({{
                         $t('pages.foodRuns.closesIn', {
-                          time: formatTimeLeft(run.deadline, now),
+                          time: formatTimeLeft(run.deadline, now, $t),
                         })
                       }})
                     </span>
@@ -88,6 +91,10 @@
       </VCol>
     </template>
 
+    <VCol v-else-if="$foodRuns.isLoadFailed.value" cols="12">
+      <LoadFailed :on-retry="$foodRuns.refresh" />
+    </VCol>
+
     <VCol v-else-if="$foodRuns.isLoaded.value" cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
@@ -116,6 +123,7 @@
 
 <script lang="ts" setup>
 import { mdiPizza } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogFoodRun from '~/components/dialogs/pages/DialogFoodRun.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'

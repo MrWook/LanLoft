@@ -143,6 +143,26 @@ describe('LayoutWidgetForm', () => {
     expect(view.emitted('primary')).toHaveLength(1)
   })
 
+  // The parent can only set isLoading once primary was emitted, so the validation in between keeps out a second click.
+  it('should emit primary once for a second click while the form validates', async () => {
+    const view = renderComponent(LayoutWidgetForm, {
+      props: { enableContentActions: true },
+      slots: { default: requiredField },
+    })
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Doom')
+    const save = screen.getByRole('button', { name: 'form.save' })
+
+    await fireEvent.click(save)
+    await fireEvent.click(save)
+    await flushPromises()
+
+    expect(view.emitted('primary')).toHaveLength(1)
+
+    await fireEvent.click(save)
+    await flushPromises()
+    expect(view.emitted('primary')).toHaveLength(2)
+  })
+
   it('should disable the primary button while loading', () => {
     renderComponent(LayoutWidgetForm, {
       props: { enableContentActions: true, isLoading: true },

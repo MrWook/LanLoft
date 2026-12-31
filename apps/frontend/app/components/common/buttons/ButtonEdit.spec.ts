@@ -4,6 +4,7 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { mdiPencil } from '@mdi/js'
 import renderComponent from '~~/tests/utils/renderComponent'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import ButtonEdit from './ButtonEdit.vue'
 
 describe('ButtonEdit', () => {
@@ -18,6 +19,31 @@ describe('ButtonEdit', () => {
     renderComponent(ButtonEdit)
 
     expect(screen.getByRole('button', { name: 'edit' })).toBeInTheDocument()
+  })
+
+  it('should name the entry it is about', () => {
+    renderComponent(ButtonEdit, {
+      props: { label: 'Water' },
+      global: { mocks: { $t: translateWithParams } },
+    })
+
+    expect(
+      screen.getByRole('button', { name: 'editNamed {"name":"Water"}' }),
+    ).toBeInTheDocument()
+  })
+
+  // A rule or an announcement names its row by its whole text, which would make a label too long to listen to.
+  it('should cut a long entry name', () => {
+    renderComponent(ButtonEdit, {
+      props: { label: 'a'.repeat(300) },
+      global: { mocks: { $t: translateWithParams } },
+    })
+
+    expect(
+      screen.getByRole('button', {
+        name: translateWithParams('editNamed', { name: `${'a'.repeat(79)}…` }),
+      }),
+    ).toBeInTheDocument()
   })
 
   it('should emit click with the click event', async () => {

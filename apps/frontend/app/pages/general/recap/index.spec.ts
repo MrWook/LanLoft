@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
+import userEvent from '@testing-library/user-event'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { PartyRecap } from '@repo/shared/src/api/general/parties/partyRecap.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -167,7 +168,14 @@ describe('recap page', () => {
     renderComponent(RecapPage)
     await screen.findByTestId('recap-live')
 
-    expect(screen.getByTestId('hall-of-fame-loading')).toBeInTheDocument()
+    expect(await screen.findByTestId('load-failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('hall-of-fame-loading')).not.toBeInTheDocument()
     expect(screen.queryByTestId('hall-of-fame-empty')).not.toBeInTheDocument()
+
+    mockApi([])
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await screen.findByTestId('hall-of-fame-empty')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
   })
 })

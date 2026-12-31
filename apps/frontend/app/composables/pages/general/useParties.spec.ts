@@ -16,6 +16,12 @@ const recap: PartyRecap = {
 
 const entry = { id: 1, name: 'LanLoft 2025', start: '', end: '' }
 
+const mockLoaded = () => {
+  vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+    url === '/general/parties/live' ? { recap } : { parties: [entry] },
+  )
+}
+
 describe('useParties', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
@@ -78,7 +84,7 @@ describe('useParties', () => {
     vi.mocked(useApiCall).mockResolvedValue(party)
     const $parties = useParties()
 
-    expect(await $parties.apiDetail(3)).toEqual(party)
+    expect(await $parties.apiDetail(3)).toEqual({ status: 'found', party })
     expect(useApiCall).toHaveBeenCalledWith(
       '/general/parties/3',
       {},
@@ -95,6 +101,40 @@ describe('useParties', () => {
 
     expect(onError('notFound')).toBe(true)
     expect(onError('internalServerError')).toBe(false)
+  })
+
+  it('should tell a party that does not exist from a request that failed', async () => {
+    vi.mocked(useApiCall).mockImplementation(
+      async (_url, _options, _messagePath, onError) => {
+        onError?.('notFound')
+        return null
+      },
+    )
+    expect(await useParties().apiDetail(3)).toEqual({ status: 'notFound' })
+
+    vi.mocked(useApiCall).mockImplementation(
+      async (_url, _options, _messagePath, onError) => {
+        onError?.('internalServerError')
+        return null
+      },
+    )
+    expect(await useParties().apiDetail(3)).toEqual({ status: 'failed' })
+  })
+
+  it('should tell a first load of the list that failed from a reload that failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const $parties = useParties()
+    expect($parties.isListLoadFailed.value).toBe(false)
+    await $parties.load()
+    expect($parties.isListLoadFailed.value).toBe(true)
+
+    mockLoaded()
+    await $parties.load()
+    expect($parties.isListLoadFailed.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await $parties.load()
+    expect($parties.isListLoadFailed.value).toBe(false)
   })
 
   it('should tell an empty list from one that has not arrived', async () => {

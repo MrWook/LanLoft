@@ -80,6 +80,7 @@ import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useTypes from '~/composables/useTypes'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useUsers from '~/composables/pages/admin/useUsers'
 import useUser from '~/composables/useUser'
 import type { ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
@@ -168,25 +169,21 @@ const onSave = async () => {
 }
 
 // Edit
-watch(
-  () => props.data,
-  async (newModelData) => {
-    if (newModelData) {
-      const newModel: CreateUserBodySchema = {
-        username: newModelData.username,
-        password: '',
-        permissionGroupId: newModelData.permissionGroupId,
-        status: newModelData.status,
-        mustChangePassword: newModelData.mustChangePassword,
-        isSuper: newModelData.isSuper,
-      }
-      model.value = newModel
-    } else {
-      resetForm()
+useFillOnOpen(props, async (newModelData) => {
+  if (newModelData) {
+    const newModel: CreateUserBodySchema = {
+      username: newModelData.username,
+      password: '',
+      permissionGroupId: newModelData.permissionGroupId,
+      status: newModelData.status,
+      mustChangePassword: newModelData.mustChangePassword,
+      isSuper: newModelData.isSuper,
     }
-  },
-  { immediate: true },
-)
+    model.value = newModel
+  } else {
+    resetForm()
+  }
+})
 
 // the values the form was loaded with, which the backend compares with the user's current ones
 const onEdit = async () => {

@@ -222,10 +222,14 @@ describe('seating plans admin page', () => {
     await renderPage()
 
     expect(
-      rowOf('Turnhalle').getByRole('button', { name: 'remove' }),
+      rowOf('Turnhalle').getByRole('button', {
+        name: 'removeNamed {"name":"Turnhalle"}',
+      }),
     ).toBeInTheDocument()
     expect(
-      rowOf('Halle').queryByRole('button', { name: 'remove' }),
+      rowOf('Halle').queryByRole('button', {
+        name: 'removeNamed {"name":"Halle"}',
+      }),
     ).not.toBeInTheDocument()
   })
 
@@ -234,7 +238,9 @@ describe('seating plans admin page', () => {
     await renderPage()
 
     await userEvent.click(
-      rowOf('Turnhalle').getByRole('button', { name: 'remove' }),
+      rowOf('Turnhalle').getByRole('button', {
+        name: 'removeNamed {"name":"Turnhalle"}',
+      }),
     )
     await userEvent.click(
       await screen.findByRole('button', { name: 'form.delete' }),

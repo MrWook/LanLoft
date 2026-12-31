@@ -57,19 +57,25 @@ const primaryText = computed(() => {
   }
   return $i18n.t('form.save')
 })
+// The validation awaits, so a second click before the parent sets isLoading would emit primary twice.
+const isValidating = ref(false)
 const primaryFn = async () => {
   // Enter in a field submits the form past the disabled button.
-  if (props.isLoading || props.isPrimaryDisabled) {
+  if (props.isLoading || props.isPrimaryDisabled || isValidating.value) {
     return
   }
   if (!form.value) {
     return
   }
-  const validated = await form.value.validate()
-  if (!validated.valid) {
-    return
+  isValidating.value = true
+  try {
+    const validated = await form.value.validate()
+    if (validated.valid) {
+      emit('primary')
+    }
+  } finally {
+    isValidating.value = false
   }
-  emit('primary')
 }
 
 const secondaryText = computed(() => {

@@ -50,7 +50,10 @@ describe('PageFaq', () => {
 
     await renderPage()
 
-    expect($markup.apiDetail).toHaveBeenCalledExactlyOnceWith('faq')
+    expect($markup.apiDetail).toHaveBeenCalledExactlyOnceWith(
+      'faq',
+      expect.any(Function),
+    )
     expect(screen.getByRole('heading', { name: 'FAQ' })).toBeInTheDocument()
     expect(screen.getByText('Ask the orga team')).toBeInTheDocument()
   })
@@ -82,11 +85,57 @@ describe('PageFaq', () => {
 
   it('should render an empty page when there is no faq', async () => {
     const $markup = mockMarkup()
-    $markup.apiDetail.mockResolvedValue(null)
+    $markup.apiDetail.mockImplementation(
+      async (_name: string, onError: (code: unknown) => boolean) => {
+        expect(onError('notFound')).toBe(true)
+        return null
+      },
+    )
 
     await renderPage()
 
     expect(screen.getByTestId('markdown-view')).toBeEmptyDOMElement()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
+  // A request that failed is no proof the FAQ is empty, and an admin's save would have nothing to go on.
+  it('should say that the load failed, without the editor, and load again on retry', async () => {
+    const $markup = mockMarkup(true)
+    $markup.apiDetail.mockImplementation(
+      async (_name: string, onError: (code: unknown) => boolean) => {
+        expect(onError('internalServerError')).toBe(false)
+        return null
+      },
+    )
+
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(
+      screen.queryByTestId('template-markdown-update'),
+    ).not.toBeInTheDocument()
+
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '# FAQ\n\nAsk the orga team',
+      version: 2,
+    })
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveValue(
+      '# FAQ\n\nAsk the orga team',
+    )
+  })
+
+  it('should say in the preview that the load failed', async () => {
+    const $markup = mockMarkup()
+    $markup.apiDetail.mockResolvedValue(null)
+
+    await renderPage({ isPreview: true, showMoreLink: '/general/faq' })
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
   })
 
   it('should not render the editor without permission', async () => {
@@ -150,6 +199,31 @@ describe('PageFaq', () => {
       4,
       expect.objectContaining({ version: 3 }),
     )
+  })
+
+  // A second save with the same version would be refused as "changed meanwhile".
+  it('should send one save for a double click', async () => {
+    const $markup = mockMarkup(true)
+    const answers: ((value: { id: number; version: number }) => void)[] = []
+    $markup.apiUpdate.mockImplementation(
+      async () =>
+        await new Promise((resolve) => {
+          answers.push(resolve)
+        }),
+    )
+    await renderPage()
+
+    const save = screen.getByRole('button', { name: 'form.save' })
+    await userEvent.click(save)
+    await userEvent.click(save, { pointerEventsCheck: 0 })
+    await userEvent.type(screen.getByRole('textbox'), '{Enter}')
+
+    expect($markup.apiUpdate).toHaveBeenCalledOnce()
+    expect(save).toBeDisabled()
+
+    answers[0]({ id: 4, version: 3 })
+    await flushPromises()
+    expect(save).toBeEnabled()
   })
 
   it('should keep the typed text and its version when the save is refused', async () => {

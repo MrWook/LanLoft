@@ -411,4 +411,22 @@ describe('DialogUser', () => {
       screen.queryByLabelText('pages.users.dialog.isSuper'),
     ).not.toBeInTheDocument()
   })
+
+  // The page opens the same user again without changing data, which a watch on data alone would miss.
+  it('should drop a cancelled edit when the same user opens again', async () => {
+    const view = renderComponent(DialogUser, {
+      props: { modelValue: true, data: user },
+    })
+    await userEvent.type(
+      await screen.findByLabelText('pages.users.dialog.username'),
+      '2',
+    )
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    expect(
+      await screen.findByLabelText('pages.users.dialog.username'),
+    ).toHaveValue('gordon')
+  })
 })

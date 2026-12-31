@@ -16,13 +16,17 @@ export default function useMarkup() {
   const apiBasePath = '/markup'
   const { settings } = useSettings()
 
-  // A silent load shows no error toast, for a page that works without the markup, e.g. when the FAQ is not written yet.
-  const apiDetail = async (name: string, isSilent = false) => {
+  // The error handler can leave out the toast, for a page that works without the markup (e.g. when the FAQ is not
+  // written yet) or one that says itself what went wrong.
+  const apiDetail = async (
+    name: string,
+    onError?: (code: unknown) => boolean,
+  ) => {
     const response = await useApiCall<DetailMarkupPayloadSchema>(
       `${apiBasePath}?language=${settings.value.config.language}&name=${name}`,
       {},
       undefined,
-      isSilent ? () => true : undefined,
+      onError,
     )
     if (!response) {
       return null

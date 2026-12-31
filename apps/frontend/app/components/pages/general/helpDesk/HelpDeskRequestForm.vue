@@ -85,7 +85,7 @@ const $config = useRuntimeConfig()
 
 // A FAQ that does not load only means no suggestions, the request can still be sent, so the load shows no error.
 onMounted(async () => {
-  const faq = await $markup.apiDetail('faq', true)
+  const faq = await $markup.apiDetail('faq', () => true)
   if (faq) {
     const html = markdownFactory($config.public.apiUrl)(faq.content)
     faqSections.value = markdownSections(html, 2).sections

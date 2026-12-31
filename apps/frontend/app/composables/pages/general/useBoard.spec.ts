@@ -79,6 +79,24 @@ describe('useBoard', () => {
     expect($board.isLoaded.value).toBe(true)
   })
 
+  it('should tell a first load that failed from a reload that failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const $board = useBoard()
+    expect($board.isLoadFailed.value).toBe(false)
+
+    await $board.load()
+    expect($board.isLoadFailed.value).toBe(true)
+    expect($board.isLoaded.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValue({ posts: [ownLend] })
+    await $board.load()
+    expect($board.isLoadFailed.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await $board.load()
+    expect($board.isLoadFailed.value).toBe(false)
+  })
+
   it('should keep the posts when a reload fails', async () => {
     const $board = useBoard()
     await $board.load()

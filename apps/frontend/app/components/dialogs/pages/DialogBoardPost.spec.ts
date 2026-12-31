@@ -122,4 +122,20 @@ describe('DialogBoardPost', () => {
     expect(view.emitted('edit')).toBeUndefined()
     expect(view.emitted('update:modelValue')).toBeUndefined()
   })
+
+  // The page opens the same post again without changing data, which a watch on data alone would miss.
+  it('should drop a cancelled edit when the same post opens again', async () => {
+    const view = renderDialog(post)
+    await userEvent.type(
+      screen.getByLabelText('pages.board.dialog.title'),
+      ' set',
+    )
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    expect(
+      await screen.findByLabelText('pages.board.dialog.title'),
+    ).toHaveValue('Screwdriver')
+  })
 })

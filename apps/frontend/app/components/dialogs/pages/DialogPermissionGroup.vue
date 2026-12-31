@@ -96,6 +96,7 @@
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import usePermissionGroups, {
   type PermissionArea,
 } from '~/composables/pages/admin/usePermissionGroups'
@@ -193,28 +194,27 @@ const onSave = async () => {
 // Edit: the group also holds permissions of routes that don't exist (yet), which the backend keeps and refuses to
 // grant, so the form has only the grantable ones. It holds the attendee permissions through the attendee group, so a
 // row of its own for one of them stays out of the form as well.
+const fillForm = (group: typeof props.data) => {
+  if (!group) {
+    resetForm()
+    return
+  }
+  const grantableNames = props.grantablePermissions.map(
+    (permission) => permission.name,
+  )
+  model.value = {
+    name: group.name,
+    routeNames: group.routeNames.filter(
+      (name) => grantableNames.includes(name) && !isInherited(name),
+    ),
+  }
+}
+useFillOnOpen(props, fillForm)
 watch(
-  [
-    () => props.data,
-    () => props.grantablePermissions,
-    () => props.attendeeRouteNames,
-  ],
-  ([newModelData, grantablePermissions]) => {
-    if (newModelData) {
-      const grantableNames = grantablePermissions.map(
-        (permission) => permission.name,
-      )
-      model.value = {
-        name: newModelData.name,
-        routeNames: newModelData.routeNames.filter(
-          (name) => grantableNames.includes(name) && !isInherited(name),
-        ),
-      }
-    } else {
-      resetForm()
-    }
+  [() => props.grantablePermissions, () => props.attendeeRouteNames],
+  () => {
+    fillForm(props.data)
   },
-  { immediate: true },
 )
 
 // Another edit changed the group meanwhile: the dialog closes, and the page's reload shows the group as it is now

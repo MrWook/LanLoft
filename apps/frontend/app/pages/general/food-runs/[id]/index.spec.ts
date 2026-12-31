@@ -177,7 +177,7 @@ describe('food run page', () => {
   it('shows the run with its host, deadline and summary', async () => {
     await renderPage()
 
-    expect(get).toHaveBeenCalledWith(5)
+    expect(get).toHaveBeenCalledWith(5, expect.any(Function))
     expect(screen.getByTestId('page-header-title')).toHaveTextContent('Pizza')
     expect(screen.getByTestId('food-run-host')).toHaveTextContent('Gordon')
     expect(screen.getByTestId('food-run-deadline')).toHaveTextContent(
@@ -193,10 +193,57 @@ describe('food run page', () => {
   })
 
   it('says so when the run does not exist', async () => {
-    get.mockResolvedValue(null)
+    get.mockImplementation(
+      async (_id: number, onError: (code: unknown) => boolean) => {
+        // The page takes the not found code, so no toast shows on top of the text.
+        expect(onError('notFound')).toBe(true)
+        return null
+      },
+    )
     await renderPage()
 
     expect(screen.getByTestId('food-run-not-found')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).toBeNull()
+  })
+
+  it('says that the first load failed and loads again on retry', async () => {
+    get.mockImplementation(
+      async (_id: number, onError: (code: unknown) => boolean) => {
+        // Any other failure keeps its toast.
+        expect(onError('internalServerError')).toBe(false)
+        return null
+      },
+    )
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('food-run-not-found')).toBeNull()
+
+    get.mockReset().mockResolvedValue(createRun())
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.getByTestId('page-header-title')).toHaveTextContent('Pizza')
+    expect(screen.queryByTestId('load-failed')).toBeNull()
+  })
+
+  it('names the dish on its quantity buttons', async () => {
+    await renderPage()
+
+    expect(
+      screen.getByRole('button', {
+        name: translateWithParams('pages.foodRuns.join.more', {
+          name: 'Salami',
+        }),
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: translateWithParams('pages.foodRuns.join.less', {
+          name: 'Margherita',
+        }),
+      }),
+    ).toBeInTheDocument()
   })
 
   it('does not ask the server for an id that is no number', async () => {
@@ -219,12 +266,16 @@ describe('food run page', () => {
       ],
     })
     get.mockResolvedValue(createRun({ deadline: '2026-11-24T19:00:00.000Z' }))
+    vi.mocked(useI18n().t).mockImplementation(
+      (key: string | number, params?: Record<string, unknown>) =>
+        translateWithParams(String(key), params),
+    )
     await renderPage()
 
     expect(screen.getAllByTestId('food-run-join-row')).toHaveLength(2)
     expect(screen.getAllByTestId('food-run-quantity-more')).toHaveLength(2)
     expect(screen.getByTestId('food-run-countdown')).toHaveTextContent(
-      `pages.foodRuns.closesIn {"time":"0:02"}`,
+      `pages.foodRuns.closesIn {"time":"timeLeft.minutes {\\"minutes\\":2}"}`,
     )
     expect(screen.queryByTestId('food-run-join-closed')).toBeNull()
 
@@ -362,6 +413,15 @@ describe('food run page', () => {
     expect(screen.getByTestId('food-run-edit')).toBeInTheDocument()
     expect(screen.queryByTestId('food-run-deliver')).toBeNull()
     await userEvent.click(screen.getByTestId('food-run-send'))
+    // Sending charges the balances, so it asks first.
+    const sendDialog = within(await screen.findByRole('dialog'))
+    expect(sendDialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+      `${detail}.sendWarning`,
+    )
+    expect(setStatus).not.toHaveBeenCalled()
+    await userEvent.click(
+      sendDialog.getByRole('button', { name: `${detail}.send` }),
+    )
     expect(setStatus).toHaveBeenCalledWith(5, FoodRunStatus.ORDERED)
     await waitFor(() => {
       expect(get).toHaveBeenCalledTimes(3)
@@ -376,6 +436,32 @@ describe('food run page', () => {
     expect(screen.queryByTestId('food-run-send')).toBeNull()
     await userEvent.click(screen.getByTestId('food-run-deliver'))
     expect(setStatus).toHaveBeenCalledWith(5, FoodRunStatus.DELIVERED)
+  })
+
+  it('sends one status change for a double click', async () => {
+    get.mockResolvedValue(
+      createRun({ canManage: true, status: FoodRunStatus.ORDERED }),
+    )
+    const answer: { resolve: (isChanged: boolean) => void } = {
+      resolve: () => undefined,
+    }
+    setStatus.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer.resolve = resolve
+        }),
+    )
+    await renderPage()
+
+    const deliver = screen.getByTestId('food-run-deliver')
+    await userEvent.click(deliver)
+    expect(deliver).toBeDisabled()
+    await userEvent.click(deliver, { pointerEventsCheck: 0 })
+    answer.resolve(true)
+    await flushPromises()
+
+    expect(setStatus).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('food-run-deliver')).not.toBeDisabled()
   })
 
   describe('restaurant', () => {

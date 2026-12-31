@@ -192,7 +192,15 @@ test('an attendee asks to borrow a thing, its owner lends it out and takes it ba
   ).toBeVisible()
   await expect(borrowersPost.getByTestId('board-borrow-request')).toHaveCount(0)
 
+  // returning asks first, naming the post
   await ownersPost.getByTestId('board-return').click()
+  const returnDialog = owner.attendee.getByRole('dialog')
+  await expect(returnDialog.getByTestId('dialog-confirm-text')).toContainText(
+    title,
+  )
+  await returnDialog
+    .getByRole('button', { name: labels.returned, exact: true })
+    .click()
   await expect(owner.attendee.getByTestId('toast')).toContainText(
     labels.messages.returned.success,
   )

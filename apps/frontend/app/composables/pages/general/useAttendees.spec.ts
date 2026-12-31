@@ -53,6 +53,24 @@ describe('useAttendees', () => {
     expect($attendees.filtered.value).toEqual([gordon, alyx])
   })
 
+  it('should tell a first load that failed from a reload that failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const $attendees = useAttendees()
+    expect($attendees.isLoadFailed.value).toBe(false)
+
+    await $attendees.load()
+    expect($attendees.isLoadFailed.value).toBe(true)
+    expect($attendees.isLoaded.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValue({ attendees: [gordon] })
+    await $attendees.load()
+    expect($attendees.isLoadFailed.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await $attendees.load()
+    expect($attendees.isLoadFailed.value).toBe(false)
+  })
+
   it('should drop an older answer that arrives after a newer one', async () => {
     let answerFirst: (value: unknown) => void = vi.fn()
     vi.mocked(useApiCall).mockReturnValueOnce(

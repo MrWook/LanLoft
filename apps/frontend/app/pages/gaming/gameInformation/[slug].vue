@@ -25,6 +25,7 @@
         :title="$t(`pages.markdown.update`)"
         :btn-secondary-show="false"
         :enable-content-actions="true"
+        :is-loading="isSaving"
         @primary="onSave"
       >
         <!-- as tall as its content, so it does not scroll inside itself next to the long preview -->
@@ -129,8 +130,14 @@ watch(
 
 // The editor skips the live refresh, so the next save goes on from the version this one answers. A refused save
 // keeps the typed text, the toast asks to reload.
+// A second save while the first is on its way would send the same version and get a false "changed meanwhile".
+const isSaving = ref(false)
 const onSave = async () => {
-  if (id.value) {
+  if (!id.value || isSaving.value) {
+    return
+  }
+  isSaving.value = true
+  try {
     const saved = await $gameInformation.apiUpdateContent(id.value, {
       content: content.value,
       version: version.value,
@@ -138,6 +145,8 @@ const onSave = async () => {
     if (saved) {
       version.value = saved.version
     }
+  } finally {
+    isSaving.value = false
   }
 }
 </script>

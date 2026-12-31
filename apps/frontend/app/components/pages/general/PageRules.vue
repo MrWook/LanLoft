@@ -27,11 +27,13 @@
             <span class="flex-grow-1">{{ row.text }}</span>
             <ButtonEdit
               v-if="$rules.isAllowedToUpdate.value && !isPreview"
+              :label="row.text"
               class="mx-2"
               @click.stop="openEdit(row)"
             />
             <ButtonDelete
               v-if="$rules.isAllowedToDelete.value && !isPreview"
+              :label="row.text"
               class="mx-2"
               @click.stop="onDelete(row)"
             />

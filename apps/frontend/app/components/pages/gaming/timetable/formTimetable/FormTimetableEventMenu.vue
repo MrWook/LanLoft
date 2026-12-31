@@ -33,9 +33,14 @@
           :reminded="Boolean(typedEvent.reminded)"
           @toggle="$emit('remind', typedEvent)"
         />
-        <ButtonEdit v-if="typedEvent.editable" @click="onEdit(typedEvent)" />
+        <ButtonEdit
+          v-if="typedEvent.editable"
+          :label="typedEvent.title"
+          @click="onEdit(typedEvent)"
+        />
         <ButtonDelete
           v-if="typedEvent.deletable"
+          :label="typedEvent.title"
           @click="onDelete(typedEvent)"
         />
       </template>

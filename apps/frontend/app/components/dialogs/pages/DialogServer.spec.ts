@@ -310,4 +310,20 @@ describe('DialogServer', () => {
       '10.0.0.2',
     )
   })
+
+  // The page opens the same server again without changing data, which a watch on data alone would miss.
+  it('should drop a cancelled edit when the same server opens again', async () => {
+    const { result } = renderDialog(server)
+    const view = await result
+    const ip = await screen.findByLabelText('pages.gaming.server.dialog.ip')
+    await userEvent.clear(ip)
+    await userEvent.type(ip, '10.0.0.9')
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    expect(
+      await screen.findByLabelText('pages.gaming.server.dialog.ip'),
+    ).toHaveValue('10.0.0.2')
+  })
 })

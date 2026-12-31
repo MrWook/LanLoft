@@ -23,8 +23,40 @@
         hide-details
         auto-select-first
       />
+
+      <p
+        v-if="isConfirmingClear && seat.occupant"
+        id="seat-clear-confirm-text"
+        class="mt-3"
+        data-testid="seat-clear-confirm"
+      >
+        {{
+          $t('pages.seating.clearConfirm.text', {
+            name: occupantName(seat.occupant),
+            label: seat.label,
+          })
+        }}
+      </p>
     </VCardText>
-    <VCardActions v-if="actions.length">
+    <VCardActions v-if="isConfirmingClear">
+      <VSpacer />
+      <VBtn
+        ref="cancelClear"
+        aria-describedby="seat-clear-confirm-text"
+        @click="isConfirmingClear = false"
+      >
+        {{ $t('pages.seating.clearConfirm.cancel') }}
+      </VBtn>
+      <VBtn
+        color="error"
+        variant="flat"
+        aria-describedby="seat-clear-confirm-text"
+        @click="onClear"
+      >
+        {{ $t('pages.seating.clearConfirm.confirm') }}
+      </VBtn>
+    </VCardActions>
+    <VCardActions v-else-if="actions.length">
       <VSpacer />
       <VBtn
         v-if="actions.includes('sitHere')"
@@ -46,7 +78,7 @@
       >
         {{ $t('pages.seating.assign') }}
       </VBtn>
-      <VBtn v-if="actions.includes('clear')" color="error" @click="onClear">
+      <VBtn v-if="actions.includes('clear')" color="error" @click="askToClear">
         {{ $t('pages.seating.clear') }}
       </VBtn>
     </VCardActions>
@@ -54,6 +86,7 @@
 </template>
 
 <script lang="ts" setup>
+import { nextTick, type ComponentPublicInstance } from 'vue'
 import { occupantName, type DraftSeat } from '~/utils/seating/draft'
 
 interface Props {
@@ -89,15 +122,36 @@ const actions = computed(() => [
   ...(props.isAllowedToAssign && props.seat.occupant ? ['clear'] : []),
 ])
 
+// Clearing takes someone off their seat with no way back, so it asks again with their name first.
+const isConfirmingClear = ref(false)
+const cancelClear = ref<ComponentPublicInstance | null>(null)
+// The clear button gives way to the question, so the focus moves to its safe answer instead of falling to the page.
+const askToClear = async () => {
+  isConfirmingClear.value = true
+  await nextTick()
+  const element: unknown = cancelClear.value?.$el
+  if (element instanceof HTMLElement) {
+    element.focus()
+  }
+}
+// The question names the occupant shown, so it ends once they leave or someone else sits down in a live update.
+watch(
+  () => props.seat.occupant?.id,
+  () => {
+    isConfirmingClear.value = false
+  },
+)
+
 const userId = ref<number | null>(null)
 const userOptions = computed(() =>
   props.users.map(({ id, username }) => ({ title: username, value: id })),
 )
-// another seat starts with an empty picker
+// another seat starts with an empty picker and no open question
 watch(
   () => props.seat.key,
   () => {
     userId.value = null
+    isConfirmingClear.value = false
   },
 )
 

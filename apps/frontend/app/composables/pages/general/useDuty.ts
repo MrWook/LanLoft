@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import useTimeZone from '~/composables/useTimeZone'
@@ -48,9 +49,17 @@ export default function useDuty() {
   // tells the empty list of the first load from a rota nobody planned
   const isLoaded = ref(false)
 
+  // The last answer, undefined while the first load is on its way, so a first load that failed says so instead of
+  // showing an empty list.
+  const lastAnswer = shallowRef<ListDutyPayloadSchema | null>()
+  const isLoadFailed = useLoadFailed(lastAnswer)
+
   const newestRequest = useNewestRequest()
   const load = async () => {
     const payload = await newestRequest(apiList)
+    if (payload !== undefined) {
+      lastAnswer.value = payload
+    }
     // An answer older than the newest load is dropped, a failed reload keeps the list that is shown.
     if (payload) {
       shifts.value = payload.shifts
@@ -180,6 +189,7 @@ export default function useDuty() {
     apiUsers,
     load,
     isLoaded,
+    isLoadFailed,
     shifts,
     shiftsByDay,
     create,

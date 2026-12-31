@@ -40,8 +40,8 @@
         </VChip>
       </template>
       <template #[`item.actions`]="{ item }">
-        <ButtonEdit @click.stop="openEdit(item)" />
-        <ButtonDelete @click.stop="onDelete(item)" />
+        <ButtonEdit :label="item.name" @click.stop="openEdit(item)" />
+        <ButtonDelete :label="item.name" @click.stop="onDelete(item)" />
       </template>
     </DataTableCards>
     <DialogPaymentMethod

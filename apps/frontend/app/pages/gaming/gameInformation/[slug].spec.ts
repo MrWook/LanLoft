@@ -209,6 +209,30 @@ describe('game information details page', () => {
     )
   })
 
+  // A second save with the same version would be refused as "changed meanwhile".
+  it('should send one save for a double click', async () => {
+    const $gameInformation = mockGameInformation(true)
+    const answers: ((value: { id: number; version: number }) => void)[] = []
+    $gameInformation.apiUpdateContent.mockImplementation(
+      async () =>
+        await new Promise((resolve) => {
+          answers.push(resolve)
+        }),
+    )
+    await renderAsyncComponent(GameInformationDetails)
+
+    const save = screen.getByRole('button', { name: 'form.save' })
+    await userEvent.click(save)
+    await userEvent.click(save, { pointerEventsCheck: 0 })
+
+    expect($gameInformation.apiUpdateContent).toHaveBeenCalledOnce()
+    expect(save).toBeDisabled()
+
+    answers[0]({ id: 7, version: 3 })
+    await flushPromises()
+    expect(save).toBeEnabled()
+  })
+
   it('should keep the typed text and its version when the save is refused', async () => {
     const $gameInformation = mockGameInformation(true)
     $gameInformation.apiUpdateContent.mockResolvedValue(null)

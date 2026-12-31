@@ -43,6 +43,9 @@
         </NuxtLink>
       </LayoutWidgetGrid>
     </VCol>
+    <VCol v-else-if="isListLoadFailed" cols="12">
+      <LoadFailed :on-retry="load" />
+    </VCol>
     <VCol v-else-if="isListLoaded" cols="12">
       <p class="text-medium-emphasis" data-testid="hall-of-fame-empty">
         {{ $t('pages.recap.noParties') }}
@@ -61,6 +64,7 @@
 <script lang="ts" setup>
 import { mdiTrophy } from '@mdi/js'
 import { useDebounceFn } from '@vueuse/core'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
@@ -78,7 +82,7 @@ useHead({
 })
 const { locale } = $i18n
 
-const { live, parties, isListLoaded, load } = useParties()
+const { live, parties, isListLoaded, isListLoadFailed, load } = useParties()
 
 // The money of the recap depends on the login, so the browser loads it.
 onMounted(load)

@@ -1,6 +1,8 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import usePendingIds from '~/composables/utils/usePendingIds'
 import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
@@ -44,11 +46,14 @@ export default function useHelpDesk() {
     return await useApiCall<ListHelpDeskPayloadSchema>(apiBasePath, {})
   }
 
-  // a failed reload leaves null here, and the shown list stays
-  const loadedMine = ref<HelpDeskTicketEntry[] | null>(null)
-  const loadedQueue = ref<HelpDeskTicketEntry[] | null>(null)
+  // A failed reload leaves null here, and the shown list stays. Undefined is the first load still on its way.
+  const loadedMine = ref<HelpDeskTicketEntry[] | null | undefined>(undefined)
+  const loadedQueue = ref<HelpDeskTicketEntry[] | null | undefined>(undefined)
   const mine = useLastLoaded<HelpDeskTicketEntry[]>(loadedMine, [])
   const queue = useLastLoaded<HelpDeskTicketEntry[]>(loadedQueue, [])
+  // A first load that failed says so instead of claiming that nobody asked for help.
+  const isMineLoadFailed = useLoadFailed(loadedMine)
+  const isQueueLoadFailed = useLoadFailed(loadedQueue)
   // tells the empty list of the first load from a desk nobody asked for help
   const isMineLoaded = ref(false)
   const isQueueLoaded = ref(false)
@@ -111,34 +116,35 @@ export default function useHelpDesk() {
     )
   }
 
-  const claim = async (id: number) => {
-    return await changeAndReload(
-      useApiCall(
-        `${apiBasePath}/${id}/claim`,
-        { method: 'post' },
-        'pages.helpDesk.messages.claim',
+  // The tickets whose claim, release or close is running, so a double click sends one request and the card shows it.
+  const { isPending: isTicketPending, run: runForTicket } =
+    usePendingIds<number>()
+
+  const changeTicket = async (
+    id: number,
+    action: 'claim' | 'release' | 'close',
+  ) => {
+    return await runForTicket(id, () =>
+      changeAndReload(
+        useApiCall(
+          `${apiBasePath}/${id}/${action}`,
+          { method: 'post' },
+          `pages.helpDesk.messages.${action}`,
+        ),
       ),
     )
+  }
+
+  const claim = async (id: number) => {
+    return await changeTicket(id, 'claim')
   }
 
   const release = async (id: number) => {
-    return await changeAndReload(
-      useApiCall(
-        `${apiBasePath}/${id}/release`,
-        { method: 'post' },
-        'pages.helpDesk.messages.release',
-      ),
-    )
+    return await changeTicket(id, 'release')
   }
 
   const close = async (id: number) => {
-    return await changeAndReload(
-      useApiCall(
-        `${apiBasePath}/${id}/close`,
-        { method: 'post' },
-        'pages.helpDesk.messages.close',
-      ),
-    )
+    return await changeTicket(id, 'close')
   }
 
   // The question goes first, so a ticket is never closed with its answer lost. A failed close after the append still
@@ -169,6 +175,9 @@ export default function useHelpDesk() {
     queue,
     isMineLoaded,
     isQueueLoaded,
+    isMineLoadFailed,
+    isQueueLoadFailed,
+    isTicketPending,
     loadMine,
     loadQueue,
     load,

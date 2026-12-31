@@ -52,6 +52,10 @@
       </LayoutWidget>
     </VCol>
 
+    <VCol v-else-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="load" />
+    </VCol>
+
     <!-- holds the place of the cards, so the page does not jump once the list arrived -->
     <VCol v-else cols="12" data-testid="attendees-loading">
       <LayoutWidgetGrid>
@@ -67,6 +71,7 @@
 
 <script lang="ts" setup>
 import { mdiAccountOff, mdiMagnify, mdiMagnifyClose } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import AttendeeCard from '~/components/pages/general/AttendeeCard.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useAttendees from '~/composables/pages/general/useAttendees'
@@ -79,7 +84,8 @@ useHead({
   title: $i18n.t('menu.general.attendees'),
 })
 
-const { load, isLoaded, attendees, search, filtered } = useAttendees()
+const { load, isLoaded, isLoadFailed, attendees, search, filtered } =
+  useAttendees()
 
 // the list sits behind the login, so the browser loads it and the server renders no list
 onMounted(load)

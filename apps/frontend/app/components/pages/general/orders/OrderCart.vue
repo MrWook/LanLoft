@@ -52,6 +52,7 @@
             {{ $n((row.price * row.quantity) / 100, 'currency') }}
           </span>
           <ButtonDelete
+            :label="row.name"
             :disabled="disabled"
             @click="$emit('quantity', row.kind, row.id, 0)"
           />

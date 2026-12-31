@@ -9,6 +9,7 @@
     <template #widget-header-action>
       <ButtonEdit
         v-if="$polls.isAllowedToUpdate.value"
+        :label="poll.title"
         @click.stop="$emit('edit', poll)"
       />
       <VBtn
@@ -23,6 +24,7 @@
       />
       <ButtonDelete
         v-if="$polls.isAllowedToDelete.value"
+        :label="poll.title"
         @click.stop="$emit('delete', poll)"
       />
     </template>
@@ -33,12 +35,8 @@
           <time :datetime="poll.expires">
             {{ $d(new Date(poll.expires), 'dateDayTime') }}
           </time>
-          <template v-if="isOpen && now !== undefined">
-            ({{
-              $t('pages.poll.closesIn', {
-                time: formatTimeLeft(poll.expires, new Date(now)),
-              })
-            }})
+          <template v-if="timeLeft !== null">
+            ({{ $t('pages.poll.closesIn', { time: timeLeft }) }})
           </template>
         </span>
         <span data-testid="poll-voters">
@@ -164,6 +162,13 @@ const $emit = defineEmits<{
 }>()
 
 const $polls = usePolls()
+const $i18n = useI18n()
+
+const timeLeft = computed(() =>
+  props.isOpen && props.now !== undefined
+    ? formatTimeLeft(props.poll.expires, new Date(props.now), $i18n.t)
+    : null,
+)
 const { user } = useUser()
 
 // Set once the server took the vote, since the poll's ownVotes arrive only with the page's refresh: until then the

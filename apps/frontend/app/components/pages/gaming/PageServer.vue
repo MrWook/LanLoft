@@ -37,10 +37,12 @@
             <template #widget-header-action>
               <ButtonEdit
                 v-if="$gameServers.isAllowedToUpdate.value && !isPreview"
+                :label="`${server.gameName} (${server.info.socketAddress})`"
                 @click.stop="openEdit(server)"
               />
               <ButtonDelete
                 v-if="$gameServers.isAllowedToDelete.value && !isPreview"
+                :label="`${server.gameName} (${server.info.socketAddress})`"
                 @click.stop="onDelete(server)"
               />
             </template>

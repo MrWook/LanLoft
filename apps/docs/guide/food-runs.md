@@ -22,7 +22,7 @@ Attendees open the run, pick their dishes and pay **From my balance** (see [bala
 
 ## After the deadline
 
-1. **Send the order**: the run closes for changes. **Print** gives a list for the phone call.
+1. **Send the order** and confirm: the run closes for changes and the shares paid from a balance are charged. **Print** gives a list for the phone call.
 2. **Food is here** tells everyone to come and get it.
 3. In the summary, **Mark paid** whoever paid in cash.
 

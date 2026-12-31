@@ -49,10 +49,11 @@
                 variant="plain"
                 @click.stop="onMove(item, 1)"
               />
-              <ButtonEdit @click.stop="onEdit(item)" />
+              <ButtonEdit :label="item.name" @click.stop="onEdit(item)" />
             </template>
             <ButtonDelete
               v-if="$sponsors.isAllowedToDelete.value"
+              :label="item.name"
               @click.stop="onDelete(item)"
             />
           </div>

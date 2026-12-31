@@ -4,7 +4,11 @@
       <LayoutWidgetPageHeader name="seating" />
     </VCol>
 
-    <VCol v-if="!draft" cols="12">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+
+    <VCol v-else-if="!draft" cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
           <div class="text-center" data-testid="seating-no-plan">
@@ -85,6 +89,7 @@
 
 <script lang="ts" setup>
 import { mdiAccountCircle, mdiSeat } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import SeatingPlanDrawing from '~/components/pages/general/seating/SeatingPlanDrawing.vue'
 import SeatingSearch from '~/components/pages/general/seating/SeatingSearch.vue'
 import SeatingSeatPopover from '~/components/pages/general/seating/SeatingSeatPopover.vue'
@@ -92,6 +97,7 @@ import SeatingViewport from '~/components/pages/general/seating/SeatingViewport.
 import useSeating from '~/composables/pages/general/useSeating'
 import useUsers from '~/composables/pages/admin/useUsers'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import { toDraft } from '~/utils/seating/draft'
@@ -122,6 +128,8 @@ useLiveUpdates(LiveUpdateTopic.SEATING, refresh)
 
 // a failed reload keeps the plan shown
 const list = useLastLoaded(data, null)
+// a first load that failed says so instead of claiming that there is no plan
+const isLoadFailed = useLoadFailed(data)
 const plan = computed(() => list.value?.plan ?? null)
 const draft = computed(() => (plan.value ? toDraft(plan.value) : null))
 const seats = computed(() =>

@@ -179,4 +179,35 @@ describe('DialogRule', () => {
       screen.getByRole('button', { name: 'form.submit' }),
     ).toBeInTheDocument()
   })
+
+  // The page opens the same rule again without changing data, which a watch on data alone would miss.
+  it('should drop a cancelled edit when the same rule opens again', async () => {
+    const view = renderComponent(DialogRule, {
+      props: { modelValue: true, data: rule },
+    })
+    const text = await screen.findByLabelText('pages.rules.dialog.text')
+    await userEvent.type(text, ' at all')
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    expect(await screen.findByLabelText('pages.rules.dialog.text')).toHaveValue(
+      'No camping',
+    )
+  })
+
+  it('should empty the form when add opens again after a cancel', async () => {
+    const view = renderComponent(DialogRule, { props: { modelValue: true } })
+    await userEvent.type(
+      await screen.findByLabelText('pages.rules.dialog.text'),
+      'Be nice',
+    )
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    expect(await screen.findByLabelText('pages.rules.dialog.text')).toHaveValue(
+      '',
+    )
+  })
 })

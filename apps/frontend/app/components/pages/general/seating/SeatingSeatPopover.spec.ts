@@ -4,6 +4,7 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
+import translateWithParams from '~~/tests/utils/translateWithParams'
 import type { DraftSeat } from '~/utils/seating/draft'
 import SeatingSeatPopover from './SeatingSeatPopover.vue'
 
@@ -114,7 +115,95 @@ describe('SeatingSeatPopover', () => {
       screen.getByRole('button', { name: 'pages.seating.clear' }),
     )
 
+    expect(view.emitted('clear')).toBeUndefined()
+    expect(screen.getByTestId('seat-clear-confirm')).toHaveTextContent(
+      translateWithParams('pages.seating.clearConfirm.text', {
+        name: 'anna',
+        label: takenSeat.label,
+      }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.seating.clearConfirm.confirm',
+      }),
+    )
+
     expect(view.emitted('clear')).toEqual([[11, 4]])
+  })
+
+  it('should keep the occupant when the desk cancels the clearing', async () => {
+    const view = renderPopover({ seat: takenSeat, isAllowedToAssign: true })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.seating.clear' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.seating.clearConfirm.cancel' }),
+    )
+
+    expect(view.emitted('clear')).toBeUndefined()
+    expect(screen.queryByTestId('seat-clear-confirm')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'pages.seating.clear' }),
+    ).toBeInTheDocument()
+  })
+
+  // The clear button gives way to the question, so the focus moves to its safe answer.
+  it('should move the focus to cancel and describe both answers by the question', async () => {
+    renderPopover({ seat: takenSeat, isAllowedToAssign: true })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.seating.clear' }),
+    )
+
+    const cancel = screen.getByRole('button', {
+      name: 'pages.seating.clearConfirm.cancel',
+    })
+    expect(cancel).toHaveFocus()
+    const question = screen.getByTestId('seat-clear-confirm').textContent
+    expect(cancel).toHaveAccessibleDescription(question)
+    expect(
+      screen.getByRole('button', {
+        name: 'pages.seating.clearConfirm.confirm',
+      }),
+    ).toHaveAccessibleDescription(question)
+  })
+
+  // A live update that takes the occupant off the seat leaves nothing to confirm.
+  it('should drop the question once the occupant leaves', async () => {
+    const view = renderPopover({ seat: takenSeat, isAllowedToAssign: true })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.seating.clear' }),
+    )
+    await view.rerender({ seat: freeSeat })
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'pages.seating.clearConfirm.confirm',
+      }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('seat-clear-confirm')).not.toBeInTheDocument()
+  })
+
+  // Someone else who sat down since is not the one the desk agreed to clear.
+  it('should drop the question once someone else sits down', async () => {
+    const view = renderPopover({ seat: takenSeat, isAllowedToAssign: true })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.seating.clear' }),
+    )
+    await view.rerender({
+      seat: {
+        ...takenSeat,
+        occupant: { id: 5, username: 'gordon', nickname: null, clanTag: null },
+      },
+    })
+
+    expect(screen.queryByTestId('seat-clear-confirm')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'pages.seating.clear' }),
+    ).toBeInTheDocument()
   })
 
   it('should only tell the label and the occupant without a permission', () => {

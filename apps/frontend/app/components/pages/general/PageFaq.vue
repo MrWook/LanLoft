@@ -8,7 +8,10 @@
           :show-more-link="showMoreLink"
         />
       </VCol>
-      <VCol cols="12">
+      <VCol v-if="isLoadFailed" cols="12">
+        <LoadFailed :on-retry="refresh" />
+      </VCol>
+      <VCol v-else cols="12">
         <!-- only the questions, a preview of the whole text stopped in the middle of an answer -->
         <LayoutWidgetList
           v-if="questions.length"
@@ -39,9 +42,13 @@
       <VCol cols="12">
         <LayoutWidgetPageHeader name="faq" :title="title" />
       </VCol>
+      <!-- without the FAQ the editor would have nothing to save over, so a failed load hides it too -->
+      <VCol v-if="isLoadFailed" cols="12">
+        <LoadFailed :on-retry="refresh" />
+      </VCol>
       <!-- visitors open the answer to their question instead of scrolling through all of them,
            admins see the same next to the editor, with every answer open -->
-      <VCol cols="12" :lg="$markup.isAllowedToUpdate.value ? 6 : 12">
+      <VCol v-else cols="12" :lg="$markup.isAllowedToUpdate.value ? 6 : 12">
         <LayoutWidget :enable-header="false">
           <template #widget-content>
             <FaqAccordion
@@ -53,7 +60,7 @@
         </LayoutWidget>
       </VCol>
       <VCol
-        v-if="$markup.isAllowedToUpdate.value"
+        v-if="$markup.isAllowedToUpdate.value && !isLoadFailed"
         cols="12"
         lg="6"
         data-testid="template-markdown-update"
@@ -62,6 +69,7 @@
           :title="$t(`pages.markdown.update`)"
           :btn-secondary-show="false"
           :enable-content-actions="true"
+          :is-loading="isSaving"
           @primary="onSave"
         >
           <!-- as tall as its content, so it does not scroll inside itself next to the long preview -->
@@ -75,6 +83,8 @@
 import { mdiChevronRight } from '@mdi/js'
 import { defineAsyncComponent } from 'vue'
 import useMarkup from '~/composables/pages/general/useMarkup'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import MarkdownView from '~/components/common/MarkdownView.vue'
 import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import FaqAccordion from '~/components/pages/general/FaqAccordion.vue'
@@ -108,9 +118,21 @@ const $i18n = useI18n()
 // the title above the FAQ, the "# FAQ" its text starts with is not repeated below it
 const title = computed(() => $i18n.t('menu.general.faq'))
 const $markup = useMarkup()
+// A FAQ that is not written yet is an empty page, a request that failed is said so with a retry. The answer carries
+// which it was, so the browser knows it after the server rendered the page too.
 const { data, refresh } = await useAsyncData('faq-details', async () => {
-  return await $markup.apiDetail(markupName)
+  // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object.
+  const refusal = { isNotFound: false }
+  const markup = await $markup.apiDetail(markupName, (code) => {
+    refusal.isNotFound = code === 'notFound'
+    return refusal.isNotFound
+  })
+  if (markup) {
+    return { status: 'found' as const, markup }
+  }
+  return refusal.isNotFound ? { status: 'notFound' as const } : null
 })
+const isLoadFailed = useLoadFailed(data)
 // Not while the FAQ can be edited here, a refresh would overwrite the changes that aren't saved yet. The preview on the
 // home page has no editor, so it follows every change, an admin's too.
 useLiveUpdates(LiveUpdateTopic.MARKUP, async () => {
@@ -136,10 +158,10 @@ const questions = computed(() => {
 watch(
   data,
   (newValue) => {
-    if (newValue) {
-      content.value = newValue.content
-      id.value = newValue.id
-      version.value = newValue.version
+    if (newValue?.status === 'found') {
+      content.value = newValue.markup.content
+      id.value = newValue.markup.id
+      version.value = newValue.markup.version
     }
   },
   { immediate: true },
@@ -148,18 +170,25 @@ watch(
 const { settings } = useSettings()
 // The editor skips the live refresh, so the next save goes on from the version this one answers. A refused save
 // keeps the typed text, the toast asks to reload.
+// A second save while the first is on its way would send the same version and get a false "changed meanwhile".
+const isSaving = ref(false)
 const onSave = async () => {
-  if (id.value === null) {
+  if (id.value === null || isSaving.value) {
     return
   }
-  const saved = await $markup.apiUpdate(id.value, {
-    content: content.value,
-    name: markupName,
-    language: settings.value.config.language,
-    version: version.value,
-  })
-  if (saved) {
-    version.value = saved.version
+  isSaving.value = true
+  try {
+    const saved = await $markup.apiUpdate(id.value, {
+      content: content.value,
+      name: markupName,
+      language: settings.value.config.language,
+      version: version.value,
+    })
+    if (saved) {
+      version.value = saved.version
+    }
+  } finally {
+    isSaving.value = false
   }
 }
 </script>

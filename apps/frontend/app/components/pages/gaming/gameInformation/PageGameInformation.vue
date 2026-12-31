@@ -43,11 +43,13 @@
             </NuxtLink>
             <ButtonEdit
               v-if="$gameInformation.isAllowedToUpdate.value && !isPreview"
+              :label="row.name"
               class="mx-2 game-action"
               @click="openEdit(row)"
             />
             <ButtonDelete
               v-if="$gameInformation.isAllowedToDelete.value && !isPreview"
+              :label="row.name"
               class="mx-2 game-action"
               @click="onDelete(row)"
             />

@@ -59,10 +59,11 @@
             variant="plain"
             @click.stop="openSendNow(item)"
           />
-          <ButtonEdit @click.stop="$emit('edit', item)" />
+          <ButtonEdit :label="item.message" @click.stop="$emit('edit', item)" />
         </template>
         <ButtonDelete
           v-if="$announcements.isAllowedToDeleteScheduled.value"
+          :label="item.message"
           @click.stop="onDelete(item)"
         />
       </template>

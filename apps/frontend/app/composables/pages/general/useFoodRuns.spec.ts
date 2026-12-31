@@ -91,7 +91,43 @@ describe('useFoodRuns', () => {
     vi.mocked(useApiCall).mockResolvedValueOnce({ id: 3 })
 
     expect(await useFoodRuns().get(3)).toEqual({ id: 3 })
-    expect(useApiCall).toHaveBeenCalledWith('/general/food-runs/3', {})
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3',
+      {},
+      undefined,
+      undefined,
+    )
+  })
+
+  it('hands the error handler of one run to the call', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    const onError = vi.fn()
+
+    expect(await useFoodRuns().get(3, onError)).toBeNull()
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3',
+      {},
+      undefined,
+      onError,
+    )
+  })
+
+  it('tells a first load that failed from a reload that failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    const $foodRuns = useFoodRuns()
+
+    expect($foodRuns.isLoadFailed.value).toBe(false)
+    await $foodRuns.refresh()
+    expect($foodRuns.isLoadFailed.value).toBe(true)
+
+    vi.mocked(useApiCall).mockResolvedValueOnce([run])
+    await $foodRuns.refresh()
+    expect($foodRuns.isLoadFailed.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    await $foodRuns.refresh()
+    expect($foodRuns.isLoadFailed.value).toBe(false)
+    expect($foodRuns.runs.value).toEqual([run])
   })
 
   it('creates a run and answers its id', async () => {

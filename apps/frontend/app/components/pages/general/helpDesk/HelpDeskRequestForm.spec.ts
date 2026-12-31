@@ -105,7 +105,7 @@ describe('HelpDeskRequestForm', () => {
     renderForm()
 
     await waitFor(() => {
-      expect(apiDetail).toHaveBeenCalledWith('faq', true)
+      expect(apiDetail).toHaveBeenCalledWith('faq', expect.any(Function))
     })
   })
 

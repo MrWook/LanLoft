@@ -33,18 +33,20 @@
         <FoodRunSummary :run="run" />
       </template>
       <p
-        v-else-if="isLoaded"
+        v-else-if="loadState === 'notFound'"
         class="text-medium-emphasis"
         data-testid="food-run-not-found"
       >
         {{ $t('pages.foodRuns.detail.notFound') }}
       </p>
+      <LoadFailed v-else-if="loadState === 'failed'" :on-retry="load" />
     </main>
   </VApp>
 </template>
 
 <script lang="ts" setup>
 import { mdiPrinter } from '@mdi/js'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import FoodRunSummary from '~/components/pages/general/FoodRunSummary.vue'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
@@ -56,18 +58,33 @@ const $i18n = useI18n()
 const $foodRuns = useFoodRuns()
 
 const run = ref<GetFoodRunResponse | null>(null)
-// Tells a run that does not exist from one that is still loading.
-const isLoaded = ref(false)
+// Tells a run that does not exist from one that is still loading and from a load that failed, which only a retry helps.
+const loadState = ref<'loading' | 'notFound' | 'failed' | 'loaded'>('loading')
+
+const id = String(useRoute().params.id)
+const load = async () => {
+  // An id that is no number names no run, so the page says so without asking the server.
+  if (!/^[1-9]\d*$/.test(id)) {
+    loadState.value = 'notFound'
+    return
+  }
+  // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object.
+  // The page says that the run does not exist, so the toast stays away.
+  const refusal = { isNotFound: false }
+  const loaded = await $foodRuns.get(Number(id), (code) => {
+    refusal.isNotFound = code === 'notFound'
+    return refusal.isNotFound
+  })
+  run.value = loaded
+  if (loaded) {
+    loadState.value = 'loaded'
+  } else {
+    loadState.value = refusal.isNotFound ? 'notFound' : 'failed'
+  }
+}
 
 // The run depends on the login, so the browser loads it.
-onMounted(async () => {
-  const id = String(useRoute().params.id)
-  // An id that is no number names no run, so the page says so without asking the server.
-  if (/^[1-9]\d*$/.test(id)) {
-    run.value = await $foodRuns.get(Number(id))
-  }
-  isLoaded.value = true
-})
+onMounted(load)
 
 useHead({
   title: computed(() => run.value?.title ?? $i18n.t('menu.party.foodRuns')),

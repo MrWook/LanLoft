@@ -106,6 +106,7 @@
 import { ref, computed, watch } from 'vue'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useGames from '~/composables/admin/useGames'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
@@ -192,22 +193,18 @@ const dialogClose = () => {
 }
 
 // Watch for data changes (edit mode)
-watch(
-  () => props.data,
-  (newData: ListGameServerEntry | undefined) => {
-    if (newData) {
-      model.value = {
-        gamedigId: newData.gamedigId,
-        ip: newData.ip,
-        port: newData.port,
-        customServer: newData.customServer,
-      }
-    } else {
-      resetForm()
+useFillOnOpen(props, (newData: ListGameServerEntry | undefined) => {
+  if (newData) {
+    model.value = {
+      gamedigId: newData.gamedigId,
+      ip: newData.ip,
+      port: newData.port,
+      customServer: newData.customServer,
     }
-  },
-  { immediate: true },
-)
+  } else {
+    resetForm()
+  }
+})
 
 // Form submission handlers
 const onSave = async () => {

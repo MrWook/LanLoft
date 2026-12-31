@@ -1,5 +1,7 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import usePendingIds from '~/composables/utils/usePendingIds'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
@@ -26,9 +28,17 @@ export default function useBoard() {
   const isLoaded = ref(false)
   const kindFilter = ref<BoardPostKind | null>(null)
 
+  // The last answer, undefined while the first load is on its way, so a first load that failed says so instead of
+  // showing an empty list.
+  const lastAnswer = shallowRef<ListBoardPayloadSchema | null>()
+  const isLoadFailed = useLoadFailed(lastAnswer)
+
   const newestRequest = useNewestRequest()
   const load = async () => {
     const payload = await newestRequest(apiList)
+    if (payload !== undefined) {
+      lastAnswer.value = payload
+    }
     // An answer older than the newest load is dropped, a failed reload keeps the list that is shown.
     if (payload) {
       allPosts.value = payload.posts
@@ -92,38 +102,33 @@ export default function useBoard() {
   }
 
   // null means the thing is back with its owner
+  // The posts whose loan or return is running, so a double tap sends one request and the button shows it.
+  const { isPending: isLendPending, run: runLend } = usePendingIds<number>()
   const lend = async (id: number, borrowerUserId: number | null) => {
-    return await changeAndReload(
-      useApiCall(
-        `${apiBasePath}/${id}/lend`,
-        { method: 'put', body: { borrowerUserId } },
-        `${messagePath}.${borrowerUserId === null ? 'returned' : 'lend'}`,
+    return await runLend(id, () =>
+      changeAndReload(
+        useApiCall(
+          `${apiBasePath}/${id}/lend`,
+          { method: 'put', body: { borrowerUserId } },
+          `${messagePath}.${borrowerUserId === null ? 'returned' : 'lend'}`,
+        ),
       ),
     )
   }
 
   // it only notifies the owner, nothing on the board changes
   // a second tap while the first call runs would send the owner a second push
-  const pendingBorrowRequests = ref<number[]>([])
-  const isBorrowRequestPending = (id: number) =>
-    pendingBorrowRequests.value.includes(id)
+  const { isPending: isBorrowRequestPending, run: runBorrowRequest } =
+    usePendingIds<number>()
   const requestBorrow = async (id: number) => {
-    if (isBorrowRequestPending(id)) {
-      return false
-    }
-    pendingBorrowRequests.value.push(id)
-    try {
+    return await runBorrowRequest(id, async () => {
       const response = await useApiCall(
         `${apiBasePath}/${id}/borrow-request`,
         { method: 'post' },
         `${messagePath}.borrowRequest`,
       )
       return Boolean(response)
-    } finally {
-      pendingBorrowRequests.value = pendingBorrowRequests.value.filter(
-        (pending) => pending !== id,
-      )
-    }
+    })
   }
 
   const isAllowedToAdd = computed(() =>
@@ -155,6 +160,7 @@ export default function useBoard() {
     apiList,
     load,
     isLoaded,
+    isLoadFailed,
     allPosts,
     posts,
     kindFilter,
@@ -163,6 +169,7 @@ export default function useBoard() {
     update,
     remove,
     lend,
+    isLendPending,
     requestBorrow,
     isBorrowRequestPending,
     isAllowedToAdd,

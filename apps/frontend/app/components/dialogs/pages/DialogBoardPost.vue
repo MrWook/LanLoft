@@ -66,6 +66,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import { BOARD_KIND_LIST } from '~/utils/boardKinds'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useBoard from '~/composables/pages/general/useBoard'
 import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import {
@@ -134,20 +135,16 @@ const onSave = async () => {
   }
 }
 
-watch(
-  () => props.data,
-  (post) => {
-    model.value = post
-      ? {
-          kind: post.kind,
-          title: post.title,
-          body: post.body ?? '',
-          resolved: post.resolvedAt !== null,
-        }
-      : createEmptyForm()
-  },
-  { immediate: true },
-)
+useFillOnOpen(props, (post) => {
+  model.value = post
+    ? {
+        kind: post.kind,
+        title: post.title,
+        body: post.body ?? '',
+        resolved: post.resolvedAt !== null,
+      }
+    : createEmptyForm()
+})
 
 const onEdit = async () => {
   const { data } = props

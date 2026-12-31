@@ -117,6 +117,16 @@ const login = async (
 
 const changeStatus = async (page: Page, testId: string, status: string) => {
   await page.getByTestId(testId).click()
+  // sending charges the balances, so it asks first
+  if (testId === 'food-run-send') {
+    const confirm = page.getByRole('dialog')
+    await expect(confirm.getByTestId('dialog-confirm-text')).toHaveText(
+      labels.detail.sendWarning,
+    )
+    await confirm
+      .getByRole('button', { name: labels.detail.send, exact: true })
+      .click()
+  }
   await expect(page.getByTestId('toast')).toContainText(
     labels.messages.status.success,
   )

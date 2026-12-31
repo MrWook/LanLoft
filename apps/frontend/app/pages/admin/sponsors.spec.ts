@@ -127,14 +127,18 @@ describe('sponsors admin page', () => {
     grantPermissions('sponsorsEdit')
     await renderPage()
 
-    expect(rowOf('Beta').queryByRole('button', { name: 'remove' })).toBeNull()
+    expect(
+      rowOf('Beta').queryByRole('button', { name: 'removeNamed' }),
+    ).toBeNull()
   })
 
   it('should delete a sponsor once confirmed', async () => {
     grantPermissions('sponsorsDelete')
     await renderPage()
 
-    await userEvent.click(rowOf('Beta').getByRole('button', { name: 'remove' }))
+    await userEvent.click(
+      rowOf('Beta').getByRole('button', { name: 'removeNamed' }),
+    )
     await userEvent.click(
       await screen.findByRole('button', { name: 'form.delete' }),
     )

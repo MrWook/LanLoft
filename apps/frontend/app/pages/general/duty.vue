@@ -127,10 +127,12 @@
                   </VBtn>
                   <ButtonEdit
                     v-if="$duty.isAllowedToUpdate.value"
+                    :label="shift.title"
                     @click="openEdit(shift)"
                   />
                   <ButtonDelete
                     v-if="$duty.isAllowedToDelete.value"
+                    :label="shift.title"
                     @click="onDelete(shift)"
                   />
                 </div>
@@ -152,6 +154,10 @@
           </div>
         </template>
       </LayoutWidget>
+    </VCol>
+
+    <VCol v-else-if="$duty.isLoadFailed.value" cols="12">
+      <LoadFailed :on-retry="$duty.load" />
     </VCol>
 
     <VCol v-else-if="$duty.isLoaded.value" cols="12">
@@ -192,6 +198,7 @@ import { mdiCalendarClock } from '@mdi/js'
 import { format } from 'date-fns'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogDutyShift from '~/components/dialogs/pages/DialogDutyShift.vue'
 import useDuty from '~/composables/pages/general/useDuty'

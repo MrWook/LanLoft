@@ -64,6 +64,23 @@ describe('duty page', () => {
     expect(within(days[1]).getByText('Shift 4')).toBeTruthy()
   })
 
+  it('says that the first load failed and loads again on retry', async () => {
+    vi.mocked(useApiCall).mockImplementation(async (url) =>
+      url === '/admin/users' ? [] : null,
+    )
+    await renderAsyncComponent(DutyPage)
+    await flushPromises()
+
+    expect(screen.getByTestId('load-failed')).toBeTruthy()
+    expect(screen.queryByTestId('duty-empty')).toBeNull()
+
+    mockList([shift(1, '2019-11-22T16:00:00.000Z', '2019-11-22T18:00:00.000Z')])
+    await fireEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await screen.findByText('Shift 1')).toBeTruthy()
+    expect(screen.queryByTestId('load-failed')).toBeNull()
+  })
+
   it('highlights the running shift', async () => {
     mockList([
       shift(1, '2019-11-22T10:00:00.000Z', '2019-11-22T12:00:00.000Z'),

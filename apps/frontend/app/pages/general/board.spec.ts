@@ -152,7 +152,36 @@ describe('board page', () => {
     expect(screen.queryByTestId('button-delete')).toBeTruthy()
   })
 
-  it('a resolved post is greyed out with a resolved chip', async () => {
+  it('says that the first load failed and loads again on retry', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await render()
+
+    expect(await screen.findByTestId('load-failed')).toHaveTextContent(
+      'fetch.loadFailed',
+    )
+    expect(screen.queryByTestId('board-empty')).not.toBeInTheDocument()
+
+    mockList([post({ title: 'Back again' })])
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(await screen.findByText('Back again')).toBeInTheDocument()
+  })
+
+  it('names the post on its edit and delete buttons', async () => {
+    mockList([post({ title: 'Headset', canManage: true })])
+    grantPermissions('boardList', 'boardEdit', 'boardDelete')
+    await render()
+    await screen.findByText('Headset')
+
+    expect(
+      screen.getByRole('button', { name: 'editNamed {"name":"Headset"}' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'removeNamed {"name":"Headset"}' }),
+    ).toBeInTheDocument()
+  })
+
+  it('sets a resolved post apart with a resolved chip', async () => {
     mockList([
       post({ id: 1, title: 'Done', resolvedAt: '2019-11-22T12:00:00.000Z' }),
       post({ id: 2, title: 'Open' }),
@@ -240,6 +269,18 @@ describe('board page', () => {
     expect(within(lent).queryByTestId('board-lend')).toBeNull()
 
     await userEvent.click(within(lent).getByTestId('board-return'))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+      'pages.board.returnDialog.text {"title":"Mouse","name":"Alyx"}',
+    )
+    expect(useApiCall).not.toHaveBeenCalledWith(
+      '/general/board/2/lend',
+      expect.anything(),
+      expect.anything(),
+    )
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'pages.board.returned' }),
+    )
 
     await waitFor(() => {
       expect(useApiCall).toHaveBeenCalledWith(

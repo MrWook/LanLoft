@@ -433,4 +433,20 @@ describe('DialogPermissionGroup', () => {
       ),
     ).toBeNull()
   })
+
+  // The page opens the same group again without changing data, which a watch on data alone would miss.
+  it('should drop a cancelled edit when the same group opens again', async () => {
+    const view = renderDialog(helpers)
+    await userEvent.type(
+      await screen.findByLabelText('pages.permissionGroups.dialog.name'),
+      ' 2',
+    )
+
+    await view.rerender({ modelValue: false })
+    await view.rerender({ modelValue: true })
+
+    expect(
+      await screen.findByLabelText('pages.permissionGroups.dialog.name'),
+    ).toHaveValue('Helpers')
+  })
 })

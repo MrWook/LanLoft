@@ -46,6 +46,7 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useGames from '~/composables/admin/useGames'
 import useSettings from '~/composables/useSettings'
@@ -129,30 +130,26 @@ const onSave = async () => {
 }
 
 // Edit
-watch(
-  () => props.data,
-  async (newModelData) => {
-    if (newModelData) {
-      // For edit, we need to get the full game details to get the ID
-      // Since we only have name and slug in the list, we'll need to handle this differently
-      const gameDetails = await $gameInformation.apiDetail(
-        newModelData.slug,
-        settings.value.config.language,
-      )
-      if (gameDetails) {
-        const newModel: CreateGameInformationBodySchema = {
-          language: settings.value.config.language,
-          name: gameDetails.name,
-          etiId: gameDetails.etiId,
-        }
-        model.value = newModel
+useFillOnOpen(props, async (newModelData) => {
+  if (newModelData) {
+    // For edit, we need to get the full game details to get the ID
+    // Since we only have name and slug in the list, we'll need to handle this differently
+    const gameDetails = await $gameInformation.apiDetail(
+      newModelData.slug,
+      settings.value.config.language,
+    )
+    if (gameDetails) {
+      const newModel: CreateGameInformationBodySchema = {
+        language: settings.value.config.language,
+        name: gameDetails.name,
+        etiId: gameDetails.etiId,
       }
-    } else {
-      resetForm()
+      model.value = newModel
     }
-  },
-  { immediate: true },
-)
+  } else {
+    resetForm()
+  }
+})
 
 const onEdit = async () => {
   // For edit, we need to get the game ID first

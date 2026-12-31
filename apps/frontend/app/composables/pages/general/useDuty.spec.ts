@@ -64,6 +64,24 @@ describe('useDuty', () => {
     expect($duty.isLoaded.value).toBe(true)
   })
 
+  it('should tell a first load that failed from a reload that failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const $duty = useDuty()
+    expect($duty.isLoadFailed.value).toBe(false)
+
+    await $duty.load()
+    expect($duty.isLoadFailed.value).toBe(true)
+    expect($duty.isLoaded.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValue({ shifts: [evening] })
+    await $duty.load()
+    expect($duty.isLoadFailed.value).toBe(false)
+
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await $duty.load()
+    expect($duty.isLoadFailed.value).toBe(false)
+  })
+
   it('should drop an older answer that arrives after a newer one', async () => {
     const answerFirst = holdFirstAnswer()
     vi.mocked(useApiCall).mockResolvedValue({ shifts: [saturday] })
