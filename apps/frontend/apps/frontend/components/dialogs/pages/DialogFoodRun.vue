@@ -75,7 +75,6 @@
             :icon="mdiDelete"
             variant="text"
             :aria-label="$t('pages.foodRuns.dialog.removeItem')"
-            :disabled="model.menu.length <= 1"
             data-testid="food-run-menu-remove"
             @click="removeItem(index)"
           />
@@ -163,7 +162,8 @@ const createEmptyForm = (): FoodRunForm => ({
   title: '',
   description: '',
   deadline: toLocalDateTime(startOfHour(addHours(new Date(), 1))),
-  menu: [createRow()],
+  // A run may start without a dish, the participants add theirs.
+  menu: [],
 })
 
 const createFormOf = (run: GetFoodRunResponse): FoodRunForm => ({
@@ -214,9 +214,7 @@ const addItem = () => {
 }
 
 const removeItem = (index: number) => {
-  if (model.value.menu.length > 1) {
-    model.value.menu.splice(index, 1)
-  }
+  model.value.menu.splice(index, 1)
 }
 
 const toBody = (): EditFoodRunBody => ({

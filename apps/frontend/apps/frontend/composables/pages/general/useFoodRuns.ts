@@ -4,6 +4,7 @@ import usePermissions from '~/composables/usePermissions'
 import type { CreateFoodRunBody } from '@repo/shared/src/api/general/foodRuns/createFoodRun.schema'
 import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
+import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
 import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
 import type {
   ListFoodRunsEntry,
@@ -67,6 +68,30 @@ export default function useFoodRuns() {
   const setPaid = async (id: number, userId: number, paid: boolean) =>
     await put(`${id}/participants/${userId}/paid`, { paid }, 'paid')
 
+  const addMenuItem = async (id: number, body: MenuItemFoodRunBody) => {
+    const payload = await useApiCall<{ id: number }>(
+      `${apiBasePath}/${id}/menu`,
+      { method: 'post', body },
+      `${messages}.menuAdd`,
+    )
+    return payload ? payload.id : null
+  }
+
+  const editMenuItem = async (
+    id: number,
+    itemId: number,
+    body: MenuItemFoodRunBody,
+  ) => await put(`${id}/menu/${itemId}`, body, 'menuEdit')
+
+  const removeMenuItem = async (id: number, itemId: number) => {
+    const payload = await useApiCall(
+      `${apiBasePath}/${id}/menu/${itemId}`,
+      { method: 'delete' },
+      `${messages}.menuRemove`,
+    )
+    return Boolean(payload)
+  }
+
   const canHost = computed(() =>
     $permissions.checkPermissionByRouteName('foodRunsHost'),
   )
@@ -84,6 +109,9 @@ export default function useFoodRuns() {
     setStatus,
     setLines,
     setPaid,
+    addMenuItem,
+    editMenuItem,
+    removeMenuItem,
     canHost,
     canJoin,
   }

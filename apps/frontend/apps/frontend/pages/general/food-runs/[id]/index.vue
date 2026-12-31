@@ -123,6 +123,13 @@
               {{ $t('pages.foodRuns.join.closed') }}
             </VAlert>
 
+            <p
+              v-if="run.menu.length === 0"
+              class="text-medium-emphasis"
+              data-testid="food-run-menu-empty"
+            >
+              {{ $t('pages.foodRuns.join.emptyMenu') }}
+            </p>
             <div
               v-for="item in run.menu"
               :key="item.id"
@@ -137,6 +144,24 @@
                   </div>
                 </div>
                 <div class="food-run-join-row__quantity">
+                  <template v-if="canChangeItem(item)">
+                    <VBtn
+                      :icon="mdiPencil"
+                      size="small"
+                      variant="text"
+                      :aria-label="$t('pages.foodRuns.join.editDish')"
+                      data-testid="food-run-menu-item-edit"
+                      @click="openMenuItemDialog(item)"
+                    />
+                    <VBtn
+                      :icon="mdiDelete"
+                      size="small"
+                      variant="text"
+                      :aria-label="$t('pages.foodRuns.join.removeDish')"
+                      data-testid="food-run-menu-item-remove"
+                      @click="askToRemove(item)"
+                    />
+                  </template>
                   <VBtn
                     v-if="isAccepting"
                     :icon="mdiMinus"
@@ -173,6 +198,17 @@
                 class="mt-2"
               />
             </div>
+
+            <VBtn
+              v-if="isAccepting && run.menu.length < FOOD_RUN_MENU_MAX_ITEMS"
+              :prepend-icon="mdiPlus"
+              variant="text"
+              class="mt-2"
+              data-testid="food-run-menu-add-own"
+              @click="openMenuItemDialog(null)"
+            >
+              {{ $t('pages.foodRuns.join.addDish') }}
+            </VBtn>
 
             <VRadioGroup
               v-if="!isHost"
@@ -242,6 +278,22 @@
         </LayoutWidget>
       </VCol>
 
+      <template v-if="isJoinShown">
+        <DialogFoodRunMenuItem
+          v-model="isMenuItemOpen"
+          :data="editedItem"
+          :on-save="addMenuItem"
+          :on-edit="editMenuItem"
+        />
+        <DialogConfirm
+          v-model="isRemoveOpen"
+          :data="removedItem?.id"
+          :item-name="removedItem?.name"
+          :title="$t('pages.foodRuns.join.removeDish')"
+          :text="$t('pages.foodRuns.join.removeDishWarning')"
+          @confirm="removeMenuItem"
+        />
+      </template>
       <DialogFoodRun
         v-if="run.canManage"
         v-model="isEditOpen"
@@ -272,6 +324,7 @@ import {
   mdiArrowLeft,
   mdiCheck,
   mdiClose,
+  mdiDelete,
   mdiMinus,
   mdiPencil,
   mdiPlus,
@@ -279,6 +332,7 @@ import {
   mdiSend,
 } from '@mdi/js'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import DialogFoodRunMenuItem from '~/components/dialogs/pages/DialogFoodRunMenuItem.vue'
 import DialogFoodRun from '~/components/dialogs/pages/DialogFoodRun.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import FoodRunSummary from '~/components/pages/general/FoodRunSummary.vue'
@@ -290,9 +344,11 @@ import useNewestRequest from '~/composables/utils/useNewestRequest'
 import foodRunStatusColors from '~/utils/foodRunStatusColors'
 import pollInterval from '~/utils/pollInterval'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
+import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
 import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
 import {
   FOOD_RUN_MAX_LINES,
+  FOOD_RUN_MENU_MAX_ITEMS,
   FoodRunPayment,
   FoodRunStatus,
   isFoodRunAcceptingLines,
@@ -516,6 +572,71 @@ const markPaid = async (userId: number, paid: boolean) => {
   }
   const isChanged = await $foodRuns.setPaid(run.value.id, userId, paid)
   if (isChanged) {
+    await refresh()
+  }
+}
+
+type MenuItem = GetFoodRunResponse['menu'][number]
+
+// A manager changes every dish while the run is open, an adder only their own while it takes lines.
+const canChangeItem = (item: MenuItem) => {
+  if (!run.value) {
+    return false
+  }
+  return run.value.canManage
+    ? run.value.status === FoodRunStatus.OPEN
+    : isAccepting.value && item.addedByUserId === user.value.userId
+}
+
+// The dish the dialog changes, null adds one.
+const editedItem = ref<MenuItem | null>(null)
+const isMenuItemOpen = ref(false)
+const openMenuItemDialog = (item: MenuItem | null) => {
+  editedItem.value = item
+  isMenuItemOpen.value = true
+}
+
+// The dialog stays open when the server refuses, so the person sees the toast and may correct the dish.
+const addMenuItem = async (body: MenuItemFoodRunBody) => {
+  if (!run.value) {
+    return false
+  }
+  const id = await $foodRuns.addMenuItem(run.value.id, body)
+  if (id === null) {
+    return false
+  }
+  await refresh()
+  return true
+}
+
+const editMenuItem = async (body: MenuItemFoodRunBody) => {
+  if (!run.value || !editedItem.value) {
+    return false
+  }
+  const isChanged = await $foodRuns.editMenuItem(
+    run.value.id,
+    editedItem.value.id,
+    body,
+  )
+  if (isChanged) {
+    await refresh()
+  }
+  return isChanged
+}
+
+const removedItem = ref<MenuItem | null>(null)
+const isRemoveOpen = ref(false)
+const askToRemove = (item: MenuItem) => {
+  removedItem.value = item
+  isRemoveOpen.value = true
+}
+
+const removeMenuItem = async (itemId: number) => {
+  if (!run.value) {
+    return
+  }
+  const isRemoved = await $foodRuns.removeMenuItem(run.value.id, itemId)
+  if (isRemoved) {
     await refresh()
   }
 }

@@ -8,6 +8,7 @@ import type {
   GetFoodRunResponse,
 } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import {
+  FOOD_RUN_MENU_MAX_ITEMS,
   FoodRunPayment,
   FoodRunStatus,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
@@ -22,22 +23,38 @@ import useUser from '~/composables/useUser'
 import pollInterval from '~/utils/pollInterval'
 import FoodRunPage from './index.vue'
 
-const { get, setStatus, setLines, setPaid, canJoin, apiBalance, canList } =
-  vi.hoisted(() => ({
-    get: vi.fn(),
-    setStatus: vi.fn(),
-    setLines: vi.fn(),
-    setPaid: vi.fn(),
-    canJoin: { value: true },
-    apiBalance: vi.fn(),
-    canList: { value: true },
-  }))
+const {
+  get,
+  setStatus,
+  setLines,
+  setPaid,
+  addMenuItem,
+  editMenuItem,
+  removeMenuItem,
+  canJoin,
+  apiBalance,
+  canList,
+} = vi.hoisted(() => ({
+  get: vi.fn(),
+  setStatus: vi.fn(),
+  setLines: vi.fn(),
+  setPaid: vi.fn(),
+  addMenuItem: vi.fn(),
+  editMenuItem: vi.fn(),
+  removeMenuItem: vi.fn(),
+  canJoin: { value: true },
+  apiBalance: vi.fn(),
+  canList: { value: true },
+}))
 vi.mock('~/composables/pages/general/useFoodRuns', () => ({
   default: () => ({
     get,
     setStatus,
     setLines,
     setPaid,
+    addMenuItem,
+    editMenuItem,
+    removeMenuItem,
     edit: vi.fn(),
     create: vi.fn(),
     canJoin,
@@ -131,6 +148,9 @@ describe('food run page', () => {
     setStatus.mockReset().mockResolvedValue(true)
     setLines.mockReset().mockResolvedValue(true)
     setPaid.mockReset().mockResolvedValue(true)
+    addMenuItem.mockReset().mockResolvedValue(21)
+    editMenuItem.mockReset().mockResolvedValue(true)
+    removeMenuItem.mockReset().mockResolvedValue(true)
     apiBalance
       .mockReset()
       .mockResolvedValue({ balance: 500, hasCard: false, transactions: [] })
@@ -433,5 +453,151 @@ describe('food run page', () => {
     expect(screen.getByTestId('page-header-title')).toHaveTextContent(
       'Pizza Night',
     )
+  })
+
+  describe('the shared menu', () => {
+    const menu = [
+      { id: 11, name: 'Margherita', price: 950, addedByUserId: ownUserId },
+      { id: 12, name: 'Salami', price: 1100, addedByUserId: 4 },
+      { id: 13, name: 'Tonno', price: 1200, addedByUserId: null },
+    ]
+
+    const changeButtons = (testId: string) =>
+      screen
+        .getAllByTestId('food-run-join-row')
+        .map((row) => within(row).queryByTestId(testId) !== null)
+
+    it('offers the add button only while the run accepts lines', async () => {
+      get.mockResolvedValue(createRun({ menu }))
+      const view = await renderPage()
+      expect(screen.getByTestId('food-run-menu-add-own')).toBeInTheDocument()
+      view.unmount()
+
+      get.mockResolvedValue(
+        createRun({ menu, deadline: '2020-11-24T19:00:00.000Z' }),
+      )
+      await renderPage()
+      expect(screen.queryByTestId('food-run-menu-add-own')).toBeNull()
+    })
+
+    it('offers no add button on a full menu', async () => {
+      const full = Array.from({ length: FOOD_RUN_MENU_MAX_ITEMS }, (_, id) => ({
+        id: id + 1,
+        name: `Dish ${id}`,
+        price: 100,
+        addedByUserId: null,
+      }))
+      get.mockResolvedValue(createRun({ menu: full }))
+      await renderPage()
+
+      expect(screen.queryByTestId('food-run-menu-add-own')).toBeNull()
+    })
+
+    it('lets an adder change only their own dishes', async () => {
+      get.mockResolvedValue(createRun({ menu }))
+      await renderPage()
+
+      expect(changeButtons('food-run-menu-item-edit')).toEqual([
+        true,
+        false,
+        false,
+      ])
+      expect(changeButtons('food-run-menu-item-remove')).toEqual([
+        true,
+        false,
+        false,
+      ])
+    })
+
+    it('lets a manager change every dish while the run is open', async () => {
+      get.mockResolvedValue(
+        createRun({
+          menu,
+          canManage: true,
+          deadline: '2020-11-24T19:00:00.000Z',
+        }),
+      )
+      await renderPage()
+
+      expect(changeButtons('food-run-menu-item-edit')).toEqual([
+        true,
+        true,
+        true,
+      ])
+      // The deadline passed, so nobody adds a dish any more.
+      expect(screen.queryByTestId('food-run-menu-add-own')).toBeNull()
+    })
+
+    it('shows a hint for an empty menu', async () => {
+      get.mockResolvedValue(createRun({ menu: [] }))
+      await renderPage()
+
+      expect(screen.getByTestId('food-run-menu-empty')).toHaveTextContent(
+        'pages.foodRuns.join.emptyMenu',
+      )
+    })
+
+    it('adds a dish through the dialog and reloads', async () => {
+      await renderPage()
+
+      await userEvent.click(screen.getByTestId('food-run-menu-add-own'))
+      await userEvent.type(
+        screen.getByLabelText('pages.foodRuns.dialog.itemName'),
+        'Funghi',
+      )
+      await userEvent.type(
+        screen.getByLabelText('pages.foodRuns.dialog.itemPrice'),
+        '10',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      await waitFor(() => {
+        expect(addMenuItem).toHaveBeenCalledWith(5, {
+          name: 'Funghi',
+          price: 1000,
+        })
+      })
+      await waitFor(() => {
+        expect(get).toHaveBeenCalledTimes(2)
+      })
+    })
+
+    it('changes an own dish through the dialog', async () => {
+      get.mockResolvedValue(createRun({ menu }))
+      await renderPage()
+
+      await userEvent.click(screen.getByTestId('food-run-menu-item-edit'))
+      await userEvent.clear(
+        screen.getByLabelText('pages.foodRuns.dialog.itemPrice'),
+      )
+      await userEvent.type(
+        screen.getByLabelText('pages.foodRuns.dialog.itemPrice'),
+        '11',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      await waitFor(() => {
+        expect(editMenuItem).toHaveBeenCalledWith(5, 11, {
+          name: 'Margherita',
+          price: 1100,
+        })
+      })
+    })
+
+    it('removes a dish after the confirmation', async () => {
+      get.mockResolvedValue(createRun({ menu }))
+      await renderPage()
+
+      await userEvent.click(screen.getByTestId('food-run-menu-item-remove'))
+      expect(removeMenuItem).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByRole('button', { name: 'form.delete' }))
+
+      await waitFor(() => {
+        expect(removeMenuItem).toHaveBeenCalledWith(5, 11)
+      })
+      await waitFor(() => {
+        expect(get).toHaveBeenCalledTimes(2)
+      })
+    })
   })
 })

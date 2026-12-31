@@ -1590,6 +1590,10 @@
         "priceInvalid": "A price from 0 to 1000 € with at most two decimals, e.g. 9.50.",
         "deadlineFuture": "The order deadline has to be in the future."
       },
+      "menuItemDialog": {
+        "header": "Add a dish",
+        "editHeader": "Change the dish"
+      },
       "detail": {
         "status": "Status",
         "back": "Back to the food runs",
@@ -1616,6 +1620,11 @@
         "ownBalance": "Your balance",
         "balanceLow": "Your balance does not cover this. If it is still too low when the order goes out, you pay in cash.",
         "closed": "The deadline has passed, the order can no longer be changed.",
+        "emptyMenu": "Nobody has put a dish on the menu yet.",
+        "addDish": "Add a dish",
+        "editDish": "Change the dish",
+        "removeDish": "Remove the dish",
+        "removeDishWarning": "The dish is removed from the menu.",
         "total": "Your share",
         "save": "Save my order"
       },
@@ -1654,6 +1663,15 @@
         },
         "paid": {
           "success": "The payment is noted."
+        },
+        "menuAdd": {
+          "success": "The dish is on the menu."
+        },
+        "menuEdit": {
+          "success": "The dish is saved."
+        },
+        "menuRemove": {
+          "success": "The dish is removed."
         }
       }
     },

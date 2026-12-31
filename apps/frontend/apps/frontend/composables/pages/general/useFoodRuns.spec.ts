@@ -146,6 +146,35 @@ describe('useFoodRuns', () => {
     )
   })
 
+  it('adds, changes and removes a dish of the menu', async () => {
+    const $foodRuns = useFoodRuns()
+    const dish = { name: 'Funghi', price: 1000 }
+
+    vi.mocked(useApiCall).mockResolvedValueOnce({ id: 21 })
+    expect(await $foodRuns.addMenuItem(3, dish)).toBe(21)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3/menu',
+      { method: 'post', body: dish },
+      `${messages}.menuAdd`,
+    )
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    expect(await $foodRuns.addMenuItem(3, dish)).toBeNull()
+
+    vi.mocked(useApiCall).mockResolvedValue(true)
+    expect(await $foodRuns.editMenuItem(3, 21, dish)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3/menu/21',
+      { method: 'put', body: dish },
+      `${messages}.menuEdit`,
+    )
+    expect(await $foodRuns.removeMenuItem(3, 21)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3/menu/21',
+      { method: 'delete' },
+      `${messages}.menuRemove`,
+    )
+  })
+
   it('answers false when a change failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
@@ -172,9 +201,16 @@ describe('useFoodRuns', () => {
     'has the texts of the messages, statuses and balance kinds in %s',
     (_, language) => {
       const keys = [
-        ...['create', 'edit', 'status', 'lines', 'paid'].map(
-          (action) => `${messages}.${action}.success`,
-        ),
+        ...[
+          'create',
+          'edit',
+          'status',
+          'lines',
+          'paid',
+          'menuAdd',
+          'menuEdit',
+          'menuRemove',
+        ].map((action) => `${messages}.${action}.success`),
         ...Object.values(FoodRunStatus).map(
           (status) => `pages.foodRuns.statuses.${status}`,
         ),

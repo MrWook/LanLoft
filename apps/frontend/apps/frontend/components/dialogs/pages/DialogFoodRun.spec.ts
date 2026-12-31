@@ -48,6 +48,7 @@ const submit = async (name = 'form.submit') => {
 const fillCreateForm = async (deadline: string) => {
   await userEvent.type(screen.getByLabelText(`${labels}.title`), ' Pizza ')
   await fireEvent.update(screen.getByLabelText(`${labels}.deadline`), deadline)
+  await userEvent.click(screen.getByTestId('food-run-menu-add'))
   await userEvent.type(
     screen.getAllByLabelText(`${labels}.itemName`)[0],
     'Margherita',
@@ -133,10 +134,10 @@ describe('DialogFoodRun', () => {
       const rows = () => screen.getAllByTestId('food-run-menu-row')
       const add = () => screen.getByTestId('food-run-menu-add')
 
-      expect(rows()).toHaveLength(1)
-      // The last row stays, since a run without a menu takes no orders.
-      expect(screen.getByTestId('food-run-menu-remove')).toBeDisabled()
+      // A run starts without a dish, the participants may add theirs.
+      expect(screen.queryAllByTestId('food-run-menu-row')).toHaveLength(0)
 
+      await userEvent.click(add())
       await userEvent.click(add())
       expect(rows()).toHaveLength(2)
       await userEvent.type(
@@ -154,6 +155,25 @@ describe('DialogFoodRun', () => {
       expect(add()).toBeDisabled()
     },
   )
+
+  it('saves a create without a dish', async () => {
+    const view = renderComponent(DialogFoodRun, {
+      props: { modelValue: true },
+    })
+
+    await userEvent.type(screen.getByLabelText(`${labels}.title`), 'Pizza')
+    await fireEvent.update(
+      screen.getByLabelText(`${labels}.deadline`),
+      '2026-11-25T20:00',
+    )
+    await submit()
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledTimes(1)
+    })
+    expect(create.mock.calls[0][0].menu).toEqual([])
+    expect(view.emitted('save')).toEqual([[9]])
+  })
 
   it('the dialog requires a future deadline on create', async () => {
     renderComponent(DialogFoodRun, { props: { modelValue: true } })
