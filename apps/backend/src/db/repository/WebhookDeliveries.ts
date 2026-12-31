@@ -1,6 +1,9 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { and, asc, eq, gte, lt, lte } from 'drizzle-orm'
-import type { FailedWebhookDelivery } from '@repo/shared/src/api/admin/settings/webhooks.schema'
+import {
+  type FailedWebhookDelivery,
+  WebhookFormat,
+} from '@repo/shared/src/api/admin/settings/webhooks.schema'
 import webhooksTable from '../schema/webhooks'
 import webhookDeliveriesTable from '../schema/webhookDeliveries'
 import settingsTable from '../schema/independent/settings'
@@ -13,7 +16,7 @@ import { splitEvents, WEBHOOK_MAX_ATTEMPTS } from './Webhooks'
 // The database or the transaction of the trigger, which the deliveries join, so they exist exactly when the event does
 type Executor = Pick<MySql2Database, 'select' | 'insert'>
 
-// A delivery the sender may make now, with where it goes
+// A delivery the sender may make now, with where it goes and the body in the format the webhook has now
 export interface DueWebhookDelivery {
   id: number
   url: string
@@ -33,15 +36,27 @@ export interface WebhookDeliveryRetry {
 // lastError is a varchar(255)
 const LAST_ERROR_MAX_LENGTH = 255
 
+// The body in the webhook's format out of the bodies the trigger wrote, one per format. A payload that holds none for
+// it is sent as it is stored.
+const bodyOf = (payload: string, format: WebhookFormat): string => {
+  const bodies: unknown = JSON.parse(payload)
+  if (typeof bodies !== 'object' || bodies === null) {
+    return payload
+  }
+  const body: unknown = Reflect.get(bodies, format)
+  return typeof body === 'string' ? body : payload
+}
+
 class WebhookDeliveriesRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
   }
 
-  // One delivery per active webhook that receives the event, in its format, on the caller's transaction; resolves how
-  // many it inserted. The sender takes them once woken or at its next poll. causedBy is the user whose request caused
-  // the event, null when nobody is known: an event of a simulated user is the party simulation's, and the receivers
-  // outside LanLoft never get it.
+  // One delivery per active webhook that receives the event, on the caller's transaction; resolves how many it
+  // inserted. It holds the body in every format, since an admin may switch the webhook's format while a delivery still
+  // waits for its retry, and the sender posts the one of the format the webhook has then. The sender takes them once
+  // woken or at its next poll. causedBy is the user whose request caused the event, null when nobody is known: an
+  // event of a simulated user is the party simulation's, and the receivers outside LanLoft never get it.
   async enqueue(
     tx: Executor,
     event: WebhookEvent,
@@ -60,7 +75,6 @@ class WebhookDeliveriesRepository {
     const webhooks = await tx
       .select({
         id: webhooksTable.id,
-        format: webhooksTable.format,
         events: webhooksTable.events,
       })
       .from(webhooksTable)
@@ -79,13 +93,19 @@ class WebhookDeliveriesRepository {
       .execute()
     const partyName = party.at(0)?.value ?? ''
     const now = new Date()
+    const bodies = Object.fromEntries(
+      Object.values(WebhookFormat).map((format) => [
+        format,
+        JSON.stringify(formatPayload(format, event, partyName, now)),
+      ]),
+    )
     await tx
       .insert(webhookDeliveriesTable)
       .values(
-        receivers.map(({ id, format }) => ({
+        receivers.map(({ id }) => ({
           webhookId: id,
           event: event.kind,
-          payload: JSON.stringify(formatPayload(format, event, partyName, now)),
+          payload: JSON.stringify(bodies),
           nextAttemptAt: now,
           createdAt: now,
         })),
@@ -94,12 +114,14 @@ class WebhookDeliveriesRepository {
     return receivers.length
   }
 
-  // The oldest delivery that is due and has attempts left, of an active webhook; null when none is due
+  // The oldest delivery that is due and has attempts left, of an active webhook, with the webhook's current address and
+  // the body in its current format; null when none is due
   async findOldestDue(now: Date): Promise<DueWebhookDelivery | null> {
     const rows = await this.db
       .select({
         id: webhookDeliveriesTable.id,
         url: webhooksTable.url,
+        format: webhooksTable.format,
         payload: webhookDeliveriesTable.payload,
         attempts: webhookDeliveriesTable.attempts,
         rateLimits: webhookDeliveriesTable.rateLimits,
@@ -122,7 +144,12 @@ class WebhookDeliveriesRepository {
       )
       .limit(1)
       .execute()
-    return rows.at(0) ?? null
+    const row = rows.at(0)
+    if (!row) {
+      return null
+    }
+    const { format, payload, ...delivery } = row
+    return { ...delivery, payload: bodyOf(payload, format) }
   }
 
   async remove(id: number): Promise<void> {

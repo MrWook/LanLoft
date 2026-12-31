@@ -56,28 +56,36 @@ export default () => {
 
   // const checkBtnPermission = () => {}
 
-  const parseMenuWithPermissions = (entries: MenuRoutes[]) => {
+  // An entry with children keeps only the children the user may see, as a spread of the entry would keep the
+  // unfiltered list. A group left without children is dropped, and one that is a page of its own stays as a plain
+  // link, since the sidebar and the flattened menu read any entry with children as a heading and skip its own page.
+  const parseMenuWithPermissions = (
+    entries: readonly MenuRoutes[],
+  ): MenuRoutes[] => {
     return entries.reduce<MenuRoutes[]>((filtered, entry) => {
-      let filteredChildren
-      let hasChildren = false
-      if (entry.children) {
-        filteredChildren = parseMenuWithPermissions(entry.children)
-        hasChildren = filteredChildren.length > 0
+      if (!entry.isActive) {
+        return filtered
       }
-      if (entry.needPermission) {
-        const hasPermissionData = checkMenuEntryPermission(entry)
-
-        if ((hasPermissionData || hasChildren) && entry.isActive)
-          filtered.push({
-            ...entry,
-            ...(hasChildren && { children: filteredChildren }),
-          })
-      } else if (entry.isActive) {
-        filtered.push({
-          ...entry,
-          ...(hasChildren && { children: filteredChildren }),
-        })
+      const filteredChildren = entry.children
+        ? parseMenuWithPermissions(entry.children)
+        : undefined
+      const hasChildren = Boolean(filteredChildren?.length)
+      const isPage = Boolean(entry.props?.to)
+      if (filteredChildren && !hasChildren && !isPage) {
+        return filtered
       }
+      if (
+        entry.needPermission &&
+        !checkMenuEntryPermission(entry) &&
+        !hasChildren
+      ) {
+        return filtered
+      }
+      filtered.push(
+        hasChildren
+          ? { ...entry, children: filteredChildren }
+          : { ...entry, children: undefined },
+      )
       return filtered
     }, [])
   }

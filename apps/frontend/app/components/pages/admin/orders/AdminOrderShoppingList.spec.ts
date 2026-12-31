@@ -186,5 +186,30 @@ describe('AdminOrderShoppingList', () => {
 
       expect(screen.getAllByTestId('shopping-list-row')).toHaveLength(2)
     })
+
+    // an empty list would read as nothing to buy
+    it('should show the failed load in place of the list when the first load fails', async () => {
+      apiShoppingList.mockResolvedValue(null)
+
+      await renderList()
+
+      expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+      expect(screen.queryByTestId('shopping-list')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('shopping-list-empty'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show the list after a retry', async () => {
+      apiShoppingList.mockResolvedValue(null)
+      await renderList()
+      apiShoppingList.mockResolvedValue(list)
+
+      await userEvent.click(screen.getByTestId('load-failed-retry'))
+      await flushPromises()
+
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+      expect(screen.getAllByTestId('shopping-list-row')).toHaveLength(2)
+    })
   })
 })

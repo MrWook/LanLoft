@@ -1,5 +1,7 @@
 <template>
-  <VTable data-testid="shopping-list">
+  <!-- An empty list would read as nothing to buy, so a failed first load says so instead. -->
+  <LoadFailed v-if="isLoadFailed" :on-retry="refresh" />
+  <VTable v-else data-testid="shopping-list">
     <thead>
       <tr>
         <th scope="col">{{ $t('pages.ordersAdmin.shoppingList.item') }}</th>
@@ -72,8 +74,10 @@
 </template>
 
 <script lang="ts" setup>
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import useOrdersAdmin from '~/composables/pages/admin/useOrdersAdmin'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import type { ShoppingListPayload } from '@repo/shared/src/api/admin/orders/shoppingList.schema'
@@ -95,6 +99,7 @@ const { data, refresh } = await useAsyncData(
 )
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
+const isLoadFailed = useLoadFailed(data)
 // a failed reload keeps the list shown
 const list = useLastLoaded<ShoppingListPayload>(data, { items: [] })
 

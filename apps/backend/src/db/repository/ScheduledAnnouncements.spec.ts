@@ -185,9 +185,10 @@ describe('ScheduledAnnouncementsRepository', () => {
           takeoverSeconds: 90,
         },
         [{ kind: USER, id: secondUserId }],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
-      expect(isUpdated).toBe(true)
+      expect(isUpdated).toBe('updated')
       expect(await repository.findById(id)).toEqual({
         createdBy: authorId,
         id,
@@ -221,16 +222,17 @@ describe('ScheduledAnnouncementsRepository', () => {
           takeoverSeconds: null,
         },
         [],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
       expect(await repository.countTargetsOf(id)).toBe(0)
     })
 
-    it('should answer false for an entry that is gone', async () => {
+    it('should answer notFound for an entry that is gone', async () => {
       const { id } = await repository.seedEntry()
       await repository.remove(id)
 
-      const isUpdated = await repository.update(
+      const result = await repository.update(
         id,
         {
           message: 'x',
@@ -238,9 +240,33 @@ describe('ScheduledAnnouncementsRepository', () => {
           takeoverSeconds: null,
         },
         [],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
-      expect(isUpdated).toBe(false)
+      expect(result).toBe('notFound')
+    })
+
+    // A form loaded before the scheduler moved a repeating entry on would write the slot just sent back
+    it('should answer moved and keep the entry when its time differs from the one the form was loaded with', async () => {
+      const { id } = await repository.seedEntry({ repeatEveryHours: 6 })
+
+      const result = await repository.update(
+        id,
+        {
+          message: 'edited',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          takeoverSeconds: null,
+          repeatEveryHours: 6,
+          repeatUntil: null,
+        },
+        [],
+        new Date('2025-10-10T06:00:00.000Z'),
+      )
+
+      expect(result).toBe('moved')
+      expect((await repository.findById(id))?.message).toBe(
+        'someScheduledAnnouncement',
+      )
     })
   })
 
@@ -440,6 +466,7 @@ describe('ScheduledAnnouncementsRepository', () => {
           takeoverSeconds: null,
         },
         [{ kind: PERMISSION_GROUP, id: groupId }],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
       await expect(
@@ -570,6 +597,7 @@ describe('ScheduledAnnouncementsRepository', () => {
           repeatUntil,
         },
         [],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
       const pending = (await repository.findPending()).find(
@@ -663,6 +691,7 @@ describe('ScheduledAnnouncementsRepository', () => {
           repeatAnchorAt: null,
         },
         [],
+        sendAt,
       )
       await repository.update(
         id,
@@ -675,6 +704,7 @@ describe('ScheduledAnnouncementsRepository', () => {
           repeatAnchorAt: later,
         },
         [],
+        later,
       )
 
       expect(createdRepeat?.anchorAt).toEqual(sendAt)

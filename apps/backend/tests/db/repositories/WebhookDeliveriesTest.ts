@@ -11,7 +11,10 @@ class WebhookDeliveriesTestRepository extends WebhookDeliveriesRepository {
   ) {
     const values = {
       event: WebhookEventKind.ANNOUNCEMENT,
-      payload: '{"content":"Pizza is here"}',
+      payload: JSON.stringify({
+        json: '{"event":"announcement"}',
+        discord: '{"content":"Pizza is here"}',
+      }),
       attempts: 0,
       rateLimits: 0,
       nextAttemptAt: new Date('2026-12-27T20:00:00.000Z'),

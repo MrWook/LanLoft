@@ -208,7 +208,7 @@ const onAdd = (kind: OrderLineKind, entry: OfferItem | OfferBundle) => {
   if (isSelling.value) {
     return
   }
-  cart.value = addToCart(cart.value, kind, entry)
+  cart.value = addToCart(cart.value, kind, entry, offer.value)
   $emit('acted')
 }
 const onQuantity = (kind: OrderLineKind, id: number, quantity: number) => {

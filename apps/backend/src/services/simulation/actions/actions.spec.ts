@@ -338,6 +338,38 @@ describe('simulation actions', () => {
     expect(real?.userId).toBeNull()
   }, 120_000)
 
+  // An admin deleted the running shift, so the chain starts later than now: a shift behind it never ran, and every
+  // run appended another one
+  it('the duty action stays inside the horizon when its chain has a gap', async () => {
+    const shifts = new DutyShiftsRepository(fastify.db)
+    const isLiveSimTitle = (shift: { title: string; end: Date }) =>
+      SIM_DUTY_TITLES.includes(shift.title) && shift.end > new Date()
+    for (const shift of (await shifts.findAll()).filter(isLiveSimTitle)) {
+      await shifts.remove(shift.id)
+    }
+    // the column keeps whole seconds
+    const start = new Date(Math.floor(Date.now() / 1000) * 1000 + 30 * 60_000)
+    const id = await shifts.create({
+      title: SIM_DUTY_TITLES[2],
+      userId: null,
+      start,
+      end: new Date(start.getTime() + 70 * 60_000),
+      note: null,
+    })
+    rememberSimShift(id)
+
+    for (let call = 0; call < 30; call++) {
+      const result = await duty.run(context)
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const live = (await shifts.findAll()).filter(isLiveSimTitle)
+    expect(live.length).toBeLessThanOrEqual(2)
+    expect(
+      live.every((shift) => shift.start.getTime() < Date.now() + 2 * 3_600_000),
+    ).toBe(true)
+  }, 120_000)
+
   it('the duty swap action offers a held shift and another user takes it', async () => {
     const shifts = new DutyShiftsRepository(fastify.db)
     const holder = users.find((user) => user.role === 'attendee')!

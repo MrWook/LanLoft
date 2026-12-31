@@ -22,6 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: editScheduledAnnouncementPayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
       422: { $ref: 'HttpError' },
     },
   }
@@ -88,7 +89,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      const isUpdated = await scheduled.update(
+      const result = await scheduled.update(
         request.params.id,
         {
           message: request.body.message.trim(),
@@ -100,11 +101,25 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           repeatAnchorAt: repeat ? sendTime : null,
         },
         targetList,
+        new Date(request.body.expectedSendAt),
       )
-      if (!isUpdated) {
-        throw fastify.customErrors.notFound({
-          origin: 'announcementsScheduledEdit',
-        })
+      switch (result) {
+        case 'updated':
+          return
+        case 'notFound':
+          throw fastify.customErrors.notFound({
+            origin: 'announcementsScheduledEdit',
+          })
+        // The scheduler sent the slot the form was opened with and moved the entry on (or another admin gave it a new
+        // time), so the form's time would send that slot again; the dialog reloads the list instead.
+        case 'moved':
+          throw fastify.customErrors.scheduledAnnouncementMoved({
+            origin: 'announcementsScheduledEdit',
+          })
+        default: {
+          const unreachable: never = result
+          return unreachable
+        }
       }
     },
   )

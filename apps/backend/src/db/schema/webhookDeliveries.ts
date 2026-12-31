@@ -25,8 +25,9 @@ export const webhookDeliveriesTable = mysqlTable(
       }),
     // what triggered it, for the list of the failed deliveries
     event: mysqlEnum('event', WebhookEventKind).notNull(),
-    // the request body as JSON, written in the webhook's format at the trigger; MariaDB hands a JSON column back as a
-    // string anyway, and the sender posts it as it is
+    // the request body in every format, a JSON object of the format to the body as a JSON string, written at the
+    // trigger; the sender posts the body of the format the webhook has when it sends, so a switch of the format meets
+    // the deliveries still waiting. MariaDB hands a JSON column back as a string anyway.
     payload: text('payload').notNull(),
     // the requests made so far, 4 at most: the first and three retries
     attempts: int('attempts').notNull().default(0),

@@ -379,6 +379,9 @@ const idsOf = (kind: AnnouncementTargetKind) => {
 // The form of an edit starts from the entry, an add after an edit starts empty again. The users fill `userIds` even
 // without the permission to list them, so an edit keeps them.
 let isFilledFromEntry = false
+// The time the form was filled with, which the edit sends as `expectedSendAt`: kept apart from `props.data`, so an
+// entry the page swaps in while the dialog stays open never vouches for a form that holds the old time.
+let filledSendAt = ''
 watch(
   isDialogOpen,
   (isOpen) => {
@@ -397,6 +400,7 @@ watch(
       isTakeover.value = props.data.takeoverSeconds !== null
       takeoverSeconds.value = props.data.takeoverSeconds ?? 60
       sendAt.value = toLocalDateTime(new Date(props.data.sendAt))
+      filledSendAt = props.data.sendAt
       const { repeatEveryHours, repeatUntil: until } = props.data
       if (repeatEveryHours === null) {
         repeatMode.value = RepeatMode.NEVER
@@ -676,15 +680,27 @@ const onEdit = async () => {
     return
   }
   const targets = toTargets()
-  const response = await $announcements.apiScheduledEdit(props.data.id, {
-    message: message.value,
-    ...(userIds.value.length ? { userIds: userIds.value } : {}),
-    ...(targets.length ? { targets } : {}),
-    ...takeoverField(),
-    sendAt: sendAtIso,
-    ...repeatFields(),
-  })
-  if (response) {
+  // An entry that went out, moved on or is gone is refused; the form would only hold the old state, so the dialog
+  // closes and the list reloads, while the toast says why.
+  const refusal = { isStale: false }
+  const response = await $announcements.apiScheduledEdit(
+    props.data.id,
+    {
+      message: message.value,
+      ...(userIds.value.length ? { userIds: userIds.value } : {}),
+      ...(targets.length ? { targets } : {}),
+      ...takeoverField(),
+      sendAt: sendAtIso,
+      expectedSendAt: filledSendAt,
+      ...repeatFields(),
+    },
+    (code) => {
+      refusal.isStale =
+        code === 'scheduledAnnouncementMoved' || code === 'notFound'
+      return false
+    },
+  )
+  if (response || refusal.isStale) {
     $emit('edit')
     reset()
     isFilledFromEntry = false

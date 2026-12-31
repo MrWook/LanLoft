@@ -34,7 +34,7 @@ background, and they need no login. Each one is a **Browser** source in OBS:
 | Overlay | Address | Shows |
 | --- | --- | --- |
 | Match | `/overlay/tournaments/<id>` | The tournament's match on stream with the teams and the score. |
-| Bracket | `/overlay/tournaments/<id>?view=bracket` | The bracket. A bracket of more than 16 teams shows its last three rounds. |
+| Bracket | `/overlay/tournaments/<id>?view=bracket` | The bracket, with the grand final or the match for third place next to it. A bracket of more than 16 teams shows its last three rounds. |
 | Standings | `/overlay/tournaments/<id>?view=standings` | The table or the places of the tournament. |
 | Now and next | `/overlay/now-next` | What runs on the timetable and what comes next. |
 | Ticker | `/overlay/announcements` | The public announcements of the last 6 hours, newest first, scrolling in a loop. |

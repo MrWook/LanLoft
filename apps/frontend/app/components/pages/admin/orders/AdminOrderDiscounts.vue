@@ -10,7 +10,10 @@
         {{ $t('add') }}
       </VBtn>
     </div>
+    <!-- An empty table would read as no discounts, so a failed first load says so instead. -->
+    <LoadFailed v-if="isLoadFailed" :on-retry="refresh" />
     <DataTableCards
+      v-else
       :headers="headers"
       :items="discounts"
       item-value="id"
@@ -94,6 +97,7 @@
 <script lang="ts" setup>
 import { mdiBullhornOutline, mdiCheckCircleOutline, mdiPlus } from '@mdi/js'
 import DataTableCards from '~/components/common/DataTableCards.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
@@ -104,6 +108,7 @@ import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import type { DataTableHeader } from '~/types'
@@ -137,6 +142,7 @@ const { data, refresh } = await useAsyncData(
 )
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
+const isLoadFailed = useLoadFailed(data)
 // a failed reload keeps the list shown
 const discounts = useLastLoaded<Discount[]>(data, [])
 

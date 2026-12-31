@@ -186,6 +186,36 @@ describe('AdminOrderDiscounts', () => {
     expect(getRow('Pizza night')).toBeVisible()
   })
 
+  // an empty table would read as no discounts
+  it('should show the failed load in place of the table when the first load fails, and the discounts after a retry', async () => {
+    apiDiscounts.mockResolvedValue(null)
+    await renderTable()
+
+    expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+    apiDiscounts.mockResolvedValue([happyHour, pizzaNight])
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    await vi.waitFor(() => {
+      expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    })
+    expect(getRow('Pizza night')).toBeVisible()
+  })
+
+  it('should keep the discounts shown when a reload fails', async () => {
+    await renderTable()
+
+    apiDiscounts.mockResolvedValue(null)
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+    await vi.waitFor(() => {
+      expect(apiDiscounts).toHaveBeenCalledTimes(2)
+    })
+
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    expect(getRow('Happy hour')).toBeVisible()
+  })
+
   it('should open the dialog to add and to edit, and reload after a save', async () => {
     await renderTable()
 

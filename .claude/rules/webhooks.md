@@ -31,8 +31,10 @@ answers `{ outcome: 'answered', status }` or `{ outcome: 'failed', error }`. The
 ## Deliveries and the sender
 
 A delivery (`webhookDeliveries` table, `WebhookDeliveriesRepository`) is one event for one active webhook that
-subscribed to it, with its payload formatted when it is stored (`services/webhooks/formatPayload.ts`, both formats,
-English texts, `allowed_mentions: { parse: [] }` for Discord). `enqueue` takes the user who caused the event
+subscribed to it, with its payload formatted when it is stored (`services/webhooks/formatPayload.ts`, English texts,
+`allowed_mentions: { parse: [] }` for Discord) in every format: `payload` is a JSON object of the format to its body,
+and `findOldestDue` hands the sender the body of the format the webhook has when it sends (`bodyOf`; a payload without
+one is sent as stored), so a switch of the format meets the deliveries still waiting for a retry. `enqueue` takes the user who caused the event
 (`causedBy`, null when unknown) and stores nothing when that user `isSimulated`, so the party simulation's
 announcements and finished tournaments never leave LanLoft. The triggers store them:
 
@@ -61,9 +63,9 @@ those, without either, or asking for a longer or non-finite wait counts an attem
 holds milliseconds (`fsp: 3`), so a wait under a second isn't cut to a time that is already due. `stop()` (the `onClose`
 hook, which a SIGTERM and the restart after a restore wait on) lets the run finish the delivery in flight and leave the
 rest for the next start, rather than sending the whole backlog first. A delivery of
-an inactive webhook waits and goes out once it is active again, to its URL as it is then (the payload was formatted
-when it was stored). The payload, with its envelope `sentAt`, is fixed when the delivery is stored, so every retry
-sends the same body. The archive's wipe (`services/parties/wipeParty.ts`) deletes the deliveries
+an inactive webhook waits and goes out once it is active again, to its URL and in its format as they are then. The
+bodies, with their envelope `sentAt`, are fixed when the delivery is stored, so every retry in the same format sends
+the same body. The archive's wipe (`services/parties/wipeParty.ts`) deletes the deliveries
 and keeps the webhooks. A restore deletes the deliveries the backup still had on their way (attempts left) right after
 the dump in the import session (`databaseClient.ts`, guarded by the table's existence, as an older backup lacks it), so
 days-old announcements and results don't go out late; the failed ones stay. The dump commits the backup's deliveries

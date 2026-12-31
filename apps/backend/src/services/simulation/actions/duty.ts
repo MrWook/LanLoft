@@ -13,11 +13,13 @@ import {
   staffUser,
   toResult,
 } from './helpers'
-import { nextStart } from './rollingWindow'
+import { createStart } from './rollingWindow'
 import type { ActionResult, SimulationAction } from './types'
 
 const BASE_URL = '/api/general/duty'
 const HORIZON_MS = 2 * 3_600_000
+// A running shift and the next one
+const DUTY_AHEAD = 2
 // Now and then a shift has nobody, so the roster shows an open shift that the orga fills later
 const UNASSIGNED_CHANCE = 0.2
 
@@ -72,17 +74,16 @@ const duty: SimulationAction = {
         end: new Date(shift.end),
       }))
 
-    const isRunning = own.some((shift) => shift.start <= now && shift.end > now)
-    const isNextComing = own.some(
-      (shift) =>
-        shift.start > now && shift.start.getTime() < now.getTime() + HORIZON_MS,
+    // The column keeps whole seconds, so the start is cut to one to count as running right away. A new shift follows
+    // the chain only while that stays inside the horizon: once an admin deleted the running shift, the chain starts
+    // later than now, and a shift behind it would never run or come next, so every run would append another one.
+    const start = createStart(
+      own,
+      new Date(Math.floor(now.getTime() / 1000) * 1000),
+      HORIZON_MS,
+      DUTY_AHEAD,
     )
-    if (!isRunning || !isNextComing) {
-      // The column keeps whole seconds, so the start is cut to one to count as running right away
-      const start = nextStart(
-        own,
-        new Date(Math.floor(now.getTime() / 1000) * 1000),
-      )
+    if (start) {
       const person = pick(context.random, assignable)
       const isUnassigned = context.random() < UNASSIGNED_CHANCE
       const created = await context.client.request(orga, {

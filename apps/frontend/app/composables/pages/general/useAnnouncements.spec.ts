@@ -93,12 +93,21 @@ describe('useAnnouncements', () => {
 
   it('should replace a pending announcement', async () => {
     vi.mocked(useApiCall).mockResolvedValue({})
-    const editBody = { message: 'x', sendAt: '2026-12-01T20:00:00.000Z' }
+    const editBody = {
+      message: 'x',
+      sendAt: '2026-12-01T20:00:00.000Z',
+      expectedSendAt: '2026-12-01T19:30:00.000Z',
+    }
+    const onError = (): boolean => false
 
-    expect(await useAnnouncements().apiScheduledEdit(4, editBody)).toEqual({})
+    expect(
+      await useAnnouncements().apiScheduledEdit(4, editBody, onError),
+    ).toEqual({})
     expect(useApiCall).toHaveBeenCalledWith(
       '/admin/announcements/scheduled/4',
       { method: 'put', body: editBody },
+      undefined,
+      onError,
     )
   })
 

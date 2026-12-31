@@ -170,7 +170,9 @@ class ScheduledAnnouncementsRepository {
   }
 
   // Replaces the message, the time, the repeat and the targets in one go, so the scheduler never sees the new message
-  // with the old targets. False when the entry is gone, as it was sent or deleted meanwhile.
+  // with the old targets. `expectedSendAt` is the time the edit form was loaded with: a repeating entry that the
+  // scheduler sent and moved on since (or one another admin gave a new time) is `moved`, as writing the form's old time
+  // back would send that slot again. `notFound` when the entry is gone, as it was sent or deleted meanwhile.
   async update(
     id: number,
     entry: {
@@ -181,17 +183,25 @@ class ScheduledAnnouncementsRepository {
       repeatUntil?: Date | null
       repeatAnchorAt?: Date | null
     },
-    targets: AnnouncementTarget[],
-  ): Promise<boolean> {
+    targets: readonly AnnouncementTarget[],
+    expectedSendAt: Date,
+  ): Promise<'updated' | 'notFound' | 'moved'> {
     return await this.db.transaction(async (transaction) => {
       const rows = await transaction
-        .select({ id: scheduledAnnouncementsTable.id })
+        .select({
+          id: scheduledAnnouncementsTable.id,
+          sendAt: scheduledAnnouncementsTable.sendAt,
+        })
         .from(scheduledAnnouncementsTable)
         .where(eq(scheduledAnnouncementsTable.id, id))
         .for('update')
         .execute()
-      if (!rows.length) {
-        return false
+      const stored = rows.at(0)
+      if (!stored) {
+        return 'notFound'
+      }
+      if (stored.sendAt.getTime() !== expectedSendAt.getTime()) {
+        return 'moved'
       }
       await transaction
         .update(scheduledAnnouncementsTable)
@@ -216,7 +226,7 @@ class ScheduledAnnouncementsRepository {
           )
           .execute()
       }
-      return true
+      return 'updated'
     })
   }
 

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
@@ -106,6 +108,66 @@ describe('useHomeLayout', () => {
 
     expect(useApiCall).toHaveBeenCalledTimes(2)
     expect(layout.value.hiddenSections).toEqual(['rules'])
+  })
+
+  // The login dialog doesn't navigate, so the page that loaded the guest's default stays open.
+  it('should load the layout of a user who logs in on the open page', async () => {
+    const { layout } = await useHomeLayout()
+    vi.mocked(useApiCall).mockResolvedValue({
+      order: null,
+      hiddenSections: ['firstSteps', 'faq'],
+    })
+
+    logIn(5)
+    await flushPromises()
+
+    expect(useApiCall).toHaveBeenCalledTimes(1)
+    expect(layout.value.hiddenSections).toEqual(['firstSteps', 'faq'])
+  })
+
+  it('should not save the default of the guest over the stored layout before it arrived', async () => {
+    const { hide } = await useHomeLayout()
+    let answer: (layout: {
+      order: null
+      hiddenSections: string[]
+    }) => void = () => undefined
+    vi.mocked(useApiCall).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    logIn(5)
+    await nextTick()
+
+    await hide('firstSteps')
+
+    expect(useApiCall).toHaveBeenCalledTimes(1)
+    expect(useApiCall).not.toHaveBeenCalledWith(
+      '/profile/home-layout',
+      expect.objectContaining({ method: 'put' }),
+      expect.anything(),
+    )
+    answer({ order: null, hiddenSections: ['faq'] })
+  })
+
+  it('should drop the answer for a user who logged out meanwhile', async () => {
+    let answer: (layout: {
+      order: null
+      hiddenSections: string[]
+    }) => void = () => undefined
+    vi.mocked(useApiCall).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    logIn(5)
+    const loading = useHomeLayout()
+    await useUser().logout()
+    answer({ order: null, hiddenSections: ['faq'] })
+
+    const { layout } = await loading
+
+    expect(layout.value).toEqual({ order: null, hiddenSections: [] })
   })
 
   it('should keep the default when the request failed', async () => {

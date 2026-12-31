@@ -13,6 +13,26 @@
       :has-grand-final="hasGrandFinal"
       compact
     />
+    <!-- The grand final and the third place are stages of their own, so they stand next to the bracket, as on the
+    tournament's page -->
+    <div
+      v-if="finals.length > 0"
+      class="overlay-bracket__finals"
+      data-testid="overlay-bracket-finals"
+    >
+      <TournamentBracket
+        v-for="final in finals"
+        :key="final.stage"
+        :matches="final.matches"
+        :teams="details.teams"
+        :advance-count="1"
+        :own-team-id="null"
+        :match-size="2"
+        :title="$t(`pages.tournaments.stages.${final.stage}`)"
+        :show-round-labels="final.showRoundLabels"
+        compact
+      />
+    </div>
   </div>
 </template>
 
@@ -32,10 +52,11 @@ const props = defineProps<Props>()
 const maxTeams = 16
 const shownRounds = 3
 
+const ofStage = (stage: TournamentMatchStage) =>
+  props.details.matches.filter((match) => match.stage === stage)
+
 // the main bracket: the one of an elimination tournament or the playoffs of a group stage
 const bracketMatches = computed(() => {
-  const ofStage = (stage: TournamentMatchStage) =>
-    props.details.matches.filter((match) => match.stage === stage)
   const bracket = ofStage(TournamentMatchStage.BRACKET)
   return bracket.length > 0 ? bracket : ofStage(TournamentMatchStage.PLAYOFFS)
 })
@@ -52,6 +73,19 @@ const advanceCount = computed(() =>
 )
 const hasGrandFinal = computed(
   () => isBracketStage.value && hasGrandFinalIn(props.details.matches),
+)
+
+// The single matches after the bracket. A grand final played twice after a bracket reset names its rounds, like the
+// tournament's page does.
+const finals = computed(() =>
+  [TournamentMatchStage.GRAND_FINAL, TournamentMatchStage.THIRD_PLACE]
+    .map((stage) => ({ stage, matches: ofStage(stage) }))
+    .filter(({ matches }) => matches.length > 0)
+    .map((final) => ({
+      ...final,
+      showRoundLabels:
+        new Set(final.matches.map(({ round }) => round)).size > 1,
+    })),
 )
 
 const matches = computed(() => {
@@ -72,6 +106,14 @@ const matches = computed(() => {
 
 <style lang="scss" scoped>
 .overlay-bracket {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.overlay-bracket__finals {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }
 </style>

@@ -97,18 +97,21 @@ describe('maxCartQuantity', () => {
 
 describe('addToCart', () => {
   it('should add an item as a line of one', () => {
-    expect(addToCart([], OrderLineKind.ITEM, cola)).toEqual([colaLine])
+    expect(addToCart([], OrderLineKind.ITEM, cola, catalog)).toEqual([colaLine])
   })
 
   it('should add a bundle as a line of one', () => {
-    expect(addToCart([], OrderLineKind.BUNDLE, menu)).toEqual([menuLine])
+    expect(addToCart([], OrderLineKind.BUNDLE, menu, catalog)).toEqual([
+      menuLine,
+    ])
   })
 
   it('should add the same entry twice as one line of two', () => {
     const cart = addToCart(
-      addToCart([], OrderLineKind.ITEM, cola),
+      addToCart([], OrderLineKind.ITEM, cola, catalog),
       OrderLineKind.ITEM,
       cola,
+      catalog,
     )
 
     expect(cart).toEqual([{ ...colaLine, quantity: 2 }])
@@ -116,9 +119,10 @@ describe('addToCart', () => {
 
   it('should keep an item and a bundle with the same id apart', () => {
     const cart = addToCart(
-      addToCart([], OrderLineKind.ITEM, cola),
+      addToCart([], OrderLineKind.ITEM, cola, catalog),
       OrderLineKind.BUNDLE,
       menu,
+      catalog,
     )
 
     expect(cart).toEqual([colaLine, menuLine])
@@ -129,6 +133,7 @@ describe('addToCart', () => {
       [colaLine, { ...menuLine, quantity: 4 }],
       OrderLineKind.ITEM,
       cola,
+      catalog,
     )
 
     expect(cart).toEqual([
@@ -140,13 +145,13 @@ describe('addToCart', () => {
   it('should stay at 20 of an item without a stock', () => {
     const full = { ...colaLine, quantity: 20 }
 
-    expect(addToCart([full], OrderLineKind.ITEM, cola)).toEqual([full])
+    expect(addToCart([full], OrderLineKind.ITEM, cola, catalog)).toEqual([full])
   })
 
   it('should stay at the stock of an item', () => {
     let cart: CartLine[] = []
     for (let click = 0; click < 5; click += 1) {
-      cart = addToCart(cart, OrderLineKind.ITEM, chips)
+      cart = addToCart(cart, OrderLineKind.ITEM, chips, catalog)
     }
 
     expect(cart).toEqual([
@@ -163,25 +168,55 @@ describe('addToCart', () => {
   it('should stay at the available count of a bundle', () => {
     const full = { ...menuLine, quantity: 3 }
 
-    expect(addToCart([full], OrderLineKind.BUNDLE, menu)).toEqual([full])
+    expect(addToCart([full], OrderLineKind.BUNDLE, menu, catalog)).toEqual([
+      full,
+    ])
   })
 
   it('should not lower a line that passes the stock already', () => {
     const over = { ...menuLine, quantity: 5 }
 
-    expect(addToCart([over], OrderLineKind.BUNDLE, menu)).toEqual([over])
+    expect(addToCart([over], OrderLineKind.BUNDLE, menu, catalog)).toEqual([
+      over,
+    ])
   })
 
   it('should not add a sold out entry', () => {
-    expect(addToCart([], OrderLineKind.ITEM, { ...cola, stock: 0 })).toEqual([])
+    expect(
+      addToCart([], OrderLineKind.ITEM, { ...cola, stock: 0 }, catalog),
+    ).toEqual([])
   })
 
   it('should not change the cart it got', () => {
     const cart = [colaLine]
 
-    addToCart(cart, OrderLineKind.ITEM, cola)
+    addToCart(cart, OrderLineKind.ITEM, cola, catalog)
 
     expect(cart).toEqual([colaLine])
+  })
+
+  // Chips has a stock of 3 and every menu holds one, the server checks both lines summed up
+  it('should stay at the stock an item has left next to a bundle holding it', () => {
+    const twoMenus = { ...menuLine, quantity: 2 }
+    const chipsLine = addToCart([twoMenus], OrderLineKind.ITEM, chips, catalog)
+
+    expect(addToCart(chipsLine, OrderLineKind.ITEM, chips, catalog)).toEqual(
+      chipsLine,
+    )
+  })
+
+  it('should stay at the bundles the stock of their contents has left next to the other lines', () => {
+    const twoChips = {
+      kind: OrderLineKind.ITEM,
+      id: chips.id,
+      name: chips.name,
+      price: chips.price,
+      quantity: 2,
+    }
+    const cart = addToCart([twoChips], OrderLineKind.BUNDLE, menu, catalog)
+
+    expect(cart).toEqual([twoChips, menuLine])
+    expect(addToCart(cart, OrderLineKind.BUNDLE, menu, catalog)).toEqual(cart)
   })
 })
 
@@ -289,6 +324,56 @@ describe('cartRows', () => {
 
     expect(cartRows([colaLine], soldOut)).toEqual([
       { ...colaLine, available: 0, problem: 'stock', discount: null },
+    ])
+  })
+
+  // A bundle that needs two of chips next to a menu: 2 + 1 of a stock of 3 are fine, a second menu is one too many
+  it('should mark the lines that pass a stock they share', () => {
+    const party: OfferBundle = {
+      ...menu,
+      id: 2,
+      name: 'Party',
+      available: 1,
+      contents: [{ itemId: chips.id, name: chips.name, quantity: 2 }],
+    }
+    const shared = { ...catalog, bundles: [menu, party] }
+    const partyLine = { ...menuLine, id: party.id, name: party.name }
+
+    expect(
+      cartRows([menuLine, partyLine], shared).map(({ available, problem }) => ({
+        available,
+        problem,
+      })),
+    ).toEqual([
+      { available: 1, problem: null },
+      { available: 1, problem: null },
+    ])
+    expect(
+      cartRows([{ ...menuLine, quantity: 2 }, partyLine], shared).map(
+        ({ available, problem }) => ({ available, problem }),
+      ),
+    ).toEqual([
+      { available: 1, problem: 'stock' },
+      { available: 0, problem: 'stock' },
+    ])
+  })
+
+  it('should mark an item and a bundle holding it that pass its stock together', () => {
+    const chipsLine = {
+      kind: OrderLineKind.ITEM,
+      id: chips.id,
+      name: chips.name,
+      price: chips.price,
+      quantity: 2,
+    }
+
+    expect(
+      cartRows([chipsLine, { ...menuLine, quantity: 2 }], catalog).map(
+        ({ available, problem }) => ({ available, problem }),
+      ),
+    ).toEqual([
+      { available: 1, problem: 'stock' },
+      { available: 1, problem: 'stock' },
     ])
   })
 })

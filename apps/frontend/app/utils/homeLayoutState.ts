@@ -9,6 +9,9 @@ export const defaultHomeLayout = (): HomeLayout => ({
 export const useHomeLayoutState = () => ({
   layout: useState<HomeLayout>('homeLayout', defaultHomeLayout),
   loadedFor: useState<number | null>('homeLayout:loadedFor', () => null),
+  // The user whose layout is being requested, so the callers on one page (the home page and its First steps) that
+  // load at the same time, or after the same login, request it once.
+  loadingFor: useState<number | null>('homeLayout:loadingFor', () => null),
 })
 
 // Takes the refs of useHomeLayoutState, which a caller captures in its setup: useState needs the Nuxt context, which
@@ -16,7 +19,9 @@ export const useHomeLayoutState = () => ({
 export const resetHomeLayoutState = ({
   layout,
   loadedFor,
+  loadingFor,
 }: ReturnType<typeof useHomeLayoutState>) => {
   layout.value = defaultHomeLayout()
   loadedFor.value = null
+  loadingFor.value = null
 }

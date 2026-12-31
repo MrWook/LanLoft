@@ -130,7 +130,7 @@ while the field is left empty.
 What the [party simulation](#maintenance-and-archive)'s fake attendees announce or finish is never sent.
 
 LanLoft sends each event in the background. When the service doesn't answer or answers with an error, it tries again
-after 1, 5 and 15 minutes, four tries in all. When the service asks to wait (status 429 with a `retry_after` in the
+after 1, 5 and 15 minutes, four tries in all, each to the URL and in the format the webhook has at that time. When the service asks to wait (status 429 with a `retry_after` in the
 body, as Discord sends it, or a `Retry-After` header), LanLoft waits as long as it says without counting a try, up to
 three times per event; a 429 beyond that, one that doesn't say how long or one that asks for more than 15 minutes counts
 as a failed try.

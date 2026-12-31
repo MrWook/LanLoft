@@ -437,6 +437,7 @@ describe('AnnouncementsRepository', () => {
           takeoverSeconds: null,
         },
         [],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
       const created = await repository.create(
@@ -466,6 +467,7 @@ describe('AnnouncementsRepository', () => {
             id: permissionGroupId,
           },
         ],
+        new Date('2025-10-10T12:00:00.000Z'),
       )
 
       const created = await repository.create(

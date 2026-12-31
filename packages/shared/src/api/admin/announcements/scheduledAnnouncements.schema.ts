@@ -69,6 +69,9 @@ export const editScheduledAnnouncementBodySchema = Type.Object(
     targets: createAnnouncementBodySchema.properties.targets,
     takeoverSeconds: createAnnouncementBodySchema.properties.takeoverSeconds,
     sendAt: Type.String({ format: 'date-time' }),
+    // The time of the entry as the form was loaded with it: a repeating entry moves on after each send, so a form
+    // opened before that would write the sent slot back and send it twice; the edit is refused (409) instead.
+    expectedSendAt: Type.String({ format: 'date-time' }),
     repeatEveryHours: createAnnouncementBodySchema.properties.repeatEveryHours,
     repeatUntil: createAnnouncementBodySchema.properties.repeatUntil,
   },

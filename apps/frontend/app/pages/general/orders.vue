@@ -353,7 +353,7 @@ const cart = computed<CartLine[]>({
 const rows = computed(() => cartRows(cart.value, catalog.value))
 
 const onAdd = (kind: OrderLineKind, entry: OfferItem | OfferBundle) => {
-  cart.value = addToCart(cart.value, kind, entry)
+  cart.value = addToCart(cart.value, kind, entry, catalog.value)
 }
 const onQuantity = (kind: OrderLineKind, id: number, quantity: number) => {
   cart.value = setCartQuantity(cart.value, kind, id, quantity)

@@ -52,14 +52,20 @@ export default function useAnnouncements() {
     )
   }
 
+  // `expectedSendAt` is the time the form was loaded with: the server refuses an entry that went out or got another
+  // time meanwhile (409 `scheduledAnnouncementMoved`), so a stale form never writes a slot already sent back. The
+  // error handler lets the dialog close and reload the list on that refusal and on an entry that is gone.
   const apiScheduledEdit = async (
     id: number,
     body: EditScheduledAnnouncementBodySchema,
+    onError?: (code: unknown) => boolean,
   ) => {
-    return await useApiCall<true>(`/admin/announcements/scheduled/${id}`, {
-      method: 'put',
-      body,
-    })
+    return await useApiCall<true>(
+      `/admin/announcements/scheduled/${id}`,
+      { method: 'put', body },
+      undefined,
+      onError,
+    )
   }
 
   // Sends a pending one before its time. `sendAt` is the time the list showed: the server refuses a repeating entry

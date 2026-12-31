@@ -51,7 +51,7 @@ describe('WebhookDeliveriesRepository', () => {
     await drizzleSetup.stop()
   })
 
-  it('enqueues one delivery per active webhook with the event, in its format', async () => {
+  it('enqueues one delivery per active webhook with the event, in every format', async () => {
     const discord = await webhooks.seedEntry({
       format: WebhookFormat.DISCORD,
       events: 'announcement',
@@ -80,10 +80,12 @@ describe('WebhookDeliveriesRepository', () => {
       rateLimits: 0,
       lastError: null,
     })
-    expect(JSON.parse(rows[0].payload) as unknown).toMatchObject({
+    expect(rows[0].payload).toBe(rows[1].payload)
+    const bodies = JSON.parse(rows[0].payload) as Record<WebhookFormat, string>
+    expect(JSON.parse(bodies.discord) as unknown).toMatchObject({
       content: 'New announcement at LanLoft 2026',
     })
-    expect(JSON.parse(rows[1].payload) as unknown).toMatchObject({
+    expect(JSON.parse(bodies.json) as unknown).toMatchObject({
       event: 'announcement',
       party: 'LanLoft 2026',
       data: { text: 'Pizza is here' },
@@ -153,13 +155,58 @@ describe('WebhookDeliveriesRepository', () => {
     expect(await repository.findOldestDue(now)).toEqual({
       id: due.id,
       url: webhook.url,
-      payload: due.payload,
+      payload: '{"content":"Pizza is here"}',
       attempts: 1,
       rateLimits: 2,
     })
     expect(
       await repository.findOldestDue(new Date('2026-12-27T20:00:00.000Z')),
     ).toBeNull()
+  })
+
+  // A delivery waiting for its retry while the admin switches the webhook to another format or address
+  it('finds a due delivery in the format and at the address the webhook has now', async () => {
+    const webhook = await webhooks.seedEntry({
+      format: WebhookFormat.DISCORD,
+      events: 'announcement',
+    })
+    await drizzleSetup.db.transaction(
+      async (tx) => await repository.enqueue(tx, announcement, null),
+    )
+    const now = new Date(Date.now() + 1000)
+    expect(
+      JSON.parse(
+        (await repository.findOldestDue(now))?.payload ?? '',
+      ) as unknown,
+    ).toMatchObject({ content: 'New announcement at LanLoft 2026' })
+
+    await webhooks.update(webhook.id, {
+      name: webhook.name,
+      url: 'https://example.com/hook',
+      format: WebhookFormat.JSON,
+      events: [WebhookEventKind.ANNOUNCEMENT],
+      isActive: true,
+    })
+
+    const due = await repository.findOldestDue(now)
+    expect(due?.url).toBe('https://example.com/hook')
+    expect(JSON.parse(due?.payload ?? '') as unknown).toMatchObject({
+      event: 'announcement',
+      data: { text: 'Pizza is here' },
+    })
+  })
+
+  it('sends a payload without a body for the format as it is stored', async () => {
+    const webhook = await webhooks.seedEntry({ format: WebhookFormat.JSON })
+    await repository.seedEntry({
+      webhookId: webhook.id,
+      payload: '{"content":"Pizza is here"}',
+    })
+
+    expect(
+      (await repository.findOldestDue(new Date('2026-12-27T20:00:00.000Z')))
+        ?.payload,
+    ).toBe('{"content":"Pizza is here"}')
   })
 
   it('reschedules and removes a delivery', async () => {
