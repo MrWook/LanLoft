@@ -319,6 +319,25 @@ describe('HelpDeskTicketsRepository', () => {
     ).toEqual({ claimedByUserId: second.id })
   })
 
+  it('reopens a closed ticket only for the claimer who holds it', async () => {
+    const asker = await seedUser()
+    const orga = await seedUser()
+    const other = await seedUser()
+    const ticket = await seed(asker.id)
+    await repository.claim(ticket.id, orga.id, at('10:30'))
+    await repository.close(ticket.id, at('11:00'), null, { claimedBy: orga.id })
+
+    expect(await repository.reopen(ticket.id, other.id)).toBe(false)
+    expect((await repository.findById(ticket.id))?.closedAt).toEqual(
+      at('11:00'),
+    )
+    expect(await repository.reopen(ticket.id, orga.id)).toBe(true)
+    const reopened = await repository.findById(ticket.id)
+    expect(reopened?.closedAt).toBeNull()
+    expect(reopened?.claimedByUserId).toBe(orga.id)
+    expect(await repository.reopen(ticket.id, orga.id)).toBe(false)
+  })
+
   it('close of a missing ticket returns null', async () => {
     expect(await repository.close(2_000_000_000, at('11:00'), null)).toBeNull()
   })

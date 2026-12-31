@@ -41,6 +41,21 @@ describe('useFormRules', () => {
     })
   })
 
+  describe('ruleMaxLength', () => {
+    it.each(['', '1234', '12345'])('should accept %j', (value) => {
+      expect(useFormRules().ruleMaxLength(5)(value)).toBe(true)
+    })
+
+    it('should reject a longer value with the maximum length', () => {
+      expect(useFormRules().ruleMaxLength(5)('123456')).toBe(
+        'form.validation.maxLength',
+      )
+      expect(useI18n().t).toHaveBeenCalledWith('form.validation.maxLength', {
+        maxLength: 5,
+      })
+    })
+  })
+
   describe('ruleMinDate', () => {
     // local time, like the value of a datetime-local input
     const minDate = new Date(2026, 9, 14, 12, 0)

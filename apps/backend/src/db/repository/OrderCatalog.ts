@@ -7,6 +7,7 @@ import itemTagAssociationsTable from '../schema/orders/itemTagAssociations'
 import paymentMethodsTable from '../schema/orders/paymentMethods'
 import ordersTable from '../schema/orders/orders'
 import filesTable from '../schema/independent/files'
+import discountTargetsTable from '../schema/orders/discountTargets'
 import OrderError from '../../services/orders/OrderError'
 import {
   bundleAvailability,
@@ -33,6 +34,7 @@ import {
   ORDER_LINE_MAX_QUANTITY,
   ORDER_STOCK_MAX,
 } from '@repo/shared/src/api/general/orders/orderTypes'
+import { DiscountTargetKind } from '@repo/shared/src/api/admin/orders/discounts.schema'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
@@ -397,6 +399,24 @@ class OrderCatalogRepository {
     )
   }
 
+  // A target has no foreign key, so the delete of an item or bundle takes its targets along. Otherwise one would stay
+  // among a discount's targets, and as a restore can lower the next id, it could later match a new item.
+  private async removeDiscountTargets(
+    transaction: Transaction,
+    kind: DiscountTargetKind,
+    targetId: number,
+  ) {
+    await transaction
+      .delete(discountTargetsTable)
+      .where(
+        and(
+          eq(discountTargetsTable.kind, kind),
+          eq(discountTargetsTable.targetId, targetId),
+        ),
+      )
+      .execute()
+  }
+
   // Refuses an item a bundle holds, it is taken out of the bundle first; the orders keep its name and price. Locks the
   // item's row, so a bundle can't take it in between the check and the delete. Resolves the item's image for the
   // caller to delete the file, null when there is no such item.
@@ -422,6 +442,11 @@ class OrderCatalogRepository {
           .delete(itemsTable)
           .where(eq(itemsTable.id, id))
           .execute()
+        await this.removeDiscountTargets(
+          transaction,
+          DiscountTargetKind.ITEM,
+          id,
+        )
         return image
       },
       { isolationLevel: 'read committed' },
@@ -490,6 +515,11 @@ class OrderCatalogRepository {
           .delete(itemGroupsTable)
           .where(eq(itemGroupsTable.id, id))
           .execute()
+        await this.removeDiscountTargets(
+          transaction,
+          DiscountTargetKind.ITEM_GROUP,
+          id,
+        )
         return image
       },
       { isolationLevel: 'read committed' },

@@ -60,6 +60,7 @@ const send = async (
 describe('POST /general/help-desk/:id/reset-password', () => {
   let findByIdMock: MockInstance<HelpDeskTicketsRepository['findById']>
   let closeMock: MockInstance<HelpDeskTicketsRepository['close']>
+  let reopenMock: MockInstance<HelpDeskTicketsRepository['reopen']>
   let updateMock: MockInstance<UsersRepository['update']>
   let heldMock: MockInstance<PermissionsRepository['findHeldRouteNames']>
   let closeUserMock: MockInstance<LiveUpdatesService['closeUser']>
@@ -72,6 +73,9 @@ describe('POST /general/help-desk/:id/reset-password', () => {
     closeMock = vi
       .spyOn(HelpDeskTicketsRepository.prototype, 'close')
       .mockResolvedValue({ claimedByUserId: 6 })
+    reopenMock = vi
+      .spyOn(HelpDeskTicketsRepository.prototype, 'reopen')
+      .mockResolvedValue(true)
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser({ id: 21, username: 'alice', permissionGroupId: 2 }),
     )
@@ -222,6 +226,38 @@ describe('POST /general/help-desk/:id/reset-password', () => {
     )
     expect(hashMock).not.toHaveBeenCalled()
     expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('reopens the ticket and shows no password when the account is gone at the update', async () => {
+    updateMock.mockResolvedValue(null)
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.passwordResetInvalid,
+    )
+    expect(response.json<Record<string, unknown>>()).not.toHaveProperty(
+      'password',
+    )
+    expect(reopenMock).toHaveBeenCalledExactlyOnceWith(9, 6)
+    expect(closeUserMock).not.toHaveBeenCalled()
+  })
+
+  it('reopens the ticket when the update fails', async () => {
+    updateMock.mockRejectedValue(new Error('connection lost'))
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(500)
+    expect(reopenMock).toHaveBeenCalledExactlyOnceWith(9, 6)
+    expect(closeUserMock).not.toHaveBeenCalled()
+  })
+
+  it('does not reopen the ticket of a reset that worked', async () => {
+    await send()
+
+    expect(reopenMock).not.toHaveBeenCalled()
   })
 
   it('404 for a missing ticket', async () => {

@@ -72,9 +72,12 @@ const labels = 'pages.ordersAdmin.discounts'
 const getField = (name: string) => screen.getByLabelText(`${labels}.${name}`)
 const getSubmit = (name = 'form.submit') => screen.getByRole('button', { name })
 
-const renderDialog = (data: Discount | null = null) =>
+const renderDialog = (
+  data: Discount | null = null,
+  shownCatalog: AdminOrderCatalogPayload = catalog,
+) =>
   renderComponent(DialogDiscount, {
-    props: { modelValue: true, data, catalog },
+    props: { modelValue: true, data, catalog: shownCatalog },
   })
 
 const type = async (name: string, value: string) => {
@@ -240,22 +243,33 @@ describe('DialogDiscount', () => {
     ).toBeInTheDocument()
   })
 
-  it('should leave out the targets that no longer exist when it saves', async () => {
-    renderDialog({
-      ...happyHour,
-      targets: [
-        { kind: DiscountTargetKind.ITEM, targetId: 1 },
-        { kind: DiscountTargetKind.ITEM, targetId: 99 },
-        { kind: DiscountTargetKind.ITEM_GROUP, targetId: 7 },
-        { kind: DiscountTargetKind.ITEM_GROUP, targetId: 70 },
-        { kind: DiscountTargetKind.ITEM_TAG, targetId: 3 },
-        { kind: DiscountTargetKind.ITEM_TAG, targetId: 999 },
-      ],
-    })
+  it('should keep the item and bundle targets the catalog it shows does not know, and drop an unknown tag, when it saves', async () => {
+    const [cola] = catalog.items
+    const [pizzaMenu] = catalog.bundles
+    // The delete of an item or bundle takes its targets along, so another admin added item 3 and bundle 9 after this
+    // catalog loaded, whatever their ids. The tags are fixed, so tag 999 is gone.
+    renderDialog(
+      {
+        ...happyHour,
+        targets: [
+          { kind: DiscountTargetKind.ITEM, targetId: 1 },
+          { kind: DiscountTargetKind.ITEM, targetId: 3 },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: 7 },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: 9 },
+          { kind: DiscountTargetKind.ITEM_TAG, targetId: 3 },
+          { kind: DiscountTargetKind.ITEM_TAG, targetId: 999 },
+        ],
+      },
+      {
+        ...catalog,
+        items: [cola, { ...cola, id: 5, name: 'Water' }],
+        bundles: [pizzaMenu, { ...pizzaMenu, id: 12, name: 'Burger menu' }],
+      },
+    )
     await screen.findByText(`${labels}.editHeader`)
 
-    // A deleted item would show as a chip of its bare id
-    expect(screen.queryByText('99')).not.toBeInTheDocument()
+    // An unknown item would show as a chip of its bare id
+    expect(screen.queryByText('9')).not.toBeInTheDocument()
 
     await userEvent.click(getSubmit('form.edit'))
 
@@ -265,8 +279,29 @@ describe('DialogDiscount', () => {
           { kind: DiscountTargetKind.ITEM, targetId: 1 },
           { kind: DiscountTargetKind.ITEM_GROUP, targetId: 7 },
           { kind: DiscountTargetKind.ITEM_TAG, targetId: 3 },
+          { kind: DiscountTargetKind.ITEM, targetId: 3 },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: 9 },
         ],
       }) as unknown,
+      5,
+    )
+  })
+
+  it('should keep every item and bundle target when it opens with an empty catalog', async () => {
+    const targets = [
+      { kind: DiscountTargetKind.ITEM, targetId: 1 },
+      { kind: DiscountTargetKind.ITEM_GROUP, targetId: 7 },
+    ]
+    renderDialog(
+      { ...happyHour, targets },
+      { items: [], bundles: [], paymentMethods: [] },
+    )
+    await screen.findByText(`${labels}.editHeader`)
+
+    await userEvent.click(getSubmit('form.edit'))
+
+    expect(apiSaveDiscount).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ targets }) as unknown,
       5,
     )
   })

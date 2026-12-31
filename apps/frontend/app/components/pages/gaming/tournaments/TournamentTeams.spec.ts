@@ -251,6 +251,21 @@ describe('TournamentTeams', () => {
       }),
     ]
 
+    it('should hold the join while the own action runs', () => {
+      logInAs(5, 'tournamentTeamJoin')
+      renderComponent(TournamentTeams, {
+        props: {
+          details: createDetails({
+            tournament: { status: REGISTRATION },
+            teams: openTeams,
+          }),
+          isOwnPending: true,
+        },
+      })
+
+      expect(within(cardOf('Open')).getByTestId('team-join')).toBeDisabled()
+    })
+
     it.each([[REGISTRATION], [CHECK_IN]])(
       'should offer a user without a team to join a team with a free slot during %s',
       async (status) => {
@@ -690,6 +705,26 @@ describe('TournamentTeams', () => {
         expect(view.emitted('adminCheckIn')).toEqual([[team, checkedIn]])
       },
     )
+
+    it('should hold the check-in of a team while it runs', () => {
+      logInAs(1, ...adminPermissions)
+      const team = crowdedTeam()
+      renderComponent(TournamentTeams, {
+        props: {
+          details: createDetails({
+            tournament: { status: CHECK_IN },
+            teams: [team, createTeam(4, { name: 'Other' })],
+          }),
+          isCheckInPending: (pending: TournamentDetailsTeam) =>
+            pending.id === team.id,
+        },
+      })
+
+      expect(
+        within(cardOf('Crowd')).getByTestId('team-check-in'),
+      ).toBeDisabled()
+      expect(within(cardOf('Other')).getByTestId('team-check-in')).toBeEnabled()
+    })
 
     it('should not offer to check a team in while the tournament is a draft', () => {
       logInAs(1, ...adminPermissions)

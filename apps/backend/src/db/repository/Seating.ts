@@ -131,12 +131,16 @@ class SeatingRepository {
   }
 
   // Makes the plan the one the public page shows and frees every seat, since the attendees of the old venue don't sit
-  // in the new one. Locks the active plan and the target, so no check-in lands on the old plan meanwhile.
+  // in the new one. Locks the active plan and the target, so no check-in lands on the old plan meanwhile. Activating
+  // the plan that is already active changes nothing, so a second click (or a second admin) doesn't free every seat.
   async activatePlan(id: number): Promise<boolean> {
     return await this.db.transaction(
       async (transaction) => {
         const locked = await transaction
-          .select({ id: seatingPlansTable.id })
+          .select({
+            id: seatingPlansTable.id,
+            isActive: seatingPlansTable.isActive,
+          })
           .from(seatingPlansTable)
           .where(
             or(
@@ -146,8 +150,12 @@ class SeatingRepository {
           )
           .for('update')
           .execute()
-        if (!locked.some((plan) => plan.id === id)) {
+        const target = locked.find((plan) => plan.id === id)
+        if (!target) {
           return false
+        }
+        if (target.isActive) {
+          return true
         }
 
         await transaction

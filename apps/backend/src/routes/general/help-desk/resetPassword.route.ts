@@ -97,17 +97,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.passwordResetInvalid({ origin: ORIGIN })
       }
 
+      // A password that was never stored must not be shown, and the ticket goes back to its claimer, so the request
+      // isn't gone from the queue. An account deleted meanwhile takes its ticket with it.
       const password = generatePassword()
-      const hash = await bcrypt.hash(
-        password,
-        fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
-      )
-      await users.update(target.id, {
-        password: hash,
-        mustChangePassword: true,
-        // Ends the sessions of the user, who is logged in on a device they may have lost.
-        passwordChangedAt: passwordChangedNow(target.passwordChangedAt),
-      })
+      let updated: Awaited<ReturnType<UsersRepository['update']>>
+      try {
+        const hash = await bcrypt.hash(
+          password,
+          fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
+        )
+        updated = await users.update(target.id, {
+          password: hash,
+          mustChangePassword: true,
+          // Ends the sessions of the user, who is logged in on a device they may have lost.
+          passwordChangedAt: passwordChangedNow(target.passwordChangedAt),
+        })
+      } catch (error) {
+        await tickets.reopen(ticket.id, userId)
+        throw error
+      }
+      if (updated === null) {
+        await tickets.reopen(ticket.id, userId)
+        throw fastify.customErrors.passwordResetInvalid({ origin: ORIGIN })
+      }
       fastify.liveUpdates.closeUser(target.id)
 
       // The password stays out of the audit, which staff read later.

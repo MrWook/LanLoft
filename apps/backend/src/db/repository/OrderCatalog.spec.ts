@@ -22,6 +22,7 @@ import { ITEM_TAGS } from '@repo/shared/src/api/general/orders/itemTags'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import ordersTable from '~/src/db/schema/orders/orders'
 import itemTagAssociationsTable from '~/src/db/schema/orders/itemTagAssociations'
+import discountTargetsTable from '~/src/db/schema/orders/discountTargets'
 import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 import {
@@ -915,6 +916,45 @@ describe('OrderCatalogRepository', () => {
         .from(itemTagAssociationsTable)
         .where(eq(itemTagAssociationsTable.itemId, id))
       expect(rows).toEqual([])
+    })
+
+    it('should remove the discount targets of the removed item and bundle and keep the others', async () => {
+      const itemId = await seedItem()
+      const otherItemId = await seedItem()
+      const bundleId = await seedBundle([{ itemId: otherItemId, quantity: 1 }])
+      const otherBundleId = await seedBundle([
+        { itemId: otherItemId, quantity: 1 },
+      ])
+      const discountId = await discountsRepository.seedEntry({
+        targets: [
+          { kind: DiscountTargetKind.ITEM, targetId: itemId },
+          { kind: DiscountTargetKind.ITEM, targetId: otherItemId },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: bundleId },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: otherBundleId },
+          // a tag with the bundle's id, which only the kind tells apart
+          { kind: DiscountTargetKind.ITEM_TAG, targetId: bundleId },
+        ],
+      })
+      discountIds.push(discountId)
+
+      await repository.removeItem(itemId)
+      await repository.removeBundle(bundleId)
+
+      const targets = await drizzleSetup.db
+        .select({
+          kind: discountTargetsTable.kind,
+          targetId: discountTargetsTable.targetId,
+        })
+        .from(discountTargetsTable)
+        .where(eq(discountTargetsTable.discountId, discountId))
+      expect(targets).toHaveLength(3)
+      expect(targets).toEqual(
+        expect.arrayContaining([
+          { kind: DiscountTargetKind.ITEM, targetId: otherItemId },
+          { kind: DiscountTargetKind.ITEM_GROUP, targetId: otherBundleId },
+          { kind: DiscountTargetKind.ITEM_TAG, targetId: bundleId },
+        ]) as unknown,
+      )
     })
 
     it('should resolve null for an item or bundle that does not exist', async () => {

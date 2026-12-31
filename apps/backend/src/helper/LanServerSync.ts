@@ -98,7 +98,8 @@ export default class LanServerSync {
   private skippedRows = 0
 
   // A skipped session lies below the highest stored id once a later one was copied, so the next ticks read it again by
-  // its id until it is readable. Only kept in memory: a restart reads from the highest stored id and loses them.
+  // its id until it is readable, and so does one whose player row was unreadable or not there yet. Only kept in
+  // memory: a restart reads from the highest stored id and loses them.
   private skippedSessionIds: number[] = []
 
   // While above 0 no tick starts, see pause.
@@ -210,9 +211,18 @@ export default class LanServerSync {
       playerIds.set(player.uid, id)
     }
 
+    // A session whose player the reader skipped (an unreadable date) or doesn't have yet would be dropped for good once
+    // a later session moves the cursor past it, so it is read again with the skipped ones until its player is there.
+    // A player that was read but left out on purpose (a uid longer than its column) takes its sessions with it.
+    const readUids = new Set(source.players.map((player) => player.uid))
+    const waitingSessionIds: number[] = []
     const copied: (EtiGameSessionNew & { lanServerSessionId: number })[] = []
     for (const session of keptSessions) {
       const playerId = playerIds.get(session.uid)
+      if (playerId === undefined && !readUids.has(session.uid)) {
+        waitingSessionIds.push(session.id)
+        continue
+      }
       // A session without a game plays nothing: stored as game '' it would hide the player from the page, while still
       // counting as its one open session. The session before it has its end from withEnd all the same.
       if (playerId === undefined || session.gameId === '') {
@@ -232,6 +242,7 @@ export default class LanServerSync {
     }
     await sessions.upsertLanServerSessions(copied)
     await sessions.endSupersededOpenSessions()
+    this.skippedSessionIds = [...this.skippedSessionIds, ...waitingSessionIds]
 
     const after = snapshotKey(await sessions.findOpenSummary())
     if (after !== before) {

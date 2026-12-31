@@ -257,6 +257,27 @@ describe('TournamentHeader', () => {
     })
   })
 
+  describe('while an own action runs', () => {
+    it('should hold the sign-up', () => {
+      grantPermissions(...attendeePermissions)
+      renderComponent(TournamentHeader, {
+        props: { details: createDetails(), isPending: true },
+      })
+
+      expect(screen.getByTestId('tournament-sign-up')).toBeDisabled()
+    })
+
+    it('should hold the check-in and the leave', () => {
+      grantPermissions(...attendeePermissions)
+      renderComponent(TournamentHeader, {
+        props: { details: withOwnTeam(CHECK_IN), isPending: true },
+      })
+
+      expect(screen.getByTestId('tournament-check-in')).toBeDisabled()
+      expect(screen.getByTestId('tournament-leave')).toBeDisabled()
+    })
+  })
+
   describe('checking in', () => {
     it('should offer a member to check the team in during the check-in', async () => {
       grantPermissions(...attendeePermissions)

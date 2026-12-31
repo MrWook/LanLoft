@@ -5,8 +5,7 @@ import { DiscountTargetKind } from '@repo/shared/src/api/admin/orders/discounts.
 import discountsTable from './discounts'
 
 // What a discount applies to. The target id names an item, a bundle or an item tag by its kind, so it has no foreign
-// key: a target whose item or bundle is deleted matches nothing any more, and the discount's dialog leaves it out, so
-// it goes when the discount is saved again.
+// key: the delete of an item or bundle removes its targets itself (OrderCatalogRepository.removeItem and removeBundle).
 export const discountTargetsTable = mysqlTable(
   'discountTargets',
   {

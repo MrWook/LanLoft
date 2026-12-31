@@ -179,6 +179,8 @@ interface DiscountForm {
   itemIds: number[]
   bundleIds: number[]
   tagIds: number[]
+  // the targets the form doesn't show, as the catalog doesn't know them yet, which the save keeps
+  hiddenTargets: readonly DiscountTarget[]
 }
 
 interface ValidatedField {
@@ -200,8 +202,9 @@ const isEdit = computed(() => Boolean(props.data))
 
 const toField = (iso: string) =>
   toWallClock(new Date(iso), timeZone.value).replace(' ', 'T')
-// A target has no foreign key, so a deleted item or bundle stays among the discount's targets. The form leaves out the
-// ids the catalog no longer knows, so they show no chip of a bare id and the save drops them.
+// The delete of an item or bundle takes its discount targets along, so an id the catalog doesn't know is newer than the
+// catalog shown (another admin added it since, or a load of the catalog failed). The form shows no chip of a bare id
+// for it, and the save keeps it.
 const knownIds = (kind: DiscountTargetKind): readonly number[] => {
   switch (kind) {
     case DiscountTargetKind.ITEM:
@@ -216,15 +219,18 @@ const knownIds = (kind: DiscountTargetKind): readonly number[] => {
     }
   }
 }
+const isKnown = (target: DiscountTarget) =>
+  knownIds(target.kind).includes(target.targetId)
 const targetIds = (
   targets: readonly DiscountTarget[],
   kind: DiscountTargetKind,
-) => {
-  const known = knownIds(kind)
-  return targets
-    .filter((target) => target.kind === kind && known.includes(target.targetId))
+) =>
+  targets
+    .filter((target) => target.kind === kind && isKnown(target))
     .map((target) => target.targetId)
-}
+// The tags are fixed, so an unknown tag is gone and the save drops it
+const isNewerThanCatalog = (target: DiscountTarget) =>
+  target.kind !== DiscountTargetKind.ITEM_TAG && !isKnown(target)
 const formatValue = (discount: Discount) =>
   discount.kind === DiscountKind.FIXED_PRICE
     ? formatPriceInput(discount.value)
@@ -244,6 +250,7 @@ const createForm = (): DiscountForm =>
         itemIds: targetIds(props.data.targets, DiscountTargetKind.ITEM),
         bundleIds: targetIds(props.data.targets, DiscountTargetKind.ITEM_GROUP),
         tagIds: targetIds(props.data.targets, DiscountTargetKind.ITEM_TAG),
+        hiddenTargets: props.data.targets.filter(isNewerThanCatalog),
       }
     : {
         name: '',
@@ -257,6 +264,7 @@ const createForm = (): DiscountForm =>
         itemIds: [],
         bundleIds: [],
         tagIds: [],
+        hiddenTargets: [],
       }
 const model = ref<DiscountForm>(createForm())
 
@@ -328,6 +336,7 @@ const targetsOf = (form: DiscountForm): DiscountTarget[] => [
     kind: DiscountTargetKind.ITEM_TAG,
     targetId,
   })),
+  ...form.hiddenTargets,
 ]
 
 // Validation: the checks of the backend's route, so a discount it refuses (`discountInvalid`) is refused here

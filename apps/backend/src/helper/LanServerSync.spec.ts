@@ -491,6 +491,72 @@ describe('LanServerSync', () => {
     )
   })
 
+  it('should copy a session whose player row was unreadable once the row is readable, after a later one was copied', async () => {
+    const path = fixture({
+      players: [
+        { uid: 'uid-1', nickname: 'Anna', firstSeen: 'not a time' },
+        { uid: 'uid-2', nickname: 'Ben' },
+      ],
+      sessions: [
+        {
+          id: 1,
+          uid: 'uid-1',
+          gameId: 'ROCKET',
+          startedAt: '2026-11-26 10:00:00',
+        },
+        {
+          id: 2,
+          uid: 'uid-2',
+          gameId: 'CSGO',
+          startedAt: '2026-11-26 10:00:00',
+        },
+      ],
+    })
+    const sync = createSync(path)
+    await sync.syncNow()
+    expect(await findSession(1)).toBeUndefined()
+    expect(await findSession(2)).toBeDefined()
+
+    write(
+      path,
+      "UPDATE players SET first_seen = '2026-11-26 08:00:00' WHERE uid = 'uid-1'",
+    )
+    await sync.syncNow()
+
+    expect(await findSession(1)).toMatchObject({ etiGameId: 'rocket' })
+  })
+
+  it('should copy a session whose player the lan-server wrote only later', async () => {
+    const path = fixture({
+      players: [{ uid: 'uid-2', nickname: 'Ben' }],
+      sessions: [
+        {
+          id: 1,
+          uid: 'uid-1',
+          gameId: 'ROCKET',
+          startedAt: '2026-11-26 10:00:00',
+        },
+        {
+          id: 2,
+          uid: 'uid-2',
+          gameId: 'CSGO',
+          startedAt: '2026-11-26 10:00:00',
+        },
+      ],
+    })
+    const sync = createSync(path)
+    await sync.syncNow()
+    expect(await findSession(1)).toBeUndefined()
+
+    write(
+      path,
+      "INSERT INTO players (uid, nickname, hostname, ip_address, mac_address, cpu, gpu, ram_gb, mainboard, os_edition, first_seen, last_seen) VALUES ('uid-1', 'Anna', '', '', '', '', '', 0, '', '', '2026-11-26 08:00:00', '2026-11-26 10:00:00')",
+    )
+    await sync.syncNow()
+
+    expect(await findSession(1)).toMatchObject({ etiGameId: 'rocket' })
+  })
+
   it('should keep an open session open when a session with a higher id started before it', async () => {
     const path = fixture({
       players: [{ uid: 'uid-1' }],

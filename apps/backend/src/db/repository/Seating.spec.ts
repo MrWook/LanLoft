@@ -649,6 +649,18 @@ describe('SeatingRepository', () => {
       expect(await repository.findOccupiedSeatIds()).toEqual([])
     })
 
+    it('should keep the occupants when activating the plan that is already active', async () => {
+      const a = await seedPlan({ isActive: true })
+      const { seatIds } = await repository.seedTable(a.id, { seats: leftSeats })
+      const user = await seedUser()
+      await repository.seatUser(seatIds[0], user.id)
+
+      expect(await repository.activatePlan(a.id)).toBe(true)
+
+      expect((await repository.findActivePlan())?.id).toBe(a.id)
+      expect(await repository.findOccupiedSeatIds()).toEqual([seatIds[0]])
+    })
+
     it('should change nothing when activating an unknown plan', async () => {
       const a = await seedPlan({ isActive: true })
       const { seatIds } = await repository.seedTable(a.id, { seats: leftSeats })

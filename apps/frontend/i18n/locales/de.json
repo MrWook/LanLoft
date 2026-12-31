@@ -14,6 +14,7 @@
       "gameRequired": "Spielauswahl ist erforderlich",
       "required": "Das ist ein Pflichtfeld.",
       "minLength": "Braucht mindestens {minLength} Zeichen.",
+      "maxLength": "Erlaubt höchstens {maxLength} Zeichen.",
       "minDate": "Muss nach {date} liegen."
     }
   },
@@ -3221,7 +3222,7 @@
       "tournamentTemplateNotFound": "Die Turniervorlage gibt es nicht mehr. Lade die Liste neu.",
       "userChanged": "Der Benutzer wurde inzwischen geändert. Die Liste zeigt jetzt den aktuellen Stand.",
       "userNotPending": "Das Konto wartet nicht mehr auf eine Freigabe: Ein anderer Admin hat es inzwischen bearbeitet. Die Liste zeigt den aktuellen Stand.",
-      "scheduledAnnouncementMoved": "Die Ankündigung ist inzwischen rausgegangen oder hat eine andere Zeit bekommen. Die Liste zeigt den aktuellen Stand.",
+      "scheduledAnnouncementMoved": "Die Ansage ist inzwischen rausgegangen oder hat eine andere Zeit bekommen. Die Liste zeigt den aktuellen Stand.",
       "permissionGroupNotFound": "Die Berechtigungsgruppe gibt es nicht mehr. Lade die Seite neu und wähle eine andere.",
       "viewAsGroupInvalid": "Die App lässt sich nicht als diese Berechtigungsgruppe ansehen. Wähle eine andere.",
       "gameServerNotFound": "Den Game-Server gibt es nicht mehr. Lade die Seite neu und wähle einen anderen.",

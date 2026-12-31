@@ -30,6 +30,16 @@ export default function useFormRules() {
     }
   }
 
+  // the backend refuses a longer value, as its column holds no more
+  const ruleMaxLength = (maxLength: number) => {
+    return (value: string) => {
+      if (value.length <= maxLength) {
+        return true
+      }
+      return $i18n.t('form.validation.maxLength', { maxLength })
+    }
+  }
+
   // The value comes from a datetime-local input, which is in the device's zone, so the date it names is as well.
   const ruleMinDate = (minDate: Date) => {
     return (value: string) => {
@@ -43,5 +53,5 @@ export default function useFormRules() {
     }
   }
 
-  return { ruleRequire, ruleFilled, ruleMinLength, ruleMinDate }
+  return { ruleRequire, ruleFilled, ruleMinLength, ruleMaxLength, ruleMinDate }
 }

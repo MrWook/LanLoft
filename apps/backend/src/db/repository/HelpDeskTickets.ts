@@ -494,6 +494,23 @@ class HelpDeskTicketsRepository {
       { isolationLevel: 'read committed' },
     )
   }
+
+  // Takes back a close whose work failed after it (the password reset), so the ticket stays with its claimer, who can
+  // try again, instead of leaving the queue undone. Only a ticket the claimer still holds is opened again.
+  async reopen(id: number, claimerId: number): Promise<boolean> {
+    const result = await this.db
+      .update(helpDeskTicketsTable)
+      .set({ closedAt: null, answer: null })
+      .where(
+        and(
+          eq(helpDeskTicketsTable.id, id),
+          eq(helpDeskTicketsTable.claimedByUserId, claimerId),
+          isNotNull(helpDeskTicketsTable.closedAt),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
+  }
 }
 
 export default HelpDeskTicketsRepository

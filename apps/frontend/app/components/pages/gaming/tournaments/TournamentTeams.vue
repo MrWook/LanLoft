@@ -225,6 +225,8 @@
               :prepend-icon="mdiAccountPlusOutline"
               color="primary"
               variant="tonal"
+              :loading="isOwnPending"
+              :disabled="isOwnPending"
               data-testid="team-join"
               @click="$emit('join', team)"
             >
@@ -256,6 +258,8 @@
                     : mdiCheckCircleOutline
                 "
                 variant="text"
+                :loading="isCheckInPending(team)"
+                :disabled="isCheckInPending(team)"
                 data-testid="team-check-in"
                 @click="$emit('adminCheckIn', team, !isCheckedIn(team))"
               >
@@ -271,6 +275,7 @@
                 v-if="canLeave(team)"
                 :prepend-icon="mdiLogout"
                 variant="text"
+                :disabled="isOwnPending"
                 data-testid="team-leave"
                 @click="$emit('leave')"
               >
@@ -322,9 +327,16 @@ type Member = TournamentDetailsTeam['members'][number]
 
 interface Props {
   details: TournamentDetails
+  // the user's own join is running, so the buttons of their membership wait for it
+  isOwnPending?: boolean
+  // an admin's check-in of the team is running
+  isCheckInPending?: (team: TournamentDetailsTeam) => boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  isOwnPending: false,
+  isCheckInPending: () => false,
+})
 defineEmits<{
   join: [team: TournamentDetailsTeam]
   leave: []

@@ -14,6 +14,7 @@
       "gameRequired": "Game selection is required",
       "required": "This field is required.",
       "minLength": "Needs at least {minLength} characters.",
+      "maxLength": "Allows at most {maxLength} characters.",
       "minDate": "Needs to be later than {date}."
     }
   },
