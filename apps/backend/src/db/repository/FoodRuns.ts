@@ -558,12 +558,7 @@ class FoodRunRepository {
             throw error
           }
           const run = await this.lockRun(transaction, id)
-          if (
-            !isFoodRunAcceptingLines(
-              { status: run.status, deadline: run.deadline.toISOString() },
-              now,
-            )
-          ) {
+          if (!this.isAcceptingLines(run, now)) {
             throw new FoodRunError(ErrorCodes.foodRunNotOpen)
           }
 

@@ -50,20 +50,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         run.host?.id ?? null,
       )
 
+      let result: Awaited<ReturnType<FoodRunRepository['removeMenuItem']>>
       try {
-        const { isOwn } = await repository.removeMenuItem(
+        result = await repository.removeMenuItem(
           id,
           itemId,
           { userId: user.userId, isManager },
           new Date(),
         )
-
-        // A manager removing someone else's dish is staff acting on a run that belongs to the attendees
-        if (!isOwn && user.userId !== run.host?.id) {
-          auditRequest(request, { targetId: id, scope: 'staff' })
-        }
       } catch (error) {
         return rethrowFoodRunError(fastify, error, 'foodRunsJoin')
+      }
+
+      // A manager removing someone else's dish is staff acting on a run that belongs to the attendees
+      if (!result.isOwn && user.userId !== run.host?.id) {
+        auditRequest(request, { targetId: id, scope: 'staff' })
       }
     },
   )

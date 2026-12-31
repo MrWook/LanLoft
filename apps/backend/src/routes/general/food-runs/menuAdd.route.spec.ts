@@ -69,6 +69,15 @@ describe('POST /general/food-runs/:id/menu', () => {
     expect(response.json().code).toBe(code)
   })
 
+  it('should answer 400 for a name of only spaces', async () => {
+    const mock = vi.spyOn(FoodRunRepository.prototype, 'addMenuItem')
+
+    const response = await post({ name: '   ', price: 950 })
+
+    expect(response.statusCode).toBe(400)
+    expect(mock).not.toHaveBeenCalled()
+  })
+
   it('should answer 401 without a user', async () => {
     const addMock = vi.spyOn(FoodRunRepository.prototype, 'addMenuItem')
 

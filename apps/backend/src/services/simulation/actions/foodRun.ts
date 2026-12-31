@@ -93,12 +93,13 @@ const joinRun = async (
   const menuItemIds = shuffle(context.random, run.menu)
     .slice(0, randomInt(context.random, 1, 2))
     .map((dish) => dish.id)
-  const extraDish = pick(context.random, EXTRA_DISHES)
-  if (
-    extraDish &&
+  // Only a joiner who adds a dish draws one, so the others use up no random number for nothing
+  const extraDish =
     run.menu.length < FOOD_RUN_MENU_MAX_ITEMS &&
     context.random() < EXTRA_DISH_CHANCE
-  ) {
+      ? pick(context.random, EXTRA_DISHES)
+      : undefined
+  if (extraDish) {
     const added = await context.client.request(joiner, {
       method: 'POST',
       url: `/api/general/food-runs/${String(run.id)}/menu`,

@@ -59,8 +59,10 @@ export const foodRunTitleTypebox = Type.String({
 export const foodRunDescriptionTypebox = Type.String({
   maxLength: ORDER_DESCRIPTION_MAX_LENGTH,
 })
+// A name of only spaces would be stored trimmed to nothing
 export const foodRunMenuNameTypebox = Type.String({
   minLength: 1,
+  pattern: '\\S',
   maxLength: ORDER_NAME_MAX_LENGTH,
 })
 export const foodRunQuantityTypebox = Type.Integer({
