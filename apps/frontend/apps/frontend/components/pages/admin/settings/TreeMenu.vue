@@ -16,13 +16,11 @@
 </template>
 
 <script setup lang="ts">
-// eslint-disable-next-line import/extensions,import/no-unresolved
-import { VTreeview } from 'vuetify/labs/VTreeview'
 import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 
 export interface Props {
-  modelValue: string[]
+  modelValue?: string[]
 }
 
 defineEmits(['update:modelValue'])
@@ -51,7 +49,6 @@ const getPreselected = (routes: MenuRoutes[]) => {
     .filter(Boolean) as string[]
 }
 const createSimpleMenu = (routes: MenuRoutes[]) => {
-  // eslint-disable-next-line complexity,max-statements
   return routes.reduce<SimpleMenu[]>((previousValue, entry) => {
     let children: SimpleMenu[] = []
     let hasChildren = false

@@ -8,6 +8,7 @@
         loading="lazy"
       />
     </template>
+    <!--    eslint-disable-next-line vue/valid-v-slot-->
     <template v-for="(_, name) in $slots" #[name]="slotProps">
       <slot :name="name" v-bind="slotProps" />
     </template>

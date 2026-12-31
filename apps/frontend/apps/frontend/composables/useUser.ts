@@ -63,7 +63,6 @@ export default () => {
     }
   }
 
-  // eslint-disable-next-line max-statements
   const checkUser = async () => {
     const apiConfig = {
       route: '/authenticate/me',

@@ -1,6 +1,5 @@
 import { mysqlTable, varchar, longtext, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 
 // TODO add key for name/language combination
 export const markupContentTable = mysqlTable('markupContent', {
@@ -18,6 +17,5 @@ export type MarkupContentTableNew = typeof markupContentTable.$inferInsert // in
 // Schema for inserting a user - can be used to validate API requests
 export const insertMarkupContentSchema = createInsertSchema(markupContentTable)
 // Schema for selecting a user - can be used to validate API responses
-export const selectMarkupContentSchema = Type.Array(
-  createSelectSchema(markupContentTable),
-)
+export const selectMarkupContentSchemaEntry =
+  createSelectSchema(markupContentTable)

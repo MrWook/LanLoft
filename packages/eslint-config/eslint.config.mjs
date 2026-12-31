@@ -25,6 +25,9 @@ export default defineConfig([
     '**/http',
     '**/.turbo',
     '**/.drizzle',
+    '**/.nuxt',
+    '**/.idea',
+    '**/.output',
   ]),
   js.configs.recommended,
   ...compat.extends('airbnb-base'),
@@ -51,6 +54,13 @@ export default defineConfig([
       },
     },
     rules: {
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        {
+          allowNumber: true,
+          allowNever: true,
+        },
+      ],
       'no-await-in-loop': 'off',
       'arrow-body-style': 0,
       // fastify plugin setup with callbacks is annoying so we always use the await even if we don't await something

@@ -1,6 +1,5 @@
 import { mysqlTable, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import itemsTable from './items'
 import itemGroupsTable from './itemGroups'
@@ -46,6 +45,6 @@ export const insertItemGroupAssociationsSchema = createInsertSchema(
   itemGroupAssociationsTable,
 )
 // Schema for selecting a user - can be used to validate API responses
-export const selectItemGroupAssociationsSchema = Type.Array(
-  createSelectSchema(itemGroupAssociationsTable),
+export const selectItemGroupAssociationsSchemaEntry = createSelectSchema(
+  itemGroupAssociationsTable,
 )

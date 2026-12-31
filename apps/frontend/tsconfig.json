@@ -3,5 +3,6 @@
   "extends": "./.nuxt/tsconfig.json",
   "compilerOptions": {
     "noUncheckedIndexedAccess": false
-  }
+  },
+  "include": ["./@types", ".nuxt/nuxt.d.ts", "./**/*", "eslint.config.mjs"]
 }

@@ -1,6 +1,5 @@
 import { mysqlTable, varchar, int, boolean } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 
 export const menuTable = mysqlTable('menu', {
   id: int('id').autoincrement().primaryKey(),
@@ -17,4 +16,4 @@ export type MenuTableNew = typeof menuTable.$inferInsert // insert type
 export const insertMenuSchema = createInsertSchema(menuTable)
 // Schema for selecting a user - can be used to validate API responses
 
-export const selectMenuSchema = Type.Array(createSelectSchema(menuTable))
+export const selectMenuSchemaEntry = createSelectSchema(menuTable)

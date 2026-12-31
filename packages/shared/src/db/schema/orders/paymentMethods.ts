@@ -1,6 +1,5 @@
 import { mysqlTable, varchar, int, boolean } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import ordersTable from './orders'
 
@@ -26,6 +25,5 @@ export type PaymentMethodsTableNew = typeof paymentMethodsTable.$inferInsert // 
 export const insertPaymentMethodsSchema =
   createInsertSchema(paymentMethodsTable)
 // Schema for selecting a user - can be used to validate API responses
-export const selectPaymentMethodsSchema = Type.Array(
-  createSelectSchema(paymentMethodsTable),
-)
+export const selectPaymentMethodsSchemaEntry =
+  createSelectSchema(paymentMethodsTable)

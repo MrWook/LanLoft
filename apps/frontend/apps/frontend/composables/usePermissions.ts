@@ -53,7 +53,6 @@ export default () => {
   // const checkBtnPermission = () => {}
 
   const parseMenuWithPermissions = (menu: MenuRoutes[]) => {
-    // eslint-disable-next-line complexity,max-statements
     return menu.reduce<MenuRoutes[]>((filtered, entry) => {
       let filteredChildren
       let hasChildren = false
@@ -62,9 +61,11 @@ export default () => {
         hasChildren = filteredChildren.length > 0
       }
       if (entry.needPermission) {
-        const permissionData = getUserMenuEntryPermission(entry.props?.to ?? '')
+        const hasPermissionData = getUserMenuEntryPermission(
+          entry.props?.to ?? '',
+        )
 
-        if ((Boolean(permissionData) || hasChildren) && entry.isActive)
+        if ((hasPermissionData || hasChildren) && entry.isActive)
           filtered.push({
             ...entry,
             ...(hasChildren && { children: filteredChildren }),
@@ -87,7 +88,6 @@ export default () => {
     { immediate: true, deep: true },
   )
 
-  // eslint-disable-next-line max-statements
   const checkIfRouteIsAllowed = (pathTo: string) => {
     // home is always allowed
     if (pathTo === '/') {
@@ -101,9 +101,9 @@ export default () => {
     if (!menuEntry.needPermission) {
       return true
     }
-    const permissionData = getUserMenuEntryPermission(pathTo)
+    const hasPermissionData = getUserMenuEntryPermission(pathTo)
 
-    return Boolean(permissionData)
+    return hasPermissionData
   }
 
   return {

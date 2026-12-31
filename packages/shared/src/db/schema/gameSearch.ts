@@ -1,6 +1,5 @@
 import { mysqlTable, varchar, int, mysqlEnum } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import gameSearchUsersTable from './gameSearchUsers'
 
@@ -31,7 +30,4 @@ export type GameSearchTableNew = typeof gameSearchTable.$inferInsert // insert t
 // Schema for inserting a user - can be used to validate API requests
 export const insertGameSearchSchema = createInsertSchema(gameSearchTable)
 // Schema for selecting a user - can be used to validate API responses
-export const selectGameSearchSchema = Type.Array(
-  // @ts-expect-error don't know what this means but its annoying
-  createSelectSchema(gameSearchTable),
-)
+export const selectGameSearchSchemaEntry = createSelectSchema(gameSearchTable)

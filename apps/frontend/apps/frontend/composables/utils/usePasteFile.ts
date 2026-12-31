@@ -66,7 +66,7 @@ const usePasteFile = () => {
   const fileLoop = async ({ event, model }: FileLoopOptions, index: number) => {
     const file = event.clipboardData!.files[index]
     const filename = event.clipboardData!.getData('Text')
-    // eslint-disable-next-line no-await-in-loop
+
     const result = await uploadMarkdownFile({
       file,
       filename,
@@ -94,7 +94,6 @@ const usePasteFile = () => {
     event.preventDefault()
 
     for (let i = 0; i < event.clipboardData.files.length; i += 1) {
-      // eslint-disable-next-line no-await-in-loop
       await fileLoop(
         {
           event,

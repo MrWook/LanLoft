@@ -1,6 +1,5 @@
 import { mysqlTable, varchar, unique, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm'
 import permissionGroupsTable from './permissionGroups'
 
@@ -36,6 +35,4 @@ export type PermissionsTableNew = typeof permissionsTable.$inferInsert // insert
 // Schema for inserting a user - can be used to validate API requests
 export const insertPermissionsSchema = createInsertSchema(permissionsTable)
 // Schema for selecting a user - can be used to validate API responses
-export const SelectPermissionsSchema = Type.Array(
-  createSelectSchema(permissionsTable),
-)
+export const selectPermissionsSchemaEntry = createSelectSchema(permissionsTable)

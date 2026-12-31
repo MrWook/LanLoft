@@ -1,7 +1,4 @@
 import { defineConfig } from 'eslint/config'
-import { FlatCompat } from '@eslint/eslintrc'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import pluginVue from 'eslint-plugin-vue'
 import vueParser from 'vue-eslint-parser'
 import globals from 'globals'
@@ -10,9 +7,6 @@ import eslintConfigPrettier from 'eslint-config-prettier/flat'
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended'
 import compatPlugin from 'eslint-plugin-compat'
 import eslintConfig from '@repo/eslint-config/base'
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
 
 export default defineConfig([
   ...eslintConfig,
@@ -28,7 +22,7 @@ export default defineConfig([
         parser: tseslint.parser,
         ecmaVersion: 'latest',
         project: true,
-        __tsconfigRootDir: __dirname,
+        tsconfigRootDir: import.meta.dirname,
         warnOnUnsupportedTypeScriptVersion: false,
         extraFileExtensions: ['.vue'],
       },
@@ -42,6 +36,7 @@ export default defineConfig([
   {
     files: [
       '**/pages/**/*.{js,ts,vue}',
+      '**/layout/**/*.{js,ts,vue}',
       '**/layouts/**/*.{js,ts,vue}',
       '**/app.{js,ts,vue}',
       '**/error.{js,ts,vue}',
@@ -49,6 +44,13 @@ export default defineConfig([
       '**/Error.vue',
     ],
     rules: { 'vue/multi-word-component-names': 'off' },
+  },
+  {
+    files: ['**/*.vue'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': 'off',
+      'no-undef': 'off',
+    },
   },
   {
     // Pages and layouts are required to have a single root element if transitions are enabled.

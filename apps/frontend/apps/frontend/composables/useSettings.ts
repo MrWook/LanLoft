@@ -76,7 +76,7 @@ export default () => {
         isActive: menuSettings.includes(entry.key),
         title: $i18n.t(title),
         ...(entry.needPermission && {
-          needPermission: Boolean(entry.needPermission),
+          needPermission: entry.needPermission,
         }),
         ...(entry.children && {
           children: normalizeMenuEntry(

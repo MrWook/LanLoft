@@ -1,4 +1,4 @@
-import { Static, Type } from '@fastify/type-provider-typebox'
+import { type Static, Type } from '@fastify/type-provider-typebox'
 import { timetableEntry } from '../../../db/schema/independent/timetable'
 
 export type TimetableEntry = Static<typeof timetableEntry>

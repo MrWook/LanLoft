@@ -66,7 +66,6 @@ watch(
           return false
         }
         events[item].forEach((event: any) => {
-          // eslint-disable-next-line max-nested-callbacks
           dp.on(event, () => {
             $emit(event)
           })

@@ -1,6 +1,5 @@
 import { mysqlTable, varchar } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 
 export const playingTable = mysqlTable('playing', {
   hash: varchar('hash', { length: 191 }).notNull().primaryKey(),
@@ -18,4 +17,4 @@ export type PlayingTableNew = typeof playingTable.$inferInsert // insert type
 export const insertPlayingSchema = createInsertSchema(playingTable)
 // Schema for selecting a user - can be used to validate API responses
 
-export const selectPlayingSchema = Type.Array(createSelectSchema(playingTable))
+export const selectPlayingSchemaEntry = createSelectSchema(playingTable)

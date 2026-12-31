@@ -1,6 +1,5 @@
 import { mysqlTable, varchar, int, text } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import orderItemsTable from './orderItems'
 import itemGroupAssociationsTable from './itemGroupAssociations'
@@ -26,6 +25,4 @@ export type ItemGroupsTableNew = typeof itemGroupsTable.$inferInsert // insert t
 // Schema for inserting a user - can be used to validate API requests
 export const insertItemGroupsSchema = createInsertSchema(itemGroupsTable)
 // Schema for selecting a user - can be used to validate API responses
-export const selectItemGroupsSchema = Type.Array(
-  createSelectSchema(itemGroupsTable),
-)
+export const selectItemGroupsSchemaEntry = createSelectSchema(itemGroupsTable)

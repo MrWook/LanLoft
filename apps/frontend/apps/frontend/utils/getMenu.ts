@@ -1,4 +1,3 @@
-// eslint-disable-next-line max-lines-per-function
 import type { MenuRoutes } from '~/composables/useSettings'
 
 export default () => {

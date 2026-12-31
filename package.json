@@ -20,8 +20,8 @@
     "clean": "turbo run clean",
     "dev": "turbo run dev",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
+    "lint": "turbo run --parallel lint --continue",
+    "typecheck": "turbo run --parallel typecheck --continue",
     "test": "turbo run test"
   },
   "prettier": "@repo/eslint-config/prettier",

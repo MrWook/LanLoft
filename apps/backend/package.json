@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage --watch false",
     "start": "yarn run:ts ./src/index.ts",
-    "kek": "yarn run:ts ./kek.ts",
+    "kek": "yarn run:ts ../../packages/shared/src/renameByIndex.ts.ts",
     "dev": "nodemon --exec \"yarn start\" -e .ts",
     "migrate:generate": "drizzle-kit generate",
     "migrate:apply": "drizzle-kit migrate",

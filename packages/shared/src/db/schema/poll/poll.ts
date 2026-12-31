@@ -7,7 +7,6 @@ import {
   int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import pollVotesTable from './pollVotes'
 import pollItemsTable from './pollItems'
@@ -35,4 +34,4 @@ export type PollTableNew = typeof pollTable.$inferInsert // insert type
 export const insertPollSchema = createInsertSchema(pollTable)
 // Schema for selecting a user - can be used to validate API responses
 
-export const selectPollSchema = Type.Array(createSelectSchema(pollTable))
+export const selectPollSchemaEntry = createSelectSchema(pollTable)

@@ -16,7 +16,7 @@ const useApiCall = async <Response>(
     if (messagePath) {
       return $i18n.t(`${messagePath}.success`)
     }
-    return $i18n.t(`server.API_${options.method?.toUpperCase()}_SUCCEED`)
+    return $i18n.t(`server.API_${options.method!.toUpperCase()}_SUCCEED`)
   }
 
   const getErrorMessage = () => {
@@ -27,6 +27,7 @@ const useApiCall = async <Response>(
   }
 
   let headers = {
+    // eslint-disable-next-line @typescript-eslint/no-misused-spread
     ...(options.headers && { ...options.headers }),
   }
 
@@ -46,12 +47,13 @@ const useApiCall = async <Response>(
         toast.success(getSuccessMessage())
       }
       // want the || explicit
+      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
       return response || true
     })
     .catch((error: unknown) => {
       if (error instanceof FetchError) {
         if (error.status && error.data.meaning) {
-          toast.error($i18n.t(`fetch.errors.${error.data.meaning}`))
+          toast.error($i18n.t(`fetch.errors.${error.data.meaning as string}`))
         } else {
           toast.error(getErrorMessage())
         }
