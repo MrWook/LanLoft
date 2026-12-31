@@ -77,6 +77,27 @@ describe('DELETE /admin/permission-groups/:id', () => {
     expect(removeMock).not.toHaveBeenCalled()
   })
 
+  it('should answer permissionGroupInUse when a user moved into the group after the count', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue({ id: 5, name: 'Helpers' })
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'countUsers',
+    ).mockResolvedValue(0)
+    vi.spyOn(PermissionGroupsRepository.prototype, 'remove').mockRejectedValue(
+      Object.assign(new Error('referenced'), {
+        code: 'ER_ROW_IS_REFERENCED_2',
+      }),
+    )
+
+    const response = await inject('/permission-groups/5')
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('permissionGroupInUse')
+  })
+
   it('should not remove the attendee group, even without users', async () => {
     vi.spyOn(
       PermissionGroupsRepository.prototype,

@@ -5,6 +5,7 @@ import {
 } from '@repo/shared/src/api/admin/permissionGroups/removePermissionGroup.schema'
 import { isUnremovablePermissionGroup } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
+import isReferencedRow from '../../../db/isReferencedRow'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -41,14 +42,24 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      // the users would be left without a group, they move to another one first
-      if ((await permissionGroupsRepository.countUsers(group.id)) > 0) {
-        throw fastify.customErrors.permissionGroupInUse({
+      const permissionGroupInUse = () =>
+        fastify.customErrors.permissionGroupInUse({
           origin: 'permissionGroupsDelete',
         })
+      // the users would be left without a group, they move to another one first
+      if ((await permissionGroupsRepository.countUsers(group.id)) > 0) {
+        throw permissionGroupInUse()
       }
 
-      await permissionGroupsRepository.remove(group.id)
+      // a user moved into the group after the count makes the users' foreign key refuse the delete
+      try {
+        await permissionGroupsRepository.remove(group.id)
+      } catch (error) {
+        if (isReferencedRow(error)) {
+          throw permissionGroupInUse()
+        }
+        throw error
+      }
     },
   )
 }
