@@ -18,6 +18,8 @@ export const scheduledAnnouncementsTable = mysqlTable(
     id: int('id').autoincrement().primaryKey(),
     message: varchar('message', { length: 280 }).notNull(),
     sendAt: datetime('sendAt', { mode: 'date' }).notNull(),
+    // how long the announcement takes over the big screen once sent, null for none
+    takeoverSeconds: int('takeoverSeconds'),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
     // the entry outlives the user who scheduled it
     createdBy: int('createdBy').references(() => usersTable.id, {

@@ -266,6 +266,34 @@ describe('Notifier', () => {
       expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.ANNOUNCEMENTS])
     })
 
+    it('ends the takeover of a public one the seconds after its creation', async () => {
+      const { notifier, create } = setup(null, NIGHT)
+
+      await notifier.announceWithId('Doors close', null, undefined, 120)
+
+      expect(create).toHaveBeenCalledWith(
+        {
+          message: 'Doors close',
+          createdAt: NIGHT,
+          takeoverUntil: new Date(NIGHT.getTime() + 120_000),
+        },
+        [],
+        [],
+      )
+    })
+
+    it('ignores the takeover seconds of a targeted one', async () => {
+      const { notifier, create } = setup(null, NIGHT)
+
+      await notifier.announceWithId('Doors close', [1], undefined, 120)
+
+      expect(create).toHaveBeenCalledWith(
+        { message: 'Doors close', createdAt: NIGHT },
+        [1],
+        [1],
+      )
+    })
+
     it('never makes an empty target public', async () => {
       const send = vi.fn().mockResolvedValue(undefined)
       const { notifier, create, publish } = setup({ send })

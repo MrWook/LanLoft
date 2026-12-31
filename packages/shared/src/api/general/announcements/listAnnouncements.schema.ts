@@ -17,6 +17,11 @@ const announcementEntry = Type.Object({
   personal: Type.Boolean(),
   // not to chime or notify: the user muted its area, or it was sent at night; false for a public one
   silent: Type.Boolean(),
+  // the big screen holds on the announcement until then; null for one that takes nothing over
+  takeoverUntil: Type.Union([
+    Type.String({ format: 'date-time' }),
+    Type.Null(),
+  ]),
 })
 export type AnnouncementEntry = Static<typeof announcementEntry>
 

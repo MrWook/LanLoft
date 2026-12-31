@@ -37,10 +37,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const scheduled = new ScheduledAnnouncementsRepository(fastify.db)
-      const { userIds, sendAt } = request.body
+      const { userIds, sendAt, takeoverSeconds } = request.body
       const message = request.body.message.trim()
 
       const targetList = collectTargets(userIds, request.body.targets)
+
+      // The big screen shows only public announcements, so a takeover with recipients would take it over for nobody.
+      if (takeoverSeconds !== undefined && targetList.length > 0) {
+        throw fastify.customErrors.announcementTakeoverTargeted({
+          origin: 'announcementsCreate',
+        })
+      }
 
       // Both paths refuse a target that does not exist, so a typo in the dialog never becomes an announcement that
       // reaches nobody.
@@ -64,6 +71,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           {
             message,
             sendAt: new Date(sendAt),
+            takeoverSeconds,
             createdAt: now,
             createdBy: user.userId,
           },
@@ -81,7 +89,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           },
           log: fastify.log,
         },
-        { message, targets: targetList },
+        { message, targets: targetList, takeoverSeconds },
       )
       // A recipient deleted since the check is the client's to fix; a storage failure is ours.
       if (outcome === 'recipientGone') {

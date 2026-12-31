@@ -27,17 +27,24 @@ export default async function sendAnnouncement(
     message: string
     targets: AnnouncementTarget[]
     scheduledId?: number
+    // how long it takes over the big screen, only for a public one
+    takeoverSeconds?: number | null
     // the time the scheduler ran at: an entry that is no longer due by then is left alone
     dueBy?: Date
   },
 ): Promise<AnnouncementResult> {
-  const { message, targets, scheduledId, dueBy } = entry
+  const { message, targets, scheduledId, dueBy, takeoverSeconds } = entry
   const scheduledEntry =
     scheduledId === undefined
       ? undefined
       : { id: scheduledId, message, targets, dueBy }
   if (targets.length === 0) {
-    return await notifier.announceWithId(message, null, scheduledEntry)
+    return await notifier.announceWithId(
+      message,
+      null,
+      scheduledEntry,
+      takeoverSeconds,
+    )
   }
 
   const recipients = await scheduled.resolveRecipients(targets)

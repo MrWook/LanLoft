@@ -7,6 +7,8 @@ const scheduledAnnouncementEntry = Type.Object({
   id: Type.Number(),
   message: Type.String(),
   sendAt: Type.String({ format: 'date-time' }),
+  // how long it takes over the big screen once sent, null for none
+  takeoverSeconds: Type.Union([Type.Integer(), Type.Null()]),
   // the username of the orga member who wrote it, null once that account is deleted
   createdBy: Type.Union([Type.String(), Type.Null()]),
   // false: it goes to everyone. true with no targets listed: all of them were deleted, so it goes to nobody.
@@ -58,6 +60,7 @@ export const editScheduledAnnouncementBodySchema = Type.Object(
     message: createAnnouncementBodySchema.properties.message,
     userIds: createAnnouncementBodySchema.properties.userIds,
     targets: createAnnouncementBodySchema.properties.targets,
+    takeoverSeconds: createAnnouncementBodySchema.properties.takeoverSeconds,
     sendAt: Type.String({ format: 'date-time' }),
   },
   { additionalProperties: false },

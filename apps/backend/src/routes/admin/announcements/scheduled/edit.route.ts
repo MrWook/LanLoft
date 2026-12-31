@@ -34,8 +34,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const scheduled = new ScheduledAnnouncementsRepository(fastify.db)
-      const { userIds, targets, sendAt } = request.body
+      const { userIds, targets, sendAt, takeoverSeconds } = request.body
       const targetList = collectTargets(userIds, targets)
+
+      if (takeoverSeconds !== undefined && targetList.length > 0) {
+        throw fastify.customErrors.announcementTakeoverTargeted({
+          origin: 'announcementsScheduledEdit',
+        })
+      }
 
       // Like a new one, an edit never aims at a target that does not exist.
       if (targetList.length > 0) {
@@ -49,7 +55,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const isUpdated = await scheduled.update(
         request.params.id,
-        { message: request.body.message.trim(), sendAt: new Date(sendAt) },
+        {
+          message: request.body.message.trim(),
+          sendAt: new Date(sendAt),
+          takeoverSeconds: takeoverSeconds ?? null,
+        },
         targetList,
       )
       if (!isUpdated) {

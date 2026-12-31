@@ -51,6 +51,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           message: entry.message,
           targets: entry.targets,
           scheduledId: entry.id,
+          takeoverSeconds: entry.takeoverSeconds,
         }
       }
 
@@ -67,6 +68,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             message: stillPending.message,
             targets: stillPending.targets,
             scheduledId: stillPending.id,
+            takeoverSeconds: stillPending.takeoverSeconds,
           })
         }
       }

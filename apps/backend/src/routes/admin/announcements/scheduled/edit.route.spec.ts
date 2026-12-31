@@ -61,13 +61,51 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(update).toHaveBeenCalledExactlyOnceWith(
       4,
-      { message: 'Doors open later', sendAt: new Date(SEND_AT) },
+      {
+        message: 'Doors open later',
+        sendAt: new Date(SEND_AT),
+        takeoverSeconds: null,
+      },
       [
         { kind: AnnouncementTargetKind.USER, id: 3 },
         { kind: AnnouncementTargetKind.USER, id: 5 },
         { kind: AnnouncementTargetKind.TOURNAMENT, id: 2 },
       ],
     )
+  })
+
+  it('should store the takeover seconds of a public entry', async () => {
+    mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: 'x',
+      sendAt: SEND_AT,
+      takeoverSeconds: 120,
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(update).toHaveBeenCalledExactlyOnceWith(
+      4,
+      { message: 'x', sendAt: new Date(SEND_AT), takeoverSeconds: 120 },
+      [],
+    )
+  })
+
+  it('should refuse a takeover with targets with 400', async () => {
+    mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: 'x',
+      userIds: [3],
+      sendAt: SEND_AT,
+      takeoverSeconds: 120,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe('announcementTakeoverTargeted')
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('should send it to everyone without targets', async () => {

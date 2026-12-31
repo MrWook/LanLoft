@@ -4,6 +4,9 @@ import { announcementTargetTypebox } from './announcementTargets.schema'
 export const ANNOUNCEMENT_MAX_LENGTH = 280
 export const ANNOUNCEMENT_MAX_TARGETS = 50
 
+export const TAKEOVER_MIN_SECONDS = 30
+export const TAKEOVER_MAX_SECONDS = 600
+
 export const createAnnouncementBodySchema = Type.Object({
   message: Type.String({
     minLength: 1,
@@ -20,6 +23,13 @@ export const createAnnouncementBodySchema = Type.Object({
     Type.Array(announcementTargetTypebox, {
       uniqueItems: true,
       maxItems: ANNOUNCEMENT_MAX_TARGETS,
+    }),
+  ),
+  // the big screen shows the announcement for this long and nothing else; only for a public announcement
+  takeoverSeconds: Type.Optional(
+    Type.Integer({
+      minimum: TAKEOVER_MIN_SECONDS,
+      maximum: TAKEOVER_MAX_SECONDS,
     }),
   ),
   // empty or not after the current minute: sent at once

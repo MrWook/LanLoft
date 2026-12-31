@@ -23,6 +23,7 @@ import lockUnchangedScheduledAnnouncement, {
 export interface DueScheduledAnnouncement {
   id: number
   message: string
+  takeoverSeconds: number | null
   targets: AnnouncementTarget[]
 }
 
@@ -30,6 +31,7 @@ export interface PendingScheduledAnnouncement {
   id: number
   message: string
   sendAt: Date
+  takeoverSeconds: number | null
   createdBy: string | null
   // whether the entry has targets at all, which tells everyone from targets that are all gone
   isTargeted: boolean
@@ -50,6 +52,7 @@ class ScheduledAnnouncementsRepository {
     entry: {
       message: string
       sendAt: Date
+      takeoverSeconds?: number
       createdAt: Date
       createdBy: number
     },
@@ -80,7 +83,7 @@ class ScheduledAnnouncementsRepository {
   // targets. False when the entry is gone, as it was sent or deleted meanwhile.
   async update(
     id: number,
-    entry: { message: string; sendAt: Date },
+    entry: { message: string; sendAt: Date; takeoverSeconds: number | null },
     targets: AnnouncementTarget[],
   ): Promise<boolean> {
     return await this.db.transaction(async (transaction) => {
@@ -126,6 +129,7 @@ class ScheduledAnnouncementsRepository {
       .select({
         id: scheduledAnnouncementsTable.id,
         message: scheduledAnnouncementsTable.message,
+        takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
       })
       .from(scheduledAnnouncementsTable)
       .where(eq(scheduledAnnouncementsTable.id, id))
@@ -150,6 +154,7 @@ class ScheduledAnnouncementsRepository {
       .select({
         id: scheduledAnnouncementsTable.id,
         message: scheduledAnnouncementsTable.message,
+        takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
       })
       .from(scheduledAnnouncementsTable)
       .where(lte(scheduledAnnouncementsTable.sendAt, now))
@@ -175,6 +180,7 @@ class ScheduledAnnouncementsRepository {
         id: scheduledAnnouncementsTable.id,
         message: scheduledAnnouncementsTable.message,
         sendAt: scheduledAnnouncementsTable.sendAt,
+        takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
         createdBy: usersTable.username,
       })
       .from(scheduledAnnouncementsTable)

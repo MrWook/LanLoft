@@ -22,10 +22,16 @@ const send = async (id: string) =>
 describe('POST /admin/announcements/scheduled/:id/send', () => {
   const mockEntry = (
     targets: { kind: AnnouncementTargetKind; id: number }[] = [],
+    takeoverSeconds: number | null = null,
   ) =>
     vi
       .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
-      .mockResolvedValue({ id: 4, message: 'Doors open', targets })
+      .mockResolvedValue({
+        id: 4,
+        message: 'Doors open',
+        takeoverSeconds: takeoverSeconds,
+        targets,
+      })
   const mockSend = (
     id: number | null = 7,
     outcome: AnnouncementResult['outcome'] = 'sent',
@@ -55,12 +61,31 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: 7 })
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Doors open', null, {
-      id: 4,
-      message: 'Doors open',
-      targets: [],
-      dueBy: undefined,
-    })
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
+      'Doors open',
+      null,
+      {
+        id: 4,
+        message: 'Doors open',
+        targets: [],
+        dueBy: undefined,
+      },
+      null,
+    )
+  })
+
+  it('should send the takeover seconds of the entry along', async () => {
+    mockEntry([], 120)
+    const announce = mockSend(7)
+
+    await send('4')
+
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
+      'Doors open',
+      null,
+      expect.objectContaining({ id: 4 }),
+      120,
+    )
   })
 
   it('should send a targeted one to the recipients its targets have now', async () => {
@@ -132,8 +157,18 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
   it('should send what is stored when the entry was edited after the read', async () => {
     const find = vi
       .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
-      .mockResolvedValueOnce({ id: 4, message: 'Doors open', targets: [] })
-      .mockResolvedValueOnce({ id: 4, message: 'Doors at nine', targets: [] })
+      .mockResolvedValueOnce({
+        id: 4,
+        message: 'Doors open',
+        takeoverSeconds: null,
+        targets: [],
+      })
+      .mockResolvedValueOnce({
+        id: 4,
+        message: 'Doors at nine',
+        takeoverSeconds: 90,
+        targets: [],
+      })
     const announce = vi
       .spyOn(Notifier.prototype, 'announceWithId')
       .mockResolvedValueOnce({ outcome: 'sent', id: null })
@@ -143,18 +178,29 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
 
     expect(response.json()).toEqual({ id: 8 })
     expect(find).toHaveBeenCalledTimes(2)
-    expect(announce).toHaveBeenNthCalledWith(2, 'Doors at nine', null, {
-      id: 4,
-      message: 'Doors at nine',
-      targets: [],
-      dueBy: undefined,
-    })
+    expect(announce).toHaveBeenNthCalledWith(
+      2,
+      'Doors at nine',
+      null,
+      {
+        id: 4,
+        message: 'Doors at nine',
+        targets: [],
+        dueBy: undefined,
+      },
+      90,
+    )
   })
 
   it('should not send again when the entry is gone after a send without an id', async () => {
     const find = vi
       .spyOn(ScheduledAnnouncementsRepository.prototype, 'findById')
-      .mockResolvedValueOnce({ id: 4, message: 'Doors open', targets: [] })
+      .mockResolvedValueOnce({
+        id: 4,
+        message: 'Doors open',
+        takeoverSeconds: null,
+        targets: [],
+      })
       .mockResolvedValueOnce(null)
     const announce = mockSend(null)
 

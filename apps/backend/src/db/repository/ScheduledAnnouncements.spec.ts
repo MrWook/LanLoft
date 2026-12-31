@@ -151,6 +151,7 @@ describe('ScheduledAnnouncementsRepository', () => {
         {
           message: 'Doors open later',
           sendAt: new Date('2025-10-10T13:00:00.000Z'),
+          takeoverSeconds: 90,
         },
         [{ kind: USER, id: secondUserId }],
       )
@@ -159,6 +160,7 @@ describe('ScheduledAnnouncementsRepository', () => {
       expect(await repository.findById(id)).toEqual({
         id,
         message: 'Doors open later',
+        takeoverSeconds: 90,
         targets: [{ kind: USER, id: secondUserId }],
       })
       const [pending] = own(await repository.findPending(), [id])
@@ -178,7 +180,11 @@ describe('ScheduledAnnouncementsRepository', () => {
 
       await repository.update(
         id,
-        { message: 'x', sendAt: new Date('2025-10-10T12:00:00.000Z') },
+        {
+          message: 'x',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          takeoverSeconds: null,
+        },
         [],
       )
 
@@ -191,7 +197,11 @@ describe('ScheduledAnnouncementsRepository', () => {
 
       const isUpdated = await repository.update(
         id,
-        { message: 'x', sendAt: new Date('2025-10-10T12:00:00.000Z') },
+        {
+          message: 'x',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          takeoverSeconds: null,
+        },
         [],
       )
 
@@ -310,7 +320,11 @@ describe('ScheduledAnnouncementsRepository', () => {
       const { id } = await repository.seedEntry()
       await repository.update(
         id,
-        { message: 'someScheduledAnnouncement', sendAt: new Date() },
+        {
+          message: 'someScheduledAnnouncement',
+          sendAt: new Date(),
+          takeoverSeconds: null,
+        },
         [{ kind: PERMISSION_GROUP, id: groupId }],
       )
 

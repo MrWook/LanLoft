@@ -34,6 +34,7 @@ describe('sendAnnouncement', () => {
       'Doors close',
       null,
       undefined,
+      undefined,
     )
     expect(resolveRecipients).not.toHaveBeenCalled()
   })

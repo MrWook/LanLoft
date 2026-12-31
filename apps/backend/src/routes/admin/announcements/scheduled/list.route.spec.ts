@@ -24,6 +24,7 @@ describe('GET /admin/announcements/scheduled', () => {
         id: 3,
         message: 'Finale um 20 Uhr',
         sendAt: new Date('2019-11-22T19:00:00.000Z'),
+        takeoverSeconds: 120,
         createdBy: 'anna',
         isTargeted: true,
         targets: [
@@ -45,6 +46,7 @@ describe('GET /admin/announcements/scheduled', () => {
         id: 3,
         message: 'Finale um 20 Uhr',
         sendAt: '2019-11-22T19:00:00.000Z',
+        takeoverSeconds: 120,
         createdBy: 'anna',
         isTargeted: true,
         targets: [{ kind: 'tournament', id: 2, name: 'CS2' }],

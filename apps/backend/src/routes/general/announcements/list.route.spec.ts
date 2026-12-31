@@ -63,6 +63,7 @@ describe('GET /general/announcements', () => {
           createdAt: new Date('2019-11-22T12:00:00.000Z'),
           personal: true,
           silent: false,
+          takeoverUntil: new Date('2019-11-22T13:02:00.000Z'),
         },
       ])
 
@@ -82,6 +83,7 @@ describe('GET /general/announcements', () => {
           createdAt: '2019-11-22T12:00:00.000Z',
           personal: true,
           silent: false,
+          takeoverUntil: '2019-11-22T13:02:00.000Z',
         },
       ],
       quiet: false,
@@ -143,8 +145,22 @@ describe('GET /general/announcements', () => {
     const createdAt = new Date('2019-11-22T12:00:00.000Z')
     vi.spyOn(AnnouncementsRepository.prototype, 'findNewest').mockResolvedValue(
       [
-        { id: 1, message: 'Pizza', createdAt, personal: false, silent: false },
-        { id: 2, message: 'Order', createdAt, personal: true, silent: false },
+        {
+          id: 1,
+          message: 'Pizza',
+          createdAt,
+          personal: false,
+          silent: false,
+          takeoverUntil: null,
+        },
+        {
+          id: 2,
+          message: 'Order',
+          createdAt,
+          personal: true,
+          silent: false,
+          takeoverUntil: null,
+        },
       ],
     )
     mockSession()

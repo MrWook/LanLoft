@@ -147,6 +147,7 @@ export default class Notifier {
     message: string,
     userIds: number[] | null,
     scheduled?: ScheduledAnnouncementClaim,
+    takeoverSeconds?: number | null,
   ): Promise<AnnouncementResult> {
     try {
       const targets = userIds === null ? [] : [...new Set(userIds)]
@@ -163,6 +164,8 @@ export default class Notifier {
         pushUserIds,
         targets,
         scheduled,
+        // only a public announcement takes the big screen over, whatever the caller asks
+        userIds === null ? takeoverSeconds : undefined,
       )
     } catch (error) {
       this.dependencies.log.error(
@@ -199,11 +202,23 @@ export default class Notifier {
     audience: number[],
     stored: number[],
     scheduled?: ScheduledAnnouncementClaim,
+    takeoverSeconds?: number | null,
   ): Promise<AnnouncementResult> {
     const { announcements, publish } = this.dependencies
     const silentUserIds = await this.findSilentUserIds(audience, area)
+    const createdAt = this.now()
     const created = await announcements.create(
-      { message: text, createdAt: this.now() },
+      {
+        message: text,
+        createdAt,
+        ...(takeoverSeconds
+          ? {
+              takeoverUntil: new Date(
+                createdAt.getTime() + takeoverSeconds * 1000,
+              ),
+            }
+          : {}),
+      },
       stored,
       stored.filter((id) => silentUserIds.includes(id)),
       // no trailing undefined, so a call without a scheduled entry stays what it was

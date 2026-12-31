@@ -15,6 +15,8 @@ const announcementsTable = mysqlTable(
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
     // only its recipients in `announcementUsers` see a targeted announcement, everyone sees the others
     isTargeted: boolean('isTargeted').notNull().default(false),
+    // the big screen shows the announcement until then, null for one that takes nothing over
+    takeoverUntil: datetime('takeoverUntil', { mode: 'date' }),
   },
   (table) => [index('announcements_createdAt_idx').on(table.createdAt)],
 )

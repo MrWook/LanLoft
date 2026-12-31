@@ -9,6 +9,7 @@ const due = (
 ): DueScheduledAnnouncement => ({
   id: 1,
   message: 'Doors close',
+  takeoverSeconds: null,
   targets: [],
   ...overrides,
 })
@@ -57,7 +58,7 @@ describe('AnnouncementScheduler', () => {
     const targets = [{ kind: AnnouncementTargetKind.USER, id: 3 }]
     findDue.mockResolvedValue([
       due({ id: 1 }),
-      due({ id: 2, message: 'Finals', targets }),
+      due({ id: 2, message: 'Finals', targets, takeoverSeconds: 90 }),
     ])
 
     await createScheduler().runNow()
@@ -65,12 +66,14 @@ describe('AnnouncementScheduler', () => {
     expect(send).toHaveBeenNthCalledWith(1, {
       message: 'Doors close',
       targets: [],
+      takeoverSeconds: null,
       scheduledId: 1,
       dueBy: now,
     })
     expect(send).toHaveBeenNthCalledWith(2, {
       message: 'Finals',
       targets,
+      takeoverSeconds: 90,
       scheduledId: 2,
       dueBy: now,
     })

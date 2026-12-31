@@ -100,6 +100,42 @@ describe('AnnouncementsRepository', () => {
     expect(entries).toHaveLength(2)
   })
 
+  describe('takeover', () => {
+    it('should store when a takeover ends and list it', async () => {
+      const takeoverUntil = new Date('2025-10-10T10:02:00.000Z')
+      await repository.create(
+        {
+          message: 'big',
+          createdAt: new Date('2025-10-10T10:00:00Z'),
+          takeoverUntil,
+        },
+        [],
+      )
+
+      const entries = await repository.findNewest(null, 10, null)
+
+      expect(entries.map((entry) => entry.takeoverUntil)).toEqual([
+        takeoverUntil,
+      ])
+    })
+
+    it('should end a takeover now and tell whether there was one', async () => {
+      const { id } = await repository.seedEntry({
+        takeoverUntil: new Date('2025-10-10T10:02:00.000Z'),
+      })
+      const plain = await repository.seedEntry()
+      const now = new Date('2025-10-10T10:01:00.000Z')
+
+      expect(await repository.endTakeover(id, now)).toBe(true)
+      expect(await repository.endTakeover(plain.id, now)).toBe(false)
+      expect(await repository.endTakeover(id + 1000, now)).toBe(false)
+      const entries = await repository.findNewest(null, 10, null)
+      expect(entries.find((entry) => entry.id === id)?.takeoverUntil).toEqual(
+        now,
+      )
+    })
+  })
+
   describe('targeted announcements', () => {
     it('should list a targeted announcement only for its recipients', async () => {
       const recipient = await seedUser()
@@ -391,7 +427,11 @@ describe('AnnouncementsRepository', () => {
       const { id: scheduledId } = await scheduledRepository.seedEntry()
       await scheduledRepository.update(
         scheduledId,
-        { message: 'edited', sendAt: new Date('2025-10-10T12:00:00.000Z') },
+        {
+          message: 'edited',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          takeoverSeconds: null,
+        },
         [],
       )
 
@@ -414,6 +454,7 @@ describe('AnnouncementsRepository', () => {
         {
           message: 'someScheduledAnnouncement',
           sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          takeoverSeconds: null,
         },
         [
           {
@@ -486,6 +527,7 @@ describe('AnnouncementsRepository', () => {
           message: 'targeted',
           createdAt: new Date('2025-10-10T10:00:00Z'),
           isTargeted: true,
+          takeoverUntil: null,
           recipients: [
             { id: anna.id, username: anna.username },
             { id: bert.id, username: bert.username },
@@ -496,6 +538,7 @@ describe('AnnouncementsRepository', () => {
           message: 'old',
           createdAt: new Date('2019-11-22T10:00:00Z'),
           isTargeted: false,
+          takeoverUntil: null,
           recipients: [],
         },
       ])

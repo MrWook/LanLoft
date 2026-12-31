@@ -7,6 +7,7 @@ import {
   exists,
   gte,
   inArray,
+  isNotNull,
   or,
   SQL,
   sql,
@@ -25,6 +26,7 @@ export interface AnnouncementRow {
   id: number
   message: string
   createdAt: Date
+  takeoverUntil: Date | null
 }
 
 // An announcement of the list a user sees, `personal` when it is targeted at that user
@@ -89,6 +91,7 @@ class AnnouncementsRepository {
         id: announcementsTable.id,
         message: announcementsTable.message,
         createdAt: announcementsTable.createdAt,
+        takeoverUntil: announcementsTable.takeoverUntil,
         personal,
         silent,
       })
@@ -109,6 +112,7 @@ class AnnouncementsRepository {
         id: announcementsTable.id,
         message: announcementsTable.message,
         createdAt: announcementsTable.createdAt,
+        takeoverUntil: announcementsTable.takeoverUntil,
         isTargeted: announcementsTable.isTargeted,
       })
       .from(announcementsTable)
@@ -156,7 +160,7 @@ class AnnouncementsRepository {
   // is left goes out at its time with what is stored. Then it deletes the entry, and a missing recipient rolls that
   // back, so the entry stays.
   async create(
-    entry: { message: string; createdAt: Date },
+    entry: { message: string; createdAt: Date; takeoverUntil?: Date },
     userIds: number[] = [],
     silentUserIds: number[] = [],
     scheduled?: ScheduledAnnouncementClaim,
@@ -221,6 +225,32 @@ class AnnouncementsRepository {
       }
       throw error
     }
+  }
+
+  // Ends the takeover of the big screen at `now`. False when there is no announcement with a takeover under the id.
+  async endTakeover(id: number, now: Date): Promise<boolean> {
+    return await this.db.transaction(async (transaction) => {
+      const rows = await transaction
+        .select({ id: announcementsTable.id })
+        .from(announcementsTable)
+        .where(
+          and(
+            eq(announcementsTable.id, id),
+            isNotNull(announcementsTable.takeoverUntil),
+          ),
+        )
+        .for('update')
+        .execute()
+      if (rows.length === 0) {
+        return false
+      }
+      await transaction
+        .update(announcementsTable)
+        .set({ takeoverUntil: now })
+        .where(eq(announcementsTable.id, id))
+        .execute()
+      return true
+    })
   }
 
   async remove(id: number): Promise<boolean> {

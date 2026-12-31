@@ -1348,7 +1348,9 @@ describe('sending scheduled announcements', () => {
     vi.spyOn(
       ScheduledAnnouncementsRepository.prototype,
       'findDue',
-    ).mockResolvedValue([{ id: 4, message: 'Doors close', targets: [] }])
+    ).mockResolvedValue([
+      { id: 4, message: 'Doors close', takeoverSeconds: 90, targets: [] },
+    ])
     const announce = vi
       .spyOn(Notifier.prototype, 'announceWithId')
       .mockResolvedValue({ outcome: 'sent', id: 1 })
@@ -1359,12 +1361,17 @@ describe('sending scheduled announcements', () => {
       await vi.waitFor(() => {
         expect(announce).toHaveBeenCalledOnce()
       })
-      expect(announce).toHaveBeenCalledWith('Doors close', null, {
-        id: 4,
-        message: 'Doors close',
-        targets: [],
-        dueBy: expect.any(Date) as Date,
-      })
+      expect(announce).toHaveBeenCalledWith(
+        'Doors close',
+        null,
+        {
+          id: 4,
+          message: 'Doors close',
+          targets: [],
+          dueBy: expect.any(Date) as Date,
+        },
+        90,
+      )
     } finally {
       await app.close()
     }

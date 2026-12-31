@@ -32,6 +32,7 @@ describe('GET /admin/announcements', () => {
           message: 'Deine Pizza ist fertig',
           createdAt: new Date('2019-11-22T12:00:00.000Z'),
           isTargeted: true,
+          takeoverUntil: null,
           recipients: [{ id: 5, username: 'anna' }],
         },
         {
@@ -39,6 +40,7 @@ describe('GET /admin/announcements', () => {
           message: 'Pizza ist da',
           createdAt: new Date('2019-11-21T12:00:00.000Z'),
           isTargeted: false,
+          takeoverUntil: new Date('2019-11-21T12:02:00.000Z'),
           recipients: [],
         },
       ])
@@ -58,6 +60,7 @@ describe('GET /admin/announcements', () => {
         message: 'Deine Pizza ist fertig',
         createdAt: '2019-11-22T12:00:00.000Z',
         isTargeted: true,
+        takeoverUntil: null,
         recipients: [{ id: 5, username: 'anna' }],
       },
       {
@@ -65,6 +68,7 @@ describe('GET /admin/announcements', () => {
         message: 'Pizza ist da',
         createdAt: '2019-11-21T12:00:00.000Z',
         isTargeted: false,
+        takeoverUntil: '2019-11-21T12:02:00.000Z',
         recipients: [],
       },
     ])

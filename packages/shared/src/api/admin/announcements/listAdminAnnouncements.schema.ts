@@ -9,6 +9,10 @@ const adminAnnouncementEntry = Type.Object({
   createdAt: Type.String({ format: 'date-time' }),
   // a targeted one without recipients went to users that were deleted since, it reaches nobody
   isTargeted: Type.Boolean(),
+  takeoverUntil: Type.Union([
+    Type.String({ format: 'date-time' }),
+    Type.Null(),
+  ]),
   recipients: Type.Array(
     Type.Object({
       id: Type.Number(),

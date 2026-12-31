@@ -2602,6 +2602,7 @@
       "permissionGroupProtected": "A predefined permission group keeps its name, and the groups of the attendees and the admins cannot be deleted.",
       "permissionGroupChanged": "The permission group was changed meanwhile. The list shows the current state.",
       "announcementRecipientNotFound": "One of the recipients no longer exists.",
+      "announcementTakeoverTargeted": "Only a public announcement can take over the big screen.",
       "seatingSeatTaken": "The seat is already taken.",
       "seatingOccupantChanged": "Someone else sits on this seat by now. Look at the plan again.",
       "seatingSeatNotActive": "The seat is not on the current seating plan.",

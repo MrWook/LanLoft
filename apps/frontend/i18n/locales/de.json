@@ -2602,6 +2602,7 @@
       "permissionGroupProtected": "Eine vordefinierte Berechtigungsgruppe behält ihren Namen, die Gruppen der Teilnehmer und der Admins können nicht gelöscht werden.",
       "permissionGroupChanged": "Die Berechtigungsgruppe wurde inzwischen geändert. Die Liste zeigt den aktuellen Stand.",
       "announcementRecipientNotFound": "Einer der Empfänger existiert nicht mehr.",
+      "announcementTakeoverTargeted": "Nur eine öffentliche Ankündigung kann den großen Bildschirm übernehmen.",
       "seatingSeatTaken": "Der Platz ist schon besetzt.",
       "seatingOccupantChanged": "Auf dem Platz sitzt inzwischen jemand anderes. Sieh dir den Plan noch einmal an.",
       "seatingSeatNotActive": "Der Platz gehört nicht zum aktuellen Sitzplan.",

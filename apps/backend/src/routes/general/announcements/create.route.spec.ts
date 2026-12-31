@@ -77,6 +77,73 @@ describe('POST /general/announcements', () => {
       'Pizza ist da',
       null,
       undefined,
+      undefined,
+    )
+  })
+
+  it('should pass the takeover seconds of a public announcement on', async () => {
+    mockMissing()
+    const send = mockSend(7)
+
+    const response = await post({ message: 'Pizza', takeoverSeconds: 120 })
+
+    expect(response.statusCode).toBe(200)
+    expect(send).toHaveBeenCalledExactlyOnceWith('Pizza', null, undefined, 120)
+  })
+
+  it.each([20, 601])(
+    'should refuse %s seconds of takeover',
+    async (seconds) => {
+      const send = mockSend()
+
+      const response = await post({
+        message: 'Pizza',
+        takeoverSeconds: seconds,
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(send).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['users', { userIds: [3] }],
+    [
+      'a target',
+      { targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }] },
+    ],
+  ])('should refuse a takeover aimed at %s with 400', async (_name, aim) => {
+    const send = mockSend()
+    const store = mockStore()
+
+    const response = await post({
+      message: 'Pizza',
+      takeoverSeconds: 60,
+      sendAt: '2019-11-22T14:00:00.000Z',
+      ...aim,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<{ code: string }>().code).toBe(
+      'announcementTakeoverTargeted',
+    )
+    expect(send).not.toHaveBeenCalled()
+    expect(store).not.toHaveBeenCalled()
+  })
+
+  it('should store the takeover seconds of a scheduled announcement', async () => {
+    mockMissing()
+    const store = mockStore(12)
+
+    await post({
+      message: 'Später',
+      takeoverSeconds: 300,
+      sendAt: '2019-11-22T14:00:00.000Z',
+    })
+
+    expect(store).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ takeoverSeconds: 300 }),
+      [],
     )
   })
 
@@ -152,6 +219,7 @@ describe('POST /general/announcements', () => {
       {
         message: 'Später',
         sendAt: new Date('2019-11-22T14:00:00.000Z'),
+        takeoverSeconds: undefined,
         createdAt: new Date('2019-11-22T13:00:30.000Z'),
         createdBy: 5,
       },
