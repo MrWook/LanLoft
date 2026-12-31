@@ -29,6 +29,10 @@ export enum NotificationKey {
   HELP_DESK_PASSWORD_REMINDER_NO_TEXT = 'helpDeskPasswordReminderNoText',
   FOOD_RUN_ARRIVED = 'foodRunArrived',
   FOOD_RUN_CANCELED = 'foodRunCanceled',
+  FOOD_RUN_CANCELED_CASH_BACK = 'foodRunCanceledCashBack',
+  FOOD_RUN_CANCELED_CASH_BACK_NO_HOST = 'foodRunCanceledCashBackNoHost',
+  FOOD_RUN_CANCELED_HAND_BACK = 'foodRunCanceledHandBack',
+  FOOD_RUN_CANCELED_TOP_UP = 'foodRunCanceledTopUp',
   FOOD_RUN_PAY_CASH = 'foodRunPayCash',
   FOOD_RUN_REPRICED = 'foodRunRepriced',
   DUTY_SHIFT_OFFERED = 'dutyShiftOffered',
@@ -84,6 +88,13 @@ export const NOTIFICATION_PATHS: Record<NotificationKey, string> = {
   [NotificationKey.HELP_DESK_PASSWORD_REMINDER_NO_TEXT]: '/general/help-desk',
   [NotificationKey.FOOD_RUN_ARRIVED]: '/general/food-runs/{foodRunId}',
   [NotificationKey.FOOD_RUN_CANCELED]: '/general/food-runs/{foodRunId}',
+  [NotificationKey.FOOD_RUN_CANCELED_CASH_BACK]:
+    '/general/food-runs/{foodRunId}',
+  [NotificationKey.FOOD_RUN_CANCELED_CASH_BACK_NO_HOST]:
+    '/general/food-runs/{foodRunId}',
+  [NotificationKey.FOOD_RUN_CANCELED_HAND_BACK]:
+    '/general/food-runs/{foodRunId}',
+  [NotificationKey.FOOD_RUN_CANCELED_TOP_UP]: '/general/food-runs/{foodRunId}',
   [NotificationKey.FOOD_RUN_PAY_CASH]: '/general/food-runs/{foodRunId}',
   [NotificationKey.FOOD_RUN_REPRICED]: '/general/food-runs/{foodRunId}',
   [NotificationKey.DUTY_SHIFT_OFFERED]: '/general/duty',

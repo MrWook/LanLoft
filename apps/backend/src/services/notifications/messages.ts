@@ -9,7 +9,8 @@ export { NotificationKey }
 
 type Language = 'de' | 'en'
 
-// The placeholders are written as {name} and are filled from the params of the notification.
+// The placeholders are written as {name} and are filled from the params of the notification; {name:money} takes a param
+// in cents and shows it as euros (formatMoney).
 const texts: Record<Language, Record<NotificationKey, string>> = {
   de: {
     [NotificationKey.ORDER_READY]: 'Deine Bestellung #{order} ist abholbereit.',
@@ -66,6 +67,14 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.FOOD_RUN_ARRIVED]: 'Das Essen von "{title}" ist da!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" wurde abgesagt. Bezahltes Guthaben ist zurückgebucht.',
+    [NotificationKey.FOOD_RUN_CANCELED_CASH_BACK]:
+      '"{title}" wurde abgesagt. {host} schuldet dir die {amount:money}, die du bar bezahlt hast.',
+    [NotificationKey.FOOD_RUN_CANCELED_CASH_BACK_NO_HOST]:
+      '"{title}" wurde abgesagt. Den Account des Hosts gibt es nicht mehr, frag die Orga nach den {amount:money}, die du bar bezahlt hast.',
+    [NotificationKey.FOOD_RUN_CANCELED_HAND_BACK]:
+      '"{title}" wurde abgesagt. Gib die {amount:money} zurück, die dir bar gezahlt wurden; die Seite der Sammelbestellung zeigt, wer wie viel bekommt.',
+    [NotificationKey.FOOD_RUN_CANCELED_TOP_UP]:
+      '"{title}" wurde abgesagt. Die Erstattungen haben dein Guthaben auf {balance:money} gebracht, lade {amount:money} auf.',
     [NotificationKey.FOOD_RUN_PAY_CASH]:
       '"{title}" ist bestellt. Bitte bezahle deinen Anteil bar.',
     [NotificationKey.FOOD_RUN_REPRICED]:
@@ -154,6 +163,14 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.FOOD_RUN_ARRIVED]: 'The food of "{title}" is here!',
     [NotificationKey.FOOD_RUN_CANCELED]:
       '"{title}" was canceled. Balance payments have been refunded.',
+    [NotificationKey.FOOD_RUN_CANCELED_CASH_BACK]:
+      '"{title}" was canceled. {host} owes you the {amount:money} you paid in cash.',
+    [NotificationKey.FOOD_RUN_CANCELED_CASH_BACK_NO_HOST]:
+      '"{title}" was canceled. Its host\'s account is gone, so ask the orga about the {amount:money} you paid in cash.',
+    [NotificationKey.FOOD_RUN_CANCELED_HAND_BACK]:
+      '"{title}" was canceled. Hand back the {amount:money} paid to you in cash; the food run\'s page shows who gets how much.',
+    [NotificationKey.FOOD_RUN_CANCELED_TOP_UP]:
+      '"{title}" was canceled. The refunds left your balance at {balance:money}, top up {amount:money}.',
     [NotificationKey.FOOD_RUN_PAY_CASH]:
       '"{title}" is ordered. Please pay your share in cash.',
     [NotificationKey.FOOD_RUN_REPRICED]:
@@ -235,6 +252,14 @@ export function notificationPath(
   return placeholders.isComplete ? path : '/'
 }
 
+// A {name:money} placeholder takes cents and shows them as euros in the format of the language, as the frontend does.
+function formatMoney(language: Language, cents: number): string {
+  return new Intl.NumberFormat(language === 'de' ? 'de-DE' : 'en-US', {
+    style: 'currency',
+    currency: 'EUR',
+  }).format(cents / 100)
+}
+
 export function notificationText(
   language: string,
   key: NotificationKey,
@@ -246,8 +271,16 @@ export function notificationText(
   const text = (
     hasMustHaves(key, params) ? mustHaveTexts[lang] : texts[lang][key]
   )
-    .replace(/\{(\w+)\}/g, (placeholder, name: string) =>
-      name in params ? String(params[name]) : placeholder,
+    .replace(
+      /\{(\w+)(:money)?\}/g,
+      (placeholder, name: string, money: string | undefined) => {
+        if (!(name in params)) {
+          return placeholder
+        }
+        return money
+          ? formatMoney(lang, Number(params[name]))
+          : String(params[name])
+      },
     )
     .trimEnd()
 

@@ -173,7 +173,14 @@ describe('useFoodRuns', () => {
       { method: 'put', body: editBody },
       `${messages}.edit`,
     )
-    expect(await $foodRuns.setStatus(3, FoodRunStatus.ORDERED)).toBe(true)
+    const statusPayload = {
+      cashToHandBack: [{ userId: 9, displayName: 'Dora', amount: 1550 }],
+      hostTopUp: 200,
+    }
+    vi.mocked(useApiCall).mockResolvedValueOnce(statusPayload)
+    expect(await $foodRuns.setStatus(3, FoodRunStatus.ORDERED)).toEqual(
+      statusPayload,
+    )
     expect(useApiCall).toHaveBeenCalledWith(
       '/general/food-runs/3/status',
       { method: 'put', body: { status: FoodRunStatus.ORDERED } },
@@ -226,7 +233,13 @@ describe('useFoodRuns', () => {
   it('answers false when a change failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useFoodRuns().setStatus(3, FoodRunStatus.CANCELED)).toBe(false)
+    expect(
+      await useFoodRuns().setLines(3, {
+        payment: FoodRunPayment.CASH,
+        lines: [],
+      }),
+    ).toBe(false)
+    expect(await useFoodRuns().setStatus(3, FoodRunStatus.CANCELED)).toBeNull()
   })
 
   it('knows who may host and join', () => {

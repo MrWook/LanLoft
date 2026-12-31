@@ -12,6 +12,7 @@ import {
   FoodRunPayment,
   FoodRunStatus,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import type { StatusFoodRunPayload } from '@repo/shared/src/api/general/foodRuns/statusFoodRun.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import translateWithParams from '~~/tests/utils/translateWithParams'
@@ -150,13 +151,19 @@ const renderPage = async () => {
 }
 
 const detail = 'pages.foodRuns.detail'
+const settled = 'pages.foodRuns.settlement'
+
+const nothingToSettle: StatusFoodRunPayload = {
+  cashToHandBack: [],
+  hostTopUp: 0,
+}
 
 describe('food run page', () => {
   beforeEach(() => {
     useRoute().params.id = '5'
     useUser().user.value.userId = ownUserId
     get.mockReset().mockResolvedValue(createRun())
-    setStatus.mockReset().mockResolvedValue(true)
+    setStatus.mockReset().mockResolvedValue(nothingToSettle)
     setLines.mockReset().mockResolvedValue(true)
     setPaid.mockReset().mockResolvedValue(true)
     addMenuItem.mockReset().mockResolvedValue(21)
@@ -473,12 +480,14 @@ describe('food run page', () => {
     get.mockResolvedValue(
       createRun({ canManage: true, status: FoodRunStatus.ORDERED }),
     )
-    const answer: { resolve: (isChanged: boolean) => void } = {
+    const answer: {
+      resolve: (changed: StatusFoodRunPayload | null) => void
+    } = {
       resolve: () => undefined,
     }
     setStatus.mockImplementation(
       () =>
-        new Promise<boolean>((resolve) => {
+        new Promise<StatusFoodRunPayload | null>((resolve) => {
           answer.resolve = resolve
         }),
     )
@@ -488,7 +497,7 @@ describe('food run page', () => {
     await userEvent.click(deliver)
     expect(deliver).toBeDisabled()
     await userEvent.click(deliver, { pointerEventsCheck: 0 })
-    answer.resolve(true)
+    answer.resolve(nothingToSettle)
     await flushPromises()
 
     expect(setStatus).toHaveBeenCalledTimes(1)
@@ -703,6 +712,119 @@ describe('food run page', () => {
     )
     await renderPage()
     expect(screen.queryByTestId('food-run-cancel')).toBeNull()
+  })
+
+  describe('after a cancel', () => {
+    const cancel = async () => {
+      await userEvent.click(screen.getByTestId('food-run-cancel'))
+      const dialog = within(await screen.findByRole('dialog'))
+      await userEvent.click(
+        dialog.getByRole('button', { name: `${detail}.cancel` }),
+      )
+      await flushPromises()
+    }
+
+    const toSettle: StatusFoodRunPayload = {
+      cashToHandBack: [
+        { userId: 4, displayName: 'Bob', amount: 1100 },
+        { userId: 6, displayName: 'Eve', amount: 950 },
+      ],
+      hostTopUp: 730,
+    }
+
+    it('shows the host whom to pay back and what to top up until closed', async () => {
+      get.mockResolvedValue(
+        createRun({
+          canManage: true,
+          status: FoodRunStatus.ORDERED,
+          host: { id: ownUserId, displayName: 'Zoe' },
+        }),
+      )
+      setStatus.mockResolvedValue(toSettle)
+      await renderPage()
+      await cancel()
+
+      const t = vi.mocked(useI18n().t)
+      expect(t).toHaveBeenCalledWith(`${settled}.handBackOwn`)
+      expect(
+        screen.getByTestId('food-run-settlement-hand-back'),
+      ).toHaveTextContent(`${settled}.handBackOwn`)
+      expect(
+        screen
+          .getAllByTestId('food-run-settlement-share')
+          .map((share) => share.textContent.trim()),
+      ).toEqual(['Bob: currency 11', 'Eve: currency 9.5'])
+      expect(t).toHaveBeenCalledWith(`${settled}.topUpOwn`, {
+        amount: 'currency 7.3',
+      })
+      expect(
+        screen.getByTestId('food-run-settlement-top-up'),
+      ).toHaveTextContent(`${settled}.topUpOwn`)
+
+      // The canceled run comes back through the live updates, and the message stays until its close.
+      get.mockResolvedValue(
+        createRun({ canManage: true, status: FoodRunStatus.CANCELED }),
+      )
+      setLiveUpdatesConnected(true)
+      publishLiveUpdate(LiveUpdateTopic.FOOD_RUNS)
+      await flushPromises()
+      const message = screen.getByTestId('food-run-settlement')
+      expect(message).toBeInTheDocument()
+
+      await userEvent.click(within(message).getByRole('button'))
+      expect(screen.queryByTestId('food-run-settlement')).toBeNull()
+    })
+
+    it('names the host to the staff who canceled', async () => {
+      get.mockResolvedValue(
+        createRun({ canManage: true, status: FoodRunStatus.ORDERED }),
+      )
+      setStatus.mockResolvedValue(toSettle)
+      await renderPage()
+      await cancel()
+
+      const t = vi.mocked(useI18n().t)
+      expect(t).toHaveBeenCalledWith(`${settled}.handBackHost`, {
+        host: 'Gordon',
+      })
+      expect(t).toHaveBeenCalledWith(`${settled}.topUpHost`, {
+        amount: 'currency 7.3',
+        host: 'Gordon',
+      })
+    })
+
+    it('says the host is gone when the run has none', async () => {
+      get.mockResolvedValue(
+        createRun({
+          canManage: true,
+          status: FoodRunStatus.ORDERED,
+          host: null,
+        }),
+      )
+      setStatus.mockResolvedValue({ ...toSettle, hostTopUp: 0 })
+      await renderPage()
+      await cancel()
+
+      expect(
+        screen.getByTestId('food-run-settlement-hand-back'),
+      ).toHaveTextContent(`${settled}.handBackNoHost`)
+      expect(screen.queryByTestId('food-run-settlement-top-up')).toBeNull()
+    })
+
+    it('shows no message when nothing is left to settle or the cancel failed', async () => {
+      get.mockResolvedValue(
+        createRun({ canManage: true, status: FoodRunStatus.ORDERED }),
+      )
+      const view = await renderPage()
+      await cancel()
+      expect(screen.queryByTestId('food-run-settlement')).toBeNull()
+      view.unmount()
+
+      setStatus.mockResolvedValue(null)
+      await renderPage()
+      await cancel()
+      expect(screen.queryByTestId('food-run-settlement')).toBeNull()
+    })
   })
 
   it('marks a cash payer paid', async () => {

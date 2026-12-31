@@ -64,6 +64,39 @@
     </VCol>
 
     <template v-if="run">
+      <!-- What the cancel left to settle by hand stays until whoever canceled closes it, since nobody else sees it -->
+      <VCol v-if="settlement" cols="12">
+        <VAlert
+          type="warning"
+          variant="tonal"
+          density="compact"
+          closable
+          data-testid="food-run-settlement"
+          @click:close="settlement = null"
+        >
+          <template v-if="settlement.cashToHandBack.length > 0">
+            <p data-testid="food-run-settlement-hand-back">
+              {{ handBackText }}
+            </p>
+            <ul class="food-run-settlement-list">
+              <li
+                v-for="share in settlement.cashToHandBack"
+                :key="share.userId"
+                data-testid="food-run-settlement-share"
+              >
+                {{ share.displayName }}: {{ formatCents(share.amount) }}
+              </li>
+            </ul>
+          </template>
+          <p
+            v-if="settlement.hostTopUp > 0"
+            data-testid="food-run-settlement-top-up"
+          >
+            {{ topUpText }}
+          </p>
+        </VAlert>
+      </VCol>
+
       <VCol cols="12" md="5">
         <LayoutWidget :enable-header="false" class="food-run-stacked">
           <template #widget-content>
@@ -418,6 +451,7 @@ import type {
 } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
 import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
+import type { StatusFoodRunPayload } from '@repo/shared/src/api/general/foodRuns/statusFoodRun.schema'
 import {
   FOOD_RUN_MAX_LINES,
   FOOD_RUN_MENU_MAX_ITEMS,
@@ -668,15 +702,56 @@ const changeStatus = async (status: FoodRunStatus) => {
     return
   }
   isStatusChanging.value = true
+  // The host's name of the moment of the cancel, as the message names it even if the host is deleted afterwards
+  const { host } = run.value
   try {
-    const isChanged = await $foodRuns.setStatus(run.value.id, status)
-    if (isChanged) {
+    const changed = await $foodRuns.setStatus(run.value.id, status)
+    if (
+      changed &&
+      (changed.cashToHandBack.length > 0 || changed.hostTopUp > 0)
+    ) {
+      settlement.value = { ...changed, host }
+    }
+    if (changed) {
       await refresh()
     }
   } finally {
     isStatusChanging.value = false
   }
 }
+
+// The cancel books nothing for the cash shares marked paid and may leave the host's balance below 0, so it answers what
+// is left to settle by hand, and the page tells whoever canceled: the host what to do, the staff what the host has to.
+const settlement = ref<
+  | (StatusFoodRunPayload & {
+      host: GetFoodRunResponse['host']
+    })
+  | null
+>(null)
+const formatCents = (cents: number) => $i18n.n(cents / 100, 'currency')
+const isSettlementOwn = computed(
+  () => settlement.value?.host?.id === user.value.userId,
+)
+const handBackText = computed(() => {
+  const host = settlement.value?.host
+  if (!host) {
+    return $i18n.t('pages.foodRuns.settlement.handBackNoHost')
+  }
+  return isSettlementOwn.value
+    ? $i18n.t('pages.foodRuns.settlement.handBackOwn')
+    : $i18n.t('pages.foodRuns.settlement.handBackHost', {
+        host: host.displayName,
+      })
+})
+const topUpText = computed(() => {
+  const amount = formatCents(settlement.value?.hostTopUp ?? 0)
+  return isSettlementOwn.value
+    ? $i18n.t('pages.foodRuns.settlement.topUpOwn', { amount })
+    : $i18n.t('pages.foodRuns.settlement.topUpHost', {
+        amount,
+        host: settlement.value?.host?.displayName ?? '',
+      })
+})
 
 // The mark names the payment and the share this page shows. A refused one means they changed meanwhile, so the page
 // reloads either way.
@@ -875,6 +950,10 @@ useEventListener('beforeunload', (event: BeforeUnloadEvent) => {
 // LayoutWidget gives every widget made both as tall as the column and pushed the join form past the page's end
 .food-run-stacked {
   height: auto;
+}
+
+.food-run-settlement-list {
+  padding-left: 1.25rem;
 }
 
 .food-run-facts {

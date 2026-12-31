@@ -32,6 +32,18 @@ const setStatus = (
 
 const booking = { userId: 7, amount: -1600, balance: { from: 2000, to: 400 } }
 
+// What the cancel answers when it leaves nothing to settle by hand
+const canceledRun = (
+  overrides: Partial<Awaited<ReturnType<FoodRunRepository['cancel']>>> = {},
+): Awaited<ReturnType<FoodRunRepository['cancel']>> => ({
+  participantIds: [ATTENDEE.userId, 7],
+  bookings: [],
+  cashToHandBack: [],
+  hostBalance: null,
+  skipped: { refunds: 0, credit: 0 },
+  ...overrides,
+})
+
 // The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.
 describe('PUT /general/food-runs/:id/status', () => {
   it('should need the foodRunsHost permission, check foodRunsManage and publish the food runs and orders topics', async () => {
@@ -100,10 +112,12 @@ describe('PUT /general/food-runs/:id/status', () => {
       foodRun({ status: FoodRunStatus.ORDERED }),
     )
     const refund = { ...booking, amount: 1600 }
-    vi.spyOn(FoodRunRepository.prototype, 'cancel').mockResolvedValue({
-      participantIds: [ATTENDEE.userId, 7],
-      bookings: [refund],
-    })
+    vi.spyOn(FoodRunRepository.prototype, 'cancel').mockResolvedValue(
+      canceledRun({
+        bookings: [refund],
+        hostBalance: { userId: ATTENDEE.userId, from: 3000, to: 1400 },
+      }),
+    )
     vi.spyOn(Notifier.prototype, 'notify')
     const { audits, prepare } = captureAudits()
 
@@ -113,6 +127,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     expect(audits[0]?.change).toEqual({
       status: { from: FoodRunStatus.ORDERED, to: FoodRunStatus.CANCELED },
       bookings: [refund],
+      hostBalance: { from: 3000, to: 1400 },
     })
   })
 
@@ -147,15 +162,15 @@ describe('PUT /general/food-runs/:id/status', () => {
     )
     const cancelMock = vi
       .spyOn(FoodRunRepository.prototype, 'cancel')
-      .mockResolvedValue({
-        participantIds: [ATTENDEE.userId, 7],
-        bookings: [{ ...booking, amount: 1600 }],
-      })
+      .mockResolvedValue(
+        canceledRun({ bookings: [{ ...booking, amount: 1600 }] }),
+      )
     const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
 
     const response = await setStatus(FoodRunStatus.CANCELED)
 
     expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ cashToHandBack: [], hostTopUp: 0 })
     expect(cancelMock).toHaveBeenCalledExactlyOnceWith(
       4,
       ATTENDEE.userId,
@@ -211,10 +226,9 @@ describe('PUT /general/food-runs/:id/status', () => {
       routeName: 'foodRunsManage',
       permissionGroupId: 2,
     })
-    vi.spyOn(FoodRunRepository.prototype, 'cancel').mockResolvedValue({
-      participantIds: [7],
-      bookings: [],
-    })
+    vi.spyOn(FoodRunRepository.prototype, 'cancel').mockResolvedValue(
+      canceledRun({ participantIds: [7] }),
+    )
     const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
 
     const response = await setStatus(FoodRunStatus.CANCELED, OTHER_ATTENDEE)
@@ -224,6 +238,133 @@ describe('PUT /general/food-runs/:id/status', () => {
       [7, ATTENDEE.userId],
       NotificationKey.FOOD_RUN_CANCELED,
       { title: 'Pizza', foodRunId: 4 },
+      OTHER_ATTENDEE.userId,
+    )
+  })
+
+  // The cancel books nothing for the cash marked paid, so whoever canceled, the payers and the host learn who gets what.
+  it('status canceled names the cash to hand back and the top up of the host', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
+      foodRun({ status: FoodRunStatus.ORDERED }),
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 9,
+      routeName: 'foodRunsManage',
+      permissionGroupId: 2,
+    })
+    const cashToHandBack = [
+      { userId: 7, displayName: 'user3', amount: 1550 },
+      { userId: 8, displayName: 'Dora', amount: 900 },
+    ]
+    const credit = {
+      userId: ATTENDEE.userId,
+      amount: -3000,
+      balance: { from: 1000, to: -2000 },
+    }
+    vi.spyOn(FoodRunRepository.prototype, 'cancel').mockResolvedValue(
+      canceledRun({
+        participantIds: [ATTENDEE.userId, 7, 8, 9],
+        bookings: [credit],
+        cashToHandBack,
+        hostBalance: { userId: ATTENDEE.userId, from: 1000, to: -2000 },
+      }),
+    )
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+    const { audits, prepare } = captureAudits()
+
+    const response = await setStatus(
+      FoodRunStatus.CANCELED,
+      OTHER_ATTENDEE,
+      prepare,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ cashToHandBack, hostTopUp: 2000 })
+    expect(audits[0]?.change).toEqual({
+      status: { from: FoodRunStatus.ORDERED, to: FoodRunStatus.CANCELED },
+      bookings: [credit],
+      cashToHandBack,
+      hostBalance: { from: 1000, to: -2000 },
+    })
+    expect(notifyMock.mock.calls).toEqual([
+      [
+        [7],
+        NotificationKey.FOOD_RUN_CANCELED_CASH_BACK,
+        { title: 'Pizza', foodRunId: 4, host: 'user1', amount: 1550 },
+        OTHER_ATTENDEE.userId,
+      ],
+      [
+        [8],
+        NotificationKey.FOOD_RUN_CANCELED_CASH_BACK,
+        { title: 'Pizza', foodRunId: 4, host: 'user1', amount: 900 },
+        OTHER_ATTENDEE.userId,
+      ],
+      [
+        [ATTENDEE.userId],
+        NotificationKey.FOOD_RUN_CANCELED_HAND_BACK,
+        { title: 'Pizza', foodRunId: 4, amount: 2450 },
+        OTHER_ATTENDEE.userId,
+      ],
+      [
+        [ATTENDEE.userId],
+        NotificationKey.FOOD_RUN_CANCELED_TOP_UP,
+        { title: 'Pizza', foodRunId: 4, amount: 2000, balance: -2000 },
+        OTHER_ATTENDEE.userId,
+      ],
+      [
+        [9],
+        NotificationKey.FOOD_RUN_CANCELED,
+        { title: 'Pizza', foodRunId: 4 },
+        OTHER_ATTENDEE.userId,
+      ],
+    ])
+  })
+
+  it('status canceled without a host sends the cash payers to the orga and warns of the skipped money', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
+      foodRun({ status: FoodRunStatus.ORDERED, host: null }),
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 9,
+      routeName: 'foodRunsManage',
+      permissionGroupId: 2,
+    })
+    vi.spyOn(FoodRunRepository.prototype, 'cancel').mockResolvedValue(
+      canceledRun({
+        participantIds: [7],
+        cashToHandBack: [{ userId: 7, displayName: 'user3', amount: 1550 }],
+        skipped: { refunds: 600, credit: 3000 },
+      }),
+    )
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+    const warns: unknown[] = []
+
+    const response = await setStatus(
+      FoodRunStatus.CANCELED,
+      OTHER_ATTENDEE,
+      (app) => {
+        vi.spyOn(app.log, 'warn').mockImplementation((...args: unknown[]) => {
+          warns.push(args[0])
+        })
+      },
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({
+      cashToHandBack: [{ userId: 7, displayName: 'user3', amount: 1550 }],
+      hostTopUp: 0,
+    })
+    expect(warns).toEqual([{ foodRunId: 4, refunds: 600, credit: 3000 }])
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [7],
+      NotificationKey.FOOD_RUN_CANCELED_CASH_BACK_NO_HOST,
+      { title: 'Pizza', foodRunId: 4, amount: 1550 },
       OTHER_ATTENDEE.userId,
     )
   })
@@ -341,7 +482,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     })
     const cancelMock = vi
       .spyOn(FoodRunRepository.prototype, 'cancel')
-      .mockResolvedValue({ participantIds: [ATTENDEE.userId, 7], bookings: [] })
+      .mockResolvedValue(canceledRun())
 
     const response = await setStatus(FoodRunStatus.CANCELED, OTHER_ATTENDEE)
 

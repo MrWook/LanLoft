@@ -2809,6 +2809,13 @@
         "sendWarning": "Die Bestellung lässt sich danach nicht mehr ändern, und jeder Anteil, der vom Guthaben bezahlt wird, wird jetzt abgebucht.",
         "more": "Weitere Aktionen"
       },
+      "settlement": {
+        "handBackOwn": "Die Absage hat das bar gezahlte Geld nicht gebucht. Gib es zurück:",
+        "handBackHost": "Die Absage hat das bar gezahlte Geld nicht gebucht. {host} muss es zurückgeben:",
+        "handBackNoHost": "Die Absage hat das bar gezahlte Geld nicht gebucht, und den Account des Hosts gibt es nicht mehr. Es bekommen zurück:",
+        "topUpOwn": "Dein Guthaben steht nach der Absage unter 0. Lade {amount} auf.",
+        "topUpHost": "Das Guthaben von {host} steht nach der Absage unter 0. {host} muss {amount} aufladen."
+      },
       "join": {
         "title": "Deine Bestellung",
         "note": "Hinweis",

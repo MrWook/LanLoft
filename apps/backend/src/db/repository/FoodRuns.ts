@@ -1,5 +1,15 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, count, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from 'drizzle-orm'
 import foodRunsTable from '../schema/foodRuns/foodRuns'
 import foodRunMenuItemsTable from '../schema/foodRuns/foodRunMenuItems'
 import foodRunParticipantsTable from '../schema/foodRuns/foodRunParticipants'
@@ -54,6 +64,24 @@ export type FoodRunBooking = AuditBalanceBooking
 export type FoodRun = Omit<GetFoodRunResponse, 'canManage'>
 
 export type { MenuItemActor }
+
+// A cash share the host was marked as paid for, which a cancel leaves with the host: they hand it back by hand
+export interface FoodRunCashBack {
+  userId: number
+  displayName: string
+  amount: number
+}
+
+// What a cancel did: who took part, the rows it booked, the cash the host now owes back, the host's balance before and
+// after the credit was taken back (null when it booked nothing for the host), and the money of deleted users it left
+// alone: the payments of deleted participants it did not refund and the credit of a deleted host it did not take back
+export interface FoodRunCancel {
+  participantIds: number[]
+  bookings: FoodRunBooking[]
+  cashToHandBack: FoodRunCashBack[]
+  hostBalance: { userId: number; from: number; to: number } | null
+  skipped: { refunds: number; credit: number }
+}
 
 // How often send and cancel start over when users joined the run between the read of who to lock and the lock of the run
 const MAX_ATTEMPTS = 3
@@ -840,12 +868,9 @@ class FoodRunRepository {
 
   // Cancels an open or a sent run. Every user whose balance the run changed gets the opposite booked, the participants
   // first and then the host's credit taken back, without a balance check: the host may have spent the credit, and the
-  // participants get their money back anyway. A host who was deleted has nothing to take back.
-  async cancel(
-    id: number,
-    actorId: number,
-    now: Date,
-  ): Promise<{ participantIds: number[]; bookings: FoodRunBooking[] }> {
+  // participants get their money back anyway. A host who was deleted has nothing to take back. Cash marked paid went
+  // past the balance, so it is resolved for the host to hand back, together with the host's balance after the cancel.
+  async cancel(id: number, actorId: number, now: Date): Promise<FoodRunCancel> {
     return await this.withLockedUsers(
       async (transaction) => {
         const nets = await this.findNets(transaction, id)
@@ -889,9 +914,24 @@ class FoodRunRepository {
           .where(eq(foodRunParticipantsTable.foodRunId, id))
           .orderBy(asc(foodRunParticipantsTable.userId))
           .execute()
+        const hostBooking =
+          run.hostUserId === null
+            ? undefined
+            : bookings.find((booking) => booking.userId === run.hostUserId)
+        const cashToHandBack = await this.findCashPaid(
+          transaction,
+          id,
+          run.hostUserId,
+        )
+        const skipped = await this.findSkipped(transaction, id)
         return {
           participantIds: participants.map((participant) => participant.userId),
           bookings,
+          cashToHandBack,
+          hostBalance: hostBooking
+            ? { userId: hostBooking.userId, ...hostBooking.balance }
+            : null,
+          skipped,
         }
       },
     )
@@ -1170,6 +1210,80 @@ class FoodRunRepository {
       .groupBy(userId)
       .execute()
     return nets.filter((net) => net.amount !== 0)
+  }
+
+  // The cash shares marked paid: the money changed hands outside the balance, so a cancel books nothing for them and
+  // the host has to hand it back. Read under the run's lock, as the lines, the prices and the marks change only under
+  // it. The host's own lines are money the host paid to themselves, and a balance payer's charge was refunded already.
+  private async findCashPaid(
+    transaction: Transaction,
+    id: number,
+    hostUserId: number | null,
+  ): Promise<FoodRunCashBack[]> {
+    const shares = await transaction
+      .select({
+        userId: foodRunParticipantsTable.userId,
+        displayName,
+        amount:
+          sql<number>`coalesce(sum(${foodRunLinesTable.quantity} * ${foodRunMenuItemsTable.price}), 0)`.mapWith(
+            Number,
+          ),
+      })
+      .from(foodRunParticipantsTable)
+      .innerJoin(usersTable, eq(usersTable.id, foodRunParticipantsTable.userId))
+      .innerJoin(
+        foodRunLinesTable,
+        and(
+          eq(foodRunLinesTable.foodRunId, foodRunParticipantsTable.foodRunId),
+          eq(foodRunLinesTable.userId, foodRunParticipantsTable.userId),
+        ),
+      )
+      .innerJoin(
+        foodRunMenuItemsTable,
+        eq(foodRunMenuItemsTable.id, foodRunLinesTable.menuItemId),
+      )
+      .where(
+        and(
+          eq(foodRunParticipantsTable.foodRunId, id),
+          isNotNull(foodRunParticipantsTable.paidAt),
+          isNull(foodRunParticipantsTable.chargedAmount),
+        ),
+      )
+      .groupBy(
+        foodRunParticipantsTable.userId,
+        usersTable.nickname,
+        usersTable.username,
+      )
+      .orderBy(asc(foodRunParticipantsTable.userId))
+      .execute()
+    return shares.filter(
+      (share) => share.userId !== hostUserId && share.amount > 0,
+    )
+  }
+
+  // The rows of deleted users, which findNets leaves out. Before a cancel a run holds only the payments of its
+  // participants and the credit of its host, so the sign tells the two apart once their user ids are gone.
+  private async findSkipped(
+    transaction: Transaction,
+    id: number,
+  ): Promise<FoodRunCancel['skipped']> {
+    const rows = await transaction
+      .select({ amount: balanceTransactionsTable.amount })
+      .from(balanceTransactionsTable)
+      .where(
+        and(
+          eq(balanceTransactionsTable.foodRunId, id),
+          isNull(balanceTransactionsTable.userId),
+        ),
+      )
+      .execute()
+    return rows.reduce(
+      (skipped, row) =>
+        row.amount < 0
+          ? { ...skipped, refunds: skipped.refunds - row.amount }
+          : { ...skipped, credit: skipped.credit + row.amount },
+      { refunds: 0, credit: 0 },
+    )
   }
 
   // Books one row of the run; the caller holds the user's lock, so the balance read here is the one the row changes

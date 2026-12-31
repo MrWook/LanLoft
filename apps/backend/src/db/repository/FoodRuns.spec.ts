@@ -991,6 +991,9 @@ describe('FoodRunRepository', () => {
         { userId: b.id, amount: 800, balance: { from: 0, to: 800 } },
         { userId: host.id, amount: -3000, balance: { from: 3000, to: 0 } },
       ],
+      cashToHandBack: [],
+      hostBalance: { userId: host.id, from: 3000, to: 0 },
+      skipped: { refunds: 0, credit: 0 },
     })
     const refunds = (await repository.findTransactionsOfRun(id)).filter(
       (transaction) =>
@@ -1039,12 +1042,59 @@ describe('FoodRunRepository', () => {
       SENT_AT,
     )
 
-    await repository.cancel(id, host.id, LATER)
+    const result = await repository.cancel(id, host.id, LATER)
 
+    expect(result.hostBalance).toEqual({ userId: host.id, from: 0, to: -3000 })
     expect(await balances.balanceOf(host.id)).toBe(-3000)
     expect(await repository.findRun(id)).toMatchObject({
       status: FoodRunStatus.CANCELED,
     })
+  })
+
+  it('cancel resolves the cash shares marked paid for the host to hand back', async () => {
+    const { id, host, a, c } = await seedSentScenario()
+    const d = await seedUser('Dora')
+    const [pizza, cola] = (await repository.findMenu(id)).map((item) => item.id)
+    await repository.setOwnLines(
+      id,
+      d.id,
+      { payment: FoodRunPayment.CASH, lines: lines([pizza, 1], [cola, 2]) },
+      NOW,
+    )
+    // a's balance no longer covers the share at the send, so a falls back to cash
+    await balances.seedTransaction(a.id, -4000)
+    await repository.send(id, host.id, SENT_AT)
+    await markPaid(id, a.id, true)
+    await markPaid(id, d.id, true)
+    // The host's own lines and c's unpaid cola are no money the host holds for someone else
+    await markPaid(id, host.id, true)
+
+    const result = await repository.cancel(id, host.id, LATER)
+
+    expect(result.cashToHandBack).toEqual([
+      { userId: a.id, displayName: a.username, amount: 2200 },
+      { userId: d.id, displayName: 'Dora', amount: 1550 },
+    ])
+    expect(result.cashToHandBack.some((entry) => entry.userId === c.id)).toBe(
+      false,
+    )
+    expect(await balances.balanceOf(a.id)).toBe(1000)
+  })
+
+  it('cancel reports the money of deleted users it left alone', async () => {
+    const { id, host, a, b } = await seedSentScenario()
+    await repository.send(id, host.id, SENT_AT)
+    const staff = await seedUser()
+    await usersRepository.deleteEntry(a.id)
+    await usersRepository.deleteEntry(host.id)
+
+    const result = await repository.cancel(id, staff.id, LATER)
+
+    expect(result.bookings).toEqual([
+      { userId: b.id, amount: 800, balance: { from: 0, to: 800 } },
+    ])
+    expect(result.hostBalance).toBeNull()
+    expect(result.skipped).toEqual({ refunds: 2200, credit: 3000 })
   })
 
   it('cancel refunds the participants of a run whose host was deleted', async () => {
@@ -1059,6 +1109,8 @@ describe('FoodRunRepository', () => {
       { userId: a.id, amount: 2200, balance: { from: 2800, to: 5000 } },
       { userId: b.id, amount: 800, balance: { from: 0, to: 800 } },
     ])
+    expect(result.hostBalance).toBeNull()
+    expect(result.skipped).toEqual({ refunds: 0, credit: 3000 })
     expect(await balances.balanceOf(a.id)).toBe(5000)
     expect(await balances.balanceOf(b.id)).toBe(800)
     expect(await repository.findRun(id)).toMatchObject({
@@ -1075,6 +1127,9 @@ describe('FoodRunRepository', () => {
     expect(result).toEqual({
       participantIds: [host.id, a.id, b.id, c.id],
       bookings: [],
+      cashToHandBack: [],
+      hostBalance: null,
+      skipped: { refunds: 0, credit: 0 },
     })
     expect(await repository.findTransactionsOfRun(id)).toEqual([])
     expect(await repository.findRun(id)).toMatchObject({

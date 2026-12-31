@@ -69,6 +69,9 @@ describe('notificationText', () => {
         creator: 'Neo',
         free: '2.0 GiB',
         total: '100.0 GiB',
+        host: 'Mia',
+        amount: 1550,
+        balance: -1550,
       }
 
       for (const key of Object.values(NotificationKey)) {
@@ -342,6 +345,66 @@ describe('notificationText', () => {
     expect(
       notificationText(language, NotificationKey.FOOD_RUN_PAY_CASH, params),
     ).toBe(cash)
+  })
+  it.each([
+    [
+      'de',
+      '"Pizza" wurde abgesagt. Mia schuldet dir die 15,50 €, die du bar bezahlt hast.',
+      '"Pizza" wurde abgesagt. Den Account des Hosts gibt es nicht mehr, frag die Orga nach den 15,50 €, die du bar bezahlt hast.',
+      '"Pizza" wurde abgesagt. Gib die 15,50 € zurück, die dir bar gezahlt wurden; die Seite der Sammelbestellung zeigt, wer wie viel bekommt.',
+      '"Pizza" wurde abgesagt. Die Erstattungen haben dein Guthaben auf -1.230,05 € gebracht, lade 1.230,05 € auf.',
+    ],
+    [
+      'en',
+      '"Pizza" was canceled. Mia owes you the €15.50 you paid in cash.',
+      '"Pizza" was canceled. Its host\'s account is gone, so ask the orga about the €15.50 you paid in cash.',
+      '"Pizza" was canceled. Hand back the €15.50 paid to you in cash; the food run\'s page shows who gets how much.',
+      '"Pizza" was canceled. The refunds left your balance at -€1,230.05, top up €1,230.05.',
+    ],
+  ])(
+    'fills the money of the cancel texts in %s',
+    (language, cashBack, cashBackNoHost, handBack, topUp) => {
+      const params = { title: 'Pizza', host: 'Mia', amount: 1550 }
+
+      expect(
+        notificationText(
+          language,
+          NotificationKey.FOOD_RUN_CANCELED_CASH_BACK,
+          params,
+        ),
+      ).toBe(cashBack)
+      expect(
+        notificationText(
+          language,
+          NotificationKey.FOOD_RUN_CANCELED_CASH_BACK_NO_HOST,
+          params,
+        ),
+      ).toBe(cashBackNoHost)
+      expect(
+        notificationText(
+          language,
+          NotificationKey.FOOD_RUN_CANCELED_HAND_BACK,
+          params,
+        ),
+      ).toBe(handBack)
+      expect(
+        notificationText(language, NotificationKey.FOOD_RUN_CANCELED_TOP_UP, {
+          title: 'Pizza',
+          amount: 123005,
+          balance: -123005,
+        }),
+      ).toBe(topUp)
+    },
+  )
+
+  it('leaves a money placeholder without its param as it is', () => {
+    expect(
+      notificationText('en', NotificationKey.FOOD_RUN_CANCELED_TOP_UP, {
+        title: 'Pizza',
+      }),
+    ).toBe(
+      '"Pizza" was canceled. The refunds left your balance at {balance:money}, top up {amount:money}.',
+    )
   })
 })
 

@@ -29,7 +29,10 @@ cash.
 2. **Food is here** tells everyone to come and get it.
 3. In the summary, **Mark paid** whoever paid in cash.
 
-**Cancel the run** refunds the balance payments. Cash goes back by hand.
+**Cancel the run** refunds the balance payments and takes the host's credit for them back, even when that leaves the
+host's balance below 0. Cash goes back by hand: after the cancel, the page lists whoever was marked paid in cash with
+the amount the host hands back, and what the host has to top up. The message stays until you close it, and the host and
+the cash payers are told as well.
 
 ![The printed list](../../e2e/visual/__screenshots__/darwin/pages/food-run-print.png)
 

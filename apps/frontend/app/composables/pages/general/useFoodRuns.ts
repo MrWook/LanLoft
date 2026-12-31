@@ -8,6 +8,7 @@ import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/g
 import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
 import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
 import type { PaidFoodRunBody } from '@repo/shared/src/api/general/foodRuns/paidFoodRun.schema'
+import type { StatusFoodRunPayload } from '@repo/shared/src/api/general/foodRuns/statusFoodRun.schema'
 import type {
   ListFoodRunsEntry,
   ListFoodRunsPayload,
@@ -85,8 +86,14 @@ export default function useFoodRuns() {
   const edit = async (id: number, body: EditFoodRunBody) =>
     await put(`/${id}`, body, 'edit')
 
+  // A cancel answers what it leaves to settle by hand, which the page shows whoever canceled; null when it failed.
   const setStatus = async (id: number, status: FoodRunStatus) =>
-    await put(`/${id}/status`, { status }, 'status')
+    await request<StatusFoodRunPayload>(
+      'put',
+      `/${id}/status`,
+      { status },
+      'status',
+    )
 
   const setLines = async (id: number, body: LinesFoodRunBody) =>
     await put(`/${id}/lines`, body, 'lines')

@@ -1,14 +1,19 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import {
   FoodRunStatus,
   isFoodRunStatusChangeAllowed,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import { foodRunParamsSchema } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
-import { statusFoodRunBodySchema } from '@repo/shared/src/api/general/foodRuns/statusFoodRun.schema'
+import {
+  type StatusFoodRunPayload,
+  statusFoodRunBodySchema,
+  statusFoodRunPayloadSchema,
+} from '@repo/shared/src/api/general/foodRuns/statusFoodRun.schema'
 import { auditRequest } from '../../../services/auditLog/auditContext'
-import FoodRunRepository from '../../../db/repository/FoodRuns'
+import FoodRunRepository, {
+  type FoodRunCancel,
+} from '../../../db/repository/FoodRuns'
 import { NotificationKey } from '../../../services/notifications/messages'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 import { FOOD_RUNS_MANAGE_PERMISSION } from './helper/canManageFoodRun'
@@ -16,6 +21,75 @@ import loadManagedRun from './helper/loadManagedRun'
 import rethrowFoodRunError from './helper/rethrowFoodRunError'
 
 const ORIGIN = 'foodRunsHost'
+
+interface Notification {
+  recipients: (number | null)[]
+  key: NotificationKey
+  params: Record<string, string | number>
+}
+
+// Who hears what of a cancel. A participant who paid the host in cash learns whom to ask for the money, and the host
+// learns what to hand back and what to top up when taking their credit back left their balance below 0. Everyone else
+// hears the plain cancel, the host too when the cancel leaves them nothing to settle, as it took their credit back.
+const cancelNotifications = (
+  run: {
+    readonly title: string
+    readonly host: { id: number; displayName: string } | null
+  },
+  foodRunId: number,
+  canceled: FoodRunCancel,
+  hostTopUp: number,
+): Notification[] => {
+  const { title } = run
+  const hostId = run.host?.id ?? null
+  const notifications = canceled.cashToHandBack.map((share): Notification => ({
+    recipients: [share.userId],
+    ...(run.host
+      ? {
+          key: NotificationKey.FOOD_RUN_CANCELED_CASH_BACK,
+          params: {
+            title,
+            foodRunId,
+            host: run.host.displayName,
+            amount: share.amount,
+          },
+        }
+      : {
+          key: NotificationKey.FOOD_RUN_CANCELED_CASH_BACK_NO_HOST,
+          params: { title, foodRunId, amount: share.amount },
+        }),
+  }))
+  const cashTotal = canceled.cashToHandBack.reduce(
+    (sum, share) => sum + share.amount,
+    0,
+  )
+  if (hostId !== null && cashTotal > 0) {
+    notifications.push({
+      recipients: [hostId],
+      key: NotificationKey.FOOD_RUN_CANCELED_HAND_BACK,
+      params: { title, foodRunId, amount: cashTotal },
+    })
+  }
+  if (hostId !== null && hostTopUp > 0) {
+    notifications.push({
+      recipients: [hostId],
+      key: NotificationKey.FOOD_RUN_CANCELED_TOP_UP,
+      params: { title, foodRunId, amount: hostTopUp, balance: -hostTopUp },
+    })
+  }
+  const told = new Set(notifications.flatMap((entry) => entry.recipients))
+  const others = [...new Set([...canceled.participantIds, hostId])].filter(
+    (userId) => userId !== null && !told.has(userId),
+  )
+  if (others.length > 0) {
+    notifications.push({
+      recipients: others,
+      key: NotificationKey.FOOD_RUN_CANCELED,
+      params: { title, foodRunId },
+    })
+  }
+  return notifications
+}
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -25,7 +99,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     params: foodRunParamsSchema,
     body: statusFoodRunBodySchema,
     response: {
-      200: emptyResponseTypebox,
+      200: statusFoodRunPayloadSchema,
       400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
@@ -57,8 +131,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const repository = new FoodRunRepository(fastify.db)
       const now = new Date()
-      let recipients: number[]
-      let key: NotificationKey
+      const payload: StatusFoodRunPayload = { cashToHandBack: [], hostTopUp: 0 }
+      let notifications: Notification[]
       try {
         if (status === FoodRunStatus.ORDERED) {
           const sent = await repository.send(id, user.userId, now)
@@ -70,28 +144,55 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             },
           })
           // The plan puts the host's own lines into cash, but that is money the host collects, not pays
-          recipients = sent.cash.filter((userId) => userId !== run.host?.id)
-          key = NotificationKey.FOOD_RUN_PAY_CASH
+          notifications = [
+            {
+              recipients: sent.cash.filter((userId) => userId !== run.host?.id),
+              key: NotificationKey.FOOD_RUN_PAY_CASH,
+              params: { title: run.title, foodRunId: id },
+            },
+          ]
         } else if (status === FoodRunStatus.CANCELED) {
           const canceled = await repository.cancel(id, user.userId, now)
+          const { hostBalance } = canceled
+          payload.cashToHandBack = canceled.cashToHandBack
+          payload.hostTopUp =
+            hostBalance && hostBalance.to < 0 ? -hostBalance.to : 0
           auditRequest(request, {
             change: {
               status: { from: run.status, to: FoodRunStatus.CANCELED },
               bookings: canceled.bookings,
+              ...(canceled.cashToHandBack.length > 0
+                ? { cashToHandBack: canceled.cashToHandBack }
+                : {}),
+              ...(hostBalance
+                ? {
+                    hostBalance: { from: hostBalance.from, to: hostBalance.to },
+                  }
+                : {}),
             },
           })
-          // The cancel takes the host's credit back, so the host hears of it too; the notifier skips the actor
-          recipients = [
-            ...new Set([
-              ...canceled.participantIds,
-              ...(run.host ? [run.host.id] : []),
-            ]),
-          ]
-          key = NotificationKey.FOOD_RUN_CANCELED
+          // Money of a deleted user lands on no balance, which nobody would learn without the log
+          if (canceled.skipped.refunds > 0 || canceled.skipped.credit > 0) {
+            fastify.log.warn(
+              { foodRunId: id, ...canceled.skipped },
+              'The food run booked money of a deleted user, so the cancel skipped its refund',
+            )
+          }
+          notifications = cancelNotifications(
+            run,
+            id,
+            canceled,
+            payload.hostTopUp,
+          )
         } else if (status === FoodRunStatus.DELIVERED) {
           await repository.setStatus(id, FoodRunStatus.DELIVERED, now)
-          recipients = run.people.map((person) => person.userId)
-          key = NotificationKey.FOOD_RUN_ARRIVED
+          notifications = [
+            {
+              recipients: run.people.map((person) => person.userId),
+              key: NotificationKey.FOOD_RUN_ARRIVED,
+              params: { title: run.title, foodRunId: id },
+            },
+          ]
         } else {
           throw fastify.customErrors.foodRunStatusInvalid({ origin: ORIGIN })
         }
@@ -99,13 +200,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         return rethrowFoodRunError(fastify, error, ORIGIN)
       }
 
-      // The notifier logs a failing push itself and never throws, so the stored change answers 200
-      await fastify.notifier.notify(
-        recipients,
-        key,
-        { title: run.title, foodRunId: id },
-        user.userId,
-      )
+      // The notifier logs a failing push itself and never throws, so the stored change answers 200; it skips the actor
+      for (const notification of notifications) {
+        await fastify.notifier.notify(
+          notification.recipients,
+          notification.key,
+          notification.params,
+          user.userId,
+        )
+      }
+      return payload
     },
   )
 }

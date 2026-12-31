@@ -2809,6 +2809,13 @@
         "sendWarning": "The run closes for changes, and every share paid from a balance is charged now.",
         "more": "More actions"
       },
+      "settlement": {
+        "handBackOwn": "The cancel booked none of the cash paid to you. Hand it back:",
+        "handBackHost": "The cancel booked none of the cash paid to {host}, who has to hand it back:",
+        "handBackNoHost": "The cancel booked none of the cash paid to the host, whose account is gone. It goes back to:",
+        "topUpOwn": "Your balance is below 0 after the cancel. Top up {amount}.",
+        "topUpHost": "{host}'s balance is below 0 after the cancel. They have to top up {amount}."
+      },
       "join": {
         "title": "Your order",
         "note": "Note",
