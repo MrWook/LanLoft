@@ -21,6 +21,7 @@ const tournamentDetailsSettings = Type.Object({
   pointsLoss: Type.Number(),
   rounds: Type.Number(),
   pointsPerRank: Type.Array(Type.Number()),
+  topCut: Type.Number(),
 })
 
 const tournamentDetailsTournament = Type.Object({

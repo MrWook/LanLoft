@@ -73,6 +73,7 @@ describe('toTournamentDetails', () => {
         pointsLoss: 0,
         rounds: 3,
         pointsPerRank: [10, 8, 6, 5, 4, 3, 2, 1],
+        topCut: 0,
       },
       createdAt: '2019-11-20T10:00:00.000Z',
     })

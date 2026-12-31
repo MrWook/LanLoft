@@ -123,11 +123,14 @@ interface Scenario {
 }
 
 const scenarios: Scenario[] = [
-  ...Object.values(TournamentMode).map((mode) => ({
-    name: `${mode} with default settings`,
-    mode,
-    settings: {},
-  })),
+  // A Swiss tournament has only round 1 until settle draws the next rounds, so it can't be played to the end yet
+  ...Object.values(TournamentMode)
+    .filter((mode) => mode !== TournamentMode.SWISS)
+    .map((mode) => ({
+      name: `${mode} with default settings`,
+      mode,
+      settings: {},
+    })),
   {
     name: 'single elimination, 4 teams per match, 2 advance',
     mode: SINGLE_ELIMINATION,

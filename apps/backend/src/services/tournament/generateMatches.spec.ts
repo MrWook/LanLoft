@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   TournamentMatchStage,
+  TournamentMatchStatus,
   TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import {
@@ -185,6 +186,35 @@ describe('generateMatches', () => {
   })
 })
 
+describe('swiss', () => {
+  it('starts with round 1 alone, ready to play', () => {
+    const matches = generate(TournamentMode.SWISS, 6)
+
+    expect(matches).toHaveLength(3)
+    expect(
+      matches.every(
+        (match) =>
+          match.stage === TournamentMatchStage.ROUND &&
+          match.round === 1 &&
+          match.status === TournamentMatchStatus.READY,
+      ),
+    ).toBe(true)
+    expect(matches.map(teamsBySlot)).toEqual([
+      [101, 104],
+      [102, 105],
+      [103, 106],
+    ])
+  })
+
+  it('keeps the bye of round 1 done', () => {
+    const matches = generate(TournamentMode.SWISS, 5)
+    const byes = matches.filter((match) => match.isBye)
+
+    expect(byes.map(teamsBySlot)).toEqual([[105]])
+    expect(byes.at(0)?.status).toBe(TournamentMatchStatus.DONE)
+  })
+})
+
 describe('checkStart', () => {
   it('refuses fewer than 2 teams in every mode', () => {
     for (const mode of Object.values(TournamentMode)) {
@@ -203,6 +233,28 @@ describe('checkStart', () => {
         expect(checkStart(mode, settingsOf(mode), 2)).toBeNull()
       }
     }
+  })
+
+  describe('swiss', () => {
+    it('refuses more rounds than teams minus one', () => {
+      expect(
+        checkStart(
+          TournamentMode.SWISS,
+          settingsOf(TournamentMode.SWISS, { rounds: 4 }),
+          4,
+        ),
+      ).toBe(ErrorCodes.tournamentSettingsInvalid)
+    })
+
+    it('accepts as many rounds as teams minus one', () => {
+      expect(
+        checkStart(
+          TournamentMode.SWISS,
+          settingsOf(TournamentMode.SWISS, { rounds: 3 }),
+          4,
+        ),
+      ).toBeNull()
+    })
   })
 
   describe('groupsPlayoffs', () => {

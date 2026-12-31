@@ -7,6 +7,7 @@ import {
 import {
   getResultKind,
   resolveTournamentSettings,
+  swissRoundCount,
   validateTournamentSettings,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 
@@ -26,6 +27,7 @@ describe('resolveTournamentSettings', () => {
       pointsLoss: 0,
       rounds: 3,
       pointsPerRank: [10, 8, 6, 5, 4, 3, 2, 1],
+      topCut: 0,
     })
     expect(DEFAULT_POINTS_PER_RANK).toEqual([10, 8, 6, 5, 4, 3, 2, 1])
   })
@@ -48,6 +50,7 @@ describe('resolveTournamentSettings', () => {
     TournamentMode.DOUBLE_ELIMINATION,
     TournamentMode.ROUND_ROBIN,
     TournamentMode.GROUPS_PLAYOFFS,
+    TournamentMode.SWISS,
   ])('forces 1v1 in %s', (mode) => {
     const settings = resolveTournamentSettings(mode, {
       matchSize: 4,
@@ -67,6 +70,56 @@ describe('resolveTournamentSettings', () => {
     expect(settings.matchSize).toBe(4)
     expect(settings.advancePerMatch).toBe(2)
     expect(settings.pointsPerRank).toEqual([5, 3])
+  })
+})
+
+describe('the settings of a Swiss tournament', () => {
+  const roundsOf = (teamCount?: number) =>
+    resolveTournamentSettings(TournamentMode.SWISS, {}, teamCount).rounds
+
+  it('defaults rounds to log2 of the teams', () => {
+    expect(roundsOf(8)).toBe(3)
+    expect(roundsOf(9)).toBe(4)
+    expect(roundsOf(64)).toBe(6)
+    expect(roundsOf(3)).toBe(2)
+    expect(roundsOf(2)).toBe(1)
+  })
+
+  it('leaves the rounds open until the teams are known', () => {
+    expect(roundsOf()).toBe(0)
+    expect(swissRoundCount(0, 8)).toBe(3)
+    expect(swissRoundCount(5, 8)).toBe(5)
+  })
+
+  it('keeps the given rounds', () => {
+    expect(
+      resolveTournamentSettings(TournamentMode.SWISS, { rounds: 5 }, 8).rounds,
+    ).toBe(5)
+  })
+
+  it('refuses more rounds than teams minus one', () => {
+    expect(
+      validateTournamentSettings(TournamentMode.SWISS, { rounds: 4 }, 4),
+    ).toBe(false)
+    expect(
+      validateTournamentSettings(TournamentMode.SWISS, { rounds: 3 }, 4),
+    ).toBe(true)
+    // Without the teams any number of rounds the schema allows passes, the start checks it again
+    expect(
+      validateTournamentSettings(TournamentMode.SWISS, { rounds: 20 }),
+    ).toBe(true)
+  })
+
+  it.each([0, 2, 4, 8])('accepts a top cut of 0, 2, 4 or 8 (%i)', (topCut) => {
+    expect(validateTournamentSettings(TournamentMode.SWISS, { topCut })).toBe(
+      true,
+    )
+  })
+
+  it.each([1, 3, 6])('refuses a top cut of %i', (topCut) => {
+    expect(validateTournamentSettings(TournamentMode.SWISS, { topCut })).toBe(
+      false,
+    )
   })
 })
 

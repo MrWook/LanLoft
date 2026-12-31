@@ -6,6 +6,7 @@ export enum TournamentMode {
   FFA_RANK_POINTS = 'ffaRankPoints',
   FFA_SCORE = 'ffaScore',
   ROUND_ROBIN = 'roundRobin',
+  SWISS = 'swiss',
 }
 
 export enum TournamentStatus {
@@ -21,6 +22,8 @@ export enum TournamentTeamStatus {
   CHECKED_IN = 'checkedIn',
   PLAYING = 'playing',
   NOT_STARTED = 'notStarted',
+  // Left a running Swiss tournament: it stays in the standings, but is drawn no more
+  WITHDRAWN = 'withdrawn',
 }
 
 export enum TournamentMatchStatus {

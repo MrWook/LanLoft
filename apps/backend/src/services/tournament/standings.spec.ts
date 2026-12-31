@@ -3,7 +3,10 @@ import {
   TournamentMatchStage,
   TournamentMatchStatus,
   TournamentMode,
+  TournamentStatus,
+  TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   find,
   play,
@@ -12,8 +15,13 @@ import {
   teamsBySlot,
   tournamentOf,
 } from '~/tests/tournament/engine'
-import { computeStandings, isTournamentFinished } from './standings'
-import type { EngineMatch, EngineTournament } from './types'
+import { createMatch } from './matchKey'
+import {
+  computeStandings,
+  isTournamentFinished,
+  swissStandings,
+} from './standings'
+import type { EngineMatch, EngineTournament, TournamentState } from './types'
 
 const { BRACKET, GRAND_FINAL, PLACEMENT, GROUP, ROUND } = TournamentMatchStage
 
@@ -667,5 +675,285 @@ describe('isTournamentFinished', () => {
 
       expect(tournament).toEqual(before)
     })
+  })
+})
+
+describe('swissStandings', () => {
+  type SwissTeamOf = [id: number, seed: number, status?: TournamentTeamStatus]
+
+  const stateOf = (
+    teams: SwissTeamOf[],
+    matches: EngineMatch[],
+  ): TournamentState => ({
+    mode: TournamentMode.SWISS,
+    status: TournamentStatus.RUNNING,
+    settings: resolveTournamentSettings(TournamentMode.SWISS, {}),
+    minTeamSize: 1,
+    teams: teams.map(([id, seed, status]) => ({
+      id,
+      seed,
+      status: status ?? TournamentTeamStatus.PLAYING,
+      memberUserIds: [],
+    })),
+    matches,
+  })
+
+  // A done match of a Swiss round between two teams, ranks in slot order
+  const done = (
+    round: number,
+    position: number,
+    teamIds: [number, number],
+    ranks: [number, number],
+  ): EngineMatch =>
+    createMatch({
+      stage: ROUND,
+      group: null,
+      round,
+      position,
+      status: TournamentMatchStatus.DONE,
+      teams: teamIds.map((teamId, slot) => ({
+        teamId,
+        slot,
+        score: null,
+        rank: ranks[slot],
+      })),
+    })
+
+  const won = (
+    round: number,
+    position: number,
+    winner: number,
+    loser: number,
+  ): EngineMatch => done(round, position, [winner, loser], [1, 2])
+
+  const bye = (round: number, position: number, teamId: number) =>
+    createMatch({
+      stage: ROUND,
+      group: null,
+      round,
+      position,
+      status: TournamentMatchStatus.DONE,
+      isBye: true,
+      teams: [{ teamId, slot: 0, score: null, rank: 1 }],
+    })
+
+  const rowOfSwiss = (state: TournamentState, teamId: number) =>
+    swissStandings(state).find((row) => row.teamId === teamId)!
+
+  it('ranks by points then Buchholz', () => {
+    // 4 and 3 both won once, but 4 played the leader and 3 the last
+    const state = stateOf(
+      [
+        [1, 1],
+        [2, 2],
+        [3, 3],
+        [4, 4],
+      ],
+      [won(1, 0, 1, 2), won(1, 1, 4, 3), won(2, 0, 1, 4), won(2, 1, 3, 2)],
+    )
+
+    expect(
+      swissStandings(state).map((row) => [
+        row.teamId,
+        row.rank,
+        row.points,
+        row.buchholz,
+      ]),
+    ).toEqual([
+      [1, 1, 2, 1],
+      [4, 2, 1, 3],
+      [3, 3, 1, 1],
+      [2, 4, 0, 3],
+    ])
+  })
+
+  it('uses median Buchholz before Sonneborn-Berger', () => {
+    // 1 and 2 each won once and share a Buchholz of 5: 1 met 3, 1 and 1 point, 2 met 1, 2 and 2 points. Without its
+    // best and worst opponent 2 is ahead, though 1 beat the strongest team.
+    const state = stateOf(
+      Array.from({ length: 14 }, (_, index): SwissTeamOf => [
+        index + 1,
+        index + 1,
+      ]),
+      [
+        won(1, 0, 1, 3),
+        won(2, 0, 4, 1),
+        won(3, 0, 5, 1),
+        won(1, 1, 2, 8),
+        won(2, 1, 6, 2),
+        won(3, 1, 7, 2),
+        won(2, 2, 3, 9),
+        won(3, 2, 3, 10),
+        won(4, 0, 3, 11),
+        won(3, 3, 6, 12),
+        won(1, 2, 7, 13),
+        won(2, 3, 8, 14),
+      ],
+    )
+    const first = rowOfSwiss(state, 1)
+    const second = rowOfSwiss(state, 2)
+
+    expect([first.points, first.buchholz, first.medianBuchholz]).toEqual([
+      1, 5, 1,
+    ])
+    expect([second.points, second.buchholz, second.medianBuchholz]).toEqual([
+      1, 5, 2,
+    ])
+    expect(first.sonnebornBerger).toBeGreaterThan(second.sonnebornBerger)
+    expect(second.rank).toBeLessThan(first.rank)
+  })
+
+  it('uses Sonneborn-Berger before the seed', () => {
+    // 1 and 2 each won once and share a Buchholz of 2, but 2 beat a team with a point and 1 a team without one
+    const state = stateOf(
+      Array.from({ length: 8 }, (_, index): SwissTeamOf => [
+        index + 1,
+        index + 1,
+      ]),
+      [
+        won(1, 0, 1, 3),
+        won(2, 0, 4, 1),
+        won(1, 1, 4, 7),
+        won(1, 2, 2, 5),
+        won(2, 1, 6, 2),
+        won(2, 2, 5, 8),
+      ],
+    )
+
+    expect(rowOfSwiss(state, 1).buchholz).toBe(rowOfSwiss(state, 2).buchholz)
+    expect(rowOfSwiss(state, 2).sonnebornBerger).toBe(1)
+    expect(rowOfSwiss(state, 1).sonnebornBerger).toBe(0)
+    expect(rowOfSwiss(state, 2).rank).toBeLessThan(rowOfSwiss(state, 1).rank)
+  })
+
+  it('decides a full tie by seed', () => {
+    const state = stateOf(
+      [
+        [101, 2],
+        [102, 1],
+      ],
+      [done(1, 0, [101, 102], [1, 1])],
+    )
+
+    expect(swissStandings(state).map((row) => [row.teamId, row.rank])).toEqual([
+      [102, 1],
+      [101, 2],
+    ])
+  })
+
+  it('counts a draw as a half', () => {
+    const state = stateOf(
+      [
+        [1, 1],
+        [2, 2],
+        [3, 3],
+        [4, 4],
+      ],
+      [done(1, 0, [1, 2], [1, 1]), won(1, 1, 3, 4)],
+    )
+
+    expect(
+      swissStandings(state).map((row) => [
+        row.teamId,
+        row.points,
+        row.sonnebornBerger,
+      ]),
+    ).toEqual([
+      [3, 1, 0],
+      [1, 0.5, 0.25],
+      [2, 0.5, 0.25],
+      [4, 0, 0],
+    ])
+  })
+
+  it('counts a bye as a win without an opponent', () => {
+    const state = stateOf(
+      [
+        [1, 1],
+        [2, 2],
+        [3, 3],
+      ],
+      [won(1, 0, 1, 2), bye(1, 1, 3)],
+    )
+
+    expect(rowOfSwiss(state, 3)).toMatchObject({
+      points: 1,
+      buchholz: 0,
+      sonnebornBerger: 0,
+    })
+  })
+
+  it('counts the rounds after a drop-out as losses without an opponent', () => {
+    const state = stateOf(
+      [
+        [1, 1],
+        [2, 2, TournamentTeamStatus.WITHDRAWN],
+        [3, 3],
+        [4, 4],
+      ],
+      [won(1, 0, 2, 1), won(1, 1, 3, 4), won(2, 0, 3, 1), bye(2, 1, 4)],
+    )
+
+    expect(rowOfSwiss(state, 2)).toMatchObject({ points: 1, buchholz: 0 })
+    // 1 lost to 2 and 3, whose points count, the rounds 2 missed count for nobody
+    expect(rowOfSwiss(state, 1).buchholz).toBe(3)
+    expect(swissStandings(state).map((row) => row.teamId)).toContain(2)
+  })
+
+  it('counts the Swiss rounds only', () => {
+    const state = stateOf(
+      [
+        [1, 1],
+        [2, 2],
+      ],
+      [
+        won(1, 0, 1, 2),
+        createMatch({
+          stage: BRACKET,
+          group: null,
+          round: 2,
+          position: 0,
+          status: TournamentMatchStatus.DONE,
+          teams: [
+            { teamId: 2, slot: 0, score: null, rank: 1 },
+            { teamId: 1, slot: 1, score: null, rank: 2 },
+          ],
+        }),
+      ],
+    )
+
+    expect(rowOfSwiss(state, 1).points).toBe(1)
+    expect(rowOfSwiss(state, 2).points).toBe(0)
+  })
+})
+
+describe('computeStandings of a Swiss tournament', () => {
+  it('shows the Swiss table as the standings', () => {
+    const start = tournamentOf(TournamentMode.SWISS, 4)
+    const played = start.matches.reduce(
+      (current, match) =>
+        playBySeed(
+          current,
+          current.matches.find((candidate) => candidate.key === match.key)!,
+        ),
+      start,
+    )
+
+    expect(placesOf(start)).toEqual([null, null, null, null])
+    expect(
+      computeStandings(played).map((row) => [
+        row.teamId,
+        row.place,
+        row.points,
+        row.wins,
+        row.losses,
+        row.roundValues,
+      ]),
+    ).toEqual([
+      [101, 1, 1, 1, 0, [1]],
+      [102, 2, 1, 1, 0, [1]],
+      [103, 3, 0, 0, 1, [0]],
+      [104, 4, 0, 0, 1, [0]],
+    ])
   })
 })
