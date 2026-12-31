@@ -435,6 +435,32 @@ describe('screen page', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 
+  it('should refetch the poll when it closes while the screen is open', async () => {
+    configure(['poll'])
+    // closes in a minute, the open list carries no counts
+    data.polls = [poll('2019-11-22T13:01:00.000Z')]
+    await renderPage()
+    expect(screen.getAllByTestId('screen-poll-option')).toHaveLength(2)
+
+    data.polls = [
+      {
+        ...poll('2019-11-22T13:01:00.000Z'),
+        items: [
+          { id: 1, name: 'Quake', votes: 3 },
+          { id: 2, name: 'Unreal', votes: 1 },
+        ],
+      },
+    ]
+    await vi.advanceTimersByTimeAsync(61_000)
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('screen-poll-result')[0]).toHaveTextContent(
+        '3',
+      )
+    })
+    expect(screen.getAllByTestId('screen-poll-winner')).toHaveLength(1)
+  })
+
   it('should count the livestream as empty without a url and show it with one', async () => {
     configure(['livestream'])
     await renderPage()

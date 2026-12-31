@@ -189,6 +189,22 @@ const announcement = computed(
 const shownPoll = computed(() =>
   pickScreenPoll(polls.value?.polls ?? [], now.value),
 )
+// An open poll arrives without counts, and nothing is pushed when it expires, so the clock refetches once the shown
+// poll is closed but still lacks them. Should the answer still lack them, it tries again after a while.
+let pollRefreshedAt: number | null = null
+watch(shownPoll, (picked) => {
+  const lacksCounts =
+    picked?.isClosed && picked.poll.items.some((item) => item.votes === null)
+  if (!lacksCounts) {
+    return
+  }
+  const current = now.value.getTime()
+  if (pollRefreshedAt !== null && current - pollRefreshedAt < dutyRetryDelay) {
+    return
+  }
+  pollRefreshedAt = current
+  void pollList.refresh()
+})
 const dutyRunning = computed(() => duty.value?.running ?? [])
 const dutyNext = computed(() => duty.value?.next ?? null)
 // The home page lists the reported and disputed matches as well, with their status. The hall needs only what is being
