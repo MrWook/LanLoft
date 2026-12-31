@@ -21,6 +21,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           name: party.name,
           start: party.start.toISOString(),
           end: party.end.toISOString(),
+          attendees: party.attendees,
+          tournaments: party.tournaments,
         })),
       }
     },

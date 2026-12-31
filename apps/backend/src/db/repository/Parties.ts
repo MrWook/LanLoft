@@ -8,9 +8,13 @@ class PartiesRepository {
     this.db = db
   }
 
-  // The list leaves out the recap, which is the bulk of a row, and puts the newest party first.
+  // The list leaves out the recap, which is the bulk of a row, and puts the newest party first. It reads only the two
+  // numbers the Hall of Fame shows on a party's card out of it, so a card says more than the dates.
   async findAll(): Promise<
-    Pick<PartiesTable, 'id' | 'name' | 'start' | 'end'>[]
+    (Pick<PartiesTable, 'id' | 'name' | 'start' | 'end'> & {
+      attendees: number
+      tournaments: number
+    })[]
   > {
     return await this.db
       .select({
@@ -18,6 +22,14 @@ class PartiesRepository {
         name: partiesTable.name,
         start: partiesTable.start,
         end: partiesTable.end,
+        attendees:
+          sql<number>`coalesce(cast(json_value(${partiesTable.recap}, '$.attendees.registered') as unsigned), 0)`.mapWith(
+            Number,
+          ),
+        tournaments:
+          sql<number>`coalesce(json_length(${partiesTable.recap}, '$.tournaments'), 0)`.mapWith(
+            Number,
+          ),
       })
       .from(partiesTable)
       .orderBy(desc(partiesTable.start), desc(partiesTable.id))

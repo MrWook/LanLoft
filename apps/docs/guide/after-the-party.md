@@ -11,7 +11,8 @@ next one".
 - **Pay out the balances** at the [counter](./orders#balances-and-cards) and settle unpaid orders. The archive deletes
   open money.
 - **Hand back lent things** from the [notice board](./board).
-- Look at **Party → Recap**: it shows the party as the archive will store it.
+- Look at **Party → Recap**: below the Hall of Fame of the past parties, **This party so far** shows it as the
+  archive will store it.
 
 ## Archive
 

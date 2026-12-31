@@ -16,13 +16,15 @@ describe('GET /general/parties', () => {
     ])
   })
 
-  it('lists the archived parties without their recaps', async () => {
+  it('lists the archived parties with the numbers of their cards, not their recaps', async () => {
     vi.spyOn(PartiesRepository.prototype, 'findAll').mockResolvedValue([
       {
         id: 2,
         name: 'LanLoft 2026',
         start: new Date('2026-11-20T00:00:00.000Z'),
         end: new Date('2026-11-22T00:00:00.000Z'),
+        attendees: 42,
+        tournaments: 3,
       },
     ])
     const app = await setupPartiesApp(listRoute)
@@ -37,6 +39,8 @@ describe('GET /general/parties', () => {
           name: 'LanLoft 2026',
           start: '2026-11-20T00:00:00.000Z',
           end: '2026-11-22T00:00:00.000Z',
+          attendees: 42,
+          tournaments: 3,
         },
       ],
     })

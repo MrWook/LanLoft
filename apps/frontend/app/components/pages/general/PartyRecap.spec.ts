@@ -85,14 +85,24 @@ const money: PartyRecap['money'] = {
   },
 }
 
+// The default $t returns the key alone, so the counts of the plural texts would not show.
+const withNamed = {
+  global: {
+    mocks: {
+      $t: (key: string, named?: Record<string, unknown>) =>
+        named ? `${key} ${Object.values(named).map(String).join(' ')}` : key,
+    },
+  },
+}
+
 describe('PartyRecap', () => {
   it('should render top games, podiums, polls and orders', () => {
-    renderComponent(PartyRecapView, { props: { recap } })
+    renderComponent(PartyRecapView, { props: { recap }, ...withNamed })
 
     const games = screen.getAllByTestId('recap-game')
     expect(games).toHaveLength(2)
     expect(games[0]).toHaveTextContent('Counter-Strike 2')
-    expect(games[0]).toHaveTextContent('12')
+    expect(games[0]).toHaveTextContent('pages.recap.players 12')
 
     const tournaments = screen.getAllByTestId('recap-tournament')
     expect(tournaments).toHaveLength(3)
@@ -108,12 +118,15 @@ describe('PartyRecap', () => {
     const poll = screen.getByTestId('recap-poll')
     expect(poll).toHaveTextContent('Pizza or burger?')
     expect(poll).toHaveTextContent('Pizza')
-    expect(poll).toHaveTextContent('9')
+    expect(poll).toHaveTextContent('pages.recap.votes 9')
 
     const orders = screen.getByTestId('recap-orders')
     expect(orders).toHaveTextContent('31')
     expect(orders).toHaveTextContent('Cola')
-    expect(orders).toHaveTextContent('40')
+    expect(orders).toHaveTextContent('pages.recap.pieces 40')
+    expect(screen.getByTestId('recap-top-items')).toHaveTextContent(
+      'pages.recap.topItems',
+    )
 
     expect(screen.getByTestId('recap-attendees')).toHaveTextContent('40')
     expect(screen.getByTestId('recap-attendees')).toHaveTextContent('35')
@@ -134,6 +147,103 @@ describe('PartyRecap', () => {
     expect(places[1].querySelector('.v-icon')).toHaveClass(
       'text-brown-lighten-1',
     )
+  })
+
+  // The colour of the medal alone tells the place to nobody who can't see it.
+  it('should name each place in words', () => {
+    renderComponent(PartyRecapView, { props: { recap }, ...withNamed })
+
+    const labels = within(
+      screen.getAllByTestId('recap-tournament')[2],
+    ).getAllByTestId('recap-place-label')
+
+    expect(labels.map((label) => label.textContent.trim())).toEqual([
+      'pages.recap.place 1',
+      'pages.recap.place 3',
+    ])
+  })
+
+  it('should list the choices of a poll by votes with their share and mark the winner', () => {
+    renderComponent(PartyRecapView, {
+      props: {
+        recap: {
+          ...recap,
+          polls: [
+            {
+              question: 'Breakfast?',
+              options: [
+                { label: 'Rolls', votes: 1 },
+                { label: 'Cereal', votes: 6 },
+                { label: 'Nothing', votes: 3 },
+              ],
+            },
+          ],
+        },
+      },
+      ...withNamed,
+    })
+
+    const options = screen.getAllByTestId('recap-poll-option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      expect.stringContaining('Cereal'),
+      expect.stringContaining('Nothing'),
+      expect.stringContaining('Rolls'),
+    ])
+    expect(options[0]).toHaveTextContent(/pages\.recap\.votes 6 · 60\s?%/)
+    expect(options[2]).toHaveTextContent(/pages\.recap\.votes 1 · 10\s?%/)
+    expect(
+      within(options[0]).getByTestId('recap-poll-winner'),
+    ).toBeInTheDocument()
+    expect(options[0]).toHaveTextContent('pages.recap.pollWinner')
+    expect(
+      within(options[1]).queryByTestId('recap-poll-winner'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should mark every choice of a tie as a winner and keep their order', () => {
+    renderComponent(PartyRecapView, {
+      props: {
+        recap: {
+          ...recap,
+          polls: [
+            {
+              question: 'Pizza or burger?',
+              options: [
+                { label: 'Pizza', votes: 4 },
+                { label: 'Burger', votes: 4 },
+              ],
+            },
+          ],
+        },
+      },
+    })
+
+    const options = screen.getAllByTestId('recap-poll-option')
+    expect(options[0]).toHaveTextContent('Pizza')
+    expect(options[1]).toHaveTextContent('Burger')
+    expect(screen.getAllByTestId('recap-poll-winner')).toHaveLength(2)
+  })
+
+  it('should name no winner and no share of a poll nobody voted in', () => {
+    renderComponent(PartyRecapView, {
+      props: {
+        recap: {
+          ...recap,
+          polls: [
+            {
+              question: 'Pizza or burger?',
+              options: [
+                { label: 'Pizza', votes: 0 },
+                { label: 'Burger', votes: 0 },
+              ],
+            },
+          ],
+        },
+      },
+    })
+
+    expect(screen.queryByTestId('recap-poll-winner')).not.toBeInTheDocument()
+    expect(screen.getByTestId('recap-poll')).not.toHaveTextContent('%')
   })
 
   it('should give a shared third place to the teams that tie on it', () => {
@@ -208,6 +318,36 @@ describe('PartyRecap', () => {
     renderComponent(PartyRecapView, { props: { recap } })
 
     expect(screen.queryByTestId('recap-sponsors')).not.toBeInTheDocument()
+  })
+
+  it('should word the empty states of an archived party as over', () => {
+    renderComponent(PartyRecapView, { props: { recap: empty } })
+
+    expect(screen.getByTestId('recap-games-empty')).toHaveTextContent(
+      'pages.recap.noGames',
+    )
+    expect(screen.getByTestId('recap-games-empty')).not.toHaveTextContent(
+      'pages.recap.noGamesLive',
+    )
+    expect(screen.getByText('pages.recap.topGames')).toBeInTheDocument()
+  })
+
+  it('should word the empty states of the running party as still to come', () => {
+    renderComponent(PartyRecapView, { props: { recap: empty, isLive: true } })
+
+    expect(screen.getByText('pages.recap.topGamesLive')).toBeInTheDocument()
+    expect(screen.getByTestId('recap-games-empty')).toHaveTextContent(
+      'pages.recap.noGamesLive',
+    )
+    expect(screen.getByTestId('recap-tournaments-empty')).toHaveTextContent(
+      'pages.recap.noTournamentsLive',
+    )
+    expect(screen.getByTestId('recap-polls-empty')).toHaveTextContent(
+      'pages.recap.noPollsLive',
+    )
+    expect(screen.getByTestId('recap-orders-empty')).toHaveTextContent(
+      'pages.recap.noOrdersLive',
+    )
   })
 
   it('should show empty states', () => {

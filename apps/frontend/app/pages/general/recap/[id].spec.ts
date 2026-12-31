@@ -105,6 +105,15 @@ describe('archived party page', () => {
     expect(screen.getByTestId('load-failed')).toBeInTheDocument()
   })
 
+  it('should show a spinner while the party loads', async () => {
+    vi.mocked(useApiCall).mockReturnValue(new Promise(() => undefined))
+    renderComponent(PartyPage)
+
+    expect(await screen.findByTestId('party-loading')).toBeInTheDocument()
+    expect(screen.queryByTestId('party-not-found')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('party-recap')).not.toBeInTheDocument()
+  })
+
   it('should not ask the server for an id that is no number', async () => {
     useRoute().params.id = 'abc'
     renderComponent(PartyPage)

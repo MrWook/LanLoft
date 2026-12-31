@@ -4,19 +4,8 @@
       <LayoutWidgetPageHeader name="recap" />
     </VCol>
 
-    <template v-if="live">
-      <VCol cols="12">
-        <h2 class="text-h6">{{ $t('pages.recap.live') }}</h2>
-        <p class="text-body-2 text-medium-emphasis">
-          {{ $t('pages.recap.liveHint') }}
-        </p>
-      </VCol>
-      <VCol cols="12" data-testid="recap-live">
-        <PartyRecap :recap="live" />
-      </VCol>
-    </template>
-
-    <!-- The archived parties come from their own request, so they show even when the live recap failed to load. -->
+    <!-- The archived parties come first, as their cards are short and the live recap is long, and from their own request,
+         so they show even when the live recap failed to load. -->
     <VCol cols="12">
       <h2 class="text-h6">{{ $t('pages.recap.hallOfFame') }}</h2>
     </VCol>
@@ -38,6 +27,26 @@
                   {{ formatPartyDate(party.end, locale) }}
                 </span>
               </div>
+              <p
+                class="text-body-2 text-medium-emphasis mt-2 mb-0"
+                data-testid="hall-of-fame-numbers"
+              >
+                {{
+                  $t(
+                    'pages.recap.attendeeCount',
+                    { count: party.attendees },
+                    party.attendees,
+                  )
+                }}
+                ·
+                {{
+                  $t(
+                    'pages.recap.tournamentCount',
+                    { count: party.tournaments },
+                    party.tournaments,
+                  )
+                }}
+              </p>
             </template>
           </LayoutWidget>
         </NuxtLink>
@@ -58,6 +67,18 @@
         :aria-label="$t('pages.recap.loading')"
       />
     </VCol>
+
+    <template v-if="live">
+      <VCol cols="12">
+        <h2 class="text-h6">{{ $t('pages.recap.live') }}</h2>
+        <p class="text-body-2 text-medium-emphasis">
+          {{ $t('pages.recap.liveHint') }}
+        </p>
+      </VCol>
+      <VCol cols="12" data-testid="recap-live">
+        <PartyRecap :recap="live" is-live />
+      </VCol>
+    </template>
   </VRow>
 </template>
 

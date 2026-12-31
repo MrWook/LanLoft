@@ -34,6 +34,13 @@
     <VCol v-else-if="loadState === 'failed'" cols="12">
       <LoadFailed :on-retry="load" />
     </VCol>
+    <!-- The party loads in the browser, so the server renders this too. -->
+    <VCol v-else cols="12" data-testid="party-loading">
+      <VProgressCircular
+        indeterminate
+        :aria-label="$t('pages.recap.loadingParty')"
+      />
+    </VCol>
   </VRow>
 </template>
 

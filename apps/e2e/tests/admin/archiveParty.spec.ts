@@ -200,7 +200,8 @@ test('the recap of an archived party shows what the party had at its end', async
     .getByTestId('recap-live')
     .getByTestId('recap-tournament')
     .filter({ hasText: base })
-  await expect(liveTournament.getByTestId('recap-place').first()).toHaveText(
+  // Each row names its place next to the team, so the team is only part of the text
+  await expect(liveTournament.getByTestId('recap-place').first()).toContainText(
     first,
   )
 
@@ -233,8 +234,11 @@ test('the recap of an archived party shows what the party had at its end', async
     .getByTestId('recap-tournament')
     .filter({ hasText: base })
   const places = tournament.getByTestId('recap-place')
-  await expect(places.first()).toHaveText(first)
-  await expect(places.nth(1)).toHaveText(second)
+  await expect(places.first()).toContainText(first)
+  await expect(places.first()).toContainText(
+    recapLabels.place.replace('{place}', '1'),
+  )
+  await expect(places.nth(1)).toContainText(second)
   await expect(page.getByTestId('recap-attendees')).toBeVisible()
 
   await page.getByRole('link', { name: recapLabels.back }).click()

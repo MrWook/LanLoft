@@ -77,14 +77,43 @@ describe('PartiesRepository', () => {
         name: 'Recent',
         start: new Date('2025-05-01T10:00:00Z'),
         end: new Date('2025-05-03T10:00:00Z'),
+        attendees: 0,
+        tournaments: 0,
       },
       {
         id: old,
         name: 'Old',
         start: new Date('2024-05-01T10:00:00Z'),
         end: new Date('2024-05-03T10:00:00Z'),
+        attendees: 0,
+        tournaments: 0,
       },
     ])
+  })
+
+  it('lists the registered attendees and the tournaments of each recap', async () => {
+    const podium = [{ place: 1, name: 'A' }]
+    const id = await repository.insert({
+      name: 'Counted',
+      start: new Date('2025-05-01T10:00:00Z'),
+      end: new Date('2025-05-03T10:00:00Z'),
+      recap: {
+        ...emptyRecap(),
+        attendees: { registered: 42, checkedIn: 30 },
+        tournaments: [
+          { name: 'Cup', game: null, podium },
+          { name: 'League', game: null, podium },
+        ],
+      },
+    })
+    ids.push(id)
+
+    const parties = await repository.findAll()
+
+    expect(parties.find((party) => party.id === id)).toMatchObject({
+      attendees: 42,
+      tournaments: 2,
+    })
   })
 
   it('stores and reads the recap JSON', async () => {
