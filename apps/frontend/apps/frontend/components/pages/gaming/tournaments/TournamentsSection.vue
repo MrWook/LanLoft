@@ -99,6 +99,7 @@ import {
   summaryRoundLabel,
 } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import {
@@ -121,24 +122,11 @@ const { data, refresh } = await useAsyncData('tournaments-current', () => {
 })
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, refresh)
 
-// useApiCall resolves null when a request fails, e.g. while the backend restarts. Only the first load shows nothing
-// then: keep the matches shown when a reload fails, so that one failed request neither hides the section nor claims
-// that the matches are over. Watching the data covers the ones the server delivered as well, which the browser does
-// not load itself while hydrating.
-const payload = ref<CurrentTournamentsPayloadSchema>({
+// a failed reload keeps the matches shown, so that it neither hides the section nor claims that the matches are over
+const payload = useLastLoaded<CurrentTournamentsPayloadSchema>(data, {
   ownMatches: [],
   liveMatches: [],
 })
-watch(
-  data,
-  (newData) => {
-    if (!newData) {
-      return
-    }
-    payload.value = newData
-  },
-  { immediate: true },
-)
 
 // the own matches come with the login
 const { user } = useUser()

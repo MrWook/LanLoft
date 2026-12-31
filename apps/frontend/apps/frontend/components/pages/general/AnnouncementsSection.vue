@@ -77,6 +77,7 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import pollInterval from '~/utils/pollInterval'
@@ -113,23 +114,11 @@ const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
 
-// apiList resolves null when a request fails, e.g. while the backend restarts. Keep the announcements shown then,
-// so that one failed refresh neither hides the section nor claims that there are none. Watching the data covers
-// the ones the server delivered as well, which the browser does not load itself while hydrating.
-const announcements = ref<AnnouncementEntry[]>([])
+// a failed refresh keeps the announcements shown, so that it neither hides the section nor claims that there are none
+const list = useLastLoaded(data, null)
+const announcements = computed(() => list.value?.announcements ?? [])
 // whether a list arrived yet, so a failed first load doesn't claim that there are none
-const isLoaded = ref(false)
-watch(
-  data,
-  (newData) => {
-    if (!newData) {
-      return
-    }
-    announcements.value = newData.announcements
-    isLoaded.value = true
-  },
-  { immediate: true },
-)
+const isLoaded = computed(() => list.value !== null)
 
 // the api sends the newest first
 const shownEntries = computed(() => {

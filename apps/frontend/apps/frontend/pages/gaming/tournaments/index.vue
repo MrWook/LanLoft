@@ -64,6 +64,7 @@ import DialogTournament from '~/components/dialogs/pages/DialogTournament.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import TournamentCard from '~/components/pages/gaming/tournaments/TournamentCard.vue'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import { type TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
@@ -90,18 +91,7 @@ watch(
   },
 )
 
-const tournaments = ref<TournamentListEntry[]>([])
-watch(
-  data,
-  (response) => {
-    // keep the shown tournaments when a reload fails
-    if (!response) {
-      return
-    }
-    tournaments.value = response
-  },
-  { immediate: true },
-)
+const tournaments = useLastLoaded<TournamentListEntry[]>(data, [])
 
 const byStart = (first: TournamentListEntry, second: TournamentListEntry) =>
   Date.parse(first.startsAt) - Date.parse(second.startsAt) ||

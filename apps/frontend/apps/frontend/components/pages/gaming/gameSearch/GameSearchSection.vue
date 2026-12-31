@@ -18,6 +18,7 @@
 <script lang="ts" setup>
 import GameSearchGrid from '~/components/pages/gaming/gameSearch/GameSearchGrid.vue'
 import useGameSearch from '~/composables/pages/gaming/useGameSearch'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { freeSlots } from '~/utils/gameSearchActions'
 import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
@@ -38,20 +39,8 @@ const { data, refresh } = await useAsyncData('game-search-home', () => {
 })
 useLiveUpdates(LiveUpdateTopic.GAME_SEARCH, refresh)
 
-// useApiCall resolves null when a request fails, e.g. while the backend restarts. Only the first load shows nothing
-// then: keep the searches shown when a reload fails, so that one failed request doesn't hide the section. Watching the
-// data covers the ones the server delivered as well, which the browser does not load itself while hydrating.
-const searches = ref<GameSearchEntry[]>([])
-watch(
-  data,
-  (response) => {
-    if (!response) {
-      return
-    }
-    searches.value = response
-  },
-  { immediate: true },
-)
+// a failed reload keeps the searches shown, so that it doesn't hide the section
+const searches = useLastLoaded<GameSearchEntry[]>(data, [])
 
 // The route sends the open searches first, the newest first, so the first ones with a free place are the ones to show.
 // A full one has nobody left to ask for, a running one has started.

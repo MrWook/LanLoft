@@ -78,6 +78,7 @@ import SeatingSeatPopover from '~/components/pages/general/seating/SeatingSeatPo
 import SeatingViewport from '~/components/pages/general/seating/SeatingViewport.vue'
 import useSeating from '~/composables/pages/general/useSeating'
 import useUsers from '~/composables/pages/admin/useUsers'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import { toDraft } from '~/utils/seating/draft'
@@ -86,7 +87,6 @@ import {
   seatCenter,
   seatCountsBySide,
 } from '~/utils/seating/geometry'
-import { type SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
@@ -107,17 +107,9 @@ const { data, refresh } = await useAsyncData('seating', async () => {
 })
 useLiveUpdates(LiveUpdateTopic.SEATING, refresh)
 
-// keeps the shown plan when a reload fails
-const plan = ref<SeatingPlanEntry | null>(null)
-watch(
-  data,
-  (response) => {
-    if (response) {
-      plan.value = response.plan
-    }
-  },
-  { immediate: true },
-)
+// a failed reload keeps the plan shown
+const list = useLastLoaded(data, null)
+const plan = computed(() => list.value?.plan ?? null)
 const draft = computed(() => (plan.value ? toDraft(plan.value) : null))
 const seats = computed(() =>
   (draft.value?.elements ?? []).flatMap((element) => element.seats),

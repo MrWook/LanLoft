@@ -53,6 +53,7 @@ import { mdiAccountSearch, mdiPlus } from '@mdi/js'
 import DialogGameSearch from '~/components/dialogs/pages/DialogGameSearch.vue'
 import GameSearchGrid from '~/components/pages/gaming/gameSearch/GameSearchGrid.vue'
 import useGameSearch from '~/composables/pages/gaming/useGameSearch'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -70,18 +71,7 @@ const { data, refresh } = await useAsyncData('game-search-list', async () => {
 useLiveUpdates(LiveUpdateTopic.GAME_SEARCH, refresh)
 
 // in the order of the route, open ones first
-const searches = ref<GameSearchEntry[]>([])
-watch(
-  data,
-  (response) => {
-    // keep the shown searches when a reload fails
-    if (!response) {
-      return
-    }
-    searches.value = response
-  },
-  { immediate: true },
-)
+const searches = useLastLoaded<GameSearchEntry[]>(data, [])
 
 const isDialogOpen = ref(false)
 const openPost = () => {

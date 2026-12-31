@@ -114,6 +114,7 @@ import TournamentStandings from '~/components/pages/gaming/tournaments/Tournamen
 import TournamentTeams from '~/components/pages/gaming/tournaments/TournamentTeams.vue'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import {
@@ -164,13 +165,8 @@ watch(
   },
 )
 
-const details = ref<TournamentDetails>(data.value)
-watch(data, (response) => {
-  // keep the shown tournament when a reload fails
-  if (response) {
-    details.value = response
-  }
-})
+// a failed reload keeps the tournament shown
+const details = useLastLoaded<TournamentDetails>(data, data.value)
 const tournament = computed(() => details.value.tournament)
 
 useHead({
