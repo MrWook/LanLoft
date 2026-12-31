@@ -187,6 +187,16 @@ const pages: {
     },
   },
   { name: 'profile', path: '/profile', readyTestId: 'profile-card' },
+  {
+    name: 'profile-account',
+    path: '/profile?tab=account',
+    readyTestId: 'profile-password',
+  },
+  {
+    name: 'profile-notifications',
+    path: '/profile?tab=notifications',
+    readyTestId: 'profile-notifications',
+  },
   // the error page, shown for every page that does not exist
   { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
@@ -249,7 +259,7 @@ for (const { name, path, readyTestId, prepare } of pages) {
 test('the home layout card of the profile looks as before', async ({
   page,
 }) => {
-  await page.goto('/profile')
+  await page.goto('/profile?tab=home')
   await waitForHydration(page)
   const card = page.getByTestId('profile-home-layout')
   await expect(card).toBeVisible()

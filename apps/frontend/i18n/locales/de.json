@@ -1963,6 +1963,13 @@
           "password": "Dein Passwort",
           "submit": "Endgültig löschen"
         }
+      },
+      "tabs": {
+        "profile": "Profil",
+        "account": "Konto",
+        "notifications": "Benachrichtigungen",
+        "home": "Startseite",
+        "chat": "Chat"
       }
     },
     "screen": {

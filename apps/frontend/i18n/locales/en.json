@@ -1963,6 +1963,13 @@
           "password": "Your password",
           "submit": "Delete account for good"
         }
+      },
+      "tabs": {
+        "profile": "Profile",
+        "account": "Account",
+        "notifications": "Notifications",
+        "home": "Home page",
+        "chat": "Chat"
       }
     },
     "screen": {

@@ -64,6 +64,8 @@ groups that need it.
   Pay it out first.
 
 ::: details What attendees can do with their own account
-On their **Profile** page attendees change their password, set a nickname, a clan tag and their Steam, Discord,
-Battle.net and Epic names, choose which notifications they get, download their data and delete their account.
+Their **Profile** page has a tab per topic. Under **Profile** attendees set a nickname, a clan tag and their Steam,
+Discord, Battle.net and Epic names; under **Account** they change their password, download their data and delete their
+account; under **Notifications** they choose which notifications they get; under **Home page** they order and hide the
+sections of the home page; and under **Chat** they lift the blocks they set.
 :::

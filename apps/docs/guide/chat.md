@@ -28,7 +28,7 @@ The chat rooms stay for the next party, empty.
 
 An attendee blocks another one from the menu of one of their chat messages. They no longer see the chat messages of the
 blocked attendee, who in turn can neither write them a direct message nor add them to a chat group. The blocked
-attendee isn't told about it. **Profile → Blocked in the chat** lists the blocks and lifts them again.
+attendee isn't told about it. **Profile → Chat** lists the blocks and lifts them again.
 
 ## Moderation
 

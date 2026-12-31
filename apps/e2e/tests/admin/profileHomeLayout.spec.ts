@@ -72,7 +72,7 @@ test('a player hides and moves home sections, which follow them across reloads a
       defaultOrder.indexOf('tournaments'),
     )
 
-    await attendee.goto('/profile')
+    await attendee.goto('/profile?tab=home')
     await waitForHydration(attendee)
     const card = attendee.getByTestId('profile-home-layout')
     await expect(card).toBeVisible()
@@ -122,7 +122,7 @@ test('a player hides and moves home sections, which follow them across reloads a
     await waitForHydration(other)
     await expectLayoutShown(other)
 
-    await attendee.goto('/profile')
+    await attendee.goto('/profile?tab=home')
     await waitForHydration(attendee)
     const reset = waitForLayoutSaved(attendee)
     await attendee
@@ -147,7 +147,7 @@ test('a guest sees the default order of the home page', async ({
   const { context, attendee } = await loginAsAttendee(
     browser,
     request,
-    '/profile',
+    '/profile?tab=home',
     `${base}-guest`,
   )
   const guestContext = await browser.newContext({

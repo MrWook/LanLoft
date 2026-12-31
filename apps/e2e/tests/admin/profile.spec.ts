@@ -209,7 +209,7 @@ test('a password change ends the other sessions of the user but keeps the one th
   const { session: otherSession } = await loginElsewhere(password)
   expect(await sessionStatus(otherSession)).toBe('loggedIn')
 
-  await user.goto('/profile')
+  await user.goto('/profile?tab=account')
   await waitForHydration(user)
   await changePassword(user, password, newPassword)
   await expect(user.getByTestId('toast')).toContainText(
