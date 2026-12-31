@@ -98,8 +98,20 @@ describe('useTimetable', () => {
       expect(timetable.reminders.value).toEqual(new Set())
     })
 
+    it.each(['timetableRemind', 'tournamentRemind'])(
+      'should not ask for the reminders with %s but without the permission of the list',
+      async (routeName) => {
+        grantPermissions(routeName)
+        const timetable = useTimetable()
+
+        await timetable.loadReminders()
+
+        expect(useApiCall).not.toHaveBeenCalled()
+      },
+    )
+
     it('should load the reminders as a set with permission', async () => {
-      grantPermissions('timetableRemind')
+      grantPermissions('timetableRemind', 'timetableReminders')
       vi.mocked(useApiCall).mockResolvedValue({
         timetableIds: [2, 5],
         tournamentIds: [],
@@ -113,7 +125,7 @@ describe('useTimetable', () => {
     })
 
     it('should keep the reminders when loading fails', async () => {
-      grantPermissions('timetableRemind')
+      grantPermissions('timetableRemind', 'timetableReminders')
       vi.mocked(useApiCall).mockResolvedValueOnce({
         timetableIds: [2],
         tournamentIds: [],
@@ -142,7 +154,7 @@ describe('useTimetable', () => {
     })
 
     it('should remove a reminder that is set', async () => {
-      grantPermissions('timetableRemind')
+      grantPermissions('timetableRemind', 'timetableReminders')
       vi.mocked(useApiCall).mockResolvedValueOnce({
         timetableIds: [4],
         tournamentIds: [],
@@ -171,7 +183,7 @@ describe('useTimetable', () => {
     })
 
     it('should load the reminders of the tournaments with their permission alone', async () => {
-      grantPermissions('tournamentRemind')
+      grantPermissions('tournamentRemind', 'timetableReminders')
       vi.mocked(useApiCall).mockResolvedValue({
         timetableIds: [],
         tournamentIds: [7],
@@ -200,7 +212,7 @@ describe('useTimetable', () => {
     })
 
     it('should remove the reminder of a tournament', async () => {
-      grantPermissions('tournamentRemind')
+      grantPermissions('tournamentRemind', 'timetableReminders')
       vi.mocked(useApiCall).mockResolvedValueOnce({
         timetableIds: [],
         tournamentIds: [7],

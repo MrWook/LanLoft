@@ -97,13 +97,21 @@ export default function useTimetable() {
     return $permissions.checkPermissionByRouteName('tournamentRemind')
   })
 
+  // the list of the reminders is a route of its own, which a group may lack while it holds a remind permission
+  const isAllowedToListReminders = computed(() => {
+    return $permissions.checkPermissionByRouteName('timetableReminders')
+  })
+
   // the ids of the entries and of the tournaments the user wants a reminder for
   const reminders = ref(new Set<number>())
   const tournamentReminders = ref(new Set<number>())
 
   const loadReminders = async () => {
     // a logged out visitor has no reminders, and the route would refuse them
-    if (!isAllowedToRemind.value && !isAllowedToRemindTournament.value) {
+    if (
+      !isAllowedToListReminders.value ||
+      (!isAllowedToRemind.value && !isAllowedToRemindTournament.value)
+    ) {
       return
     }
     const payload = await apiListReminders()
