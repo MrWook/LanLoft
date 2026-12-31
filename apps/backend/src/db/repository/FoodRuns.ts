@@ -6,6 +6,7 @@ import foodRunParticipantsTable from '../schema/foodRuns/foodRunParticipants'
 import foodRunLinesTable from '../schema/foodRuns/foodRunLines'
 import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import usersTable from '../schema/users'
+import restaurantsTable from '../schema/restaurants/restaurants'
 import BalanceRepository from './Balance'
 import isMissingReference from '../isMissingReference'
 import isReferencedRow from '../isReferencedRow'
@@ -53,6 +54,7 @@ export interface MenuItemActor {
 const MAX_ATTEMPTS = 3
 
 const HOST_FOREIGN_KEY = 'foodRuns_hostUserId_users_id_fkey'
+const RESTAURANT_FOREIGN_KEY = 'foodRuns_restaurantId_restaurants_id_fkey'
 const PARTICIPANT_USER_FOREIGN_KEY = 'foodRunParticipants_userId_users_id_fkey'
 const TRANSACTION_ACTOR_FOREIGN_KEY =
   'balanceTransactions_createdByUserId_users_id_fkey'
@@ -185,11 +187,19 @@ class FoodRunRepository {
         status: foodRunsTable.status,
         hostUserId: foodRunsTable.hostUserId,
         hostDisplayName: displayName,
+        restaurantId: restaurantsTable.id,
+        restaurantName: restaurantsTable.name,
+        restaurantPhone: restaurantsTable.phone,
         orderedAt: foodRunsTable.orderedAt,
         deliveredAt: foodRunsTable.deliveredAt,
       })
       .from(foodRunsTable)
       .leftJoin(usersTable, eq(usersTable.id, foodRunsTable.hostUserId))
+      // A deleted restaurant leaves the run's link null, so the run shows none
+      .leftJoin(
+        restaurantsTable,
+        eq(restaurantsTable.id, foodRunsTable.restaurantId),
+      )
       .where(eq(foodRunsTable.id, id))
       .execute()
     const run = runs.at(0)
@@ -255,6 +265,14 @@ class FoodRunRepository {
         run.hostUserId === null
           ? null
           : { id: run.hostUserId, displayName: run.hostDisplayName },
+      restaurant:
+        run.restaurantId === null || run.restaurantName === null
+          ? null
+          : {
+              id: run.restaurantId,
+              name: run.restaurantName,
+              phone: run.restaurantPhone,
+            },
       orderedAt: run.orderedAt?.toISOString() ?? null,
       deliveredAt: run.deliveredAt?.toISOString() ?? null,
       menu,
@@ -299,6 +317,7 @@ class FoodRunRepository {
               title: body.title,
               description: body.description,
               hostUserId,
+              restaurantId: body.restaurantId,
               deadline,
               status: FoodRunStatus.OPEN,
               createdAt: now,
@@ -325,6 +344,9 @@ class FoodRunRepository {
     } catch (error) {
       if (isMissingReference(error, HOST_FOREIGN_KEY)) {
         throw new FoodRunError(ErrorCodes.notFound)
+      }
+      if (isMissingReference(error, RESTAURANT_FOREIGN_KEY)) {
+        throw new FoodRunError(ErrorCodes.restaurantUnknown)
       }
       throw error
     }

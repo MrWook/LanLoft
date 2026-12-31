@@ -18,6 +18,8 @@ export const createFoodRunBodySchema = Type.Object({
     }),
     { maxItems: FOOD_RUN_MENU_MAX_ITEMS },
   ),
+  // The saved restaurant the run starts from, whose menu the body carries
+  restaurantId: Type.Optional(Type.Integer()),
 })
 
 export const createFoodRunPayloadSchema = Type.Object({

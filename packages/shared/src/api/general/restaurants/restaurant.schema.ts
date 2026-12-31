@@ -66,6 +66,10 @@ export const saveRestaurantBodySchema = Type.Object(
   { additionalProperties: false },
 )
 
+export const saveRestaurantPayloadSchema = Type.Object({
+  id: Type.Integer(),
+})
+
 export type Restaurant = Static<typeof restaurantTypebox>
 export type EditRestaurantBody = Static<typeof editRestaurantBodySchema>
 export type SaveRestaurantBody = Static<typeof saveRestaurantBodySchema>

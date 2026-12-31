@@ -15,6 +15,7 @@ export const foodRun = (overrides: Partial<FoodRun> = {}): FoodRun => ({
   deadline: '2026-11-24T18:00:00.000Z',
   status: FoodRunStatus.OPEN,
   host: { id: ATTENDEE.userId, displayName: 'user1' },
+  restaurant: null,
   orderedAt: null,
   deliveredAt: null,
   menu: [{ id: 1, name: 'Margherita', price: 800, addedByUserId: null }],

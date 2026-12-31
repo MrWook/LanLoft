@@ -1,8 +1,19 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest'
 import { eq } from 'drizzle-orm'
 import RestaurantsTestRepository from '~/tests/db/repositories/RestaurantsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
+import foodRunMenuItemsTable from '~/src/db/schema/foodRuns/foodRunMenuItems'
 import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import RestaurantError from '~/src/services/restaurants/RestaurantError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
@@ -15,14 +26,77 @@ const SALAD = { name: 'Salad', price: 800 }
 describe('RestaurantRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: RestaurantsTestRepository
+  let users: UsersTestRepository
+  let permissionGroupId: number
+  let runIds: number[] = []
+  let userIds: number[] = []
 
   beforeAll(async () => {
     drizzleSetup = await getDrizzleClient()
     repository = new RestaurantsTestRepository(drizzleSetup.db)
+    users = new UsersTestRepository(drizzleSetup.db)
+    permissionGroupId = (
+      await new PermissionGroupsTestRepository(drizzleSetup.db).seedEntry()
+    ).id
   })
+
+  // A run with the dishes as they are now; a dish with a user was added by a participant
+  const seedRun = async (
+    menu: { name: string; price: number; addedByUserId?: number }[],
+    restaurantId: number | null = null,
+  ) => {
+    const [{ insertId: id }] = await drizzleSetup.db
+      .insert(foodRunsTable)
+      .values({
+        title: 'Pizza',
+        description: '',
+        restaurantId,
+        deadline: NOW,
+        status: FoodRunStatus.OPEN,
+        createdAt: NOW,
+      })
+      .execute()
+    runIds.push(id)
+    if (menu.length > 0) {
+      await drizzleSetup.db
+        .insert(foodRunMenuItemsTable)
+        .values(menu.map((dish) => ({ ...dish, foodRunId: id })))
+        .execute()
+    }
+    return id
+  }
+
+  const seedUserId = async () => {
+    const user = await users.seedEntry({ permissionGroupId })
+    userIds.push(user.id)
+    return user.id
+  }
+
+  const codeOf = async (promise: Promise<unknown>) => {
+    const error = await promise.then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect(error).toBeInstanceOf(RestaurantError)
+    return (error as RestaurantError).code
+  }
 
   beforeEach(async () => {
     await repository.deleteAll()
+  })
+
+  afterEach(async () => {
+    for (const id of runIds) {
+      await drizzleSetup.db
+        .delete(foodRunsTable)
+        .where(eq(foodRunsTable.id, id))
+        .execute()
+    }
+    runIds = []
+    for (const id of userIds) {
+      await users.deleteEntry(id)
+    }
+    userIds = []
   })
 
   afterAll(async () => {
@@ -192,6 +266,139 @@ describe('RestaurantRepository', () => {
         .delete(foodRunsTable)
         .where(eq(foodRunsTable.id, runId))
         .execute()
+    })
+  })
+  describe('createFromRun', () => {
+    it('should copy the dishes of the host and of a participant and link the run', async () => {
+      const participantId = await seedUserId()
+      const runId = await seedRun([
+        PIZZA,
+        { ...COLA, addedByUserId: participantId },
+      ])
+
+      const id = await repository.createFromRun(
+        runId,
+        { name: 'Roma', phone: '0123' },
+        NOW,
+      )
+
+      expect(await repository.list()).toEqual([
+        {
+          id,
+          name: 'Roma',
+          phone: '0123',
+          updatedAt: NOW.toISOString(),
+          menu: [
+            { id: expect.any(Number), ...PIZZA },
+            { id: expect.any(Number), ...COLA },
+          ],
+        },
+      ])
+      const [run] = await drizzleSetup.db
+        .select({ restaurantId: foodRunsTable.restaurantId })
+        .from(foodRunsTable)
+        .where(eq(foodRunsTable.id, runId))
+        .execute()
+      expect(run.restaurantId).toBe(id)
+    })
+
+    it('should refuse a run that has a restaurant already', async () => {
+      const runId = await seedRun([PIZZA])
+      await repository.createFromRun(runId, { name: 'Roma', phone: null }, NOW)
+
+      const code = await codeOf(
+        repository.createFromRun(runId, { name: 'Zorba', phone: null }, NOW),
+      )
+
+      expect(code).toBe(ErrorCodes.foodRunRestaurantLinked)
+      expect((await repository.list()).map(({ name }) => name)).toEqual([
+        'Roma',
+      ])
+    })
+
+    it('should refuse a run without dishes', async () => {
+      const runId = await seedRun([])
+
+      const code = await codeOf(
+        repository.createFromRun(runId, { name: 'Roma', phone: null }, NOW),
+      )
+
+      expect(code).toBe(ErrorCodes.restaurantMenuEmpty)
+      expect(await repository.list()).toEqual([])
+    })
+
+    it('should refuse a name another restaurant has and leave the run unlinked', async () => {
+      await repository.seedEntry({ name: 'Pizza Roma' })
+      const runId = await seedRun([PIZZA])
+
+      const code = await codeOf(
+        repository.createFromRun(
+          runId,
+          { name: 'pizza roma', phone: null },
+          NOW,
+        ),
+      )
+
+      expect(code).toBe(ErrorCodes.restaurantNameTaken)
+      const [run] = await drizzleSetup.db
+        .select({ restaurantId: foodRunsTable.restaurantId })
+        .from(foodRunsTable)
+        .where(eq(foodRunsTable.id, runId))
+        .execute()
+      expect(run.restaurantId).toBeNull()
+    })
+  })
+
+  describe('saveBackFromRun', () => {
+    it('should replace the menu with the dishes of the run and store the time', async () => {
+      const id = await repository.seedEntry({
+        menu: [
+          { name: 'A', price: 800 },
+          { name: 'B', price: 900 },
+        ],
+      })
+      const runId = await seedRun(
+        [
+          { name: 'A', price: 850 },
+          { name: 'C', price: 700 },
+        ],
+        id,
+      )
+
+      await repository.saveBackFromRun(runId, NOW)
+
+      expect(await repository.findMenu(id)).toEqual([
+        { name: 'A', price: 850 },
+        { name: 'C', price: 700 },
+      ])
+      expect((await repository.list())[0].updatedAt).toBe(NOW.toISOString())
+    })
+
+    it('should refuse a run without a restaurant', async () => {
+      const runId = await seedRun([PIZZA])
+
+      const code = await codeOf(repository.saveBackFromRun(runId, NOW))
+
+      expect(code).toBe(ErrorCodes.foodRunRestaurantMissing)
+    })
+
+    it('should refuse a run without dishes and keep the menu of the restaurant', async () => {
+      const id = await repository.seedEntry({ menu: [PIZZA] })
+      const runId = await seedRun([], id)
+
+      const code = await codeOf(repository.saveBackFromRun(runId, NOW))
+
+      expect(code).toBe(ErrorCodes.restaurantMenuEmpty)
+      expect(await repository.findMenu(id)).toEqual([PIZZA])
+      expect((await repository.list())[0].updatedAt).toBe(
+        '2026-11-30T10:00:00.000Z',
+      )
+    })
+
+    it('should refuse a run that is gone', async () => {
+      const code = await codeOf(repository.saveBackFromRun(0, NOW))
+
+      expect(code).toBe(ErrorCodes.notFound)
     })
   })
 })
