@@ -385,6 +385,40 @@ describe('routes', () => {
       return permissionGroups.find((group) => group.name === name)!.id
     }
 
+    it('should let orga add a question to the FAQ without letting it edit the texts', async () => {
+      const orga = await groupIdOf('orga')
+      const question = {
+        language: 'en',
+        question: 'Where is the toilet?',
+        answer: 'Behind the stage.',
+      }
+
+      const liveUpdate = nextLiveUpdate()
+      const asOrga = await app.inject({
+        method: 'POST',
+        url: '/api/markup/faq/questions',
+        cookies: await attendeeCookie(orga),
+        payload: question,
+      })
+      const asAttendee = await app.inject({
+        method: 'POST',
+        url: '/api/markup/faq/questions',
+        cookies: await attendeeCookie(2),
+        payload: question,
+      })
+      const edit = await app.inject({
+        method: 'PUT',
+        url: '/api/markup/1',
+        cookies: await attendeeCookie(orga),
+        payload: { name: 'faq', language: 'en', content: '' },
+      })
+
+      expect(asOrga.statusCode).toBe(200)
+      expect(asAttendee.statusCode).toBe(403)
+      expect(edit.statusCode).toBe(403)
+      expect(await liveUpdate).toEqual({ topics: ['markup'] })
+    })
+
     it('should let a tournaments member create a tournament and keep the attendee permissions', async () => {
       const gameName = `Game ${Date.now()}`
       await app.db.insert(gamesTable).values({ name: gameName }).execute()

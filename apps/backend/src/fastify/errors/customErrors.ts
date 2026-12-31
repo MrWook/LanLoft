@@ -27,6 +27,7 @@ export enum ErrorCodes {
   fileInUse = 'fileInUse',
   gamesNotMergeable = 'gamesNotMergeable',
   markupAlreadyExists = 'markupAlreadyExists',
+  faqAnswerInvalid = 'faqAnswerInvalid',
   gameInformationAlreadyExists = 'gameInformationAlreadyExists',
   gameInformationNameInvalid = 'gameInformationNameInvalid',
   tournamentNotOpen = 'tournamentNotOpen',
@@ -205,6 +206,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.markupAlreadyExists]: {
     message: 'Markup content with this name and language already exists',
+  },
+  [ErrorCodes.faqAnswerInvalid]: {
+    message: 'An FAQ answer may not contain a heading of level 1 or 2',
   },
   [ErrorCodes.gameInformationAlreadyExists]: {
     message: 'Game information with this name and language already exists',

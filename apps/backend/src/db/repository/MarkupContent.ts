@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import markupContentTable, {
   MarkupContentTable,
   MarkupContentTableNew,
@@ -34,6 +34,21 @@ class MarkupContentRepository {
       )
       .execute()
     return result.length ? result[0] : null
+  }
+
+  // One statement decides between creating the page and appending, so two appends at the same time both land.
+  async append(
+    name: string,
+    language: string,
+    text: string,
+    initialContent: string,
+  ): Promise<void> {
+    await this.db
+      .insert(markupContentTable)
+      .values({ name, language, content: initialContent + text })
+      .onDuplicateKeyUpdate({
+        set: { content: sql`CONCAT(content, ${text})` },
+      })
   }
 
   async remove(id: number): Promise<boolean> {
