@@ -836,6 +836,39 @@ describe('routes', () => {
       expect(remove.statusCode).toBe(403)
     })
 
+    it('lets an attendee save the availability but refuses a user without dutyAvailabilityEdit with 403', async () => {
+      const payload = { ranges: [], preferences: '' }
+      const save = async (cookies: Record<string, string>) =>
+        app.inject({
+          method: 'PUT',
+          url: '/api/general/duty/availability',
+          cookies,
+          payload,
+        })
+      const cookies = await attendeeCookie()
+      const liveUpdate = nextLiveUpdate()
+
+      const allowed = await save(cookies)
+      // the attendee group holds the permission for every user, so the group's rows go for this check only
+      await app.db
+        .delete(permissionsTable)
+        .where(eq(permissionsTable.routeName, 'dutyAvailabilityEdit'))
+        .execute()
+      try {
+        const refused = await save(cookies)
+
+        expect(refused.statusCode).toBe(403)
+      } finally {
+        await app.db
+          .insert(permissionsTable)
+          .values({ routeName: 'dutyAvailabilityEdit', permissionGroupId: 2 })
+          .execute()
+      }
+
+      expect(allowed.statusCode).toBe(200)
+      expect(await liveUpdate).toEqual({ type: 'topics', topics: ['duty'] })
+    })
+
     it('lists the users to assign only to the planners', async () => {
       const asAttendee = await app.inject({
         method: 'GET',
