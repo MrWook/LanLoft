@@ -1235,6 +1235,7 @@
         "settingsExportDatabase": "Export the database",
         "settingsVersion": "See the version and new releases",
         "settingsBackup": "Download and restore backups",
+        "settingsStorage": "See the storage usage",
         "usersList": "See the users",
         "usersCreate": "Add users",
         "usersEdit": "Edit users",

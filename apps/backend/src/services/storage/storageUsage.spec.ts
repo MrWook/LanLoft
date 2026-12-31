@@ -1,0 +1,272 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
+import FilesTestRepository from '~/tests/db/repositories/FilesTest'
+import MarkupContentTestRepository from '~/tests/db/repositories/MarkupContentTest'
+import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import {
+  computeStorageUsage,
+  createDatabaseQuery,
+  createFileUseFinder,
+  isStorageLow,
+  readDatabaseSize,
+  readDiskSpace,
+  readStorageUsage,
+  storageReserve,
+  walkUploads,
+  type FindFileUses,
+} from './storageUsage'
+
+const GIB = 1024 ** 3
+
+const noUses: FindFileUses = async () => new Map()
+
+describe('storageUsage', () => {
+  let uploadDir: string
+
+  beforeEach(() => {
+    uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lanloft-storage-'))
+  })
+
+  afterEach(() => {
+    fs.rmSync(uploadDir, { recursive: true, force: true })
+  })
+
+  const writeFile = (relative: string, size: number) => {
+    const target = path.join(uploadDir, relative)
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.writeFileSync(target, Buffer.alloc(size))
+  }
+
+  it('should read free and total of the volume', async () => {
+    const statfs = vi.fn(async () => ({ bavail: 25, bsize: 4096, blocks: 100 }))
+
+    const disk = await readDiskSpace(uploadDir, statfs)
+
+    expect(statfs).toHaveBeenCalledWith(uploadDir)
+    expect(disk).toEqual({ free: 25 * 4096, total: 100 * 4096 })
+  })
+
+  it('should read the volume of the nearest existing folder for a missing one', async () => {
+    const missing = path.join(uploadDir, 'not', 'there')
+
+    const disk = await readDiskSpace(missing)
+
+    expect(disk.total).toBeGreaterThan(0)
+  })
+
+  it('should sum the uploads and list the ten largest', async () => {
+    for (let index = 1; index <= 12; index++) {
+      writeFile(`files/file-${index.toString()}.bin`, index * 10)
+    }
+    writeFile('.private/help-desk/ticket.png', 5)
+
+    const walk = await walkUploads(uploadDir)
+
+    expect(walk.total).toBe(785)
+    expect(walk.largest).toHaveLength(10)
+    expect(walk.largest.at(0)).toEqual({
+      path: '/files/file-12.bin',
+      size: 120,
+    })
+    expect(walk.largest.at(-1)).toEqual({ path: '/files/file-3.bin', size: 30 })
+  })
+
+  it('should answer 0 for an empty uploads folder', async () => {
+    expect(await walkUploads(uploadDir)).toEqual({ total: 0, largest: [] })
+    expect(await walkUploads(path.join(uploadDir, 'missing'))).toEqual({
+      total: 0,
+      largest: [],
+    })
+  })
+
+  it('should compute the reserve as 1 GiB or 5 percent', () => {
+    expect(storageReserve(10 * GIB)).toBe(GIB)
+    expect(storageReserve(100 * GIB)).toBe(5 * GIB)
+  })
+
+  it('should call the volume low below 5 GiB or 10 percent', () => {
+    expect(isStorageLow(4 * GIB, 20 * GIB)).toBe(true)
+    expect(isStorageLow(6 * GIB, 20 * GIB)).toBe(false)
+    expect(isStorageLow(30 * GIB, 500 * GIB)).toBe(true)
+    expect(isStorageLow(60 * GIB, 500 * GIB)).toBe(false)
+  })
+
+  it('should read the database size from its rows', async () => {
+    const query = vi.fn(async () => [
+      { name: 'small', size: '100' },
+      { name: 'big', size: 900 },
+      { name: 'broken' },
+    ])
+
+    const database = await readDatabaseSize(query)
+
+    expect(database).toEqual({
+      total: 1000,
+      largestTables: [
+        { name: 'big', size: 900 },
+        { name: 'small', size: 100 },
+      ],
+    })
+  })
+
+  it('should put everything together and add the backup needs', async () => {
+    writeFile('files/a.bin', 50)
+    const findUses: FindFileUses = async () =>
+      new Map([
+        ['/files/a.bin', { usedBy: 'download', link: '/general/downloads' }],
+      ])
+
+    const usage = await computeStorageUsage({
+      uploadDir,
+      query: async () => [{ name: 't', size: 200 }],
+      findUses,
+      statfs: async () => ({ bavail: 1, bsize: GIB, blocks: 100 }),
+    })
+
+    expect(usage).toEqual({
+      disk: { free: GIB, total: 100 * GIB },
+      uploads: {
+        total: 50,
+        largest: [
+          {
+            name: '/files/a.bin',
+            size: 50,
+            usedBy: 'download',
+            link: '/general/downloads',
+          },
+        ],
+      },
+      database: { total: 200, largestTables: [{ name: 't', size: 200 }] },
+      backupNeeds: 250,
+      isLow: true,
+    })
+  })
+
+  it('should list a file nobody references as unused', async () => {
+    writeFile('files/orphan.bin', 7)
+
+    const usage = await computeStorageUsage({
+      uploadDir,
+      query: async () => [],
+      findUses: noUses,
+    })
+
+    expect(usage.uploads.largest).toEqual([
+      { name: '/files/orphan.bin', size: 7, usedBy: 'unused', link: null },
+    ])
+  })
+
+  it('should answer from the cache within a minute and read again after it', async () => {
+    const fastify = {
+      config: { APP_STATIC: { uploadPaths: { uploadPath: uploadDir } } },
+      db: { execute: vi.fn(async () => [[], []]) },
+    }
+    const walk = vi.fn(async () => ({ total: 0, largest: [] }))
+    let time = 1_000
+    const options = { now: () => time, walk }
+
+    // @ts-expect-error a stub with the parts the service reads
+    await readStorageUsage(fastify, options)
+    time += 59_000
+    // @ts-expect-error a stub with the parts the service reads
+    await readStorageUsage(fastify, options)
+    expect(walk).toHaveBeenCalledTimes(1)
+
+    time += 2_000
+    // @ts-expect-error a stub with the parts the service reads
+    await readStorageUsage(fastify, options)
+    expect(walk).toHaveBeenCalledTimes(2)
+  })
+
+  describe('against the database', () => {
+    let drizzleSetup: DrizzleSetup
+    let files: FilesTestRepository
+    let downloads: DownloadsTestRepository
+    let sponsors: SponsorsTestRepository
+    let markup: MarkupContentTestRepository
+
+    beforeAll(async () => {
+      drizzleSetup = await getDrizzleClient()
+      files = new FilesTestRepository(drizzleSetup.db)
+      downloads = new DownloadsTestRepository(drizzleSetup.db)
+      sponsors = new SponsorsTestRepository(drizzleSetup.db)
+      markup = new MarkupContentTestRepository(drizzleSetup.db)
+    })
+
+    afterAll(async () => {
+      await drizzleSetup.stop()
+    })
+
+    it('should read the database size', async () => {
+      const database = await readDatabaseSize(
+        createDatabaseQuery(drizzleSetup.db),
+      )
+
+      expect(database.total).toBeGreaterThan(0)
+      expect(database.largestTables.length).toBeGreaterThan(0)
+      expect(database.largestTables.length).toBeLessThanOrEqual(10)
+    })
+
+    it('should name where a large file is used', async () => {
+      const unique = randomUUID()
+      const imagePath = `/images/${unique}-image.png`
+      const downloadPath = `/files/${unique}-download.bin`
+      const logoPath = `/images/${unique}-logo.png`
+      const markupPath = `/images/${unique}-markup.png`
+      const orphanPath = `/files/${unique}-orphan.bin`
+      const image = await files.seedEntry({ filePath: imagePath })
+      const file = await files.seedEntry({ filePath: downloadPath })
+      const logo = await files.seedEntry({ filePath: logoPath })
+      await files.seedEntry({ filePath: markupPath })
+      await files.seedEntry({ filePath: orphanPath })
+      const download = await downloads.seedEntry({
+        fileId: file.id,
+        imageId: image.id,
+      })
+      const sponsor = await sponsors.seedEntry({ logoId: logo.id })
+      const page = await markup.seedEntry({
+        content: `![x](/public${markupPath})`,
+      })
+
+      try {
+        const uses = await createFileUseFinder(drizzleSetup.db)([
+          downloadPath,
+          imagePath,
+          logoPath,
+          markupPath,
+          orphanPath,
+        ])
+
+        expect(uses.get(downloadPath)).toEqual({
+          usedBy: 'download',
+          link: '/general/downloads',
+        })
+        expect(uses.get(imagePath)?.usedBy).toBe('download')
+        expect(uses.get(logoPath)).toEqual({
+          usedBy: 'sponsorLogo',
+          link: '/admin/sponsors',
+        })
+        expect(uses.get(markupPath)).toEqual({ usedBy: 'markup', link: null })
+        expect(uses.get(orphanPath)).toEqual({ usedBy: 'unused', link: null })
+      } finally {
+        await downloads.deleteEntry(download.id)
+        await sponsors.deleteEntry(sponsor.id)
+        await markup.deleteEntry(page.id)
+      }
+    })
+  })
+})

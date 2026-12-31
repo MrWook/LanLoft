@@ -122,6 +122,7 @@ export const ADMIN_ONLY_PERMISSIONS: string[] = [
   'settingsExportDatabase',
   'settingsVersion',
   'settingsBackup',
+  'settingsStorage',
   'permissionGroupsList',
   'permissionGroupsCreate',
   'permissionGroupsEdit',
