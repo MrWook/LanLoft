@@ -53,6 +53,26 @@ const paymentMethodColumns = {
   name: paymentMethodsTable.name,
 }
 
+// The columns an admin sets. A body may carry more keys than its schema names, and drizzle writes every column among
+// them: an imageId would point the item at any file around the upload, an id would change the primary key.
+const itemFields = ({
+  name,
+  description,
+  price,
+  stock,
+  isActive,
+}: OrderItemBody) => ({ name, description, price, stock, isActive })
+const bundleFields = ({
+  name,
+  description,
+  price,
+  isActive,
+}: OrderBundleBody) => ({ name, description, price, isActive })
+const paymentMethodFields = ({ name, isActive }: PaymentMethodBody) => ({
+  name,
+  isActive,
+})
+
 const toLineContent = ({
   itemId,
   name,
@@ -138,7 +158,7 @@ class OrderCatalogRepository {
   async createItem(item: OrderItemBody): Promise<{ id: number }> {
     const [{ id }] = await this.db
       .insert(itemsTable)
-      .values(item)
+      .values(itemFields(item))
       .$returningId()
     return { id }
   }
@@ -146,7 +166,7 @@ class OrderCatalogRepository {
   async updateItem(id: number, item: OrderItemBody): Promise<boolean> {
     const result = await this.db
       .update(itemsTable)
-      .set(item)
+      .set(itemFields(item))
       .where(eq(itemsTable.id, id))
       .execute()
     return result[0].affectedRows > 0
@@ -183,13 +203,12 @@ class OrderCatalogRepository {
   }
 
   async createBundle(bundle: OrderBundleBody): Promise<{ id: number }> {
-    const { contents, ...fields } = bundle
     return await this.db.transaction(
       async (transaction) => {
-        const merged = await this.lockContents(transaction, contents)
+        const merged = await this.lockContents(transaction, bundle.contents)
         const [{ id }] = await transaction
           .insert(itemGroupsTable)
-          .values(fields)
+          .values(bundleFields(bundle))
           .$returningId()
         await transaction
           .insert(itemGroupAssociationsTable)
@@ -203,17 +222,16 @@ class OrderCatalogRepository {
 
   // Replaces the bundle's contents with the given ones; false when there is no such bundle
   async updateBundle(id: number, bundle: OrderBundleBody): Promise<boolean> {
-    const { contents, ...fields } = bundle
     return await this.db.transaction(
       async (transaction) => {
         if (!(await this.lockRow(transaction, 'bundles', id))) {
           return false
         }
-        const merged = await this.lockContents(transaction, contents)
+        const merged = await this.lockContents(transaction, bundle.contents)
 
         await transaction
           .update(itemGroupsTable)
-          .set(fields)
+          .set(bundleFields(bundle))
           .where(eq(itemGroupsTable.id, id))
           .execute()
         await transaction
@@ -255,7 +273,7 @@ class OrderCatalogRepository {
   ): Promise<{ id: number }> {
     const [{ id }] = await this.db
       .insert(paymentMethodsTable)
-      .values(method)
+      .values(paymentMethodFields(method))
       .$returningId()
     return { id }
   }
@@ -266,7 +284,7 @@ class OrderCatalogRepository {
   ): Promise<boolean> {
     const result = await this.db
       .update(paymentMethodsTable)
-      .set(method)
+      .set(paymentMethodFields(method))
       .where(eq(paymentMethodsTable.id, id))
       .execute()
     return result[0].affectedRows > 0

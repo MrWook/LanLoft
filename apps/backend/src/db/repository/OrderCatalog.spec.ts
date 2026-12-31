@@ -10,6 +10,7 @@ import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 import type {
   OrderBundleBody,
   OrderItemBody,
+  PaymentMethodBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 
 describe('OrderCatalogRepository', () => {
@@ -70,10 +71,22 @@ describe('OrderCatalogRepository', () => {
     return id
   }
 
-  // An id that no item has anymore
+  // Ids that no item, bundle or payment method has anymore
   const goneItemId = async () => {
     const id = await repository.seedItem()
     await repository.deleteItems([id])
+    return id
+  }
+
+  const goneBundleId = async () => {
+    const id = await repository.seedBundle([])
+    await repository.deleteBundles([id])
+    return id
+  }
+
+  const gonePaymentMethodId = async () => {
+    const id = await repository.seedPaymentMethod()
+    await repository.deletePaymentMethods([id])
     return id
   }
 
@@ -540,6 +553,93 @@ describe('OrderCatalogRepository', () => {
 
       const { paymentMethods } = await repository.findAll()
       expect(ownOf(paymentMethods, [id])).toEqual([])
+    })
+  })
+
+  // A body may carry more keys than its schema names; an image is set only through setImage, and an id never changes
+  describe('the keys of a body besides its fields', () => {
+    it('should ignore an image and an id on creating and changing an item', async () => {
+      const file = await seedFile()
+      const otherId = await goneItemId()
+      itemIds.push(otherId)
+      const extra = { imageId: file.id, id: otherId }
+
+      const { id } = await repository.createItem({
+        ...itemBody(),
+        ...extra,
+      })
+      itemIds.push(id)
+      expect(id).not.toBe(otherId)
+      expect(await repository.findImage('items', id)).toEqual({
+        imageId: null,
+        imagePath: null,
+      })
+
+      expect(
+        await repository.updateItem(id, {
+          ...itemBody(),
+          ...extra,
+        }),
+      ).toBe(true)
+      expect(await repository.findImage('items', id)).toEqual({
+        imageId: null,
+        imagePath: null,
+      })
+      expect(await repository.findImage('items', otherId)).toBeNull()
+    })
+
+    it('should ignore an image and an id on creating and changing a bundle', async () => {
+      const file = await seedFile()
+      const itemId = await seedItem()
+      const otherId = await goneBundleId()
+      bundleIds.push(otherId)
+      const extra = { imageId: file.id, id: otherId }
+
+      const { id } = await repository.createBundle({
+        ...bundleBody([{ itemId, quantity: 1 }]),
+        ...extra,
+      })
+      bundleIds.push(id)
+      expect(id).not.toBe(otherId)
+      expect(await repository.findImage('bundles', id)).toEqual({
+        imageId: null,
+        imagePath: null,
+      })
+
+      expect(
+        await repository.updateBundle(id, {
+          ...bundleBody([{ itemId, quantity: 2 }]),
+          ...extra,
+        }),
+      ).toBe(true)
+      expect(await repository.findImage('bundles', id)).toEqual({
+        imageId: null,
+        imagePath: null,
+      })
+      expect(await repository.findImage('bundles', otherId)).toBeNull()
+    })
+
+    it('should ignore an id on creating and changing a payment method', async () => {
+      const otherId = await gonePaymentMethodId()
+      paymentMethodIds.push(otherId)
+
+      const { id } = await repository.createPaymentMethod({
+        name: uniqueName('Bar'),
+        isActive: true,
+        id: otherId,
+      } as PaymentMethodBody)
+      paymentMethodIds.push(id)
+      expect(id).not.toBe(otherId)
+
+      expect(
+        await repository.updatePaymentMethod(id, {
+          name: uniqueName('Karte'),
+          isActive: true,
+          id: otherId,
+        } as PaymentMethodBody),
+      ).toBe(true)
+      const { paymentMethods } = await repository.findAll()
+      expect(ownIdsOf(paymentMethods, [id, otherId])).toEqual([id])
     })
   })
 
