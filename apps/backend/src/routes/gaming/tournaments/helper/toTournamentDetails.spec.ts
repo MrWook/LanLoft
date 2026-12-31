@@ -79,6 +79,14 @@ describe('toTournamentDetails', () => {
     })
   })
 
+  it('should leave out the rounds of a Swiss tournament whose rounds follow its teams', () => {
+    const engine = tournamentOf(TournamentMode.SWISS, 4)
+
+    const { tournament } = detailsOf(engine, null, { settings: {} })
+
+    expect(tournament.settings).not.toHaveProperty('rounds')
+  })
+
   it('should map the members of a team, a user by their username and a guest by their name', () => {
     const engine = tournamentOf(TournamentMode.SINGLE_ELIMINATION, 2)
     const [first, second] = storedTeams(engine)

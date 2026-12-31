@@ -98,8 +98,9 @@ round robin.
 - **Correcting a result:** correcting a round that the next one was already paired from pairs the next one again, as
   long as nothing of it has a result. Once a later match has one, the correction is refused.
 - **Drop out:** if a player has to leave, **Drop out** on the team in the **Teams** tab takes it out after asking. Its
-  open match goes to the opponent, it isn't paired any more, and every round it misses counts as a loss. Only a team of
-  a running Swiss round can drop out, not during the top cut.
+  open match of the running round goes to the opponent as a 1:0 forfeit, even when a result was already reported or
+  disputed, it isn't paired any more, and every round it misses counts as a loss. Only a team of a running Swiss round
+  can drop out, not during the top cut.
 
 ![A Swiss tournament](../../e2e/visual/__screenshots__/darwin/pages/tournament-swiss-standings.png)
 

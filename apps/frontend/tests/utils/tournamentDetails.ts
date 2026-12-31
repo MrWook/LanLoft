@@ -4,7 +4,7 @@ import type {
   TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tournaments/tournamentStanding.schema'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMatchStage,
   TournamentMatchStatus,
@@ -123,7 +123,7 @@ export const createDetails = (
       startsAt: '2019-11-22T18:00:00.000Z',
       description: 'Bring your own mouse',
       rules: 'No cheating',
-      settings: resolveTournamentSettings(mode, {}),
+      settings: toServedTournamentSettings(mode, {}),
       createdAt: '2019-11-20T12:00:00.000Z',
       ...tournament,
     },

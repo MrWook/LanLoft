@@ -16,6 +16,7 @@ import {
   tournamentOf,
 } from '~/tests/tournament/engine'
 import { createMatch } from './matchKey'
+import { swissTable } from './swissTable'
 import {
   computeStandings,
   isTournamentFinished,
@@ -898,6 +899,47 @@ describe('swissStandings', () => {
     // 1 lost to 2 and 3, whose points count, the rounds 2 missed count for nobody
     expect(rowOfSwiss(state, 1).buchholz).toBe(3)
     expect(swissStandings(state).map((row) => row.teamId)).toContain(2)
+  })
+
+  it('counts a loss for a drop-out in a round the others still play', () => {
+    // 2 won round 1 and dropped out, round 2 runs: 1 against 3 is still open, 4 has the bye
+    const state = stateOf(
+      [
+        [1, 1],
+        [2, 2, TournamentTeamStatus.WITHDRAWN],
+        [3, 3],
+        [4, 4],
+      ],
+      [
+        won(1, 0, 2, 1),
+        won(1, 1, 3, 4),
+        createMatch({
+          stage: ROUND,
+          group: null,
+          round: 2,
+          position: 0,
+          status: TournamentMatchStatus.READY,
+          teams: [
+            { teamId: 1, slot: 0, score: null, rank: null },
+            { teamId: 3, slot: 1, score: null, rank: null },
+          ],
+        }),
+        bye(2, 1, 4),
+      ],
+    )
+
+    const tableRowOf = (teamId: number) =>
+      swissTable(state).find((entry) => entry.teamId === teamId)!.row
+
+    expect(tableRowOf(2)).toMatchObject({
+      played: 2,
+      wins: 1,
+      losses: 1,
+      points: 1,
+      roundValues: [1, 0],
+    })
+    // the open match counts for neither of its teams yet
+    expect(tableRowOf(1)).toMatchObject({ played: 1, roundValues: [0, null] })
   })
 
   it('counts the Swiss rounds only', () => {

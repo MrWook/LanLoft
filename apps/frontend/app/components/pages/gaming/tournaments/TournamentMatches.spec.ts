@@ -7,7 +7,7 @@ import type {
   TournamentDetailsMatch,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import type { TournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMatchStage,
   TournamentMatchStatus,
@@ -58,7 +58,7 @@ const detailsOf = (
     tournament: {
       mode,
       status: TournamentStatus.RUNNING,
-      settings: resolveTournamentSettings(mode, settings),
+      settings: toServedTournamentSettings(mode, settings),
     },
     teams,
     ...overrides,

@@ -5,7 +5,7 @@ import {
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import renderComponent from '~~/tests/utils/renderComponent'
 import {
   createDetails,
@@ -22,7 +22,10 @@ describe('OverlayStandings', () => {
           tournament: {
             mode: TournamentMode.ROUND_ROBIN,
             status: TournamentStatus.RUNNING,
-            settings: resolveTournamentSettings(TournamentMode.ROUND_ROBIN, {}),
+            settings: toServedTournamentSettings(
+              TournamentMode.ROUND_ROBIN,
+              {},
+            ),
           },
           teams: [
             createTeam(1, { name: 'Alpha' }),

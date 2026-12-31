@@ -10,7 +10,7 @@ import type {
 import type { ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import {
   type TournamentSettings,
-  resolveTournamentSettings,
+  toServedTournamentSettings,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TOURNAMENT_SCORE_LIMIT,
@@ -161,7 +161,7 @@ const detailsOf = (
   createDetails({
     tournament: {
       mode: mode ?? SINGLE_ELIMINATION,
-      settings: resolveTournamentSettings(
+      settings: toServedTournamentSettings(
         mode ?? SINGLE_ELIMINATION,
         settings ?? {},
       ),
@@ -556,7 +556,7 @@ describe('DialogTournamentMatch', () => {
       ])
     })
 
-    it('offers no draw in another mode', async () => {
+    it('offers no draw in the top cut', async () => {
       // The top cut of a Swiss tournament sends a team on, as does a single elimination
       await renderDialog(
         versus(READY, null, { stage: TournamentMatchStage.PLAYOFFS }),

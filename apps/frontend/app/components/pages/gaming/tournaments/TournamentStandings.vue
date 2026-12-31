@@ -28,7 +28,7 @@
       v-else-if="hasPlaces && isFfa"
       :rows="details.standings"
       :teams="details.teams"
-      :rounds="details.tournament.settings.rounds"
+      :rounds="details.tournament.settings.rounds ?? 0"
       :own-team-id="details.ownTeamId"
       :compact="compact"
     />

@@ -1058,6 +1058,31 @@ describe('withdrawTeam', () => {
     ).toBe(ErrorCodes.tournamentNotRunning)
   })
 
+  it('finishes the tournament early when a drop-out leaves one team', () => {
+    // 3 rounds, but after 101 and 102 dropped out in round 1 and 103 in round 2 only 104 is left to play
+    const start = stateOf(tournamentOf(SWISS, 4, { rounds: 3 }))
+    const without101 = applied(start, withdrawTeam(start, 101))
+    const without102 = applied(without101, withdrawTeam(without101, 102))
+    const change = withdrawTeam(without102, 103)
+    const done = applied(without102, change)
+
+    expect(roundOf(without102, 2).map(teamsBySlot)).toEqual([[103, 104]])
+    expect(change.status).toBe(DONE)
+    expect(roundOf(done, 3)).toEqual([])
+    // 102 lost to 104, which won twice, so it is ahead of 101 by its Buchholz
+    expect(
+      computeStandings(toEngineTournament(done)).map((row) => [
+        row.teamId,
+        row.place,
+      ]),
+    ).toEqual([
+      [104, 1],
+      [103, 2],
+      [102, 3],
+      [101, 4],
+    ])
+  })
+
   it('finishes the tournament when the forfeit was the last match', () => {
     const paired = afterFirstRound()
     const almost = playBySeedIn(paired, roundOf(paired, 2)[1])

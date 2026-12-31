@@ -299,7 +299,8 @@ const ffaSections = (): MatchSection[] => [
     {
       leaderboard: {
         rows: props.details.standings,
-        rounds: settings.value.rounds,
+        // only a Swiss tournament leaves its rounds out
+        rounds: settings.value.rounds ?? 0,
       },
     },
   ),

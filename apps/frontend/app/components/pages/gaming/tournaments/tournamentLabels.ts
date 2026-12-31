@@ -294,6 +294,11 @@ export const settingsSummary = (
   const thirdPlaceMatch: TournamentLabel[] = settings.thirdPlaceMatch
     ? [{ key: `${settingsKey}.thirdPlaceMatch` }]
     : []
+  // The details leave out the rounds of a Swiss tournament that follow its teams, which the start decides
+  const rounds: TournamentLabel[] =
+    settings.rounds === undefined
+      ? []
+      : [{ key: `${settingsKey}.rounds`, params: { n: settings.rounds } }]
 
   switch (mode) {
     case TournamentMode.SINGLE_ELIMINATION:
@@ -326,11 +331,8 @@ export const settingsSummary = (
       labels.push(pointsLabel(settings), ...bestOf)
       break
     case TournamentMode.SWISS:
-      // 0 rounds follow the teams, which the start decides
       labels.push(
-        ...(settings.rounds > 0
-          ? [{ key: `${settingsKey}.rounds`, params: { n: settings.rounds } }]
-          : []),
+        ...rounds,
         ...bestOf,
         ...(settings.topCut > 0
           ? [{ key: `${settingsKey}.topCut`, params: { n: settings.topCut } }]
@@ -338,21 +340,15 @@ export const settingsSummary = (
       )
       break
     case TournamentMode.FFA_RANK_POINTS:
-      labels.push(
-        { key: `${settingsKey}.rounds`, params: { n: settings.rounds } },
-        ...matchSizeLabels(mode, settings),
-        {
-          key: `${settingsKey}.pointsPerRank`,
-          params: { points: settings.pointsPerRank.join(', ') },
-        },
-      )
+      labels.push(...rounds, ...matchSizeLabels(mode, settings), {
+        key: `${settingsKey}.pointsPerRank`,
+        params: { points: settings.pointsPerRank.join(', ') },
+      })
       break
     case TournamentMode.FFA_SCORE:
-      labels.push(
-        { key: `${settingsKey}.rounds`, params: { n: settings.rounds } },
-        ...matchSizeLabels(mode, settings),
-        { key: `${settingsKey}.inGameScore` },
-      )
+      labels.push(...rounds, ...matchSizeLabels(mode, settings), {
+        key: `${settingsKey}.inGameScore`,
+      })
       break
     default:
   }

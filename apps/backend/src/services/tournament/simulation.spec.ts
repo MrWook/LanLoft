@@ -463,6 +463,28 @@ describe('tournament simulation', () => {
     })
   }
 
+  // The random results refuse a draw only in an elimination stage, so the Swiss rounds have to see some, or the runs
+  // above never test a drawn match
+  it('draws some of the Swiss matches', () => {
+    const finished = TEAM_COUNTS.flatMap((teamCount) =>
+      Array.from({ length: RUNS_PER_COUNT }, (_, run) =>
+        playRandomly(tournamentOf(SWISS, teamCount), teamCount * 1000 + run),
+      ),
+    )
+    const drawn = finished
+      .flatMap((tournament) => tournament.matches)
+      .filter(
+        (match) =>
+          match.stage === TournamentMatchStage.ROUND &&
+          !match.isBye &&
+          match.teams.length === 2 &&
+          match.teams[0].score !== null &&
+          match.teams[0].score === match.teams[1].score,
+      )
+
+    expect(drawn.length).toBeGreaterThan(0)
+  })
+
   // A team drops out at a random point of the Swiss rounds, before one of their matches
   describe('plays swiss with 2 to 17 teams and a team that drops out', () => {
     const variants: TournamentSettings[] = [{}, { rounds: 3, topCut: 4 }]

@@ -6,7 +6,7 @@ import {
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
@@ -119,7 +119,7 @@ describe('overlay tournament page', () => {
         tournament: {
           status: TournamentStatus.RUNNING,
           mode: TournamentMode.ROUND_ROBIN,
-          settings: resolveTournamentSettings(TournamentMode.ROUND_ROBIN, {}),
+          settings: toServedTournamentSettings(TournamentMode.ROUND_ROBIN, {}),
         },
         standings: [createStandingRow(1), createStandingRow(2)],
       }),

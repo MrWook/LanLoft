@@ -113,18 +113,35 @@ const props = withDefaults(defineProps<Props>(), {
   compact: false,
 })
 
+const withdrawnTeamIds = computed(
+  () =>
+    new Set(
+      props.teams
+        .filter(({ status }) => status === TournamentTeamStatus.WITHDRAWN)
+        .map(({ id }) => id),
+    ),
+)
+
+// The best teams still playing go through: a team that dropped out keeps its row but takes no spot
+const advancingTeamIds = computed(
+  () =>
+    new Set(
+      props.rows
+        .filter(({ teamId }) => !withdrawnTeamIds.value.has(teamId))
+        .slice(0, props.advanceCount)
+        .map(({ teamId }) => teamId),
+    ),
+)
+
 const entries = computed(() =>
-  props.rows.map((row, index) => {
-    const team = props.teams.find(({ id }) => id === row.teamId)
-    return {
-      row,
-      name: team?.name,
-      isOwn: row.teamId === props.ownTeamId,
-      isAdvancing: index < props.advanceCount,
-      // A team that dropped out of a Swiss tournament keeps its row, the rounds it missed count as lost
-      isWithdrawn: team?.status === TournamentTeamStatus.WITHDRAWN,
-    }
-  }),
+  props.rows.map((row) => ({
+    row,
+    name: props.teams.find(({ id }) => id === row.teamId)?.name,
+    isOwn: row.teamId === props.ownTeamId,
+    isAdvancing: advancingTeamIds.value.has(row.teamId),
+    // A team that dropped out of a Swiss tournament keeps its row, the rounds it missed count as lost
+    isWithdrawn: withdrawnTeamIds.value.has(row.teamId),
+  })),
 )
 </script>
 

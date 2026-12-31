@@ -2,7 +2,10 @@ import {
   TournamentMatchStage,
   TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import {
+  resolveTournamentSettings,
+  toServedTournamentSettings,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import type {
   TournamentDetails,
   TournamentDetailsMatch,
@@ -121,7 +124,10 @@ const toTournamentDetails = (
       startsAt: tournament.startsAt.toISOString(),
       description: tournament.description,
       rules: tournament.rules,
-      settings: engine.settings,
+      settings: toServedTournamentSettings(
+        tournament.mode,
+        tournament.settings,
+      ),
       createdAt: tournament.createdAt.toISOString(),
     },
     teams: teams.map((team) => toDetailsTeam(team, captainSeats)),

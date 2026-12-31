@@ -1,4 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import type { TournamentDetailsSettings } from './tournamentDetails.schema'
 import {
   DEFAULT_POINTS_PER_RANK,
   TournamentMode,
@@ -68,7 +69,7 @@ const ONE_VS_ONE_MODES = [
   TournamentMode.SWISS,
 ]
 
-export const SWISS_TOP_CUTS: readonly number[] = [0, 2, 4, 8]
+export const SWISS_TOP_CUTS = [0, 2, 4, 8] as const
 
 // A Swiss tournament plays enough rounds to leave one team without a loss, ⌈log2(teams)⌉, but never more than there
 // are opponents, so no team has to meet another one twice
@@ -120,6 +121,17 @@ export const resolveTournamentSettings = (
   }
 }
 
+// The settings as the details serve them: a Swiss tournament whose rounds follow its teams leaves them out, so a form
+// that sends the served settings back (the edit's loaded settings, a template) never sends rounds of 0
+export const toServedTournamentSettings = (
+  mode: TournamentMode,
+  settings: TournamentSettings,
+): TournamentDetailsSettings => {
+  const { rounds, ...resolved } = resolveTournamentSettings(mode, settings)
+
+  return rounds > 0 ? { ...resolved, rounds } : resolved
+}
+
 const isEliminationValid = (
   mode: TournamentMode,
   settings: ResolvedTournamentSettings,
@@ -146,7 +158,7 @@ const isSwissValid = (
   settings: ResolvedTournamentSettings,
   teamCount: number | undefined,
 ) =>
-  SWISS_TOP_CUTS.includes(settings.topCut) &&
+  SWISS_TOP_CUTS.some((cut) => cut === settings.topCut) &&
   (teamCount === undefined || settings.rounds <= teamCount - 1)
 
 export const validateTournamentSettings = (
@@ -177,7 +189,7 @@ export const validateTournamentSettings = (
 
 export const getResultKind = (
   mode: TournamentMode,
-  settings: ResolvedTournamentSettings,
+  settings: Pick<ResolvedTournamentSettings, 'matchSize'>,
 ): TournamentResultKind => {
   if (mode === TournamentMode.FFA_RANK_POINTS) {
     return TournamentResultKind.RANK_POINTS

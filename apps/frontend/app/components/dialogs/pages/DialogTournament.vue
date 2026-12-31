@@ -805,8 +805,8 @@ const fillForm = (tournament: TournamentDetails['tournament']) => {
     pointsWin: String(settings.pointsWin),
     pointsDraw: String(settings.pointsDraw),
     pointsLoss: String(settings.pointsLoss),
-    // 0 rounds of a Swiss tournament follow its teams, which is what an empty field says
-    rounds: settings.rounds === 0 ? '' : String(settings.rounds),
+    // the details leave out the rounds of a Swiss tournament that follow its teams, which is what an empty field says
+    rounds: settings.rounds === undefined ? '' : String(settings.rounds),
     pointsPerRank: settings.pointsPerRank.join(', '),
     thirdPlaceMatch: settings.thirdPlaceMatch,
     topCut: settings.topCut,

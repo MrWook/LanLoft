@@ -3,7 +3,7 @@ import {
   TournamentMatchStage,
   TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { createMatch, createMatchTeam } from '~~/tests/utils/tournamentDetails'
 import {
   groupName,
@@ -364,12 +364,12 @@ describe('matchLabel', () => {
 describe('settingsSummary', () => {
   const settings = (
     mode: TournamentMode,
-    values: Parameters<typeof resolveTournamentSettings>[1] = {},
-  ) => resolveTournamentSettings(mode, values)
+    values: Parameters<typeof toServedTournamentSettings>[1] = {},
+  ) => toServedTournamentSettings(mode, values)
 
   const summary = (
     mode: TournamentMode,
-    values: Parameters<typeof resolveTournamentSettings>[1] = {},
+    values: Parameters<typeof toServedTournamentSettings>[1] = {},
     teamSize = 1,
   ): TournamentLabel[] =>
     settingsSummary(mode, settings(mode, values), teamSize)

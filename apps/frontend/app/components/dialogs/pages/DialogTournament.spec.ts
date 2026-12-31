@@ -7,6 +7,7 @@ import { defineComponent, h, ref } from 'vue'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import type { TournamentTemplate } from '@repo/shared/src/api/gaming/tournaments/templates.schema'
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import { toServedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import {
   TournamentMode,
   TournamentStatus,
@@ -1236,6 +1237,32 @@ describe('DialogTournament', () => {
       expect(apiCreate).not.toHaveBeenCalled()
       expect(view.emitted('edit')).toEqual([[{ id: 7 }]])
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('should edit a Swiss tournament whose rounds follow its teams without sending rounds', async () => {
+      apiUpdate.mockResolvedValue('saved')
+      const swiss = {
+        ...tournament,
+        mode: TournamentMode.SWISS,
+        settings: toServedTournamentSettings(TournamentMode.SWISS, {}),
+      }
+      await renderDialog(swiss)
+      await screen.findByText(`${dialog}.editHeader`)
+
+      expect(getField('rounds')).toHaveValue(null)
+      await type('name', 'Swiss Cup')
+      await submit('form.edit')
+
+      expect(apiUpdate).toHaveBeenCalledOnce()
+      const [, body] = apiUpdate.mock.calls[0]
+      expect(body.name).toBe('Swiss Cup')
+      expect(body.settings).not.toHaveProperty('rounds')
+      expect(body.loaded).toEqual({
+        ...loaded,
+        mode: TournamentMode.SWISS,
+        settings: swiss.settings,
+      })
+      expect(body.loaded.settings).not.toHaveProperty('rounds')
     })
 
     it('should remove the game of a tournament when it is cleared', async () => {

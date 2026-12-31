@@ -8,6 +8,7 @@ import {
   getResultKind,
   resolveTournamentSettings,
   swissRoundCount,
+  toServedTournamentSettings,
   validateTournamentSettings,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 
@@ -120,6 +121,27 @@ describe('the settings of a Swiss tournament', () => {
     expect(validateTournamentSettings(TournamentMode.SWISS, { topCut })).toBe(
       false,
     )
+  })
+})
+
+describe('toServedTournamentSettings', () => {
+  it('leaves out the rounds of a Swiss tournament whose rounds follow its teams', () => {
+    const served = toServedTournamentSettings(TournamentMode.SWISS, {})
+
+    expect(served).not.toHaveProperty('rounds')
+    expect(served.topCut).toBe(0)
+  })
+
+  it('serves the rounds a Swiss tournament has set', () => {
+    expect(
+      toServedTournamentSettings(TournamentMode.SWISS, { rounds: 5 }).rounds,
+    ).toBe(5)
+  })
+
+  it('serves the default rounds of the other modes', () => {
+    expect(
+      toServedTournamentSettings(TournamentMode.FFA_SCORE, {}).rounds,
+    ).toBe(3)
   })
 })
 
