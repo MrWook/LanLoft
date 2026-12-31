@@ -595,6 +595,9 @@ describe('PageServer', () => {
     })
 
     it('should tell a screen reader how much of the day the server was online', async () => {
+      // 87.5 % sits on the rounding boundary: once the page loads a few milliseconds after hoursAgo, the summed
+      // segments can land just below it and round to 87, so the clock stands still
+      vi.useFakeTimers({ toFake: ['Date'] })
       vi.mocked(useI18n().t).mockImplementation(
         (key: string | number, params?: Record<string, unknown>) =>
           translateWithParams(String(key), params),
