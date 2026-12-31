@@ -34,12 +34,21 @@ const renderHeader = (props: Partial<HeaderProps> = {}) => {
         DialogFeedback: true,
         AnnouncementSoundButton: true,
         LayoutHeaderBalance: true,
+        LayoutHeaderSearch: true,
       },
     },
   })
 }
 
 describe('Header', () => {
+  it('should show the search field', () => {
+    renderHeader()
+
+    expect(screen.getByTestId('layout-header')).toContainElement(
+      document.querySelector('layout-header-search-stub'),
+    )
+  })
+
   it('should show the title as link to the home page', () => {
     renderHeader()
 

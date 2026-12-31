@@ -2153,6 +2153,25 @@
   "back": "Back",
   "toTop": "Back to top",
   "copyToClipboard": "Copy to clipboard",
+  "layout": {
+    "search": {
+      "open": "Search",
+      "label": "Search the pages",
+      "placeholder": "Search",
+      "nothingFound": "Nothing found",
+      "kinds": {
+        "attendee": "Attendees",
+        "seat": "Seats",
+        "game": "Games",
+        "tournament": "Tournaments",
+        "faq": "FAQ",
+        "rule": "Rules",
+        "download": "Downloads",
+        "timetable": "Timetable",
+        "boardPost": "Board"
+      }
+    }
+  },
   "toggleMenu": "Toggle menu",
   "dialog": {
     "confirm": {

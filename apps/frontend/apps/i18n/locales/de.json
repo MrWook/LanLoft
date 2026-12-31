@@ -2153,6 +2153,25 @@
   "back": "Zurück",
   "toTop": "Nach oben",
   "copyToClipboard": "In die Zwischenablage kopieren",
+  "layout": {
+    "search": {
+      "open": "Suchen",
+      "label": "Seiten durchsuchen",
+      "placeholder": "Suchen",
+      "nothingFound": "Nichts gefunden",
+      "kinds": {
+        "attendee": "Teilnehmer",
+        "seat": "Sitzplätze",
+        "game": "Spiele",
+        "tournament": "Turniere",
+        "faq": "FAQ",
+        "rule": "Regeln",
+        "download": "Downloads",
+        "timetable": "Zeitplan",
+        "boardPost": "Schwarzes Brett"
+      }
+    }
+  },
   "toggleMenu": "Menü ein- und ausblenden",
   "dialog": {
     "confirm": {

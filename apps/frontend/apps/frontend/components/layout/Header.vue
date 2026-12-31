@@ -11,6 +11,8 @@
       </VToolbarTitle>
     </NuxtLink>
     <VSpacer />
+    <!-- a field, on a phone an icon that expands -->
+    <LayoutHeaderSearch />
     <!-- the hall's clock, in the party's time zone; in the browser only, since the server's minute may differ. Not on a
          phone: its buttons fill the bar there, and the phone's own status bar shows the time. -->
     <ClientOnly>
