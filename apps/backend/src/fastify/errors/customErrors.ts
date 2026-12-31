@@ -208,7 +208,8 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message: 'Markup content with this name and language already exists',
   },
   [ErrorCodes.faqAnswerInvalid]: {
-    message: 'An FAQ answer may not contain a heading of level 1 or 2',
+    message:
+      'An FAQ answer may not contain a heading of level 1 or 2 or an unclosed code block',
   },
   [ErrorCodes.gameInformationAlreadyExists]: {
     message: 'Game information with this name and language already exists',
