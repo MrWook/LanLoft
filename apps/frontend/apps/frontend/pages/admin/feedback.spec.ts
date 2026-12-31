@@ -135,7 +135,7 @@ describe('feedback page', () => {
 
     await renderAsyncComponent(Feedback)
 
-    expect(screen.getByText('Feedback')).toBeInTheDocument()
+    expect(screen.getByText('pages.feedback.header')).toBeInTheDocument()
     expect(screen.getAllByRole('columnheader')).toHaveLength(4)
     expect(screen.queryByText('Gordon')).not.toBeInTheDocument()
   })

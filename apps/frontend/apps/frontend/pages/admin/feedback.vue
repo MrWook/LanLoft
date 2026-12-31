@@ -1,7 +1,7 @@
 <template>
   <VRow>
     <VCol cols="12">
-      <LayoutWidgetPageHeader name="feedback" title="Feedback" />
+      <LayoutWidgetPageHeader name="feedback" />
     </VCol>
     <VCol cols="12" class="entry-row">
       <!-- no loading bar: the list is polled, it would flash on every reload -->
