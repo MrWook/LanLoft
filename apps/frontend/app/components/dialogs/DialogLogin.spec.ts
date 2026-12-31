@@ -101,6 +101,35 @@ describe('DialogLogin', () => {
     expect(screen.queryByText('register.title')).not.toBeInTheDocument()
   })
 
+  it('shows the link while the help desk is active', async () => {
+    useSettings().settings.value.activeMenuKeys = ['party', 'helpDesk']
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    expect(screen.getByTestId('forgot-password-link')).toBeInTheDocument()
+  })
+
+  it('hides the link while it is off', async () => {
+    useSettings().settings.value.activeMenuKeys = ['party', 'faq']
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    expect(screen.queryByTestId('forgot-password-link')).not.toBeInTheDocument()
+  })
+
+  it('should swap the login for the forgot-password dialog', async () => {
+    useSettings().settings.value.activeMenuKeys = ['party', 'helpDesk']
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    await userEvent.click(screen.getByTestId('forgot-password-link'))
+
+    expect(await screen.findByText('forgotPassword.title')).toBeVisible()
+    await waitFor(() => {
+      expect(screen.getByText('login.title')).not.toBeVisible()
+    })
+  })
+
   it('should swap the login for the sign-up', async () => {
     useSettings().settings.value.config.selfRegistration = true
     renderComponent(DialogLogin)

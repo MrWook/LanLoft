@@ -10,6 +10,7 @@ import type {
   HelpDeskCloseBody,
   HelpDeskTicketEntry,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import type { ResetPasswordPayload } from '@repo/shared/src/api/general/helpDesk/resetPassword.schema'
 import type { AddFaqQuestionBodySchema } from '@repo/shared/src/api/markup/addFaqQuestion.schema'
 import type { ListHelpDeskPayloadSchema } from '@repo/shared/src/api/general/helpDesk/listHelpDesk.schema'
 
@@ -166,6 +167,24 @@ export default function useHelpDesk() {
     )
   }
 
+  // The reset closes the ticket, so the lists reload. The password comes back once and is kept nowhere else, so the
+  // caller shows it right away. Null when the request failed or is already running.
+  const resetPassword = async (id: number) => {
+    const password = await runForTicket(id, async () => {
+      const payload = await useApiCall<ResetPasswordPayload>(
+        `${apiBasePath}/${id}/reset-password`,
+        { method: 'post' },
+        'pages.helpDesk.messages.resetPassword',
+      )
+      if (!payload) {
+        return null
+      }
+      await load()
+      return payload.password
+    })
+    return password === false ? null : password
+  }
+
   // The question goes first, so a ticket is never closed with its answer lost. A failed close after the append reports
   // addedNotClosed, as the ticket is still open and the question already in the FAQ; the close shows its own error.
   const closeToFaq = async (
@@ -209,6 +228,7 @@ export default function useHelpDesk() {
     release,
     close,
     closeToFaq,
+    resetPassword,
     isAllowedToAsk,
     isAllowedToSeeQueue,
     isAllowedToClaim,

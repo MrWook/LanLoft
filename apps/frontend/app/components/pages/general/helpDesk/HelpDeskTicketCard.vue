@@ -1,7 +1,9 @@
 <template>
   <LayoutWidget
     :title="$t(`pages.helpDesk.categories.${ticket.category}`)"
-    :enable-content-actions="canClaimNow || canReleaseNow || canCloseNow"
+    :enable-content-actions="
+      canClaimNow || canReleaseNow || canCloseNow || canResetNow
+    "
     wrap-title
     class="help-desk-ticket"
     :class="{
@@ -30,6 +32,30 @@
       <p class="help-desk-ticket__text" data-testid="help-desk-text">
         {{ ticket.text }}
       </p>
+      <!-- A forgotten-password request names who asked and whether an account was found for the name. -->
+      <template v-if="ticket.category === HelpDeskCategory.PASSWORD">
+        <p class="text-body-2 mt-3 mb-0" data-testid="help-desk-typed-name">
+          {{
+            $t('pages.helpDesk.passwordRequest.typedName', {
+              name: ticket.claimedName ?? '',
+            })
+          }}
+        </p>
+        <p
+          v-if="ticket.asker.id === null"
+          class="text-body-2 mb-0 text-warning"
+          data-testid="help-desk-no-user"
+        >
+          {{ $t('pages.helpDesk.passwordRequest.noUser') }}
+        </p>
+        <p v-else class="text-body-2 mb-0" data-testid="help-desk-found-user">
+          {{
+            $t('pages.helpDesk.passwordRequest.foundUser', {
+              name: ticket.asker.displayName,
+            })
+          }}
+        </p>
+      </template>
       <template v-if="imageSrc">
         <!-- The picture is private, so the route answers only the asker and the duty. -->
         <button
@@ -121,6 +147,17 @@
         {{ $t('pages.helpDesk.release') }}
       </VBtn>
       <VBtn
+        v-if="canResetNow"
+        :prepend-icon="mdiKeyVariant"
+        variant="text"
+        :loading="isPending"
+        :disabled="isPending"
+        data-testid="help-desk-reset-password"
+        @click="$emit('resetPassword')"
+      >
+        {{ $t('pages.helpDesk.resetPassword.button') }}
+      </VBtn>
+      <VBtn
         v-if="canCloseNow && canAddToFaq"
         :prepend-icon="mdiBookPlus"
         variant="text"
@@ -145,8 +182,15 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiBookPlus, mdiCheck, mdiHandBackRight, mdiUndo } from '@mdi/js'
 import {
+  mdiBookPlus,
+  mdiCheck,
+  mdiHandBackRight,
+  mdiKeyVariant,
+  mdiUndo,
+} from '@mdi/js'
+import {
+  HelpDeskCategory,
   HelpDeskStatus,
   type HelpDeskTicketEntry,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
@@ -158,6 +202,8 @@ interface Props {
   canRelease?: boolean
   canClose: boolean
   canAddToFaq?: boolean
+  // the holder of a forgotten-password request may set the new password
+  canResetPassword?: boolean
   // a claim, release or close of this ticket is running
   isPending?: boolean
 }
@@ -165,6 +211,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   canRelease: false,
   canAddToFaq: false,
+  canResetPassword: false,
   isPending: false,
 })
 defineEmits<{
@@ -172,6 +219,7 @@ defineEmits<{
   release: []
   close: []
   closeToFaq: []
+  resetPassword: []
 }>()
 
 const isImageOpen = ref(false)
@@ -220,6 +268,14 @@ const canClaimNow = computed(
 // only a held ticket can be handed back, a closed one is done
 const canReleaseNow = computed(
   () => props.canRelease && props.ticket.status === HelpDeskStatus.CLAIMED,
+)
+// Only a request with a found account has a password to reset, and only while its holder works on it.
+const canResetNow = computed(
+  () =>
+    props.canResetPassword &&
+    props.ticket.category === HelpDeskCategory.PASSWORD &&
+    props.ticket.status === HelpDeskStatus.CLAIMED &&
+    props.ticket.asker.id !== null,
 )
 const canCloseNow = computed(
   () => props.canClose && props.ticket.status !== HelpDeskStatus.CLOSED,

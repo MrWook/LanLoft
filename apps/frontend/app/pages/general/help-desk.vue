@@ -71,6 +71,7 @@
           :can-claim="$helpDesk.isAllowedToClaim.value"
           :can-add-to-faq="$helpDesk.isAllowedToAddFaq.value"
           :can-release="$helpDesk.isAllowedToClaim.value"
+          :can-reset-password="isOwnClaim(ticket)"
           :is-pending="$helpDesk.isTicketPending(ticket.id)"
           :can-close="
             $helpDesk.isAllowedToClose.value &&
@@ -81,6 +82,7 @@
           @release="onRelease(ticket)"
           @close="onCloseFromQueue(ticket)"
           @close-to-faq="faqTicket = ticket"
+          @reset-password="onResetPassword(ticket)"
         />
       </LayoutWidgetGrid>
       <LoadFailed
@@ -103,6 +105,13 @@
       :claimer="otherClaimer(faqTicket)"
       :is-loading="isAddingToFaq"
       @save="onCloseToFaq"
+    />
+
+    <DialogResetPassword
+      v-if="resetPassword"
+      v-model="isResetPasswordOpen"
+      :password="resetPassword.password"
+      :name="resetPassword.name"
     />
 
     <DialogHelpDeskReplies
@@ -154,6 +163,7 @@ import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import DialogHelpDeskClose from '~/components/dialogs/pages/DialogHelpDeskClose.vue'
 import DialogHelpDeskReplies from '~/components/dialogs/pages/DialogHelpDeskReplies.vue'
 import DialogFaqQuestion from '~/components/pages/general/helpDesk/DialogFaqQuestion.vue'
+import DialogResetPassword from '~/components/pages/general/helpDesk/DialogResetPassword.vue'
 import HelpDeskRequestForm from '~/components/pages/general/helpDesk/HelpDeskRequestForm.vue'
 import HelpDeskTicketCard from '~/components/pages/general/helpDesk/HelpDeskTicketCard.vue'
 import useHelpDeskReplies from '~/composables/admin/useHelpDeskReplies'
@@ -234,6 +244,28 @@ const onCloseWithAnswer = async (answer: string | undefined) => {
   } finally {
     isClosingWithAnswer.value = false
   }
+}
+
+// The backend lets only the holder of the request reset the password, so the button shows for no one else.
+const isOwnClaim = (ticket: HelpDeskTicketEntry) =>
+  $helpDesk.isAllowedToClaim.value &&
+  ticket.claimer?.id === $user.user.value.userId
+
+// The new password lives only in the dialog, so closing it drops the password for good.
+const resetPassword = ref<{ password: string; name: string }>()
+const isResetPasswordOpen = ref(false)
+watch(isResetPasswordOpen, (isOpen) => {
+  if (!isOpen) {
+    resetPassword.value = undefined
+  }
+})
+const onResetPassword = async (ticket: HelpDeskTicketEntry) => {
+  const password = await $helpDesk.resetPassword(ticket.id)
+  if (password === null) {
+    return
+  }
+  resetPassword.value = { password, name: ticket.asker.displayName }
+  isResetPasswordOpen.value = true
 }
 
 // The helper who holds a ticket may already be on the way to the seat, so closing or handing back their ticket names

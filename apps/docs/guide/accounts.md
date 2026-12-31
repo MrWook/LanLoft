@@ -72,8 +72,9 @@ first. Changing your own password in a view keeps the view, and logging out ends
 
 ## During the party
 
-- **Forgotten password:** edit the user, type a new password and tick **Has to choose a new password at the next
-  login**.
+- **Forgotten password:** the person can ask for help themselves: the login dialog has **Forgot password?** while the
+  [help desk](./help-desk#forgotten-passwords) page is on. Or edit the user, type a new password and tick **Has to
+  choose a new password at the next login**.
 - **Somebody misbehaves:** set their **Status** to **Blocked**. They can't log in until you set it back to **Active**.
 - **Delete an account:** not possible while the person still has money on their [balance](./orders#balances-and-cards).
   Pay it out first.

@@ -39,6 +39,20 @@
             :rules="[ruleRequire]"
           />
         </VCol>
+        <VCol
+          v-if="isForgotPasswordShown"
+          cols="12"
+          class="d-flex align-center"
+        >
+          <VBtn
+            variant="text"
+            color="primary"
+            data-testid="forgot-password-link"
+            @click="openForgotPassword"
+          >
+            {{ $t('forgotPassword.link') }}
+          </VBtn>
+        </VCol>
         <VCol v-if="isSignUpAllowed" cols="12" class="d-flex align-center">
           {{ $t('register.noAccount') }}
           <VBtn
@@ -54,11 +68,16 @@
     </template>
   </DialogWrapper>
   <DialogRegister v-if="isSignUpAllowed" v-model="isRegisterOpen" />
+  <DialogForgotPassword
+    v-if="isForgotPasswordShown"
+    v-model="isForgotPasswordOpen"
+  />
 </template>
 
 <script lang="ts" setup>
 import { mdiLogin } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
+import DialogForgotPassword from '~/components/dialogs/DialogForgotPassword.vue'
 import DialogRegister from '~/components/dialogs/DialogRegister.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useUser from '~/composables/useUser'
@@ -90,13 +109,23 @@ const showLoginBtn = computed(() => {
   return !user.value.isLoggedIn
 })
 
-const { settings } = useSettings()
+const { settings, menu, isPageActive } = useSettings()
 const isSignUpAllowed = computed(() => settings.value.config.selfRegistration)
 const isRegisterOpen = ref(false)
 // the sign-up is reached from the login, as both serve a visitor without a session
 const openRegister = () => {
   dialogClose()
   isRegisterOpen.value = true
+}
+
+// The request lands in the help desk, so without its page there is nobody to answer it.
+const isForgotPasswordShown = computed(() =>
+  isPageActive('/general/help-desk', menu.value),
+)
+const isForgotPasswordOpen = ref(false)
+const openForgotPassword = () => {
+  dialogClose()
+  isForgotPasswordOpen.value = true
 }
 
 // The QR code of the big screen leads to /?signUp=1 while signing up is open. The query is dropped either way, so a

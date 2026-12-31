@@ -2539,7 +2539,8 @@
         "hardware": "Hardware",
         "network": "Network",
         "supplies": "Supplies",
-        "other": "Other"
+        "other": "Other",
+        "password": "Forgotten password"
       },
       "statuses": {
         "open": "Open",
@@ -2558,11 +2559,27 @@
         },
         "close": {
           "success": "The request is closed."
+        },
+        "resetPassword": {
+          "success": "The password was reset."
         }
       },
       "answer": "Answer",
       "replyPicker": {
         "label": "Saved answer"
+      },
+      "passwordRequest": {
+        "typedName": "Typed name: {name}",
+        "noUser": "No account found for this name. Ask who they are and check the spelling.",
+        "foundUser": "Account found: {name}"
+      },
+      "resetPassword": {
+        "button": "Generate new password",
+        "header": "New password",
+        "text": "The new password of {name}. Tell it to them in person. The request is closed, and they choose their own password at the next login.",
+        "copy": "Copy",
+        "once": "Shown once. It is gone once you close this window, so note it now.",
+        "close": "Close"
       }
     },
     "foodRuns": {
@@ -2819,6 +2836,17 @@
     "error": "Login failed",
     "success": "Logged in",
     "profile": "Profile"
+  },
+  "forgotPassword": {
+    "title": "Forgot password?",
+    "link": "Forgot password?",
+    "info": "Tell the organisers who you are and where to find you. Someone of the orga will come to you and set a new password.",
+    "name": "Your username or nickname",
+    "where": "Where to find you",
+    "whereHint": "E.g. your seat or the room.",
+    "send": "Ask for help",
+    "close": "Close",
+    "sent": "Thanks. Someone of the orga will come to you."
   },
   "register": {
     "title": "Sign up",

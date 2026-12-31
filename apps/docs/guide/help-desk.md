@@ -4,7 +4,7 @@ The help desk is where attendees ask the orga for help: a broken network cable, 
 start. Your team sees the requests in a queue and takes them one by one. Feedback is a short message for after the
 party: what was good, what was not.
 
-**Who can do it:** every attendee asks. The `orga` group (and `admin`) works the queue and reads the feedback.
+**Who can do it:** every attendee asks, and someone who forgot their password asks from the login dialog. The `orga` group (and `admin`) works the queue and reads the feedback.
 
 ## Asking for help
 
@@ -32,6 +32,25 @@ archived, or when the attendee's account is deleted.
 If the answer helps others too, click **Close and add to FAQ** instead. Write the question and the answer: they go to
 the end of the FAQ. The dialog has the same list of saved answers, and what you write is also the answer of the closed
 request.
+
+## Forgotten passwords
+
+Someone who can't log in has no way to open the help desk, so the login dialog has **Forgot password?** while the
+**Help desk** page is switched on in the menu. They type their username or nickname and, if they like, where to find
+them (a seat or a room), and click **Ask for help**. LanLoft always answers "Someone of the orga will come to you", whether
+the name belongs to an account or not, so nobody can find out which names exist. Three requests from one address in 15
+minutes are the limit, and at most 20 of these requests wait in the queue at once.
+
+The request shows in the queue as **Forgotten password** with the typed name and the place. If the name matches exactly
+one active account, the request shows it ("Account found") together with that account's seat. Otherwise it says that no
+account was found, and you ask the person who they are. Take the request, go to the person and make sure it is really
+them. Then click **Generate new password**: LanLoft shows a new 12-character password once, large, with a **Copy**
+button. Tell it to them in person. The request closes, the person's open sessions end, and they choose their own
+password at the next login.
+
+Only the orga member who took the request can generate the password, and only for an account whose permissions their own
+group also holds: an `orga` member can't reset the password of an `admin`. The attempt is in the
+[audit log](./audit-log) without the password.
 
 ## Reminders
 

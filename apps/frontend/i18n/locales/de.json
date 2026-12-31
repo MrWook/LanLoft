@@ -2539,7 +2539,8 @@
         "hardware": "Hardware",
         "network": "Netzwerk",
         "supplies": "Verbrauchsmaterial",
-        "other": "Sonstiges"
+        "other": "Sonstiges",
+        "password": "Passwort vergessen"
       },
       "statuses": {
         "open": "Offen",
@@ -2558,11 +2559,27 @@
         },
         "close": {
           "success": "Die Anfrage wurde geschlossen."
+        },
+        "resetPassword": {
+          "success": "Das Passwort wurde zurückgesetzt."
         }
       },
       "answer": "Antwort",
       "replyPicker": {
         "label": "Gespeicherte Antwort"
+      },
+      "passwordRequest": {
+        "typedName": "Eingegebener Name: {name}",
+        "noUser": "Zu diesem Namen wurde kein Konto gefunden. Frag nach, wer es ist, und prüfe die Schreibweise.",
+        "foundUser": "Konto gefunden: {name}"
+      },
+      "resetPassword": {
+        "button": "Neues Passwort erzeugen",
+        "header": "Neues Passwort",
+        "text": "Das neue Passwort von {name}. Sag es der Person persönlich. Die Anfrage ist geschlossen, und beim nächsten Login wählt sie ein eigenes Passwort.",
+        "copy": "Kopieren",
+        "once": "Wird nur einmal angezeigt. Es ist weg, sobald du das Fenster schließt, also notiere es jetzt.",
+        "close": "Schließen"
       }
     },
     "foodRuns": {
@@ -2819,6 +2836,17 @@
     "error": "Anmeldung fehlgeschlagen",
     "success": "Erfolgreich angemeldet",
     "profile": "Profil"
+  },
+  "forgotPassword": {
+    "title": "Passwort vergessen?",
+    "link": "Passwort vergessen?",
+    "info": "Sag der Orga, wer du bist und wo man dich findet. Jemand von der Orga kommt zu dir und setzt ein neues Passwort.",
+    "name": "Dein Benutzername oder Spitzname",
+    "where": "Wo man dich findet",
+    "whereHint": "Z. B. dein Sitzplatz oder der Raum.",
+    "send": "Hilfe anfragen",
+    "close": "Schließen",
+    "sent": "Danke. Jemand von der Orga kommt zu dir."
   },
   "register": {
     "title": "Registrieren",
