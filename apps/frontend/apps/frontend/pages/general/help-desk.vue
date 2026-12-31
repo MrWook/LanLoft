@@ -49,8 +49,13 @@
           :key="ticket.id"
           :ticket="ticket"
           :can-claim="$helpDesk.isAllowedToClaim.value"
+          :can-release="
+            $helpDesk.isAllowedToClaim.value &&
+            ticket.claimer?.id === $user.user.value.userId
+          "
           :can-close="$helpDesk.isAllowedToClose.value"
           @claim="$helpDesk.claim(ticket.id)"
+          @release="$helpDesk.release(ticket.id)"
           @close="$helpDesk.close(ticket.id)"
         />
       </LayoutWidgetGrid>
@@ -70,6 +75,7 @@ import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import HelpDeskRequestForm from '~/components/pages/general/helpDesk/HelpDeskRequestForm.vue'
 import HelpDeskTicketCard from '~/components/pages/general/helpDesk/HelpDeskTicketCard.vue'
 import useHelpDesk from '~/composables/pages/general/useHelpDesk'
+import useUser from '~/composables/useUser'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -80,6 +86,7 @@ useHead({
 })
 
 const $helpDesk = useHelpDesk()
+const $user = useUser()
 
 // the lists sit behind the login, so the browser loads them and the server renders none
 onMounted($helpDesk.load)

@@ -1,7 +1,7 @@
 <template>
   <LayoutWidget
     :title="$t(`pages.helpDesk.categories.${ticket.category}`)"
-    :enable-content-actions="canClaimNow || canCloseNow"
+    :enable-content-actions="canClaimNow || canReleaseNow || canCloseNow"
     wrap-title
     class="help-desk-ticket"
     :class="{
@@ -66,6 +66,15 @@
         {{ $t('pages.helpDesk.claim') }}
       </VBtn>
       <VBtn
+        v-if="canReleaseNow"
+        :prepend-icon="mdiUndo"
+        variant="text"
+        data-testid="help-desk-release"
+        @click="$emit('release')"
+      >
+        {{ $t('pages.helpDesk.release') }}
+      </VBtn>
+      <VBtn
         v-if="canCloseNow"
         :prepend-icon="mdiCheck"
         variant="text"
@@ -79,7 +88,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiCheck, mdiHandBackRight } from '@mdi/js'
+import { mdiCheck, mdiHandBackRight, mdiUndo } from '@mdi/js'
 import {
   HelpDeskStatus,
   type HelpDeskTicketEntry,
@@ -89,12 +98,14 @@ import { HELP_DESK_CATEGORIES } from '~/utils/helpDeskCategories'
 interface Props {
   ticket: HelpDeskTicketEntry
   canClaim: boolean
+  canRelease?: boolean
   canClose: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { canRelease: false })
 defineEmits<{
   claim: []
+  release: []
   close: []
 }>()
 
@@ -107,6 +118,10 @@ const STATUS_COLORS: Record<HelpDeskStatus, string> = {
 // a claimed ticket has a holder already, the backend would refuse a second claim
 const canClaimNow = computed(
   () => props.canClaim && props.ticket.status === HelpDeskStatus.OPEN,
+)
+// only a held ticket can be handed back, a closed one is done
+const canReleaseNow = computed(
+  () => props.canRelease && props.ticket.status === HelpDeskStatus.CLAIMED,
 )
 const canCloseNow = computed(
   () => props.canClose && props.ticket.status !== HelpDeskStatus.CLOSED,

@@ -104,6 +104,16 @@ export default function useHelpDesk() {
     )
   }
 
+  const release = async (id: number) => {
+    return await changeAndReload(
+      useApiCall(
+        `${apiBasePath}/${id}/release`,
+        { method: 'post' },
+        'pages.helpDesk.messages.release',
+      ),
+    )
+  }
+
   const close = async (id: number) => {
     return await changeAndReload(
       useApiCall(
@@ -126,6 +136,7 @@ export default function useHelpDesk() {
     load,
     create,
     claim,
+    release,
     close,
     isAllowedToAsk,
     isAllowedToSeeQueue,

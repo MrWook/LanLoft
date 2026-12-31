@@ -120,6 +120,51 @@ describe('HelpDeskTicketsRepository', () => {
     expect(await repository.claim(ticket.id, u1.id, at('11:05'))).toBe(false)
   })
 
+  it('releases the own claim', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser()
+    const ticket = await seed(asker.id)
+    await repository.claim(ticket.id, u1.id, at('11:00'))
+
+    expect(await repository.release(ticket.id, u1.id)).toBe(true)
+
+    expect(await repository.findById(ticket.id)).toMatchObject({
+      claimedByUserId: null,
+      claimedAt: null,
+    })
+  })
+
+  it('does not release the claim of another user', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser()
+    const u2 = await seedUser()
+    const ticket = await seed(asker.id)
+    await repository.claim(ticket.id, u1.id, at('11:00'))
+
+    expect(await repository.release(ticket.id, u2.id)).toBe(false)
+
+    expect((await repository.findById(ticket.id))?.claimedByUserId).toBe(u1.id)
+  })
+
+  it('does not release an unclaimed ticket', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser()
+    const ticket = await seed(asker.id)
+
+    expect(await repository.release(ticket.id, u1.id)).toBe(false)
+  })
+
+  it('does not release a closed ticket', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser()
+    const ticket = await seed(asker.id)
+    await repository.claim(ticket.id, u1.id, at('11:00'))
+    await repository.close(ticket.id, at('11:05'))
+
+    expect(await repository.release(ticket.id, u1.id)).toBe(false)
+    expect((await repository.findById(ticket.id))?.claimedByUserId).toBe(u1.id)
+  })
+
   it('closes once', async () => {
     const asker = await seedUser()
     const ticket = await seed(asker.id)

@@ -1474,6 +1474,7 @@
       "claimedBy": "{name} takes care of it",
       "askedBy": "{name}, {date}",
       "claim": "Take it",
+      "release": "Hand back",
       "close": "Close",
       "form": {
         "header": "Ask the orga for help",
@@ -1499,6 +1500,9 @@
         },
         "claim": {
           "success": "You take care of the request."
+        },
+        "release": {
+          "success": "Request handed back"
         },
         "close": {
           "success": "The request is closed."
@@ -1671,6 +1675,7 @@
       "helpDeskTooManyOpen": "You already have too many open help requests. Wait until one is closed.",
       "helpDeskTicketTaken": "Another orga member already takes care of this request.",
       "helpDeskTicketClosed": "This request is already closed.",
+      "helpDeskNotClaimer": "You are not taking care of this request.",
       "permissionNotHeld": "You can only hand out the permissions your own group holds.",
       "passwordChangeRequired": "Choose a new password first.",
       "currentPasswordInvalid": "The current password is wrong.",

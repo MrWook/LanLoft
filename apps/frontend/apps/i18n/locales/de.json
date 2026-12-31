@@ -1474,6 +1474,7 @@
       "claimedBy": "{name} kümmert sich darum",
       "askedBy": "{name}, {date}",
       "claim": "Übernehmen",
+      "release": "Zurückgeben",
       "close": "Schließen",
       "form": {
         "header": "Die Orga um Hilfe bitten",
@@ -1499,6 +1500,9 @@
         },
         "claim": {
           "success": "Du kümmerst dich um die Anfrage."
+        },
+        "release": {
+          "success": "Anfrage zurückgegeben"
         },
         "close": {
           "success": "Die Anfrage wurde geschlossen."
@@ -1671,6 +1675,7 @@
       "helpDeskTooManyOpen": "Du hast schon zu viele offene Hilfeanfragen. Warte, bis eine geschlossen wurde.",
       "helpDeskTicketTaken": "Ein anderes Orga-Mitglied kümmert sich schon um diese Anfrage.",
       "helpDeskTicketClosed": "Diese Anfrage ist bereits geschlossen.",
+      "helpDeskNotClaimer": "Du kümmerst dich nicht um diese Anfrage.",
       "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
       "currentPasswordInvalid": "Das aktuelle Passwort ist falsch.",

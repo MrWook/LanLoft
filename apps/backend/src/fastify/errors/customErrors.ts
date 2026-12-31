@@ -89,6 +89,7 @@ export enum ErrorCodes {
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
+  helpDeskNotClaimer = 'helpDeskNotClaimer',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
 }
@@ -373,6 +374,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.helpDeskTicketClosed]: {
     message: 'The help desk ticket is already closed',
+  },
+  [ErrorCodes.helpDeskNotClaimer]: {
+    message:
+      'Only the orga member who claimed the help desk ticket can hand it back',
   },
   [ErrorCodes.partyJustArchived]: {
     message: 'A party was archived less than a minute ago',

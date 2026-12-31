@@ -151,6 +151,23 @@ class HelpDeskTicketsRepository {
     return result[0].affectedRows > 0
   }
 
+  // One conditional update, so only the claimer lets go of a ticket, and a ticket closed in between stays as it is.
+  // False when the ticket is gone, closed or not held by this user.
+  async release(id: number, userId: number): Promise<boolean> {
+    const result = await this.db
+      .update(helpDeskTicketsTable)
+      .set({ claimedByUserId: null, claimedAt: null })
+      .where(
+        and(
+          eq(helpDeskTicketsTable.id, id),
+          eq(helpDeskTicketsTable.claimedByUserId, userId),
+          isNull(helpDeskTicketsTable.closedAt),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
   // False when the ticket is gone or already closed
   async close(id: number, now: Date): Promise<boolean> {
     const result = await this.db
