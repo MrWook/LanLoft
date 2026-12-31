@@ -27,12 +27,7 @@ const gameServerInfo = Type.Composite([
 ])
 
 const gameServerEntry = Type.Composite([
-  Type.Omit(insertGameServersSchema, [
-    'gamedigId',
-    'players',
-    'maxPlayers',
-    'bots',
-  ]),
+  Type.Omit(insertGameServersSchema, ['players', 'maxPlayers', 'bots']),
   Type.Object({
     info: gameServerInfo,
     gameName: Type.String(),

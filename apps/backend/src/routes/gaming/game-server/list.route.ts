@@ -26,6 +26,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           return {
             id: entry.gameServers.id,
             gameName: entry.games.name,
+            gamedigId: entry.games.gamedigId,
             ip: entry.gameServers.ip,
             port: entry.gameServers.port,
             customServer: entry.gameServers.customServer,

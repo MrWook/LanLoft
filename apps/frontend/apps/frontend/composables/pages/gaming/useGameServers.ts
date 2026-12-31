@@ -81,7 +81,7 @@ export default function useGameServers() {
         (value: number) =>
           !value || validatePort(value) || $i18n.t('form.validation.portRange'),
       ],
-      gameId: [
+      gamedigId: [
         (value: number) => !!value || $i18n.t('form.validation.gameRequired'),
       ],
     }

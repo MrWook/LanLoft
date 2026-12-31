@@ -9,28 +9,18 @@
     <template #default>
       <VForm ref="formRef" v-model="isFormValid">
         <VRow>
-          <!-- Game Selection -->
           <VCol cols="12">
             <VCombobox
-              v-model="model.gameId"
+              v-model="model.gamedigId"
               :items="gameOptions"
-              item-title="displayName"
-              item-value="id"
+              item-title="name"
+              item-value="gamedigId"
               :label="$t('pages.gaming.server.dialog.game')"
-              :rules="validationRules.gameId"
-              :loading="gamesLoading"
+              :rules="validationRules.gamedigId"
+              :loading="gamesLoading === 'pending'"
               required
               clearable
-            >
-              <template #item="{ props, item }">
-                <VListItem v-bind="props">
-                  <VListItemTitle>{{ item.raw.displayName }}</VListItemTitle>
-                  <VListItemSubtitle v-if="item.raw.gamedigId">
-                    GameDig ID: {{ item.raw.gamedigId }}
-                  </VListItemSubtitle>
-                </VListItem>
-              </template>
-            </VCombobox>
+            />
           </VCol>
 
           <!-- IP Address -->
@@ -114,32 +104,28 @@
 import { ref, computed, watch } from 'vue'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import useGameServers, {
-  type GameServerListItem,
-  type CreateGameServerBody,
-} from '~/composables/pages/gaming/useGameServers'
+import useGameServers from '~/composables/pages/gaming/useGameServers'
 import useGames from '~/composables/admin/useGames'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
+import { type CreateGameServerBodySchema } from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
+import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
-  data?: GameServerListItem
+  data?: ListGameServerEntry
 }
 
 const props = defineProps<Props>()
 const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 
-// Composables
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $gameServers = useGameServers()
 const $games = useGames()
 const $i18n = useI18n()
 
-// Form state
 const formRef = ref()
 const isFormValid = ref(false)
 
-// Computed properties
 const isEdit = computed(() => Boolean(props.data))
 
 const dialogTitle = computed(() => {
@@ -148,16 +134,15 @@ const dialogTitle = computed(() => {
     : $i18n.t('pages.gaming.server.dialog.addTitle')
 })
 
-// Form model
-const model = ref<CreateGameServerBody>({
-  gameId: 0,
+const model = ref<CreateGameServerBodySchema>({
+  gamedigId: '',
   ip: '',
-  port: undefined,
+  port: '',
   customServer: false,
 })
 
-// Games data
-const { data: games, pending: gamesLoading } = await useAsyncData(
+// TODO for some reason the data ist not loaded
+const { data: games, status: gamesLoading } = await useAsyncData(
   'games-list',
   async () => {
     return await $games.apiList()
@@ -166,18 +151,16 @@ const { data: games, pending: gamesLoading } = await useAsyncData(
 
 const gameOptions = computed(() => {
   if (!games.value) return []
-
-  return games.value.map((game) => ({
-    id: game.id,
-    displayName: `${game.name}${game.gamedigId ? ` (${game.gamedigId})` : ''}`,
-    gameName: game.name,
-    gamedigId: game.gamedigId,
-  }))
+  return games.value.filter((game) => {
+    return Boolean(game.gamedigId)
+  })
 })
 
 const selectedGame = computed(() => {
-  if (!model.value.gameId || !gameOptions.value) return null
-  return gameOptions.value.find((game) => game.id === model.value.gameId)
+  if (!model.value.gamedigId || !gameOptions.value) return null
+  return gameOptions.value.find(
+    (game) => game.gamedigId === model.value.gamedigId,
+  )
 })
 
 // Validation rules
@@ -186,9 +169,9 @@ const validationRules = $gameServers.getValidationRules()
 // Methods
 const resetForm = () => {
   model.value = {
-    gameId: 0,
+    gamedigId: '',
     ip: '',
-    port: undefined,
+    port: '',
     customServer: false,
   }
   if (formRef.value) {
@@ -204,10 +187,10 @@ const dialogClose = () => {
 // Watch for data changes (edit mode)
 watch(
   () => props.data,
-  (newData: GameServerListItem | undefined) => {
+  (newData: ListGameServerEntry | undefined) => {
     if (newData) {
       model.value = {
-        gameId: newData.gameId,
+        gamedigId: newData.gamedigId,
         ip: newData.ip,
         port: newData.port,
         customServer: newData.customServer,
