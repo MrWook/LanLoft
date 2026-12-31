@@ -14,19 +14,46 @@ permissions:
   contents: read
 
 jobs:
+  # The checks are bound by the runner's four cores, so each gets a runner of its own instead of one runner running
+  # them all
   check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint:check, typecheck]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache: check-${{ matrix.task }}
+      - run: yarn ${{ matrix.task }}
+
+  test-backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: .nvmrc
-          cache: yarn
-      - run: yarn install --frozen-lockfile
-      - run: yarn lint:check
-      - run: yarn typecheck
+          turbo-cache: test-backend
       # the backend's repository specs start MariaDB through Testcontainers, ubuntu-latest has Docker
-      - run: yarn test
+      - run: yarn turbo run test --filter=@lan-loft/backend
+
+  # The frontend's component specs take about three times the CPU of the backend's specs, so they are split across
+  # runners. Without coverage there is nothing to merge.
+  test-frontend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache: test-frontend-${{ matrix.shard }}
+      # through Turborepo, so an unchanged frontend replays the shard; the arguments are part of the task's hash
+      - run: npx turbo run test --filter=@lan-loft/frontend -- --shard=${{ matrix.shard }}/4
 
   audit:
     runs-on: ubuntu-latest
