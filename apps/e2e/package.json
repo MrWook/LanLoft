@@ -1,0 +1,22 @@
+{
+  "name": "@lan-loft/e2e",
+  "private": true,
+  "author": "MrWook",
+  "version": "1.0.0",
+  "license": "MIT",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "report": "playwright show-report reports/html",
+    "install:browsers": "playwright install chromium",
+    "lint": "eslint --fix .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@lan-loft/frontend": "*",
+    "@playwright/test": "1.64.0",
+    "@repo/eslint-config": "*",
+    "@repo/typescript-config": "*",
+    "@types/node": "24.19.2"
+  }
+}

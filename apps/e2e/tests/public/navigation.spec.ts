@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test'
+import de from '../../support/i18n'
+import { waitForHydration } from '../../support/nuxt'
+
+// Pages that are enabled in the default menu seed and need no permission
+const publicPages = [
+  '/general/rules',
+  '/general/faq',
+  '/general/downloads',
+  '/gaming/gameInformation',
+  '/gaming/server',
+  '/gaming/playing',
+  '/gaming/timetable',
+]
+
+test('home page renders the layout', async ({ page }) => {
+  await page.goto('/')
+
+  await expect(page.getByTestId('layout-header')).toBeVisible()
+  await expect(page.getByTestId('layout-content')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: de.login.login, exact: true }),
+  ).toBeVisible()
+})
+
+test('sidebar navigates to the rules page', async ({ page }) => {
+  await page.goto('/')
+  await waitForHydration(page)
+
+  const sidebar = page.getByTestId('layout-sidebar')
+  await expect(sidebar).toBeVisible()
+  await sidebar.getByText(de.menu.general.title, { exact: true }).click()
+  await sidebar.getByText(de.menu.general.rules, { exact: true }).click()
+
+  await expect(page).toHaveURL('/general/rules')
+})
+
+for (const path of publicPages) {
+  test(`public page ${path} loads`, async ({ page }) => {
+    const response = await page.goto(path)
+
+    expect(response?.status()).toBeLessThan(400)
+    await expect(page).toHaveURL(path)
+    await expect(page.getByTestId('layout-content')).toBeVisible()
+  })
+}
+
+test('anonymous visitors cannot see admin pages', async ({ page }) => {
+  await page.goto('/admin/users')
+  await waitForHydration(page)
+
+  await expect(page.getByTestId('layout-content')).toBeVisible()
+  await expect(page.getByRole('table')).toBeHidden()
+})

@@ -1,0 +1,44 @@
+import { defineConfig, devices } from '@playwright/test'
+import { ADMIN_STORAGE_STATE, env } from './support/env'
+
+const isCi = Boolean(process.env.CI)
+
+// No `webServer` on purpose: the suite expects frontend, backend and database to be running already.
+export default defineConfig({
+  testDir: './tests',
+  outputDir: './reports/results',
+  fullyParallel: true,
+  forbidOnly: isCi,
+  retries: isCi ? 2 : 0,
+  reporter: [
+    [isCi ? 'github' : 'list'],
+    ['html', { outputFolder: './reports/html', open: 'never' }],
+  ],
+  use: {
+    baseURL: env.baseUrl,
+    // de is the default locale; a different browser locale lets @nuxtjs/i18n redirect to another language
+    locale: 'de-DE',
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    {
+      name: 'setup',
+      testMatch: /.*\.setup\.ts/,
+    },
+    {
+      name: 'public',
+      testDir: './tests/public',
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'admin',
+      testDir: './tests/admin',
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: ADMIN_STORAGE_STATE,
+      },
+      dependencies: ['setup'],
+    },
+  ],
+})
