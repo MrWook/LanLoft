@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { ListPermissionGroupsPayloadSchema } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import createServer from './createServer'
+import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
+import GameSearchCloser from './helper/GameSearchCloser'
 
 describe('server health', () => {
   // boots the whole server with every migration, which takes its time while the other specs run
@@ -240,5 +242,97 @@ describe('game server polling', () => {
 
     expect(poll.handlePolling).not.toHaveBeenCalled()
     expect(poll.startPoll).not.toHaveBeenCalled()
+  })
+})
+
+describe('closing stale game searches', () => {
+  const mockCloser = () => ({
+    closeNow: vi
+      .spyOn(GameSearchCloser.prototype, 'closeNow')
+      .mockResolvedValue(undefined),
+    start: vi
+      .spyOn(GameSearchCloser.prototype, 'start')
+      .mockReturnValue(undefined),
+    stop: vi
+      .spyOn(GameSearchCloser.prototype, 'stop')
+      .mockResolvedValue(undefined),
+  })
+
+  it('should close the stale searches right away and regularly once listening', async () => {
+    const closer = mockCloser()
+    const app = await createServer({ closeStaleGameSearches: true })
+
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(closer.start).toHaveBeenCalledOnce()
+    })
+    expect(closer.closeNow).toHaveBeenCalledOnce()
+    expect(closer.stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(closer.stop).toHaveBeenCalledOnce()
+  })
+
+  it('should tell the clients when it closed searches', async () => {
+    vi.spyOn(GameSearchRepository.prototype, 'closeStale').mockResolvedValue(2)
+    const app = await createServer({ closeStaleGameSearches: true })
+    try {
+      // connected before the close on listening, whose message arrives about a second later
+      const socket = await app.injectWS('/api/live-updates')
+      const nextMessage = new Promise<unknown>((resolve) => {
+        socket.once('message', (data) => {
+          resolve(JSON.parse((data as Buffer).toString()))
+          socket.terminate()
+        })
+      })
+
+      await app.listen({ port: 0 })
+
+      expect(await nextMessage).toEqual({ topics: ['gameSearch'] })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('should finish a running close before closing the database', async () => {
+    let finishClose: ((closed: number) => void) | undefined
+    const closeStale = vi
+      .spyOn(GameSearchRepository.prototype, 'closeStale')
+      .mockReturnValue(
+        new Promise<number>((resolve) => {
+          finishClose = resolve
+        }),
+      )
+    const app = await createServer({ closeStaleGameSearches: true })
+    await app.listen({ port: 0 })
+    await vi.waitFor(() => {
+      expect(closeStale).toHaveBeenCalledOnce()
+    })
+
+    let isClosed = false
+    const closing = app.close().then(() => {
+      isClosed = true
+    })
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50)
+    })
+    expect(isClosed).toBe(false)
+
+    finishClose?.(0)
+    await closing
+    expect(isClosed).toBe(true)
+  })
+
+  it('should not close the stale searches unless asked to', async () => {
+    const closer = mockCloser()
+    const app = await createServer()
+
+    await app.listen({ port: 0 })
+    await app.close()
+
+    expect(closer.closeNow).not.toHaveBeenCalled()
+    expect(closer.start).not.toHaveBeenCalled()
   })
 })
