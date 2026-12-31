@@ -70,7 +70,10 @@
 <script lang="ts" setup>
 import { defineAsyncComponent } from 'vue'
 import { format, isSameDay } from 'date-fns'
-import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import {
+  type AnnouncementEntry,
+  type ListAnnouncementsPayloadSchema,
+} from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
@@ -95,8 +98,15 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const $announcements = useAnnouncements()
-const { data, refresh } = await useAsyncData('announcements', () => {
-  return $announcements.apiList()
+// apiList resolves null when a request fails, e.g. while the backend restarts. Keep the last announcements then,
+// so that one failed refresh neither hides the section nor claims that there are none.
+let lastSuccessful: ListAnnouncementsPayloadSchema | null = null
+const { data, refresh } = await useAsyncData('announcements', async () => {
+  const result = await $announcements.apiList()
+  if (result) {
+    lastSuccessful = result
+  }
+  return lastSuccessful
 })
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, refresh)
 // Whether an announcement is from today follows the clock, so the weekday appears after midnight without a reload

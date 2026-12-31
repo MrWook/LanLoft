@@ -211,13 +211,70 @@ describe('AnnouncementsSection', () => {
     expect(screen.queryByTestId('page-header')).not.toBeInTheDocument()
   })
 
-  it('should render nothing when loading the announcements failed', async () => {
+  it('should render nothing when the first load fails', async () => {
     apiList.mockResolvedValue(null)
     await renderAsyncComponent(AnnouncementsSection)
 
     expect(
       screen.queryByTestId('announcements-section'),
     ).not.toBeInTheDocument()
+  })
+
+  // the api calls resolve null on an error, e.g. while the backend restarts
+  it('should keep the last loaded announcements when a live update refresh fails', async () => {
+    setLiveUpdatesConnected(true)
+    await renderSection()
+    apiList.mockResolvedValue(null)
+
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await flushPromises()
+
+    expect(apiList).toHaveBeenCalledTimes(2)
+    expect(getEntries()).toHaveLength(5)
+    expect(screen.getByText('Pizza ist da')).toBeInTheDocument()
+  })
+
+  it('should keep the last loaded announcements when polling fails while the live updates are down', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    await renderSection()
+    apiList.mockResolvedValue(null)
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect(apiList).toHaveBeenCalledTimes(2)
+    expect(getEntries()).toHaveLength(5)
+  })
+
+  it('should not tell organizers there are no announcements when a refresh fails', async () => {
+    grantPermissions('announcementsCreate')
+    setLiveUpdatesConnected(true)
+    await renderSection()
+    apiList.mockResolvedValue(null)
+
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await flushPromises()
+
+    expect(getEntries()).toHaveLength(5)
+    expect(
+      screen.queryByText('pages.announcements.empty'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should show the announcements of the next successful refresh after a failed one', async () => {
+    setLiveUpdatesConnected(true)
+    await renderSection()
+    apiList.mockResolvedValue(null)
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await flushPromises()
+    apiList.mockResolvedValue(
+      payload([announcement(7, 'Preisverleihung', at('2019-11-22T13:59:00'))]),
+    )
+
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await flushPromises()
+
+    expect(getEntries()).toHaveLength(1)
+    expect(screen.getByText('Preisverleihung')).toBeInTheDocument()
   })
 
   it('should show the empty state and the add button to organizers', async () => {
