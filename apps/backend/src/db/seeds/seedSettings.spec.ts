@@ -40,4 +40,14 @@ describe('seedSettings', () => {
       quietHoursEnd: '09:00',
     })
   })
+
+  it('should seed the shop as open without opening hours', async () => {
+    expect(await seededSettings()).toMatchObject({
+      shopClosed: 'false',
+      shopClosedReason: '',
+      shopReopensAt: '',
+      shopOpeningHours: '',
+      shopOpenNotifiedAt: '',
+    })
+  })
 })

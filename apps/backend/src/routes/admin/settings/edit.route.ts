@@ -3,6 +3,10 @@ import {
   editSettingsBodySchema,
   editSettingsPayloadSchema,
 } from '@repo/shared/src/api/admin/settings/editSettings.schema'
+import {
+  openingHoursOverlap,
+  parseOpeningHours,
+} from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import SettingsRepository from '../../../db/repository/Settings'
 import saveSettings from '../../../services/settings/saveSettings'
@@ -82,6 +86,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             origin: 'settingsEdit',
           })
         }
+      }
+
+      const { shopOpeningHours } = request.body.settings
+      if (
+        shopOpeningHours !== undefined &&
+        openingHoursOverlap(parseOpeningHours(shopOpeningHours))
+      ) {
+        throw fastify.customErrors.shopOpeningHoursOverlap({
+          origin: 'settingsEdit',
+        })
       }
 
       // The page sends the token with every save, so only another one than stored is news to the poll.

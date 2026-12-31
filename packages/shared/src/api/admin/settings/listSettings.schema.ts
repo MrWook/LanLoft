@@ -14,6 +14,10 @@ export const PUBLIC_SETTINGS = [
   'screenPanels',
   'screenInterval',
   'screenQrCorner',
+  'shopClosed',
+  'shopClosedReason',
+  'shopReopensAt',
+  'shopOpeningHours',
 ]
 
 export const listSettingsPayloadSchema = Type.Object({

@@ -3,6 +3,7 @@ import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { languageTypebox } from '../../language.schema'
 import { PARTY_NAME_MAX_LENGTH } from '../parties/archiveParty.schema'
 import {
+  OPENING_HOURS_PATTERN,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
@@ -76,6 +77,10 @@ export const editableSettingsTypebox = Type.Object(
     // reminders off
     helpDeskReminderMinutes: Type.Optional(
       Type.Integer({ minimum: 0, maximum: 120 }),
+    ),
+    // the daily windows the shop is open, empty for always; the route refuses overlapping windows
+    shopOpeningHours: Type.Optional(
+      Type.String({ pattern: OPENING_HOURS_PATTERN }),
     ),
     screenInterval: Type.Optional(
       Type.Integer({

@@ -495,6 +495,12 @@ describe('PUT /admin/settings/edit', () => {
     { setting: 'screenInterval', value: 'often' },
     { setting: 'helpDeskReminderMinutes', value: '121' },
     { setting: 'helpDeskReminderMinutes', value: '-1' },
+    { setting: 'shopOpeningHours', value: '10:00-25:00' },
+    { setting: 'shopOpeningHours', value: '10:00-10:00' },
+    { setting: 'shopOpeningHours', value: '10:00' },
+    // the counter route owns the switch and the reopening, not the settings page
+    { setting: 'shopClosed', value: 'true' },
+    { setting: 'shopOpenNotifiedAt', value: '' },
   ])(
     'should save nothing with $setting "$value"',
     async ({ setting, value }) => {
@@ -521,4 +527,38 @@ describe('PUT /admin/settings/edit', () => {
     expect(updateSettingMock).not.toHaveBeenCalled()
     expect(transaction).not.toHaveBeenCalled()
   })
+
+  it.each(['10:00-13:00,12:00-14:00', '22:00-02:00,01:00-03:00'])(
+    'should refuse overlapping opening hours %s',
+    async (shopOpeningHours) => {
+      const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+      const response = await edit({ shopOpeningHours }, [1])
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.shopOpeningHoursOverlap,
+      )
+      expect(updateSettingMock).not.toHaveBeenCalled()
+      expect(transaction).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['', '10:00-12:00,18:00-02:00'])(
+    'should save the opening hours "%s"',
+    async (shopOpeningHours) => {
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ shopOpeningHours })
+
+      expect(response.statusCode).toBe(200)
+      expect(updateSettingMock).toHaveBeenCalledWith(
+        'shopOpeningHours',
+        shopOpeningHours,
+      )
+    },
+  )
 })

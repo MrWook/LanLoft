@@ -81,6 +81,31 @@ export default async function seedSettings(db: MySql2Database) {
         name: 'helpDeskReminderMinutes',
         value: '10',
       },
+      {
+        // whether the counter closed the shop by hand; only the counter route and the reopener write it
+        name: 'shopClosed',
+        value: 'false',
+      },
+      {
+        // what the counter tells the attendees about a closing by hand
+        name: 'shopClosedReason',
+        value: '',
+      },
+      {
+        // the ISO UTC time the shop reopens by itself, empty for no time
+        name: 'shopReopensAt',
+        value: '',
+      },
+      {
+        // the daily opening windows as HH:mm-HH:mm, comma separated, empty for always open
+        name: 'shopOpeningHours',
+        value: '',
+      },
+      {
+        // the reopening the attendees were last told about, so a reopening is announced once
+        name: 'shopOpenNotifiedAt',
+        value: '',
+      },
     ])
     .execute()
 }

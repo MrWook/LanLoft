@@ -77,6 +77,7 @@ export enum ErrorCodes {
   settingsTimeZoneInvalid = 'settingsTimeZoneInvalid',
   settingsQuietHoursInvalid = 'settingsQuietHoursInvalid',
   settingsPartyDatesInvalid = 'settingsPartyDatesInvalid',
+  shopOpeningHoursOverlap = 'shopOpeningHoursOverlap',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
   orderStockTooHigh = 'orderStockTooHigh',
@@ -420,6 +421,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.settingsPartyDatesInvalid]: {
     message: 'The party starts after it ends',
+  },
+  [ErrorCodes.shopOpeningHoursOverlap]: {
+    message: 'The opening hours of the shop overlap',
   },
   [ErrorCodes.orderItemUnavailable]: {
     message: "An item or bundle of the order isn't available",
