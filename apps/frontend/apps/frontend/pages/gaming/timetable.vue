@@ -84,8 +84,7 @@ const parseBackendEventToCalendar = (entry: TimetableEntry): TimetableEvent => {
 const { data, refresh } = await useAsyncData('timetable', async () => {
   return await $timetable.apiList()
 })
-const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+useTimeoutPoll(refresh, pollInterval)
 watch(
   data,
   (newData) => {

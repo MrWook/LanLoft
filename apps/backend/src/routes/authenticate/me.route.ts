@@ -1,15 +1,12 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { FastifyRequest } from 'fastify'
-import { mePayloadSchema } from '@repo/shared/src/api/authenticate/me.schema'
+import {
+  MeStatus,
+  mePayloadSchema,
+} from '@repo/shared/src/api/authenticate/me.schema'
 import buildFlatRoutesConfig from './helper/buildFlatRoutesConfig'
 import getPermissionsPerRoute from './helper/getPermissionPerRoute'
 import { JwtContent } from '../../types'
-
-enum MeStatus {
-  NOT_LOGGED_IN = 'notLoggedIn',
-  LOGGED_IN = 'loggedIn',
-  INVALID = 'invalid',
-}
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const buildResponseData = async (
@@ -29,7 +26,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       return {
         status: MeStatus.LOGGED_IN,
         permissions,
-        exp: userData.exp.toString(),
+        // JWT exp is in seconds since epoch, the schema (like the login route) returns a date-time string
+        exp: new Date(userData.exp * 1000).toISOString(),
         username: userData.username,
         userId: userData.userId,
       }

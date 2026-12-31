@@ -69,6 +69,8 @@ export default () => {
       method: 'post' as const,
     }
 
+    // grab the app before the first await, on the server the Nuxt context is gone after it
+    const nuxtApp = useNuxtApp()
     const headers = useRequestHeaders(['cookie'])
     // todo add possibilty to ignore successfull toast
     const response = await useApiCall<MePayloadSchema>(apiConfig.route, {
@@ -79,7 +81,8 @@ export default () => {
       return false
     }
     if (response.status === MeStatus.INVALID || checkExpiration(response.exp)) {
-      await logout()
+      // logout reaches useApiCall, which needs the Nuxt context of this request
+      await nuxtApp.runWithContext(() => logout())
       return false
     }
     user.value.exp = response.exp!

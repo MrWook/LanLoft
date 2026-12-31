@@ -87,8 +87,7 @@ const { data: playing, refresh } = await useAsyncData(
     },
   },
 )
-const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+useTimeoutPoll(refresh, pollInterval)
 
 // Reactive data
 const $config = useRuntimeConfig()

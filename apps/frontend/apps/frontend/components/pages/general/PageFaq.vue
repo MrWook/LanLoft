@@ -61,9 +61,12 @@ const { data, refresh } = await useAsyncData('faq-details', async () => {
   return await $markup.apiDetail(markupName)
 })
 const poll = useTimeoutPoll(refresh, pollInterval, { immediate: false })
-if (!$markup.isAllowedToUpdate.value) {
-  poll.resume()
-}
+// resume only in the browser, a timer started during SSR would keep polling on the server without a Nuxt context
+onMounted(() => {
+  if (!$markup.isAllowedToUpdate.value) {
+    poll.resume()
+  }
+})
 
 const viewSize = computed(() => {
   return $markup.isAllowedToUpdate.value && !props.isPreview ? 6 : 12

@@ -153,8 +153,7 @@ const { data: servers, refresh } = await useAsyncData(
     return await $gameServers.apiList()
   },
 )
-const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+useTimeoutPoll(refresh, pollInterval)
 
 const serversFiltered = computed(() => {
   if (servers.value && props.maxEntries) {

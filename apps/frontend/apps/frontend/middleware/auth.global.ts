@@ -8,12 +8,15 @@ export default defineNuxtRouteMiddleware((to, from) => {
     // dont wait for logout just redirect
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
     logout()
-    return navigateTo({ name: 'index' })
+    // home is public, and redirecting it to itself would loop until the logout above has reset the user
+    if (to.path !== '/') {
+      return navigateTo('/')
+    }
   }
   const isAllowedToNavigate = checkIfRouteIsAllowed(to.path)
   if (!isAllowedToNavigate) {
     if (to.fullPath === from.fullPath) {
-      return navigateTo({ name: 'index' })
+      return navigateTo('/')
     }
     return abortNavigation()
   }

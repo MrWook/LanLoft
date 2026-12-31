@@ -84,8 +84,7 @@ const { data, refresh } = await useAsyncData('rules-list', async () => {
     return lastSuccessful.value ?? []
   }
 })
-const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+useTimeoutPoll(refresh, pollInterval)
 
 const dataFiltered = computed(() => {
   if (data.value && props.maxEntries) {

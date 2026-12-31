@@ -104,8 +104,7 @@ const { data, refresh } = await useAsyncData(
     return await $gameInformation.apiList(settings.value.config.language)
   },
 )
-const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+useTimeoutPoll(refresh, pollInterval)
 
 const dataFiltered = computed(() => {
   if (data.value && props.maxEntries) {

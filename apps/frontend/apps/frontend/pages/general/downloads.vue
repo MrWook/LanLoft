@@ -116,8 +116,7 @@ const { data: downloads, refresh } = await useAsyncData(
     return await $downloads.apiList()
   },
 )
-const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+useTimeoutPoll(refresh, pollInterval)
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListDownloadsEntry>()

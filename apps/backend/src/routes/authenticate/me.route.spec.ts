@@ -85,6 +85,25 @@ describe('POST /authenticate/me', () => {
     expect(findByGroupIdMock).toHaveBeenCalledWith(2)
   })
 
+  it('should return the token expiry as an ISO date like the login route', async () => {
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockResolvedValue([])
+    const app = await setupApp()
+    // JWT expiry is in seconds since epoch
+    const exp = Math.floor(Date.now() / 1000) + 60 * 60
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: { authorization: app.jwt.sign({ ...userPayload, exp }) },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().exp).toBe(new Date(exp * 1000).toISOString())
+  })
+
   it('should report an expired token as invalid', async () => {
     const app = await setupApp()
     const expiredToken = app.jwt.sign({

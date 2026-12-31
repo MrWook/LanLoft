@@ -45,10 +45,12 @@ for (const path of publicPages) {
   })
 }
 
-test('anonymous visitors cannot see admin pages', async ({ page }) => {
-  await page.goto('/admin/users')
-  await waitForHydration(page)
+test('anonymous visitors are redirected from admin pages to home', async ({
+  page,
+}) => {
+  const response = await page.goto('/admin/users')
 
-  await expect(page.getByTestId('layout-content')).toBeVisible()
+  expect(response?.status()).toBeLessThan(400)
+  await expect(page).toHaveURL('/')
   await expect(page.getByRole('table')).toBeHidden()
 })

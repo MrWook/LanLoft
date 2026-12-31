@@ -31,8 +31,7 @@ const { data, refresh } = await useAsyncData('feedback-list', async () => {
     method: 'get',
   })
 })
-const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+useTimeoutPoll(refresh, pollInterval)
 </script>
 
 <style lang="scss" scoped>

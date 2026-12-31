@@ -125,8 +125,7 @@ const { data: playing, refresh } = await useAsyncData(
     },
   },
 )
-const poll = useTimeoutPoll(refresh, pollInterval)
-poll.resume()
+useTimeoutPoll(refresh, pollInterval)
 
 const playingFiltered = computed(() => {
   if (playing.value && props.maxEntries) {
