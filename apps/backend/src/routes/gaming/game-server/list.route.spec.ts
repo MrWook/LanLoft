@@ -31,6 +31,7 @@ describe('GET /gaming/game-server/list', () => {
       .mockResolvedValue(mockServers as any)
 
     const app = await setupFastify()
+    app.decorate('gameServerPoll', { isAgentOffline: false } as never)
     app.register(listGameServersRoute, { prefix: '/list' })
     const response = await app.inject({
       method: 'GET',
@@ -79,12 +80,16 @@ describe('GET /gaming/game-server/list', () => {
       },
     })
 
-    const listServers = async (servers: ReturnType<typeof server>[]) => {
+    const listServers = async (
+      servers: ReturnType<typeof server>[],
+      isAgentOffline = false,
+    ) => {
       vi.spyOn(
         GameServersRepository.prototype,
         'findAllWithInfo',
       ).mockResolvedValue(servers)
       const app = await setupFastify()
+      app.decorate('gameServerPoll', { isAgentOffline } as never)
       app.register(listGameServersRoute, { prefix: '/list' })
       const response = await app.inject({ method: 'GET', url: '/list' })
       return response.json<ListGameServerPayloadSchema>()
@@ -111,6 +116,7 @@ describe('GET /gaming/game-server/list', () => {
             players: [{ name: 'Player0' }, { name: 'Player1' }],
             bots: [{ name: 'Bot' }],
             socketAddress: '10.0.0.1:27015',
+            agentOffline: false,
           },
         },
       ])
@@ -127,7 +133,24 @@ describe('GET /gaming/game-server/list', () => {
         players: [],
         bots: [],
         socketAddress: '10.0.0.1:27015',
+        agentOffline: false,
       })
+    })
+
+    it('should answer every server as unknown while the agent is offline', async () => {
+      const payload = await listServers(
+        [
+          server(1, '27015', { name: 'LAN', playerCount: 2 }),
+          server(2, '27016', { name: 'Down', playerCount: 0, online: false }),
+        ],
+        true,
+      )
+
+      expect(payload.map((entry) => entry.info.online)).toEqual([null, null])
+      expect(payload.map((entry) => entry.info.agentOffline)).toEqual([
+        true,
+        true,
+      ])
     })
 
     it('should leave the state of a custom server unknown', async () => {

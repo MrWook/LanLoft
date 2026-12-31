@@ -100,6 +100,7 @@ const server = (id: number, ip: string, port: string, gameName: string) =>
       socketAddress: `${ip}:${port}`,
       players: [],
       bots: [],
+      agentOffline: false,
     },
   }) satisfies ListGameServerEntry
 const servers = [

@@ -35,6 +35,7 @@ const createServer = (
       socketAddress: '10.0.0.1:27015',
       players: [{ name: 'Alice' }, { name: 'Bob' }],
       bots: [],
+      agentOffline: false,
       ...server.info,
     },
   }
@@ -56,6 +57,7 @@ const servers = [
       socketAddress: '10.0.0.2:25565',
       players: [],
       bots: [],
+      agentOffline: false,
     },
   }),
   createServer({
@@ -72,6 +74,7 @@ const servers = [
       socketAddress: '10.0.0.3:7777',
       players: [],
       bots: [],
+      agentOffline: false,
     },
   }),
 ]
@@ -141,6 +144,43 @@ const getServerWidget = (gameName: string) => {
 describe('PageServer', () => {
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('shows the agent hint once above the list', async () => {
+    const $gameServers = mockGameServers()
+    $gameServers.apiList.mockResolvedValue(
+      [1, 2].map((id) =>
+        createServer({
+          id,
+          info: {
+            online: null,
+            map: null,
+            maxPlayers: null,
+            serverName: null,
+            socketAddress: `10.0.0.${id}:27015`,
+            players: [],
+            bots: [],
+            agentOffline: true,
+          },
+        }),
+      ),
+    )
+
+    await renderPage()
+
+    expect(
+      screen.getAllByText('pages.gaming.server.agentOffline'),
+    ).toHaveLength(1)
+  })
+
+  it('should not show the agent hint while the agent reports', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    expect(
+      screen.queryByText('pages.gaming.server.agentOffline'),
+    ).not.toBeInTheDocument()
   })
 
   it('should render the info of a polled server', async () => {
@@ -221,6 +261,7 @@ describe('PageServer', () => {
           socketAddress: '10.0.0.4:27960',
           players: [],
           bots: [],
+          agentOffline: false,
         },
       }),
     ])

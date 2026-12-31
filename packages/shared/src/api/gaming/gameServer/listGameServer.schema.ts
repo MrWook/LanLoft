@@ -10,7 +10,8 @@ export const gameServerPlayerTypebox = Type.Object({
 })
 
 // name, map and maxPlayers are null until the server was polled once. online is null while nothing is known of the
-// server: a new one waits for its first poll, and a custom one is never polled.
+// server: a new one waits for its first poll, a custom one is never polled, and none is known while the poll agent
+// does not report (agentOffline).
 const gameServerInfo = Type.Object({
   online: Type.Union([Type.Boolean(), Type.Null()]),
   map: Type.Union([Type.String(), Type.Null()]),
@@ -19,6 +20,7 @@ const gameServerInfo = Type.Object({
   socketAddress: Type.String(),
   players: Type.Array(gameServerPlayerTypebox),
   bots: Type.Array(gameServerPlayerTypebox),
+  agentOffline: Type.Boolean(),
 })
 
 const gameServerEntry = Type.Object({

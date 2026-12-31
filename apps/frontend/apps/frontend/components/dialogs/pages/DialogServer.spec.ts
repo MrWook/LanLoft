@@ -46,6 +46,7 @@ const server: ListGameServerEntry = {
     socketAddress: '10.0.0.2:27015',
     players: [],
     bots: [],
+    agentOffline: false,
   },
   gameName: 'Counter-Strike 2',
 }

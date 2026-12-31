@@ -11,6 +11,12 @@
         ></LayoutWidgetPageHeader>
       </VCol>
 
+      <VCol v-if="isAgentOffline" cols="12">
+        <VAlert type="warning" variant="tonal" data-testid="agent-offline">
+          {{ $t('pages.gaming.server.agentOffline') }}
+        </VAlert>
+      </VCol>
+
       <VCol v-if="serversFiltered?.length" cols="12">
         <LayoutWidgetGrid>
           <LayoutWidget
@@ -255,6 +261,10 @@ const isOnline = (server: ListGameServerEntry) => {
 // GameDig names a player only where the game's query tells it, so an unnamed one counts but shows no chip
 const playerNamesOf = (server: ListGameServerEntry) =>
   server.info.players.flatMap((player) => (player.name ? [player.name] : []))
+// The flag is the same on every entry, so one is enough to show the hint once above the list
+const isAgentOffline = computed(() =>
+  servers.value.some((server) => server.info.agentOffline),
+)
 const isOffline = (server: ListGameServerEntry) => {
   return isOnline(server) === false
 }

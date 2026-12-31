@@ -345,6 +345,7 @@ describe('GameSearchGrid', () => {
         socketAddress: '',
         players: [],
         bots: [],
+        agentOffline: false,
       },
     })
 

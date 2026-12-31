@@ -27,6 +27,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
       const servers = await gameServersRepository.findAllWithInfo()
 
+      const { isAgentOffline } = fastify.gameServerPoll
       const apiResponseGameServers = servers
         .map((entry) => {
           return {
@@ -37,10 +38,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             port: entry.gameServers.port,
             customServer: entry.gameServers.customServer,
             info: {
-              // unknown until its first poll, and always for a custom server, which is never polled
-              online: entry.gameServers.customServer
-                ? null
-                : (entry.gameServerInfo?.online ?? null),
+              // unknown until its first poll, always for a custom server, which is never polled, and for every server
+              // while the agent does not report, since the stored state is stale then
+              online:
+                entry.gameServers.customServer || isAgentOffline
+                  ? null
+                  : (entry.gameServerInfo?.online ?? null),
               serverName: entry.gameServerInfo?.name ?? null,
               map: entry.gameServerInfo?.map ?? null,
               maxPlayers: entry.gameServerInfo?.maxPlayers ?? null,
@@ -50,6 +53,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               bots: entry.gameServerInfo?.bots
                 ? (JSON.parse(entry.gameServerInfo.bots) as Player[])
                 : [],
+              agentOffline: isAgentOffline,
               socketAddress: entry.gameServers.port
                 ? `${entry.gameServers.ip}:${entry.gameServers.port}`
                 : entry.gameServers.ip,

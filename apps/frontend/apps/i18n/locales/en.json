@@ -693,6 +693,7 @@
         "messages": {
           "copiedToClipboard": "IP address copied to clipboard"
         },
+        "agentOffline": "The poll agent does not report, the state of the servers is unknown.",
         "info": {
           "ipAddress": "IP Address",
           "serverName": "Server Name",

@@ -1274,6 +1274,7 @@
         "messages": {
           "copiedToClipboard": "IP-Adresse in die Zwischenablage kopiert"
         },
+        "agentOffline": "Der Poll-Agent meldet sich nicht, der Zustand der Server ist unbekannt.",
         "info": {
           "ipAddress": "IP-Adresse",
           "serverName": "Servername",
