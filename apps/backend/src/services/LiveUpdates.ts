@@ -37,6 +37,15 @@ interface SocketSession extends LiveUpdatesSession {
   activity: SocketActivity
 }
 
+// setTimeout overflows past 24.8 days and fires at once, so a later end is armed in steps of this
+const DO_NOT_DISTURB_TIMER_MAX_MS = 24 * 60 * 60 * 1000
+
+// What the clients were told about a user, so a change of either part is news
+interface AnnouncedPresence {
+  state: PresenceState
+  doNotDisturb: boolean
+}
+
 // The close code of a socket whose user is gone, blocked or has to log in again
 const SESSION_ENDED_CODE = 4001
 
@@ -73,8 +82,16 @@ class LiveUpdatesService {
 
   private isPlayingReloadQueued = false
 
-  // The last state each user was announced with; a user missing from it was announced offline or never seen
-  private announced = new Map<number, PresenceState>()
+  // The last state and do not disturb each user was announced with; a user missing from it was announced offline or
+  // never seen
+  private announced = new Map<number, AnnouncedPresence>()
+
+  // The users who set do not disturb, until when; held in memory like the players, as the presence is read without a
+  // query. An entry whose time passed is dropped by its timer, and treated as over meanwhile.
+  private doNotDisturbUntil = new Map<number, Date>()
+
+  // One timer per user, which announces the end of their do not disturb
+  private doNotDisturbTimers = new Map<number, NodeJS.Timeout>()
 
   private pendingTopics = new Set<LiveUpdateTopic>()
 
@@ -94,6 +111,9 @@ class LiveUpdatesService {
     private presenceGrace = CHAT_PRESENCE_GRACE_MS,
     private loadPlayingUserIds: () => Promise<
       readonly number[]
+    > = async () => [],
+    private loadDoNotDisturbUntils: () => Promise<
+      readonly { userId: number; until: Date }[]
     > = async () => [],
   ) {}
 
@@ -216,29 +236,68 @@ class LiveUpdatesService {
     }
     // A user whose last socket closed keeps their state until the grace is over, so a reload doesn't flicker
     if (this.offlineTimers.has(userId)) {
-      return this.announced.get(userId) ?? 'offline'
+      return this.announced.get(userId)?.state ?? 'offline'
     }
     return 'offline'
   }
 
-  // Tells the holders of chatList when the state of a user changed, and nothing when it stayed
-  public refreshPresence(userId: number): void {
-    const state = this.presenceOf(userId)
-    if (state === (this.announced.get(userId) ?? 'offline')) {
+  // Whether do not disturb holds for the user now
+  public isDoNotDisturb(userId: number): boolean {
+    const until = this.doNotDisturbUntil.get(userId)
+    return until !== undefined && until.getTime() > Date.now()
+  }
+
+  // Sets or, with null, ends the do not disturb of a user, and announces it. The notifications read the column; this is
+  // the copy for the presence, so the route calls it after it stored the time.
+  public setDoNotDisturb(userId: number, until: Date | null): void {
+    if (until === null) {
+      this.doNotDisturbUntil.delete(userId)
+    } else {
+      this.doNotDisturbUntil.set(userId, until)
+    }
+    this.armDoNotDisturbEnd(userId)
+    this.refreshPresence(userId)
+  }
+
+  // Reads the do not disturb that is still on from before the start, once; every change after it comes through
+  // setDoNotDisturb. A failed load leaves the users as they were.
+  public async loadDoNotDisturb(): Promise<void> {
+    let loaded: readonly { userId: number; until: Date }[]
+    try {
+      loaded = await this.loadDoNotDisturbUntils()
+    } catch {
       return
     }
-    if (state === 'offline') {
+    loaded.forEach(({ userId, until }) => {
+      this.doNotDisturbUntil.set(userId, until)
+      this.armDoNotDisturbEnd(userId)
+      this.refreshPresence(userId)
+    })
+  }
+
+  // Tells the holders of chatList when the state or the do not disturb of a user changed, and nothing when both stayed
+  public refreshPresence(userId: number): void {
+    const presence = this.toPresence(userId, this.presenceOf(userId))
+    const known = this.announced.get(userId) ?? {
+      state: 'offline',
+      doNotDisturb: false,
+    }
+    if (
+      presence.state === known.state &&
+      presence.doNotDisturb === known.doNotDisturb
+    ) {
+      return
+    }
+    if (presence.state === 'offline') {
       this.announced.delete(userId)
     } else {
-      this.announced.set(userId, state)
+      this.announced.set(userId, {
+        state: presence.state,
+        doNotDisturb: presence.doNotDisturb,
+      })
     }
     // Public like the seat, so a block doesn't hide it
-    this.sendToHolders('chatList', {
-      kind: 'presence.changed',
-      userId,
-      state,
-      doNotDisturb: false,
-    })
+    this.sendToHolders('chatList', { kind: 'presence.changed', ...presence })
   }
 
   // Every user who is not offline
@@ -250,11 +309,7 @@ class LiveUpdatesService {
     ])
     return [...userIds]
       .sort((a, b) => a - b)
-      .map((userId) => ({
-        userId,
-        state: this.presenceOf(userId),
-        doNotDisturb: false,
-      }))
+      .map((userId) => this.toPresence(userId, this.presenceOf(userId)))
       .filter((presence) => presence.state !== 'offline')
   }
 
@@ -278,6 +333,10 @@ class LiveUpdatesService {
       clearTimeout(timer)
     })
     this.offlineTimers.clear()
+    this.doNotDisturbTimers.forEach((timer) => {
+      clearTimeout(timer)
+    })
+    this.doNotDisturbTimers.clear()
     this.isPlayingReloadQueued = false
     if (this.timeout) {
       clearTimeout(this.timeout)
@@ -285,6 +344,46 @@ class LiveUpdatesService {
     }
     this.pendingTopics.clear()
     this.stopHeartbeat()
+  }
+
+  // The one place that fills a presence. An offline user shows no do not disturb, as the list holds only users who are
+  // not offline.
+  private toPresence(userId: number, state: PresenceState): Presence {
+    return {
+      userId,
+      state,
+      doNotDisturb: state !== 'offline' && this.isDoNotDisturb(userId),
+    }
+  }
+
+  // Replaces the timer of the user. A setTimeout can't reach past 24.8 days, so a later end is armed in steps of at most
+  // a day and checked again when one runs out.
+  private armDoNotDisturbEnd(userId: number) {
+    const armed = this.doNotDisturbTimers.get(userId)
+    if (armed) {
+      clearTimeout(armed)
+      this.doNotDisturbTimers.delete(userId)
+    }
+    const until = this.doNotDisturbUntil.get(userId)
+    if (!until) {
+      return
+    }
+    const remaining = until.getTime() - Date.now()
+    this.doNotDisturbTimers.set(
+      userId,
+      setTimeout(
+        () => {
+          this.doNotDisturbTimers.delete(userId)
+          if (this.isDoNotDisturb(userId)) {
+            this.armDoNotDisturbEnd(userId)
+            return
+          }
+          this.doNotDisturbUntil.delete(userId)
+          this.refreshPresence(userId)
+        },
+        Math.min(Math.max(remaining, 0), DO_NOT_DISTURB_TIMER_MAX_MS),
+      ).unref(),
+    )
   }
 
   private beat() {

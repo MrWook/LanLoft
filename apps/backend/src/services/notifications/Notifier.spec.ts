@@ -216,6 +216,7 @@ describe('Notifier', () => {
       quietHoursMode,
       quietHoursStart: null,
       quietHoursEnd: null,
+      doNotDisturbUntil: null,
     })
     const mutedAndNight = new Map([
       [2, preferences([NotificationArea.ANNOUNCEMENTS], QuietHoursMode.OFF)],
@@ -377,6 +378,7 @@ describe('Notifier', () => {
       quietHoursMode,
       quietHoursStart: null,
       quietHoursEnd: null,
+      doNotDisturbUntil: null,
     })
 
     it('keeps the muted and the night ones silent and pushes the rest', async () => {
@@ -423,6 +425,81 @@ describe('Notifier', () => {
         expect.any(String),
         '/general/duty',
       )
+    })
+
+    describe('do not disturb', () => {
+      // 12:00 UTC is midday in Berlin, so only do not disturb can silence a user here
+      const doNotDisturb = (until: Date | null) => ({
+        mutedAreas: [],
+        quietHoursMode: QuietHoursMode.OFF,
+        quietHoursStart: null,
+        quietHoursEnd: null,
+        doNotDisturbUntil: until,
+      })
+      const inAnHour = new Date(NOW.getTime() + 3_600_000)
+
+      it('holds back the push while do not disturb holds', async () => {
+        const send = vi.fn().mockResolvedValue(undefined)
+        const { notifier, findByUserIds } = setup({ send })
+        findByUserIds.mockResolvedValue(
+          new Map([
+            [1, doNotDisturb(inAnHour)],
+            [2, doNotDisturb(null)],
+          ]),
+        )
+
+        await notifier.notify([1, 2], NotificationKey.ORDER_READY, { order: 1 })
+
+        expect(send).toHaveBeenCalledWith(
+          [2],
+          expect.any(String),
+          expect.any(String),
+        )
+      })
+
+      it('stores the notification', async () => {
+        const send = vi.fn().mockResolvedValue(undefined)
+        const { notifier, create, findByUserIds } = setup({ send })
+        findByUserIds.mockResolvedValue(new Map([[1, doNotDisturb(inAnHour)]]))
+
+        await notifier.notify([1], NotificationKey.ORDER_READY, { order: 1 })
+
+        expect(create).toHaveBeenCalledWith(expect.anything(), [1], [1])
+        expect(send).not.toHaveBeenCalled()
+      })
+
+      it('pushes again after its end', async () => {
+        const send = vi.fn().mockResolvedValue(undefined)
+        const { notifier, findByUserIds } = setup({ send }, inAnHour)
+        findByUserIds.mockResolvedValue(new Map([[1, doNotDisturb(inAnHour)]]))
+
+        await notifier.notify([1], NotificationKey.ORDER_READY, { order: 1 })
+
+        expect(send).toHaveBeenCalledWith(
+          [1],
+          expect.any(String),
+          expect.any(String),
+        )
+      })
+
+      it('lets an exempt key through', async () => {
+        const send = vi.fn().mockResolvedValue(undefined)
+        const { notifier, create, findByUserIds } = setup({ send })
+        findByUserIds.mockResolvedValue(new Map([[1, doNotDisturb(inAnHour)]]))
+
+        await notifier.notify([1], NotificationKey.DUTY_SHIFT_REMINDER, {
+          title: 'Entrance',
+          time: '04:00',
+          note: '',
+        })
+
+        expect(create).toHaveBeenCalledWith(expect.anything(), [1], [])
+        expect(send).toHaveBeenCalledWith(
+          [1],
+          expect.any(String),
+          '/general/duty',
+        )
+      })
     })
 
     it('keeps an exempt key silent when the area is muted', async () => {
@@ -542,6 +619,7 @@ describe('Notifier', () => {
         quietHoursMode,
         quietHoursStart: null,
         quietHoursEnd: null,
+        doNotDisturbUntil: null,
       })
       findByUserIds.mockResolvedValue(
         new Map([

@@ -125,10 +125,11 @@ const createServer = async ({
   fastify.playingService.onUpdate(() => {
     fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
   })
-  // The presence holds who is playing in memory, so it reads the sessions left open from before the start once; every
-  // change after it publishes PLAYING, which reloads them.
+  // The presence holds who is playing and who set do not disturb in memory, so it reads both once from before the start;
+  // every change after it publishes PLAYING, which reloads the players, or goes through setDoNotDisturb.
   fastify.addHook('onListen', async () => {
     await fastify.liveUpdates.reloadPlaying()
+    await fastify.liveUpdates.loadDoNotDisturb()
   })
 
   // The downloads page links to the agent's copy only while the agent is online, so its flips are news to it too.

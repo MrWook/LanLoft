@@ -6,6 +6,7 @@ import { Value } from 'typebox/value'
 import { presenceClientMessageSchema } from '@repo/shared/src/api/general/chat/chat.schema'
 import PermissionsRepository from '../../db/repository/Permissions'
 import EtiGameSessionsRepository from '../../db/repository/EtiGameSessions'
+import UsersRepository from '../../db/repository/Users'
 import effectivePermissions from './authenticate/effectivePermissions'
 import LiveUpdatesService from '../../services/LiveUpdates'
 
@@ -54,6 +55,7 @@ const liveUpdatesPlugin: FastifyPluginAsync = async (fastify) => {
       },
       undefined,
       () => new EtiGameSessionsRepository(fastify.db).findPlayingUserIds(),
+      () => new UsersRepository(fastify.db).findDoNotDisturbUntils(new Date()),
     ),
   )
 

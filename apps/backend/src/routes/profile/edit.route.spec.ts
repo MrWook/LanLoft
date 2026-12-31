@@ -81,6 +81,7 @@ describe('PUT /profile', () => {
       quietHoursMode: QuietHoursMode.DEFAULT,
       quietHoursStart: null,
       quietHoursEnd: null,
+      doNotDisturbUntil: null,
       permissionGroupId: 2,
       nickname: 'Nick',
       clanTag: null,

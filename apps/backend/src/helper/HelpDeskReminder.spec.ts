@@ -442,6 +442,7 @@ describe('HelpDeskReminder', () => {
                 quietHoursMode: QuietHoursMode.DEFAULT,
                 quietHoursStart: null,
                 quietHoursEnd: null,
+                doNotDisturbUntil: null,
               },
             ],
           ]),

@@ -61,6 +61,9 @@ const usersTable = mysqlTable(
       .default(QuietHoursMode.DEFAULT),
     quietHoursStart: varchar('quietHoursStart', { length: 5 }),
     quietHoursEnd: varchar('quietHoursEnd', { length: 5 }),
+    // A hand-set do not disturb: while this lies ahead, the user counts as in their quiet hours and the presence shows
+    // it. Null when it is off; "until I switch it off" is the far date DO_NOT_DISTURB_FOREVER.
+    doNotDisturbUntil: datetime('doNotDisturbUntil', { mode: 'date' }),
     permissionGroupId: int('permissionGroupId')
       .notNull()
       .references(() => permissionGroupsTable.id, {

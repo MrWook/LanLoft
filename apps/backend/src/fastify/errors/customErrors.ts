@@ -178,6 +178,7 @@ export enum ErrorCodes {
   viewAsGroupInvalid = 'viewAsGroupInvalid',
   gameServerNotFound = 'gameServerNotFound',
   agentTokenInvalid = 'agentTokenInvalid',
+  doNotDisturbInPast = 'doNotDisturbInPast',
 }
 
 interface ErrorDefinition {
@@ -805,6 +806,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.agentTokenInvalid]: {
     message: 'The token of the poll agent is missing or wrong',
     httpCode: 401,
+  },
+  [ErrorCodes.doNotDisturbInPast]: {
+    message: 'Do not disturb cannot end in the past',
+    httpCode: 400,
   },
 }
 

@@ -10,7 +10,10 @@ import SettingsRepository, {
 } from '../../../db/repository/Settings'
 import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 import { NotificationArea } from '@repo/shared/src/api/notificationAreas'
-import { isQuietForUser } from '../../../services/notifications/quietHours'
+import {
+  isDoNotDisturbAt,
+  isQuietForUser,
+} from '../../../services/notifications/quietHours'
 import getAnnouncementsSince from './helper/getAnnouncementsSince'
 
 const ANNOUNCEMENTS_LIMIT = 10
@@ -69,19 +72,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         isPublicMuted =
           preferences?.mutedAreas.includes(NotificationArea.ANNOUNCEMENTS) ??
           false
-        quiet = isQuietForUser(
-          now,
-          preferences,
-          {
-            start:
-              settings.find((setting) => setting.name === 'quietHoursStart')
-                ?.value ?? null,
-            end:
-              settings.find((setting) => setting.name === 'quietHoursEnd')
-                ?.value ?? null,
-          },
-          timeZone,
-        )
+        quiet =
+          isDoNotDisturbAt(now, preferences) ||
+          isQuietForUser(
+            now,
+            preferences,
+            {
+              start:
+                settings.find((setting) => setting.name === 'quietHoursStart')
+                  ?.value ?? null,
+              end:
+                settings.find((setting) => setting.name === 'quietHoursEnd')
+                  ?.value ?? null,
+            },
+            timeZone,
+          )
       }
 
       return {

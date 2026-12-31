@@ -4,6 +4,7 @@ import {
   and,
   count,
   eq,
+  gt,
   inArray,
   isNull,
   ne,
@@ -249,6 +250,20 @@ class UsersRepository {
       await users.update(id, values)
       return 'ok'
     })
+  }
+
+  // The do not disturb that still lies ahead, for the presence kept in memory
+  async findDoNotDisturbUntils(
+    now: Date,
+  ): Promise<{ userId: number; until: Date }[]> {
+    const rows = await this.db
+      .select({ userId: usersTable.id, until: usersTable.doNotDisturbUntil })
+      .from(usersTable)
+      .where(gt(usersTable.doNotDisturbUntil, now))
+      .execute()
+    return rows.flatMap(({ userId, until }) =>
+      until === null ? [] : [{ userId, until }],
+    )
   }
 
   async findByStatus(status: UserStatus): Promise<UsersTable[]> {
