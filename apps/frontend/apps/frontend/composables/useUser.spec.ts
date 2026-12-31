@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MeStatus } from '@repo/shared/src/api/authenticate/me.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from './useUser'
 
@@ -85,6 +86,65 @@ describe('useUser', () => {
       const { user, login } = useUser()
 
       expect(await login({ username: 'admin', password: 'wrong' })).toBe(false)
+      expect(user.value).toEqual(loggedOutUser)
+    })
+  })
+
+  describe('register', () => {
+    const body = { username: 'admin', password: 'secret' }
+
+    it.each([
+      [true, 'register.pending'],
+      [false, 'register.active'],
+    ])(
+      'should toast for the approval %s with %s',
+      async (needsApproval, messagePath) => {
+        vi.mocked(useApiCall).mockResolvedValue({
+          status: UserStatus.REGISTERED,
+        })
+
+        await useUser().register(body, needsApproval)
+
+        expect(useApiCall).toHaveBeenCalledWith(
+          '/authenticate/register',
+          { method: 'post', body },
+          messagePath,
+        )
+      },
+    )
+
+    it('should stay logged out while the account waits for the approval', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        status: UserStatus.REGISTERED,
+      })
+      const { user, register } = useUser()
+
+      expect(await register(body, true)).toBe(UserStatus.REGISTERED)
+      expect(user.value).toEqual(loggedOutUser)
+    })
+
+    it('should log in an active account with the session it got', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        status: UserStatus.ACTIVE,
+        session: {
+          username: 'admin',
+          userId: 1,
+          exp: '2026-10-16T12:00:00.000Z',
+          mustChangePassword: false,
+          permissions,
+        },
+      })
+      const { user, register } = useUser()
+
+      expect(await register(body, false)).toBe(UserStatus.ACTIVE)
+      expect(user.value).toEqual(loggedInUser)
+    })
+
+    it('should answer null when the sign-up failed', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      const { user, register } = useUser()
+
+      expect(await register(body, true)).toBeNull()
       expect(user.value).toEqual(loggedOutUser)
     })
   })

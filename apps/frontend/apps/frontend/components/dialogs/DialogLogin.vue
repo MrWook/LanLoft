@@ -6,7 +6,7 @@
     @save="save"
   >
     <template #activator="props">
-      <!-- a quiet icon like logout: only the orga and its helpers have accounts, visitors need none -->
+      <!-- a quiet icon like logout: visitors need no account, only the orga, its helpers and who signs up have one -->
       <VBtn
         v-if="showLoginBtn"
         v-bind="props"
@@ -16,7 +16,7 @@
       >
         <VIcon :icon="mdiLogin" />
         <VTooltip activator="parent" location="bottom">
-          {{ $t('login.hint') }}
+          {{ $t(isSignUpAllowed ? 'login.hintSignUp' : 'login.hint') }}
         </VTooltip>
       </VBtn>
     </template>
@@ -39,16 +39,30 @@
             :rules="[ruleRequire]"
           />
         </VCol>
+        <VCol v-if="isSignUpAllowed" cols="12" class="d-flex align-center">
+          {{ $t('register.noAccount') }}
+          <VBtn
+            variant="text"
+            color="primary"
+            data-testid="register-link"
+            @click="openRegister"
+          >
+            {{ $t('register.signUp') }}
+          </VBtn>
+        </VCol>
       </VRow>
     </template>
   </DialogWrapper>
+  <DialogRegister v-if="isSignUpAllowed" v-model="isRegisterOpen" />
 </template>
 
 <script lang="ts" setup>
 import { mdiLogin } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
+import DialogRegister from '~/components/dialogs/DialogRegister.vue'
 import { ruleRequire } from '~/utils/formRules'
 import useUser from '~/composables/useUser'
+import useSettings from '~/composables/useSettings'
 
 const isDialogOpen = ref(false)
 const dialogClose = () => {
@@ -72,6 +86,15 @@ const { user, login } = useUser()
 const showLoginBtn = computed(() => {
   return !user.value.isLoggedIn
 })
+
+const { settings } = useSettings()
+const isSignUpAllowed = computed(() => settings.value.config.selfRegistration)
+const isRegisterOpen = ref(false)
+// the sign-up is reached from the login, as both serve a visitor without a session
+const openRegister = () => {
+  dialogClose()
+  isRegisterOpen.value = true
+}
 const save = async () => {
   const success = await login(model.value)
   if (success) {

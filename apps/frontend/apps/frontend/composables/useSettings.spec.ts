@@ -13,6 +13,8 @@ const settingsResponse = {
     name: 'Rock n Frag',
     livestreamUrl: 'http://stream.lan/live/lanloft.flv',
     timeZone: 'America/New_York',
+    selfRegistration: 'true',
+    selfRegistrationApproval: 'false',
   },
   menu: ['general', 'rules', 'downloads', 'admin', 'settings'],
 }
@@ -39,6 +41,8 @@ describe('useSettings', () => {
       name: 'LanPage',
       livestreamUrl: '',
       timeZone: 'Europe/Berlin',
+      selfRegistration: false,
+      selfRegistrationApproval: true,
     })
     expect(settings.value.menu).toEqual([])
   })
@@ -60,6 +64,26 @@ describe('useSettings', () => {
         name: 'Rock n Frag',
         livestreamUrl: 'http://stream.lan/live/lanloft.flv',
         timeZone: 'America/New_York',
+        selfRegistration: true,
+        selfRegistrationApproval: false,
+      })
+    })
+
+    it('should keep signing up off and ask for the approval while the settings are missing', async () => {
+      const response: {
+        settings: Partial<typeof settingsResponse.settings>
+        menu: string[]
+      } = structuredClone(settingsResponse)
+      delete response.settings.selfRegistration
+      delete response.settings.selfRegistrationApproval
+      vi.mocked(useApiCall).mockResolvedValue(response)
+      const { settings: state, getSettings } = useSettings()
+
+      await getSettings()
+
+      expect(state.value.config).toMatchObject({
+        selfRegistration: false,
+        selfRegistrationApproval: true,
       })
     })
 

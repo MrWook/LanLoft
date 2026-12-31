@@ -1,0 +1,193 @@
+import { describe, expect, it, vi } from 'vitest'
+import bcrypt from 'bcrypt'
+import pluginRoutes from '@fastify/routes'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import UsersRepository from '../../db/repository/Users'
+import SettingsRepository from '../../db/repository/Settings'
+import PermissionGroupsRepository from '../../db/repository/PermissionGroups'
+import PermissionsRepository from '../../db/repository/Permissions'
+import setupFastify from '../../../tests/setup/setupFastify'
+import createTestConfig from '../../../tests/setup/createTestConfig'
+import registerJwt from '../../../tests/setup/registerJwt'
+import registerRateLimit from '../../../tests/setup/registerRateLimit'
+import registerRoute from './register.route'
+
+const setupApp = async () => {
+  const app = await setupFastify()
+  app.decorate('config', createTestConfig())
+  await registerJwt(app)
+  await registerRateLimit(app)
+  await app.register(pluginRoutes)
+  app.register(registerRoute)
+  await app.ready()
+  return app
+}
+
+const mockSettings = (settings: Record<string, string | null>) =>
+  vi
+    .spyOn(SettingsRepository.prototype, 'findValue')
+    .mockImplementation(async (name) => settings[name] ?? null)
+
+const mockGroup = () =>
+  vi
+    .spyOn(PermissionGroupsRepository.prototype, 'findByName')
+    .mockResolvedValue({
+      id: 2,
+      name: 'user',
+    })
+
+const mockCreate = () =>
+  vi
+    .spyOn(UsersRepository.prototype, 'create')
+    .mockImplementation(async (data) => ({
+      id: 7,
+      username: data.username,
+      password: data.password,
+      status: data.status ?? null,
+      isSuper: data.isSuper,
+      mustChangePassword: data.mustChangePassword ?? false,
+      passwordChangedAt: null,
+      permissionGroupId: data.permissionGroupId,
+    }))
+
+const register = async (
+  app: Awaited<ReturnType<typeof setupApp>>,
+  payload: Record<string, unknown> = { username: 'newbie', password: 'secret' },
+) => await app.inject({ method: 'POST', url: '/register', payload })
+
+describe('POST /authenticate/register', () => {
+  it.each([['false'], [null]])(
+    'should refuse while signing up is turned off (%s)',
+    async (selfRegistration) => {
+      mockSettings({ selfRegistration })
+      const createMock = mockCreate()
+      const app = await setupApp()
+
+      const response = await register(app)
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().code).toBe('registrationClosed')
+      expect(createMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([['true'], [null]])(
+    'should create a registered attendee without a session while the approval is %s',
+    async (selfRegistrationApproval) => {
+      mockSettings({ selfRegistration: 'true', selfRegistrationApproval })
+      mockGroup()
+      const createMock = mockCreate()
+      const app = await setupApp()
+
+      const response = await register(app, {
+        username: 'newbie',
+        password: 'secret',
+        // the client can't choose these
+        status: UserStatus.ACTIVE,
+        isSuper: true,
+        permissionGroupId: 1,
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toEqual({ status: UserStatus.REGISTERED })
+      expect(response.cookies).toHaveLength(0)
+      const storedUser = createMock.mock.calls[0][0]
+      expect(storedUser).toMatchObject({
+        username: 'newbie',
+        status: UserStatus.REGISTERED,
+        isSuper: false,
+        mustChangePassword: false,
+        permissionGroupId: 2,
+      })
+      expect(storedUser.password).not.toBe('secret')
+      expect(await bcrypt.compare('secret', storedUser.password)).toBe(true)
+    },
+  )
+
+  it('should create an active attendee and log them in without the approval', async () => {
+    mockSettings({
+      selfRegistration: 'true',
+      selfRegistrationApproval: 'false',
+    })
+    mockGroup()
+    const createMock = mockCreate()
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockResolvedValue([])
+    const app = await setupApp()
+
+    const response = await register(app)
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock.mock.calls[0][0].status).toBe(UserStatus.ACTIVE)
+    expect(response.json()).toMatchObject({
+      status: UserStatus.ACTIVE,
+      session: {
+        username: 'newbie',
+        userId: 7,
+        mustChangePassword: false,
+        permissions: [
+          {
+            name: 'register',
+            method: 'POST',
+            isPermissionNeeded: false,
+            url: '/register',
+          },
+        ],
+      },
+    })
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(app.jwt.verify(cookie!.value)).toMatchObject({
+      userId: 7,
+      username: 'newbie',
+      permissionGroupId: 2,
+      isSuper: false,
+    })
+  })
+
+  it('should answer usernameTaken for a taken name', async () => {
+    mockSettings({ selfRegistration: 'true' })
+    mockGroup()
+    vi.spyOn(UsersRepository.prototype, 'create').mockRejectedValue(
+      Object.assign(new Error("Duplicate entry 'newbie' for key 'username'"), {
+        code: 'ER_DUP_ENTRY',
+      }),
+    )
+    const app = await setupApp()
+
+    const response = await register(app)
+
+    expect(response.json().code).toBe('usernameTaken')
+  })
+
+  it.each([
+    [{ username: '', password: 'secret' }],
+    [{ username: 'newbie', password: 'x' }],
+    [{ username: 'newbie' }],
+  ])('should reject the invalid body %o', async (payload) => {
+    mockSettings({ selfRegistration: 'true' })
+    const createMock = mockCreate()
+    const app = await setupApp()
+
+    const response = await register(app, payload)
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should limit the sign-ups of one visitor', async () => {
+    mockSettings({ selfRegistration: 'false' })
+    const app = await setupApp()
+
+    for (let i = 0; i < 5; i++) {
+      await register(app)
+    }
+    const refused = await register(app)
+
+    expect(refused.statusCode).toBe(429)
+    expect(refused.json().code).toBe('tooManyRequests')
+  })
+})

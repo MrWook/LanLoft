@@ -12,6 +12,15 @@ class SettingsRepository {
     return result
   }
 
+  async findValue(name: string): Promise<string | null> {
+    const result = await this.db
+      .select({ value: settingsTable.value })
+      .from(settingsTable)
+      .where(eq(settingsTable.name, name))
+      .execute()
+    return result.length ? result[0].value : null
+  }
+
   async update(name: string, value: string) {
     await this.db
       .update(settingsTable)

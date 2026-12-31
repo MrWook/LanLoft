@@ -31,6 +31,16 @@ export default async function seedSettings(db: MySql2Database) {
         name: 'timeZone',
         value: 'Europe/Berlin',
       },
+      {
+        // whether visitors may sign up on their own, else only an admin creates accounts
+        name: 'selfRegistration',
+        value: 'false',
+      },
+      {
+        // whether a signed up account waits as registered until an admin activates it
+        name: 'selfRegistrationApproval',
+        value: 'true',
+      },
     ])
     .execute()
 }

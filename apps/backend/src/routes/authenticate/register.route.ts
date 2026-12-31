@@ -1,0 +1,98 @@
+import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import bcrypt from 'bcrypt'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import {
+  registerBodySchema,
+  registerPayloadSchema,
+  SELF_REGISTRATION_APPROVAL_SETTING,
+  SELF_REGISTRATION_SETTING,
+} from '@repo/shared/src/api/authenticate/register.schema'
+import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import UsersRepository from '../../db/repository/Users'
+import SettingsRepository from '../../db/repository/Settings'
+import PermissionGroupsRepository from '../../db/repository/PermissionGroups'
+import isDuplicateEntry from '../../db/isDuplicateEntry'
+import startSession from './helper/startSession'
+
+const USERNAME_INDEX = 'username'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Sign up as an attendee, while the settings allow it',
+    tags: ['authenticate'],
+    body: registerBodySchema,
+    response: {
+      200: registerPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
+
+  fastify.post(
+    '/register',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: false,
+        name: 'register',
+        // every sign-up hashes a password and adds an account, so one visitor can't flood the users
+        rateLimit: { max: 5, timeWindow: '15 minutes' },
+      },
+    },
+    async (request, reply) => {
+      const settingsRepository = new SettingsRepository(fastify.db)
+      const [isOpen, needsApproval] = await Promise.all([
+        settingsRepository.findValue(SELF_REGISTRATION_SETTING),
+        settingsRepository.findValue(SELF_REGISTRATION_APPROVAL_SETTING),
+      ])
+      if (isOpen !== 'true') {
+        throw fastify.customErrors.registrationClosed({ origin: 'register' })
+      }
+
+      // the group is found by its name, as it can't be renamed or removed, unlike its id that a fresh seed decides
+      const group = await new PermissionGroupsRepository(fastify.db).findByName(
+        ATTENDEE_PERMISSION_GROUP_NAME,
+      )
+      if (!group) {
+        throw fastify.customErrors.notFound({ origin: 'register: group' })
+      }
+
+      const passwordHashed = await bcrypt.hash(
+        request.body.password,
+        fastify.config.APP_STATIC.password.bcryptCost,
+      )
+      // anything but an explicit 'false' asks for the approval, the safer of the two
+      const status =
+        needsApproval === 'false' ? UserStatus.ACTIVE : UserStatus.REGISTERED
+      const usersRepository = new UsersRepository(fastify.db)
+      let user
+      try {
+        user = await usersRepository.create({
+          username: request.body.username,
+          password: passwordHashed,
+          status,
+          isSuper: false,
+          mustChangePassword: false,
+          permissionGroupId: group.id,
+        })
+      } catch (error) {
+        if (isDuplicateEntry(error, USERNAME_INDEX)) {
+          throw fastify.customErrors.usernameTaken({ origin: 'register' })
+        }
+        throw error
+      }
+
+      if (status !== UserStatus.ACTIVE) {
+        return { status }
+      }
+      return {
+        status,
+        session: await startSession(fastify, reply, {
+          ...user,
+          passwordChangedAt: null,
+        }),
+      }
+    },
+  )
+}
+
+export default routes

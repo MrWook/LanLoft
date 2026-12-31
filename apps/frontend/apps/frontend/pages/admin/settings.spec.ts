@@ -23,6 +23,8 @@ const renderPage = async (menu: MenuRoutes[] = []) => {
     name: 'LanLoft',
     livestreamUrl: 'http://stream.lan/live/lanloft.flv',
     timeZone: 'Europe/Berlin',
+    selfRegistration: false,
+    selfRegistrationApproval: true,
   }
   settings.value.menu = menu
   renderComponent(Settings)
@@ -116,6 +118,8 @@ describe('settings page', () => {
           name: 'LanLoft',
           livestreamUrl: 'http://stream.lan/live/lanloft.flv',
           timeZone: 'Europe/Berlin',
+          selfRegistration: 'false',
+          selfRegistrationApproval: 'true',
         },
         menu: [],
       },
@@ -149,8 +153,39 @@ describe('settings page', () => {
       name: 'Frag',
       livestreamUrl: 'http://obs.lan/live/stage.flv',
       timeZone: 'Europe/Berlin',
+      selfRegistration: 'false',
+      selfRegistrationApproval: 'true',
     })
     expect(settings.value.config.lanPartyStart).toEqual(new Date('2026-10-20'))
+  })
+
+  it('should keep the approval switch disabled while signing up is off', async () => {
+    await renderPage()
+
+    expect(
+      screen.getByLabelText('pages.settings.selfRegistrationApproval'),
+    ).toBeDisabled()
+  })
+
+  it('should save signing up without the approval', async () => {
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.selfRegistration'),
+    )
+    const approval = screen.getByLabelText(
+      'pages.settings.selfRegistrationApproval',
+    )
+    await waitFor(() => {
+      expect(approval).toBeEnabled()
+    })
+    await userEvent.click(approval)
+    await save()
+
+    expect(sentBody().settings).toMatchObject({
+      selfRegistration: 'true',
+      selfRegistrationApproval: 'false',
+    })
   })
 
   it('should not save without a name', async () => {

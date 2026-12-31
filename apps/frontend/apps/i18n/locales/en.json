@@ -638,6 +638,10 @@
       "livestreamUrlHint": "Address of the FLV stream, e.g. http://stream.lan/live/lanloft.flv. Without one, the livestream page shows no player.",
       "timeZone": "Time zone",
       "timeZoneHint": "The page shows every time in the time zone of the LAN party, whatever time zone the server or the device is set to.",
+      "selfRegistration": "Self registration",
+      "selfRegistrationHint": "Visitors can sign up for an account on their own, next to the login.",
+      "selfRegistrationApproval": "Approve new accounts",
+      "selfRegistrationApprovalHint": "A signed up account can log in only after an admin set it to active under Users.",
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
       "exportDatabase": "Export database",
@@ -1208,12 +1212,27 @@
     "title": "Login",
     "login": "Log in",
     "hint": "Log in, only with an account from the organisers",
+    "hintSignUp": "Log in, or sign up for an account of your own",
     "logout": "Log out",
     "username": "Nickname",
     "password": "Password",
     "error": "Login failed",
     "success": "Logged in",
     "profile": "Profile"
+  },
+  "register": {
+    "title": "Sign up",
+    "signUp": "Sign up",
+    "noAccount": "No account yet?",
+    "confirmPassword": "Repeat password",
+    "passwordMismatch": "The passwords do not match.",
+    "approvalInfo": "An organiser activates your account before you can log in.",
+    "pending": {
+      "success": "Account created. You can log in once an organiser has activated it."
+    },
+    "active": {
+      "success": "Account created, you are logged in."
+    }
   },
   "logout": {
     "logout": "Log out",
@@ -1334,7 +1353,8 @@
       "permissionNotHeld": "You can only hand out the permissions your own group holds.",
       "passwordChangeRequired": "Choose a new password first.",
       "currentPasswordInvalid": "The current password is wrong.",
-      "passwordUnchanged": "The new password has to differ from the current one."
+      "passwordUnchanged": "The new password has to differ from the current one.",
+      "registrationClosed": "Signing up is turned off."
     }
   },
   "server": {

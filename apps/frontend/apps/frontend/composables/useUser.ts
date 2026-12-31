@@ -10,6 +10,10 @@ import {
   MeStatus,
 } from '@repo/shared/src/api/authenticate/me.schema'
 import {
+  type RegisterBodySchema,
+  type RegisterPayloadSchema,
+} from '@repo/shared/src/api/authenticate/register.schema'
+import {
   type ChangePasswordBodySchema,
   type ChangePasswordPayloadSchema,
 } from '@repo/shared/src/api/profile/changePassword.schema'
@@ -103,6 +107,15 @@ export default () => {
     return true
   }
 
+  const startSession = (session: LoginPayloadSchema) => {
+    user.value.exp = session.exp
+    user.value.username = session.username
+    user.value.userId = session.userId
+    user.value.permissions = session.permissions
+    user.value.mustChangePassword = session.mustChangePassword
+    user.value.isLoggedIn = true
+  }
+
   const login = async (body: LoginBodySchema) => {
     const apiConfig = {
       route: '/authenticate/login',
@@ -120,13 +133,33 @@ export default () => {
     if (!response) {
       return false
     }
-    user.value.exp = response.exp
-    user.value.username = response.username
-    user.value.userId = response.userId
-    user.value.permissions = response.permissions
-    user.value.mustChangePassword = response.mustChangePassword
-    user.value.isLoggedIn = true
+    startSession(response)
     return true
+  }
+
+  // Signs up, and logs in when the account needs no approval. Resolves the status of the new account, or null when
+  // the sign-up failed. The settings tell beforehand which of the two toasts fits
+  const register = async (body: RegisterBodySchema, needsApproval: boolean) => {
+    const apiConfig = {
+      route: '/authenticate/register',
+      method: 'post' as const,
+    }
+
+    const response = await useApiCall<RegisterPayloadSchema>(
+      apiConfig.route,
+      {
+        method: apiConfig.method,
+        body,
+      },
+      needsApproval ? 'register.pending' : 'register.active',
+    )
+    if (!response) {
+      return null
+    }
+    if (response.session) {
+      startSession(response.session)
+    }
+    return response.status
   }
 
   const changePassword = async (body: ChangePasswordBodySchema) => {
@@ -156,6 +189,7 @@ export default () => {
   return {
     user,
     login,
+    register,
     logout,
     checkUser,
     changePassword,

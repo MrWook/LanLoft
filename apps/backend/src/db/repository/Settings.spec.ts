@@ -28,6 +28,13 @@ describe('SettingsRepository', () => {
     expect(settings).toHaveLength(2)
   })
 
+  it('should find the value of a setting, and null for an unknown one', async () => {
+    const seeded = await repository.seedEntry()
+
+    expect(await repository.findValue(seeded.name)).toBe(seeded.value)
+    expect(await repository.findValue('unknown')).toBeNull()
+  })
+
   it('should update a setting', async () => {
     const seeded = await repository.seedEntry()
 

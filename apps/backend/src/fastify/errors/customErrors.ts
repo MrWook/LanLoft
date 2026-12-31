@@ -76,6 +76,7 @@ export enum ErrorCodes {
   userHasBalance = 'userHasBalance',
   tooManyRequests = 'tooManyRequests',
   usernameTaken = 'usernameTaken',
+  registrationClosed = 'registrationClosed',
   downloadNameTaken = 'downloadNameTaken',
   permissionNotHeld = 'permissionNotHeld',
 }
@@ -320,6 +321,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.usernameTaken]: {
     message: 'The username is taken',
+  },
+  [ErrorCodes.registrationClosed]: {
+    message: 'Signing up is turned off',
+    httpCode: 403,
   },
   [ErrorCodes.downloadNameTaken]: {
     message: 'A download with this name exists',

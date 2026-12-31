@@ -7,10 +7,8 @@ import {
   loginPayloadSchema,
 } from '@repo/shared/src/api/authenticate/login.schema'
 import UsersRepository from '../../db/repository/Users'
-import getPermissionsPerRoute from './helper/getPermissionPerRoute'
-import buildFlatRoutesConfig from './helper/buildFlatRoutesConfig'
 import FailedLogins from './helper/FailedLogins'
-import setSessionCookie from './helper/setSessionCookie'
+import startSession from './helper/startSession'
 
 const MAX_FAILED_LOGINS = 10
 const FAILED_LOGINS_WINDOW_MS = 15 * 60 * 1000
@@ -88,24 +86,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         failedLogins.reset(key)
       })
 
-      const exp = await setSessionCookie(fastify, reply, user)
-      const flatRoutesConfig = buildFlatRoutesConfig(fastify.routes)
-      const permissions = await getPermissionsPerRoute(
-        fastify.db,
-        flatRoutesConfig,
-        {
-          permissionGroupId: user.permissionGroupId,
-          isSuper: user.isSuper,
-        },
-      )
-
-      await reply.code(200).send({
-        permissions,
-        exp: exp.toISOString(),
-        username: user.username,
-        userId: user.id,
-        mustChangePassword: user.mustChangePassword,
-      })
+      await reply.code(200).send(await startSession(fastify, reply, user))
     },
   )
 }

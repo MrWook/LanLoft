@@ -12,6 +12,10 @@ export interface Config {
   livestreamUrl: string
   // the IANA time zone of the LAN party, see useTimeZone
   timeZone: string
+  // visitors may sign up on their own, else only an admin creates accounts
+  selfRegistration: boolean
+  // a signed up account waits until an admin activates it
+  selfRegistrationApproval: boolean
 }
 
 export interface MenuRoutes {
@@ -42,6 +46,9 @@ interface SettingsResponse {
     name: string
     livestreamUrl: string
     timeZone: string
+    // 'true' or 'false', the settings are strings; missing before their migration ran
+    selfRegistration?: string
+    selfRegistrationApproval?: string
   }
   menu: string[]
 }
@@ -58,6 +65,8 @@ export default () => {
         name: 'LanPage',
         livestreamUrl: '',
         timeZone: 'Europe/Berlin',
+        selfRegistration: false,
+        selfRegistrationApproval: true,
       },
       menu: [],
     }
@@ -117,6 +126,11 @@ export default () => {
       settings.value.config.name = response.settings.name
       settings.value.config.livestreamUrl = response.settings.livestreamUrl
       settings.value.config.timeZone = response.settings.timeZone
+      settings.value.config.selfRegistration =
+        response.settings.selfRegistration === 'true'
+      // anything but an explicit 'false' asks for the approval, like the backend
+      settings.value.config.selfRegistrationApproval =
+        response.settings.selfRegistrationApproval !== 'false'
 
       settings.value.menu = normalizeMenuEntry(getMenu(), response.menu)
     }

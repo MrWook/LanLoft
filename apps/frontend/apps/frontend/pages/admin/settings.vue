@@ -67,6 +67,27 @@
               persistent-hint
             />
           </VCol>
+          <VCol cols="12" md="6">
+            <VSwitch
+              v-model="settings.config.selfRegistration"
+              name="selfRegistration"
+              color="primary"
+              :label="$t('pages.settings.selfRegistration')"
+              :hint="$t('pages.settings.selfRegistrationHint')"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12" md="6">
+            <VSwitch
+              v-model="settings.config.selfRegistrationApproval"
+              name="selfRegistrationApproval"
+              color="primary"
+              :label="$t('pages.settings.selfRegistrationApproval')"
+              :hint="$t('pages.settings.selfRegistrationApprovalHint')"
+              :disabled="!settings.config.selfRegistration"
+              persistent-hint
+            />
+          </VCol>
           <TreeMenu v-model="selectedMenuEntries" />
         </VRow>
       </LayoutWidgetForm>
@@ -223,6 +244,10 @@ const save = async () => {
         name: settings.value.config.name,
         livestreamUrl: settings.value.config.livestreamUrl,
         timeZone: settings.value.config.timeZone,
+        selfRegistration: String(settings.value.config.selfRegistration),
+        selfRegistrationApproval: String(
+          settings.value.config.selfRegistrationApproval,
+        ),
       },
       menu: activeEntriesWithChildren(
         selectedMenuEntries.value,

@@ -587,6 +587,10 @@
       "livestreamUrlHint": "Adresse des FLV-Streams, z. B. http://stream.lan/live/lanloft.flv. Ohne Adresse zeigt die Livestream-Seite keinen Player.",
       "timeZone": "Zeitzone",
       "timeZoneHint": "Die Seite zeigt alle Zeiten in der Zeitzone der LAN-Party, egal, auf welche Zeitzone der Server oder das Gerät gestellt ist.",
+      "selfRegistration": "Selbstregistrierung",
+      "selfRegistrationHint": "Besucher können sich neben der Anmeldung selbst ein Konto erstellen.",
+      "selfRegistrationApproval": "Neue Konten freischalten",
+      "selfRegistrationApprovalHint": "Ein registriertes Konto kann sich erst anmelden, wenn ein Admin es unter Benutzer auf aktiv gestellt hat.",
       "menuSelection": "Menüauswahl",
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
       "exportDatabase": "Datenbank exportieren",
@@ -1208,12 +1212,27 @@
     "title": "Anmeldung",
     "login": "Anmelden",
     "hint": "Anmelden, nur mit einem Konto von der Orga",
+    "hintSignUp": "Anmelden oder ein eigenes Konto erstellen",
     "logout": "Abmelden",
     "username": "Nickname",
     "password": "Passwort",
     "error": "Anmeldung fehlgeschlagen",
     "success": "Erfolgreich angemeldet",
     "profile": "Profil"
+  },
+  "register": {
+    "title": "Registrieren",
+    "signUp": "Registrieren",
+    "noAccount": "Noch kein Konto?",
+    "confirmPassword": "Passwort wiederholen",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+    "approvalInfo": "Die Orga schaltet dein Konto frei, bevor du dich anmelden kannst.",
+    "pending": {
+      "success": "Konto erstellt. Du kannst dich anmelden, sobald die Orga es freigeschaltet hat."
+    },
+    "active": {
+      "success": "Konto erstellt, du bist angemeldet."
+    }
   },
   "logout": {
     "logout": "Abmelden",
@@ -1334,7 +1353,8 @@
       "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
       "currentPasswordInvalid": "Das aktuelle Passwort ist falsch.",
-      "passwordUnchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden."
+      "passwordUnchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
+      "registrationClosed": "Die Registrierung ist ausgeschaltet."
     }
   },
   "server": {

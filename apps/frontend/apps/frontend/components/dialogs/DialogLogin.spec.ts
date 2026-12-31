@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
+import useSettings from '~/composables/useSettings'
 import DialogLogin from './DialogLogin.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -38,6 +39,36 @@ describe('DialogLogin', () => {
     await userEvent.hover(screen.getByRole('button', { name: /login.login/ }))
 
     expect(await screen.findByText('login.hint')).toBeInTheDocument()
+  })
+
+  it('should tell on hover that visitors can sign up while it is on', async () => {
+    useSettings().settings.value.config.selfRegistration = true
+    renderComponent(DialogLogin)
+
+    await userEvent.hover(screen.getByRole('button', { name: /login.login/ }))
+
+    expect(await screen.findByText('login.hintSignUp')).toBeInTheDocument()
+  })
+
+  it('should offer no sign-up while it is off', async () => {
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    expect(screen.queryByTestId('register-link')).not.toBeInTheDocument()
+    expect(screen.queryByText('register.title')).not.toBeInTheDocument()
+  })
+
+  it('should swap the login for the sign-up', async () => {
+    useSettings().settings.value.config.selfRegistration = true
+    renderComponent(DialogLogin)
+    await openDialog()
+
+    await userEvent.click(screen.getByTestId('register-link'))
+
+    expect(await screen.findByText('register.title')).toBeVisible()
+    await waitFor(() => {
+      expect(screen.getByText('login.title')).not.toBeVisible()
+    })
   })
 
   it('should hide the login button while logged in', () => {
