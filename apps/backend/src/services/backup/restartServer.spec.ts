@@ -11,8 +11,11 @@ import {
 } from 'vitest'
 import { RESTART_DELAY_MS, scheduleRestart } from './restartServer'
 
-const setup = (writableFinished = false) => {
-  const raw = Object.assign(new EventEmitter(), { writableFinished })
+const setup = (writableFinished = false, destroyed = false) => {
+  const raw = Object.assign(new EventEmitter(), {
+    writableFinished,
+    destroyed,
+  })
   const close = vi.fn().mockResolvedValue(undefined)
   const fastify = {
     close,
@@ -61,6 +64,38 @@ describe('scheduleRestart', () => {
 
     expect(close).toHaveBeenCalledOnce()
     expect(exit).toHaveBeenCalledWith(0)
+  })
+
+  it('restarts when the browser went away before the response was out', async () => {
+    const { raw, close, fastify, reply } = setup()
+
+    scheduleRestart(fastify, reply)
+    raw.emit('close')
+    await vi.advanceTimersByTimeAsync(RESTART_DELAY_MS)
+
+    expect(close).toHaveBeenCalledOnce()
+    expect(exit).toHaveBeenCalledWith(0)
+  })
+
+  it('starts the delay at once when the connection is gone already', async () => {
+    const { close, fastify, reply } = setup(false, true)
+
+    scheduleRestart(fastify, reply)
+    await vi.advanceTimersByTimeAsync(RESTART_DELAY_MS)
+
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('restarts once when the response finishes and the connection closes after it', async () => {
+    const { raw, close, fastify, reply } = setup()
+
+    scheduleRestart(fastify, reply)
+    raw.emit('finish')
+    raw.emit('close')
+    await vi.advanceTimersByTimeAsync(RESTART_DELAY_MS * 2)
+
+    expect(close).toHaveBeenCalledOnce()
+    expect(exit).toHaveBeenCalledOnce()
   })
 
   it('exits although closing the server failed', async () => {
