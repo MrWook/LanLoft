@@ -61,7 +61,7 @@
         "sourceFile": "Hochladen",
         "sourceLink": "Link",
         "url": "Link",
-        "urlInvalid": "Gib einen Link mit http://, https://, ftp://, smb:// oder steam:// am Anfang ein, oder einen Netzwerkpfad wie \\\\server\\share.",
+        "urlInvalid": "Gib einen Link mit http://, https://, ftp://, smb:// oder steam:// am Anfang ein, oder einen Netzwerkpfad wie {example}.",
         "urlTooLong": "Ein Link darf höchstens {max} Zeichen haben.",
         "size": "Größe in Byte (optional)",
         "sizeInvalid": "Gib die Größe als ganze Zahl in Byte ein.",

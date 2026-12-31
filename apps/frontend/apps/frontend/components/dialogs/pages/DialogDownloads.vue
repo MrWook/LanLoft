@@ -146,10 +146,13 @@ const resetForm = () => {
 }
 
 const $i18n = useI18n()
+// The example path goes into the message as a parameter, since the compiled messages turn its two leading backslashes
+// into one.
+const SHARE_EXAMPLE = String.raw`\\server\share`
 // size and checksum are optional, so an empty value passes and the backend stores none
 const ruleUrl = (value: string) =>
   isAllowedDownloadUrl(value.trim()) ||
-  $i18n.t('pages.downloads.dialog.urlInvalid')
+  $i18n.t('pages.downloads.dialog.urlInvalid', { example: SHARE_EXAMPLE })
 // the backend refuses a longer link, as the database column holds no more
 const ruleUrlLength = (value: string) =>
   value.trim().length <= DOWNLOAD_URL_MAX_LENGTH ||

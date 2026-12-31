@@ -61,7 +61,7 @@
         "sourceFile": "Upload",
         "sourceLink": "Link",
         "url": "Link",
-        "urlInvalid": "Enter a link starting with http://, https://, ftp://, smb:// or steam://, or a network path like \\\\server\\share.",
+        "urlInvalid": "Enter a link starting with http://, https://, ftp://, smb:// or steam://, or a network path like {example}.",
         "urlTooLong": "A link may have at most {max} characters.",
         "size": "Size in bytes (optional)",
         "sizeInvalid": "Enter the size as a whole number of bytes.",
