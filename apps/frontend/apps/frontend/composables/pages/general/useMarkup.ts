@@ -34,10 +34,7 @@ export default function useMarkup() {
     })
   }
 
-  const apiUpdate = async (
-    id: number,
-    body: Omit<EditMarkupBodySchema, 'id'>,
-  ) => {
+  const apiUpdate = async (id: number, body: EditMarkupBodySchema) => {
     return await useApiCall<EditMarkupPayloadSchema>(`${apiBasePath}/${id}`, {
       method: 'put',
       body,

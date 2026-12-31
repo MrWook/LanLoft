@@ -60,7 +60,7 @@ const $markup = useMarkup()
 const { data, refresh } = await useAsyncData('faq-details', async () => {
   return await $markup.apiDetail(markupName)
 })
-const poll = useTimeoutPoll(refresh, pollInterval)
+const poll = useTimeoutPoll(refresh, pollInterval, { immediate: false })
 if (!$markup.isAllowedToUpdate.value) {
   poll.resume()
 }

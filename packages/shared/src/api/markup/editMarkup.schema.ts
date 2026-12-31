@@ -5,7 +5,6 @@ export const editMarkupParamsSchema = Type.Object({
 })
 
 export const editMarkupBodySchema = Type.Object({
-  id: Type.Number(),
   name: Type.String(),
   language: Type.String(),
   content: Type.String(),
