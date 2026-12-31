@@ -1,4 +1,4 @@
-import { Marked, type Tokens } from 'marked'
+import { Marked } from 'marked'
 import xss from 'xss'
 
 // siehe https://github.com/leizongmin/js-xss für options
@@ -27,37 +27,8 @@ const htmlEscapes: Record<string, string> = {
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => htmlEscapes[char])
 
-// `# Title {id}` sets the id of a heading, a syntax the content written for showdown uses
+// `# Title {id}` sets the id of a heading
 const customIdRegex = /\s*\{([^}]*)\}\s*$/
-
-// Marked needs a space after the `#` of a heading, also where it interrupts a paragraph,
-// while content written for showdown often has none. Fenced code stays as written.
-const withHeadingSpaces = (markdown: string) => {
-  let fence: string | undefined
-  return markdown
-    .split('\n')
-    .map((line) => {
-      const fenceMatch = /^ {0,3}(`{3,}|~{3,})/.exec(line)
-      if (fenceMatch) {
-        if (!fence) {
-          fence = fenceMatch[1]
-        } else if (fenceMatch[1].startsWith(fence)) {
-          fence = undefined
-        }
-        return line
-      }
-      return fence ? line : line.replace(/^( {0,3}#{1,6})(?=[^#\s])/, '$1 ')
-    })
-    .join('\n')
-}
-
-// The brackets of a raw html block are kept as placeholders while the markdown inside it is rendered.
-// Escaping them as `&lt;`/`&gt;` right away would make marked escape them a second time (`&amp;lt;`)
-const escapedLt = '\uE000'
-const escapedGt = '\uE001'
-
-const restoreEscapedHtml = (html: string) =>
-  html.replace(/\uE000/g, '&lt;').replace(/\uE001/g, '&gt;')
 
 // the start of an <https://…>, <ftp://…> or <name@example.com> link
 const autoLinkRegex =
@@ -77,28 +48,20 @@ export default function markdownFactory(api: string) {
     return count ? `${id}-${count}` : id
   }
 
-  const marked: Marked = new Marked({
+  const marked = new Marked({
     gfm: true,
     // Parses line breaks as like GitHub does, without needing 2 spaces at the end of the line
     breaks: true,
     tokenizer: {
-      // only the autolinks showdown accepted, e.g. `<javascript:…>` stays text instead of becoming a link
+      // only whitelisted autolinks, e.g. `<javascript:…>` stays text instead of becoming a link
       autolink(src) {
         return autoLinkRegex.test(src) ? false : undefined
       },
-      // bare urls stay text like with showdown, `undefined` keeps marked from falling back to its own tokenizer
-      url() {
-        return undefined
-      },
     },
     renderer: {
-      // Raw html is never rendered, it shows as text. The markdown inside a block of it still renders, like with showdown
-      html({ text, block }: Tokens.HTML | Tokens.Tag): string {
-        if (!block) {
-          return escapeHtml(text)
-        }
-        const escaped = text.replace(/</g, escapedLt).replace(/>/g, escapedGt)
-        return this.parser.parse(marked.lexer(escaped))
+      // raw html is never rendered, it shows as text
+      html({ text, block }) {
+        return block ? `<p>${escapeHtml(text.trim())}</p>\n` : escapeHtml(text)
       },
       heading({ tokens, depth, text }) {
         let id = text
@@ -121,7 +84,7 @@ export default function markdownFactory(api: string) {
         const titleAttribute = title ? ` title="${escapeHtml(title)}"` : ''
         return `<img src="${escapeHtml(src)}" alt="${escapeHtml(text)}"${titleAttribute} width="50%" height="50%" />`
       },
-      // xss would escape the <input> of a task list into visible text, so the box stays text like with showdown
+      // xss would escape the <input> of a task list into visible markup, so the box stays plain text
       checkbox({ checked }) {
         return checked ? '[x] ' : '[ ] '
       },
@@ -145,8 +108,6 @@ export default function markdownFactory(api: string) {
 
   return (markdown: string) => {
     headingIds.clear()
-    const source = withHeadingSpaces(markdown.replace(/[\uE000\uE001]/g, ''))
-    const html = marked.parse(source, { async: false })
-    return sanitizeInput(restoreEscapedHtml(html).trim())
+    return sanitizeInput(marked.parse(markdown, { async: false }).trim())
   }
 }

@@ -10,7 +10,7 @@ const render = markdownFactory('http://api.test')
 describe('markdownHeadings', () => {
   it('should find the headings of the given level with their ids', () => {
     const html = render(
-      '#FAQ\n\n##Can I bring food?\nYes\n\n## Is there wifi?\nNo\n\n### Why not?\nBecause',
+      '# FAQ\n\n## Can I bring food?\nYes\n\n## Is there wifi?\nNo\n\n### Why not?\nBecause',
     )
 
     expect(markdownHeadings(html, 2)).toEqual([
@@ -78,7 +78,7 @@ describe('markdownSections', () => {
 
 describe('withoutTitle', () => {
   it('should drop the first heading when it repeats the title', () => {
-    const html = render('#FAQ\n\nAsk us\n\n## Is there wifi?\nNo')
+    const html = render('# FAQ\n\nAsk us\n\n## Is there wifi?\nNo')
 
     expect(withoutTitle(html, 'FAQ')).toBe(
       render('Ask us\n\n## Is there wifi?\nNo'),
