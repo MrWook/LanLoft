@@ -19,10 +19,11 @@ const showOnScreen = async (
     const state = (globalThis as unknown as StateWindow).useNuxtApp?.().payload
       .state
     const settings = state?.$ssettings as ScreenSettings | undefined
-    if (settings) {
-      settings.config.screenPanels = next.screenPanels
-      settings.config.screenQrCorner = next.screenQrCorner
+    if (!settings) {
+      throw new Error('no $ssettings state')
     }
+    settings.config.screenPanels = next.screenPanels
+    settings.config.screenQrCorner = next.screenQrCorner
   }, config)
 }
 
